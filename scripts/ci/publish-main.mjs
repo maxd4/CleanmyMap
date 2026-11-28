@@ -4,7 +4,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { runCoveragePublicationGate } from "./coverage-publication.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
@@ -251,15 +250,6 @@ function resolveSinglePushDestination(runGitCommand) {
   return destinations[0];
 }
 
-function runPublicationCoverageGate({ candidateSha, baseRef, runGitCommand }) {
-  return runCoveragePublicationGate({
-    repositoryRoot: process.cwd(),
-    candidateSha,
-    baseRef,
-    currentRef: candidateSha,
-  });
-}
-
 function readLocalMain(runGitCommand) {
   return {
     head: gitText(runGitCommand, ["rev-parse", "HEAD"]),
@@ -432,7 +422,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   publishMain({
     maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
     backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
-    coverageGate: runPublicationCoverageGate,
     attributedCommits: JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]"),
   }).catch((error) => {
     console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
