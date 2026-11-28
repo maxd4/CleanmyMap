@@ -147,7 +147,7 @@ export function QuizSessionPanel({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {isSchoolMode ? (
         <div className="rounded-[2rem] border border-amber-200 bg-amber-50 px-5 py-4 text-left shadow-sm">
           <div className="flex flex-wrap items-center gap-3">
@@ -237,9 +237,7 @@ export function QuizSessionPanel({
             ? getQuizUiCopy(locale, "session.progressSchoolLabel")
             : getQuizUiCopy(locale, "session.progressSessionLabel")}
         </span>
-        <span>
-          {progressValue} / {totalQuestions}
-        </span>
+        <span className="flex flex-wrap items-center justify-end gap-3"><span>{progressValue} / {totalQuestions}</span><span className="inline-flex items-center gap-1"><Trophy size={14} aria-hidden="true" />{score} {locale === "fr" ? "bonnes réponses" : "correct answers"}</span></span>
       </div>
       <div
         className="w-full overflow-hidden rounded-full bg-slate-200/50 h-1.5"
@@ -264,14 +262,10 @@ export function QuizSessionPanel({
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 1.02 }}
           className={cn(
-            "relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white/80 shadow-2xl shadow-slate-200/50 backdrop-blur-xl",
-            isSchoolMode ? "p-10 md:p-16" : "p-8 md:p-12",
+            "relative overflow-hidden rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)]",
+            isSchoolMode ? "p-4 md:p-8" : "p-4 md:p-6",
           )}
         >
-          <div className="pointer-events-none absolute right-0 top-0 p-8 opacity-[0.03]">
-            <Brain size={200} aria-hidden="true" />
-          </div>
-
           <QuizSessionQuestion
             locale={locale}
             isSchoolMode={isSchoolMode}
@@ -301,7 +295,7 @@ export function QuizSessionPanel({
             <motion.div
               initial={{ opacity: 1, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="relative z-10 mt-10 space-y-6"
+              className="relative mt-5 space-y-4"
               role="status"
               aria-live="polite"
               aria-atomic="true"
@@ -437,36 +431,7 @@ export function QuizSessionPanel({
         </motion.div>
       </AnimatePresence>
 
-      {score > 0 ? (
-        <motion.div
-          initial={{ opacity: 1, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-700 p-8 text-white shadow-2xl md:p-10"
-        >
-          <div className="absolute -bottom-10 -right-10 rotate-12 opacity-10">
-            <Trophy size={250} aria-hidden="true" />
-          </div>
-          <div className="relative z-10 flex flex-col items-center gap-8 md:flex-row">
-            <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-white/20 shadow-inner backdrop-blur-md">
-              <Trophy size={48} aria-hidden="true" />
-            </div>
-            <div className="flex-1 text-center md:text-left">
-              <h3 className="mb-2 text-3xl font-black tracking-tight">Progression de Maîtrise</h3>
-              <p className="text-lg font-medium text-indigo-100 opacity-90">
-                Vous avez consolidé {score} concept{score > 1 ? "s" : ""} aujourd&apos;hui.
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-4 md:justify-start">
-                <div className="rounded-xl bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest backdrop-blur-sm">
-                  {Math.round((score / totalQuestions) * 100)}% de réussite
-                </div>
-                <div className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold uppercase tracking-widest shadow-lg shadow-emerald-500/20">
-                  SRS Actif
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      ) : null}
+
     </div>
   );
 }

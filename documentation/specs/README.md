@@ -78,7 +78,7 @@ Le statut initial PENDING signifie **non réceptionné dans ce programme**, pas 
 | `reports-ui/02-analysis.patch` | 09 REPORTS-BASE | VALIDATED (clôture scientifique) | `3303e2bfb`, `9aeac9dbe`, `3427423b4` + propagation `period-comparison`, `overview.zones`, `prioritization`, `elus-dossier` (`countKnownMetric`, activité courante vs historique, corpus tronqué/partiel) ; Vitest 10/10 (43 tests PASS), couverture V8 77.69% stmts / 77.08% branches / 79.21% lines, `typecheck` & `eslint` PASS |
 | `reports-ui/03-print-and-contracts.patch` | 09 REPORTS-BASE | VALIDATED | `3303e2bfb` ; `/prints/report` A4 2 pages Playwright, `noindex`, AuthN & fiches `CURRENT` PASS |
 | `reports-ui/04-generation-tests.patch` | 09 REPORTS-BASE | VALIDATED | `3303e2bfb` ; régressions génération & aperçu PASS |
-| `sentrainer-ui/01-sentrainer.patch` | 16 LEARN-2 | PENDING | à établir |
+| `sentrainer-ui/01-sentrainer.patch` | 16 LEARN-2 | VALIDATED (retiré après intégration) | LEARN-2 ; Vitest 17 fichiers / 49 tests, `typecheck`, ESLint ciblé, E2E public 2/2, Clerk authentifié 1/1 ; candidat retiré après réception |
 | `vulgarisation-ui/01-vulgarisation.patch` | 15 LEARN-1 | PENDING | à établir |
 
 ## Inventaire des autres artefacts et suivi
@@ -104,7 +104,7 @@ L'arbre de référence contient 18 dossiers et 224 fichiers en incluant ce READM
 | [open-data-sciences](./open-data-sciences/README_CODEX.md) | 2 | 1 | 07 DATA : suivi des patches |
 | [pilotage-ui](./pilotage-ui/README_CODEX.md) | 5 | 18 | 10 PIL : PENDING |
 | [reports-ui](./reports-ui/README_CODEX.md) | 4 | 1 | 09 REPORTS-BASE : VALIDATED (conservé pour 20 REPORTS-HUB) |
-| [sentrainer-ui](./sentrainer-ui/README_CODEX.md) | 1 | 2 | 16 LEARN-2 : suivi des patches |
+| `sentrainer-ui` | 0 | 0 | 16 LEARN-2 : VALIDATED (candidat retiré après intégration) |
 | [suppression-charte-dark](./suppression-charte-dark/requirements.md) | 0 | 3 | 23 DS-FINAL : HISTORY / non autorisé |
 | [vulgarisation-ui](./vulgarisation-ui/README_CODEX.md) | 1 | 2 | 15 LEARN-1 : suivi des patches |
 | [Transfert des explications du formulaire](./methodologie-formulaire-actions-transfert.md) | 0 | 1 | 19 METHOD : PENDING |

@@ -43,6 +43,8 @@ describe("learn-deferred-panels", () => {
     );
 
     expect(markup).toContain("The quiz activates as you approach the section.");
+    expect(markup).not.toContain("min-h-[760px]");
+    expect(markup).not.toContain("h-[760px]");
     expect(markup).toContain("role=\"status\"");
     expect(markup).toContain("aria-busy=\"true\"");
   });

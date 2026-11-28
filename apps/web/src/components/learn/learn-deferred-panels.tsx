@@ -88,7 +88,7 @@ const DeferredEnvironmentalQuizComponent = dynamic<EnvironmentalQuizProps>(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[760px] animate-pulse rounded-[2rem] border border-amber-200/70 bg-white/80" />
+      <p role="status" aria-busy="true" className="rounded-xl border border-[color:var(--border-default)] p-4 cmm-text-secondary">Chargement du quiz…</p>
     ),
   },
 );
@@ -285,7 +285,7 @@ export function DeferredEnvironmentalQuiz({
   });
 
   return (
-    <div ref={ref} className="min-h-[760px]">
+    <div ref={ref} className="min-w-0">
       {isInView ? (
         <DeferredEnvironmentalQuizComponent
           initialAccessType={initialAccessType}
@@ -299,7 +299,7 @@ export function DeferredEnvironmentalQuiz({
         <DeferredLoadingShell
           accent="amber"
           message={getQuizDeferredMessage(locale)}
-          heightClassName="h-[760px]"
+          heightClassName="min-h-20 p-4"
         />
       )}
     </div>

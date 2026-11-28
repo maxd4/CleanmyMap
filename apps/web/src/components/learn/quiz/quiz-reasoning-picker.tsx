@@ -141,10 +141,10 @@ export function QuizReasoningPicker({
     : REASONING_TYPES;
 
   return (
-    <div className="space-y-12 py-10">
-      <div className="text-center space-y-4">
+    <div className="space-y-4">
+      <div className="space-y-3">
         {onBackToAccessType ? (
-          <div className="flex justify-center">
+          <div className="flex">
             <button
               type="button"
               onClick={onBackToAccessType}
@@ -155,45 +155,50 @@ export function QuizReasoningPicker({
             </button>
           </div>
         ) : null}
-        <div className="mb-4 inline-flex items-center gap-3 rounded-full border border-emerald-100 bg-emerald-50 px-6 py-2">
-          <Brain className="text-emerald-600" size={20} aria-hidden="true" />
-          <span className="text-sm font-black text-emerald-800 uppercase tracking-widest">
+        <div className="inline-flex items-center gap-2 cmm-text-secondary">
+          <Brain className="text-[color:var(--cmm-family-heading)]" size={20} aria-hidden="true" />
+          <span className="cmm-text-caption font-semibold cmm-text-secondary">
             Parcours Adaptatif
           </span>
         </div>
-        <h2 className="text-4xl md:text-5xl font-black cmm-text-primary tracking-tight">
+        <h2 className="text-2xl font-bold cmm-text-primary tracking-tight">
           Choisissez votre type de raisonnement
         </h2>
-        <p className="text-lg cmm-text-secondary max-w-2xl mx-auto font-medium">
+        <p className="cmm-text-body max-w-2xl">
           Le but n&apos;est pas de mesurer une performance scolaire mais le type de raisonnement mobilisé.
         </p>
       </div>
 
-      <QuizArchitectureStrip locale={locale} summary={quizSummary} className="max-w-6xl mx-auto" />
+      <details className="rounded-xl border border-[color:var(--border-default)] p-3">
+        <summary className="cursor-pointer font-semibold cmm-text-primary">{locale === "fr" ? "Comment fonctionne la révision ?" : "How does review work?"}</summary>
+        <QuizArchitectureStrip locale={locale} summary={quizSummary} className="mt-3" />
 
       <CognitivePrimer
         locale={locale}
         summary={quizSummary}
         highlightRubricId="quiz"
-        className="max-w-6xl mx-auto"
+        className="mt-3"
       />
+      </details>
 
-      <div className="grid grid-cols-1 gap-6 max-w-6xl mx-auto md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visibleReasoningTypes.map((reasoningType) => (
           <button
             key={reasoningType.id}
+            type="button"
             onClick={() => onSelectReasoningType(reasoningType.id)}
-            className="group relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-8 text-left shadow-xl shadow-slate-200/50 transition-all hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-500/10"
+            data-cmm-card-tone="family" data-cmm-card-variant="default" data-cmm-card-size="md"
+            className="cmm-card group relative min-w-0 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
           >
             <div
               className={cn(
-                "mb-6 flex h-14 w-14 items-center justify-center rounded-2xl shadow-inner",
+                "mb-3 flex h-10 w-10 items-center justify-center rounded-2xl shadow-inner",
                 reasoningType.tone,
               )}
             >
               {reasoningType.icon}
             </div>
-            <h3 className="mb-2 text-xl font-black capitalize cmm-text-primary">
+            <h3 className="mb-2 text-base font-bold capitalize cmm-text-primary">
               {reasoningType.label[locale]}
             </h3>
             <p className="text-sm font-medium leading-relaxed cmm-text-secondary">

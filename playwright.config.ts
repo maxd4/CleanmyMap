@@ -122,7 +122,7 @@ export default defineConfig({
     },
     {
       name: "authenticated campaign",
-      testMatch: /authenticated-campaign\.(?:spec|test)\.ts/,
+      testMatch: /(?:authenticated-campaign|learn-sentrainer-authenticated)\.(?:spec|test)\.ts/,
       dependencies: ["global setup"],
       use: { ...devices["Desktop Chrome"] },
     },

@@ -50,7 +50,7 @@ export function useEnvironmentalQuizMode({
     resetSessionState();
     setIsDemoMode(false);
     setSelectedAccessType(accessType);
-    setSelectedTrapLevel(null);
+    if (accessType === "ecole") setSelectedTrapLevel(null);
     setSelectedReasoningType(null);
     setSelectedSchoolLevel(null);
     setSelectedSchoolFormat(DEFAULT_QUIZ_SCHOOL_FORMAT);

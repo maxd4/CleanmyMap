@@ -225,9 +225,7 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
     await expect(page.getByRole("link", { name: "Lancer la démo" }).first()).toBeVisible();
     await page.goto("/learn/sentrainer?mode=demo", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
-    const quizDeferred = page.getByText("Le quiz s'active à l'approche de la section.", { exact: true });
-    await quizDeferred.scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, 600);
+    await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();
     await expect(page.getByRole("progressbar")).toBeVisible({ timeout: 20_000 });
 
     for (let step = 0; step < 20; step += 1) {
@@ -255,17 +253,14 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
 
     await expect(page.getByText("Bilan de session", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/Score/i).first()).toBeVisible();
-    const localProgress = await page.evaluate(() => ({
-      page: localStorage.getItem("cleanmymap.learn.progress"),
-      quiz: localStorage.getItem("cleanmymap.quiz.progress"),
-    }));
+    const localProgress = await page.evaluate(() => localStorage.getItem("cleanmymap.quiz.personal-progress"));
+    expect(localProgress).toBeNull();
     await page.getByRole("button", { name: "Recommencer" }).first().click();
     await page.goto("/learn/sentrainer?mode=demo", { waitUntil: "domcontentloaded" });
-    const replayDeferred = page.getByText("Le quiz s'active à l'approche de la section.", { exact: true });
-    await replayDeferred.scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, 600);
+    await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();
     await expect(page.getByRole("progressbar")).toBeVisible();
     expect(guard.unexpected).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem("cleanmymap.quiz.personal-progress"))).toBe(localProgress);
     await assertNoPageErrors(page, "quiz");
     evidence.push({
       id: "E2E-3B-QUIZ",
@@ -276,5 +271,55 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
       localProgress,
       remoteProgression: "no non-safe API request observed",
     });
+  });
+
+  test("QUIZ PICKER: four keyboard-accessible views remain usable in each display mode and language", async ({ page }) => {
+    const response = await page.goto("/learn/sentrainer", { waitUntil: "domcontentloaded" });
+    expect(response?.status()).toBe(200);
+    await dismissCookies(page);
+    await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();
+    await expect(page.getByRole("tab")).toHaveCount(4);
+
+    const firstTab = page.getByRole("tab", { name: "Quiz individuel" });
+    await firstTab.focus();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: "Démo rapide" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Mode École" }).click();
+    await page.getByRole("button", { name: "Lancer le mode École" }).click();
+    await expect(page.getByText("Mode collectif activé")).toBeVisible();
+    await page.getByRole("button", { name: /3e/ }).click();
+    await expect(page.getByText("Quiz 30 min")).toBeVisible();
+    await expect(page.getByText("Atelier 60 min")).toBeVisible();
+    await page.getByRole("button", { name: "Revenir aux autres modes" }).click();
+
+    for (const mode of ["exhaustif", "minimaliste", "sobre"] as const) {
+      await page.evaluate((displayMode) => {
+        localStorage.setItem("cleanmymap.display_mode", displayMode);
+      }, mode);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.displayMode)).toBe(mode);
+      await expect(page.getByRole("tab")).toHaveCount(4);
+      await expect(page.getByRole("tab", { name: "Quiz individuel" })).toBeVisible();
+    }
+
+    await page.evaluate(() => {
+      localStorage.setItem("cleanmymap.locale", "en");
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("tab", { name: "Individual quiz" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "My progress" })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileLayout = await page.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      quizWidth: document.getElementById("quiz-architecture")?.getBoundingClientRect().width ?? 0,
+    }));
+    expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth);
+    expect(mobileLayout.quizWidth).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const desktopQuizWidth = await page.locator("#quiz-architecture").evaluate((node) => node.getBoundingClientRect().width);
+    expect(desktopQuizWidth).toBeGreaterThan(900);
+    await assertNoPageErrors(page, "quiz-picker");
   });
 });

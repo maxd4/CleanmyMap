@@ -1,62 +1,99 @@
-import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
 import { QuizAccessPicker } from "./quiz-access-picker";
-import { QUIZ_REVIEW_TARGETS } from "@/lib/learning/quiz/quiz-review-targets";
-import {
-  buildQuizPersonalProgressSnapshot,
-  mergeQuizPersonalProgress,
-  type QuizPersonalProgressQuestion,
-} from "@/lib/learning/quiz/quiz-personal-progress";
+import { rendererText } from "@/__tests__/support/action-behavior-test-helpers";
+import type { QuizPersonalProgressSnapshot } from "@/lib/learning/quiz/quiz-personal-progress";
 
-function makeQuestion(
-  id: string,
-  reasoningType: QuizPersonalProgressQuestion["reasoningType"],
-  category: QuizPersonalProgressQuestion["category"],
-): QuizPersonalProgressQuestion {
-  return {
-    id,
-    category,
-    reasoningType,
-    reviewTarget: QUIZ_REVIEW_TARGETS.bonnes_pratiques,
-  };
-}
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+vi.mock("next/dynamic", () => ({ default: () => () => <div data-testid="progress-overview" /> }));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: ComponentProps<"a">) => <a href={href} {...props}>{children}</a>,
+}));
+
+const callbacks = () => ({ onSelectTrapLevel: vi.fn(), onSelectAccessType: vi.fn(), onStartDemoMode: vi.fn() });
+const currentProgress: QuizPersonalProgressSnapshot = {
+  modeStats: [],
+  modeLevels: [{ id: "terrain", label: "Terrain", sessions: 2, correctAnswers: 6, totalQuestions: 8, accuracy: 0.75, lastPlayedAt: "2026-11-28T10:00:00Z", level: 2, levelLabel: "Bronze", detail: "Progression calculée", nextLabel: "Argent", nextSessions: 1 }],
+  masteredSkills: [],
+  skillsToReview: [],
+  errorStats: [],
+  reviewTargets: [],
+  progressSignals: [],
+  badges: [],
+  recommendedMode: null,
+};
 
 describe("QuizAccessPicker", () => {
-  it("renders accessible mode cards and trap-level buttons", () => {
-    const progress = mergeQuizPersonalProgress(null, {
-      mode: "terrain",
-      score: 2,
-      totalQuestions: 3,
-      questions: [makeQuestion("q1", "terrain", "action-terrain")],
-      results: { q1: true },
-      errorCounts: {},
-      playedAt: "2026-06-24T08:00:00.000Z",
-    });
-    const snapshot = buildQuizPersonalProgressSnapshot(progress);
-
-    const markup = renderToStaticMarkup(
-      React.createElement(QuizAccessPicker, {
-        locale: "fr",
-        selectedTrapLevel: null,
-        personalProgress: snapshot,
-        onSelectTrapLevel: () => undefined,
-        onSelectAccessType: () => undefined,
-        onStartDemoMode: () => undefined,
-      }),
-    );
-
-    expect(markup).toContain("type=\"button\"");
-    expect(markup).toContain("Niveau actuel");
-    expect(markup).toContain("Terrain");
-    expect(markup).toContain("Mode de piège");
-    expect(markup).toContain("Niveau de piégeage");
-    expect(markup).toContain("Démo rapide");
-    expect(markup).toContain("Lancer la démo");
+  it("renders the four access tabs and a compact individual quiz on entry", () => {
+    const markup = renderToStaticMarkup(<QuizAccessPicker locale="fr" selectedTrapLevel={null} {...callbacks()} />);
+    expect(markup.match(/role="tab"/g)).toHaveLength(4);
+    expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(markup).toContain("Quiz individuel");
+    expect(markup).toContain("Ma progression");
     expect(markup).toContain("Mode École");
-    expect(markup).toContain("Lancer le mode École");
-    expect(markup).toContain("Voir le kit enseignant");
-    expect(markup).toContain("sans compte obligatoire");
+    expect(markup).toContain("Démo rapide");
+    expect(markup).toContain("Terrain");
+    expect(markup).toContain("Niveau de piégeage");
+    expect(markup).not.toContain("Aucune session terminée sur ce mode");
+  });
+
+  it("provides four translated tabs with one roving keyboard tab stop", () => {
+    for (const [locale, labels] of [
+      ["fr", ["Quiz individuel", "Ma progression", "Mode École", "Démo rapide"]],
+      ["en", ["Individual quiz", "My progress", "School mode", "Quick demo"]],
+    ] as const) {
+      const markup = renderToStaticMarkup(<QuizAccessPicker locale={locale} selectedTrapLevel={null} {...callbacks()} />);
+      expect(markup.match(/role="tab"/g)).toHaveLength(4);
+      expect(markup.match(/role="tab"[^>]*tabindex="0"/g)).toHaveLength(1);
+      for (const label of labels) expect(markup).toContain(label);
+    }
+  });
+
+  it("shows a level only when it comes from an actual personal progress snapshot", () => {
+    const observed = renderToStaticMarkup(<QuizAccessPicker locale="fr" selectedTrapLevel={null} personalProgress={currentProgress} {...callbacks()} />);
+    const absent = renderToStaticMarkup(<QuizAccessPicker locale="fr" selectedTrapLevel={null} {...callbacks()} />);
+    expect(observed).toContain("Niveau actuel : 2 · Bronze");
+    expect(absent).not.toContain("Niveau actuel :");
+    expect(observed).not.toContain("12 questions");
+  });
+
+  it("switches panels, preserves the selected trap prop and delegates existing actions", () => {
+    const actions = callbacks();
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<QuizAccessPicker locale="fr" selectedTrapLevel="high" {...actions} />); });
+    const selectTab = (index: number) => act(() => renderer.root.findAllByProps({ role: "tab" })[index].props.onClick());
+    expect(renderer.root.findAllByProps({ "aria-pressed": true })).toHaveLength(1);
+    const focus = vi.fn();
+    vi.stubGlobal("document", { getElementById: vi.fn(() => ({ focus })) });
+    const schoolTab = renderer.root.findAllByProps({ role: "tab" })[2];
+    const preventDefault = vi.fn();
+    act(() => schoolTab.props.onKeyDown({ key: "ArrowRight", preventDefault }));
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(renderer.root.findAllByProps({ role: "tab" }).map((tab) => tab.props["aria-selected"])).toEqual([false, false, false, true]);
+    act(() => renderer.root.findAllByProps({ role: "tab" })[3].props.onKeyDown({ key: "End", preventDefault }));
+    expect(renderer.root.findAllByProps({ role: "tab" })[3].props["aria-selected"]).toBe(true);
+    selectTab(1);
+    expect(rendererText(renderer)).toContain("Aucune session individuelle terminée");
+    selectTab(2);
+    const school = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer le mode École"));
+    expect(school).toBeDefined();
+    act(() => school!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
+    expect(actions.onSelectAccessType).toHaveBeenCalledWith("ecole");
+    selectTab(3);
+    const demo = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer la démo"));
+    expect(demo).toBeDefined();
+    act(() => demo!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
+    expect(actions.onStartDemoMode).toHaveBeenCalledTimes(1);
+    selectTab(0);
+    expect(renderer.root.findAllByProps({ "aria-pressed": true })).toHaveLength(1);
+    act(() => renderer.unmount());
+    vi.unstubAllGlobals();
   });
 });
+
+function rendererTextFromButton(node: import("react-test-renderer").ReactTestInstance): string {
+  return node.children.map((child) => typeof child === "string" ? child : rendererTextFromButton(child)).join("");
+}
