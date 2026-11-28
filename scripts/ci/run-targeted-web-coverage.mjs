@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { runCoveragePublicationGate, writeCoveragePublicationProof, getCandidateDiffFiles } from "./coverage-publication.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { buildVitestArguments } from "./targeted-web-coverage-command.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -46,12 +47,7 @@ function runVitest({ fullSuite, files }) {
   const webRoot = path.join(repositoryRoot, "apps/web");
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
-  const args = ["vitest"];
-  if (fullSuite) args.push("run");
-  else args.push("related", ...files.map((file) => `src/${file}`));
-  args.push("--coverage", "--coverage.provider=v8", "--coverage.reporter=json-summary", "--coverage.reporter=lcovonly", "--coverage.reportsDirectory=./coverage");
-  if (!fullSuite) for (const file of files) args.push(`--coverage.include=src/${file}`);
-  args.push("--run", "--reporter=json", "--outputFile=coverage/coverage-related-results.json");
+  const args = buildVitestArguments({ fullSuite, files });
   const result = spawnSync("npx", args, {
     cwd: webRoot,
     encoding: "utf8",
