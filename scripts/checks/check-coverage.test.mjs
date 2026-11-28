@@ -455,6 +455,7 @@ test("les propriétaires sensibles connus sont qualifiés par le moteur canoniqu
     "src/lib/clerk-supabase-token.ts",
     "src/lib/chat/runtime-contracts.ts",
     "src/lib/admin/role-management.ts",
+    "src/lib/organizations/report.ts",
   ];
   for (const file of securityFiles) {
     const result = classifyCoverageFile(file);
@@ -462,7 +463,7 @@ test("les propriétaires sensibles connus sont qualifiés par le moteur canoniqu
     assert.equal(result.classificationStatus, "QUALIFIED", file);
   }
 
-  for (const file of ["src/lib/spogomi/preparation/preparation-service.ts", "src/lib/admin/moderation/transition.ts"]) {
+  for (const file of ["src/lib/spogomi/preparation/preparation-service.ts", "src/lib/admin/moderation/transition.ts", "src/lib/organizations/report-summary.ts"]) {
     assert.equal(classifyCoverageFile(file).domain, "business", file);
   }
 });

@@ -121,6 +121,9 @@ const COVERAGE_RISK_CLASSIFICATION_RULES = Object.freeze([
       "src/lib/auth/",
       "src/lib/authz",
       "src/lib/security/",
+      // Organization report source rechecks active membership and resolves
+      // only rows permitted by the current organization/site scope.
+      "src/lib/organizations/report.ts",
       "src/lib/validation/",
       "src/lib/rate-limit/",
       "src/proxy",
@@ -235,6 +238,7 @@ const COVERAGE_RISK_CLASSIFICATION_RULES = Object.freeze([
       "src/lib/time/utc-runtime.ts",
       "src/lib/spogomi/",
       "src/lib/waste/",
+      "src/lib/organizations/report-summary.ts",
       "src/components/environmental-impact-estimator/",
       "src/components/map/",
       "src/components/maps/",
