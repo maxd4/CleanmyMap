@@ -8,9 +8,11 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import {
   getReportGenerationSnapshotById,
+  getOrganizationReportGenerationSnapshotById,
   InvalidReportGenerationIdError,
   listReportGenerationHistory,
   listReportGenerationHistoryPage,
+  listOrganizationReportGenerationHistoryPage,
   persistDerivedReportGeneration,
   persistReportGeneration,
   resolveDirectReportGenerationPersistence,
@@ -70,6 +72,21 @@ const historicalRow = {
   ...dbRow,
   id: historicalId,
   generated_at: payload.data.generatedAt,
+};
+const organizationScope = { organizationId: "33333333-3333-4333-8333-333333333333", siteId: "44444444-4444-4444-8444-444444444444", campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+const organizationPayload = {
+  ...payload,
+  periode: "custom_range" as const,
+  organizationType: "organization",
+  organizationName: "Entreprise",
+  snapshotMetadata: {
+    ...payload.snapshotMetadata,
+    period: { id: "custom_range" as const, from: organizationScope.from, to: organizationScope.to, timeZone: "UTC" as const },
+    scope: { kind: "organization" as const, value: organizationScope.organizationId, label: "Entreprise" },
+    organizationScope,
+    provenance: { type: "organization" as const, source: "organization_report_action_ids" as const, resolvedAt: payload.data.generatedAt, actionCount: 0 },
+  },
+  data: { ...payload.data, periodRange: { from: organizationScope.from, to: organizationScope.to, timeZone: "UTC" as const } },
 };
 
 function mockSnapshotRead(response: unknown) {
@@ -257,6 +274,48 @@ describe("report generation history store", () => {
     expect(idEq).toHaveBeenCalledWith("id", historicalId);
     expect(ownerEq).toHaveBeenCalledWith("created_by_clerk_id", "user-1");
     expect(maybeSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads organization history without restricting manager access to organization-wide rows", async () => {
+    const query = {
+      select: vi.fn(), eq: vi.fn(), is: vi.fn(), ilike: vi.fn(), order: vi.fn(), range: vi.fn(),
+    };
+    for (const method of ["select", "eq", "is", "ilike", "order"]) query[method as keyof typeof query] = vi.fn().mockReturnValue(query) as never;
+    query.range.mockResolvedValue({ data: [dbRow], error: null, count: 1 });
+    getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn().mockReturnValue(query) });
+    await expect(listOrganizationReportGenerationHistoryPage(organizationScope.organizationId, undefined, { search: "Entreprise" })).resolves.toMatchObject({ total: 1, rows: [{ publicationStatus: "private" }] });
+    expect(query.eq).toHaveBeenCalledWith("scope_kind", "organization");
+    expect(query.eq).toHaveBeenCalledWith("organization_id", organizationScope.organizationId);
+    expect(query.is).not.toHaveBeenCalledWith("organization_site_id", null);
+    expect(query.ilike).toHaveBeenCalledWith("title", "%Entreprise%");
+  });
+
+  it("persists the exact organization, site and civil period alongside the immutable snapshot", async () => {
+    const single = vi.fn().mockResolvedValue({ data: { ...dbRow, period_id: "custom_range", scope_kind: "organization", scope_value: organizationScope.organizationId, scope_label: "Entreprise" }, error: null });
+    const select = vi.fn(() => ({ single }));
+    const insert = vi.fn(() => ({ select }));
+    getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ insert })) });
+    await persistReportGeneration({
+      createdByClerkId: "manager-1",
+      input: { payload: organizationPayload, scopeKind: "organization", scopeValue: organizationScope.organizationId, scopeLabel: "Entreprise", detailLevel: "default", modules: dbRow.modules },
+    });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      organization_id: organizationScope.organizationId,
+      organization_site_id: organizationScope.siteId,
+      organization_campaign_id: null,
+      organization_from: organizationScope.from,
+      organization_to: organizationScope.to,
+      snapshot: organizationPayload,
+    }));
+  });
+
+  it("returns no organization snapshot for a missing generation and validates the identifier first", async () => {
+    const { maybeSingle, idEq, ownerEq } = mockSnapshotRead({ data: null, error: null });
+    await expect(getOrganizationReportGenerationSnapshotById(historicalId)).resolves.toBeNull();
+    expect(idEq).toHaveBeenCalledWith("id", historicalId);
+    expect(ownerEq).toHaveBeenCalledWith("scope_kind", "organization");
+    await expect(getOrganizationReportGenerationSnapshotById("invalid")).rejects.toBeInstanceOf(InvalidReportGenerationIdError);
+    expect(maybeSingle).toHaveBeenCalledOnce();
   });
 
   it("reads a current snapshot when PostgREST returns the equivalent UTC offset", async () => {

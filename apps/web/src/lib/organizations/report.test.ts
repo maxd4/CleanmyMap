@@ -19,7 +19,7 @@ vi.mock("@/lib/actions/unified-source/contracts", () => {
   return { toActionContract };
 });
 
-import { loadOrganizationReport } from "./report";
+import { assertOrganizationReportScopeAccess, loadOrganizationReport } from "./report";
 
 const scope = { organizationId: "00000000-0000-4000-8000-000000000001", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
 const actionId = "00000000-0000-4000-8000-000000000011";
@@ -56,5 +56,12 @@ describe("loadOrganizationReport", () => {
     await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
     mocks.rpc.mockResolvedValueOnce(ids(actionId)).mockResolvedValueOnce(ids());
     await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("revalidates the exact authorized action set before historical scope access is returned", async () => {
+    await expect(assertOrganizationReportScopeAccess("clerk-user", scope)).resolves.toEqual({ actionCount: 1 });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    mocks.rpc.mockResolvedValueOnce(ids(actionId)).mockResolvedValueOnce(ids());
+    await expect(assertOrganizationReportScopeAccess("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
   });
 });

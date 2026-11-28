@@ -52,7 +52,12 @@ export function AiMarkdownExportConfirmation({
   tone = "secondary",
   className,
 }: AiMarkdownExportConfirmationProps) {
-  const popoverId = `ai-export-${request.input.type}-${request.input.type === "single_action" ? request.input.actionId : request.input.scope.kind}`;
+  const scopeKey = request.input.type === "single_action"
+    ? request.input.actionId
+    : request.input.type === "organization"
+      ? request.input.scope.organizationId
+      : request.input.scope.kind;
+  const popoverId = `ai-export-${request.input.type}-${scopeKey}`;
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ExportState>("idle");
   const [error, setError] = useState<string | null>(null);

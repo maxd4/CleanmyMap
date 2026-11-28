@@ -20,6 +20,7 @@ vi.mock("@/lib/reports/report-generation-history-store", () => ({
 vi.mock("@/lib/reports/report-generation-payload", () => ({
   InvalidReportGenerationSnapshotError: mocks.InvalidReportGenerationSnapshotError,
 }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: mocks.getSnapshot }));
 
 export function resetReportGenerationExportMocks(generation: unknown): void {
   vi.clearAllMocks();

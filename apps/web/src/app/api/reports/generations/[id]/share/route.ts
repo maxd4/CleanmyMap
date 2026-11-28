@@ -73,7 +73,11 @@ function preview(params: {
 
 async function loadOwnedGeneration(id: string, userId: string) {
   try {
-    return await getReportGenerationSnapshotById(id, userId);
+    const generation = await getReportGenerationSnapshotById(id, userId);
+    if (generation?.scopeKind === "organization") {
+      return NextResponse.json({ error: "Les bilans organisationnels restent privés et ne peuvent pas recevoir de lien public." }, { status: 403 });
+    }
+    return generation;
   } catch (error) {
     if (error instanceof InvalidReportGenerationIdError) {
       return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });

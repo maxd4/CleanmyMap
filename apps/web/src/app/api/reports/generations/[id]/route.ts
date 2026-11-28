@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
-import {
-  getReportGenerationSnapshotById,
-  InvalidReportGenerationIdError,
-} from "@/lib/reports/report-generation-history-store";
+import { InvalidReportGenerationIdError } from "@/lib/reports/report-generation-history-store";
+import { getAccessibleReportGenerationSnapshot } from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
 import { deriveReportGeneration, type DerivationFailure } from "./route.derivation";
@@ -23,7 +21,7 @@ export async function GET(
   if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
   const { id } = await params;
   try {
-    const generation = await getReportGenerationSnapshotById(id, access.userId);
+    const generation = await getAccessibleReportGenerationSnapshot(access.userId, id);
     if (!generation) {
       return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404 });
     }

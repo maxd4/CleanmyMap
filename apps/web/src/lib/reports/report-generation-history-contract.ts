@@ -47,7 +47,7 @@ export type ReportGenerationHistoryInput = {
   payload: PdfReportPayload;
   /** Ephemeral allowlisted projection used only by the Markdown IA endpoint. */
   aiProjection?: AiReportProjection;
-  scopeKind: "global" | "account" | "association" | "arrondissement" | "single_action";
+  scopeKind: "global" | "account" | "association" | "arrondissement" | "single_action" | "organization";
   scopeValue: string;
   scopeLabel: string;
   detailLevel: DetailLevelId;

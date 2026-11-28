@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 
 const authMock = vi.hoisted(() => vi.fn());
 const snapshotMock = vi.hoisted(() => vi.fn());
@@ -11,12 +12,15 @@ const renderMock = vi.hoisted(() => vi.fn());
 const auditMock = vi.hoisted(() => vi.fn());
 const downloadMock = vi.hoisted(() => vi.fn());
 const uploadMock = vi.hoisted(() => vi.fn());
+const revalidateMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: authMock }));
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
   getReportGenerationSnapshotById: snapshotMock,
   InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
 }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: snapshotMock, revalidateOrganizationReportScope: revalidateMock }));
+vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: class OrganizationServiceError extends Error { constructor(public status: number) { super(); } } }));
 vi.mock("@/lib/reports/report-generation-payload", () => ({
   InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {},
 }));
@@ -42,6 +46,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { GET } from "./route";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 
 const generationId = "11111111-1111-4111-8111-111111111111";
 const generation = {
@@ -90,6 +95,7 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     auditMock.mockResolvedValue(undefined);
     uploadMock.mockResolvedValue({ error: null });
     downloadMock.mockResolvedValue({ data: new Blob(["%PDF-1.7"], { type: "application/pdf" }), error: null });
+    revalidateMock.mockResolvedValue(undefined);
   });
 
   it("requires owner authentication before reading the snapshot", async () => {
@@ -175,6 +181,14 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(response.headers.get("Content-Type")).toBe("application/pdf");
     expect(auditMock).toHaveBeenCalledTimes(2);
     expect(renderMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[403, "n'est plus autorisé"], [409, "a changé pendant la génération"]] as const)("withholds a rendered organization PDF after scope authorization changes (%i)", async (status, message) => {
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization", organizationScope: { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" } });
+    revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(status));
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining(message) });
   });
 
   it("fails explicitly when Storage cannot confirm the uploaded artifact", async () => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
 const getSnapshotMock = vi.hoisted(() => vi.fn());
@@ -11,6 +12,7 @@ vi.mock("@/lib/reports/report-generation-history-store", () => ({
   getReportGenerationSnapshotById: getSnapshotMock,
   InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
 }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: getSnapshotMock }));
 
 vi.mock("@/lib/reports/report-generation-payload", () => ({
   InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {},
@@ -66,7 +68,7 @@ describe("GET /api/reports/generations/[id]", () => {
     const response = await GET(request(), { params: Promise.resolve({ id }) });
 
     expect(response.status).toBe(200);
-    expect(getSnapshotMock).toHaveBeenCalledWith(id, "user-1");
+    expect(getSnapshotMock).toHaveBeenCalledWith("user-1", id);
     await expect(response.json()).resolves.toEqual({ generation });
   });
 
@@ -92,7 +94,7 @@ describe("GET /api/reports/generations/[id]", () => {
     getSnapshotMock.mockResolvedValueOnce(null);
     const missingResponse = await GET(request(), { params: Promise.resolve({ id }) });
     expect(missingResponse.status).toBe(404);
-    expect(getSnapshotMock).toHaveBeenCalledWith(id, "user-1");
+    expect(getSnapshotMock).toHaveBeenCalledWith("user-1", id);
 
     getSnapshotMock.mockRejectedValueOnce(new Error("history unavailable"));
     const unavailableResponse = await GET(request(), { params: Promise.resolve({ id }) });

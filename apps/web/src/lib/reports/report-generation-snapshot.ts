@@ -1,4 +1,5 @@
 import type { ReportDataAvailability } from "@/lib/reports/data-availability";
+import type { OrganizationReportScope } from "@/lib/organizations/contracts";
 import type { DetailLevelId, ModuleState, PeriodId } from "@/lib/reports/report-pdf-data";
 import { REPORT_GENERATION_FILTERS_VERSION } from "@/lib/reports/generation-period";
 import {
@@ -26,7 +27,8 @@ type ReportGenerationSnapshotScopeKind =
   | "account"
   | "association"
   | "arrondissement"
-  | "single_action";
+  | "single_action"
+  | "organization";
 
 export type ReportGenerationSnapshotProvenance =
   | {
@@ -38,6 +40,12 @@ export type ReportGenerationSnapshotProvenance =
   | {
       type: "multi_action";
       source: "public.actions";
+      resolvedAt: string;
+      actionCount: number;
+    }
+  | {
+      type: "organization";
+      source: "organization_report_action_ids";
       resolvedAt: string;
       actionCount: number;
     };
@@ -81,6 +89,8 @@ export type ReportGenerationSnapshotMetadata = {
     failedSources: string[];
     communityEvents: NonNullable<ReportDataAvailability["communityEventsAvailability"]>;
   };
+  /** Exact private filters required to authorize a shared historical snapshot. */
+  organizationScope?: OrganizationReportScope;
 };
 
 export function buildReportGenerationSnapshotMetadata(params: {
@@ -98,6 +108,7 @@ export function buildReportGenerationSnapshotMetadata(params: {
     communityEventsAvailability: NonNullable<ReportDataAvailability["communityEventsAvailability"]>;
     sourceHealth: NonNullable<ReportDataAvailability["sourceHealth"]>;
   };
+  organizationScope?: OrganizationReportScope;
 }): ReportGenerationSnapshotMetadata {
   return {
     snapshotSchemaVersion: REPORT_SNAPSHOT_SCHEMA_VERSION,
@@ -121,5 +132,6 @@ export function buildReportGenerationSnapshotMetadata(params: {
       failedSources: [...(params.dataAvailability.sourceHealth?.failedSources ?? [])],
       communityEvents: params.dataAvailability.communityEventsAvailability,
     },
+    ...(params.organizationScope ? { organizationScope: params.organizationScope } : {}),
   };
 }

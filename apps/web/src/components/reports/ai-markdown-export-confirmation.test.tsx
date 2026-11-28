@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiMarkdownExportConfirmation } from "./ai-markdown-export-confirmation";
+import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -16,7 +17,7 @@ const request = {
 
 const mounted: Array<{ host: HTMLDivElement; root: Root }> = [];
 
-function mount() {
+function mount(requestValue: ReportGenerationRequest = request) {
   const host = document.createElement("div");
   document.body.append(host);
   let root!: Root;
@@ -24,7 +25,7 @@ function mount() {
     root = createRoot(host);
     root.render(
       <AiMarkdownExportConfirmation
-        request={request}
+        request={requestValue}
         triggerLabel="Exporter les données"
         fallbackFilename="cleanmymap-action-00000000-0000-4000-8000-000000000001-rapport-ia.md"
       />,
@@ -123,5 +124,30 @@ describe("AiMarkdownExportConfirmation", () => {
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Erreur réseau");
     expect(click).not.toHaveBeenCalled();
+  });
+
+  it.each([[413, "taille maximale"], [429, "Trop de demandes"]] as const)("maps rejected export status %i to its safe copy", async (status, message) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
+    const { trigger } = mount();
+    act(() => trigger.click());
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    await act(async () => { confirm?.click(); await Promise.resolve(); });
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(message);
+  });
+
+  it("uses its safe fallback filename and supports an organization scoped confirmation identity", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("brief", { headers: { "Content-Disposition": 'attachment; filename="bad name.md"' } })));
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:report"), revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const organizationRequest: ReportGenerationRequest = {
+      input: { type: "organization", scope: { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" } },
+      detailLevel: "default", modules: request.modules,
+    };
+    const { trigger } = mount(organizationRequest);
+    act(() => trigger.click());
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    await act(async () => { confirm?.click(); await Promise.resolve(); });
+    expect(click).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="status"]')?.textContent).toBe("Téléchargement confirmé.");
   });
 });

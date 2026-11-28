@@ -122,6 +122,17 @@ describe("historical report PDF sharing", () => {
     expect(downloadMock).not.toHaveBeenCalled();
   });
 
+  it("refuses public link creation for organization snapshots", async () => {
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization" });
+    const preview = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(preview.status).toBe(403);
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization" });
+    const created = await POST(request({ theme: "impact", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(created.status).toBe(403);
+    expect(createMock).not.toHaveBeenCalled();
+    expect(artifactMock).not.toHaveBeenCalled();
+  });
+
   it("returns a preview without exposing a token and lists only share metadata", async () => {
     const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
     const body = previewResponseSchema.parse(await response.json());

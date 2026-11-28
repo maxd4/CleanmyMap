@@ -60,6 +60,22 @@ begin
   begin
     insert into public.report_generations (
       id, generated_at, created_by_clerk_id, title, filename, period_id,
+      scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+      organization_from, organization_to
+    ) values (
+      gen_random_uuid(), now(), 'reports-persistent-contract-owner',
+      'incomplete organization report', 'incomplete-organization.pdf', 'custom_range',
+      'organization', '', 'Synthetic organization', 'default', '{}'::jsonb,
+      '{"snapshotMetadata":{"scope":{"kind":"organization"}}}'::jsonb,
+      '2030-01-01', '2030-12-31'
+    );
+    raise exception 'organization report without an authorized persisted scope was accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into public.report_generations (
+      id, generated_at, created_by_clerk_id, title, filename, period_id,
       scope_kind, scope_label, detail_level, modules, snapshot
     ) values (
       gen_random_uuid(), now(), 'reports-persistent-contract-owner',

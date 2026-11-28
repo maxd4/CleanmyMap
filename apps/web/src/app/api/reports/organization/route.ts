@@ -45,7 +45,13 @@ export async function POST(request: Request) {
     }
     if (parsed.data.format === "summary") {
       const summary = summarizeOrganizationReport(rows);
-      return json(comparisonRows ? { ...summary, comparison: summarizeOrganizationReport(comparisonRows) } : summary);
+      return json({
+        ...summary,
+        ...(currentAuthorization.role === "member" ? {} : {
+          eligibleCollections: rows.map((row) => ({ actionId: row.actionId, date: row.date })),
+        }),
+        ...(comparisonRows ? { comparison: summarizeOrganizationReport(comparisonRows) } : {}),
+      });
     }
     const columns = ["period","date","massKg","impactMassKg","massCalculatedKg","massSource","butts","participations","durationMinutes","collectorsCount","collectorsCountProvenance","wasteCategories","wasteBreakdown","wasteMeasurementMethod","placeType","individualHours"] as const;
     const exportRows = [

@@ -75,6 +75,7 @@ function configureLibraryPage(rows: unknown[], count: number) {
     eq: vi.fn(),
     order: vi.fn(),
     range: vi.fn().mockResolvedValue({ data: rows, error: null, count }),
+    maybeSingle: vi.fn().mockResolvedValue({ data: { scope_kind: "global" }, error: null }),
   };
   for (const method of ["select", "is", "ilike", "eq", "order"]) {
     query[method as keyof typeof query] = vi.fn().mockReturnValue(query) as never;
@@ -142,6 +143,12 @@ describe("report publication dates", () => {
     expect(JSON.stringify(page)).not.toContain("createdByClerkId");
   });
 
+  it("suppresses any legacy organization report from public library metadata", async () => {
+    const query = configureLibraryPage([databaseRow("2026-10-18T12:00:00.000Z", null)], 1);
+    query.maybeSingle.mockResolvedValueOnce({ data: { scope_kind: "organization" }, error: null });
+    await expect(listPublicReportLibraryPage()).resolves.toMatchObject({ rows: [], total: 1 });
+  });
+
   it("distinguishes active, absent and failed owner-scoped publication reads", async () => {
     const query = {
       select: vi.fn(),
@@ -149,6 +156,7 @@ describe("report publication dates", () => {
       is: vi.fn(),
       maybeSingle: vi.fn()
         .mockResolvedValueOnce({ data: databaseRow("2026-10-18T12:00:00.000Z", null), error: null })
+        .mockResolvedValueOnce({ data: { scope_kind: "global" }, error: null })
         .mockResolvedValueOnce({ data: null, error: null })
         .mockResolvedValueOnce({ data: null, error: new Error("publication read failed") }),
     };

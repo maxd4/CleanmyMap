@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import {
   getSnapshotMock,
   requireAuthenticatedAccessMock,
@@ -42,7 +43,7 @@ describe("GET historical scientific CSV", () => {
     const response = await invoke();
 
     expect(response.status).toBe(200);
-    expect(getSnapshotMock).toHaveBeenCalledWith(HISTORICAL_REPORT_ID, "user-1");
+    expect(getSnapshotMock).toHaveBeenCalledWith("user-1", HISTORICAL_REPORT_ID);
   });
 
   it("returns CSV with explicit missing-data status and download headers", async () => {

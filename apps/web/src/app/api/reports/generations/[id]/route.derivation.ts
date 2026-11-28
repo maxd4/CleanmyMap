@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import {
-  getReportGenerationSnapshotById,
   InvalidReportGenerationIdError,
   persistDerivedReportGeneration,
   resolveDerivedReportGenerationPersistence,
 } from "@/lib/reports/report-generation-history-store";
+import { getAccessibleReportGenerationSnapshot } from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
 import {
   assertReportGenerationCanBeDerived,
@@ -14,7 +14,7 @@ import {
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
 import { releaseReportExportSlot, reserveReportExportSlot } from "@/lib/reports/report-export-quota";
 
-type Source = NonNullable<Awaited<ReturnType<typeof getReportGenerationSnapshotById>>>;
+type Source = NonNullable<Awaited<ReturnType<typeof getAccessibleReportGenerationSnapshot>>>;
 type Item = Awaited<ReturnType<typeof persistDerivedReportGeneration>>;
 
 export type DerivationFailure =
@@ -35,7 +35,7 @@ export type DerivationResult =
 
 async function resolveDerivationSource(id: string, userId: string): Promise<{ source: Source } | { failure: DerivationFailure }> {
   try {
-    const source = await getReportGenerationSnapshotById(id, userId);
+    const source = await getAccessibleReportGenerationSnapshot(userId, id);
     return source ? { source } : { failure: { kind: "not_found" } };
   } catch (error) {
     if (error instanceof InvalidReportGenerationIdError) return { failure: { kind: "invalid_id" } };

@@ -23,7 +23,7 @@ const scope = {
 beforeEach(() => {
   mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "clerk-session-user" });
   mocks.rateLimit.mockResolvedValue(null);
-  mocks.loadOrganizationReport.mockResolvedValue([{ date: "2026-06-01", massKg: 0, impactMassKg: null, massSource: null, butts: null, participations: 0, durationMinutes: null }]);
+  mocks.loadOrganizationReport.mockResolvedValue([{ actionId: "00000000-0000-4000-8000-000000000099", date: "2026-06-01", massKg: 0, impactMassKg: null, massSource: null, butts: null, participations: 0, durationMinutes: null }]);
   mocks.readOrganization.mockResolvedValue({ role: "owner" });
 });
 
@@ -67,7 +67,10 @@ describe("POST /api/reports/organization", () => {
     }));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(await response.json()).toMatchObject({ actions: 1, massKg: { value: 0, known: 1, total: 1 } });
+    expect(await response.json()).toMatchObject({
+      actions: 1, massKg: { value: 0, known: 1, total: 1 },
+      eligibleCollections: [{ actionId: "00000000-0000-4000-8000-000000000099", date: "2026-06-01" }],
+    });
     expect(mocks.loadOrganizationReport).toHaveBeenCalledWith("clerk-session-user", scope);
     expect(mocks.readOrganization).toHaveBeenCalledTimes(2);
   });
@@ -143,8 +146,18 @@ describe("POST /api/reports/organization", () => {
   });
 
   it("allows members to read collective aggregates but refuses detailed CSV exports", async () => {
-    mocks.readOrganization.mockResolvedValueOnce({ role: "member" });
+    mocks.readOrganization.mockResolvedValueOnce({ role: "member" }).mockResolvedValueOnce({ role: "member" });
     const { POST } = await import("./route");
+    const aggregate = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, format: "summary" }),
+    }));
+    expect(aggregate.status).toBe(200);
+    expect(await aggregate.json()).not.toHaveProperty("eligibleCollections");
+    vi.clearAllMocks();
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "clerk-session-user" });
+    mocks.rateLimit.mockResolvedValue(null);
+    mocks.readOrganization.mockResolvedValueOnce({ role: "member" });
     const response = await POST(new Request("https://example.test/api/reports/organization", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ scope, format: "csv" }),

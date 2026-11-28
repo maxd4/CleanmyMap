@@ -6,6 +6,8 @@ import type { ReportGenerationHistoryFilters } from "@/lib/reports/report-genera
 import {
   listReportGenerationHistoryPage,
 } from "@/lib/reports/report-generation-history-store";
+import { listAccessibleOrganizationReportHistory } from "@/lib/reports/organization-report-history-access";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
 import { generateReportGeneration } from "./route.generation";
 
@@ -20,6 +22,7 @@ const periodIdSchema = z.enum([
   "full_history",
 ]);
 const historyQuerySchema = z.object({
+  organizationId: z.string().uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
   search: z.string().trim().max(120).default(""),
@@ -50,8 +53,14 @@ export async function GET(request: Request) {
   };
 
   try {
-    return NextResponse.json(await listReportGenerationHistoryPage(access.userId, filters));
+    const history = parsed.data.organizationId
+      ? await listAccessibleOrganizationReportHistory(access.userId, parsed.data.organizationId, filters)
+      : await listReportGenerationHistoryPage(access.userId, filters);
+    return NextResponse.json(history, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof OrganizationServiceError) {
+      return NextResponse.json({ error: error.status === 403 ? "Périmètre non autorisé." : error.status === 409 ? "Le périmètre a changé; actualisez l’historique." : "Historique temporairement indisponible." }, { status: error.status, headers: { "Cache-Control": "private, no-store" } });
+    }
     console.error("Report generation history listing failed", {
       userId: access.userId,
       error: error instanceof Error ? error.message : "unknown_error",

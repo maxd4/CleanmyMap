@@ -22,6 +22,11 @@ export type MultiActionReportGenerationRequest = ReportGenerationRequestOptions 
   };
 };
 
+export type OrganizationReportGenerationRequest = ReportGenerationRequestOptions & {
+  input: { type: "organization"; scope: import("@/lib/organizations/contracts").OrganizationReportScope };
+};
+
 export type ReportGenerationRequest =
   | SingleActionReportGenerationRequest
-  | MultiActionReportGenerationRequest;
+  | MultiActionReportGenerationRequest
+  | OrganizationReportGenerationRequest;

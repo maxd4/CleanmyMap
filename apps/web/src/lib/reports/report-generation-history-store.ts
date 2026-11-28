@@ -36,6 +36,7 @@ export type ReportGenerationSnapshotRecord = {
   detailLevel: ReportGenerationHistoryInput["detailLevel"];
   modules?: ModuleState | null;
   snapshot: ReportGenerationHistoryInput["payload"];
+  organizationScope?: import("@/lib/organizations/contracts").OrganizationReportScope;
   theme?: ReportGenerationHistoryInput["theme"];
 };
 
@@ -86,6 +87,32 @@ function isReportGenerationDbSnapshotRow(value: unknown): value is ReportGenerat
     typeof row.scope_label === "string" &&
     typeof row.detail_level === "string" &&
     (row.theme === null || row.theme === undefined || row.theme === "impact" || row.theme === "scientific");
+}
+
+function parseSnapshotRecord(rawData: unknown): ReportGenerationSnapshotRecord {
+  if (!isReportGenerationDbSnapshotRow(rawData)) throw new InvalidReportGenerationSnapshotError();
+  const row = rawData;
+  let snapshot;
+  try {
+    snapshot = parseReportGenerationPayload(row.snapshot);
+  } catch (error) {
+    if (error instanceof InvalidReportGenerationSnapshotError) throw error;
+    throw new InvalidReportGenerationSnapshotError();
+  }
+  assertSnapshotMatchesHistoryRow(snapshot, row);
+  return {
+    id: row.id,
+    filename: row.filename,
+    generatedAt: row.generated_at,
+    scopeKind: row.scope_kind,
+    scopeValue: row.scope_value,
+    scopeLabel: row.scope_label,
+    detailLevel: row.detail_level,
+    modules: isReportModuleState(row.modules) ? row.modules : null,
+    theme: row.theme ?? null,
+    snapshot,
+    ...(snapshot.snapshotMetadata?.organizationScope ? { organizationScope: snapshot.snapshotMetadata.organizationScope } : {}),
+  };
 }
 
 function hasSameModules(left: ModuleState, right: unknown): boolean {
@@ -200,6 +227,16 @@ function normalizeLimit(limit: number): number {
   return Math.min(Math.max(Math.trunc(limit), 1), 50);
 }
 
+function organizationPersistenceColumns(scope: import("@/lib/organizations/contracts").OrganizationReportScope | undefined) {
+  return {
+    organization_id: scope?.organizationId ?? null,
+    organization_site_id: scope?.siteId ?? null,
+    organization_campaign_id: scope?.campaignId ?? null,
+    organization_from: scope?.from ?? null,
+    organization_to: scope?.to ?? null,
+  };
+}
+
 function toHistoryMetadata(
   row: ReportGenerationDbMetadataRow,
 ): ReportGenerationHistoryMetadata {
@@ -281,6 +318,40 @@ export async function listReportGenerationHistoryPage(
   };
 }
 
+export async function listOrganizationReportGenerationHistoryPage(
+  organizationId: string,
+  siteId: string | null | undefined,
+  filters: ReportGenerationHistoryFilters = {},
+): Promise<ReportGenerationHistoryPage> {
+  if (!isUuid(organizationId) || (siteId !== null && siteId !== undefined && !isUuid(siteId))) throw new InvalidReportGenerationIdError();
+  const page = normalizePage(filters.page);
+  const pageSize = normalizeLimit(filters.pageSize ?? REPORT_GENERATION_HISTORY_LIMIT);
+  const search = filters.search?.trim();
+  let query = getSupabaseAdminClient()
+    .from("report_generations")
+    .select(REPORT_GENERATION_HISTORY_METADATA_SELECT, { count: "exact" })
+    .eq("scope_kind", "organization")
+    .eq("organization_id", organizationId);
+  if (siteId !== undefined) {
+    query = siteId ? query.eq("organization_site_id", siteId) : query.is("organization_site_id", null);
+  }
+  if (search) query = query.ilike("title", `%${search.slice(0, 120)}%`);
+  if (filters.periodId) query = query.eq("period_id", filters.periodId);
+  if (filters.theme) query = query.eq("theme", filters.theme);
+  const ascending = filters.sort === "asc";
+  const { data, error, count } = await query
+    .order("generated_at", { ascending })
+    .order("id", { ascending })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+  if (error) throw error;
+  const rows = ((data ?? []) as ReportGenerationDbMetadataRow[])
+    .map(toHistoryRow)
+    .filter((row): row is ReportGenerationHistoryRow => Boolean(row))
+    .map((row) => ({ ...row, publicationStatus: "private" as const, publicationPublishedAt: null }));
+  const total = count ?? rows.length;
+  return { rows, page, pageSize, total, hasNextPage: page * pageSize < total, hasPreviousPage: page > 1 };
+}
+
 export async function getReportGenerationSnapshotById(
   id: string,
   createdByClerkId: string,
@@ -300,39 +371,19 @@ export async function getReportGenerationSnapshotById(
     throw error;
   }
 
-  const rawData: unknown = data;
-  if (!rawData) {
-    return null;
-  }
-  if (!isReportGenerationDbSnapshotRow(rawData)) {
-    throw new InvalidReportGenerationSnapshotError();
-  }
-  const row = rawData;
+  return data ? parseSnapshotRecord(data) : null;
+}
 
-  let snapshot;
-  try {
-    snapshot = parseReportGenerationPayload(row.snapshot);
-  } catch (error) {
-    if (error instanceof InvalidReportGenerationSnapshotError) {
-      throw error;
-    }
-    throw new InvalidReportGenerationSnapshotError();
-  }
-
-  assertSnapshotMatchesHistoryRow(snapshot, row);
-
-  return {
-    id: row.id,
-    filename: row.filename,
-    generatedAt: row.generated_at,
-    scopeKind: row.scope_kind,
-    scopeValue: row.scope_value,
-    scopeLabel: row.scope_label,
-    detailLevel: row.detail_level,
-    modules: isReportModuleState(row.modules) ? row.modules : null,
-    theme: row.theme ?? null,
-    snapshot,
-  };
+export async function getOrganizationReportGenerationSnapshotById(id: string): Promise<ReportGenerationSnapshotRecord | null> {
+  if (!isUuid(id)) throw new InvalidReportGenerationIdError();
+  const { data, error } = await getSupabaseAdminClient()
+    .from("report_generations")
+    .select(REPORT_GENERATION_SNAPSHOT_SELECT)
+    .eq("id", id)
+    .eq("scope_kind", "organization")
+    .maybeSingle();
+  if (error) throw error;
+  return data ? parseSnapshotRecord(data) : null;
 }
 
 export type ReportGenerationPersistenceResolution =
@@ -448,6 +499,7 @@ export async function persistReportGeneration(params: {
     scope_label: params.input.scopeLabel,
     detail_level: params.input.detailLevel,
     theme: params.input.theme ?? null,
+    ...organizationPersistenceColumns(payload.snapshotMetadata.organizationScope),
     modules: params.input.modules,
     snapshot: payload,
   };
@@ -499,6 +551,7 @@ export async function persistDerivedReportGeneration(params: {
     scope_label: metadata.scope.label,
     detail_level: metadata.detailLevel,
     theme: params.source.theme ?? null,
+    ...organizationPersistenceColumns(metadata.organizationScope),
     modules: metadata.modules,
     snapshot: current,
   };

@@ -9,6 +9,7 @@ import {
   findActiveReportPdfShareByTokenHash,
   hashReportPdfShareToken,
 } from "@/lib/reports/report-generation-pdf-share-store";
+import { getOrganizationReportGenerationSnapshotById } from "@/lib/reports/report-generation-history-store";
 
 export const runtime = "nodejs";
 
@@ -53,6 +54,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   if (!share) return invalidShareResponse();
 
   try {
+    if (await getOrganizationReportGenerationSnapshotById(share.generationId)) return invalidShareResponse();
     const artifact = await getReportPdfArtifactById({
       artifactId: share.artifactId,
       generationId: share.generationId,

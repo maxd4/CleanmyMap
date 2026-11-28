@@ -15,6 +15,10 @@ Les paramètres de génération déterminent **quelles données entrent dans un 
 
 Le générateur multi-actions accepte les périmètres `global`, `account`, `association` et `arrondissement`, ainsi que `thirty_days`, `three_months`, `six_months`, `twelve_months`, `current_year`, `full_history` et `custom_range`. Les dates personnalisées sont deux dates civiles inclusives `YYYY-MM-DD`, interprétées en UTC sur `dates.observedAt`. Le périmètre `single_action` est un contrat distinct : son identifiant est résolu côté serveur et ses bornes restent verrouillées sur l'action. Pour le fonctionnement courant, voir la [fiche `/reports`](../../pages_site/routes/03-cartographie-impact/reports/reports-README.md) et le code associé.
 
+### Bilans organisationnels — candidat Lot 03
+
+Le contrat candidat de `POST /api/reports/generations` accepte `input.type = "organization"` avec un scope strict `{ organizationId, siteId, campaignId, from, to }`. Le serveur résout les adhésions et identifiants d'actions via les owners Organisation existants; aucune donnée de rapport n'est acceptée du navigateur. Le scope est conservé dans le snapshot v2 et les colonnes de persistance servent à retrouver les métadonnées de génération sans élargir la lecture. Les rôles `owner`/`manager` accèdent aux scopes autorisés; `site_manager` reste borné à son site et sans campagne; `member` n'obtient pas de snapshot détaillé. Ce contrat reste `CANDIDATE` jusqu'à l'application de `20261128000008` et la preuve PostgreSQL/exécution correspondante; il n'étend pas le schéma multi-actions ci-dessus.
+
 ### Export Markdown IA — réutilisation du contrat `CURRENT`
 
 `POST /api/reports/ai-export` accepte les mêmes entrées mono-action et

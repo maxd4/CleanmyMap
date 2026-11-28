@@ -44,6 +44,31 @@ describe("report generation payload contract", () => {
     expect(isReportGenerationPayload(withMissingIndicator)).toBe(true);
   });
 
+  it("requires an exact private organization scope in current snapshots", () => {
+    const organizationScope = { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    const current = {
+      ...payload,
+      snapshotSchemaVersion: 2 as const,
+      snapshotMetadata: {
+        snapshotSchemaVersion: 2 as const,
+        templateVersion: "reports-template-v1",
+        rendererVersion: "official-report-html-v1",
+        generatedAt: payload.data.generatedAt,
+        period: { id: "custom_range" as const, from: organizationScope.from, to: organizationScope.to, timeZone: "UTC" as const },
+        scope: { kind: "organization" as const, value: organizationScope.organizationId, label: "Entreprise" },
+        organizationScope,
+        detailLevel: "default" as const,
+        modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true },
+        provenance: { type: "organization" as const, source: "organization_report_action_ids" as const, resolvedAt: payload.data.generatedAt, actionCount: 0 },
+        methodology: { proxyVersion: "not_used", qualityRulesVersion: "organization-report-projection-v1" },
+        dataAvailability: { truncated: false, availableSources: ["actions"], failedSources: [], communityEvents: "unavailable" as const },
+      },
+    };
+    expect(parseReportGenerationPayload(current).snapshotMetadata?.organizationScope).toEqual(organizationScope);
+    expect(isReportGenerationPayload({ ...current, snapshotMetadata: { ...current.snapshotMetadata, scope: { ...current.snapshotMetadata.scope, value: "22222222-2222-4222-8222-222222222222" } } })).toBe(false);
+    expect(isReportGenerationPayload({ ...current, snapshotMetadata: { ...current.snapshotMetadata, organizationScope: undefined } })).toBe(false);
+  });
+
   it("rejects an incompatible historical snapshot explicitly", () => {
     const invalid = {
       ...payload,

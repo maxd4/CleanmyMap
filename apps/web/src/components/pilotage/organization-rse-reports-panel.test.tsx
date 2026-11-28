@@ -20,6 +20,7 @@ const result = {
   butts: metric(12, 1, 2), participationsCumulative: metric(5, 1, 2), collectors: metric(3, 1, 2),
   actionDurationMinutes: metric(70, 1, 2), uniquePeople: metric(null, 0, 2), individualHoursDemonstrated: metric(null, 0, 2),
   provenance: { massDeclaredKg: { counts: { declared: 1 }, known: 1, total: 2, coverage: 0.5 } },
+  eligibleCollections: [{ actionId: "00000000-0000-4000-8000-000000000099", date: "2026-06-01" }],
   annual: { "2025": { actions: 1 }, "2026": { actions: 1 } },
 };
 
@@ -37,7 +38,12 @@ function render(props: Partial<ComponentProps<typeof OrganizationRseReportsPanel
 
 beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({ ok: true, json: async () => init?.body && String(init.body).includes("comparisonScope") ? { ...result, comparison: result } : result, blob: async () => new Blob(["period,date\ncurrent,2026-01-01"]) }));
+  fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => ({ ok: true, json: async () => {
+    if (!init?.method) return { rows: [] };
+    const body = String(init.body ?? "");
+    if (body.includes('"type":"organization"')) return { item: { id: "00000000-0000-4000-8000-000000000099", report: "Bilan", period: "2026", perimeter: "Entreprise", detail: "Complet", generatedAt: "28/11/26" } };
+    return body.includes("comparisonScope") ? { ...result, comparison: result } : result;
+  }, blob: async () => new Blob(["period,date\ncurrent,2026-01-01"]) }));
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
@@ -46,12 +52,14 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks()
 describe("OrganizationRseReportsPanel", () => {
   it("loads only after the report view is used and presents known coverage and annual bars", async () => {
     render();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("organizationId=");
     await act(async () => { host.querySelector<HTMLButtonElement>("button")?.click(); });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(host.textContent).toContain("4 · 1/2 (50%)");
     expect(host.textContent).toContain("Heures individuelles démontrées : inconnues");
     expect(host.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain("2025, 1");
+    expect(host.querySelector('a[href*="actionId=00000000-0000-4000-8000-000000000099"]')?.textContent).toBe("Ouvrir la collecte");
   });
 
   it("compares two locations using the same campaign and period", async () => {
@@ -63,7 +71,7 @@ describe("OrganizationRseReportsPanel", () => {
       if (compare) { setSelect?.call(compare, siteB); compare.dispatchEvent(new Event("change", { bubbles: true })); }
     });
     await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Calculer le bilan")?.click(); });
-    const payload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const payload = JSON.parse(String(fetchMock.mock.calls.find(call => String(call[1]?.body).includes("comparisonScope"))?.[1]?.body));
     expect(payload.comparisonScope).toMatchObject({ organizationId: orgId, siteId: siteB, from: "2026-01-01", to: "2026-12-31" });
     expect(host.textContent).toContain("Comparaison");
   });
@@ -78,9 +86,10 @@ describe("OrganizationRseReportsPanel", () => {
       if (end) { setInput?.call(end, "2025-12-31"); end.dispatchEvent(new Event("input", { bubbles: true })); }
     });
     await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Calculer le bilan")?.click(); });
-    const payload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const payload = JSON.parse(String(fetchMock.mock.calls.find(call => String(call[1]?.body).includes("comparisonScope"))?.[1]?.body));
     expect(payload.comparisonScope).toMatchObject({ from: "2025-01-01", to: "2025-12-31" });
     expect([...host.querySelectorAll("button")].find(button => button.textContent === "Exporter le CSV détaillé")?.disabled).toBe(true);
+    expect(host.querySelector('a[href*="actionId="]')).toBeNull();
   });
 
   it("downloads an allowlisted CSV for responsible roles", async () => {
@@ -89,7 +98,7 @@ describe("OrganizationRseReportsPanel", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     render();
     await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Exporter le CSV détaillé")?.click(); });
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).format).toBe("csv");
+    expect(JSON.parse(String(fetchMock.mock.calls.find(call => String(call[1]?.body).includes('"format":"csv"'))?.[1]?.body)).format).toBe("csv");
     expect(create).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
   });
@@ -115,5 +124,24 @@ describe("OrganizationRseReportsPanel", () => {
     expect(host.textContent).not.toContain("Comparer avec l’établissement");
     render({ active: false, workspace: { ...baseWorkspace, role: "site_manager", site_id: siteA } });
     expect(host.textContent).not.toContain("Comparer avec l’établissement");
+  });
+
+  it("generates a canonical private organization snapshot and exposes its authenticated PDF history", async () => {
+    render();
+    await act(async () => { host.querySelector<HTMLButtonElement>('button')?.click(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Générer le PDF privé")?.click(); });
+    const request = fetchMock.mock.calls.find(call => String(call[1]?.body).includes('"type":"organization"'));
+    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ input: { type: "organization", scope: { organizationId: orgId, from: "2026-01-01", to: "2026-12-31" } }, theme: "impact" });
+    expect(host.textContent).toContain("Bilan");
+    expect(host.querySelector('a[href*="/api/reports/generations/"]')?.getAttribute("href")).toContain("/pdf?theme=impact");
+    await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Recréer depuis le snapshot")?.click(); });
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/api/reports/generations/00000000-0000-4000-8000-000000000099`), expect.objectContaining({ method: "POST" }));
+  });
+
+  it("shows an unavailable state when private history cannot be loaded", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "denied" }) });
+    render();
+    await act(async () => { await Promise.resolve(); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Bilan indisponible");
   });
 });

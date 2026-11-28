@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PdfReportPayload } from "@/lib/pdf-export/simple-pdf";
+import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
 import {
   REPORT_SNAPSHOT_SCHEMA_VERSION,
   REPORT_RENDERER_VERSION,
@@ -83,7 +84,7 @@ const snapshotMetadataSchema = z.object({
     timeZone: z.literal("UTC"),
   }).strict(),
   scope: z.object({
-    kind: z.enum(["global", "account", "association", "arrondissement", "single_action"]),
+    kind: z.enum(["global", "account", "association", "arrondissement", "single_action", "organization"]),
     value: z.string(),
     label: z.string().min(1),
   }).strict(),
@@ -102,6 +103,12 @@ const snapshotMetadataSchema = z.object({
       resolvedAt: z.string().datetime(),
       actionCount: z.number().int().positive(),
     }).strict(),
+    z.object({
+      type: z.literal("organization"),
+      source: z.literal("organization_report_action_ids"),
+      resolvedAt: z.string().datetime(),
+      actionCount: z.number().int().nonnegative(),
+    }).strict(),
   ]),
   methodology: z.object({
     proxyVersion: z.string().min(1),
@@ -113,7 +120,15 @@ const snapshotMetadataSchema = z.object({
     failedSources: z.array(z.string()),
     communityEvents: z.enum(["available", "partial", "unavailable"]),
   }).strict(),
-}).strict();
+  organizationScope: organizationReportScopeSchema.optional(),
+}).strict().superRefine((value, context) => {
+  if (value.scope.kind === "organization" && (!value.organizationScope || value.scope.value !== value.organizationScope.organizationId)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "Organization snapshots require an exact, matching private scope." });
+  }
+  if (value.scope.kind !== "organization" && value.organizationScope) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "Organization scope metadata is not valid for this report kind." });
+  }
+});
 
 const reportGenerationPayloadSchema = z.object({
   title: z.string().trim().min(1).max(240),

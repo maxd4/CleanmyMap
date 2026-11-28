@@ -4,10 +4,9 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import { assertReportRendererCompatibility, IncompatibleReportRendererError } from "@/lib/pdf-export/browser-report";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
-import {
-  getReportGenerationSnapshotById,
-  InvalidReportGenerationIdError,
-} from "@/lib/reports/report-generation-history-store";
+import { InvalidReportGenerationIdError, type ReportGenerationSnapshotRecord } from "@/lib/reports/report-generation-history-store";
+import { getAccessibleReportGenerationSnapshot, revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 import {
   claimReportPdfArtifact,
   downloadReportPdfArtifact,
@@ -109,7 +108,7 @@ async function renderOwnedReportPdf(params: {
   }
 }
 
-type ReportGeneration = NonNullable<Awaited<ReturnType<typeof getReportGenerationSnapshotById>>>;
+type ReportGeneration = ReportGenerationSnapshotRecord;
 type PdfDownload = Awaited<ReturnType<typeof downloadReportPdfArtifact>>;
 type PdfDeliveryResult = PdfDownload | { kind: "in_progress" };
 
@@ -182,7 +181,7 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
 
   let generation;
   try {
-    generation = await getReportGenerationSnapshotById(id, access.userId);
+    generation = await getAccessibleReportGenerationSnapshot(access.userId, id);
   } catch (error) {
     if (error instanceof InvalidReportGenerationIdError) {
       return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });
@@ -219,6 +218,16 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
       );
     }
     if (!downloaded.data) throw new Error("PDF artifact recovery did not complete.");
+    if (generation.scopeKind === "organization" && generation.organizationScope) {
+      try {
+        await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
+      } catch (error) {
+        if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
+          return NextResponse.json({ error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la génération du PDF." }, { status: error.status, headers: { "Cache-Control": "private, no-store" } });
+        }
+        throw error;
+      }
+    }
     try {
       await appendAdminOperationAudit({
         operationId,

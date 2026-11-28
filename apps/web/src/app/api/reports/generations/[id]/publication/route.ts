@@ -32,7 +32,11 @@ function parseTheme(value: unknown): ReportPublicLibraryTheme | null {
 
 async function loadGeneration(id: string, userId: string) {
   try {
-    return await getReportGenerationSnapshotById(id, userId);
+    const generation = await getReportGenerationSnapshotById(id, userId);
+    if (generation?.scopeKind === "organization") {
+      return NextResponse.json({ error: "Les bilans organisationnels ne peuvent pas être publiés." }, { status: 403 });
+    }
+    return generation;
   } catch (error) {
     if (error instanceof InvalidReportGenerationIdError) return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });
     if (error instanceof InvalidReportGenerationSnapshotError) return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422 });
@@ -110,6 +114,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
   const { id } = await params;
   try {
+    const generation = await getReportGenerationSnapshotById(id, access.userId);
+    if (generation?.scopeKind === "organization") {
+      return NextResponse.json({ error: "Les bilans organisationnels ne peuvent pas être publiés." }, { status: 403 });
+    }
     const publication = await revokeReportPublication({ generationId: id, createdByClerkId: access.userId });
     if (!publication) return NextResponse.json({ error: "Publication introuvable." }, { status: 404 });
     await audit(access.userId, id, "revoke_report");

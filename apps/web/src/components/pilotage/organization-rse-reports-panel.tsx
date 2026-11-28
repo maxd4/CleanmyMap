@@ -19,7 +19,12 @@ type Props = {
 };
 
 type Metric = { value: number | null; known: number; total: number; coverage?: number | null };
-type Summary = Record<string, unknown> & { annual?: Record<string, { actions?: number }> };
+type Summary = Record<string, unknown> & {
+  annual?: Record<string, { actions?: number }>;
+  eligibleCollections?: Array<{ actionId: string; date: string }>;
+};
+type HistoryRow = { id: string; report: string; period: string; perimeter: string; detail: string; generatedAt: string };
+type HistoryPage = { rows: HistoryRow[] };
 
 const metricLabels = {
   fr: { actions: "Collectes admissibles", massDeclaredKg: "Masse déclarée (kg)", massCalculatedKg: "Masse calculée distincte (kg)", butts: "Mégots", participationsCumulative: "Participations cumulées", collectors: "Ramasseurs déclarés", actionDurationMinutes: "Durées des actions (min)" },
@@ -44,15 +49,18 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
   const { locale, active, organizationId, workspace, siteId, campaignId, from, to } = props;
   const isEn = locale === "en";
   const text = isEn
-    ? { title: "RSE reports", hint: "Completed eligible collections only. Participations are not unique people.", site: "Location", allSites: "All locations", campaign: "Campaign", allCampaigns: "All campaigns", from: "From", to: "To", compareFrom: "Compare from", compareTo: "Compare to", compareSite: "Compare location", noSiteComparison: "No location comparison", calculate: "Calculate report", export: "Export detailed CSV", loading: "Loading report…", unavailable: "Report unavailable or the scope changed.", unknown: "Unknown", people: "Unique people: unknown", hours: "Demonstrated individual hours: unknown", annual: "Collections by year", comparison: "Comparison", provenance: "Data source", memberNote: "Detailed exports are reserved for organization managers." }
-    : { title: "Bilans RSE", hint: "Collectes terminées admissibles uniquement. Les participations ne sont pas des personnes uniques.", site: "Établissement", allSites: "Tous les établissements", campaign: "Campagne", allCampaigns: "Toutes les campagnes", from: "Du", to: "Au", compareFrom: "Comparer depuis", compareTo: "Comparer jusqu’au", compareSite: "Comparer avec l’établissement", noSiteComparison: "Aucune comparaison", calculate: "Calculer le bilan", export: "Exporter le CSV détaillé", loading: "Chargement du bilan…", unavailable: "Bilan indisponible ou périmètre modifié.", unknown: "Inconnu", people: "Personnes uniques : inconnu", hours: "Heures individuelles démontrées : inconnues", annual: "Collectes par année", comparison: "Comparaison", provenance: "Provenance des données", memberNote: "Les exports détaillés sont réservés aux responsables d’organisation." };
+    ? { title: "RSE reports", hint: "Completed eligible collections only. Participations are not unique people.", site: "Location", allSites: "All locations", campaign: "Campaign", allCampaigns: "All campaigns", from: "From", to: "To", compareFrom: "Compare from", compareTo: "Compare to", compareSite: "Compare location", noSiteComparison: "No location comparison", calculate: "Calculate report", export: "Export detailed CSV", generatePdf: "Generate private PDF", history: "Shared report history", download: "Download PDF", replay: "Recreate from snapshot", loading: "Loading report…", unavailable: "Report unavailable or the scope changed.", unknown: "Unknown", people: "Unique people: unknown", hours: "Demonstrated individual hours: unknown", annual: "Collections by year", eligible: "Eligible collections in this scope", openCollection: "Open collection", comparison: "Comparison", provenance: "Data source", memberNote: "Detailed exports are reserved for organization managers." }
+    : { title: "Bilans RSE", hint: "Collectes terminées admissibles uniquement. Les participations ne sont pas des personnes uniques.", site: "Établissement", allSites: "Tous les établissements", campaign: "Campagne", allCampaigns: "Toutes les campagnes", from: "Du", to: "Au", compareFrom: "Comparer depuis", compareTo: "Comparer jusqu’au", compareSite: "Comparer avec l’établissement", noSiteComparison: "Aucune comparaison", calculate: "Calculer le bilan", export: "Exporter le CSV détaillé", generatePdf: "Générer le PDF privé", history: "Historique partagé des rapports", download: "Télécharger le PDF", replay: "Recréer depuis le snapshot", loading: "Chargement du bilan…", unavailable: "Bilan indisponible ou périmètre modifié.", unknown: "Inconnu", people: "Personnes uniques : inconnues", hours: "Heures individuelles démontrées : inconnues", annual: "Collectes par année", eligible: "Collectes admissibles dans ce périmètre", openCollection: "Ouvrir la collecte", comparison: "Comparaison", provenance: "Provenance des données", memberNote: "Les exports détaillés sont réservés aux responsables d’organisation." };
   const [compareFrom, setCompareFrom] = useState("");
   const [compareTo, setCompareTo] = useState("");
   const [comparisonSite, setComparisonSite] = useState<{ scope: string; id: string }>({ scope: "", id: "" });
   const [summaryResult, setSummaryResult] = useState<{ signature: string; summary: Summary; comparison: Summary | null } | null>(null);
   const [errorResult, setErrorResult] = useState<{ signature: string; message: string } | null>(null);
   const [busySignature, setBusySignature] = useState<string | null>(null);
+  const [historyResult, setHistoryResult] = useState<{ organizationId: string; value: HistoryPage } | null>(null);
+  const [historyErrorFor, setHistoryErrorFor] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const historyControllerRef = useRef<AbortController | null>(null);
   const scopeSignature = [organizationId, siteId, campaignId, from, to].join("|");
   const comparisonSiteId = comparisonSite.scope === scopeSignature ? comparisonSite.id : "";
   const signature = [scopeSignature, comparisonSiteId, compareFrom, compareTo].join("|");
@@ -62,6 +70,9 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
   const busy = busySignature === signature;
   const canManage = workspace.role !== "member";
   const labels = metricLabels[locale];
+  const history = historyResult?.organizationId === organizationId ? historyResult.value : null;
+  const historyError = historyErrorFor === organizationId;
+  const historyBusy = active && canManage && !history && !historyError;
 
   useEffect(() => {
     controllerRef.current?.abort();
@@ -73,11 +84,29 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
   }, [signature]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
+  useEffect(() => () => historyControllerRef.current?.abort(), []);
   useEffect(() => {
     if (active) return;
     controllerRef.current?.abort();
     controllerRef.current = null;
   }, [active]);
+
+  useEffect(() => {
+    historyControllerRef.current?.abort();
+    if (!active || !canManage) return;
+    const controller = new AbortController();
+    historyControllerRef.current = controller;
+    const requestOrganizationId = organizationId;
+    void fetch(`/api/reports/generations?organizationId=${encodeURIComponent(requestOrganizationId)}&pageSize=12`, { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("history_unavailable");
+        return await response.json() as HistoryPage;
+      })
+      .then(value => { if (!controller.signal.aborted && organizationId === requestOrganizationId) setHistoryResult({ organizationId: requestOrganizationId, value }); })
+      .catch(() => { if (!controller.signal.aborted && organizationId === requestOrganizationId) setHistoryErrorFor(requestOrganizationId); })
+      .finally(() => { if (historyControllerRef.current === controller) historyControllerRef.current = null; });
+    return () => controller.abort();
+  }, [active, canManage, organizationId]);
 
   async function load(format: "summary" | "csv") {
     controllerRef.current?.abort();
@@ -130,6 +159,51 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
     }
   }
 
+  async function generatePdf() {
+    const requestSignature = signature;
+    setBusySignature(requestSignature);
+    setErrorResult(null);
+    try {
+      const response = await fetch("/api/reports/generations", {
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: { type: "organization", scope: { organizationId, siteId: siteId || null, campaignId: campaignId || null, from, to } },
+          detailLevel: "default",
+          modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: true, detailedFiles: true },
+          theme: "impact",
+        }),
+      });
+      const result = await response.json() as { item?: HistoryRow; error?: string };
+      if (!response.ok || !result.item?.id) throw new Error(result.error ?? "generation_unavailable");
+      if (!active || signature !== requestSignature) return;
+      setHistoryResult(current => ({
+        organizationId,
+        value: { rows: [result.item!, ...(current?.organizationId === organizationId ? current.value.rows : []).filter(row => row.id !== result.item!.id)] },
+      }));
+    } catch {
+      if (active && signature === requestSignature) setErrorResult({ signature: requestSignature, message: text.unavailable });
+    } finally {
+      setBusySignature(null);
+    }
+  }
+
+  async function replay(id: string) {
+    const requestOrganizationId = organizationId;
+    try {
+      const response = await fetch(`/api/reports/generations/${encodeURIComponent(id)}`, { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error("replay_unavailable");
+      const body = await response.json() as { item?: HistoryRow };
+      if (body.item && organizationId === requestOrganizationId) {
+        setHistoryResult(current => ({
+          organizationId: requestOrganizationId,
+          value: { rows: [body.item!, ...(current?.organizationId === requestOrganizationId ? current.value.rows : []).filter(row => row.id !== body.item!.id)] },
+        }));
+      }
+    } catch {
+      if (organizationId === requestOrganizationId) setHistoryErrorFor(requestOrganizationId);
+    }
+  }
+
   function renderMetrics(data: Summary, label: string) {
     return <section aria-label={label} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {Object.entries(labels).map(([key, title]) => <article key={key} className="rounded-lg border border-slate-200 p-3">
@@ -169,12 +243,21 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
     </div>
     <div className="flex flex-wrap gap-2"><button type="button" disabled={!active || busy || !from || !to || (Boolean(compareFrom) !== Boolean(compareTo))} onClick={() => void load("summary")}>{text.calculate}</button>
       <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void load("csv")}>{text.export}</button>
+      <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void generatePdf()}>{text.generatePdf}</button>
     </div>
     {!canManage ? <p>{text.memberNote}</p> : null}
+    {canManage ? <section aria-label={text.history} className="space-y-2"><h3 className="font-semibold">{text.history}</h3>{historyBusy ? <p role="status">{text.loading}</p> : null}{historyError ? <p role="alert">{text.unavailable}</p> : null}<ul className="space-y-2">{(history?.rows ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 p-3"><span>{row.report} · {row.period} · {row.perimeter} · {row.generatedAt}</span><span className="flex gap-2"><a href={`/api/reports/generations/${encodeURIComponent(row.id)}/pdf?theme=impact`}>{text.download}</a><button type="button" onClick={() => void replay(row.id)}>{text.replay}</button></span></li>)}</ul></section> : null}
     {busy ? <p role="status">{text.loading}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {summary ? <>
       {renderMetrics(summary, text.title)}
+      {canManage && summary.eligibleCollections ? <section aria-label={text.eligible}>
+        <h3 className="font-semibold">{text.eligible}</h3>
+        <ul className="list-disc pl-5">{summary.eligibleCollections.map((collection) => <li key={collection.actionId}>
+          <time dateTime={collection.date}>{collection.date}</time>{" · "}
+          <a href={`/actions/new?tab=after&actionId=${encodeURIComponent(collection.actionId)}`}>{text.openCollection}</a>
+        </li>)}</ul>
+      </section> : null}
       {comparison ? <div className="space-y-3"><h3 className="font-semibold">{text.comparison}</h3>{renderMetrics(comparison, text.comparison)}</div> : null}
       {annual.length ? <figure><figcaption className="font-semibold">{text.annual}</figcaption><div role="img" aria-label={`${text.annual}: ${annual.map(([year, row]) => `${year}, ${row.actions ?? 0}`).join("; ")}`} className="flex min-h-32 items-end gap-3 border-b border-l border-slate-300 p-3">
         {annual.map(([year, row]) => <div key={year} className="flex min-w-8 flex-1 flex-col items-center gap-1"><span>{row.actions ?? 0}</span><div className="w-full max-w-16 bg-emerald-700" style={{ height: `${Math.max(4, ((row.actions ?? 0) / maxAnnual) * 112)}px` }} /><span>{year}</span></div>)}

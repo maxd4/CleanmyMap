@@ -56,6 +56,7 @@ describe("report publication projection", () => {
 
   it.each([
     [{ ...generation, scopeKind: "single_action" as const }, "mono-action"],
+    [{ ...generation, scopeKind: "organization" as const }, "organization scope"],
     [{ ...generation, snapshot: { ...generation.snapshot, organizationName: "Association privée" } }, "organization"],
     [{ ...generation, snapshot: { ...generation.snapshot, data: { ...generation.snapshot.data, rows: [{ email: "private@example.com" }] } } }, "private rows"],
   ])("rejects unsafe publication projection (%s)", (...args: unknown[]) => {

@@ -106,6 +106,16 @@ describe("report publication route", () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
+  it("refuses public publication and revocation commands for organization snapshots", async () => {
+    snapshotMock.mockResolvedValue({ ...generation, scopeKind: "organization" });
+    expect((await GET(request(), { params: Promise.resolve({ id: generationId }) })).status).toBe(403);
+    expect((await POST(request("POST", { theme: "scientific" }), { params: Promise.resolve({ id: generationId }) })).status).toBe(403);
+    expect((await DELETE(request("DELETE"), { params: Promise.resolve({ id: generationId }) })).status).toBe(403);
+    expect(publicationMock).not.toHaveBeenCalled();
+    expect(createMock).not.toHaveBeenCalled();
+    expect(revokeMock).not.toHaveBeenCalled();
+  });
+
   it("requires the exact ready PDF variant before publishing", async () => {
     artifactMock.mockResolvedValueOnce(null);
 

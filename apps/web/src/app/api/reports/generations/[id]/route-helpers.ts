@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
-import {
-  getReportGenerationSnapshotById,
-  InvalidReportGenerationIdError,
-} from "@/lib/reports/report-generation-history-store";
+import { InvalidReportGenerationIdError, type ReportGenerationSnapshotRecord } from "@/lib/reports/report-generation-history-store";
+import { getAccessibleReportGenerationSnapshot, revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
 
-type ReportGeneration = Awaited<ReturnType<typeof getReportGenerationSnapshotById>>;
+type ReportGeneration = ReportGenerationSnapshotRecord | null;
 
 export function buildReportGenerationExportHeaders(
   generation: NonNullable<ReportGeneration>,
@@ -35,11 +33,15 @@ export async function executeReportGenerationRoute(
   render: (generation: NonNullable<ReportGeneration>) => Response,
 ): Promise<Response> {
   try {
-    const generation = await getReportGenerationSnapshotById(id, userId);
+    const generation = await getAccessibleReportGenerationSnapshot(userId, id);
     if (!generation) {
       return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404 });
     }
-    return render(generation);
+    const response = render(generation);
+    if (generation.scopeKind === "organization" && generation.organizationScope) {
+      await revalidateOrganizationReportScope(userId, generation.organizationScope);
+    }
+    return response;
   } catch (error) {
     if (error instanceof InvalidReportGenerationIdError) {
       return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });

@@ -4,10 +4,12 @@ const authMock = vi.hoisted(() => vi.fn());
 const rateLimitMock = vi.hoisted(() => vi.fn());
 const revokeMock = vi.hoisted(() => vi.fn());
 const auditMock = vi.hoisted(() => vi.fn());
+const snapshotMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: authMock }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: rateLimitMock }));
 vi.mock("@/lib/reports/report-generation-pdf-share-store", () => ({ revokeReportPdfShare: revokeMock }));
+vi.mock("@/lib/reports/report-generation-history-store", () => ({ getReportGenerationSnapshotById: snapshotMock }));
 vi.mock("@/lib/admin/audit/operation-audit", () => ({ appendAdminOperationAudit: auditMock }));
 
 import { DELETE } from "./route";
@@ -63,5 +65,13 @@ describe("DELETE /api/reports/generations/[id]/share/[shareId]", () => {
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ revoked: true, auditWarning: true });
     expect(revokeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses public-share revocation through the private organization-report path", async () => {
+    snapshotMock.mockResolvedValueOnce({ scopeKind: "organization" });
+    const response = await DELETE(new Request("https://cleanmymap.test"), { params: Promise.resolve({ id: generationId, shareId }) });
+    expect(response.status).toBe(403);
+    expect(revokeMock).not.toHaveBeenCalled();
+    expect(auditMock).not.toHaveBeenCalled();
   });
 });

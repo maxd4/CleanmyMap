@@ -159,8 +159,8 @@ export const platformAuthorizationContract = {
     GET: {
       expected: "Authenticated user may load an authorized Reports generation snapshot",
       dimensions: ["authentication", "ownership"],
-      actual: "requireAuthenticatedAccess before loading the requested generation snapshot",
-      evidence: ["requireAuthenticatedAccess", "getReportGenerationSnapshotById"],
+      actual: "requireAuthenticatedAccess before revalidating the caller's current owner or organization scope for the requested generation snapshot",
+      evidence: ["requireAuthenticatedAccess", "getAccessibleReportGenerationSnapshot"],
     },
     POST: {
       expected: "Authenticated owner may derive a compatible Reports generation snapshot with the existing daily quota and audit contract",
@@ -175,13 +175,14 @@ export const platformAuthorizationContract = {
   },
   "reports/generations/[id]/pdf": {
     GET: {
-      expected: "Authenticated owner may download the immutable PDF artifact for their Reports generation snapshot",
+      expected: "Authenticated owner or currently authorized organization manager may download the private PDF artifact for their Reports generation snapshot",
       dimensions: ["authentication", "ownership", "audit"],
-      actual: "requireAuthenticatedAccess + owner-scoped snapshot lookup + private Storage artifact claim/read + audit",
+      actual: "requireAuthenticatedAccess + current owner or organization-scope revalidation + private Storage artifact claim/read + permission revalidation before delivery + audit",
       evidenceScope: "module",
       evidence: [
         "requireAuthenticatedAccess",
-        "getReportGenerationSnapshotById",
+        "getAccessibleReportGenerationSnapshot",
+        "revalidateOrganizationReportScope",
         "claimReportPdfArtifact",
         "REPORT_PDF_ARTIFACT_BUCKET",
         "appendAdminOperationAudit",

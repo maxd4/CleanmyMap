@@ -39,7 +39,11 @@ export async function listPublicReportLibraryPage(filters: ReportPublicLibraryFi
   if (filters.theme) query = query.eq("theme", filters.theme);
   const { data, error, count } = await query.order("published_at", { ascending: filters.sort === "asc" }).order("id", { ascending: filters.sort === "asc" }).range((page - 1) * pageSize, page * pageSize - 1);
   if (error) throw error;
-  const rows = ((data ?? []) as Record<string, unknown>[]).map(toRecord).map(projectReportPublicationRow);
+  const records = ((data ?? []) as Record<string, unknown>[]).map(toRecord);
+  const publicRecords = await Promise.all(records.map(async (record) =>
+    await isOrganizationGeneration(record.generationId) ? null : record,
+  ));
+  const rows = publicRecords.filter((record): record is ReportPublicationRecord => record !== null).map(projectReportPublicationRow);
   const total = count ?? rows.length;
   return { rows, page, pageSize, total, hasNextPage: page * pageSize < total, hasPreviousPage: page > 1 };
 }
@@ -47,7 +51,19 @@ export async function listPublicReportLibraryPage(filters: ReportPublicLibraryFi
 export async function getActiveReportPublicationById(id: string): Promise<ReportPublicationRecord | null> {
   const { data, error } = await getSupabaseAdminClient().from("report_generation_publications").select(SELECT).eq("id", id).is("revoked_at", null).maybeSingle();
   if (error) throw error;
-  return data ? toRecord(data as Record<string, unknown>) : null;
+  if (!data) return null;
+  const record = toRecord(data as Record<string, unknown>);
+  return await isOrganizationGeneration(record.generationId) ? null : record;
+}
+
+async function isOrganizationGeneration(generationId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdminClient()
+    .from("report_generations")
+    .select("scope_kind")
+    .eq("id", generationId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { scope_kind?: unknown } | null)?.scope_kind === "organization";
 }
 
 export async function getReportPublicationForOwner(params: { generationId: string; createdByClerkId: string }): Promise<ReportPublicationRecord | null> {

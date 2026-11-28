@@ -21,6 +21,13 @@ async function authorizedIds(actor: string, scope: OrganizationReportScope) {
   return ids;
 }
 
+export async function assertOrganizationReportScopeAccess(actor: string, scope: OrganizationReportScope) {
+  const initial = await authorizedIds(actor, scope);
+  const final = await authorizedIds(actor, scope);
+  if (initial.length !== final.length || initial.some((id) => !final.includes(id))) throw new OrganizationServiceError(409);
+  return { actionCount: final.length };
+}
+
 export async function loadOrganizationReport(actor: string, scope: OrganizationReportScope) {
   const initial = await authorizedIds(actor, scope);
   const ids = initial;
@@ -34,6 +41,7 @@ export async function loadOrganizationReport(actor: string, scope: OrganizationR
   const contracts = rows.map(row => toActionContract(row));
   const projected = contracts.map(toReportsExportRow);
   const result = projected.map((row, index) => ({
+    actionId: contracts[index]?.id ?? ids[index] ?? "",
     date: row.Date, massKg: row.Masse_Kg_Declaree, impactMassKg: row.Masse_Kg_Impact, massCalculatedKg: null,
     massSource: row.Origine_Masse, butts: row.Megots, participations: row.Bénévoles,
     durationMinutes: row.Durée_Min,

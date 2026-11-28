@@ -68,6 +68,9 @@ export class ReportPublicationProjectionError extends Error {
 export function assertReportPublicationEligibility(
   generation: ReportGenerationSnapshotRecord,
 ): void {
+  if (generation.scopeKind === "organization") {
+    throw new ReportPublicationProjectionError("Les bilans organisationnels privés ne sont jamais publiables.");
+  }
   if (generation.scopeKind === "single_action") {
     throw new ReportPublicationProjectionError("Les rapports mono-action ne sont pas publiables dans la bibliothèque commune.");
   }

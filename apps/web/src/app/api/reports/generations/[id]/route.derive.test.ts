@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { z } from "zod";
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
@@ -18,6 +19,7 @@ vi.mock("@/lib/reports/report-generation-history-store", () => ({
   resolveDerivedReportGenerationPersistence: resolvePersistenceMock,
   InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
 }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: getSnapshotMock }));
 vi.mock("@/lib/reports/report-export-quota", () => ({
   reserveReportExportSlot: reserveQuotaMock,
   releaseReportExportSlot: releaseQuotaMock,
@@ -113,7 +115,7 @@ describe("POST /api/reports/generations/[id]", () => {
 
     expect(response.status).toBe(200);
     expect(source).toEqual(sourceBefore);
-    expect(getSnapshotMock).toHaveBeenCalledWith(sourceId, "user-1");
+    expect(getSnapshotMock).toHaveBeenCalledWith("user-1", sourceId);
     const persistCall = persistDerivedMock.mock.calls.at(-1)?.[0];
     expect(persistCall).toMatchObject({
       createdByClerkId: "user-1",
@@ -424,7 +426,7 @@ describe("POST /api/reports/generations/[id]", () => {
     const response = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
 
     expect(response.status).toBe(200);
-    expect(getSnapshotMock).toHaveBeenCalledWith(sourceId, "owner-2");
+    expect(getSnapshotMock).toHaveBeenCalledWith("owner-2", sourceId);
     expect(persistDerivedMock.mock.calls.at(-1)?.[0]).toMatchObject({ createdByClerkId: "owner-2" });
     expect(reserveQuotaMock).toHaveBeenCalledWith("owner-2");
   });

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 
 const enforceRateLimitMock = vi.hoisted(() => vi.fn());
 const findShareMock = vi.hoisted(() => vi.fn());
 const hashTokenMock = vi.hoisted(() => vi.fn((token: string) => `hash:${token}`));
 const artifactMock = vi.hoisted(() => vi.fn());
 const downloadMock = vi.hoisted(() => vi.fn());
+const organizationSnapshotMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimit: enforceRateLimitMock }));
 vi.mock("@/lib/reports/report-generation-pdf-share-store", () => ({
@@ -16,6 +18,7 @@ vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
   downloadReportPdfArtifact: downloadMock,
   isConfirmedReportPdfArtifactStorageAbsence: (error: { status?: unknown; statusCode?: unknown; code?: unknown } | null) => error?.status === 404 || error?.statusCode === 404 || error?.code === "not_found",
 }));
+vi.mock("@/lib/reports/report-generation-history-store", () => ({ getOrganizationReportGenerationSnapshotById: organizationSnapshotMock }));
 
 import { GET } from "./route";
 
@@ -54,6 +57,7 @@ describe("GET /api/reports/shared/[token]", () => {
     findShareMock.mockResolvedValue(share);
     artifactMock.mockResolvedValue(artifact);
     downloadMock.mockResolvedValue({ data: new Blob(["%PDF-1.7"], { type: "application/pdf" }), error: null });
+    organizationSnapshotMock.mockResolvedValue(null);
   });
 
   it("serves only the exact active shared PDF and never accepts a report id from the caller", async () => {
@@ -72,6 +76,13 @@ describe("GET /api/reports/shared/[token]", () => {
       theme: share.theme,
       rendererVersion: share.rendererVersion,
     });
+  });
+
+  it("rejects any organization snapshot even if an old public token exists", async () => {
+    organizationSnapshotMock.mockResolvedValueOnce({ id: share.generationId, scopeKind: "organization" });
+    const response = await GET(request(), { params: Promise.resolve({ token }) });
+    expect(response.status).toBe(404);
+    expect(artifactMock).not.toHaveBeenCalled();
   });
 
   it.each([

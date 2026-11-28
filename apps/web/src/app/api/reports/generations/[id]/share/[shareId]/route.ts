@@ -4,6 +4,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
 import { revokeReportPdfShare } from "@/lib/reports/report-generation-pdf-share-store";
+import { getReportGenerationSnapshotById } from "@/lib/reports/report-generation-history-store";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   }
 
   try {
+    const generation = await getReportGenerationSnapshotById(id, access.userId);
+    if (generation?.scopeKind === "organization") {
+      return NextResponse.json({ error: "Le partage public des bilans organisationnels est interdit." }, { status: 403 });
+    }
     const share = await revokeReportPdfShare({
       shareId,
       generationId: id,

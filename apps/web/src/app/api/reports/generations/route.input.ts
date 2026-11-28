@@ -20,6 +20,9 @@ import {
   reportAdvancedFiltersSchema,
   ReportAdvancedFilterSourceUnavailableError,
 } from "@/lib/reports/report-advanced-filters";
+import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
+import { OrganizationServiceError } from "@/lib/organizations/service";
+import { buildOrganizationReportGenerationInput } from "@/lib/reports/organization-report-generation";
 
 export const MAX_REPORT_GENERATION_REQUEST_BYTES = 2 * 1024 * 1024;
 const detailLevelSchema = z.enum(["concis", "default", "exhaustif"]);
@@ -60,10 +63,17 @@ const multiActionRequestSchema = z.object({
   modules: modulesSchema.strict(),
   theme: reportThemeSchema.optional(),
 }).strict();
+const organizationReportRequestSchema = z.object({
+  input: z.object({ type: z.literal("organization"), scope: organizationReportScopeSchema }).strict(),
+  detailLevel: detailLevelSchema,
+  modules: modulesSchema.strict(),
+  theme: reportThemeSchema.optional(),
+}).strict();
 
 export type ParsedReportGenerationRequest =
   | { kind: "single_action"; request: Extract<ReportGenerationRequest, { input: { type: "single_action" } }> }
-  | { kind: "multi_action"; request: Extract<ReportGenerationRequest, { input: { type: "multi_action" } }> };
+  | { kind: "multi_action"; request: Extract<ReportGenerationRequest, { input: { type: "multi_action" } }> }
+  | { kind: "organization"; request: Extract<ReportGenerationRequest, { input: { type: "organization" } }> };
 
 function hasTypedInput(value: unknown): boolean {
   return Boolean(value && typeof value === "object" && Object.prototype.hasOwnProperty.call(value, "input"));
@@ -91,12 +101,14 @@ export async function parseReportGenerationRequest(
   }
   const singleAction = singleActionRequestSchema.safeParse(body.data);
   const multiAction = multiActionRequestSchema.safeParse(body.data);
-  if (hasTypedInput(body.data) && !singleAction.success && !multiAction.success) {
+  const organization = organizationReportRequestSchema.safeParse(body.data);
+  if (hasTypedInput(body.data) && !singleAction.success && !multiAction.success && !organization.success) {
     if (auditFailures) await auditReportGenerationError(operationId, actorUserId, { stage: "validation", code: "invalid_typed_input" });
     return { response: NextResponse.json({ error: "Invalid report generation input" }, { status: 400 }) };
   }
   if (singleAction.success) return { request: { kind: "single_action", request: singleAction.data } };
   if (multiAction.success) return { request: { kind: "multi_action", request: multiAction.data } };
+  if (organization.success) return { request: { kind: "organization", request: organization.data } };
   if (body.data && typeof body.data === "object" && "payload" in body.data) {
     if (auditFailures) await auditReportGenerationError(operationId, actorUserId, { stage: "validation", code: "legacy_payload_rejected" });
     return { response: NextResponse.json({ error: "A typed report generation input is required." }, { status: 400 }) };
@@ -167,6 +179,39 @@ async function resolveMultiActionInput(
   }
 }
 
+async function resolveOrganizationInput(
+  parsed: Extract<ParsedReportGenerationRequest, { kind: "organization" }>,
+  operationId: string,
+  actorUserId: string,
+  generationId: string,
+  auditFailures: boolean,
+): Promise<{ input: ReportGenerationHistoryInput } | { response: NextResponse }> {
+  try {
+    return {
+      input: {
+        ...await buildOrganizationReportGenerationInput({
+          actorUserId,
+          scope: parsed.request.input.scope,
+          detailLevel: parsed.request.detailLevel,
+          modules: parsed.request.modules,
+          generationId,
+          now: new Date(),
+        }),
+        theme: parsed.request.theme ?? "impact",
+      },
+    };
+  } catch (error) {
+    const serviceError = error instanceof OrganizationServiceError ? error : null;
+    if (auditFailures) await auditReportGenerationError(operationId, actorUserId, {
+      stage: serviceError?.status === 403 ? "authorization" : "source",
+      code: serviceError?.status === 403 ? "organization_scope_unavailable" : serviceError?.status === 409 ? "organization_scope_changed" : "organization_report_unavailable",
+    });
+    const status = serviceError?.status === 403 ? 403 : serviceError?.status === 409 ? 409 : 503;
+    const message = status === 403 ? "Périmètre organisationnel non autorisé." : status === 409 ? "Le périmètre du rapport a changé pendant sa génération." : "Bilan organisationnel temporairement indisponible.";
+    return { response: NextResponse.json({ error: message }, { status }) };
+  }
+}
+
 function getMultiActionFailure(error: unknown): {
   stage: "validation" | "authorization" | "source";
   code: string;
@@ -199,7 +244,7 @@ export async function resolveReportGenerationInput(
   options: { auditFailures?: boolean } = {},
 ): Promise<{ input: ReportGenerationHistoryInput } | { response: NextResponse }> {
   const auditFailures = options.auditFailures !== false;
-  return parsed.kind === "single_action"
-    ? resolveSingleActionInput(parsed, operationId, actorUserId, generationId, auditFailures)
-    : resolveMultiActionInput(parsed, operationId, actorUserId, generationId, auditFailures);
+  if (parsed.kind === "single_action") return resolveSingleActionInput(parsed, operationId, actorUserId, generationId, auditFailures);
+  if (parsed.kind === "organization") return resolveOrganizationInput(parsed, operationId, actorUserId, generationId, auditFailures);
+  return resolveMultiActionInput(parsed, operationId, actorUserId, generationId, auditFailures);
 }

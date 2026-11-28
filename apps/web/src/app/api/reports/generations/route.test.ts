@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+const organizationBuilderMock = vi.hoisted(() => vi.fn());
+const organizationErrorClasses = vi.hoisted(() => ({ ErrorType: class OrganizationServiceError extends Error { constructor(public status: number) { super(); } } }));
+vi.mock("@/lib/reports/organization-report-generation", () => ({ buildOrganizationReportGenerationInput: organizationBuilderMock }));
+vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: organizationErrorClasses.ErrorType }));
 import { multiInput, validPayload, validSnapshotPayload } from "@/__tests__/support/reports-generations-fixtures";
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import { reportGenerationMocks, setupPostReportGenerationDefaults } from "@/__tests__/support/reports-generations-route";
@@ -300,6 +305,51 @@ describe("POST /api/reports/generations", () => {
         code: "invalid_typed_input",
       },
     });
+  });
+
+  it("rejects a private organization scope contaminated with a caller-selected action id", async () => {
+    const response = await POST(new Request("http://localhost/api/reports/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        input: { type: "organization", scope: { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31", actionId: "22222222-2222-4222-8222-222222222222" } },
+        detailLevel: "default",
+        modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true },
+      }),
+    }));
+    expect(response.status).toBe(400);
+    expect(getReportExportAvailabilityMock).not.toHaveBeenCalled();
+    expect(persistReportGenerationMock).not.toHaveBeenCalled();
+  });
+
+  it("generates organization snapshots through the existing quota and history pipeline", async () => {
+    const scope = { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    const modules = { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true };
+    organizationBuilderMock.mockResolvedValueOnce({ payload: validSnapshotPayload, scopeKind: "organization", scopeValue: scope.organizationId, scopeLabel: "Entreprise", detailLevel: "default", modules });
+    const response = await POST(postRequest({ input: { type: "organization", scope }, detailLevel: "default", modules, theme: "scientific" }));
+    expect(response.status).toBe(200);
+    expect(organizationBuilderMock).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: "user-1", scope, modules }));
+    expect(persistReportGenerationMock).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ scopeKind: "organization", theme: "scientific" }) }));
+    expect(reserveReportExportSlotMock).toHaveBeenCalledWith("user-1");
+  });
+
+  it.each([[403, 403], [409, 409], [503, 503]] as const)("maps organization authorization/scope/source failures to HTTP %i", async (serviceStatus, expectedStatus) => {
+    const scope = { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    const modules = { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true };
+    organizationBuilderMock.mockRejectedValueOnce(new organizationErrorClasses.ErrorType(serviceStatus));
+    const response = await POST(postRequest({ input: { type: "organization", scope }, detailLevel: "default", modules }));
+    expect(response.status).toBe(expectedStatus);
+    expect(persistReportGenerationMock).not.toHaveBeenCalled();
+    expect(reserveReportExportSlotMock).not.toHaveBeenCalled();
+  });
+
+  it("maps an unclassified organization source failure to a safe service response", async () => {
+    const scope = { organizationId: "11111111-1111-4111-8111-111111111111", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    const modules = { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true };
+    organizationBuilderMock.mockRejectedValueOnce(new Error("private source error"));
+    const response = await POST(postRequest({ input: { type: "organization", scope }, detailLevel: "default", modules }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Bilan organisationnel temporairement indisponible." });
   });
 
   it("audits invalid JSON without mutating", async () => {

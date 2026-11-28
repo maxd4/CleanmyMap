@@ -57,6 +57,7 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 ## `PLAN`
 
+- **Bilans RSE organisationnels — CANDIDATE Lot 03 :** le checkout relie un scope privé organisation/site/campagne/période au générateur, au quota, au snapshot et au renderer PDF Reports canoniques. L'historique est commun aux rôles actifs autorisés et revalide chaque périmètre; les routes publiques refusent ce scope. La migration `20261128000008` est `READY_TO_APPLY` mais pas appliquée (`REMOTE_WRITES: NONE`); la génération PDF et l'historique ne sont donc pas disponibles dans le runtime lié tant que la preuve DB et les parcours authentifiés restent absents.
 - [Objectifs et progression](../../../../features/reports/impact-goals-and-progression.md) : **autre responsabilité métier**, objectifs persistants, progression collective et surface UX restant à arbitrer.
 - [Roadmap priorisée](../../../../product/roadmap-priorisee.md) : ordre et conditions de clôture des chantiers.
 
