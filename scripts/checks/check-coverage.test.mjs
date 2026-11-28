@@ -565,6 +565,26 @@ test("l'agrégation conserve les fichiers non qualifiés sans double comptage", 
   assert.equal(current.riskDomains[COVERAGE_UNCLASSIFIED_RISK_DOMAIN].attribution, "primary-file-owner");
 });
 
+test("les projections historiques ignorent un domaine uniquement déclaratif sans branches mesurables", () => {
+  const currentSummary = summary();
+  delete currentSummary["C:\\repo\\apps\\web\\src\\lib\\auth\\auth.ts"];
+  currentSummary["C:\\repo\\apps\\web\\src\\lib\\auth\\api-authorization-contract.platform.ts"] = {
+    statements: metric(4, 4),
+    branches: { total: 0, covered: 0, pct: 100 },
+    functions: { total: 0, covered: 0, pct: 100 },
+    lines: metric(4, 4),
+  };
+  currentSummary["C:\\repo\\apps\\web\\src\\components\\account\\roles.ts"] = {
+    statements: metric(4, 4), branches: metric(2, 2), functions: metric(1, 1), lines: metric(4, 4),
+  };
+
+  const current = aggregateCoverage(currentSummary);
+
+  assert.equal(current.domains["auth-authz"], undefined);
+  assert.equal(current.riskDomains.security.metrics.branches.total, 2);
+  assert.equal(current.files, 6);
+});
+
 function withCoverageFixture(callback) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-check-"));
   const paths = {

@@ -669,6 +669,14 @@ export function aggregateCoverage(summary, { scope = "web" } = {}) {
       // Enforced risk domains and exact changed-file thresholds are evaluated
       // separately from these compatibility aggregates.
       if (rows.length === 0) return null;
+      // Some compatibility domains contain only declarative authorization
+      // contracts, for which V8 has no branches or functions to observe. Keep
+      // the domain out of this historical projection when any denominator is
+      // absent; the primary risk-domain and per-file gates still evaluate all
+      // four metrics (treating a zero denominator as not applicable).
+      if (COVERAGE_METRICS.some((metric) => rows.reduce(
+        (sum, row) => sum + metricValue(row[metric], "total", metric),
+      0) === 0)) return null;
       return [domain, { files: rows.length, metrics: aggregateRows(rows), patterns: prefixes }];
     }).filter(Boolean),
   );

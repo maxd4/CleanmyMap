@@ -145,6 +145,24 @@ describe("POST /api/reports/organization", () => {
     expect(csv).not.toContain("clerk-session-user");
   });
 
+  it("labels current and comparison rows in an authorized CSV export", async () => {
+    mocks.loadOrganizationReport
+      .mockResolvedValueOnce([{ actionId: "action-current", date: "2026-06-01", massKg: 1 }])
+      .mockResolvedValueOnce([{ actionId: "action-comparison", date: "2025-06-01", massKg: 2 }]);
+    const comparisonScope = { ...scope, from: "2025-01-01", to: "2025-12-31" };
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, comparisonScope, format: "csv" }),
+    }));
+
+    expect(response.status).toBe(200);
+    const rows = (await response.text()).split("\r\n");
+    expect(rows[1]).toContain("current");
+    expect(rows[2]).toContain("comparison");
+    expect(rows[2]).toContain("2025-06-01");
+  });
+
   it("allows members to read collective aggregates but refuses detailed CSV exports", async () => {
     mocks.readOrganization.mockResolvedValueOnce({ role: "member" }).mockResolvedValueOnce({ role: "member" });
     const { POST } = await import("./route");
