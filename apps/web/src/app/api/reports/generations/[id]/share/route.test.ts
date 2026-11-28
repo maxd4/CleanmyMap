@@ -10,15 +10,17 @@ const listMock = vi.hoisted(() => vi.fn());
 const tokenMock = vi.hoisted(() => vi.fn(() => "a".repeat(43)));
 const createMock = vi.hoisted(() => vi.fn());
 const auditMock = vi.hoisted(() => vi.fn());
+const InvalidReportGenerationIdErrorMock = vi.hoisted(() => class InvalidReportGenerationIdError extends Error {});
+const InvalidReportGenerationSnapshotErrorMock = vi.hoisted(() => class InvalidReportGenerationSnapshotError extends Error {});
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: authMock }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: rateLimitMock }));
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
   getReportGenerationSnapshotById: snapshotMock,
-  InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
+  InvalidReportGenerationIdError: InvalidReportGenerationIdErrorMock,
 }));
 vi.mock("@/lib/reports/report-generation-payload", () => ({
-  InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {},
+  InvalidReportGenerationSnapshotError: InvalidReportGenerationSnapshotErrorMock,
 }));
 vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
   downloadReportPdfArtifact: downloadMock,
@@ -120,6 +122,37 @@ describe("historical report PDF sharing", () => {
     expect(response.status).toBe(401);
     expect(snapshotMock).not.toHaveBeenCalled();
     expect(downloadMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsupported preview themes before loading private history", async () => {
+    const response = await GET(new Request(`https://cleanmymap.test/api/reports/generations/${generationId}/share?theme=public`), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(400);
+    expect(snapshotMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["invalid id", new InvalidReportGenerationIdErrorMock(), 400],
+    ["invalid snapshot", new InvalidReportGenerationSnapshotErrorMock(), 422],
+    ["unavailable history", new Error("private backend detail"), 503],
+  ] as const)("maps %s history failures without returning metadata", async (_label, error, expectedStatus) => {
+    snapshotMock.mockRejectedValueOnce(error);
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(expectedStatus);
+    expect(artifactMock).not.toHaveBeenCalled();
+  });
+
+  it("returns not found when the owner scoped report no longer exists", async () => {
+    snapshotMock.mockResolvedValueOnce(null);
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(404);
+    expect(listMock).not.toHaveBeenCalled();
+  });
+
+  it("maps private share preview store failures to a safe response", async () => {
+    listMock.mockRejectedValueOnce(new Error("private store detail"));
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Le partage du PDF est temporairement indisponible." });
   });
 
   it("refuses public link creation for organization snapshots", async () => {
@@ -246,5 +279,42 @@ describe("historical report PDF sharing", () => {
 
     expect(response.status).toBe(503);
     expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed JSON and invalid themes before reading history", async () => {
+    const malformed = await POST(new Request(`https://cleanmymap.test/api/reports/generations/${generationId}/share`, { method: "POST", body: "{" }), { params: Promise.resolve({ id: generationId }) });
+    const invalidTheme = await POST(request({ theme: "public", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(malformed.status).toBe(400);
+    expect(invalidTheme.status).toBe(400);
+    expect(snapshotMock).not.toHaveBeenCalled();
+  });
+
+  it("returns not found when the report disappears before a private link is created", async () => {
+    snapshotMock.mockResolvedValueOnce(null);
+    const response = await POST(request({ theme: "impact", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(404);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("requires the exact PDF variant to be ready before link creation", async () => {
+    artifactMock.mockResolvedValueOnce({ ...artifact, status: "rendering" });
+    const response = await POST(request({ theme: "impact", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(409);
+    expect(downloadMock).not.toHaveBeenCalled();
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("maps a confirmed missing PDF object separately from temporary storage errors", async () => {
+    downloadMock.mockResolvedValueOnce({ data: null, error: { statusCode: 404, code: "not_found" } });
+    const response = await POST(request({ theme: "impact", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(409);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("maps a persistence failure without exposing storage details", async () => {
+    createMock.mockRejectedValueOnce(new Error("private insert detail"));
+    const response = await POST(request({ theme: "impact", expiresInSeconds: 3600 }), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Le lien de partage n'a pas pu être créé." });
   });
 });

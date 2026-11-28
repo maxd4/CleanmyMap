@@ -13,16 +13,18 @@ const auditMock = vi.hoisted(() => vi.fn());
 const downloadMock = vi.hoisted(() => vi.fn());
 const uploadMock = vi.hoisted(() => vi.fn());
 const revalidateMock = vi.hoisted(() => vi.fn());
+const InvalidReportGenerationIdErrorMock = vi.hoisted(() => class InvalidReportGenerationIdError extends Error {});
+const InvalidReportGenerationSnapshotErrorMock = vi.hoisted(() => class InvalidReportGenerationSnapshotError extends Error {});
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: authMock }));
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
   getReportGenerationSnapshotById: snapshotMock,
-  InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
+  InvalidReportGenerationIdError: InvalidReportGenerationIdErrorMock,
 }));
 vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: snapshotMock, revalidateOrganizationReportScope: revalidateMock }));
 vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: class OrganizationServiceError extends Error { constructor(public status: number) { super(); } } }));
 vi.mock("@/lib/reports/report-generation-payload", () => ({
-  InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {},
+  InvalidReportGenerationSnapshotError: InvalidReportGenerationSnapshotErrorMock,
 }));
 vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
   REPORT_PDF_ARTIFACT_BUCKET: "reports",
@@ -107,6 +109,23 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(snapshotMock).not.toHaveBeenCalled();
   });
 
+  it("rejects an unsupported PDF theme before reading private history", async () => {
+    const response = await GET(request("public"), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(400);
+    expect(snapshotMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["invalid id", new InvalidReportGenerationIdErrorMock(), 400],
+    ["invalid snapshot", new InvalidReportGenerationSnapshotErrorMock(), 422],
+    ["unavailable source", new Error("private store detail"), 503],
+  ] as const)("maps %s history failures without a PDF", async (_label, error, expectedStatus) => {
+    snapshotMock.mockRejectedValueOnce(error);
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(expectedStatus);
+    expect(claimMock).not.toHaveBeenCalled();
+  });
+
   it("renders a cache miss from the immutable snapshot and returns a real PDF", async () => {
     const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
 
@@ -172,6 +191,15 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(waitMock).toHaveBeenCalled();
   });
 
+  it("returns a retryable status when another PDF generation has not completed", async () => {
+    claimMock.mockResolvedValueOnce({ kind: "rendering", artifact });
+    waitMock.mockResolvedValueOnce(null);
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(202);
+    expect(response.headers.get("Retry-After")).toBe("2");
+    expect(renderMock).not.toHaveBeenCalled();
+  });
+
   it("still delivers the ready PDF when its success audit is unavailable", async () => {
     auditMock.mockRejectedValueOnce(new Error("audit unavailable")).mockResolvedValueOnce(undefined);
 
@@ -189,6 +217,14 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
     expect(response.status).toBe(status);
     expect(await response.json()).toMatchObject({ error: expect.stringContaining(message) });
+  });
+
+  it("fails closed when current organization permissions cannot be revalidated", async () => {
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization", organizationScope: { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" } });
+    revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(503));
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Le PDF est indisponible pour le moment." });
   });
 
   it("fails explicitly when Storage cannot confirm the uploaded artifact", async () => {

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
 import type { ReportAdvancedFilters } from "./report-advanced-filters";
 import type { ReportGenerationPeriodSelection } from "./generation-period";
 import type { ReportScopeKind } from "./scope";
@@ -22,9 +24,19 @@ export type MultiActionReportGenerationRequest = ReportGenerationRequestOptions 
   };
 };
 
-export type OrganizationReportGenerationRequest = ReportGenerationRequestOptions & {
-  input: { type: "organization"; scope: import("@/lib/organizations/contracts").OrganizationReportScope };
-};
+export const organizationReportGenerationRequestSchema = z.object({
+  input: z.object({ type: z.literal("organization"), scope: organizationReportScopeSchema }).strict(),
+  detailLevel: z.enum(["concis", "default", "exhaustif"]),
+  modules: z.object({
+    dataAndCartography: z.boolean(),
+    transparencyAndMethods: z.boolean(),
+    rawData: z.boolean(),
+    detailedFiles: z.boolean(),
+  }).strict(),
+  theme: z.enum(["impact", "scientific"]).optional(),
+}).strict();
+
+export type OrganizationReportGenerationRequest = z.infer<typeof organizationReportGenerationRequestSchema>;
 
 export type ReportGenerationRequest =
   | SingleActionReportGenerationRequest

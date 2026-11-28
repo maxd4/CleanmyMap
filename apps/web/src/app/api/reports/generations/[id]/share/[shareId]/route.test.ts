@@ -46,6 +46,20 @@ describe("DELETE /api/reports/generations/[id]/share/[shareId]", () => {
     expect(auditMock).not.toHaveBeenCalled();
   });
 
+  it("requires authentication before resolving revocation identifiers", async () => {
+    authMock.mockResolvedValueOnce({ ok: false, status: 401, error: "Unauthorized" });
+    const response = await DELETE(new Request("https://cleanmymap.test"), { params: Promise.resolve({ id: "bad", shareId: "bad" }) });
+    expect(response.status).toBe(401);
+    expect(revokeMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed generation and share identifiers without querying stores", async () => {
+    const response = await DELETE(new Request("https://cleanmymap.test"), { params: Promise.resolve({ id: "bad", shareId }) });
+    expect(response.status).toBe(404);
+    expect(snapshotMock).not.toHaveBeenCalled();
+    expect(revokeMock).not.toHaveBeenCalled();
+  });
+
   it("does not let a third party revoke a link", async () => {
     authMock.mockResolvedValueOnce({ ok: true, userId: "other-user" });
     revokeMock.mockResolvedValueOnce(null);
@@ -73,5 +87,12 @@ describe("DELETE /api/reports/generations/[id]/share/[shareId]", () => {
     expect(response.status).toBe(403);
     expect(revokeMock).not.toHaveBeenCalled();
     expect(auditMock).not.toHaveBeenCalled();
+  });
+
+  it("maps revocation persistence failures without changing the link state", async () => {
+    revokeMock.mockRejectedValueOnce(new Error("private persistence detail"));
+    const response = await DELETE(new Request("https://cleanmymap.test"), { params: Promise.resolve({ id: generationId, shareId }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Le lien de partage n'a pas pu être révoqué." });
   });
 });

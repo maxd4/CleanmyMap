@@ -10,7 +10,7 @@ vi.mock("@/lib/organizations/report", () => ({ assertOrganizationReportScopeAcce
 vi.mock("./report-generation-history-store", () => ({ getOrganizationReportGenerationSnapshotById, getReportGenerationSnapshotById, listOrganizationReportGenerationHistoryPage, InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {} }));
 vi.mock("./report-generation-payload", () => ({ InvalidReportGenerationSnapshotError: class InvalidReportGenerationSnapshotError extends Error {} }));
 
-import { getAccessibleReportGenerationSnapshot, listAccessibleOrganizationReportHistory } from "./organization-report-history-access";
+import { getAccessibleReportGenerationSnapshot, listAccessibleOrganizationReportHistory, revalidateOrganizationReportScope } from "./organization-report-history-access";
 
 const orgId = "00000000-0000-4000-8000-000000000001";
 const siteId = "00000000-0000-4000-8000-000000000002";
@@ -58,6 +58,12 @@ describe("organization report history authorization", () => {
   it("fails closed when role changes during the historical scope revalidation", async () => {
     readOrganization.mockResolvedValueOnce({ role: "manager", site_id: null }).mockResolvedValueOnce({ role: "member", site_id: null });
     await expect(getAccessibleReportGenerationSnapshot("manager", reportId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("revalidates the full organization scope for the PDF delivery boundary", async () => {
+    await expect(revalidateOrganizationReportScope("manager-2", scope)).resolves.toBeUndefined();
+    expect(assertOrganizationReportScopeAccess).toHaveBeenCalledWith("manager-2", scope);
+    expect(readOrganization).toHaveBeenCalledTimes(2);
   });
 
   it("lists only the assigned site for a local manager and revalidates before returning metadata", async () => {

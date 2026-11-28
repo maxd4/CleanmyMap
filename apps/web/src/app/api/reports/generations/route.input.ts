@@ -3,7 +3,7 @@ import { z } from "zod";
 import { readJsonBodyWithLimit } from "@/lib/http/request-body";
 import { auditReportGenerationError } from "./route.persistence";
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
-import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
+import { organizationReportGenerationRequestSchema, type ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 import {
   buildSingleActionReportGenerationInput,
   resolveSingleActionReportContract,
@@ -20,7 +20,6 @@ import {
   reportAdvancedFiltersSchema,
   ReportAdvancedFilterSourceUnavailableError,
 } from "@/lib/reports/report-advanced-filters";
-import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { buildOrganizationReportGenerationInput } from "@/lib/reports/organization-report-generation";
 
@@ -63,13 +62,6 @@ const multiActionRequestSchema = z.object({
   modules: modulesSchema.strict(),
   theme: reportThemeSchema.optional(),
 }).strict();
-const organizationReportRequestSchema = z.object({
-  input: z.object({ type: z.literal("organization"), scope: organizationReportScopeSchema }).strict(),
-  detailLevel: detailLevelSchema,
-  modules: modulesSchema.strict(),
-  theme: reportThemeSchema.optional(),
-}).strict();
-
 export type ParsedReportGenerationRequest =
   | { kind: "single_action"; request: Extract<ReportGenerationRequest, { input: { type: "single_action" } }> }
   | { kind: "multi_action"; request: Extract<ReportGenerationRequest, { input: { type: "multi_action" } }> }
@@ -101,7 +93,7 @@ export async function parseReportGenerationRequest(
   }
   const singleAction = singleActionRequestSchema.safeParse(body.data);
   const multiAction = multiActionRequestSchema.safeParse(body.data);
-  const organization = organizationReportRequestSchema.safeParse(body.data);
+  const organization = organizationReportGenerationRequestSchema.safeParse(body.data);
   if (hasTypedInput(body.data) && !singleAction.success && !multiAction.success && !organization.success) {
     if (auditFailures) await auditReportGenerationError(operationId, actorUserId, { stage: "validation", code: "invalid_typed_input" });
     return { response: NextResponse.json({ error: "Invalid report generation input" }, { status: 400 }) };

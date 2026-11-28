@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+const listOrganizationHistoryMock = vi.hoisted(() => vi.fn());
+const OrganizationServiceErrorMock = vi.hoisted(() => class OrganizationServiceError extends Error { constructor(public status: number) { super(); } });
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ listAccessibleOrganizationReportHistory: listOrganizationHistoryMock }));
+vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: OrganizationServiceErrorMock }));
 import {
   reportGenerationMocks,
   setupGetReportGenerationDefaults,
@@ -56,5 +60,20 @@ describe("GET /api/reports/generations", () => {
     expect(getReportExportAvailabilityMock).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("uses the shared organization history owner for an explicit organization scope", async () => {
+    listOrganizationHistoryMock.mockResolvedValueOnce({ rows: [], page: 1, pageSize: 20, total: 0, hasNextPage: false, hasPreviousPage: false });
+    const response = await GET(new Request("http://localhost/api/reports/generations?organizationId=11111111-1111-4111-8111-111111111111&pageSize=20"));
+    expect(response.status).toBe(200);
+    expect(listOrganizationHistoryMock).toHaveBeenCalledWith("owner-1", "11111111-1111-4111-8111-111111111111", expect.objectContaining({ pageSize: 20 }));
+    expect(listReportGenerationHistoryPageMock).not.toHaveBeenCalled();
+  });
+
+  it.each([[403, "Périmètre non autorisé."], [409, "Le périmètre a changé; actualisez l’historique."], [503, "Historique temporairement indisponible."]] as const)("maps organization history access failures (%i)", async (status, message) => {
+    listOrganizationHistoryMock.mockRejectedValueOnce(new OrganizationServiceErrorMock(status));
+    const response = await GET(new Request("http://localhost/api/reports/generations?organizationId=11111111-1111-4111-8111-111111111111"));
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: message });
   });
 });
