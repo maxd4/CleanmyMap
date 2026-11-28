@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "status": "CANDIDATE_NOT_PUBLISHED",
+  "candidateSha": "57277c93b1b7e6b8bdc3d0d879c0d7505eda029d",
+  "baseSha": "ad6ac56211ce7340dac38a0977f0a1a41abb0684",
+  "archivePath": "documentation/specs/entreprise-rse/candidates/lot-03-private-reports-candidate.zip",
+  "archiveSha256": "a71985c497ee0a68e5a7734f38433da6b72225770ff4ab35d349bafee8b549e2",
+  "migration": "20261128000008_organization_private_report_history.sql",
+  "migrationActivation": "NOT_APPLIED",
+  "sourceTargetMapping": [
+    {
+      "source": "apps/web/src/__tests__/support/report-generation-export-route.ts",
+      "target": "apps/web/src/__tests__/support/report-generation-export-route.ts",
+      "sourceSha256": "ef3b46b17c840f57fc37709e002015f2a7095898b37ed041412e0ffec8bf1239"
+    },
+    {
+      "source": "apps/web/src/__tests__/support/reports-generations-route.ts",
+      "target": "apps/web/src/__tests__/support/reports-generations-route.ts",
+      "sourceSha256": "24fa1c820654a82ade928bcbec30dd96f7a1b278dd9cdf376456ce4b4ac5a9c9"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/csv/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/csv/route.test.ts",
+      "sourceSha256": "2b8d7dc9fe24f144a1e268cab7dcdd2097bc8bb25dc0e2f8383d261f0b915430"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/json/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/json/route.test.ts",
+      "sourceSha256": "be5a9bfca09b28a6ebe3a7cef1b8d0038f4570f8ea94047547bd60ffa9ca9a31"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/pdf/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/pdf/route.test.ts",
+      "sourceSha256": "24ac800ad6ef520195ac276ccdb02345bdee5dd5e55b741053bed0e4f02e37c9"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/pdf/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/pdf/route.ts",
+      "sourceSha256": "d915db58753277d877d86ac5f2a79d21787e4546feed4331f1a55e2b5884dced"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/publication/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/publication/route.test.ts",
+      "sourceSha256": "01cc064c573836fd811e9083e319dc685198d9cd191e7f815bd42c46a0b11464"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/publication/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/publication/route.ts",
+      "sourceSha256": "c169e7b8034f30556da44c634d94bc1498a726376ab91affbd26ba7e876d36e6"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/route-helpers.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/route-helpers.ts",
+      "sourceSha256": "3f59fde18ac9981aeb8b010c91a56d01692115b4e78cd39b2e0d4084af578266"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/route.derivation.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/route.derivation.ts",
+      "sourceSha256": "28f3378fc79975849c9a33be8b41b71474b71b68c055ec46c4764999fa6ce566"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/route.derive.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/route.derive.test.ts",
+      "sourceSha256": "de27249b94aab58584c69de0b0426e6fd80e1553974941140a4e6d4874daa73e"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/route.test.ts",
+      "sourceSha256": "4da4070f3f14d023b2810d0f88d3b1769ea58d6c1af79ebe0555e9acf398cb88"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/route.ts",
+      "sourceSha256": "c28297e630c75240dd48501a8047050bb759b0dfab3c32d504b76e67e94e1ba3"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/share/[shareId]/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/share/[shareId]/route.test.ts",
+      "sourceSha256": "bfc1da57a5018394ad38c71c71d8c725387525f6f6b2bef1a8aefcd8ea08758b"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/share/[shareId]/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/share/[shareId]/route.ts",
+      "sourceSha256": "02e9eb57ed2e97b693a227ecd20da1c421b57c3536ab6d41b57e9304ade10734"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/share/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/share/route.test.ts",
+      "sourceSha256": "0e62535ce5cba58063ad765f4ba84846a37ba460760a46857d6672d9a820a4c7"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/[id]/share/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/[id]/share/route.ts",
+      "sourceSha256": "04a3e866864823214582587754be9656a86a99792ea3661e504953c70b3706c0"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/route.get.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/route.get.test.ts",
+      "sourceSha256": "e8f4bb3c92ef8bc9712f1c09aa5ebe0fd2c57fd062a7e46ffcc2d18ede03a2e1"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/route.input.ts",
+      "target": "apps/web/src/app/api/reports/generations/route.input.ts",
+      "sourceSha256": "8407b8225f36dcbb2e49852e386a9a4e55589730d1a2af9023aa2a4e8d54c029"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/route.test.ts",
+      "target": "apps/web/src/app/api/reports/generations/route.test.ts",
+      "sourceSha256": "e72ae47fc203817ccdc3f9e91aa3bba9ef48fc9694cc2faf3b8b89d24fcf35fb"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/generations/route.ts",
+      "target": "apps/web/src/app/api/reports/generations/route.ts",
+      "sourceSha256": "d527709b8b1fd450f8076eed5ad225e06922b6403f7c7df822d35ace72a8264d"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/organization/route.test.ts",
+      "target": "apps/web/src/app/api/reports/organization/route.test.ts",
+      "sourceSha256": "237daa18f1a5c59e6e55f5300efd8d438fe42fb58ab57a41cd569c0f33919beb"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/organization/route.ts",
+      "target": "apps/web/src/app/api/reports/organization/route.ts",
+      "sourceSha256": "9cb1414b36cb64d6c5d6aeaac411cad0e5d0cc660d7b521dd68abcae86f8f241"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/shared/[token]/route.test.ts",
+      "target": "apps/web/src/app/api/reports/shared/[token]/route.test.ts",
+      "sourceSha256": "f0ca15bcbbc168c5fa8f6b98394f8cfa80668b805b009f4670e862176c7cfb26"
+    },
+    {
+      "source": "apps/web/src/app/api/reports/shared/[token]/route.ts",
+      "target": "apps/web/src/app/api/reports/shared/[token]/route.ts",
+      "sourceSha256": "e6ce7dfd011927e5cbe5faf5503f83652b2e604f108fcfa3e6b617cb5e6558df"
+    },
+    {
+      "source": "apps/web/src/components/pilotage/organization-rse-reports-panel.test.tsx",
+      "target": "apps/web/src/components/pilotage/organization-rse-reports-panel.test.tsx",
+      "sourceSha256": "cb0aa299ce3278963a727135bc0f36b500e418d85d35d74d59f14fe3bc735791"
+    },
+    {
+      "source": "apps/web/src/components/pilotage/organization-rse-reports-panel.tsx",
+      "target": "apps/web/src/components/pilotage/organization-rse-reports-panel.tsx",
+      "sourceSha256": "a26ad7d7ccc1a40c8deaf452e05cf745b1c0957f4dad9fce4a2d0255a8af2647"
+    },
+    {
+      "source": "apps/web/src/components/reports/ai-markdown-export-confirmation.test.tsx",
+      "target": "apps/web/src/components/reports/ai-markdown-export-confirmation.test.tsx",
+      "sourceSha256": "c952039c404e8b481bce5e90ca91252c636318245ef928016b2847fc05c960b9"
+    },
+    {
+      "source": "apps/web/src/components/reports/ai-markdown-export-confirmation.tsx",
+      "target": "apps/web/src/components/reports/ai-markdown-export-confirmation.tsx",
+      "sourceSha256": "196e8a7edcbab03731828f2a0c2f2254b072b9aa8cc5c274bfcdb7a8287fca92"
+    },
+    {
+      "source": "apps/web/src/lib/auth/api-authorization-contract.platform.ts",
+      "target": "apps/web/src/lib/auth/api-authorization-contract.platform.ts",
+      "sourceSha256": "62260d80a289b426000e773a566b4c5b513d5ade4eeca9d2778f08d0e44b8098"
+    },
+    {
+      "source": "apps/web/src/lib/organizations/report.test.ts",
+      "target": "apps/web/src/lib/organizations/report.test.ts",
+      "sourceSha256": "776cb5a318ed9d28b39782d8c8bc187474f849ab7f611dc8c6d9a7a3ac093c8d"
+    },
+    {
+      "source": "apps/web/src/lib/organizations/report.ts",
+      "target": "apps/web/src/lib/organizations/report.ts",
+      "sourceSha256": "2a27f021ec8626d5778df8d6acea508ce6475ae1e4891324d5a774b0b98a0836"
+    },
+    {
+      "source": "apps/web/src/lib/reports/organization-report-generation.test.ts",
+      "target": "apps/web/src/lib/reports/organization-report-generation.test.ts",
+      "sourceSha256": "813093484d62c0c66b71adafea80172a6e9e4c777e4216ecef0610af4d6c3f75"
+    },
+    {
+      "source": "apps/web/src/lib/reports/organization-report-generation.ts",
+      "target": "apps/web/src/lib/reports/organization-report-generation.ts",
+      "sourceSha256": "91c0e653c4b58e4e482965e331d4d75239163fbebbc225407e6c112c5f7fd46e"
+    },
+    {
+      "source": "apps/web/src/lib/reports/organization-report-history-access.test.ts",
+      "target": "apps/web/src/lib/reports/organization-report-history-access.test.ts",
+      "sourceSha256": "66cdd9b060ecc3623315330b9ac43e6b16471b8a7766825f6dae45d45a2ebf13"
+    },
+    {
+      "source": "apps/web/src/lib/reports/organization-report-history-access.ts",
+      "target": "apps/web/src/lib/reports/organization-report-history-access.ts",
+      "sourceSha256": "1efab40d3f2eb6e4d6623fa3ba983c5ec8ead7a7650e197dd6c098eb97000657"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-history-contract.ts",
+      "target": "apps/web/src/lib/reports/report-generation-history-contract.ts",
+      "sourceSha256": "143090d38bd91ac6490a637de9e0e99c1eacbffc18a1c648a8c454159638024f"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-history-store.test.ts",
+      "target": "apps/web/src/lib/reports/report-generation-history-store.test.ts",
+      "sourceSha256": "6eee036b132d3503233115db192e65210c641c64ff4cfcd3b3e4ef45ea6cef38"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-history-store.ts",
+      "target": "apps/web/src/lib/reports/report-generation-history-store.ts",
+      "sourceSha256": "a5d7957e9825ccdca305aadcc85e8999ab9464e3d8977d2b058af92461c3a397"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-payload.test.ts",
+      "target": "apps/web/src/lib/reports/report-generation-payload.test.ts",
+      "sourceSha256": "d5b4ef118a760b61f94bdcf87c0fdd411d79c1b649a6967a25da3139936b89bf"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-payload.ts",
+      "target": "apps/web/src/lib/reports/report-generation-payload.ts",
+      "sourceSha256": "de9442b461e50e4d0bf51a2ce6fe43fc01913e857fe69208d3e0e12367b3c409"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-request.ts",
+      "target": "apps/web/src/lib/reports/report-generation-request.ts",
+      "sourceSha256": "892a2964081297522e566b6bfa5bd56c6efb84c5ef1accabeec0e9456067cf21"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-generation-snapshot.ts",
+      "target": "apps/web/src/lib/reports/report-generation-snapshot.ts",
+      "sourceSha256": "604c2395f9933a24267512a982f311f80f558c56128b712aaa2b6769890fd70d"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-publication-contract.test.ts",
+      "target": "apps/web/src/lib/reports/report-publication-contract.test.ts",
+      "sourceSha256": "2d485087a6997b1b26adf3373202215c537cf094792fcbaeeff0ac95392c1f3f"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-publication-contract.ts",
+      "target": "apps/web/src/lib/reports/report-publication-contract.ts",
+      "sourceSha256": "752b738636e85b8ad9115155bf009eda19ba488649d9773c1996e05f6b67b8cb"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-publication-store.test.ts",
+      "target": "apps/web/src/lib/reports/report-publication-store.test.ts",
+      "sourceSha256": "702cd31494d1b6f25509d7ff19c64233bdde19751111124b0ae9b22f980672e6"
+    },
+    {
+      "source": "apps/web/src/lib/reports/report-publication-store.ts",
+      "target": "apps/web/src/lib/reports/report-publication-store.ts",
+      "sourceSha256": "9df95cac4a3930687aa33704321823f49b7b09ee77768fd2fee2ad84c632e831"
+    },
+    {
+      "source": "apps/web/supabase/migrations/20261128000008_organization_private_report_history.sql",
+      "target": "apps/web/supabase/migrations/20261128000008_organization_private_report_history.sql",
+      "sourceSha256": "f546750a16f9d9508145a6b0dfb56e8be46c519680bf1f22f5d7eeb8022225a7"
+    },
+    {
+      "source": "apps/web/supabase/tests/reports-persistent-contract.sql",
+      "target": "apps/web/supabase/tests/reports-persistent-contract.sql",
+      "sourceSha256": "e03bbc2250765817aa7e2e8919230a1874525ef1c3d5dc792dac2e934cb3fdfd"
+    },
+    {
+      "source": "documentation/features/enterprise-organizations-CURRENT.md",
+      "target": "documentation/features/enterprise-organizations-CURRENT.md",
+      "sourceSha256": "6c7edd7a2b5b9a1bc880f583a534d5375035f88d2fd194085a7ff16e157294d8"
+    },
+    {
+      "source": "documentation/features/reports/reports-generation-parameters.md",
+      "target": "documentation/features/reports/reports-generation-parameters.md",
+      "sourceSha256": "3bc5b1155ccf44cde14616aab51a9361c3170ea30947447287868af23d61f05a"
+    },
+    {
+      "source": "documentation/pages_site/routes/03-cartographie-impact/reports/reports-README.md",
+      "target": "documentation/pages_site/routes/03-cartographie-impact/reports/reports-README.md",
+      "sourceSha256": "47643df42f8d5e2bcad5a2e90a29b97257f9c99e398cc329566d8961e8316d8b"
+    },
+    {
+      "source": "scripts/checks/check-coverage.test.mjs",
+      "target": "scripts/checks/check-coverage.test.mjs",
+      "sourceSha256": "3c365cd2d5a979a998b82e3da69d441a8f21798f3b990754f056172a23905e0c"
+    },
+    {
+      "source": "scripts/checks/coverage-policy.mjs",
+      "target": "scripts/checks/coverage-policy.mjs",
+      "sourceSha256": "7700cef45308f9182326bb39fb2bbd8ca625960ac71ea98fcfa1017556ac0315"
+    }
+  ]
+}
