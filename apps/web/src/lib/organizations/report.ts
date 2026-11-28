@@ -21,10 +21,9 @@ async function authorizedIds(actor: string, scope: OrganizationReportScope) {
   return ids;
 }
 
-export async function loadOrganizationReport(actor: string, scope: OrganizationReportScope, actionId?: string) {
+export async function loadOrganizationReport(actor: string, scope: OrganizationReportScope) {
   const initial = await authorizedIds(actor, scope);
-  if (actionId && !initial.includes(actionId)) throw new OrganizationServiceError(403);
-  const ids = actionId ? [actionId] : initial;
+  const ids = initial;
   const client = getSupabaseServerClient(true);
   const rows = ids.length ? await fetchActionRows(client, {
     actionIds: ids, limit: ids.length, status: "approved", includePrivateActions: true,
@@ -35,7 +34,7 @@ export async function loadOrganizationReport(actor: string, scope: OrganizationR
   const contracts = rows.map(row => toActionContract(row));
   const projected = contracts.map(toReportsExportRow);
   const result = projected.map((row, index) => ({
-    date: row.Date, massKg: row.Masse_Kg_Declaree, impactMassKg: row.Masse_Kg_Impact,
+    date: row.Date, massKg: row.Masse_Kg_Declaree, impactMassKg: row.Masse_Kg_Impact, massCalculatedKg: null,
     massSource: row.Origine_Masse, butts: row.Megots, participations: row.Bénévoles,
     durationMinutes: row.Durée_Min,
     collectorsCount: contracts[index]?.metadata.collectorsCount ?? null,
@@ -43,6 +42,8 @@ export async function loadOrganizationReport(actor: string, scope: OrganizationR
     wasteCategories: contracts[index]?.metadata.wasteCategories ?? null,
     wasteBreakdown: contracts[index]?.metadata.wasteBreakdown ?? null,
     wasteMeasurementMethod: contracts[index]?.metadata.wasteMeasurementMethod ?? null,
+    placeType: contracts[index]?.metadata.placeType ?? null,
+    individualHours: null as number | null,
   }));
   const finalIds = await authorizedIds(actor, scope);
   if (initial.length !== finalIds.length || initial.some(id => !finalIds.includes(id))) throw new OrganizationServiceError(409);

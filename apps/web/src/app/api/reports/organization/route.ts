@@ -12,7 +12,7 @@ import { escapeCsvCell } from "@/lib/reports/csv";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
-const schema = z.object({ scope: organizationReportScopeSchema, actionId: z.string().uuid().optional(), format: z.enum(["summary","csv"]) }).strict();
+const schema = z.object({ scope: organizationReportScopeSchema, comparisonScope: organizationReportScopeSchema.optional(), format: z.enum(["summary","csv"]) }).strict();
 function json(body: unknown,status=200) { return NextResponse.json(body,{status,headers}); }
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
@@ -22,14 +22,32 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({error:"Périmètre invalide."},400);
   try {
-    if (parsed.data.format === "csv") {
-      const workspace = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
-      if (workspace.role === "member") throw new OrganizationServiceError(403);
+    if (parsed.data.comparisonScope && (
+      parsed.data.comparisonScope.organizationId !== parsed.data.scope.organizationId ||
+      parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId ||
+      parsed.data.comparisonScope.campaignId !== parsed.data.scope.campaignId
+    )) throw new OrganizationServiceError(403);
+    const currentAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
+    if (parsed.data.format === "csv" && currentAuthorization.role === "member") throw new OrganizationServiceError(403);
+    const rows = await loadOrganizationReport(access.userId,parsed.data.scope);
+    const comparisonRows = parsed.data.comparisonScope
+      ? await loadOrganizationReport(access.userId, parsed.data.comparisonScope)
+      : null;
+    // Revalidate active membership, role and local scope immediately before any private result is returned.
+    const finalAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
+    if (currentAuthorization.role !== finalAuthorization.role || currentAuthorization.site_id !== finalAuthorization.site_id) {
+      throw new OrganizationServiceError(409);
     }
-    const rows = await loadOrganizationReport(access.userId,parsed.data.scope,parsed.data.actionId);
-    if (parsed.data.format === "summary") return json(summarizeOrganizationReport(rows));
-    const columns = ["date","massKg","impactMassKg","massSource","butts","participations","durationMinutes","collectorsCount","collectorsCountProvenance","wasteCategories","wasteBreakdown","wasteMeasurementMethod"] as const;
-    const csv = [columns.join(","),...rows.map(row=>columns.map(key=>escapeCsvCell(typeof row[key] === "object" && row[key] !== null ? JSON.stringify(row[key]) : String(row[key] ?? ""))).join(","))].join("\r\n");
+    if (parsed.data.format === "summary") {
+      const summary = summarizeOrganizationReport(rows);
+      return json(comparisonRows ? { ...summary, comparison: summarizeOrganizationReport(comparisonRows) } : summary);
+    }
+    const columns = ["period","date","massKg","impactMassKg","massCalculatedKg","massSource","butts","participations","durationMinutes","collectorsCount","collectorsCountProvenance","wasteCategories","wasteBreakdown","wasteMeasurementMethod","placeType","individualHours"] as const;
+    const exportRows = [
+      ...rows.map(row => ({ ...row, period: "current" })),
+      ...(comparisonRows ?? []).map(row => ({ ...row, period: "comparison" })),
+    ];
+    const csv = [columns.join(","),...exportRows.map(row=>columns.map(key=>escapeCsvCell(typeof row[key] === "object" && row[key] !== null ? JSON.stringify(row[key]) : String(row[key] ?? ""))).join(","))].join("\r\n");
     return new Response(csv,{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=cleanmymap-bilan-entreprise.csv"}});
   } catch (error) {
     const status = error instanceof OrganizationServiceError ? error.status : 503;

@@ -44,11 +44,6 @@ describe("loadOrganizationReport", () => {
     expect(rows[0]).toMatchObject({ collectorsCount: 3, collectorsCountProvenance: "user_confirmed", wasteCategories: ["plastic"], wasteBreakdown: { plastic: 4 }, wasteMeasurementMethod: "weighed" });
   });
 
-  it("rejects an action outside scope and never falls back to unscoped reads", async () => {
-    await expect(loadOrganizationReport("clerk-user", scope, "00000000-0000-4000-8000-000000000099")).rejects.toMatchObject({ status: 403 });
-    expect(mocks.fetchRows).not.toHaveBeenCalled();
-  });
-
   it("rejects over-limit and duplicate authorized IDs", async () => {
     mocks.rpc.mockResolvedValueOnce(ids(...Array.from({ length: 501 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`)));
     await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 409 });

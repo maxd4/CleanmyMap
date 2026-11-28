@@ -68,7 +68,39 @@ describe("POST /api/reports/organization", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toMatchObject({ actions: 1, massKg: { value: 0, known: 1, total: 1 } });
-    expect(mocks.loadOrganizationReport).toHaveBeenCalledWith("clerk-session-user", scope, undefined);
+    expect(mocks.loadOrganizationReport).toHaveBeenCalledWith("clerk-session-user", scope);
+    expect(mocks.readOrganization).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects collection-level selectors that could reconstruct private rows", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, actionId: "00000000-0000-4000-8000-000000000099", format: "summary" }),
+    }));
+    expect(response.status).toBe(400);
+    expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
+  });
+
+  it("revalidates membership and role after report generation", async () => {
+    mocks.readOrganization.mockResolvedValueOnce({ role: "owner", site_id: null }).mockResolvedValueOnce({ role: "member", site_id: null });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scope, format: "summary" }),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "Périmètre trop large ou modifié. Réduisez la période ou actualisez." });
+  });
+
+  it("compares periods only inside the same organization, site and campaign", async () => {
+    const comparisonScope = { ...scope, from: "2025-01-01", to: "2025-12-31" };
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scope, comparisonScope, format: "summary" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.loadOrganizationReport).toHaveBeenCalledTimes(2);
+    expect(await response.json()).toHaveProperty("comparison");
   });
 
   it("exports only the allowlisted aggregate CSV fields", async () => {
@@ -79,7 +111,7 @@ describe("POST /api/reports/organization", () => {
     }));
     const csv = await response.text();
     expect(response.headers.get("content-type")).toContain("text/csv");
-    expect(csv.split("\r\n")[0]).toBe("date,massKg,impactMassKg,massSource,butts,participations,durationMinutes,collectorsCount,collectorsCountProvenance,wasteCategories,wasteBreakdown,wasteMeasurementMethod");
+    expect(csv.split("\r\n")[0]).toBe("period,date,massKg,impactMassKg,massCalculatedKg,massSource,butts,participations,durationMinutes,collectorsCount,collectorsCountProvenance,wasteCategories,wasteBreakdown,wasteMeasurementMethod,placeType,individualHours");
     expect(csv).not.toContain("clerk-session-user");
   });
 

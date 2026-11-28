@@ -215,9 +215,16 @@ comme scope. Voir le contrat [`Organisations entreprise — CURRENT`](../enterpr
 
 Cette intégration reste séparée du générateur PDF multi-actions décrit dans ce
 document : ses scopes PDF acceptés ne comprennent pas encore les organisations.
-Le bilan organisationnel expose actuellement un agrégat privé; les membres
-actifs peuvent le consulter, tandis que le CSV détaillé est réservé aux rôles
-responsables. Il ne génère ni PDF, ni historique privé, ni lien de partage.
+Le bilan organisationnel expose un agrégat privé avec périodes personnalisées,
+comparaison entre deux périodes de périmètre identique et consolidation
+annuelle. Les métriques signalent le nombre d'observations connues, la
+couverture et les provenances disponibles; personnes uniques et heures
+individuelles restent inconnues lorsqu'aucune donnée individuelle ne les
+démontre. Le champ d'impact hérité reprend la masse déclarée; aucune masse
+calculée indépendante n'est produite. Les membres actifs voient le résumé collectif; le sélecteur `actionId`
+est rejeté et le CSV ligne par ligne reste réservé aux rôles responsables. La
+route revalide adhésion, rôle et établissement avant restitution. Elle ne génère
+pas encore de PDF, d'historique privé ni de lien de partage.
 
 Le modèle relationnel canonique est :
 
