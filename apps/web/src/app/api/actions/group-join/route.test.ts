@@ -6,6 +6,7 @@ import {
   createSupabaseMock,
   getCurrentUserIdentityMock,
   requireAuthenticatedAccessMock,
+  rebuildUserGamificationBadgesMock,
   getSupabaseServerClientMock,
   makeVisibleGroupAction,
   refreshProgressionProfileMock,
@@ -399,5 +400,26 @@ describe("POST /api/actions/group-join", () => {
     expect(malformed.status).toBe(400);
     expect(invalid.status).toBe(422);
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("returns the canonical registration result and refreshes confirmed participation", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "user-1" });
+    const participation = await import("@/lib/actions/participation/group-participation");
+    vi.spyOn(participation, "joinActionParticipation").mockResolvedValue({
+      alreadyJoined: false, joinedAt: "2026-11-29T12:00:00.000Z", participationStatus: "confirmed",
+      participationSource: "group_form", participationUpdatedAt: "2026-11-29T12:00:00.000Z", participantsCount: 4,
+    });
+    rebuildUserGamificationBadgesMock.mockResolvedValue(undefined);
+    refreshProgressionProfileMock.mockResolvedValue(undefined);
+    getSupabaseServerClientMock.mockReturnValue({} as never);
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/group-join", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actionId: "action-1" }),
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.participationStatus).toBe("confirmed");
+    expect(rebuildUserGamificationBadgesMock).toHaveBeenCalledWith({}, "user-1");
+    expect(refreshProgressionProfileMock).toHaveBeenCalledWith({}, "user-1");
   });
 });
