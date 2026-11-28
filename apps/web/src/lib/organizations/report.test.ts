@@ -64,4 +64,12 @@ describe("loadOrganizationReport", () => {
     mocks.rpc.mockResolvedValueOnce(ids(actionId)).mockResolvedValueOnce(ids());
     await expect(assertOrganizationReportScopeAccess("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
   });
+
+  it("rejects a same-size authorized action set when an action was replaced during revalidation", async () => {
+    const replacementId = "00000000-0000-4000-8000-000000000012";
+    mocks.rpc.mockResolvedValueOnce(ids(actionId)).mockResolvedValueOnce(ids(replacementId));
+
+    await expect(assertOrganizationReportScopeAccess("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  });
 });
