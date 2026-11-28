@@ -77,6 +77,15 @@ vi.mock("@/lib/pilotage/overview", () => ({
 }));
 vi.mock("@/lib/authz", () => ({ getCurrentUserActiveRole: mocks.getCurrentUserActiveRole }));
 vi.mock("@/lib/organizations/service", () => ({ listOrganizations: mocks.listOrganizations }));
+vi.mock("@/app/(app)/actions/new/page-context", () => ({
+  resolveNewActionPageContext: vi.fn(async () => ({
+    actorNameOptions: [], defaultActorName: "", isAuthenticated: true,
+    userMetadata: { userId: "user-1", activeRole: undefined, handle: undefined, username: undefined, displayName: "Test", email: undefined },
+    countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up",
+    localDevAuth: false, sectionsEnabled: true, initialPanel: "before", initialSection: "identity",
+    initialSubsection: undefined, initialTab: "before", initialSpace: "actions", params: { tab: "before" },
+  })),
+}));
 
 vi.mock("@/components/ui/clerk-required-gate", () => ({
   ClerkRequiredGate: ({
