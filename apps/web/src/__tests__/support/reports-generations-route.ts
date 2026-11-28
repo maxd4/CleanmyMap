@@ -26,6 +26,8 @@ import type {
 } from "@/lib/reports/single-action-report";
 import type { buildMultiActionReportGenerationInput } from "@/lib/reports/multi-action-report";
 
+vi.mock("server-only", () => ({}));
+
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn<typeof requireAuthenticatedAccess>());
 const persistReportGenerationMock = vi.hoisted(() => vi.fn<typeof persistReportGeneration>());
 const listReportGenerationHistoryPageMock = vi.hoisted(() => vi.fn<typeof listReportGenerationHistoryPage>());

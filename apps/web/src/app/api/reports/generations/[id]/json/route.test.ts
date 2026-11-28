@@ -41,7 +41,7 @@ describe("GET historical scientific JSON", () => {
   it("returns a structured download from the requested owner snapshot", async () => {
     const response = await invoke();
     expect(response.status).toBe(200);
-    expect(getSnapshotMock).toHaveBeenCalledWith(HISTORICAL_REPORT_ID, "user-1");
+    expect(getSnapshotMock).toHaveBeenCalledWith("user-1", HISTORICAL_REPORT_ID);
     expect(response.headers.get("Content-Type")).toContain("application/json");
     expect(response.headers.get("Content-Disposition")).toContain(".json");
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
