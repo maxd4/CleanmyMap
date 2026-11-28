@@ -94,11 +94,16 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(testsJob, /github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
   assert.match(testsJob, /web_coverage_relevant/);
   assert.match(testsJob, /npm run test:coverage/);
+  assert.match(testsJob, /run-targeted-web-coverage\.mjs --base-ref/);
+  assert.match(testsJob, /CMM_COVERAGE_BASE_SHA/);
+  assert.match(testsJob, /coverage-targeted-tests\.json/);
   assert.match(testsJob, /actions\/upload-artifact@/);
   assert.match(testsJob, /apps\/web\/coverage/);
   assert.doesNotMatch(testsJob, /quality:coverage/);
   const coverageJob = extractJob(workflow, "web-coverage");
   assert.match(coverageJob, /npm run quality:coverage/);
+  assert.match(coverageJob, /node scripts\/ci\/coverage-publication\.mjs --candidate-ref/);
+  assert.match(coverageJob, /if \[ "\$\{\{ github\.event_name \}\}" = "workflow_dispatch" \].*FULL/);
   assert.match(coverageJob, /actions\/download-artifact@/);
   assert.match(coverageJob, /name: web-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}[\s\S]*path: \./);
   assert.match(coverageJob, /Verify Web coverage artifact layout/);

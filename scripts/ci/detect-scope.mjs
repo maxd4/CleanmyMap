@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";
 import { gitExecutable } from "./git-executable.mjs";
-import { isWebCoverageRelevantFile } from "./coverage-publication.mjs";
+import { getCandidateDiffFiles, isWebCoverageRelevantFile, isWebRuntimeCoverageRelevantFile } from "./coverage-publication.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 
@@ -168,11 +168,7 @@ function gitHasCommit(repositoryRoot, sha, label) {
 }
 
 function getChangedFiles(repositoryRoot, baseSha, candidateSha) {
-  const output = execFileSync(gitExecutable(), ["diff", "--name-only", baseSha, candidateSha], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  });
-  return output.split(/\r?\n/).filter(Boolean);
+  return getCandidateDiffFiles({ repositoryRoot, baseRef: baseSha, candidateSha });
 }
 
 function deriveChangedScope(repositoryRoot, changedFiles) {
@@ -218,9 +214,7 @@ function deriveChangedScope(repositoryRoot, changedFiles) {
     ) {
       webCodeRelevant = true;
     }
-    if (
-      isWebCoverageRelevantFile(file)
-    ) {
+    if (isWebRuntimeCoverageRelevantFile(file)) {
       webCoverageRelevant = true;
     }
     if ((file.startsWith("scripts/") || file.startsWith("apps/web/scripts/")) && !file.endsWith(".md") && !file.endsWith(".mdx")) {

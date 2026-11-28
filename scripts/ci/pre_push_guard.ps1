@@ -560,20 +560,43 @@ function Invoke-GuardStep {
         param(
             [Parameter(Mandatory = $true)]
             [string]$CandidateRef,
+            [Parameter(Mandatory = $false)]
+            [string]$BaseRef = "",
             [Parameter(Mandatory = $true)]
             [string]$Label,
             [Parameter(Mandatory = $true)]
-            [string[]]$CommandArguments
+            [string[]]$CommandArguments,
+            [Parameter(Mandatory = $false)]
+            [string]$Command = "npm"
         )
 
         $previousCoverageRoot = $env:CMM_COVERAGE_PUBLICATION_ROOT
+        $previousCoverageBase = $env:CMM_COVERAGE_BASE_SHA
         $env:CMM_COVERAGE_PUBLICATION_ROOT = Join-Path $RepoRoot "artifacts/coverage-publication"
+        $env:CMM_COVERAGE_BASE_SHA = $BaseRef
         try {
-            Invoke-DynamicCandidateCommand -CandidateRef $CandidateRef -Label $Label -Command "npm" -DependencyMode "reuse" -CommandArguments $CommandArguments
+            Invoke-DynamicCandidateCommand -CandidateRef $CandidateRef -Label $Label -Command $Command -DependencyMode "reuse" -CommandArguments $CommandArguments
         } finally {
             if ($null -eq $previousCoverageRoot) { Remove-Item Env:CMM_COVERAGE_PUBLICATION_ROOT -ErrorAction SilentlyContinue }
             else { $env:CMM_COVERAGE_PUBLICATION_ROOT = $previousCoverageRoot }
+            if ($null -eq $previousCoverageBase) { Remove-Item Env:CMM_COVERAGE_BASE_SHA -ErrorAction SilentlyContinue }
+            else { $env:CMM_COVERAGE_BASE_SHA = $previousCoverageBase }
         }
+    }
+
+    function Get-CandidateWebCoverageFiles {
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$CandidateRef,
+            [Parameter(Mandatory = $true)]
+            [string]$BaseRef
+        )
+
+        $output = @(& node scripts/ci/coverage-publication.mjs "--candidate-ref=$CandidateRef" "--base-ref=$BaseRef" --print-web-runtime-files 2>&1)
+        if ($LASTEXITCODE -ne 0) { throw "Cannot derive Web coverage scope for PUSH_CANDIDATE ${CandidateRef}: $($output -join ' ')" }
+        $json = [string]($output | Select-Object -Last 1)
+        try { return @($json | ConvertFrom-Json) }
+        catch { throw "Coverage scope did not return a deterministic JSON file list for ${CandidateRef}: $json" }
     }
 
     function Invoke-DynamicDuplicationCommand {
@@ -668,6 +691,15 @@ function Invoke-GuardStep {
             $candidateRanges = @($candidates | Where-Object { $_.LocalSha -eq $candidateRef } | Select-Object -ExpandProperty Range -Unique)
             $candidateFiles = if ($candidateRanges.Count -gt 0) { @(Get-ChangedFilesFromRanges -Ranges $candidateRanges) } else { @($changedFiles) }
             Invoke-SqlSyntaxGuard -CandidateRef $candidateRef -ChangedFiles $candidateFiles
+            $candidateHasWebRuntimePath = @($candidateFiles | Where-Object {
+                $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
+            }).Count -gt 0
+            if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
+                $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef))
+                if ($webCoverageFiles.Count -gt 0) {
+                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                }
+            }
             Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)
         }
 
@@ -697,7 +729,7 @@ function Invoke-GuardStep {
             DocumentationRelevant = Test-DocumentationChange -ChangedFiles $candidateFiles
             SupabaseRelevant = Test-ChangedPathPrefix -ChangedFiles $candidateFiles -Prefix "apps/web/supabase/"
             WebRelevant = [bool]$candidatePolicy.webRelevant -or $candidateVercelConfigRelevant
-            WebCoverageRelevant = (@($candidateFiles | Where-Object { $_.StartsWith("apps/web/", [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.StartsWith("apps/web/supabase/", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) -or $candidateFiles -contains "package.json" -or $candidateFiles -contains "package-lock.json"
+            WebCoverageRelevant = $false
             BuildRelevant = [bool]$candidatePolicy.buildRelevant -or $candidateVercelConfigRelevant
             MobileCoverageRelevant = @($candidateFiles | Where-Object { $_.StartsWith("apps/mobile/", [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.EndsWith(".md", [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.EndsWith(".mdx", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
             NodeCoverageRelevant = (@($candidateFiles | Where-Object { ($_.StartsWith("scripts/", [System.StringComparison]::OrdinalIgnoreCase) -or $_.StartsWith("apps/web/scripts/", [System.StringComparison]::OrdinalIgnoreCase)) -and -not $_.EndsWith(".md", [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.EndsWith(".mdx", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0)
@@ -726,6 +758,14 @@ function Invoke-GuardStep {
     }
 
     foreach ($plan in $candidatePlans) {
+        $coverageBaseRef = @($plan.Ranges | ForEach-Object { if ($_ -match "^([^\.]+)\.\.\.(.+)$") { $Matches[1] } } | Select-Object -First 1)
+        $planHasWebRuntimePath = @($plan.ChangedFiles | Where-Object {
+            $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
+        }).Count -gt 0
+        if (-not [string]::IsNullOrWhiteSpace([string]$coverageBaseRef) -and $planHasWebRuntimePath) {
+            $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $plan.CandidateRef -BaseRef ([string]$coverageBaseRef))
+            $plan.WebCoverageRelevant = $webCoverageFiles.Count -gt 0
+        }
         Invoke-StaticCandidateChecks -CandidateRefs @($plan.CandidateRef) -DocumentationRelevant ([bool]$plan.DocumentationRelevant) -SupabaseRelevant ([bool]$plan.SupabaseRelevant) -WebRelevant ([bool]$plan.WebRelevant)
         Invoke-SqlSyntaxGuard -CandidateRef $plan.CandidateRef -ChangedFiles $plan.ChangedFiles
 
@@ -759,7 +799,7 @@ function Invoke-GuardStep {
             }
 
             if ([bool]$plan.WebCoverageRelevant) {
-                Invoke-DynamicCoverageCommand -CandidateRef $plan.CandidateRef -Label "Web coverage" -CommandArguments @("run", "test:coverage")
+                Invoke-DynamicCoverageCommand -CandidateRef $plan.CandidateRef -BaseRef ([string]$coverageBaseRef) -Label "Web full suite and global coverage" -CommandArguments @("run", "test:coverage")
             } else {
                 Write-SkippedGuardStep "Web coverage ($($plan.CandidateRef))" "no Web instrumented files in this candidate"
             }
@@ -791,9 +831,8 @@ function Invoke-GuardStep {
             Write-SkippedGuardStep "Duplication ratchet ($($plan.CandidateRef))" "no duplication-relevant files in this candidate"
         }
 
-        $candidateBaseRef = @($plan.Ranges | ForEach-Object { if ($_ -match "^([^\.]+)\.\.\.(.+)$") { $Matches[1] } } | Select-Object -First 1)
-        Invoke-CoveragePublicationGuard -CandidateRef $plan.CandidateRef -BaseRef ([string]$candidateBaseRef)
-        Invoke-DuplicationPublicationGuard -CandidateRef $plan.CandidateRef -BaseRef ([string]$candidateBaseRef) -ChangedFiles $plan.ChangedFiles
+        Invoke-CoveragePublicationGuard -CandidateRef $plan.CandidateRef -BaseRef ([string]$coverageBaseRef)
+        Invoke-DuplicationPublicationGuard -CandidateRef $plan.CandidateRef -BaseRef ([string]$coverageBaseRef) -ChangedFiles $plan.ChangedFiles
     }
 
     if ($SkipVercel) {

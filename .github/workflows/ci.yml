@@ -537,16 +537,31 @@ jobs:
       - name: Install Node dependencies
         run: npm ci --ignore-scripts
 
+      - name: Resolve exact coverage base
+        if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        env:
+          COVERAGE_BASE_CANDIDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$COVERAGE_BASE_CANDIDATE"
+          if [[ ! "$base" =~ ^[0-9a-fA-F]{40}$ || "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse "$CANDIDATE_SHA^")"
+          fi
+          echo "CMM_COVERAGE_BASE_SHA=$base" >> "$GITHUB_ENV"
+
       - name: Web targeted security and regression tests
         run: npm run test:security && npm run test:regression-gates
 
-      - name: Web full suite, coverage, and evidence (relevant candidate)
+      - name: Web targeted V8 proof or FULL global suite
         if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.validation_mode }}" = "FULL" ]; then
             node scripts/checks/validation-policy.mjs --assert-full-suite
+            npm run test:coverage
+          else
+            node scripts/ci/run-targeted-web-coverage.mjs --base-ref="$CMM_COVERAGE_BASE_SHA"
           fi
-          npm run test:coverage
 
       - name: Upload Web coverage evidence (relevant candidate)
         if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
@@ -557,6 +572,7 @@ jobs:
             apps/web/coverage/coverage-summary.json
             apps/web/coverage/lcov.info
             apps/web/coverage/coverage-evidence.json
+            apps/web/coverage/coverage-targeted-tests.json
             artifacts/coverage-publication
           if-no-files-found: error
           retention-days: 1
@@ -596,6 +612,18 @@ jobs:
       - name: Install Node dependencies
         run: npm ci --ignore-scripts
 
+      - name: Resolve exact coverage base
+        env:
+          COVERAGE_BASE_CANDIDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$COVERAGE_BASE_CANDIDATE"
+          if [[ ! "$base" =~ ^[0-9a-fA-F]{40}$ || "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse "$CANDIDATE_SHA^")"
+          fi
+          echo "CMM_COVERAGE_BASE_SHA=$base" >> "$GITHUB_ENV"
+
       - name: Download Web coverage evidence
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -615,16 +643,14 @@ jobs:
           test -n "$(find "artifacts/coverage-publication/${CANDIDATE_SHA}/web" -name coverage-publication-proof.json -print -quit)"
 
       - name: Web coverage comparison from existing evidence
-        env:
-          COVERAGE_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
-          args=(--from-existing-summary --current-ref="$CANDIDATE_SHA")
-          if [[ "$COVERAGE_BASE_SHA" =~ ^[0-9a-fA-F]{40}$ && ! "$COVERAGE_BASE_SHA" =~ ^0+$ ]]; then
-            args+=(--base-ref="$COVERAGE_BASE_SHA")
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.validation_mode }}" = "FULL" ]; then
+            npm run quality:coverage -- --from-existing-summary --current-ref="$CANDIDATE_SHA" --base-ref="$CMM_COVERAGE_BASE_SHA"
+          else
+            node scripts/ci/coverage-publication.mjs --candidate-ref="$CANDIDATE_SHA" --base-ref="$CMM_COVERAGE_BASE_SHA"
           fi
-          npm run quality:coverage -- "${args[@]}"
 
   node-coverage:
     needs: scope

@@ -514,20 +514,25 @@ et restent ignorées par Git. Elles sont réutilisées pour le même SHA et le
 même périmètre ; elles ne changent jamais automatiquement une baseline, une
 classification ou une exclusion. Les changements documentaires seuls, y
 compris un Markdown sous `apps/web/`, n'exigent aucune suite de couverture.
-Les changements Web instrumentables et les changements techniques qui peuvent
-modifier la politique, le classificateur, l'instrumentation, le ciblage ou le
-gate produisent ou vérifient la preuve Web lorsqu'une activation Web est
-concernée. Les changements Web, mobile, scripts/Node et Python produisent
-chacun leur rapport séparé lorsque leur périmètre est concerné ; SQL reste
-réservé à la preuve PostgreSQL du lot suivant.
+Les changements Web runtime instrumentables produisent les tests
+comportementaux `vitest related` et une preuve V8 ciblée sur l'arbre candidat
+exact. Le périmètre est la réunion déterministe des chemins runtime réellement
+modifiés dans chacun des commits envoyés, y compris ceux ensuite annulés. La
+preuve lie SHA de base/candidat, empreintes source et tests, configuration,
+politique et dénominateurs des quatre métriques par fichier. Les changements
+de moteur, policy, publisher ou workflow sans runtime concerné déclenchent
+leurs tests de gouvernance et contrôles de sécurité, sans campagne V8 globale
+par défaut. Les producteurs mobile, scripts/Node et Python restent distincts ;
+SQL exige sa preuve PostgreSQL.
 
 Dans GitHub Actions, `web-tests` téléverse les rapports Web et la preuve de
 publication dans une archive commune ; `web-coverage` la télécharge à la
 racine du checkout afin de restaurer simultanément
 `apps/web/coverage/**` et `artifacts/coverage-publication/**`. Il vérifie ces
-emplacements avant d'exécuter `quality:coverage`. Un changement de la
-politique ou du gate ne peut donc pas être utilisé pour éviter le contrôle
-actif par absence de fichier `apps/web/**`.
+emplacements avant d'exécuter le gate de publication ciblé. En `FULL`, le job
+exécute toujours la comparaison globale `quality:coverage` ; une preuve ciblée
+ne la remplace jamais. Les tests des moteurs de politique et du gate restent
+obligatoires lorsqu'ils changent, indépendamment du besoin de V8 runtime.
 
 Le flux durable est donc : implémentation → tests comportementaux → mesure
 ciblée → analyse des éléments non couverts → tests manquants → nouvelle mesure
@@ -538,7 +543,11 @@ il exige une impossibilité réelle d'instrumentation motivée et des preuves
 comportementales compensatoires. La CI post-push vérifie
 le SHA publié et publie ses artefacts, mais ne peut pas empêcher
 rétroactivement un push ; une garantie serveur exige une protection GitHub
-appropriée activée séparément.
+appropriée activée séparément. Un échec global déjà présent sur la base ne
+peut être écarté de la publication incrémentale que si sa présence sur la base
+et son indépendance du candidat sont établies. Toute nouvelle régression ou
+dépendance affectée non validée reste bloquante. `FULL` et `RELEASE_READY`
+conservent les seuils globaux, ratchets et preuves d'intégration.
 
 La couverture des lignes ajoutées ou modifiées est préparée par la combinaison
 d'un diff Git et du LCOV du même candidat :

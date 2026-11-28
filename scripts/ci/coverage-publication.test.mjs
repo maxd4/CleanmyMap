@@ -74,8 +74,14 @@ test("le diff réel de publication est calculé depuis deux commits Git, sans al
     fs.writeFileSync(path.join(fixture.root, "apps", "web", "src", "lib", "actions", "action.ts"), "export const value = 1;\n", "utf8");
     gitAt(fixture.root, ["add", "."]);
     gitAt(fixture.root, ["commit", "--quiet", "-m", "runtime change"]);
+    fs.writeFileSync(path.join(fixture.root, "README.md"), "independent commit\n", "utf8");
+    gitAt(fixture.root, ["add", "README.md"]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "independent documentation"]);
+    fs.rmSync(path.join(fixture.root, "apps", "web", "src", "lib", "actions", "action.ts"));
+    gitAt(fixture.root, ["add", "-u", "--", "apps/web/src/lib/actions/action.ts"]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "revert runtime change"]);
     const candidateShaValue = gitAt(fixture.root, ["rev-parse", "HEAD"]);
-    assert.deepEqual(getCandidateDiffFiles({ repositoryRoot: fixture.root, baseRef, candidateSha: candidateShaValue }), ["apps/web/src/lib/actions/action.ts"]);
+    assert.deepEqual(getCandidateDiffFiles({ repositoryRoot: fixture.root, baseRef, candidateSha: candidateShaValue }), ["apps/web/src/lib/actions/action.ts", "README.md"]);
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }
@@ -109,6 +115,7 @@ function writeWebProof(root, sha, { candidate = sha, candidateBranchPct = 100, o
     "apps/web/coverage/coverage-summary.json",
     "apps/web/coverage/lcov.info",
     "apps/web/coverage/coverage-evidence.json",
+    "apps/web/coverage/coverage-targeted-tests.json",
   ];
   const completeMetrics = (branches = 100) => ({
     statements: { total: 100, covered: 100, pct: 100 },
@@ -123,8 +130,7 @@ function writeWebProof(root, sha, { candidate = sha, candidateBranchPct = 100, o
       functions: { total: 1, covered: 1, pct: 100 },
       lines: { total: 1, covered: 1, pct: 100 },
     },
-    "apps/web/src/lib/auth/auth.ts": completeMetrics(),
-    ...(!omitActionRow ? { "apps/web/src/lib/actions/action.ts": completeMetrics(candidateBranchPct) } : {}),
+    ...(!omitActionRow ? { "apps/web/src/lib/authz.ts": completeMetrics(candidateBranchPct) } : {}),
     "apps/web/src/app/api/actions/[actionId]/formalities/route.ts": completeMetrics(),
     "apps/web/src/app/api/actions/route.ts": completeMetrics(),
     "apps/web/src/lib/route/route.ts": completeMetrics(),
@@ -133,7 +139,12 @@ function writeWebProof(root, sha, { candidate = sha, candidateBranchPct = 100, o
   for (const report of reports) {
     const absolute = path.join(scopeRoot, report);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.writeFileSync(absolute, report.endsWith("coverage-summary.json") ? JSON.stringify(summary) : report.endsWith(".json") ? "{}\n" : "TN:\n", "utf8");
+    if (report.endsWith("coverage-summary.json")) fs.writeFileSync(absolute, JSON.stringify(summary), "utf8");
+    else if (report.endsWith("coverage-targeted-tests.json")) {
+      const testPath = "apps/web/src/lib/authz.test.ts";
+      const testSha = createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${sha}:${testPath}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex");
+      fs.writeFileSync(absolute, JSON.stringify({ schemaVersion: 1, method: "vitest-related", candidateSha: candidate, baseSha: sha, success: true, testCount: 1, testFileCount: 1, testFiles: [{ path: testPath, sha256: testSha }] }), "utf8");
+    } else fs.writeFileSync(absolute, report.endsWith(".json") ? "{}\n" : "TN:\n", "utf8");
   }
   fs.writeFileSync(
     path.join(scopeRoot, "apps/web/coverage/coverage-evidence.json"),
@@ -165,6 +176,29 @@ function writeWebProof(root, sha, { candidate = sha, candidateBranchPct = 100, o
     scope: "web",
     scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT,
     policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+    targetedScope: (() => {
+      const sourcePath = "apps/web/src/lib/authz.ts";
+      const sourceSha256 = createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${sha}:${sourcePath}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex");
+      const testManifestPath = path.join(scopeRoot, "apps/web/coverage/coverage-targeted-tests.json");
+      const targeted = {
+        version: 1,
+        method: "vitest-related",
+        baseSha: sha,
+        candidateSha: candidate,
+        scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT,
+        policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+        configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot, candidateRef: sha, scope: "web" }),
+        instrumentedFiles: [{ path: sourcePath, sourceSha256, metrics: {
+          statements: { covered: 100, total: 100 }, branches: { covered: candidateBranchPct, total: 100 },
+          functions: { covered: 100, total: 100 }, lines: { covered: 100, total: 100 },
+        } }],
+        testCount: 1,
+        testFiles: [{ path: "apps/web/src/lib/authz.test.ts", sha256: createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${sha}:apps/web/src/lib/authz.test.ts`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex") }],
+        testManifestSha256: createHash("sha256").update(fs.readFileSync(testManifestPath)).digest("hex"),
+      };
+      targeted.fingerprint = createHash("sha256").update(JSON.stringify(targeted)).digest("hex");
+      return targeted;
+    })(),
     reports: proofReports,
   }), "utf8");
 }
@@ -413,41 +447,41 @@ test("un candidat Web runtime exige une preuve même si les agrégats historique
   assert.throws(() => runCoveragePublicationGateImpl({
     repositoryRoot,
     candidateSha: candidateSha(),
-    changedFiles: ["apps/web/src/lib/actions/action.ts"],
+    changedFiles: ["apps/web/src/lib/authz.ts"],
   }), /requires a Git baseRef; changed-file allowlists are not accepted/);
 });
 
 test("changedLines ENFORCE alone requires Web proof for a relevant file", () => {
   const result = getCoveragePublicationRequirements({
-    changedFiles: ["apps/web/src/lib/actions/action.ts"],
+    changedFiles: ["apps/web/src/lib/authz.ts"],
     policy: changedLinesEnforcedWebPolicy(),
   });
   assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
 });
 
-test("an active Web policy requires proof when the classifier or gate changes", () => {
+test("coverage governance changes do not force a global V8 run without runtime files", () => {
   const result = getCoveragePublicationRequirements({
     changedFiles: ["scripts/checks/coverage-policy.mjs"],
     policy: enforcedWebPolicy(),
   });
-  assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+  assert.deepEqual(result.requirements, []);
 });
 
-test("an active Web policy requires proof when the per-commit publication attribution guard changes", () => {
+test("publication-attribution controls do not require runtime coverage evidence", () => {
   const result = getCoveragePublicationRequirements({
     changedFiles: ["scripts/ci/publish-commit-attribution.mjs"],
     policy: enforcedWebPolicy(),
   });
-  assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+  assert.deepEqual(result.requirements, []);
 });
 
-test("a renamed Web Vitest configuration change requires Web publication proof", () => {
+test("a Vitest configuration change receives behavioral validation without a fabricated runtime scope", () => {
   const result = getCoveragePublicationRequirements({
     changedFiles: ["apps/web/vitest.config.mts"],
     policy: enforcedWebPolicy(),
   });
 
-  assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+  assert.deepEqual(result.requirements, []);
 });
 
 test("an unknown Web domain cannot bypass an active Web gate", () => {
@@ -468,7 +502,8 @@ test("an ENFORCE candidate requires an exact proof and accepts a conforming repo
     const result = runCoveragePublicationGate({
       repositoryRoot,
       candidateSha: sha,
-      changedFiles: ["apps/web/src/lib/actions/action.ts"],
+      baseRef: sha,
+      changedFiles: ["apps/web/src/lib/authz.ts"],
       policy: enforcedWebPolicy(),
       coverageCheck: () => ({ policyStatus: "PASS" }),
     });
@@ -492,8 +527,8 @@ test("the real publication gate rejects an under-threshold file despite 100% agg
       repositoryRoot,
       candidateSha: sha,
       baseRef: sha,
-      changedFiles: ["apps/web/src/lib/auth/auth.ts"],
-      candidateDiffResolver: () => ["apps/web/src/lib/actions/action.ts"],
+      changedFiles: ["apps/web/src/lib/authz.ts"],
+      candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
     }), /Coverage ENFORCE failed for web/);
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
@@ -513,8 +548,8 @@ test("the real publication gate rejects a candidate file omitted from the report
       repositoryRoot,
       candidateSha: sha,
       baseRef: sha,
-      candidateDiffResolver: () => ["apps/web/src/lib/actions/action.ts"],
-    }), /Coverage ENFORCE failed for web/);
+      candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+    }), /Targeted V8 report omits a changed instrumentable file/);
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
     else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;
@@ -527,10 +562,11 @@ test("an ENFORCE candidate with missing proof is rejected", () => {
     () => runCoveragePublicationGate({
       repositoryRoot,
       candidateSha: candidateSha(),
-      changedFiles: ["apps/web/src/lib/actions/action.ts"],
+      baseRef: candidateSha(),
+      changedFiles: ["apps/web/src/lib/authz.ts"],
       policy: enforcedWebPolicy(),
     }),
-    /Coverage proof is missing/,
+    /Web coverage proof has incomplete targeted provenance|Targeted Web coverage test manifest is stale/,
   );
 });
 
@@ -545,7 +581,8 @@ test("a valid proof with an under-threshold verdict is rejected", () => {
       () => runCoveragePublicationGate({
         repositoryRoot,
         candidateSha: sha,
-        changedFiles: ["apps/web/src/lib/actions/action.ts"],
+        baseRef: sha,
+        changedFiles: ["apps/web/src/lib/authz.ts"],
         policy: enforcedWebPolicy(),
         coverageCheck: () => ({ enforcementStatus: "FAIL", policyStatus: "FAIL" }),
       }),
@@ -594,11 +631,12 @@ test("an absent or differently fingerprinted proof fails closed", () => {
     () => runCoveragePublicationGate({
       repositoryRoot,
       candidateSha: sha,
-      changedFiles: ["apps/web/src/lib/actions/action.ts"],
+      baseRef: sha,
+      changedFiles: ["apps/web/src/lib/authz.ts"],
       policy,
       coverageCheck: () => ({ policyStatus: "PASS" }),
     }),
-    /Coverage proof is missing|Coverage proof policy fingerprint/,
+    /Coverage proof is missing|Coverage proof policy fingerprint|Targeted Web coverage test manifest is stale/,
   );
   assert.equal(MOBILE_COVERAGE_SCOPE_FINGERPRINT.length, 64);
 });
@@ -615,6 +653,50 @@ test("a report changed after publication proof is rejected", () => {
       () => validateCoveragePublicationProof({ repositoryRoot, candidateSha: sha, scope: "web" }),
       /missing, changed, or falsified/,
     );
+  } finally {
+    if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+    else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("a targeted test manifest changed after proof is rejected", () => {
+  const sha = candidateSha();
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-targeted-manifest-tamper-"));
+  const previousRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  process.env.CMM_COVERAGE_PUBLICATION_ROOT = temporaryRoot;
+  try {
+    writeWebProof(temporaryRoot, sha);
+    const manifestPath = path.join(temporaryRoot, sha, "web", "apps/web/coverage/coverage-targeted-tests.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    manifest.testCount += 1;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
+    assert.throws(
+      () => validateCoveragePublicationProof({ repositoryRoot, candidateSha: sha, scope: "web" }),
+      /report|manifest/i,
+    );
+  } finally {
+    if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+    else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("targeted Web proof from another base cannot authorize publication", () => {
+  const sha = candidateSha();
+  const baseSha = gitAt(repositoryRoot, ["rev-parse", `${sha}^`]);
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-targeted-wrong-base-"));
+  const previousRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  process.env.CMM_COVERAGE_PUBLICATION_ROOT = temporaryRoot;
+  try {
+    writeWebProof(temporaryRoot, sha);
+    assert.throws(() => runCoveragePublicationGate({
+      repositoryRoot,
+      candidateSha: sha,
+      baseRef: baseSha,
+      candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+      coverageCheck: () => ({ policyStatus: "PASS" }),
+    }), /stale|another candidate\/base/i);
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
     else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;

@@ -82,16 +82,21 @@ valider un workflow uniquement par lecture si le garde-fou local est
 disponible.
 
 Les jobs `push` et `pull_request` restent en mode `DEVELOPMENT` pour les gates
-Web : sécurité, typecheck/lint et tests ciblés. Lorsqu'un diff contient du code
-Web instrumentable, le rapport de couverture Web et son contrôle de provenance
-sont exécutés pour le commit candidat exact ; un diff documentaire seul ne
-déclenche pas cette mesure. L'exception canonique est
+Web : sécurité, typecheck/lint et tests comportementaux affectés. Lorsqu'un
+diff contient des fichiers runtime Web instrumentables, `vitest related` et V8
+mesurent uniquement le scope candidat dérivé de chaque commit envoyé ; le gate
+contrôle les quatre seuils fichier par fichier et la provenance complète. La
+publication ordinaire ne lance pas une campagne V8 globale. Un diff documentaire
+ou un changement des seuls contrôles de couverture ne déclenche pas cette
+mesure runtime ; les tests de gouvernance restent déclenchés par leur scope.
+L'exception canonique est
 `mobile-validation`, qui conserve sécurité, typecheck, tests et lint mobiles,
 mais n'exécute sa mesure de couverture que si le diff mobile est pertinent ou
 si `validation_mode=FULL`. Les rapports Node et Python restent des jobs
 distincts, déclenchés par leurs périmètres respectifs. Une exécution
 `workflow_dispatch` avec `validation_mode=FULL` peut en plus demander les
-suites Web complètes et les ratchets associés. Un contrôle non exécuté doit
+suites Web complètes, comparaison globale et ratchets associés ; une preuve
+ciblée ne vaut jamais preuve globale. Un contrôle non exécuté doit
 rester explicitement `SKIPPED_BY_POLICY` ou `NOT_RUN`.
 
 Le planificateur publie également `web_only` et `mobile_only`. Un diff limité

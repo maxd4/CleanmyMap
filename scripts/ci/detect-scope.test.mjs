@@ -249,7 +249,8 @@ test("diff scope derives source-sensitive flags without widening a documentation
   });
   assert.equal(coverageControlScope.scope.docsOnly, false);
   assert.equal(coverageControlScope.scope.webCodeRelevant, true);
-  assert.equal(coverageControlScope.scope.webCoverageRelevant, true);
+  assert.equal(coverageControlScope.scope.webCoverageRelevant, false);
+  assert.equal(coverageControlScope.scope.webCodeRelevant, true);
 });
 
 test("application-only changes select only their validation lane", () => {
@@ -397,7 +398,7 @@ test("Changes to the Python lane selector itself select Python validation", () =
 
   assert.equal(scope.scope.pythonCoverageRelevant, true);
   assert.equal(scope.scope.nodeCoverageRelevant, true);
-  assert.equal(scope.scope.webCoverageRelevant, true);
+  assert.equal(scope.scope.webCoverageRelevant, false);
 });
 
 test("CI consumes the Python scope signal for the exact candidate checkout", () => {

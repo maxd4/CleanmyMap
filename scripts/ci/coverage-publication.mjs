@@ -17,7 +17,10 @@ import {
   validateCoverageEnforcementPolicy,
 } from "../checks/coverage-policy.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
-import { validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
+import {
+  computeConfigurationFingerprint,
+  validateCoverageEvidence,
+} from "../checks/coverage-evidence.mjs";
 import {
   assertCoverageCandidateIdentity,
   getCoverageCandidateTreeSha,
@@ -78,6 +81,11 @@ export function isWebCoverageRelevantFile(file) {
   return isWebFile(file) || isWebCoverageControlFile(file);
 }
 
+export function isWebRuntimeCoverageRelevantFile(file) {
+  const normalized = normalizePath(file).replace(/^apps\/web\//, "");
+  return isWebFile(file) && isInstrumentableCoveragePath(normalized, { scope: "web" });
+}
+
 function isMobileFile(file) {
   return normalizePath(file).startsWith("apps/mobile/") && !isDocumentationFile(file);
 }
@@ -119,9 +127,123 @@ export function getCandidateDiffFiles({ repositoryRoot, baseRef, candidateSha })
   } catch {
     throw new Error("Coverage publication base must be an ancestor of the exact candidate commit.");
   }
-  return execFileSync(gitExecutable(), [
-    "diff", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", base, candidate,
-  ], { cwd: repositoryRoot, encoding: "utf8" }).split(/\r?\n/).map(normalizePath).filter(Boolean);
+  const commits = execFileSync(gitExecutable(), ["rev-list", "--reverse", `${base}..${candidate}`], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  }).split(/\r?\n/).filter(Boolean);
+  const files = new Set();
+  for (const commit of commits) {
+    const changed = execFileSync(gitExecutable(), [
+      "diff-tree", "-m", "--no-commit-id", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", "-r", commit,
+    ], { cwd: repositoryRoot, encoding: "utf8" });
+    for (const file of changed.split(/\r?\n/).map(normalizePath).filter(Boolean)) files.add(file);
+  }
+  return [...files].sort((left, right) => left.localeCompare(right, "en"));
+}
+
+export function getCandidateInstrumentableWebFiles({ repositoryRoot = process.cwd(), baseRef, candidateSha, changedFiles = null } = {}) {
+  const exactChangedFiles = changedFiles ?? getCandidateDiffFiles({ repositoryRoot, baseRef, candidateSha });
+  return exactChangedFiles
+    .filter((file) => isWebFile(file))
+    .map((file) => normalizePath(file).replace(/^apps\/web\//, ""))
+    .filter((file) => isInstrumentableCoveragePath(file, { scope: "web" }))
+    .filter((file) => gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`) !== null)
+    .sort((left, right) => left.localeCompare(right, "en"));
+}
+
+function gitBlobHash(repositoryRoot, candidateSha, relativePath) {
+  try {
+    const content = execFileSync(gitExecutable(), ["show", `${candidateSha}:${relativePath}`], {
+      cwd: repositoryRoot,
+      encoding: "buffer",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return createHash("sha256").update(content).digest("hex");
+  } catch {
+    return null;
+  }
+}
+
+function readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, baseSha) {
+  const manifestPath = path.join(reportRoot, "apps/web/coverage/coverage-targeted-tests.json");
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  } catch (error) {
+    throw new Error(`Targeted Web coverage test manifest is missing or unreadable: ${error instanceof Error ? error.message : String(error)}.`);
+  }
+  if (manifest.schemaVersion !== 1 || manifest.candidateSha !== candidateSha || manifest.baseSha !== baseSha) {
+    throw new Error("Targeted Web coverage test manifest is stale or belongs to another candidate/base.");
+  }
+  if (!['vitest-related', 'vitest-full'].includes(manifest.method) || manifest.success !== true
+    || !Number.isInteger(manifest.testCount) || manifest.testCount < 1
+    || !Array.isArray(manifest.testFiles) || manifest.testFiles.length === 0
+    || manifest.testFileCount !== manifest.testFiles.length) {
+    throw new Error("Targeted Web coverage test manifest is incomplete or unsuccessful.");
+  }
+  const testFiles = normalizeFiles(manifest.testFiles.map((entry) => entry?.path));
+  if (testFiles.length !== manifest.testFiles.length || testFiles.some((file) => !/^apps\/web\/src\/.*\.test\.tsx?$/i.test(file))) {
+    throw new Error("Targeted Web coverage test manifest contains an invalid test path.");
+  }
+  for (const entry of manifest.testFiles) {
+    if (!HASH_PATTERN.test(String(entry.sha256 ?? "")) || gitBlobHash(repositoryRoot, candidateSha, entry.path) !== entry.sha256) {
+      throw new Error(`Targeted Web coverage test source is missing or does not match the candidate: ${entry.path}.`);
+    }
+  }
+  return { manifest, manifestPath };
+}
+
+function coverageRow(summary, repositoryRoot, relativePath) {
+  const wanted = normalizePath(path.join(repositoryRoot, "apps/web", relativePath));
+  return Object.entries(summary).find(([file]) => normalizePath(file) === wanted)?.[1]
+    ?? Object.entries(summary).find(([file]) => normalizePath(file) === normalizePath(path.join("apps/web", relativePath)))?.[1]
+    ?? Object.entries(summary).find(([file]) => normalizePath(file).endsWith(`/apps/web/${relativePath}`))?.[1]
+    ?? Object.entries(summary).find(([file]) => normalizePath(file).endsWith(`/${relativePath}`))?.[1]
+    ?? null;
+}
+
+function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {
+  const instrumentedFiles = exactChangedFiles
+    .filter((file) => isWebFile(file))
+    .map((file) => normalizePath(file).replace(/^apps\/web\//, ""))
+    .filter((file) => isInstrumentableCoveragePath(file, { scope: "web" }))
+    .filter((file) => gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`))
+    .sort((left, right) => left.localeCompare(right, "en"));
+  const { manifest, manifestPath } = readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, baseSha);
+  const files = instrumentedFiles.map((file) => {
+    const row = coverageRow(summary, reportRoot, file);
+    if (!row) throw new Error(`Targeted V8 report omits a changed instrumentable file: ${file}.`);
+    const metrics = {};
+    for (const metric of ["statements", "branches", "functions", "lines"]) {
+      const record = row[metric];
+      if (!Number.isInteger(record?.total) || record.total < 0 || !Number.isInteger(record?.covered)
+        || record.covered < 0 || record.covered > record.total) {
+        throw new Error(`Targeted V8 denominator is invalid for ${file}.${metric}.`);
+      }
+      metrics[metric] = { covered: record.covered, total: record.total };
+    }
+    return {
+      path: `apps/web/${file}`,
+      sourceSha256: gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`),
+      metrics,
+    };
+  });
+  const configurationFingerprint = computeConfigurationFingerprint({ repositoryRoot, candidateRef: candidateSha, scope: "web" });
+  const scope = {
+    version: 1,
+    method: manifest.method,
+    baseSha,
+    candidateSha,
+    scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT,
+    policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+    configurationFingerprint,
+    instrumentedFiles: files,
+    testCount: manifest.testCount,
+    testFiles: manifest.testFiles,
+    testManifestSha256: sha256(manifestPath),
+  };
+  scope.fingerprint = createHash("sha256").update(JSON.stringify(scope)).digest("hex");
+  return scope;
 }
 
 function webRiskDomains(files) {
@@ -146,7 +268,7 @@ export function getCoveragePublicationRequirements({
 
   const requirements = [];
   const domains = webRiskDomains(files);
-  if (files.some(isWebCoverageRelevantFile) && hasEnforcedWebRequirement(policy)) {
+  if (files.some(isWebRuntimeCoverageRelevantFile) && hasEnforcedWebRequirement(policy)) {
     const enforceDomains = domains.filter((domain) => policy?.scopes?.web?.domains?.[domain]?.state === "ENFORCE");
     requirements.push({ scope: "web", state: "ENFORCE", domains: enforceDomains });
   }
@@ -262,6 +384,25 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
       throw new Error(`Coverage proof does not attest the required report: ${source}.`);
     }
   }
+  if (scope === "web") {
+    const targeted = proof.targetedScope;
+    if (!targeted || targeted.version !== 1 || targeted.candidateSha !== candidateSha
+      || targeted.scopeFingerprint !== COVERAGE_SCOPE_FINGERPRINT
+      || targeted.policyFingerprint !== COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT
+      || !SHA_PATTERN.test(String(targeted.baseSha ?? ""))
+      || !HASH_PATTERN.test(String(targeted.configurationFingerprint ?? ""))
+      || !HASH_PATTERN.test(String(targeted.testManifestSha256 ?? ""))
+      || !HASH_PATTERN.test(String(targeted.fingerprint ?? ""))) {
+      throw new Error(`Web coverage proof has incomplete targeted provenance for ${candidateSha}.`);
+    }
+    const manifestPath = resolvePathWithinRoot(proofRoot(repositoryRoot, candidateSha, scope, publicationRoot), "apps/web/coverage/coverage-targeted-tests.json", { label: "targeted coverage manifest" });
+    if (sha256(manifestPath) !== targeted.testManifestSha256) throw new Error("Web targeted coverage test manifest was changed after proof generation.");
+    const fingerprintPayload = { ...targeted };
+    delete fingerprintPayload.fingerprint;
+    if (createHash("sha256").update(JSON.stringify(fingerprintPayload)).digest("hex") !== targeted.fingerprint) {
+      throw new Error("Web targeted coverage scope fingerprint is invalid.");
+    }
+  }
   return { proof, root: proofRoot(repositoryRoot, candidateSha, scope, publicationRoot) };
 }
 
@@ -371,6 +512,7 @@ function sourceReports(scope) {
     "apps/web/coverage/coverage-summary.json",
     "apps/web/coverage/lcov.info",
     "apps/web/coverage/coverage-evidence.json",
+    "apps/web/coverage/coverage-targeted-tests.json",
   ];
   if (scope === "mobile") return [
     "apps/mobile/coverage/coverage-summary.json",
@@ -399,6 +541,9 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
   assertSafeDirectoryRoot(repositoryRoot, { label: "coverage repository root" });
   const candidate = resolveCoverageCandidate({ repositoryRoot });
   const { candidateSha } = candidate;
+  const baseRef = process.env.CMM_COVERAGE_BASE_SHA ?? null;
+  const baseSha = scope === "web" && baseRef ? gitSha(repositoryRoot, baseRef) : null;
+  if (scope === "web" && !baseSha) throw new Error("Web coverage publication proof requires CMM_COVERAGE_BASE_SHA.");
   const candidateIdentity = ["node", "python"].includes(scope)
     ? assertCoverageCandidateIdentity({
       repositoryRoot,
@@ -411,6 +556,12 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
   const targetRoot = proofRoot(repositoryRoot, candidateSha, scope);
   fs.mkdirSync(targetRoot, { recursive: true });
   const reports = copyReports(repositoryRoot, targetRoot, sourceReports(scope));
+  let targetedScope = null;
+  if (scope === "web") {
+    const exactChangedFiles = getCandidateDiffFiles({ repositoryRoot, baseRef: baseSha, candidateSha });
+    const summary = JSON.parse(fs.readFileSync(path.join(targetRoot, "apps/web/coverage/coverage-summary.json"), "utf8"));
+    targetedScope = buildTargetedWebScope({ repositoryRoot, reportRoot: targetRoot, candidateSha, baseSha, exactChangedFiles, summary });
+  }
   const proof = {
     schemaVersion: PROOF_SCHEMA_VERSION,
     kind: "cleanmymap-coverage-publication-proof",
@@ -419,6 +570,7 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
     scope,
     scopeFingerprint: scope === "web" ? COVERAGE_SCOPE_FINGERPRINT : scope === "mobile" ? MOBILE_COVERAGE_SCOPE_FINGERPRINT : null,
     policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+    ...(targetedScope ? { targetedScope } : {}),
     ...(candidateIdentity ? { candidateIdentity } : {}),
     reports,
     generatedAt: new Date().toISOString(),
@@ -439,8 +591,8 @@ export function runCoveragePublicationGate({
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
   const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha });
-  const candidateFiles = exactChangedFiles.filter((file) => isWebFile(file)
-    && isInstrumentableCoveragePath(normalizePath(file).replace(/^apps\/web\//, ""), { scope: "web" }));
+  const candidateFiles = getCandidateInstrumentableWebFiles({ repositoryRoot, baseRef, candidateSha, changedFiles: exactChangedFiles })
+    .map((file) => `apps/web/${file}`);
   const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy });
   if (selection.requirements.length === 0) {
     const status = selection.files.length === 0 || selection.files.every(isDocumentationFile) ? "NOT_REQUIRED" : "OBSERVE";
@@ -453,6 +605,22 @@ export function runCoveragePublicationGate({
   for (const requirement of selection.requirements) {
     const proof = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope: requirement.scope });
     if (requirement.scope === "web") {
+      const expectedBaseSha = gitSha(repositoryRoot, baseRef);
+      const expectedFiles = candidateFiles.map((file) => normalizePath(file).replace(/^apps\/web\//, "")).sort((left, right) => left.localeCompare(right, "en"));
+      const expectedScope = buildTargetedWebScope({
+        repositoryRoot,
+        reportRoot: proof.root,
+        candidateSha,
+        baseSha: expectedBaseSha,
+        exactChangedFiles,
+        summary: JSON.parse(fs.readFileSync(reportPath(proof.proof, proof.root, "apps/web/coverage/coverage-summary.json"), "utf8")),
+      });
+      const proofFiles = proof.proof.targetedScope.instrumentedFiles.map((entry) => entry.path.replace(/^apps\/web\//, ""));
+      if (proof.proof.targetedScope.baseSha !== expectedBaseSha
+        || JSON.stringify(proofFiles) !== JSON.stringify(expectedFiles)
+        || proof.proof.targetedScope.fingerprint !== expectedScope.fingerprint) {
+        throw new Error(`Targeted Web coverage proof does not match the exact candidate diff for ${candidateSha}.`);
+      }
       const summary = reportPath(proof.proof, proof.root, "apps/web/coverage/coverage-summary.json");
       const lcov = reportPath(proof.proof, proof.root, "apps/web/coverage/lcov.info");
       const result = coverageCheck({
@@ -512,6 +680,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const baseRef = process.argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
   const candidateSha = gitSha(process.cwd(), candidateRef);
   try {
+    if (process.argv.includes("--print-web-runtime-files")) {
+      const files = getCandidateInstrumentableWebFiles({ repositoryRoot: process.cwd(), candidateSha, baseRef });
+      console.log(JSON.stringify(files));
+      process.exit(0);
+    }
     runCoveragePublicationGate({ repositoryRoot: process.cwd(), candidateSha, baseRef, currentRef: candidateSha });
   } catch (error) {
     console.error(`COVERAGE_PUBLICATION_GATE_BLOCKED: ${error instanceof Error ? error.message : String(error)}`);

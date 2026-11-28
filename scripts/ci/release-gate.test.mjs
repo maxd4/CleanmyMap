@@ -153,6 +153,25 @@ test("release gate requires exact SHA, clean worktree, and disabled main auto-de
   }).ready, false);
 });
 
+test("a targeted publication proof cannot satisfy FULL or RELEASE_READY", () => {
+  const targetedOnly = {
+    ...evidence,
+    mode: "TARGETED_PUBLICATION",
+    candidateScope: "DYNAMIC_CANDIDATE",
+    targetedCoverage: { candidateSha: sha, status: "PASS", files: ["apps/web/src/lib/example.ts"] },
+  };
+  const result = evaluateReleaseGate({
+    evidence: targetedOnly,
+    current: sha,
+    clean: true,
+    deploymentEnabled,
+    provenance,
+    requiredChecks,
+  });
+  assert.equal(result.ready, false);
+  assert.ok(result.reasons.some((reason) => /FULL evidence/.test(reason)));
+});
+
 test("pending publication accepts only a candidate descending from the exact remote base", () => {
   const candidateSha = "e".repeat(40);
   const pendingEvidence = { ...deployEvidence, candidateSha, completionSha: candidateSha };

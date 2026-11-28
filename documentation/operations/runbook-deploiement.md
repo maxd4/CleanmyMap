@@ -42,6 +42,15 @@ que l'intégration Git et les autres déclencheurs automatiques sont désactivé
 et vérifiés. Aucun déploiement manuel, promotion, Deploy Hook ou appel d'API de
 déploiement n'est autorisé pendant cette période.
 
+Vérification distante ponctuelle du 2026-11-28, en lecture seule : le projet
+`maxdperso/web` (racine `apps/web`) retourne
+`gitProviderOptions.createDeployments = disabled` et
+`gitProviderOptions.requireVerifiedCommits = true`. Cette observation confirme
+la désactivation à cet instant ; elle n'est pas une garantie permanente. Avant
+chaque release ou déploiement, relire l'état du projet distant et ses autres
+déclencheurs, car `apps/web/vercel.json` seul ne prouve pas la configuration
+effective du compte Vercel.
+
 Avant une demande de déploiement Web, la voie rapide autorisée est :
 
 ```powershell

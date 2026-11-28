@@ -135,7 +135,7 @@
     "metrics:jsonl": "node scripts/data/summarize-jsonl.mjs",
     "modularize:report": "node scripts/reports/generate-modularization-report.mjs",
     "test": "npm run test -w apps/web",
-    "test:coverage": "npm run test:coverage -w apps/web && node scripts/checks/write-coverage-evidence.mjs",
+    "test:coverage": "node scripts/ci/run-targeted-web-coverage.mjs --full-suite",
     "test:coverage:node": "node scripts/ci/run-node-coverage.mjs",
     "test:coverage:python": "node scripts/ci/run-python-coverage.mjs",
     "quality:coverage": "node scripts/checks/run-coverage-quality.mjs",

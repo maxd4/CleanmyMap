@@ -162,14 +162,16 @@ projection offline.
   npm/Vercel utilisent explicitement `--dependency-mode=isolated`. Cette voie
   complète est opt-in avec `npm run prepush:guard -- -Full`; les validations
   larges restent disponibles via les commandes de release canoniques ;
-- la couverture suit la même frontière : le pré-push rapide vérifie la preuve
-  `artifacts/coverage-publication/<sha>/<scope>/` liée au SHA exact. Pour Web,
-  le gate dérive lui-même les fichiers runtime instrumentables du diff Git
-  base→candidat et exige les quatre seuils individuellement ; aucun inventaire
-  fourni par l'appelant ne peut réduire ce périmètre. Une preuve absente,
-  périmée, falsifiée, incomplète ou sous seuil bloque la publication. `-Full`
-  peut produire les rapports Web, mobile, Node et Python dans un
-  `DYNAMIC_CANDIDATE` avant de vérifier le SHA exact ;
+- la couverture suit la même frontière : le pré-push rapide produit dans
+  `DYNAMIC_CANDIDATE` les tests comportementaux `vitest related` et la mesure
+  V8 limitée aux fichiers runtime instrumentables dérivés de tous les commits
+  envoyés. Le manifeste lie SHA de base/candidat, hashes de sources et tests,
+  configuration, politique et quatre dénominateurs par fichier. Le gate
+  recalcule le scope Git et exige chaque seuil ; aucune allowlist de l'appelant
+  ne peut le réduire. Une preuve absente, périmée, falsifiée, incomplète ou
+  sous seuil bloque. Cette preuve ciblée n'est pas globale. `-Full` conserve la
+  suite V8 complète et les contrôles globaux ; les autres rapports restent
+  dans un `DYNAMIC_CANDIDATE` avant vérification du SHA exact ;
 - `work/` est interdit à la racine du dépôt, y compris pour les fichiers
   temporaires ; aucun générateur ne doit y écrire. `artifacts/` est la
   destination par défaut de tous les rapports, audits, preuves, exports, ZIP
@@ -251,9 +253,10 @@ Une dérive de candidat est un échec de stabilité, jamais un `PASS`.
 Le planificateur ne déclenche jamais `FULL` implicitement. Les suites Web
 complètes, duplication, cycles, Knip, mutation, E2E et audits distants restent
 donc disponibles pour FULL sans être ajoutées aux hooks. La CI exécute toutefois
-la couverture Web, Node ou Python lorsque le diff concerne réellement leur
-périmètre, et conserve le job mobile séparé ; un changement documentaire ne
-déclenche pas sa couverture. Un contrôle différé en DEVELOPMENT est
+les tests liés et la couverture Web ciblée lorsque le diff concerne des fichiers
+runtime instrumentables, ainsi que Node ou Python selon leurs producteurs ;
+`FULL` conserve les mesures globales et le job mobile reste séparé. Un changement
+documentaire ne déclenche pas sa couverture. Un contrôle différé en DEVELOPMENT est
 `SKIPPED_BY_POLICY`, jamais `PASS`. Le gate `quality:cycles` est actuellement
 suspendu par cette politique : son invocation produit cette preuve explicite
 sans lancer GitNexus jusqu'à réactivation documentée.

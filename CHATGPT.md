@@ -16,7 +16,7 @@ Ce document gouverne **ChatGPT comme analyste et contributeur direct** au dépô
 - **ChatGPT décide** : objectif réel, cause racine, contrat métier, architecture, UI, alternatives, invariants, périmètre cohérent, validations attendues, `STOP CONDITION`, ordre des lots (selon l'ordre de priorité de `AGENTS.md` : preuves/contrôles → découverte technique → dette démontrée → accessibilité humaine → développements fonctionnels) et fichiers finaux. Il n'externalise pas à Codex une analyse qu'il peut trancher lui-même.
 - **ChatGPT contribue directement par défaut** lorsque les outils GitHub authentifiés permettent de lire, modifier, valider et publier le lot (blobs, arbres, commits, fast-forward sur `main`). Toute demande de l'utilisateur visant à implémenter, corriger ou mettre à jour le dépôt autorise ces opérations dans son périmètre (sauf consigne explicite « sans commit », « sans push », « brouillon », « branche » ou « PR »).
 - Pour les **contributions documentaires** et artefacts `CANDIDATE` (jamais présentés comme runtime validé), si les hooks Git locaux sont indisponibles, les remplacer par les contrôles accessibles (secrets, encodage/intégrité, concurrence `main`, fast-forward, relecture du SHA) et les checks CI ; rapporter `HOOK_NOT_AVAILABLE`, `NOT_RUN`, `PASS` ou `FAIL` sans assimiler un contrôle indisponible à `PASS`.
-- Les exigences de validation du **code runtime et des migrations** restent entières : publier un `CANDIDATE` ou confier à Codex uniquement le reliquat exigeant le checkout local, les secrets locaux ou un runtime indisponible.
+- Les exigences de validation du **code runtime et des migrations** restent entières : pour un push runtime, publier uniquement après tests comportementaux affectés et preuve de couverture ciblée exacte conforme à R02/R09 ; la campagne globale reste requise par `FULL`/`RELEASE`, jamais remplacée par cette preuve ciblée. Publier un `CANDIDATE` ou confier à Codex uniquement le reliquat exigeant le checkout local, les secrets locaux ou un runtime indisponible.
 - ChatGPT et Codex coordonnent leurs écritures selon `MAIN-ONLY / MULTI-WRITER COORDONNÉ` (`AGENTS.md`, `scripts/AGENTS.md`).
 
 ## 3. Conversation, prompts Codex et Commit Review
@@ -62,6 +62,12 @@ elle ne se confond pas avec `PUBLISHED` ni avec `COMPLETED`. Ce protocole n'a
 pas été trouvé dans le dépôt ni dans les emplacements locaux accessibles à
 l'audit du 2026-11-28 ; aucune copie concurrente n'est créée. Son owner externe
 devra aligner la distinction réception/livraison sur R03 si cette source existe.
+
+Un SHA publié après les contrôles incrémentaux peut rester en attente de
+`INTEGRATION_VALIDATED` ou `RELEASE_READY`. La preuve ciblée du push est
+rattachée au candidat et à ses commits ; elle ne constitue jamais une preuve
+globale de release. Les échecs globaux antérieurs ne sont écartables que si la
+base et l'indépendance sont prouvées.
 
 ## 6. Documentation, pré-intégration et clôture
 

@@ -43,6 +43,10 @@ if (command === "node" && args[0] === "scripts/checks/secret-audit.mjs") {
   const exitCode = Number(process.env.GUARD_TEST_SECRET_AUDIT_EXIT ?? 0);
   if (exitCode !== 0) process.exit(exitCode);
 }
+if (command === "node" && args[0] === "scripts/ci/coverage-publication.mjs" && args.includes("--print-web-runtime-files")) {
+  process.stdout.write((process.env.GUARD_TEST_WEB_COVERAGE_FILES ?? "[]") + "\\n");
+  process.exit(0);
+}
 if (command === "node" && (args[0]?.endsWith("scripts/checks/validation-policy.mjs") || args[0]?.endsWith("git-test.cjs"))) {
   const result = spawnSync(process.execPath, args, { stdio: "inherit", env: process.env });
   process.exit(result.status ?? 1);
@@ -135,6 +139,7 @@ function runGuard({
   }
   writeFileSync(join(scriptsRoot, "pre_push_guard.ps1"), GUARD_SOURCE);
   writeFileSync(join(scriptsRoot, "validation-process.mjs"), VALIDATION_PROCESS_SOURCE);
+  writeFileSync(join(scriptsRoot, "coverage-publication.mjs"), 'console.log(process.env.GUARD_TEST_WEB_COVERAGE_FILES ?? "[]");\n');
   writeFileSync(join(checksRoot, "validation-policy.mjs"), POLICY_SOURCE);
   writeCommandStub(binRoot, "npm", [
     '>>"%GUARD_TEST_LOG%" echo npm %*',
@@ -144,12 +149,16 @@ function runGuard({
     ...(secretAuditExit === 0
       ? []
       : [`if /I "%~1"=="scripts/checks/secret-audit.mjs" exit /b ${secretAuditExit}`]),
+    'if /I "%~1"=="scripts/ci/coverage-publication.mjs" goto :runreal',
     'if /I "%~1"=="scripts/checks/validation-policy.mjs" goto :runreal',
     'if /I "%~nx1"=="git-test.cjs" goto :runreal',
     '>>"%GUARD_TEST_LOG%" echo node %*',
     'exit /b 0',
     ':runreal',
     '"%ProgramFiles%\\nodejs\\node.exe" %*',
+    'exit /b %errorlevel%',
+    ':runstub',
+    '"%ProgramFiles%\\nodejs\\node.exe" "%~dp0node-stub.cjs" %*',
     'exit /b %errorlevel%',
   ]);
   writeGitStub(binRoot, { rangeFiles, manualFiles, ancestorExit, remoteBase, mergeBase, catFileExit });
@@ -173,6 +182,9 @@ function runGuard({
         encoding: "utf8",
         env: withoutCandidateGitEnvironment({
           GUARD_TEST_LOG: logPath,
+          GUARD_TEST_WEB_COVERAGE_FILES: JSON.stringify([...new Set(Object.values(rangeFiles).flat()
+            .filter((file) => /^apps\/web\/src\/.*\.(?:js|jsx|ts|tsx)$/i.test(file) && !/\.test\.(?:js|jsx|ts|tsx)$/i.test(file))
+            .map((file) => file.replace(/^apps\/web\//, "")))].sort()),
           PATH: `${binRoot}${delimiter}${process.env.PATH ?? ""}`,
           GUARD_TEST_SECRET_AUDIT_EXIT: String(secretAuditExit),
         }),
@@ -276,6 +288,10 @@ test("web push keeps only quick candidate gates by default", () => {
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));
   assertNoCommand(result.log, "npm run test:scripts");
   assertNoCommand(result.log, "scripts/checks/validation-policy.mjs");
+  assertCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
+    "scripts/ci/run-targeted-web-coverage.mjs",
+    "--base-ref=refs/web-remote",
+  ]));
   assertNoCommand(result.log, "vercel build");
   assert.doesNotMatch(result.log, /duplication-publication\.mjs/);
 });

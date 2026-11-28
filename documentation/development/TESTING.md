@@ -74,6 +74,18 @@ contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 (R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
 `PASS`.
 
+Pour la publication Git, le contrôle Web utilise un run `vitest related` et V8
+sur le périmètre runtime instrumentable dérivé de tous les commits envoyés. Sa
+preuve ciblée est liée aux SHA de base et candidat, à la configuration, à la
+politique, aux hashes des sources et tests exécutés, et aux dénominateurs de
+chaque métrique par fichier. Les seuils sont vérifiés fichier par fichier. Une
+preuve ciblée autorise uniquement la publication : elle ne vaut pas couverture
+globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et `RELEASE` gardent
+les suites globales, ratchets et contrôles d'intégration. Un échec global
+préexistant hors périmètre ne bloque une publication incrémentale que si la base
+est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
+dépendance affectée non validée ou preuve ciblée manquante bloque.
+
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :
