@@ -1,26 +1,26 @@
 # Specs : registre temporaire et programme d'intégration Codex
 
-**Statut : PLAN / CANDIDATE / HISTORY selon les entrées.** Relecture du 26 novembre 2026 sur main 1362e707. Ce registre est l'ordre de réalisation du programme autorisé, pas un contrat CURRENT ni une nouvelle roadmap produit. Les README_CODEX, manifestes et sources propriétaires restent les références détaillées ; les anciens SHA sont des constats, jamais des checkouts imposés. Le programme de 23 lots préparé par ChatGPT est reproduit ci-dessous, actualisé pour les acquis et le suivi. Aucun changement runtime n'est livré par ce document.
+**Statut : PLAN / CANDIDATE / HISTORY selon les entrées.** Relecture du 28 novembre 2026 sur checkout `main` `57277c93b` ; `origin/main` observé à `ad6ac5621` après fetch avant clôture. Ce registre est l'ordre de réalisation du programme autorisé, pas un contrat CURRENT ni une nouvelle roadmap produit. Les README_CODEX, manifestes et sources propriétaires restent les références détaillées ; les anciens SHA sont des constats, jamais des checkouts imposés. Le programme de 23 lots préparé par ChatGPT est reproduit ci-dessous, actualisé pour les acquis et le suivi. Aucun changement runtime n'est livré par ce document.
 
 ## Ordre et dépendances
 
 | Ordre | Lot | Travail | Dépendance |
 |---|---|---|---|
-| 01 | SEC | Secret Audit, faux positifs, garde-fous | CLOSED (7546e0c, 55b1c0f, f3f567b) |
-| 02 | SYNC-A | Moteur de synchronisation externe, commandes et cron | lot A durci ; convergence transactionnelle ajoutée par `20261127000003` ; 43 assertions pgTAP et preuve deux sessions préparées ; rejeu PostgreSQL CI requis |
-| 03 | DS-BASE | I1/I2 déjà intégrés ; vérifier socle et delta I3 | avant refontes |
-| 04 | ANN-1 | Annuaire 06, 07, 08, 09, 10 | 03 |
-| 05 | ANN-2 | Annuaire 11, 12, 13, 14 | 04 |
-| 06 | ANN-3 | Annuaire 15, 16, 17 | 05 |
-| 07 | DATA | Open Data 01, 02 | 03 |
-| 08 | FUND | Financement 01, 02 | 03 |
-| 09 | REPORTS-BASE | Rapports 01, 04, 02, 03 dans cet ordre | 03 ; avant Pilotage |
-| 10 | PIL | Pilotage 01, 02, 03, 04, 05 | 09 |
-| 11 | DASH | Dashboard 01, 02, 03, 04 | 03 |
-| 12 | ACC | Accueil & Pilotage 01, 02, 03, 04 | 09, 10, 11 |
-| 13 | MAP | Cartographie, fichiers complets | 03 |
-| 14 | GAME | Gamification, fichiers complets | 03 |
-| 15 | LEARN-1 | Vulgarisation et palette Apprendre | 03 |
+| 01 | SEC | Secret Audit, faux positifs, garde-fous | CLOSED — `7546e0c`, `55b1c0f`, `f3f567b`; 29/29 tests, audit 0 finding / 7144 fichiers (preuve et portée rappelées ci-dessous) |
+| 02 | SYNC-A | Moteur de synchronisation externe, commandes et cron | INTEGRATED, réception SQL bloquée — `20261127000003` et suivi du plan propriétaire ; 43 assertions pgTAP et test deux sessions préparés, mais rejeu PostgreSQL CI requis (`DB_SEMANTICS_NOT_EXECUTED`) |
+| 03 | DS-BASE | I1/I2 déjà intégrés ; vérifier socle et delta I3 | I1/I2 VALIDATED — `0ba42a9`, `e8f5b93`; I3 non clos, réservé à 23 DS-FINAL |
+| 04 | ANN-1 | Annuaire 06, 07, 08, 09, 10 | CLOSED — `b5c9610`; preuves Vitest/E2E, typecheck, lint, build et gouvernance répertoriées par patch |
+| 05 | ANN-2 | Annuaire 11, 12, 13, 14 | CLOSED — `b5168d59`, puis `5144eb60`; tests de projection et fiches communes, preuve des contours officiels |
+| 06 | ANN-3 | Annuaire 15, 16, 17 | CLOSED — `5144eb60`; catalogue canonique, Vitest 47/47 fichiers ciblés (262 tests) et E2E 2/2 (référence détaillée par patch) |
+| 07 | DATA | Open Data 01, 02 | VALIDATED — `857d7b2`, `b8636a1`; tests modèle/API, typecheck, lint, surfaces et E2E consignés ci-dessous |
+| 08 | FUND | Financement 01, 02 | VALIDATED — `b5080efbf`, réception ciblée `1e91496db`; preuves Vitest, typecheck, lint, surfaces et E2E dans les fiches concernées |
+| 09 | REPORTS-BASE | Rapports 01, 04, 02, 03 dans cet ordre | VALIDATED — `3303e2b`, clôture analyse `9aeac9dbe`/`3427423b4`; preuves et métriques détaillées ci-dessous |
+| 10 | PIL | Pilotage 01, 02, 03, 04, 05 | VALIDATED/ADAPTED — `31503ecc5`, tests `2c5c9fd64`, E2E Clerk `9bb342c6b`; patchs individuels qualifiés ci-dessous |
+| 11 | DASH | Dashboard 01, 02, 03, 04 | VALIDATED/ADAPTED — `085f5eba5`, tests `f33e7b3c6`, E2E Clerk `9bb342c6b`; patchs individuels qualifiés ci-dessous |
+| 12 | ACC | Accueil & Pilotage 01, 02, 03, 04 | ADAPTED — `739d564c0`, correctifs `755c12210`/`a2b012005`, E2E Clerk `9bb342c6b`; limites précisées par patch ci-dessous |
+| 13 | MAP | Cartographie, fichiers complets | INTEGRATED, réception à confirmer — `7bf302c4f` intègre le runtime et consomme le candidat ; tests présents dans le commit mais aucune exécution/CI attribuée à cette réception n'est établie par ce registre. Le retrait du candidat ne vaut pas validation. |
+| 14 | GAME | Gamification, fichiers complets | INTEGRATED, réception incomplète — `a5fb315a9`, corrections `6dcd008fc`/`39f165072`/`fa5b55843`; preuves de couverture et projection transversale restant à reprendre dans le chantier dédié |
+| 15 | LEARN-1 | Vulgarisation et palette Apprendre | VALIDATED — `58d611bff` intégré, preuve comportementale navigateur `30b65e8dc` (détails ci-dessous); LEARN-2 préservé |
 | 16 | LEARN-2 | S'entraîner | 15 |
 | 17 | LEARN-3 | Bonnes pratiques | 15 |
 | 18 | LEARN-4 | École | 15, 16 |
@@ -38,10 +38,10 @@ Le statut initial PENDING signifie **non réceptionné dans ce programme**, pas 
 
 | Patch (relatif à documentation/specs) | Lot | Statut initial | Référence / preuve |
 |---|---|---|---|
-| `accueil-pilotage-completion/01-institutional.patch` | 12 ACC | PENDING | à établir |
-| `accueil-pilotage-completion/02-profile-account-navigation.patch` | 12 ACC | PENDING | à établir |
-| `accueil-pilotage-completion/03-personal-impact-engagement.patch` | 12 ACC | PENDING | à établir |
-| `accueil-pilotage-completion/04-dashboard-alias.patch` | 12 ACC | PENDING | à établir |
+| `accueil-pilotage-completion/01-institutional.patch` | 12 ACC | ADAPTED (intégré) | `739d564c0`, correctifs de contrat `755c12210`/`a2b012005`; surfaces profil, gouvernance et sponsor alignées, E2E Clerk multi-routes `9bb342c6b` ; le patch a été consommé et retiré dans `739d564c0` |
+| `accueil-pilotage-completion/02-profile-account-navigation.patch` | 12 ACC | ADAPTED (intégré) | `739d564c0`, `755c12210`, `a2b012005`; navigation compte/profil et changement de rôle, E2E authentifié `9bb342c6b` ; patch retiré après intégration |
+| `accueil-pilotage-completion/03-personal-impact-engagement.patch` | 12 ACC | ADAPTED (intégré) | `739d564c0`; profils d'impact et engagement remaniés avec leurs tests propriétaires ; suite Clerk `9bb342c6b` couvre les routes protégées principales, sans preuve navigateur dédiée de chaque export d'impact ; patch retiré après intégration |
+| `accueil-pilotage-completion/04-dashboard-alias.patch` | 12 ACC | ADAPTED (intégré) | `739d564c0` et `085f5eba5` ; alias du dashboard adapté à la navigation `searchParams` courante ; validation de navigation/authz consolidée `9bb342c6b` ; patch retiré après intégration |
 | `annuaire-ui/06-organigramme-complet.patch` | 04 ANN-1 | VALIDATED | Lot 04 ANN-1 ; Vitest `public-cleanliness-org-chart.model.test.ts` + E2E `annuaire-public-cleanliness.spec.ts` (4/4 PASS) |
 | `annuaire-ui/07-projection-geographique-pins.patch` | 04 ANN-1 | VALIDATED | Lot 04 ANN-1 ; Vitest `annuaire-geo-network.visuals.test.ts` + E2E + captures 1440/390 |
 | `annuaire-ui/08-carte-perspective-3d.patch` | 04 ANN-1 | ADAPTED | Lot 04 ANN-1 ; `maplibre-gl@6.19.0`, CSP, `setWorkerUrl` + `h-full w-full` pour rendu 3D réel, E2E 4/4 PASS |
@@ -55,10 +55,10 @@ Le statut initial PENDING signifie **non réceptionné dans ce programme**, pas 
 | `annuaire-ui/16-annuaire-compact.patch` | 06 ANN-3 | VALIDATED | Lot 06 ANN-3 ; `AnnuaireDirectoryCatalog`, cartes compactes, grille/liste, tri, pagination, `À la une` comme filtre |
 | `annuaire-ui/17-annuaire-validations.patch` | 06 ANN-3 | ADAPTED | Lot 06 ANN-3 ; retrait `annuaire-featured-section`/`actor-card.parts`, Vitest 47/47 (262 tests), `annuaire-catalog.spec.ts` 2/2 PASS ; patches 06–17 retirés après clôture |
 | `bonnes-pratiques-ui/01-bonnes-pratiques.patch` | 17 LEARN-3 | PENDING | à établir |
-| `dashboard-ui/01-dashboard.patch` | 11 DASH | PENDING | à établir |
-| `dashboard-ui/02-dashboard-surfaces.patch` | 11 DASH | PENDING | à établir |
-| `dashboard-ui/03-dashboard-notifications-account.patch` | 11 DASH | PENDING | à établir |
-| `dashboard-ui/04-dashboard-navigation-account.patch` | 11 DASH | PENDING | à établir |
+| `dashboard-ui/01-dashboard.patch` | 11 DASH | VALIDATED | `085f5eba5` ; tests comportementaux et E2E du dashboard `f33e7b3c6`, puis parcours Clerk/résponsive `9bb342c6b` ; patch consommé et retiré dans `085f5eba5` |
+| `dashboard-ui/02-dashboard-surfaces.patch` | 11 DASH | ADAPTED | `085f5eba5` ; composition fusionnée dans les owners de Dashboard ; assertions comportementales/responsive `f33e7b3c6` et `9bb342c6b` ; patch retiré après intégration |
+| `dashboard-ui/03-dashboard-notifications-account.patch` | 11 DASH | ADAPTED | `085f5eba5`, `f33e7b3c6` ; notifications et compte convergés avec les owners existants ; E2E Clerk `/dashboard` et `/profil` `9bb342c6b` ; patch retiré après intégration |
+| `dashboard-ui/04-dashboard-navigation-account.patch` | 11 DASH | ADAPTED | `085f5eba5` ; routage/navigation adaptés aux onglets canoniques et à `searchParams`, vérifications auth/résponsive `f33e7b3c6`/`9bb342c6b` ; patch retiré après intégration |
 | `design-system-premium/01-palettes-et-primitives.patch` | 03 DS-BASE | VALIDATED (socle I1) | `0ba42a9` ; Vitest I1 7/7 (50 tests), `check:surfaces`, `typecheck` PASS |
 | `design-system-premium/02-onglets-et-consommateurs.patch` | 03 DS-BASE | VALIDATED (socle I2) | `e8f5b93` ; Vitest I2 8/8 (60 tests), `check:surfaces`, `typecheck` PASS |
 | `design-system-premium/03-contrats-canoniques.patch` | 03 DS-BASE / 23 DS-FINAL | ADAPTED (doc intégrée ; clôture I3 réservée à DS-FINAL) | `0ba42a9`, `e8f5b93` ; `generate-design-system-board.test.mjs` 11/11 PASS ; reste : preuves navigateur multi-largeurs/thème sombre/FR-EN et régénération finale du board |
@@ -69,17 +69,17 @@ Le statut initial PENDING signifie **non réceptionné dans ce programme**, pas 
 | `methodologie-ui/02-tests-et-contrats.patch` | 19 METHOD | PENDING | à établir |
 | `open-data-sciences/01-explorateur-scientifique.patch` | 07 DATA | VALIDATED (retiré après intégration) | Vitest modèle/contrat 2/2 (6 tests) + API map 2/2 (49 tests), `typecheck`, `eslint` ciblé, `check:surfaces`, Playwright `open-data-science.spec.ts` 1/1 PASS |
 | `open-data-sciences/02-contrats-documentaires.patch` | 07 DATA | VALIDATED (retiré après intégration) | Fiches `open-data-README.md` et `open-data-presentation-detaillee.md` alignées `CURRENT`, `check:doc-governance` PASS |
-| `pilotage-ui/01-admin-cockpit.patch` | 10 PIL | PENDING | à établir |
-| `pilotage-ui/02-pilotage-navigation.patch` | 10 PIL | PENDING | à établir |
-| `pilotage-ui/03-pilotage-surfaces.patch` | 10 PIL | PENDING | à établir |
-| `pilotage-ui/04-admin-surfaces.patch` | 10 PIL | PENDING | à établir |
-| `pilotage-ui/05-pilotage-restricted-hub.patch` | 10 PIL | PENDING | à établir |
+| `pilotage-ui/01-admin-cockpit.patch` | 10 PIL | ADAPTED | `31503ecc5`, durcissement/tests `2c5c9fd64` (`admin/page.test.tsx`, onglets comportementaux) ; E2E protégé et contrôle de rôle `/admin` `9bb342c6b` ; patch consommé/retiré dans `31503ecc5` |
+| `pilotage-ui/02-pilotage-navigation.patch` | 10 PIL | ADAPTED | `31503ecc5`, alignement des contrats de vue `2c5c9fd64`; E2E Clerk des routes `/pilotage` et `/parcours` `9bb342c6b` ; patch retiré après intégration |
+| `pilotage-ui/03-pilotage-surfaces.patch` | 10 PIL | ADAPTED | `31503ecc5`, vues et résumés scientifiques repris par owners existants ; tests de résumé `pilotage-overview-content.test.tsx` dans `2c5c9fd64`, E2E `9bb342c6b` ; patch retiré après intégration |
+| `pilotage-ui/04-admin-surfaces.patch` | 10 PIL | ADAPTED | `31503ecc5`, corrections d'interactions et tests `2c5c9fd64`; rôle standard vérifié sur `/admin` dans `9bb342c6b` ; patch retiré après intégration |
+| `pilotage-ui/05-pilotage-restricted-hub.patch` | 10 PIL | VALIDATED | `31503ecc5` puis clôture ciblée `2c5c9fd64`; preuve Clerk/AuthZ sur `/pilotage` et `/admin` `9bb342c6b` ; patch retiré dans le commit d'intégration |
 | `reports-ui/01-generation.patch` | 09 REPORTS-BASE | VALIDATED | `3303e2bfb` ; Vitest `web-document` 53/53, navigateur & modes PASS |
 | `reports-ui/02-analysis.patch` | 09 REPORTS-BASE | VALIDATED (clôture scientifique) | `3303e2bfb`, `9aeac9dbe`, `3427423b4` + propagation `period-comparison`, `overview.zones`, `prioritization`, `elus-dossier` (`countKnownMetric`, activité courante vs historique, corpus tronqué/partiel) ; Vitest 10/10 (43 tests PASS), couverture V8 77.69% stmts / 77.08% branches / 79.21% lines, `typecheck` & `eslint` PASS |
 | `reports-ui/03-print-and-contracts.patch` | 09 REPORTS-BASE | VALIDATED | `3303e2bfb` ; `/prints/report` A4 2 pages Playwright, `noindex`, AuthN & fiches `CURRENT` PASS |
 | `reports-ui/04-generation-tests.patch` | 09 REPORTS-BASE | VALIDATED | `3303e2bfb` ; régressions génération & aperçu PASS |
 | `sentrainer-ui/01-sentrainer.patch` | 16 LEARN-2 | INTEGRATED (candidat retiré ; réception en attente) | `77d46a7b0` ; Vitest 17 fichiers / 49 tests, `typecheck`, ESLint ciblé, E2E public 2/2, Clerk authentifié 1/1 PASS ; gate V8 exact BLOCKED par fichiers étrangers non suivis dans le worktree, publication en attente |
-| `vulgarisation-ui/01-vulgarisation.patch` | 15 LEARN-1 | PENDING | à établir |
+| `vulgarisation-ui/01-vulgarisation.patch` | 15 LEARN-1 | VALIDATED (adapté, candidat consommé) | Runtime adapté `58d611bff`; réception E2E exécutée depuis commit `30b65e8dc`: `npx playwright test --project="local public" e2e/learn-vulgarisation-browser.spec.ts` 2/2 PASS. Vérifie les six onglets/clavier/focus, retour navigateur, états des calculateurs, 9 limites, 17 ODD, filtre Monde/France, confidentialité éditoriale, calcul des contrastes sur couleurs réellement rendues en 2 thèmes × 3 modes, FR/EN et 375/768/1440 px. Palette Apprendre, quatre résumés SSR, sources scientifiques et accès au quiz conservés; introductions/progressions redondantes remplacées par six panneaux et liens de parcours. `learn-deferred-panels.tsx` et son contrat différé préservés pour LEARN-2. |
 
 ## Inventaire des autres artefacts et suivi
 
@@ -87,26 +87,26 @@ L'arbre de référence contient 18 dossiers et 224 fichiers en incluant ce READM
 
 | Dossier propriétaire | Patches | Autres fichiers (base) | Lot / statut |
 |---|---:|---:|---|
-| [accueil-pilotage-completion](./accueil-pilotage-completion/README_CODEX.md) | 4 | 18 | 12 ACC : PENDING |
+| `accueil-pilotage-completion` (candidat consommé) | 4 | 18 | 12 ACC : ADAPTED, patches retirés dans `739d564c0`; contrats suivis par les fiches CURRENT et commits correctifs référencés ci-dessus |
 | [annuaire-ui](./annuaire-ui/README_CODEX.md) | 12 | 2 | 04 ANN-1 / 05 ANN-2 / 06 ANN-3 : CLOSED (06–17 intégrés, validés et retirés) |
 | [bonnes-pratiques-ui](./bonnes-pratiques-ui/README_CODEX.md) | 1 | 2 | 17 LEARN-3 : suivi des patches |
-| `cartographie-ui` | 0 | 20 | 13 MAP : VALIDATED (candidats retirés après intégration) |
-| [dashboard-ui](./dashboard-ui/README_CODEX.md) | 4 | 15 | 11 DASH : PENDING |
+| `cartographie-ui` | 0 | 20 | 13 MAP : INTEGRATED (`7bf302c4f`), réception non démontrée par une preuve d'exécution référencée ; tests présents dans le commit, candidat consommé. À confirmer dans le chantier MAP avant VALIDATED. |
+| `dashboard-ui` (candidat consommé) | 4 | 15 | 11 DASH : VALIDATED/ADAPTED, patches retirés dans `085f5eba5`; preuves `f33e7b3c6`, `9bb342c6b` |
 | [design-system-premium](./design-system-premium/README_CODEX.md) | 3 | 1 | 03 DS-BASE : I1/I2 VALIDATED, 03 ADAPTED (doc) ; clôture I3 réservée à 23 DS-FINAL |
 | [ecole-ui](./ecole-ui/README_CODEX.md) | 1 | 2 | 18 LEARN-4 : suivi des patches |
 | [empreinte-ia](./empreinte-ia/README_CODEX.md) | 0 | 51 | 22 AI-PROOF : 0+08 CURRENT ; 1/2 CODE_PUBLISHED / preuves à vérifier ; reste PLAN / CONDITIONAL |
 | [funding-ui](./funding-ui/README_CODEX.md) | 2 | 1 | 08 FUND : suivi des patches |
-| `gamification-ui` | 0 | 13 | 14 GAME : CODE_PUBLISHED (a5fb315, 6dcd008 ; dossier candidat retiré ; réception runtime non établie ici) |
+| `gamification-ui` | 0 | 13 | 14 GAME : INTEGRATED, réception globale non établie (intégration `a5fb315a9`, corrections d'isolation/navigation/focus `6dcd008fc`, `39f165072`, `fa5b55843`; les preuves de couverture et projection transversale de la candidate restent à reprendre dans son chantier dédié). Le dossier candidat retiré ne vaut pas validation. |
 | [gamification-engine-refactor](./gamification-engine-refactor/README_CODEX.md) | 0 | 74 | Chantier moteur indépendant : CANDIDATE, réception requise |
 | [gamification-expansion](./gamification-expansion/README_CODEX.md) | 0 | 4 | Extension économie et couverture fonctionnelle : CANDIDATE + PLAN, après réception du moteur |
 | [messagerie-ui](./messagerie-ui/README_CODEX.md) | 0 | 26 | 21 CHAT : PENDING (UI et SQL distincts) |
 | [methodologie-ui](./methodologie-ui/README_CODEX.md) | 2 | 2 | 19 METHOD : PENDING |
 | [open-data-sciences](./open-data-sciences/README_CODEX.md) | 2 | 1 | 07 DATA : suivi des patches |
-| [pilotage-ui](./pilotage-ui/README_CODEX.md) | 5 | 18 | 10 PIL : PENDING |
+| `pilotage-ui` (candidat consommé) | 5 | 18 | 10 PIL : VALIDATED/ADAPTED, patches retirés dans `31503ecc5`; corrections/tests `2c5c9fd64`, E2E `9bb342c6b` |
 | [reports-ui](./reports-ui/README_CODEX.md) | 4 | 1 | 09 REPORTS-BASE : VALIDATED (conservé pour 20 REPORTS-HUB) |
 | `sentrainer-ui` | 0 | 0 | 16 LEARN-2 : INTEGRATED, candidat retiré ; couverture exacte et publication en attente |
 | [suppression-charte-dark](./suppression-charte-dark/requirements.md) | 0 | 3 | 23 DS-FINAL : HISTORY / non autorisé |
-| [vulgarisation-ui](./vulgarisation-ui/README_CODEX.md) | 1 | 2 | 15 LEARN-1 : suivi des patches |
+| `vulgarisation-ui` (candidat consommé) | 1 | 2 | 15 LEARN-1 : VALIDATED, patch retiré à `58d611bff`, réception browser référencée dans la ligne du patch |
 | [Transfert des explications du formulaire](./methodologie-formulaire-actions-transfert.md) | 0 | 1 | 19 METHOD : PENDING |
 
 - SEC : CLOSED — faux positifs `Hash digest` résolus avec régressions dédiées (`f3f567b`) après durcissement de l'allowlist (`7546e0c`, `55b1c0f`) ; `secret-audit.test.mjs` 29/29 PASS et `secret-audit.mjs` 0 finding / 7144 fichiers.
