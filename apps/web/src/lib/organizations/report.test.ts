@@ -51,6 +51,13 @@ describe("loadOrganizationReport", () => {
     await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 503 });
   });
 
+  it("maps RPC authorization failures separately from unavailable sources", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+    await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 403 });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "08006" } });
+    await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 503 });
+  });
+
   it("rejects incomplete reads and scope changes during projection", async () => {
     mocks.fetchRows.mockResolvedValueOnce([]);
     await expect(loadOrganizationReport("clerk-user", scope)).rejects.toMatchObject({ status: 409 });
