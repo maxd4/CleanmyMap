@@ -274,7 +274,8 @@ describe("enterprise organization workspace roster", () => {
     expect(host.textContent).toContain("Brouillon");
     expect(host.textContent).toContain("Active");
     expect(host.textContent).toContain("Terminée");
-    expect(host.querySelector('a[href="/actions/history"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/actions/history"]')).toBeNull();
+    expect(host.querySelector('a[href="/actions/new?tab=after&actionId=00000000-0000-4000-8000-000000000051"]')).not.toBeNull();
     expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Précédent")?.disabled).toBe(true);
 
     for (const [title, state, label] of [["Brouillon", "active", "Activer"], ["Active", "completed", "Terminer"], ["Terminée", "archived", "Archiver"]]) {

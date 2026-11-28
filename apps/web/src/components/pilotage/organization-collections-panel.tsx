@@ -9,7 +9,7 @@ export function OrganizationCollectionsPanel({
   busy,
   offset,
   onPage,
-  onUnlinkAction,
+  onDetachAction,
 }: {
   workspace: OrganizationWorkspace;
   siteId: string | null;
@@ -17,7 +17,7 @@ export function OrganizationCollectionsPanel({
   busy: boolean;
   offset: number;
   onPage: (direction: "previous" | "next") => void;
-  onUnlinkAction?: (actionId: string, siteId: string | null) => void;
+  onDetachAction?: (actionId: string, siteId: string | null) => void;
 }) {
   const en = locale === "en";
   const canManage = workspace.role !== "member";
@@ -47,11 +47,10 @@ export function OrganizationCollectionsPanel({
             <li key={action.id} className="py-3">
               <time dateTime={action.action_date}>{action.action_date}</time>
               <span> · {action.title} · {action.status}</span>
-              {action.can_manage ? <span className="block"><a href="/actions/history">{en ? "Open action history" : "Ouvrir l’historique des actions"}</a></span> : null}
               {canManage && action.can_manage ? <div className="mt-2 flex flex-wrap gap-2">
                 <CmmButton href={`/actions/new?tab=${action.action_phase?.startsWith("post_action") || action.status === "completed" ? "after" : "before"}&actionId=${encodeURIComponent(action.id)}`} size="sm">{manageActionLabel}</CmmButton>
                 <CmmButton href={`/actions/new?tab=before&duplicateFrom=${encodeURIComponent(action.id)}&organizationId=${encodeURIComponent(workspace.id)}${action.site_id ? `&siteId=${encodeURIComponent(action.site_id)}` : ""}`} size="sm">{duplicateLabel}</CmmButton>
-                {onUnlinkAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onUnlinkAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
+                {onDetachAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onDetachAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
               </div> : null}
             </li>
           ))}

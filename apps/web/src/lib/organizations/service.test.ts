@@ -165,7 +165,7 @@ describe("organization mutation RPC routing", () => {
     { operation: "leave" },
     { operation: "site", siteId: null, name: "Siège", archive: false },
     { operation: "link_action", actionId: "00000000-0000-4000-8000-000000000030", siteId: null },
-    { operation: "unlink_action", actionId: "00000000-0000-4000-8000-000000000031", siteId: "00000000-0000-4000-8000-000000000032" },
+    { operation: "detach_action", actionId: "00000000-0000-4000-8000-000000000031", siteId: "00000000-0000-4000-8000-000000000032" },
     { operation: "campaign", campaignId: null, title: "Campagne", startsOn: "2026-01-01", endsOn: "2026-12-31", targetActions: null, state: "draft" },
     { operation: "campaign_action", campaignId: "00000000-0000-4000-8000-000000000040", actionId: "00000000-0000-4000-8000-000000000030", remove: true },
   ] as const;
@@ -176,7 +176,7 @@ describe("organization mutation RPC routing", () => {
     const rpcName = specific.operation === "leave" ? "leave_organization"
       : specific.operation === "site" ? "mutate_organization_site"
         : specific.operation === "link_action" ? "link_organization_action"
-        : specific.operation === "unlink_action" ? "unlink_organization_action"
+        : specific.operation === "detach_action" ? "unlink_organization_action"
           : specific.operation === "campaign" ? "mutate_organization_campaign"
             : specific.operation === "campaign_action" ? "link_organization_campaign_action"
               : "mutate_organization_membership";
@@ -197,7 +197,7 @@ describe("organization mutation RPC routing", () => {
       : { data: null, error: null });
     const { mutateOrganization } = await import("./service");
     await expect(mutateOrganization("owner-session-id", organizationCommandSchema.parse({
-      organizationId, requestId, operation: "unlink_action", actionId: "00000000-0000-4000-8000-000000000031", siteId: null,
+      organizationId, requestId, operation: "detach_action", actionId: "00000000-0000-4000-8000-000000000031", siteId: null,
     }))).rejects.toMatchObject({ status: 503 });
     expect(mocks.rpc).not.toHaveBeenCalledWith("unlink_organization_action", expect.anything());
   });

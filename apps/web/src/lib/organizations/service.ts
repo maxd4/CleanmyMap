@@ -122,7 +122,7 @@ export async function mutateOrganization(actor: string, command: OrganizationCom
     check(error);
     return;
   }
-  if (command.operation === "unlink_action") {
+  if (command.operation === "detach_action") {
     const { data: enabled, error: capabilityError } = await client.rpc("organization_action_detach_enabled");
     if (capabilityError || enabled !== true) throw new OrganizationServiceError(503);
     const { error } = await client.rpc("unlink_organization_action", { ...common, p_action: command.actionId, p_site: command.siteId });
