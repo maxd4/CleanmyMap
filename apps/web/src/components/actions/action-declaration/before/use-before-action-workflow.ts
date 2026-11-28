@@ -306,6 +306,7 @@ export function useBeforeActionSubmission({
   actionId,
   creationRequestId,
   linkedEventId,
+  organizationLink,
   userMetadata,
   isAuthenticated,
   persistenceStatus,
@@ -324,6 +325,7 @@ export function useBeforeActionSubmission({
   actionId?: string | null;
   creationRequestId: string | null;
   linkedEventId?: string;
+  organizationLink?: ActionBeforeDeclarationFormProps["organizationLink"];
   userMetadata: ActionBeforeDeclarationFormProps["userMetadata"];
   isAuthenticated: boolean;
   persistenceStatus: BeforeActionPersistenceStatus;
@@ -352,7 +354,12 @@ export function useBeforeActionSubmission({
       setValidationIssues(issues.map((issue) => issue.message)); setValidationIssueFields(issues.map((issue) => issue.field)); setErrorMessage(issues[0]?.message ?? "Complétez les informations connues avant de continuer."); setSubmissionState("error"); return;
     }
     const normalizedForm = sanitizePreActionForm(form);
-    const payload = buildBeforeActionPayload({ form: normalizedForm, linkedEventId, userMetadata });
+    const payload = buildBeforeActionPayload({
+      form: normalizedForm,
+      linkedEventId,
+      userMetadata,
+      organizationLink: actionId ? null : organizationLink,
+    });
     setSubmissionState("pending"); setErrorMessage(null); setValidationIssues([]); setValidationIssueFields([]);
     try {
       const result = await persistBeforeAction(

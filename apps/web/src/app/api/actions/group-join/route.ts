@@ -20,10 +20,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const listQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(24).default(8),
+  limit: z.coerce.number().int().min(1).max(100).default(8),
   historyLimit: z.coerce.number().int().min(1).max(200).default(8),
   actionId: z.string().trim().min(1).optional(),
-});
+  actionIds: z.string().max(3699).transform((value) => value.split(",")).pipe(z.array(z.string().uuid()).min(1).max(100)).optional(),
+}).refine((query) => !(query.actionId && query.actionIds), "Use either actionId or actionIds")
+  .refine((query) => Boolean(query.actionIds) || query.limit <= 24, "Unfiltered action lists are limited to 24");
 
 const joinSchema = z.object({
   actionId: z.string().trim().min(1),
@@ -47,6 +49,7 @@ export async function GET(request: Request) {
     limit: url.searchParams.get("limit") ?? undefined,
     historyLimit: url.searchParams.get("historyLimit") ?? undefined,
     actionId: url.searchParams.get("actionId") ?? undefined,
+    actionIds: url.searchParams.get("actionIds") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -60,6 +63,7 @@ export async function GET(request: Request) {
       limit: parsed.data.limit,
       userId: userId ?? null,
       actionId: parsed.data.actionId ?? null,
+      actionIds: parsed.data.actionIds ?? null,
     });
     const history = userId
       ? await loadUserParticipationHistory(supabase, {

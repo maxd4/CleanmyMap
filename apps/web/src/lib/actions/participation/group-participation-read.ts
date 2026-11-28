@@ -97,6 +97,7 @@ function configureJoinableActionQuery(
   query: ActionQuery,
   now: Date,
   actionId?: string | null,
+  actionIds?: string[] | null,
 ): ActionQuery {
   let nextQuery = query
     .select(ACTION_PREVIEW_COLUMNS)
@@ -110,6 +111,10 @@ function configureJoinableActionQuery(
 
   if (actionId) {
     nextQuery = nextQuery.eq("id", actionId);
+  } else if (actionIds) {
+    nextQuery = actionIds.length === 0
+      ? nextQuery.eq("id", "00000000-0000-0000-0000-000000000000")
+      : nextQuery.in("id", actionIds);
   }
 
   return nextQuery;
@@ -117,12 +122,12 @@ function configureJoinableActionQuery(
 
 async function loadJoinableActionCandidates(
   supabase: SupabaseClient,
-  params: { limit: number; actionId?: string | null },
+  params: { limit: number; actionId?: string | null; actionIds?: string[] | null },
   now: Date,
 ): Promise<Array<{ action: ActionPreviewRow; metadata: ReturnType<typeof extractActionMetadataFromNotes> }>> {
   const fetchLimit = Math.max(params.limit * 4, params.limit);
   const actions = await runActionQuery<ActionPreviewRow>(supabase, (query) =>
-    configureJoinableActionQuery(query, now)
+    configureJoinableActionQuery(query, now, params.actionId, params.actionIds)
       .order("action_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(fetchLimit),
@@ -160,6 +165,7 @@ export async function loadJoinableActions(
     limit: number;
     userId: string | null;
     actionId?: string | null;
+    actionIds?: string[] | null;
     now?: Date;
   },
 ): Promise<JoinableActionItem[]> {

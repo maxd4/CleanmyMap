@@ -39,6 +39,8 @@ export type ActionBeforeDeclarationFormProps = {
   linkedEventId?: string;
   initialActionId?: string | null;
   duplicateFromActionId?: string | null;
+  /** Verified organization context for atomic canonical creation; ignored on edits. */
+  organizationLink?: { organizationId: string; siteId: string | null } | null;
   initialRecordType?: "action";
   onPassToComplete: (actionId: string) => void | Promise<void>;
   onFormChange?: (form: FormState) => void;

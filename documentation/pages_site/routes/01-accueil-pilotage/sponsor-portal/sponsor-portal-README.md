@@ -1,4 +1,4 @@
-﻿# Portail partenaires et décideurs
+# Portail partenaires et décideurs
 
 ## Fiche canonique
 
@@ -73,6 +73,6 @@ Trois vues : Synthèse, Zones et priorités, Méthodes et rapports. Corpus globa
 
 ## Parcours entreprise : ressources opérationnelles
 
-Le rôle actif `entreprise` rend visibles Organiser et Opportunités sans accorder de droit organisationnel. Mon organisation apparaît dès qu'une adhésion active ou une invitation valide est liée au compte, indépendamment du rôle actif; la même entrée est disponible depuis Mon espace (`/dashboard`). Le workspace expose l'équipe, les invitations, sites, actions rattachées, campagnes et bilan privé via les API dédiées ; chaque lecture et mutation est résolue à partir de la session et d'une adhésion côté serveur. Le parcours Organiser et Opportunités renvoie aux owners existants des actions, rapports, cartes, annuaires, onboarding partenaire et bonnes pratiques.
+Le rôle actif `entreprise` rend visibles Organiser et Opportunités sans accorder de droit organisationnel. Mon organisation apparaît dès qu'une adhésion active ou une invitation valide est liée au compte, indépendamment du rôle actif; la même entrée est disponible depuis Mon espace (`/dashboard`). Le workspace expose l'équipe, les invitations, sites, actions rattachées, campagnes et bilan privé via les API dédiées ; chaque lecture et mutation est résolue à partir de la session et d'une adhésion côté serveur. Depuis « Mes collectes », le formulaire Actions canonique est intégré au workspace. Les vues À venir, Mes inscriptions et Historique réutilisent l'inscription Actions existante; seules les collectes publiques admissibles peuvent être rejointes et l'annulation reste dans ce flux canonique. Le parcours Organiser et Opportunités renvoie aux owners existants des actions, rapports, cartes, annuaires, onboarding partenaire et bonnes pratiques.
 
 L'onglet organisationnel ne charge pas l'overview global du portail. Les données de bilan restent filtrées par organisation, établissement, campagne et période demandés ; le rapport PDF privé et son historique ne sont pas disponibles. Le bootstrap d'organisation exige une vérification humaine par un administrateur via `/admin/organizations`; le contrôle serveur confronte l'identité légale acceptée à la référence d'organisateur réelle et à un compte Clerk existant. Voir le contrat courant des [organisations entreprise](../../../../features/enterprise-organizations-CURRENT.md).

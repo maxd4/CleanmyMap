@@ -23,8 +23,8 @@ describe("GET /api/actions/group-join", () => {
       actions: [
         makeVisibleGroupAction({
           id: "action-1",
-          created_at: "2026-05-01T10:00:00Z",
-          action_date: "2026-05-10",
+          created_at: "2027-05-01T10:00:00Z",
+          action_date: "2027-05-10",
           location_label: "Parc Nord",
           volunteers_count: 12,
           duration_minutes: 45,
@@ -164,6 +164,37 @@ describe("GET /api/actions/group-join", () => {
     expect(body.items?.[0]?.id).toBe("action-1");
   }, 15000);
 
+  it("filters a bounded collection-ID request through the canonical public eligibility query", async () => {
+    const includedId = "00000000-0000-4000-8000-000000000051";
+    const excludedId = "00000000-0000-4000-8000-000000000052";
+    const supabase = createSupabaseMock({
+      actions: [
+        makeVisibleGroupAction({ id: includedId, created_at: "2026-05-01T10:00:00Z", action_date: "2026-05-10", location_label: "North park", volunteers_count: 8, duration_minutes: 30, status: "approved" }),
+        makeVisibleGroupAction({ id: excludedId, created_at: "2026-05-02T10:00:00Z", action_date: "2026-05-11", location_label: "East bank", volunteers_count: 7, duration_minutes: 30, status: "approved" }),
+      ],
+      participants: [],
+    });
+    getSupabaseServerClientMock.mockReturnValue(supabase);
+
+    const { GET } = await import("./route");
+    const response = await GET(new Request(`http://localhost/api/actions/group-join?limit=100&actionIds=${includedId},${excludedId}`));
+    const body = await response.json() as { items?: Array<{ id: string }> };
+
+    expect(response.status).toBe(200);
+    expect(body.items?.map(({ id }) => id)).toEqual([includedId, excludedId]);
+  }, 15000);
+
+  it("rejects malformed or oversized collection-ID filters", async () => {
+    const { GET } = await import("./route");
+    const malformed = await GET(new Request("http://localhost/api/actions/group-join?actionIds=not-a-uuid"));
+    const oversized = await GET(new Request(`http://localhost/api/actions/group-join?actionIds=${Array.from({ length: 101 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`).join(",")}`));
+    const conflicting = await GET(new Request("http://localhost/api/actions/group-join?actionId=00000000-0000-4000-8000-000000000051&actionIds=00000000-0000-4000-8000-000000000051"));
+
+    expect(malformed.status).toBe(422);
+    expect(oversized.status).toBe(422);
+    expect(conflicting.status).toBe(422);
+  });
+
   it("includes approved actions even when the organizer has not opened participation", async () => {
     const supabase = createSupabaseMock({
       actions: [
@@ -178,8 +209,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         {
           id: "action-closed",
-          created_at: "2026-05-02T10:00:00Z",
-          action_date: "2026-05-09",
+          created_at: "2027-05-02T10:00:00Z",
+          action_date: "2027-05-09",
           location_label: "Quai Est",
           volunteers_count: 8,
           duration_minutes: 30,
@@ -227,8 +258,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         makeVisibleGroupAction({
           id: "action-3",
-          created_at: "2026-05-03T10:00:00Z",
-          action_date: "2026-05-08",
+          created_at: "2027-05-03T10:00:00Z",
+          action_date: "2027-05-08",
           location_label: "Place Sud",
           volunteers_count: 6,
           duration_minutes: 25,
@@ -236,8 +267,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         makeVisibleGroupAction({
           id: "action-4",
-          created_at: "2026-05-04T10:00:00Z",
-          action_date: "2026-05-07",
+          created_at: "2027-05-04T10:00:00Z",
+          action_date: "2027-05-07",
           location_label: "Bois Ouest",
           volunteers_count: 5,
           duration_minutes: 35,
@@ -245,8 +276,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         makeVisibleGroupAction({
           id: "action-5",
-          created_at: "2026-05-05T10:00:00Z",
-          action_date: "2026-05-06",
+          created_at: "2027-05-05T10:00:00Z",
+          action_date: "2027-05-06",
           location_label: "Canal",
           volunteers_count: 10,
           duration_minutes: 40,
@@ -254,8 +285,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         makeVisibleGroupAction({
           id: "action-6",
-          created_at: "2026-05-06T10:00:00Z",
-          action_date: "2026-05-05",
+          created_at: "2027-05-06T10:00:00Z",
+          action_date: "2027-05-05",
           location_label: "Rive",
           volunteers_count: 9,
           duration_minutes: 20,
@@ -263,8 +294,8 @@ describe("GET /api/actions/group-join", () => {
         }),
         makeVisibleGroupAction({
           id: "action-7",
-          created_at: "2026-04-01T10:00:00Z",
-          action_date: "2026-05-11",
+          created_at: "2027-04-01T10:00:00Z",
+          action_date: "2027-05-11",
           location_label: "Zone ciblée",
           volunteers_count: 4,
           duration_minutes: 15,
@@ -285,7 +316,7 @@ describe("GET /api/actions/group-join", () => {
     };
 
     expect(response.status).toBe(200);
-    expect(body.count).toBe(6);
+    expect(body.count).toBe(1);
     expect(body.items?.[0]?.id).toBe("action-7");
     expect(body.items?.map((item) => item.id)).toContain("action-7");
   }, 15000);

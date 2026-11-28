@@ -136,10 +136,12 @@ export function buildBeforeActionPayload({
   form,
   linkedEventId,
   userMetadata,
+  organizationLink,
 }: {
   form: FormState;
   linkedEventId?: string;
   userMetadata: ActionBeforeDeclarationFormProps["userMetadata"];
+  organizationLink?: ActionBeforeDeclarationFormProps["organizationLink"];
 }): CreateActionPayload {
   const payload = buildCreateActionPayload({
     form,
@@ -153,10 +155,12 @@ export function buildBeforeActionPayload({
     visionEstimate: null as ActionVisionEstimate | null,
     userMetadata,
   });
-  const organizationLink = resolveOrganizationLinkFromLocation();
+  const resolvedOrganizationLink = organizationLink === undefined
+    ? resolveOrganizationLinkFromLocation()
+    : organizationLink;
   return {
     ...payload,
-    ...(organizationLink ? { organizationLink } : {}),
+    ...(resolvedOrganizationLink ? { organizationLink: resolvedOrganizationLink } : {}),
     actorName:
       userMetadata.displayName?.trim() ||
       userMetadata.handle?.trim() ||

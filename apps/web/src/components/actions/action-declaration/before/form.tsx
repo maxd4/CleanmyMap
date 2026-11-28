@@ -37,6 +37,7 @@ export function ActionBeforeDeclarationForm({
   linkedEventId,
   initialActionId,
   duplicateFromActionId,
+  organizationLink,
   initialRecordType = "action",
   onPassToComplete,
   onFormChange,
@@ -89,7 +90,7 @@ export function ActionBeforeDeclarationForm({
     onContinueComplete,
     persistenceStatus = "clean",
     retryDraftPersistence,
-  } = useBeforeActionForm({ actorNameOptions, defaultActorName, isAuthenticated, userMetadata, linkedEventId, initialActionId, duplicateFromActionId, initialRecordType, onPassToComplete, onFormChange, onActionPersisted, preparationContext });
+  } = useBeforeActionForm({ actorNameOptions, defaultActorName, isAuthenticated, userMetadata, linkedEventId, initialActionId, duplicateFromActionId, organizationLink, initialRecordType, onPassToComplete, onFormChange, onActionPersisted, preparationContext });
 
   useEffect(() => {
     if (validationIssueFields.length === 0) return;

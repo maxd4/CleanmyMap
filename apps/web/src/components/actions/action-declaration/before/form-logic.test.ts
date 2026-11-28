@@ -159,6 +159,17 @@ describe("pre-action identity payload", () => {
       vi.stubGlobal("window", { location: { search: `?actionId=source-action&organizationId=${organizationId}` } });
       expect(buildBeforeActionPayload({ form: buildValidPreActionForm(), userMetadata: { userId: "creator" } }).organizationLink)
         .toBeUndefined();
+
+      expect(buildBeforeActionPayload({
+        form: buildValidPreActionForm(),
+        userMetadata: { userId: "creator" },
+        organizationLink: { organizationId, siteId },
+      }).organizationLink).toEqual({ organizationId, siteId });
+      expect(buildBeforeActionPayload({
+        form: buildValidPreActionForm(),
+        userMetadata: { userId: "creator" },
+        organizationLink: null,
+      }).organizationLink).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

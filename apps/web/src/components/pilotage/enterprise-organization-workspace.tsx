@@ -3,8 +3,17 @@ import { useEffect, useState } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { OrganizationTeamPanel } from "@/components/pilotage/organization-team-panel";
 import { OrganizationCollectionsPanel } from "@/components/pilotage/organization-collections-panel";
+import { OrganizationCollectionParticipation } from "@/components/pilotage/organization-collection-participation";
+import { ActionCreationShell } from "@/components/actions/action-creation-shell";
+import type { ActionCreationShellProps } from "@/components/actions/action-creation-shell.types";
 import { OrganizationRseReportsPanel } from "@/components/pilotage/organization-rse-reports-panel";
 import { organizationMembershipListSchema, organizationWorkspaceSchema, type OrganizationMembership, type OrganizationWorkspace } from "@/lib/organizations/contracts";
+
+type ActionCreationContext = Pick<ActionCreationShellProps,
+  "actorNameOptions" | "defaultActorName" | "isAuthenticated" | "userMetadata" | "countryCode" |
+  "territoryPreference" | "signInHref" | "signUpHref" | "localDevAuth" | "sectionsEnabled" |
+  "initialPanel" | "initialSection" | "initialSubsection" | "initialTab" | "initialSpace" | "tabSearchParams"
+>;
 
 async function json(url: string, init?: RequestInit) {
   const res = await fetch(url,{...init,cache:"no-store"});
@@ -14,7 +23,7 @@ async function json(url: string, init?: RequestInit) {
 function post(command: Record<string,unknown>) {
   return json("/api/organizations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...command,requestId:crypto.randomUUID()})});
 }
-export function EnterpriseOrganizationWorkspace({locale="fr"}:{locale?:"fr"|"en"}) {
+export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationContext=null}:{locale?:"fr"|"en";actionCreationContext?:ActionCreationContext|null}) {
   const isEn=locale==="en";
   const roleLabels={owner:isEn?"Owner":"Responsable",manager:isEn?"Manager":"Gestionnaire",site_manager:isEn?"Site manager":"Gestionnaire de site",member:isEn?"Member":"Membre"};
   const ui=isEn?{
@@ -43,6 +52,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr"}:{locale?:"fr"|"en"
   const [to,setTo]=useState("");
   const [target,setTarget]=useState("");
   const [campaignId,setCampaignId]=useState("");
+  const [creatingCollection,setCreatingCollection]=useState(false);
   const [actionId,setActionId]=useState("");
   const [activeTab,setActiveTab]=useState<"team"|"collections"|"sites"|"campaigns"|"reports">("team");
 
@@ -98,7 +108,9 @@ export function EnterpriseOrganizationWorkspace({locale="fr"}:{locale?:"fr"|"en"
       {workspace.role==="owner"||workspace.role==="manager"?<div className="flex flex-wrap items-end gap-2"><label>{ui.site} <select value={siteEditId} onChange={e=>setSiteEditId(e.target.value)}><option value="">{ui.choose}</option>{workspace.sites.filter(s=>!s.archived_at).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>{ui.rename} <input value={siteName} maxLength={120} onChange={e=>setSiteName(e.target.value)}/></label><button disabled={busy||!siteEditId||!siteName.trim()} onClick={()=>void mutate(selected,{operation:"site",siteId:siteEditId,name:siteName,archive:false})}>{ui.rename}</button><button disabled={busy||!siteEditId} onClick={()=>void mutate(selected,{operation:"site",siteId:siteEditId,name:workspace.sites.find(site=>site.id===siteEditId)?.name??ui.newSite,archive:true})}>{ui.archive}</button></div>:null}
       </section>
       <section role="tabpanel" id="enterprise-panel-collections" aria-labelledby="enterprise-tab-collections" hidden={activeTab!=="collections"}>
-    <OrganizationCollectionsPanel workspace={workspace} siteId={siteId || null} locale={locale} busy={busy} offset={offset} onPage={(direction)=>{setWorkspace(null);setOffset(value=>direction==="previous"?Math.max(0,value-100):value+100);}} onDetachAction={(actionId,linkSiteId)=>void mutate(selected,{operation:"detach_action",actionId,siteId:linkSiteId})} />
+    <OrganizationCollectionsPanel workspace={workspace} locale={locale} busy={busy} offset={offset} onPage={(direction)=>{setWorkspace(null);setOffset(value=>direction==="previous"?Math.max(0,value-100):value+100);}} onCreateAction={()=>setCreatingCollection(true)} onDetachAction={(actionId,linkSiteId)=>void mutate(selected,{operation:"detach_action",actionId,siteId:linkSiteId})} />
+    {creatingCollection&&workspace.role!=="member"&&actionCreationContext?<CmmCard className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{isEn?"Prepare an organization collection":"Préparer une collecte de l’organisation"}</h2><button type="button" disabled={busy} onClick={()=>{setCreatingCollection(false);setWorkspace(null);setRefresh(value=>value+1);}}>{ui.cancel}</button></div><ActionCreationShell {...actionCreationContext} organizationLink={{organizationId:workspace.id,siteId:workspace.role==="site_manager"?workspace.site_id:siteId||null}} /></CmmCard>:null}
+    {activeTab==="collections"?<OrganizationCollectionParticipation workspace={workspace} locale={locale} />:null}
     {workspace.role!=="member"?<CmmCard className="space-y-3">
       <form onSubmit={e=>{e.preventDefault();void mutate(selected,{operation:"link_action",actionId,siteId:workspace.role==="site_manager"?workspace.site_id:siteId||null});}}>
       <label>{ui.eligibleAction} <select required value={actionId} onChange={e=>setActionId(e.target.value)}><option value="">{ui.choose}</option>{workspace.link_candidates.map(a=><option key={a.id} value={a.id}>{a.title} ({a.action_date})</option>)}</select></label>
