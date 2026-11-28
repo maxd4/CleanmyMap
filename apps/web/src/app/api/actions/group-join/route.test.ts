@@ -5,6 +5,7 @@ import { PLANNER_WEATHER_SNAPSHOT_VERSION } from "@/lib/weather/planner-weather"
 import {
   createSupabaseMock,
   getCurrentUserIdentityMock,
+  requireAuthenticatedAccessMock,
   getSupabaseServerClientMock,
   makeVisibleGroupAction,
   refreshProgressionProfileMock,
@@ -374,4 +375,29 @@ describe("GET /api/actions/group-join", () => {
     expect(body.history?.[0]?.joined).toBe(true);
     expect(body.history?.[1]?.id).toBe("action-closed");
   }, 15000);
+});
+
+describe("POST /api/actions/group-join", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+  });
+
+  it("requires authentication before parsing or persisting a registration", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: false });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/group-join", { method: "POST", body: "{}" }));
+    expect(response.status).toBe(401);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed JSON and invalid action payloads", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "user-1" });
+    const { POST } = await import("./route");
+    const malformed = await POST(new Request("http://localhost/api/actions/group-join", { method: "POST", body: "{" }));
+    const invalid = await POST(new Request("http://localhost/api/actions/group-join", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+    expect(malformed.status).toBe(400);
+    expect(invalid.status).toBe(422);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
 });
