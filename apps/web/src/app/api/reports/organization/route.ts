@@ -24,10 +24,15 @@ export async function POST(request: Request) {
   try {
     if (parsed.data.comparisonScope && (
       parsed.data.comparisonScope.organizationId !== parsed.data.scope.organizationId ||
-      parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId ||
       parsed.data.comparisonScope.campaignId !== parsed.data.scope.campaignId
     )) throw new OrganizationServiceError(403);
+    if (parsed.data.comparisonScope && parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId &&
+      (parsed.data.comparisonScope.from !== parsed.data.scope.from || parsed.data.comparisonScope.to !== parsed.data.scope.to)) {
+      throw new OrganizationServiceError(403);
+    }
     const currentAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
+    if (parsed.data.comparisonScope && parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId &&
+      (currentAuthorization.role === "member" || currentAuthorization.role === "site_manager")) throw new OrganizationServiceError(403);
     if (parsed.data.format === "csv" && currentAuthorization.role === "member") throw new OrganizationServiceError(403);
     const rows = await loadOrganizationReport(access.userId,parsed.data.scope);
     const comparisonRows = parsed.data.comparisonScope

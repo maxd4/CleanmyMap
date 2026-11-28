@@ -89,10 +89,10 @@ describe("enterprise organization workspace roster", () => {
 
     expect(host.textContent).toContain("Collectes de l’organisation");
     expect(host.textContent).toContain("Collecte Alpha");
-    expect(host.textContent).toContain("Bilan privé");
+    expect(host.textContent).toContain("Bilans RSE");
     expect(host.textContent).toContain("Les exports détaillés sont réservés");
     expect([...host.querySelectorAll("button")].some((button) => button.textContent === "Préparer une collecte")).toBe(false);
-    expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Exporter CSV")?.disabled).toBe(true);
+    expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Exporter le CSV détaillé")?.disabled).toBe(true);
   });
 
   it("supports keyboard tabs and clears organization-scoped report state when switching organizations", async () => {
@@ -202,15 +202,16 @@ describe("enterprise organization workspace roster", () => {
         : new Response(JSON.stringify({ memberships: [{ organization_id: orgId, organization_name: "Entreprise Alpha", membership_id: "00000000-0000-4000-8000-000000000010", member_role: "owner", state: "active" }] }), { status: 200 });
     });
     await renderWorkspace();
+    await act(async () => { [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Bilans RSE")?.click(); });
     const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     const dates = [...host.querySelectorAll('input[type="date"]')];
     setInput?.call(dates[0], "2026-01-01");
     await act(async () => { dates[0]?.dispatchEvent(new Event("input", { bubbles: true })); });
     setInput?.call(dates[1], "2026-12-31");
     await act(async () => { dates[1]?.dispatchEvent(new Event("input", { bubbles: true })); });
-    const calculate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Calculer");
+    const calculate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Calculer le bilan");
     await act(async () => { calculate?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const reportSite = [...host.querySelectorAll("label")].find((label) => label.textContent?.startsWith("Établissement du bilan"))?.querySelector("select") as HTMLSelectElement;
+    const reportSite = host.querySelector('select[aria-label="Établissement"]') as HTMLSelectElement;
     const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
     setSelect?.call(reportSite, "00000000-0000-4000-8000-000000000031");
     await act(async () => {
@@ -221,8 +222,9 @@ describe("enterprise organization workspace roster", () => {
     expect(host.textContent).not.toContain("99");
 
     rejectReports = true;
-    await act(async () => { calculate?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Bilan indisponible ou périmètre invalide.");
+    const calculateAgain = [...host.querySelectorAll("button")].find((button) => button.textContent === "Calculer le bilan");
+    await act(async () => { calculateAgain?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Bilan indisponible ou périmètre modifié.");
   });
 
   it("offers transfer only to active managers", async () => {
@@ -260,7 +262,7 @@ describe("enterprise organization workspace roster", () => {
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/api/reports/organization")) {
-        return new Response(JSON.stringify({ actions: 1, massKg: { value: null, known: 0, total: 1 }, butts: 0, participations: 3, durationMinutes: null }), { status: 200 });
+        return new Response(JSON.stringify({ actions: 1, massDeclaredKg: { value: null, known: 0, total: 1, coverage: 0 }, massCalculatedKg: { value: null, known: 0, total: 1, coverage: 0 }, butts: { value: 0, known: 1, total: 1, coverage: 1 }, participationsCumulative: { value: 3, known: 1, total: 1, coverage: 1 }, collectors: { value: null, known: 0, total: 1, coverage: 0 }, actionDurationMinutes: { value: null, known: 0, total: 1, coverage: 0 }, uniquePeople: { value: null, known: 0, total: 1, coverage: null }, individualHoursDemonstrated: { value: null, known: 0, total: 1, coverage: null }, annual: { "2026": { actions: 1 } } }), { status: 200 });
       }
       if (url.includes("organizationId=")) return new Response(JSON.stringify({ workspace: apiWorkspace }), { status: 200 });
       return new Response(JSON.stringify({ memberships: [
@@ -268,6 +270,7 @@ describe("enterprise organization workspace roster", () => {
       ] }), { status: 200 });
     });
     await renderWorkspace();
+    await act(async () => { [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Bilans RSE")?.click(); });
     expect(host.textContent).toContain("Collecte Alpha");
     expect(host.textContent).toContain("Action à rattacher");
     expect(host.textContent).toContain("Site archivé (archivé)");
@@ -296,13 +299,13 @@ describe("enterprise organization workspace roster", () => {
     await act(async () => { dateInputs[0]?.dispatchEvent(new Event("input", { bubbles: true })); });
     setInput?.call(dateInputs[1], "2026-12-31");
     await act(async () => { dateInputs[1]?.dispatchEvent(new Event("input", { bubbles: true })); });
-    const calculate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Calculer");
+    const calculate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Calculer le bilan");
     await act(async () => {
       calculate?.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(host.textContent).toContain("Non renseigné (0/1)");
-    expect(host.textContent).toContain("Participations3");
+    expect(host.textContent).toContain("Inconnu · 0/1 (0%)");
+    expect(host.textContent).toContain("Participations cumulées3 · 1/1 (100%)");
 
     const next = [...host.querySelectorAll("button")].find((button) => button.textContent === "Suivant");
     await act(async () => {
@@ -411,11 +414,12 @@ describe("enterprise organization workspace roster", () => {
       await act(async () => { campaignAction.dispatchEvent(new Event("change", { bubbles: true })); });
       await act(async () => { campaignActionForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-      const reportSite = [...host.querySelectorAll("label")].find((label) => label.textContent?.startsWith("Établissement du bilan"))?.querySelector("select") as HTMLSelectElement;
+      await act(async () => { [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Bilans RSE")?.click(); });
+      const reportSite = host.querySelector('select[aria-label="Établissement"]') as HTMLSelectElement;
       setSelect?.call(reportSite, "00000000-0000-4000-8000-000000000031");
       await act(async () => { reportSite.dispatchEvent(new Event("change", { bubbles: true })); });
 
-      const exportButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exporter CSV");
+      const exportButton = [...host.querySelectorAll("button")].find((button) => button.textContent === "Exporter le CSV détaillé");
       await act(async () => { exportButton?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
       const requests = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
       expect(requests).toContainEqual(expect.objectContaining({ operation: "link_action", actionId: "00000000-0000-4000-8000-000000000052" }));

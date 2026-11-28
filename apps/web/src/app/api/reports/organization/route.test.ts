@@ -103,6 +103,33 @@ describe("POST /api/reports/organization", () => {
     expect(await response.json()).toHaveProperty("comparison");
   });
 
+  it("allows site comparisons to managers and refuses them for local managers", async () => {
+    const comparisonScope = { ...scope, siteId: "00000000-0000-4000-8000-000000000031" };
+    const { POST } = await import("./route");
+    const body = JSON.stringify({ scope, comparisonScope, format: "summary" });
+    const allowed = await POST(new Request("https://example.test/api/reports/organization", { method: "POST", headers: { "content-type": "application/json" }, body }));
+    expect(allowed.status).toBe(200);
+    expect(mocks.loadOrganizationReport).toHaveBeenCalledTimes(2);
+    vi.clearAllMocks();
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "clerk-session-user" });
+    mocks.rateLimit.mockResolvedValue(null);
+    mocks.readOrganization.mockResolvedValue({ role: "site_manager", site_id: "00000000-0000-4000-8000-000000000032" });
+    const refused = await POST(new Request("https://example.test/api/reports/organization", { method: "POST", headers: { "content-type": "application/json" }, body }));
+    expect(refused.status).toBe(403);
+    expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
+  });
+
+  it("rejects a site comparison that also changes the date period", async () => {
+    const comparisonScope = { ...scope, siteId: "00000000-0000-4000-8000-000000000031", from: "2025-01-01", to: "2025-12-31" };
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scope, comparisonScope, format: "summary" }),
+    }));
+    expect(response.status).toBe(403);
+    expect(mocks.readOrganization).not.toHaveBeenCalled();
+    expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
+  });
+
   it("exports only the allowlisted aggregate CSV fields", async () => {
     const { POST } = await import("./route");
     const response = await POST(new Request("https://example.test/api/reports/organization", {
