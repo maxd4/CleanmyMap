@@ -68,6 +68,10 @@ function withoutCandidateGitEnvironment(extra = {}) {
   delete env.GIT_DIR;
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
+  delete env.CMM_DYNAMIC_CANDIDATE_ROOT;
+  delete env.CMM_DYNAMIC_CANDIDATE_SHA;
+  delete env.CMM_CANONICAL_REPO_ROOT;
+  delete env.CMM_VALIDATION_SCOPE;
   return env;
 }
 
