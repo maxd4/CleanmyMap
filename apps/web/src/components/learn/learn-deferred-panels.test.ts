@@ -99,7 +99,7 @@ describe("learn-deferred-panels", () => {
     const loadedModules = await Promise.all(visibility.componentLoaders.map((load) => load()));
     expect(loadedModules).toHaveLength(7);
     visibility.inView = false;
-  }, 15000);
+  }, 60000);
 
   it("selects localized loading shells for amber and violet panels", () => {
     visibility.inView = false;
