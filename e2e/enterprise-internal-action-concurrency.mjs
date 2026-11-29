@@ -50,8 +50,11 @@ select set_config('request.jwt.claim.role','service_role',true);
 const cleanup = `
 begin;
 set local role postgres;
+select set_config('request.jwt.claims','{"role":"service_role","sub":"${owner}"}',true);
+select set_config('request.jwt.claim.role','service_role',true);
 delete from public.organization_audit where organization_id=(${organizationIdQuery});
 delete from public.action_registrations where action_id='${actionId}'::uuid;
+update public.actions set access_mode='public' where id='${actionId}'::uuid;
 delete from public.action_organizations where action_id='${actionId}'::uuid;
 delete from public.actions where id='${actionId}'::uuid;
 delete from public.organization_sites where id='${siteId}'::uuid;
