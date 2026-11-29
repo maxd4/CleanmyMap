@@ -168,10 +168,17 @@ projection offline.
   `--script` reste compatible. Les métriques `STATIC_CANDIDATE_*` et
   `PREPUSH_*_SECONDS` rendent la durée et le nombre de matérialisations
   observables sans changer le périmètre de validation ;
-- le pre-push courant conserve uniquement protocole Git, fast-forward,
-  `git diff --check`, audit secrets et contrôles statiques critiques sur le
-  `PUSH_CANDIDATE` exact. Il ne lance pas automatiquement `test:scripts`, lint,
-  typecheck, Vitest, build ou Vercel et n'installe aucune dépendance ;
+- le pre-push rapide conserve protocole Git, fast-forward, diff check, audit
+  secrets, contrôles statiques critiques et preuves SQL de syntaxe applicables
+  sur le PUSH_CANDIDATE exact. Il exécute également les tests Vitest related
+  et V8 ciblés requis par R09 lorsqu'il existe des sources Web instrumentables,
+  puis vérifie la preuve de publication. Il ne lance pas automatiquement la
+  suite Web globale, test:scripts, lint global, typecheck global, build ou
+  Vercel et n'installe aucune dépendance. Les reprises de déficits suivent la
+  procédure de TESTING.md ; le candidat final est vérifié par ref poussée,
+  tandis que l'attribution et les chemins de couverture portent sur toute la
+  plage. Ne pas créer une obligation de couverture comportementale par commit
+  intermédiaire qui rendrait inopérant un correctif ultérieur ;
 - les gates dynamiques lourdes du pre-push complet (`test:scripts`, lint,
   typecheck, Vitest et build) utilisent `DYNAMIC_CANDIDATE` et un arbre
   éphémère construit exclusivement depuis le SHA candidat sous
@@ -230,7 +237,11 @@ projection offline.
   statiques du candidat doivent rester sans installation de dépendances et
   sans démarrages de processus redondants. Ne jamais relancer manuellement un
   contrôle déjà couvert de façon équivalente par ces hooks, sauf nécessité de
-  diagnostic. Si une ressource temporaire
+  diagnostic. Pour la couverture, ne réutiliser qu'une preuve exacte validée
+  par le moteur canonique ; une preuve absente ou invalide déclenche la mesure
+  requise. Les optimisations de coût doivent conserver tous les contrôles et
+  les périmètres de sélection, et être accompagnées de tests de non-régression
+  et de mesures comparables. Si une ressource temporaire
   est indisponible, attendre puis réessayer avec un backoff borné (30 s, 60 s,
   120 s ; maximum environ 5 minutes) ; ne pas abandonner au premier échec
   transitoire ; si le blocage est structurel (outil absent,

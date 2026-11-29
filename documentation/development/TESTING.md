@@ -352,6 +352,63 @@ compensatoires et reste distinct d'un `PASS`. La preuve exacte et conforme est
 requise avant la publication normale du runtime concerné. Les preuves
 PostgreSQL/RLS, concurrence et E2E restent indépendantes de V8.
 
+### Reprise autonome des rejets et des commits locaux en attente
+
+Application opérationnelle de R05, R06, R07, R08, R09 et R12 :
+
+1. Au démarrage, fetcher main et relever HEAD, divergence, index et fichiers
+   étrangers. Si des commits locaux sont en avance, lire leur attribution et
+   leur diff individuel (par exemple `git log --reverse --oneline origin/main..HEAD`
+   puis `git show --stat <sha>`). Le candidat de publication est le tip final,
+   pas le premier commit en attente ; le périmètre inclut l'union des chemins
+   de la plage selon le moteur canonique. Un ancien rapport FAIL n'est pas une
+   preuve d'échec du nouveau tip.
+2. Si un rejet est connu, lire d'abord le diagnostic du SHA/base exact, les
+   compteurs et seuils par fichier, la provenance et les tests exécutés.
+   Séparer erreur d'exécution, preuve absente, déficit mesuré et erreur du
+   garde. Examiner les lignes/fonctions/branches non exercées et les
+   consommateurs pertinents ; si aucun rapport exploitable n'existe, produire
+   la mesure ciblée canonique. Les rapports d'un SHA antérieur orientent le
+   diagnostic seulement.
+3. Déclarer la reprise bornée des tests manquants des commits locaux
+   concernés selon R08, sans écraser les modifications des writers actifs.
+   Ajouter les cas utiles (positif, négatif, limites, erreurs, permissions,
+   transitions ou concurrence selon le contrat). Corriger le runtime
+   seulement si un défaut du contrat est démontré et attribué. Ne pas
+   modifier les tests pour ratifier une régression.
+4. Pendant les corrections, utiliser Vitest sur les suites réellement
+   affectées, éventuellement avec V8 sur les sources déficitaires, pour
+   obtenir un retour rapide. Ces exécutions WORKTREE sont des diagnostics,
+   jamais des preuves de publication. Regrouper les ajouts cohérents ; ne
+   relancer que si une correction ou un changement d'entrée peut modifier le
+   résultat. Éviter toute suite globale ou installation non nécessaire.
+5. Relire et commiter uniquement les chemins attribués, avec les hooks normaux.
+   Recalculer le candidat et produire la preuve R09 de la plage entière
+   depuis la base distante réellement utilisée. Le runner ciblé
+   `scripts/ci/run-targeted-web-coverage.mjs --base-ref=<SHA complet>` est
+   exécuté dans le candidat exact matérialisé par l'outillage existant, pas
+   dans un checkout mutable présenté comme preuve.
+6. Si le gate échoue, revenir directement à l'étape 2, ajouter les preuves
+   manquantes et créer un nouveau commit correctif. Ne pas abandonner après
+   un FAIL, une durée indicative ou un nombre arbitraire d'itérations. Si le
+   SHA change, revalider la preuve exacte ; si le SHA/base et toutes les
+   empreintes sont inchangés, éviter les mesures redondantes et n'utiliser
+   que la preuve que le vérificateur canonique accepte.
+7. Publier normalement avec les attributions de tous les commits envoyés,
+   puis fetcher et vérifier 0/0. Une reprise réellement impossible applique
+   R05 : obstacle externe démontré, chemins/owners concernés, solutions
+   autorisées tentées et action externe nécessaire. Préserver les autres
+   writers, sans amend/rebase/reset/force-push ni bypass de hook.
+
+Le coût de cette boucle doit être observable : temps de matérialisation,
+sélection, exécution Vitest/V8, génération et vérification de preuve,
+nombre de tests/fichiers exécutés et temps total. Un déficit de couverture
+ne se résout pas par diminution des seuils, exclusion, modification des
+dénominateurs, suppression de tests ou faux PASS. Les diagnostics de
+publication sont destinés aux agents : privilégier une sortie structurée
+compacte dérivée des évaluateurs existants, plutôt qu'un rapport HTML ou
+une lecture exhaustive des logs à chaque itération.
+
 Un test doit protéger un invariant identifiable et non reproduire la structure
 actuelle de l'implémentation. Rechercher l'élément par son ID, sa clé ou son
 prédicat métier ; `items[0]` ou `items[1]` n'est acceptable que lorsque l'ordre
