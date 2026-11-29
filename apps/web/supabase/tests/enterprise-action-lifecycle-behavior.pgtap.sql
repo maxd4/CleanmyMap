@@ -39,6 +39,7 @@ language sql as $$
       'organizer_type','company','organizer_id','lifecycle-ref',
       'organizer_name','Lifecycle Test Organization','client_request_id',p_request,
       'action_date',current_date+10,'location_label','Lifecycle action '||p_request,
+      'waste_kg',0,'cigarette_butts',0,'volunteers_count',1,'duration_minutes',0,
       'status','pending','action_phase','pre_action','access_mode','public',
       '_enterprise_organization_link',jsonb_build_object(
         'organization_id',p_org,'site_id',p_site,'request_id',p_link_request
