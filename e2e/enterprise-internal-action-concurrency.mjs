@@ -27,7 +27,8 @@ async function runStage(stage, sql, timeoutMs = 20_000) {
     const databaseMessage = message.match(/ERROR:\s*[0-9A-Z]{5}:\s*([^\r\n]+)/i)?.[1]
       ?.replace(/[^a-zA-Z0-9 _-]/g, "")
       .slice(0, 120);
-    throw new Error(`PROOF_PHASE=${stage} SQLSTATE=${code}${databaseMessage ? ` MESSAGE=${databaseMessage}` : ""}`);
+    const errorCode = databaseMessage?.trim().toLowerCase().replace(/\s+/g, "_").slice(0, 64);
+    throw new Error(`PROOF_PHASE=${stage} SQLSTATE=${code}${errorCode ? ` PROOF_ERROR_CODE=${errorCode}` : ""}`);
   }
 }
 
