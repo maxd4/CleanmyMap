@@ -1,11 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Laptop, Recycle, Sprout, Trash2 } from "lucide-react";
 
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { cn } from "@/lib/utils";
+import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
+import { LearnTriContextSection } from "./learn-tri-context-section";
 import type { LearnLocale } from "@/lib/learning/learn-rubric-data";
 import { LearnGestesPropresInsightsSection } from "@/components/learn/learn-gestes-propres-insights-section";
 import { LearnNationalContextSection } from "@/components/learn/learn-national-context-section";
@@ -21,6 +22,8 @@ import { ThemeVisualBlock } from "./learn-practice-theme-tabs.visuals";
 
 export type { LearnPracticeThemeId } from "@/lib/learning/practice/themes";
 
+const THEME_ICONS = { tri: Recycle, compost: Sprout, reduire: Trash2, numerique: Laptop };
+
 export function LearnPracticeThemeTabs({
   locale,
   activeTheme,
@@ -33,19 +36,17 @@ export function LearnPracticeThemeTabs({
   const baseId = useId();
 
   return (
-    <section className="space-y-4 rounded-[2rem] border border-amber-200/80 bg-[linear-gradient(180deg,rgba(255,251,235,0.98),rgba(255,255,255,0.98))] p-4 shadow-sm md:p-5">
+    <section id="guides-courts" className="space-y-4 scroll-mt-24">
       <div className="space-y-3">
-        <p className="cmm-text-caption font-black uppercase tracking-[0.2em] text-amber-700">
-          {locale === "fr" ? "Quatre thèmes" : "Four themes"}
-        </p>
         <div
           role="tablist"
           aria-label={locale === "fr" ? "Thèmes des bonnes pratiques" : "Good practices themes"}
-          className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+          className={tabStripClassName("family", "grid-cols-2 lg:grid-cols-4")}
         >
           {LEARN_PRACTICE_THEME_ORDER.map((theme, index) => {
             const isActive = activeTheme === theme;
             const meta = THEME_LABELS[theme];
+            const Icon = THEME_ICONS[theme];
             const tabId = `${baseId}-tab-${theme}`;
             const panelId = `${baseId}-panel-${theme}`;
 
@@ -86,22 +87,10 @@ export function LearnPracticeThemeTabs({
                     nextButton.focus();
                   }
                 }}
-                className={cn(
-                  "flex w-full flex-col rounded-[1.45rem] border px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
-                  isActive
-                    ? "border-amber-300 bg-white shadow-[0_10px_24px_-18px_rgba(245,158,11,0.35)]"
-                    : "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-100/60",
-                )}
+                className={tabItemClassName("family", isActive)}
               >
-                <span className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="mt-1 text-base font-black tracking-tight cmm-text-primary">
-                  {meta.label[locale]}
-                </span>
-                <span className="mt-1 cmm-text-small leading-relaxed cmm-text-secondary">
-                  {meta.hint[locale]}
-                </span>
+                <Icon size={18} className="mr-2 shrink-0" aria-hidden="true" />
+                <span>{meta.label[locale]}</span>
               </button>
             );
           })}
@@ -115,7 +104,7 @@ export function LearnPracticeThemeTabs({
         const panelId = `${baseId}-panel-${theme}`;
 
         if (!isActive) {
-          return null;
+          return <section key={theme} id={panelId} role="tabpanel" aria-labelledby={tabId} hidden />;
         }
 
         if (theme === "numerique") {
@@ -138,37 +127,28 @@ export function LearnPracticeThemeTabs({
             id={panelId}
             aria-labelledby={tabId}
             className="space-y-4"
+            tabIndex={0}
           >
-            <CmmCard tone="amber" variant="elevated" className="space-y-4 p-5 md:p-6">
+            <CmmCard tone="family" className="space-y-3 p-4 md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="max-w-3xl space-y-2">
-                  <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                    {meta.label[locale]}
-                  </p>
-                  <h3 className="text-2xl font-black tracking-tight cmm-text-primary md:text-3xl">
-                    {locale === "fr" ? "L’essentiel avant les détails" : "The essentials before details"}
-                  </h3>
+                  <h2 className="text-2xl font-bold tracking-tight cmm-text-primary">{meta.label[locale]}</h2>
                   <p className="cmm-text-small leading-relaxed cmm-text-secondary">
                     {panel.summary[locale]}
                   </p>
                 </div>
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-white px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-900">
-                  {locale === "fr" ? "1 thème actif" : "1 active theme"}
-                </span>
               </div>
-
-              <ThemeVisualBlock locale={locale} theme={theme} />
 
               <ol className="grid gap-3 md:grid-cols-3">
                 {panel.rules.map((rule, ruleIndex) => (
                   <li
                     key={rule.fr}
-                    className="rounded-[1.2rem] border border-amber-200 bg-white p-4 shadow-sm"
+                    className="flex items-start gap-3 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-3"
                   >
-                    <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                      {String(ruleIndex + 1).padStart(2, "0")}
+                    <p className="shrink-0 font-bold text-[color:var(--cmm-family-heading)]">
+                      {ruleIndex + 1}
                     </p>
-                    <p className="mt-2 cmm-text-small font-semibold leading-relaxed cmm-text-primary">
+                    <p className="cmm-text-small font-semibold leading-relaxed cmm-text-primary">
                       {rule[locale]}
                     </p>
                   </li>
@@ -179,26 +159,18 @@ export function LearnPracticeThemeTabs({
             <div className="space-y-3">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                    {locale === "fr" ? "Guides essentiels" : "Essential guides"}
-                  </p>
-                  <h4 className="mt-1 text-xl font-black tracking-tight cmm-text-primary">
-                    {locale === "fr" ? "Action d’abord, texte ensuite" : "Action first, text later"}
-                  </h4>
+                  <h3 className="text-lg font-bold cmm-text-primary">{locale === "fr" ? "Guides essentiels" : "Essential guides"}</h3>
                 </div>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {panel.guides.map((guide) => (
                   <GuideCard key={guide.href} locale={locale} guide={guide} />
                 ))}
               </div>
 
               {panel.shortcuts.length > 0 ? (
-                <div className="flex flex-wrap gap-2 rounded-[1.4rem] border border-amber-200 bg-white p-4">
-                  <p className="mr-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                    {locale === "fr" ? "Accès rapide" : "Quick access"}
-                  </p>
+                <div className="flex flex-wrap items-center gap-2">
                   {panel.shortcuts.map((shortcut) => (
                     <CmmButton
                       key={shortcut.href}
@@ -215,6 +187,9 @@ export function LearnPracticeThemeTabs({
               ) : null}
             </div>
 
+            {theme !== "reduire" ? <ThemeVisualBlock locale={locale} theme={theme} /> : null}
+            {theme === "tri" ? <LearnTriContextSection locale={locale} /> : null}
+
             {theme === "reduire" ? (
               <LearnGestesPropresInsightsSection locale={locale} theme={theme} scope="theme" />
             ) : null}
@@ -225,8 +200,8 @@ export function LearnPracticeThemeTabs({
               <LearnGestesPropresInsightsSection locale={locale} theme={theme} scope="theme" />
             ) : null}
 
-            <details className="group rounded-[1.35rem] border border-amber-200 bg-white px-4 py-3 shadow-sm">
-              <summary className="flex cursor-pointer list-none items-start justify-between gap-3 focus-visible:outline-none">
+            <details className="group rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] px-4 py-3">
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
                 <div className="space-y-1 pr-4">
                   <p className="text-base font-black tracking-tight cmm-text-primary">
                     {panel.accordion.title[locale]}

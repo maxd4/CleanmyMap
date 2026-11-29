@@ -129,7 +129,7 @@ export const GESTES_PROPRES_CAMPAIGN: GestesPropresCampaign = {
         fr: "Trouver la filière",
         en: "Find the stream",
       },
-      solutionHref: "/actions/map",
+      solutionHref: "https://quefairedemesdechets.ademe.fr/categories/emballages/",
     },
     {
       id: "armoire",
@@ -153,7 +153,7 @@ export const GESTES_PROPRES_CAMPAIGN: GestesPropresCampaign = {
         fr: "Chercher une solution",
         en: "Find a solution",
       },
-      solutionHref: "/actions/map",
+      solutionHref: "https://quefairedemesdechets.ademe.fr/categories/meubles/",
     },
   ],
   validation: createPublishedLearningValidation({

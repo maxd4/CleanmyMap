@@ -22,6 +22,8 @@ describe("LearnGestesPropresCampaignSection", () => {
     expect(markup).toContain("Armoire / encombrant");
     expect(markup).toContain("/signalement");
     expect(markup).toContain("/sections/recycling");
-    expect(markup).toContain("/actions/map");
+    expect(markup).toContain('href="https://quefairedemesdechets.ademe.fr/categories/emballages/"');
+    expect(markup).toContain('href="https://quefairedemesdechets.ademe.fr/categories/meubles/"');
+    expect(markup).not.toContain("/actions/map");
   });
 });

@@ -22,7 +22,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 14 GAME | Intégré ; réception transversale incomplète | Sources canoniques Gamification |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
-| 17 LEARN-3 | Actif | [bonnes-pratiques-ui](./bonnes-pratiques-ui/README_CODEX.md) |
+| 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |
 | 18 LEARN-4 | Actif, dépendance LEARN-2 | [ecole-ui](./ecole-ui/README_CODEX.md) |
 | 19 METHOD | Actif | [methodologie-ui](./methodologie-ui/README_CODEX.md) et [transfert formulaire](./methodologie-formulaire-actions-transfert.md) |
 | 20 REPORTS-HUB | Actif, séquencement multi-surfaces | Plan dans le document fourni du programme |
@@ -36,7 +36,6 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 |---|---|---|
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
 | `annuaire-ui` | Réceptionné ; supprimé | Owners route-first Annuaire |
-| `bonnes-pratiques-ui` | Candidat actif | Patch et manifeste LEARN-3 |
 | `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
 | `ecole-ui` | Candidat actif | LEARN-4 |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |

@@ -97,19 +97,18 @@ describe("bonnes-pratiques page", () => {
     const markup = renderToStaticMarkup(await Page());
 
     expect(markup).toContain("data-testid=\"theme-tabs\"");
-    expect(markup).toContain("data-testid=\"tri-context\"");
+    expect(markup).not.toContain("data-testid=\"tri-context\"");
     expect(markup).toContain("data-testid=\"awareness\"");
     expect(markup).toContain("data-testid=\"journey\"");
     expect(markup).toContain("data-testid=\"gestes-propres-insights\"");
-    expect(markup.indexOf("data-testid=\"theme-tabs\"")).toBeLessThan(markup.indexOf("data-testid=\"tri-context\""));
-    expect(markup.indexOf("data-testid=\"tri-context\"")).toBeLessThan(markup.indexOf("data-testid=\"awareness\""));
+    expect(markup.indexOf("data-testid=\"theme-tabs\"")).toBeLessThan(markup.indexOf("data-testid=\"awareness\""));
     expect(markup.indexOf("data-testid=\"awareness\"")).toBeLessThan(markup.indexOf("data-testid=\"journey\""));
-    expect(markup.indexOf("data-testid=\"journey\"")).toBeLessThan(markup.indexOf("data-testid=\"gestes-propres-insights\""));
+    expect(markup.indexOf("data-testid=\"gestes-propres-insights\"")).toBeLessThan(markup.indexOf("data-testid=\"journey\""));
 
     expect(tabsCalls).toHaveLength(1);
     expect(tabsCalls[0].activeTheme).toBe("compost");
     expect(behaviorCalls).toHaveLength(1);
-    expect(behaviorCalls[0].id).toBe("ressources-utiles");
+    expect(markup).toContain('id="ressources-utiles"');
     expect(markup).toContain("data-scope=\"overview\"");
 
     tabsCalls[0].onThemeChange("reduire");

@@ -26,7 +26,7 @@ function SituationCard({
   const Icon = SITUATION_ICON_BY_ID[situation.id] ?? Recycle;
 
   return (
-    <CmmCard tone="amber" variant="outlined" className="flex h-full flex-col gap-4 p-4">
+    <CmmCard tone="slate" variant="outlined" className="flex h-full flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
@@ -93,7 +93,7 @@ export function LearnGestesPropresCampaignSection({
   return (
     <section
       className={cn(
-        "rounded-[2rem] border border-amber-200/80 bg-[linear-gradient(180deg,rgba(255,251,235,0.98),rgba(255,255,255,0.98))] p-4 shadow-sm md:p-5",
+        "rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4",
         className,
       )}
     >
@@ -119,16 +119,7 @@ export function LearnGestesPropresCampaignSection({
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex items-center rounded-full border border-amber-200 bg-white px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.16em] text-amber-900">
-            4 situations
-          </span>
-          <span className="inline-flex items-center rounded-full border border-amber-200 bg-white px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.16em] text-amber-900">
-            {locale === "fr" ? "Mégot, canette, bouteille, encombrant" : "Butt, can, bottle, bulky item"}
-          </span>
-        </div>
-
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {campaign.situations.map((situation) => (
             <SituationCard key={situation.id} locale={locale} situation={situation} />
           ))}

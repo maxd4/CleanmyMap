@@ -53,16 +53,26 @@ describe("LearnPracticeThemeTabs", () => {
     expect(triMarkup).toContain("aria-labelledby=");
     expect(triMarkup).toContain("Bien trier");
     expect(triMarkup).toContain("Catégories utiles");
+    expect(triMarkup).toContain('id="guides-courts"');
+    expect(triMarkup).toContain("Emballages en verre");
+    expect(triMarkup).toContain("Déchets dangereux");
+    expect(triMarkup).toContain("Contexte de tri");
+    expect(triMarkup).not.toContain("Pictogramme");
+    expect(triMarkup.match(/role="tabpanel"/g)).toHaveLength(4);
+    expect(triMarkup.match(/aria-selected="true"/g)).toHaveLength(1);
     expect(triMarkup).toContain("À éviter");
     expect(triMarkup).toContain("Éclairages Gestes Propres");
     expect(triMarkup).toContain("Que Faire de Mes Objets");
 
-    expect(compostMarkup).toContain("Humide + sec = compost stable");
+    expect(compostMarkup).toContain("Équilibrer les apports");
     expect(compostMarkup).toContain("Matières humides");
     expect(compostMarkup).toContain("Matières sèches");
-    expect(compostMarkup).toContain("Humidité");
+    expect(compostMarkup).toContain("humidité");
     expect(compostMarkup).toContain("Aération");
-    expect(compostMarkup).toContain("Réduire à la source");
+    expect(compostMarkup).toContain("Trier ses biodéchets");
+    expect(compostMarkup).not.toContain("Organiser une collecte");
+    expect(compostMarkup).toContain("Trop sec");
+    expect(compostMarkup).not.toContain("Contexte de tri");
     expect(compostMarkup).not.toContain("Éclairages Gestes Propres");
 
     expect(reduireMarkup).toContain("Campagne à la une");
@@ -79,8 +89,9 @@ describe("LearnPracticeThemeTabs", () => {
     expect(reduireMarkup).toContain("Bouteille");
     expect(reduireMarkup).toContain("Armoire / encombrant");
     expect(reduireMarkup).toContain("Signaler un dépôt");
-    expect(reduireMarkup).toContain("Trouver la bonne filière");
-    expect(reduireMarkup).toContain("Réduire à la source");
+    expect(reduireMarkup).toContain("Carte des actions");
+    expect(reduireMarkup).toContain("Organiser une collecte");
+    expect(reduireMarkup).not.toContain("Contexte de tri");
     expect(reduireMarkup).toContain("Consulter le baromètre complet");
     expect(reduireMarkup.indexOf("Guides essentiels")).toBeLessThan(
       reduireMarkup.indexOf("Campagne à la une"),
@@ -106,6 +117,10 @@ describe("LearnPracticeThemeTabs", () => {
     expect(numeriqueMarkup).toContain("n’économise donc pas 22 km");
     expect(numeriqueMarkup).not.toContain("1 000 spams déjà reçus économise 22 km");
     expect(numeriqueMarkup).toContain("Sources et méthode");
+    expect(numeriqueMarkup.indexOf("Quatre gestes courts")).toBeLessThan(numeriqueMarkup.indexOf("Futurs spams évités"));
+    expect(numeriqueMarkup).not.toContain("Contexte de tri");
+    expect(numeriqueMarkup).toMatch(/3[\s\u202f]740 gCO₂e ; 3[\s\u202f]740 gCO₂e ÷ 170 gCO₂e\/km/);
+    expect(numeriqueMarkup).toContain("24 gCO₂e ; 24 gCO₂e ÷ 170 gCO₂e/km");
     expect(numeriqueEnglishMarkup).toContain("Digital sobriety");
     expect(numeriqueEnglishMarkup).toContain("Manage subscriptions");
     expect(numeriqueEnglishMarkup).toContain("Empty Spam");

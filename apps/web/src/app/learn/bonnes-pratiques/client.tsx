@@ -3,12 +3,8 @@
 import { Suspense } from "react";
 import { LearnRubricShell } from "@/components/learn/learn-rubric-shell";
 import { LearnBlockJourneySection } from "@/components/learn/learn-block-journey-section";
-import { LearnBehaviorAwarenessSection } from "@/components/learn/learn-behavior-awareness-section";
-import { LearnTriContextSection } from "@/components/learn/learn-tri-context-section";
 import { LearnPageVisitTracker } from "@/components/learn/learn-page-visit-tracker";
-import { LearnPracticeThemeTabs } from "@/components/learn/learn-practice-theme-tabs";
 import { LearnPracticeThemeSelection } from "@/components/learn/learn-practice-theme-selection";
-import { LearnGestesPropresInsightsSection } from "@/components/learn/learn-gestes-propres-insights-section";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 
 export default function LearnBonnesPratiquesPage() {
@@ -18,12 +14,12 @@ export default function LearnBonnesPratiquesPage() {
     <LearnRubricShell
       title={{ fr: "Bonnes pratiques", en: "Good practices" }}
       subtitle={{
-        fr: "Lecture progressive",
-        en: "Progressive reading",
+        fr: "Les bons gestes, au quotidien et sur le terrain",
+        en: "Good habits at home and in the field",
       }}
       description={{
-        fr: "L’essentiel d’abord, puis les détails utiles à la demande.",
-        en: "The essentials first, then useful details on demand.",
+        fr: "Choisis une situation et trouve une solution concrète.",
+        en: "Choose a situation and find a practical solution.",
       }}
       backHref="/explorer"
       backLabel={{ fr: "Retour au sommaire", en: "Back to summary" }}
@@ -33,26 +29,16 @@ export default function LearnBonnesPratiquesPage() {
       <LearnPageVisitTracker pageId="bonnes-pratiques" />
       <div className="space-y-6">
         <Suspense
-          fallback={
-            <LearnPracticeThemeTabs
-              locale={locale}
-              activeTheme="tri"
-              onThemeChange={() => undefined}
-            />
-          }
+          fallback={<p role="status" className="p-4 cmm-text-secondary">{locale === "fr" ? "Chargement des guides…" : "Loading guides…"}</p>}
         >
           <LearnPracticeThemeSelection locale={locale} />
         </Suspense>
 
-        <span id="guides-courts" className="sr-only" aria-hidden="true" />
-        <LearnTriContextSection locale={locale} />
-        <LearnBehaviorAwarenessSection locale={locale} id="ressources-utiles" />
         <LearnBlockJourneySection
           locale={locale}
           currentPageId="bonnes-pratiques"
           compact
         />
-        <LearnGestesPropresInsightsSection locale={locale} scope="overview" />
       </div>
     </LearnRubricShell>
   );

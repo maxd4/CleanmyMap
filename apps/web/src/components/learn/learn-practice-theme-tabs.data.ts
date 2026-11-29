@@ -72,16 +72,16 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
     },
     rules: [
       {
-        fr: "Lire la consigne locale avant tout geste.",
-        en: "Read the local rule before acting.",
+        fr: "Lire l’Info-tri et les consignes locales.",
+        en: "Read sorting labels and local instructions.",
       },
       {
         fr: "Séparer les objets douteux au lieu de deviner.",
         en: "Set doubtful items aside instead of guessing.",
       },
       {
-        fr: "Choisir le flux le plus sûr si l’information manque.",
-        en: "Choose the safest stream when information is missing.",
+        fr: "En cas de doute, vérifier la filière avant de déposer.",
+        en: "When unsure, check the stream before disposal.",
       },
     ],
     guides: [
@@ -97,12 +97,12 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
       },
       {
         href: "/actions/map",
-        title: { fr: "Carte d’entraînement", en: "Training map" },
+        title: { fr: "Carte des actions", en: "Action map" },
         detail: {
-          fr: "Lire la carte pour trouver vite le bon point de tri.",
-          en: "Read the map to find the right sorting point quickly.",
+          fr: "Repérer les actions de nettoyage et les signalements.",
+          en: "Explore cleanups and reports.",
         },
-        cta: { fr: "Lire la carte", en: "Read map" },
+        cta: { fr: "Ouvrir la carte", en: "Open map" },
         icon: MapPinned,
       },
     ],
@@ -111,8 +111,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
         href: "/signalement",
         title: { fr: "Signaler un déchet", en: "Report waste" },
         detail: {
-          fr: "Utiliser le signalement quand le cas reste flou.",
-          en: "Use reporting when the case remains unclear.",
+          fr: "Signaler un déchet abandonné, pas un doute sur le tri.",
+          en: "Report abandoned waste, not sorting uncertainty.",
         },
         cta: { fr: "Voir le signalement", en: "Open reporting" },
         icon: Trash2,
@@ -121,8 +121,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
     accordion: {
       title: { fr: "À éviter", en: "Avoid" },
       lead: {
-        fr: "Le bloc reste fermé par défaut pour ne pas alourdir la lecture.",
-        en: "This block stays closed by default to keep the read light.",
+        fr: "Les erreurs de tri à éviter.",
+        en: "Sorting mistakes to avoid.",
       },
       bullets: [
         {
@@ -155,8 +155,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
         en: "Keep wet and dry materials in balance.",
       },
       {
-        fr: "Éviter de contaminer le flux avec du trop souillé.",
-        en: "Avoid contaminating the stream with overly soiled waste.",
+        fr: "Brasser, surveiller l’humidité et respecter les apports acceptés.",
+        en: "Mix, monitor moisture and follow accepted inputs.",
       },
     ],
     guides: [
@@ -171,13 +171,13 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
         icon: Sprout,
       },
       {
-        href: "/actions/new",
-        title: { fr: "Réduire à la source", en: "Reduce at source" },
+        href: "https://quefairedemesdechets.ademe.fr/categories/biodechets/dechets-alimentaires/",
+        title: { fr: "Trier ses biodéchets", en: "Sort food waste" },
         detail: {
-          fr: "Réduire à la source pour alléger le compost.",
-          en: "Reduce at source to lighten compost.",
+          fr: "Identifier les déchets alimentaires et les solutions adaptées.",
+          en: "Identify food waste and suitable collection options.",
         },
-        cta: { fr: "Ouvrir l’action", en: "Open action" },
+        cta: { fr: "Voir les consignes ADEME", en: "Read ADEME guidance" },
         icon: Target,
       },
     ],
@@ -196,8 +196,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
     accordion: {
       title: { fr: "Quand ça coince", en: "When it gets stuck" },
       lead: {
-        fr: "Le détail utile reste caché tant qu’il ne sert pas.",
-        en: "Useful detail stays hidden until it helps.",
+        fr: "Reconnaître les conditions qui freinent le compostage.",
+        en: "Recognize conditions that slow composting.",
       },
       bullets: [
         {
@@ -230,8 +230,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
         en: "Choose the right stream or drop-off point.",
       },
       {
-        fr: "Signaler quand aucun bon point n’apparaît.",
-        en: "Report it when no clear point is available.",
+        fr: "Signaler un déchet déjà abandonné.",
+        en: "Report waste already abandoned.",
       },
     ],
     guides: [
@@ -239,28 +239,28 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
         href: "/signalement",
         title: { fr: "Signaler un dépôt", en: "Report litter" },
         detail: {
-          fr: "Utiliser le signalement quand un déchet reste bloqué.",
-          en: "Use reporting when waste remains stuck.",
+          fr: "Signaler un déchet abandonné à traiter.",
+          en: "Report abandoned waste that needs attention.",
         },
         cta: { fr: "Signaler", en: "Report" },
         icon: Trash2,
       },
       {
         href: "/actions/map",
-        title: { fr: "Trouver la bonne filière", en: "Find the right stream" },
+        title: { fr: "Carte des actions", en: "Action map" },
         detail: {
-          fr: "Chercher la solution locale avant d’abandonner le déchet.",
-          en: "Find the local solution before leaving waste behind.",
+          fr: "Repérer les actions de nettoyage et les signalements.",
+          en: "Explore cleanups and reports.",
         },
         cta: { fr: "Ouvrir la carte", en: "Open map" },
         icon: MapPinned,
       },
       {
         href: "/actions/new",
-        title: { fr: "Réduire à la source", en: "Reduce at source" },
+        title: { fr: "Organiser une collecte", en: "Organize a cleanup" },
         detail: {
-          fr: "Éviter de créer le déchet avant qu’il devienne un problème.",
-          en: "Avoid creating waste before it becomes a problem.",
+          fr: "Organiser une action collective pour les déchets déjà présents.",
+          en: "Organize a collective action for waste already present.",
         },
         cta: { fr: "Ouvrir l’action", en: "Open action" },
         icon: Target,
@@ -270,8 +270,8 @@ export const THEME_PANELS: Record<Exclude<LearnPracticeThemeId, "numerique">, Th
     accordion: {
       title: { fr: "À garder en tête", en: "Keep in mind" },
       lead: {
-        fr: "La campagne rappelle quatre cas concrets, puis les détails restent repliés.",
-        en: "The campaign highlights four concrete cases, then the details stay collapsed.",
+        fr: "Que faire des déchets courants ?",
+        en: "What to do with common waste?",
       },
       bullets: [
         {

@@ -57,8 +57,8 @@ const TRI_CONTEXTS: ContextItem[] = [
       en: "Sand mixes waste quickly, so the rules must stay highly legible.",
     },
     decision: {
-      fr: "Faire une lecture rapide, séparer les objets douteux et garder un sac pour les cas ambigus.",
-      en: "Do a quick scan, separate doubtful items and keep a bag for ambiguous cases.",
+      fr: "Séparer les déchets identifiés. Ne pas manipuler les objets dangereux ou inconnus.",
+      en: "Separate identified waste. Do not handle hazardous or unknown items.",
     },
     fallback: {
       fr: "Quand l’objet est trop dégradé, passer par le signalement local.",
@@ -80,8 +80,8 @@ const TRI_CONTEXTS: ContextItem[] = [
       en: "Read the signs first, then apply the most precise local rule.",
     },
     fallback: {
-      fr: "Si rien n’est visible, choisir le flux le moins risqué.",
-      en: "If nothing is visible, choose the least risky stream.",
+      fr: "Si rien n’est visible, conserver le déchet et vérifier la consigne locale.",
+      en: "If nothing is visible, keep the waste and check local guidance.",
     },
     href: "/sections/recycling",
     hrefLabel: { fr: "Voir le tri urbain", en: "Open urban sorting" },
@@ -171,24 +171,24 @@ export function LearnTriContextSection({ locale }: { locale: LearnLocale }) {
   const Icon = selectedContext.icon;
 
   return (
-    <section className="rounded-[2rem] border border-amber-200/80 bg-[linear-gradient(180deg,rgba(255,251,235,0.98),rgba(255,255,255,0.98))] p-5 shadow-sm md:p-6">
+    <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4">
       <div className="max-w-3xl space-y-2">
         <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
           {locale === "fr" ? "Contexte de tri" : "Sorting context"}
         </p>
         <h3 className="text-2xl font-black tracking-tight cmm-text-primary">
           {locale === "fr"
-            ? "Un seul contexte affiché à la fois"
-            : "Only one context shown at a time"}
+            ? "Quel est ton contexte ?"
+            : "What is your situation?"}
         </h3>
         <p className="cmm-text-small leading-relaxed cmm-text-secondary">
           {locale === "fr"
-            ? "Le sélecteur remplace les cinq cartes visibles d’un bloc: on choisit un contexte, puis on lit le détail utile."
-            : "The selector replaces the five visible cards: choose one context, then read only the useful detail."}
+            ? "Choisis le lieu pour adapter le geste."
+            : "Choose a place to adapt your action."}
         </p>
       </div>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-[0.8fr_1.2fr]">
+      <div className="mt-3 grid gap-3">
         <div className="space-y-3">
           <label
             htmlFor="learn-tri-context-select"
@@ -233,7 +233,7 @@ export function LearnTriContextSection({ locale }: { locale: LearnLocale }) {
           </div>
         </div>
 
-        <CmmCard tone="amber" variant="elevated" className="p-5 md:p-6">
+        <CmmCard tone="family" className="p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">

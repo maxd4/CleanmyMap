@@ -116,12 +116,14 @@ export function LearnGestesPropresInsightsSection({
   }
 
   const visibleFeatured = "featured" in config.visible ? config.visible.featured : undefined;
-  const visibleCompact = config.visible.compact;
+  const exclude = scope === "overview" && theme === "tri" ? [SECTION_CONFIG.tri.visible.featured, ...SECTION_CONFIG.tri.visible.compact] : [];
+  const visibleCompact = config.visible.compact.filter((id) => !exclude.includes(id));
+  const hidden = config.hidden.filter((id) => !exclude.includes(id));
 
   return (
     <section
       className={cn(
-        "rounded-[2rem] border border-amber-200/80 bg-[linear-gradient(180deg,rgba(255,251,235,0.98),rgba(255,255,255,0.98))] p-4 shadow-sm md:p-5",
+        "rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4",
         className,
       )}
     >
@@ -133,19 +135,19 @@ export function LearnGestesPropresInsightsSection({
           <h4 className="text-xl font-black tracking-tight cmm-text-primary md:text-2xl">
             {config.title[locale]}
           </h4>
-          <p className="cmm-text-small leading-relaxed cmm-text-secondary">{config.lead[locale]}</p>
+          <p className="cmm-text-small leading-relaxed cmm-text-secondary">{scope === "overview" && theme === "tri" ? (locale === "fr" ? "Autres éclairages, en complément du tri." : "Further insights alongside sorting.") : config.lead[locale]}</p>
         </div>
         <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-100 text-amber-900">
           <ExternalLink className="h-5 w-5" aria-hidden="true" />
         </span>
       </div>
 
-      <div className={cn("mt-4 grid gap-3", scope === "overview" ? "md:grid-cols-3" : "md:grid-cols-2")}>
+      <div className={cn("mt-4 grid gap-3", scope === "overview" ? "md:grid-cols-2 xl:grid-cols-3" : "md:grid-cols-2 md:items-start")}>
         {visibleFeatured ? renderInsightCard(locale, visibleFeatured, "featured") : null}
-        {visibleCompact.map((id) => renderInsightCard(locale, id, "compact"))}
+        {visibleCompact.map((id) => renderInsightCard(locale, id, scope === "theme" ? "featured" : "compact"))}
       </div>
 
-      {config.hidden.length > 0 ? (
+      {hidden.length > 0 ? (
         <details className="group mt-4 rounded-[1.35rem] border border-amber-200 bg-white px-4 py-3 shadow-sm">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white">
             <div className="space-y-1 pr-4">
@@ -154,7 +156,7 @@ export function LearnGestesPropresInsightsSection({
               </p>
               <p className="cmm-text-small leading-relaxed cmm-text-secondary">
                 {scope === "overview"
-                  ? "Les trois contenus restants restent accessibles sans répéter les résumés visibles."
+                  ? "Autres articles et recommandations."
                   : "Les contenus complémentaires restent fermés par défaut pour garder le bloc lisible."}
               </p>
             </div>
@@ -164,7 +166,7 @@ export function LearnGestesPropresInsightsSection({
           </summary>
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {config.hidden.map((id) => renderInsightCard(locale, id, "compact"))}
+            {hidden.map((id) => renderInsightCard(locale, id, "compact"))}
           </div>
         </details>
       ) : null}

@@ -40,6 +40,16 @@ describe("LearnGestesPropresInsightsSection", () => {
     expect(markup).toContain("Ouvrir la campagne");
   });
 
+  it("does not repeat the two sorting articles when the overview follows tri", () => {
+    const markup = renderToStaticMarkup(React.createElement(LearnGestesPropresInsightsSection, { locale: "fr", scope: "overview", theme: "tri" }));
+    expect(markup).not.toContain("Que Faire de Mes Objets");
+    expect(markup).not.toContain("pollution des lingettes");
+    expect(markup).toContain("Pourquoi les automobilistes sont-ils susceptibles de plus jeter ?");
+    expect(markup).toContain("Commerçants : un levier à activer");
+    expect(markup).toContain("Poubelles trop discrètes : un frein à la propreté de nos rues ?");
+    expect(markup).toContain("La suppression des poubelles");
+  });
+
   it("renders the overview with compact access to all six entries", () => {
     const markup = renderToStaticMarkup(
       React.createElement(LearnGestesPropresInsightsSection, {

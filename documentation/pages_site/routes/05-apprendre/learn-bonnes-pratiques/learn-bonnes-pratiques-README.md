@@ -17,13 +17,13 @@
   - `apps/web/src/components/learn/learn-gestes-propres-insights-section.tsx`
 - **Type fonctionnel** : page éducative
 - **Famille / bloc fonctionnel** : Apprendre
-- **Palette attendue** : yellow / amber
+- **Palette attendue** : famille Apprendre, canvas neutre, surfaces jaune/orange clair depuis le registre partagé ; couleurs sémantiques inchangées.
 - **Structure visible actuelle** :
   - chapeau court dans `PageHeader`
   - 4 onglets accessibles
   - `Bien trier`, `Composter`, `Éviter les déchets abandonnés`
   - `Sobriété numérique`, avec un tutoriel Gmail court et actionnable
-  - schéma visuel par thème
+  - guides et actions en premier ; exemples de filières réelles pour le tri, équilibre et diagnostic de compost, situations de campagne uniques pour les déchets abandonnés
   - 3 règles essentielles maximum
   - guides essentiels avant les contenus éditoriaux
   - bloc `Campagne à la une` dans le troisième thème
@@ -32,8 +32,9 @@
   - méthodologies et indicateurs détaillés conservés dans un accordéon replié, sans duplication des sources canoniques
   - bloc `Action collective` avec trois CTA vers les actions disponibles
   - accordéon unique pour les détails complémentaires
-  - pour la sobriété numérique : faits, estimations/équivalences et recommandations sont séparés ; les sources et la méthode sont secondaires et repliées
-  - bloc secondaire `Pour aller plus loin avec Gestes Propres`
+  - pour la sobriété numérique : tutoriel en premier ; faits et estimations/équivalences séparés, calculs dimensionnellement cohérents ; sources et méthode secondaires et repliées
+  - contexte de tri uniquement dans `tri` ; ressources transversales repliées après le panneau actif, sans doublon des deux éclairages du tri
+  - ancres `guides-courts` et `ressources-utiles` et paramètres `theme` conservés
 - **Hiérarchie UX** : l'essentiel reste visible en premier, les compléments passent en accordéons fermés par défaut.
 - **Sources secondaires** : ADEME, Gestes Propres, ministère
 - **Baromètre IFOP × Gestes Propres** : données déclaratives, 2 001 répondants, septembre 2025 ; le PDF de référence versionné et servi par l'application se trouve uniquement dans `apps/web/public/learn/bonnes-pratiques/gestespropres-Barometre_2025.pdf`.
@@ -44,7 +45,7 @@
 - **Sobriété numérique** : les procédures Gmail s’appuient sur l’aide Google. Le chemin principal est `Plus > Gérer les abonnements`; le raccourci `/#sub` est seulement proposé comme possibilité, car la fonctionnalité est déployée progressivement, avec le fallback `ouvrir un e-mail > Se désabonner`.
 - **Facteurs d’impact** : `3,74 gCO₂e` par spam non lu, `0,24 gCO₂e` pour `1 Go` stocké pendant un an et `170 gCO₂e/km` pour une voiture thermique moyenne essence sont repris des pages Impact CO₂ citant la Base Empreinte ADEME. Les équivalences sont dérivées par calcul : `1 000 futurs spams évités ≈ 22 km` et `100 Go stockés pendant un an ≈ 0,14 km`.
 - **Limite d’interprétation** : supprimer un mail déjà reçu n’annule pas les émissions de sa transmission ; le levier prioritaire est d’éviter les futurs envois. L’équivalence de 22 km ne doit jamais être présentée comme une économie obtenue en supprimant 1 000 spams déjà reçus.
-- **Navigation** : les routes existantes sont conservées, sans changement de destination.
+- **Navigation** : accès aux routes existantes maintenu ; libellés conformes à leur fonction (carte des actions et signalements, création de collecte). Le guide des biodéchets et les solutions bouteille/meuble pointent vers les ressources ADEME adaptées plutôt que vers une carte de nettoyage. Les sources ADEME du tri et du compost sont accessibles depuis les exemples.
 - **Surfaces intégrées** : le parcours commun `LearnBlockJourneySection` et
   les ressources différées de `learn-ressources-client.tsx` sont des blocs
   consommés par les pages Apprendre ; le parcours commun est rendu sur

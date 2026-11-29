@@ -3,12 +3,13 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LearnPracticeThemeTabs } from "@/components/learn/learn-practice-theme-tabs";
 import type { LearnLocale } from "@/lib/learning/learn-rubric-data";
-import type { LearnPracticeThemeId } from "@/lib/learning/practice/themes";
-
-const VALID_THEMES: LearnPracticeThemeId[] = ["tri", "compost", "reduire", "numerique"];
+import { LEARN_PRACTICE_THEME_ORDER, type LearnPracticeThemeId } from "@/lib/learning/practice/themes";
+import { LearnBehaviorAwarenessSection } from "@/components/learn/learn-behavior-awareness-section";
+import { LearnGestesPropresInsightsSection } from "@/components/learn/learn-gestes-propres-insights-section";
+import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 
 function normalizeTheme(theme: string | null): LearnPracticeThemeId {
-  return VALID_THEMES.includes(theme as LearnPracticeThemeId)
+  return LEARN_PRACTICE_THEME_ORDER.includes(theme as LearnPracticeThemeId)
     ? (theme as LearnPracticeThemeId)
     : "tri";
 }
@@ -26,10 +27,14 @@ export function LearnPracticeThemeSelection({ locale }: { locale: LearnLocale })
   };
 
   return (
-    <LearnPracticeThemeTabs
-      locale={locale}
-      activeTheme={activeTheme}
-      onThemeChange={handleThemeChange}
-    />
+    <>
+      <LearnPracticeThemeTabs locale={locale} activeTheme={activeTheme} onThemeChange={handleThemeChange} />
+      <CmmDisclosure id="ressources-utiles" summary={locale === "fr" ? "Ressources et sensibilisation" : "Resources and awareness"} tone="slate" className="scroll-mt-24">
+        <div className="space-y-4">
+          <LearnBehaviorAwarenessSection locale={locale} />
+          <LearnGestesPropresInsightsSection locale={locale} scope="overview" theme={activeTheme === "compost" ? undefined : activeTheme} />
+        </div>
+      </CmmDisclosure>
+    </>
   );
 }
