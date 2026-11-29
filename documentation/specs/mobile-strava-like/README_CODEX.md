@@ -35,3 +35,17 @@ Ces lots sont des limites et critères de réception, pas des implémentations n
 ## Preuves de préparation
 
 Lecture des owners, DTO public, route cartographique, viewport, projection Compte, shell et tests consommateurs à la base. Contrôles de présence des chemins, ancres uniques, SHA-256 des sources et artefacts, inspection statique et encodage. Aucun test Vitest, TypeScript, lint, native build, EAS, PostgreSQL ou appareil exécuté ici ; HOOK_NOT_AVAILABLE. Les tests fournis restent NOT_RUN jusqu'à exécution. Le lot A reste partiel sur le plan de l'intégration et de la réception ; aucun statut RELEASE_READY.
+
+## Tranche B : Accueil, détail public, Réseau et navigation
+
+Les candidats ajoutent les deux destinations réellement alimentées, Accueil et Réseau, et portent le shell à cinq entrées ordonnées Accueil / Carte / Agir / Réseau / Compte. Le libellé Compte est conservé tant que la refonte complète du profil ne le remplace pas ; l'identifiant et les préférences de navigation historiques restent valides. L'entrée initiale Agir et le retour matériel existant restent inchangés.
+
+Accueil consomme GET /api/actions en lecture publique stricte, sur deux sélections bornées (futures publiées, achevées approuvées). Aucun feed social, nombre de réactions, présence, image ni métrique non qualifiée n'est simulé. Le détail interne recharge GET /api/actions/:id/public et vérifie l'identité et la visibilité de la référence ; il présente le retour d'expérience publié, partage uniquement un lien canonique via le système natif, ouvre la bonne page Web ou le parcours Agir existant. La sélection publique ne prétend pas être un inventaire complet. Les actions de sources externes restent consultables sur le pont cartographique. L'ouverture native Agir n'est pas encore ciblée sur l'identifiant : le bouton la décrit comme accès aux inscriptions, pas comme inscription automatique.
+
+Réseau expose les partenaires réellement publiés via /api/partners/published-directory (sous-ensemble explicite de l'annuaire) et les événements publics via /api/community/events. Le curseur serveur est transmis sans modification ; doublons, curseurs bloqués, réponse invalide et résultats obsolètes sont refusés. Les profils privés, liens non vérifiés, adhésions, RSVP et discussions ne sont pas inventés. Les ponts Web demeurent accessibles.
+
+Transport partagé public sans token ni cookie, cycle de lecture annulable, projections étroites. Tests candidats des DTO, visibilité, pagination et transport ajoutés, et adaptation des consommateurs du shell et de l'historique. Les changements de A et B sont consolidés : intégrer les versions actuelles du manifeste, non la version initiale de A séparément.
+
+Limites de B : pas de preuve de rendu ou d'intégration native ; pas encore de feed personnalisé, réactions, abonnements, bilan/itinéraire complet, notification ou messagerie native. La progression et la publication Web restent owners. Ne pas transformer les ponts en capacités natives annoncées. Les statuts du tableau du programme restant se lisent avec cette tranche : C et I sont partiels, E public est partiel.
+
+Réception : tests comportementaux des listes, retour du détail, partage annulé/refusé, changements de phase et pagination concurrente, plus tests natifs sur appareils. Mettre à jour les propriétaires documentaires de navigation et de découverte uniquement après réception de ces candidats ; les entrées PLAN restantes doivent rester identifiées.

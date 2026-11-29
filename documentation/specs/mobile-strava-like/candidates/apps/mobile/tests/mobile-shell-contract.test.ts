@@ -17,10 +17,10 @@ function assertWebBridgeContract() {
   expect(MOBILE_SHELL_SURFACE_STORAGE_KEY).toContain('mobile.shell.surface')
 }
 
-it('keeps the three native destinations explicit and ordered', () => {
-    expect(MOBILE_DESTINATIONS.map(({ id }) => id)).toEqual(['act', 'map', 'account'])
-    expect(MOBILE_DESTINATIONS.map(({ label }) => label)).toEqual(['Agir', 'Carte', 'Compte'])
-    expect(MOBILE_DESTINATION_REGISTRY.planned.map(({ id }) => id)).toEqual(['home', 'network', 'learn'])
+it('keeps the five native destinations explicit and ordered', () => {
+    expect(MOBILE_DESTINATIONS.map(({ id }) => id)).toEqual(['home', 'map', 'act', 'network', 'account'])
+    expect(MOBILE_DESTINATIONS.map(({ label }) => label)).toEqual(['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'])
+    expect(MOBILE_DESTINATION_REGISTRY.planned.map(({ id }) => id)).toEqual(['learn'])
     expect(MOBILE_DESTINATIONS.length).toBeLessThanOrEqual(5)
 })
 

@@ -8,6 +8,8 @@ import { CircleUserRound, ExternalLink, HandHelping, House, Map, UsersRound, Gra
 import { MOBILE_DESTINATIONS, MOBILE_SHELL_SURFACE_STORAGE_KEY, MOBILE_WEB_BRIDGE_PATHS, type MobileDestinationId } from './mobile-shell-contract'
 import { AccountScreen } from '../features/account/account'
 import { MapDiscoveryScreen } from '../features/discovery/map-discovery-screen'
+import { HomeScreen } from '../features/discovery/home-screen'
+import { NetworkScreen } from '../features/discovery/network-screen'
 import { ActionJoinScreen } from '../features/actions/action-join'
 import { ActionCreateScreen } from '../features/actions/action-create'
 import { SignalementScreen } from '../features/signalements/signalement'
@@ -80,6 +82,12 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
     <StatusBar style="light" />
     <KeyboardAvoidingView style={styles.keyboardAvoider} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={plannedCapability ? styles.hiddenSubview : surface === 'home' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={!plannedCapability && surface === 'home' ? 'auto' : 'none'}>
+          <HomeScreen active={surface === 'home' && !plannedCapability} onOpenWeb={openWebPath} onJoin={() => { setActSubview('join'); navigate('act') }} onStart={() => startActivity()} onMap={() => navigate('map')} />
+        </View>
+        <View style={plannedCapability ? styles.hiddenSubview : surface === 'network' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={!plannedCapability && surface === 'network' ? 'auto' : 'none'}>
+          <NetworkScreen active={surface === 'network' && !plannedCapability} onOpenWeb={openWebPath} />
+        </View>
         <View style={plannedCapability ? styles.hiddenSubview : surface === 'act' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'act' ? 'auto' : 'none'}><ActScreen actSubview={actSubview} onActSubview={setActSubview} onStart={startActivity} onSessionExpired={onSessionExpired} onOpenPlanned={openPlannedCapability} /></View>
         <View style={plannedCapability ? styles.hiddenSubview : surface === 'map' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'map' ? 'auto' : 'none'}><MapScreen active={surface === 'map' && !plannedCapability} onOpenPlanned={openPlannedCapability} /></View>
         <View style={plannedCapability ? styles.hiddenSubview : surface === 'account' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'account' ? 'auto' : 'none'}><AccountScreen onSignOut={onSignOut} onSessionExpired={onSessionExpired} onOpenWeb={(path) => void openWebPath(path)} onOpenPlanned={openPlannedCapability} /></View>

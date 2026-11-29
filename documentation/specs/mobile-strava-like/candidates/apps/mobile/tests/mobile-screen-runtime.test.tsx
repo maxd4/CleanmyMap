@@ -131,6 +131,9 @@ vi.mock('../features/account/emergency-contact-service', () => ({ validateEmerge
 
 vi.mock('../features/discovery/map-discovery-screen', () => ({ MapDiscoveryScreen: nativeComponent('MapDiscoveryScreen') }))
 
+vi.mock('../features/discovery/home-screen', () => ({ HomeScreen: nativeComponent('HomeScreen') }))
+vi.mock('../features/discovery/network-screen', () => ({ NetworkScreen: nativeComponent('NetworkScreen') }))
+
 import { MobileShell } from '../navigation/mobile-shell'
 
 function textContent(node: TestRenderer.ReactTestInstance): string {
@@ -237,12 +240,12 @@ describe('mobile native shell runtime', () => {
     vi.unstubAllEnvs()
   })
 
-  it('renders the three accessible primary destinations and account sections', async () => {
+  it('renders the five accessible primary destinations and account sections', async () => {
     const renderer = await renderShell()
     const tabs = renderer.root.findAllByProps({ accessibilityRole: 'tab' })
-    const primaryTabs = tabs.filter((tab) => ['Agir', 'Carte', 'Compte'].includes(testProp<string>(tab, 'accessibilityLabel') ?? ''))
-    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toEqual(['Agir', 'Carte', 'Compte'])
-    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'testID')))]).toEqual(['mobile-tab-act', 'mobile-tab-map', 'mobile-tab-account'])
+    const primaryTabs = tabs.filter((tab) => ['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'].includes(testProp<string>(tab, 'accessibilityLabel') ?? ''))
+    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toEqual(['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'])
+    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'testID')))]).toEqual(['mobile-tab-home', 'mobile-tab-map', 'mobile-tab-act', 'mobile-tab-network', 'mobile-tab-account'])
     expect(renderer.root.findByProps({ testID: 'mobile-primary-navigation' })).toBeDefined()
     expect([...new Set(primaryTabs.filter((tab) => testProp<{ selected?: boolean }>(tab, 'accessibilityState')?.selected).map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toHaveLength(1)
     expect(renderer.root.findAllByProps({ accessibilityRole: 'tablist' })).not.toHaveLength(0)
@@ -264,8 +267,10 @@ describe('mobile native shell runtime', () => {
   it('renders one Lucide icon for each primary destination', async () => {
     const renderer = await renderShell()
     const expectedIcons = {
-      Agir: 'HandHelping',
+      Accueil: 'House',
       Carte: 'Map',
+      Agir: 'HandHelping',
+      Réseau: 'UsersRound',
       Compte: 'CircleUserRound',
     } as const
 
