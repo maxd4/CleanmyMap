@@ -56,6 +56,7 @@ export async function GET(request: Request) {
     const history = parsed.data.organizationId
       ? await listAccessibleOrganizationReportHistory(access.userId, parsed.data.organizationId, filters)
       : await listReportGenerationHistoryPage(access.userId, filters);
+    // Cache justification: personal and organization history require fresh owner or current-membership authorization.
     return NextResponse.json(history, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof OrganizationServiceError) {

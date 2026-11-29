@@ -262,6 +262,31 @@ describe("report PDF artifact store", () => {
     expect(chain.lt).toHaveBeenCalledWith("updated_at", expired.updated_at);
   });
 
+  it("lets a currently authorized second manager recover an expired lease without transferring artifact ownership", async () => {
+    const expired = {
+      ...row,
+      created_by_clerk_id: "original-manager",
+      updated_at: new Date(Date.now() - REPORT_PDF_ARTIFACT_RENDERING_LEASE_MS - 1).toISOString(),
+    };
+    const recovered = { ...expired, status: "rendering", updated_at: new Date().toISOString() };
+    const chain = configureClient({
+      insertResult: { data: null, error: { code: "23505" } },
+      maybeSingleResults: [{ data: expired, error: null }],
+      updateResult: { data: recovered, error: null },
+    });
+
+    const claim = await claimReportPdfArtifact({
+      generationId: row.generation_id,
+      createdByClerkId: "current-manager",
+      theme: "impact",
+    });
+
+    expect(claim).toMatchObject({ kind: "owner", artifact: { createdByClerkId: "original-manager" } });
+    expect(chain.eq).not.toHaveBeenCalledWith("created_by_clerk_id", "current-manager");
+    expect(chain.update).not.toHaveBeenCalledWith(expect.objectContaining({ created_by_clerk_id: "current-manager" }));
+    expect(chain.lt).toHaveBeenCalledWith("updated_at", expired.updated_at);
+  });
+
   it("does not reclaim an active rendering lease", async () => {
     const chain = configureClient({
       insertResult: { data: null, error: { code: "23505" } },
@@ -295,19 +320,20 @@ describe("report PDF artifact store", () => {
       updateResult: { data: null, error: null },
     });
 
-    const claimParams = {
+    const firstManagerClaim = {
       generationId: row.generation_id,
-      createdByClerkId: row.created_by_clerk_id,
+      createdByClerkId: "current-manager-a",
       theme: "impact" as const,
     };
     const claims = await Promise.all([
-      claimReportPdfArtifact(claimParams),
-      claimReportPdfArtifact(claimParams),
+      claimReportPdfArtifact(firstManagerClaim),
+      claimReportPdfArtifact({ ...firstManagerClaim, createdByClerkId: "current-manager-b" }),
     ]);
 
     expect(claims.filter((claim) => claim.kind === "owner")).toHaveLength(1);
     expect(claims.filter((claim) => claim.kind === "rendering")).toHaveLength(1);
     expect(chain.update).toHaveBeenCalledTimes(2);
+    expect(chain.update).not.toHaveBeenCalledWith(expect.objectContaining({ created_by_clerk_id: expect.any(String) }));
   });
 
   it("reclaims a ready artifact only through an atomic ready-to-rendering transition", async () => {
@@ -328,6 +354,27 @@ describe("report PDF artifact store", () => {
       status: "rendering",
       last_error_code: "storage_object_missing",
     }));
+    expect(chain.eq).toHaveBeenCalledWith("status", "ready");
+  });
+
+  it("repairs a missing artifact for a second manager without changing its original owner", async () => {
+    const original = { ...row, created_by_clerk_id: "original-manager", status: "ready", byte_size: 321 };
+    const repaired = { ...original, status: "rendering", byte_size: null };
+    const chain = configureClient({
+      insertResult: { data: null, error: null },
+      updateResult: { data: repaired, error: null },
+    });
+
+    const claim = await reclaimMissingReportPdfArtifact({
+      artifactId: row.id,
+      generationId: row.generation_id,
+      createdByClerkId: "current-manager",
+      theme: "impact",
+    });
+
+    expect(claim).toMatchObject({ kind: "owner", artifact: { createdByClerkId: "original-manager" } });
+    expect(chain.eq).not.toHaveBeenCalledWith("created_by_clerk_id", "current-manager");
+    expect(chain.update).not.toHaveBeenCalledWith(expect.objectContaining({ created_by_clerk_id: "current-manager" }));
     expect(chain.eq).toHaveBeenCalledWith("status", "ready");
   });
 

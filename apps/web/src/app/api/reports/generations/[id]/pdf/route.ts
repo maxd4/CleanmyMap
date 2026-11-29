@@ -183,6 +183,12 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
   try {
     generation = await getAccessibleReportGenerationSnapshot(access.userId, id);
   } catch (error) {
+    if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
+      return NextResponse.json(
+        { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la lecture du PDF." },
+        { status: error.status, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     if (error instanceof InvalidReportGenerationIdError) {
       return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });
     }

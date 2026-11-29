@@ -14,6 +14,30 @@ begin
    where generation_id = '10000000-0000-4000-8000-000000000001'::uuid;
   delete from public.report_generations
    where id = '10000000-0000-4000-8000-000000000001'::uuid;
+  delete from public.report_generations
+   where id = '10000000-0000-4000-8000-000000000031'::uuid;
+  delete from public.organizations
+   where id = '10000000-0000-4000-8000-000000000030'::uuid;
+  delete from public.partner_annuaire_entries
+   where id = 'reports-persistent-contract-org-entry';
+  delete from public.partner_onboarding_requests
+   where id = '10000000-0000-4000-8000-000000000032'::uuid;
+  insert into public.partner_onboarding_requests (
+    id, submitted_by_user_id, organization_name, organization_type, legal_identity,
+    contact_name, contact_channel, contact_details, motivation, status, creator_state
+  ) values (
+    '10000000-0000-4000-8000-000000000032', 'reports-persistent-contract-owner',
+    'Synthetic Reports organization', 'entreprise', 'reports-contract-ref',
+    'Synthetic contact', 'email', 'reports@example.test', 'SQL contract fixture', 'accepted', 'accepted'
+  );
+  insert into public.partner_annuaire_entries (
+    id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data
+  ) values (
+    'reports-persistent-contract-org-entry', '10000000-0000-4000-8000-000000000032',
+    'accepted', now(), 'reports-contract-reviewer', '{"name":"Synthetic Reports organization"}'::jsonb
+  );
+  insert into public.organizations (id, partner_entry_id, organizer_ref, verified_by_clerk_id)
+  values ('10000000-0000-4000-8000-000000000030', 'reports-persistent-contract-org-entry', 'reports-persistent-contract-organizer', 'reports-contract-reviewer');
   delete from public.action_media
    where id in (
      '10000000-0000-4000-8000-000000000011'::uuid,
@@ -35,7 +59,25 @@ do $$
 declare
   v_generation_id constant uuid := '10000000-0000-4000-8000-000000000001'::uuid;
   v_artifact_id constant uuid := '10000000-0000-4000-8000-000000000021'::uuid;
+  v_org_id constant uuid := '10000000-0000-4000-8000-000000000030'::uuid;
+  v_org_generation_id constant uuid := '10000000-0000-4000-8000-000000000031'::uuid;
   v_snapshot jsonb := '{"schemaVersion":2,"kpis":{"actions":2},"availability":{"impact":"observed"}}'::jsonb;
+  v_org_snapshot jsonb := jsonb_build_object(
+    'schemaVersion', 2,
+    'snapshotMetadata', jsonb_build_object(
+      'scope', jsonb_build_object('kind', 'organization', 'value', '10000000-0000-4000-8000-000000000030', 'label', 'Synthetic organization'),
+      'organizationScope', jsonb_build_object(
+        'organizationId', '10000000-0000-4000-8000-000000000030',
+        'siteId', null,
+        'campaignId', null,
+        'from', '2030-01-01',
+        'to', '2030-12-31'
+      )
+    )
+  );
+  v_invalid_snapshots jsonb[];
+  v_invalid_snapshot jsonb;
+  v_rejected boolean;
   v_allowed boolean;
   v_quota_day date;
   v_replayed jsonb;
@@ -56,6 +98,51 @@ begin
   if v_replayed <> v_snapshot then
     raise exception 'historical snapshot replay changed the JSON payload';
   end if;
+
+  insert into public.report_generations (
+    id, generated_at, created_by_clerk_id, title, filename, period_id,
+    scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+    organization_id, organization_from, organization_to
+  ) values (
+    v_org_generation_id, '2030-01-15T12:00:00Z'::timestamptz,
+    'reports-persistent-contract-owner', 'Synthetic organization report',
+    'synthetic-organization-report.pdf', 'custom_range', 'organization', v_org_id::text,
+    'Synthetic organization', 'default', '{}'::jsonb, v_org_snapshot,
+    v_org_id, '2030-01-01', '2030-12-31'
+  );
+  if not exists(select 1 from public.report_generations where id = v_org_generation_id and scope_kind = 'organization') then
+    raise exception 'valid organization report metadata was rejected';
+  end if;
+
+  v_invalid_snapshots := array[
+    v_org_snapshot #- '{snapshotMetadata,scope,kind}',
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,scope,value}', 'null'::jsonb),
+    v_org_snapshot #- '{snapshotMetadata,scope,label}',
+    v_org_snapshot #- '{snapshotMetadata,organizationScope}',
+    v_org_snapshot #- '{snapshotMetadata,organizationScope,siteId}',
+    v_org_snapshot #- '{snapshotMetadata,organizationScope,campaignId}',
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,organizationId}', 'null'::jsonb)
+  ];
+  foreach v_invalid_snapshot in array v_invalid_snapshots loop
+    v_rejected := false;
+    begin
+      insert into public.report_generations (
+        id, generated_at, created_by_clerk_id, title, filename, period_id,
+        scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+        organization_id, organization_from, organization_to
+      ) values (
+        gen_random_uuid(), now(), 'reports-persistent-contract-owner', 'Invalid organization report',
+        'invalid-organization-report.pdf', 'custom_range', 'organization', v_org_id::text,
+        'Synthetic organization', 'default', '{}'::jsonb, v_invalid_snapshot,
+        v_org_id, '2030-01-01', '2030-12-31'
+      );
+    exception when check_violation then
+      v_rejected := true;
+    end;
+    if not v_rejected then
+      raise exception 'organization report accepted missing or null scope metadata: %', v_invalid_snapshot;
+    end if;
+  end loop;
 
   begin
     insert into public.report_generations (

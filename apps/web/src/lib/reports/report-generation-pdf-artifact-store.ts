@@ -202,7 +202,6 @@ export async function claimReportPdfArtifact(params: {
       })
       .eq("id", existing.id)
       .eq("generation_id", params.generationId)
-      .eq("created_by_clerk_id", params.createdByClerkId)
       .eq("status", "rendering")
       .lt("updated_at", existing.updatedAt)
       .select(SELECT)
@@ -241,7 +240,6 @@ export async function reclaimMissingReportPdfArtifact(params: {
     })
     .eq("id", params.artifactId)
     .eq("generation_id", params.generationId)
-    .eq("created_by_clerk_id", params.createdByClerkId)
     .eq("status", "ready")
     .select(SELECT)
     .maybeSingle();

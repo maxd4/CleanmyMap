@@ -6,6 +6,15 @@ au runtime et à ses tests, pas à une copie documentaire.
 
 ## `CURRENT`
 
+- Les rapports organisationnels restent privés et sont exclus de l'historique
+  personnel. Leur historique dédié revalide les permissions organisationnelles
+  courantes. Les PDF peuvent être repris par un gestionnaire actuellement
+  autorisé après changement de gestionnaire sans modifier le propriétaire
+  d'origine de l'artefact; révocation et perte de rôle bloquent les lectures.
+  Les parcours de partage et de publication publique refusent les rapports
+  organisationnels. La contrainte SQL vérifie la présence, le type et la
+  cohérence des métadonnées de scope persistées.
+
 - [`master-pack.md`](./master-pack.md) — référence courante bornée aux
   chapitres et constantes vérifiés.
 - Le modèle et le moteur sont dans `apps/web/src/lib/reports/report-model/`

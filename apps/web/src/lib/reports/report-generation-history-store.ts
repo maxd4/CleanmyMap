@@ -277,7 +277,8 @@ export async function listReportGenerationHistoryPage(
   let query = getSupabaseAdminClient()
     .from("report_generations")
     .select(REPORT_GENERATION_HISTORY_METADATA_SELECT, { count: "exact" })
-    .eq("created_by_clerk_id", createdByClerkId);
+    .eq("created_by_clerk_id", createdByClerkId)
+    .neq("scope_kind", "organization");
 
   if (search) query = query.ilike("title", `%${search.slice(0, 120)}%`);
   if (filters.periodId) query = query.eq("period_id", filters.periodId);

@@ -200,6 +200,36 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(renderMock).not.toHaveBeenCalled();
   });
 
+  it("serves a shared organization PDF to a newly authorized manager without changing artifact ownership", async () => {
+    const scope = { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    const organizationGeneration = { ...generation, scopeKind: "organization" as const, scopeValue: generationId, organizationScope: scope };
+    const originalArtifact = { ...artifact, createdByClerkId: "original-manager", status: "ready" as const, byteSize: 8 };
+    authMock.mockResolvedValueOnce({ ok: true, userId: "current-manager" });
+    snapshotMock.mockResolvedValueOnce(organizationGeneration);
+    claimMock.mockResolvedValueOnce({ kind: "ready", artifact: originalArtifact });
+    downloadMock.mockResolvedValueOnce({ data: new Blob(["%PDF-1.7"], { type: "application/pdf" }), error: null });
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await response.text()).toBe("%PDF-1.7");
+    expect(claimMock).toHaveBeenCalledWith(expect.objectContaining({ createdByClerkId: "current-manager" }));
+    expect(revalidateMock).toHaveBeenCalledWith("current-manager", scope);
+    expect(originalArtifact.createdByClerkId).toBe("original-manager");
+  });
+
+  it("does not reserve or download a PDF after organization access is revoked", async () => {
+    authMock.mockResolvedValueOnce({ ok: true, userId: "revoked-manager" });
+    snapshotMock.mockRejectedValueOnce(new OrganizationServiceError(403));
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(403);
+    expect(claimMock).not.toHaveBeenCalled();
+    expect(downloadMock).not.toHaveBeenCalled();
+  });
+
   it("still delivers the ready PDF when its success audit is unavailable", async () => {
     auditMock.mockRejectedValueOnce(new Error("audit unavailable")).mockResolvedValueOnce(undefined);
 

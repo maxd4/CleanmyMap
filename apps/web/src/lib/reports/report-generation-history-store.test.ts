@@ -108,7 +108,8 @@ describe("report generation history store", () => {
   it("lists persisted rows newest first with a bounded limit", async () => {
     const range = vi.fn().mockResolvedValue({ data: [dbRow], error: null, count: 1 });
     const order = vi.fn(() => ({ order, range }));
-    const eq = vi.fn(() => ({ order }));
+    const neq = vi.fn(() => ({ order }));
+    const eq = vi.fn(() => ({ neq }));
     const select = vi.fn(() => ({ eq }));
     getSupabaseAdminClientMock.mockReturnValue({
       from: vi.fn(() => ({ select })),
@@ -127,6 +128,7 @@ describe("report generation history store", () => {
       { count: "exact" },
     );
     expect(eq).toHaveBeenCalledWith("created_by_clerk_id", "user-1");
+    expect(neq).toHaveBeenCalledWith("scope_kind", "organization");
     expect(order).toHaveBeenCalledWith("generated_at", { ascending: false });
     expect(range).toHaveBeenCalledWith(0, 49);
   });
@@ -137,7 +139,8 @@ describe("report generation history store", () => {
     const themeEq = vi.fn(() => ({ order }));
     const periodEq = vi.fn(() => ({ eq: themeEq }));
     const ilike = vi.fn(() => ({ eq: periodEq }));
-    const ownerEq = vi.fn(() => ({ ilike }));
+    const neq = vi.fn(() => ({ ilike }));
+    const ownerEq = vi.fn(() => ({ neq }));
     const select = vi.fn(() => ({ eq: ownerEq }));
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ select })) });
 
@@ -151,6 +154,7 @@ describe("report generation history store", () => {
     })).resolves.toMatchObject({ page: 2, pageSize: 12, total: 13, hasPreviousPage: true, hasNextPage: false });
 
     expect(ownerEq).toHaveBeenCalledWith("created_by_clerk_id", "user-1");
+    expect(neq).toHaveBeenCalledWith("scope_kind", "organization");
     expect(ilike).toHaveBeenCalledWith("title", "%Paris%");
     expect(periodEq).toHaveBeenCalledWith("period_id", "six_months");
     expect(themeEq).toHaveBeenCalledWith("theme", "scientific");
@@ -636,10 +640,11 @@ describe("report generation history store response boundaries", () => {
     const historyQuery = {
       select: vi.fn(),
       eq: vi.fn(),
+      neq: vi.fn(),
       order: vi.fn(),
       range: vi.fn().mockResolvedValue({ data: [dbRow], error: null, count: 1 }),
     };
-    for (const method of ["select", "eq", "order"]) historyQuery[method as keyof typeof historyQuery] = vi.fn().mockReturnValue(historyQuery) as never;
+    for (const method of ["select", "eq", "neq", "order"]) historyQuery[method as keyof typeof historyQuery] = vi.fn().mockReturnValue(historyQuery) as never;
     const statusQuery = { select: vi.fn(), in: vi.fn() };
     statusQuery.select.mockReturnValue(statusQuery);
     statusQuery.in.mockResolvedValue({
@@ -665,13 +670,13 @@ describe("report generation history store response boundaries", () => {
 
   it("preserves DB errors and empty pages instead of converting them to private rows", async () => {
     const error = new Error("history query failed");
-    const errorQuery = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: null, error, count: null }) };
-    for (const method of ["select", "eq", "order"]) errorQuery[method as keyof typeof errorQuery] = vi.fn().mockReturnValue(errorQuery) as never;
+    const errorQuery = { select: vi.fn(), eq: vi.fn(), neq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: null, error, count: null }) };
+    for (const method of ["select", "eq", "neq", "order"]) errorQuery[method as keyof typeof errorQuery] = vi.fn().mockReturnValue(errorQuery) as never;
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn().mockReturnValue(errorQuery) });
     await expect(listReportGenerationHistoryPage("user-admin")).rejects.toThrow("history query failed");
 
-    const emptyQuery = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: [], error: null, count: 0 }) };
-    for (const method of ["select", "eq", "order"]) emptyQuery[method as keyof typeof emptyQuery] = vi.fn().mockReturnValue(emptyQuery) as never;
+    const emptyQuery = { select: vi.fn(), eq: vi.fn(), neq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: [], error: null, count: 0 }) };
+    for (const method of ["select", "eq", "neq", "order"]) emptyQuery[method as keyof typeof emptyQuery] = vi.fn().mockReturnValue(emptyQuery) as never;
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn().mockReturnValue(emptyQuery) });
     await expect(listReportGenerationHistoryPage("user-admin", { page: 0, pageSize: Number.POSITIVE_INFINITY })).resolves.toMatchObject({
       rows: [], page: 1, pageSize: 12, total: 0, hasNextPage: false, hasPreviousPage: false,
