@@ -21,9 +21,9 @@ export function ChatThreadScreen({ owner, scope, title, onClose }: { owner: stri
       <Text style={styles.helper}>{new Date(message.createdAt).toLocaleString('fr-FR')}</Text>
     </View>)}
     {scope.channel === 'dm' && !thread.busy && !thread.error && thread.messages.length > 0 ? <DiscoveryButton label="Marquer la conversation comme lue" onPress={() => void thread.markRead()} /> : null}
-    <TextInput accessibilityLabel="Votre message" multiline maxLength={MESSAGE_LIMIT} editable={!thread.busy}
+    <TextInput accessibilityLabel="Votre message" multiline maxLength={MESSAGE_LIMIT} editable={!thread.busy && thread.authorized}
       value={thread.draft} onChangeText={thread.changeDraft} style={[styles.input, { minHeight: 88, textAlignVertical: 'top' }]} placeholder="Écrire un message" placeholderTextColor="#94a3b8" />
     <Text style={styles.helper}>{thread.draft.length}/{MESSAGE_LIMIT}</Text>
-    {!thread.busy && !thread.uncertain && thread.draft.trim() ? <DiscoveryButton label="Envoyer" primary onPress={() => void thread.send()} /> : null}
+    {!thread.busy && thread.authorized && !thread.uncertain && thread.draft.trim() ? <DiscoveryButton label="Envoyer" primary onPress={() => void thread.send()} /> : null}
   </View>
 }

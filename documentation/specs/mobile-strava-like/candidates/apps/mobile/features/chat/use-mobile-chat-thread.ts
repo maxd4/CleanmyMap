@@ -9,6 +9,7 @@ export function useMobileChatThread(owner: string, scope: ChatScope) {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [uncertain, setUncertain] = useState(false)
+  const [authorized, setAuthorized] = useState(false)
   const generation = useRef(0)
   const locked = useRef(false)
   const draftRef = useRef('')
@@ -23,9 +24,10 @@ export function useMobileChatThread(owner: string, scope: ChatScope) {
       if (op !== generation.current) return
       setMessages(rows => before ? mergeChatMessages(rows, page.messages) : page.messages)
       setCursor(page.hasMore ? page.previousCursor : null)
+      setAuthorized(true)
       if (!before) setUncertain(false)
     } catch (reason) {
-      if (op === generation.current) { setMessages([]); setCursor(null); setError(reason instanceof Error ? reason.message : 'Discussion indisponible.') }
+      if (op === generation.current) { setMessages([]); setCursor(null); setAuthorized(false); setError(reason instanceof Error ? reason.message : 'Discussion indisponible.') }
     } finally {
       if (op === generation.current) { locked.current = false; setBusy(false) }
     }
@@ -40,7 +42,7 @@ export function useMobileChatThread(owner: string, scope: ChatScope) {
     setDraft(text)
   }
   async function send() {
-    if (locked.current || uncertain || !draftRef.current.trim()) return
+    if (locked.current || !authorized || uncertain || !draftRef.current.trim()) return
     const op = ++generation.current
     locked.current = true
     setBusy(true)
@@ -54,6 +56,9 @@ export function useMobileChatThread(owner: string, scope: ChatScope) {
     } catch (reason) {
       if (op === generation.current) {
         setUncertain(true)
+        setAuthorized(false)
+        setMessages([])
+        setCursor(null)
         setError((reason instanceof Error ? reason.message : 'Envoi non confirmé.') + ' Actualisez avant de décider de renvoyer.')
       }
     } finally {
@@ -61,14 +66,14 @@ export function useMobileChatThread(owner: string, scope: ChatScope) {
     }
   }
   async function markRead() {
-    if (scope.channel !== 'dm' || locked.current) return
+    if (scope.channel !== 'dm' || locked.current || !authorized) return
     const op = ++generation.current
     locked.current = true
     setBusy(true)
     setError(null)
     try { await markMobileChatRead(owner, scope.peerId) }
-    catch (reason) { if (op === generation.current) setError(reason instanceof Error ? reason.message : 'Lecture non confirmée.') }
+    catch (reason) { if (op === generation.current) { setAuthorized(false); setMessages([]); setCursor(null); setError(reason instanceof Error ? reason.message : 'Lecture non confirmée.') } }
     finally { if (op === generation.current) { locked.current = false; setBusy(false) } }
   }
-  return { messages, cursor, draft, busy, error, uncertain, changeDraft, refresh, send, markRead }
+  return { messages, cursor, draft, busy, error, uncertain, authorized, changeDraft, refresh, send, markRead }
 }

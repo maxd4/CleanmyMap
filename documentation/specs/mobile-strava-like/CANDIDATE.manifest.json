@@ -77,7 +77,7 @@
     {
       "file": "candidates/apps/mobile/features/account/activity-history-screen.tsx",
       "kind": "file",
-      "sha256": "f6462fd2f4ce9f7a50c8dc9c817a298a88a3dbf0a4d684029cbeaf3b086c525f",
+      "sha256": "402a1e37a240ce051e75a28528747ca007ffa5cb7a97f3d01fec932c9636d12c",
       "targetPaths": [
         "apps/mobile/features/account/activity-history-screen.tsx"
       ],
@@ -85,7 +85,7 @@
         "apps/mobile/features/account/activity-history-screen.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/account/activity-history-screen.tsx": "f6462fd2f4ce9f7a50c8dc9c817a298a88a3dbf0a4d684029cbeaf3b086c525f"
+        "apps/mobile/features/account/activity-history-screen.tsx": "402a1e37a240ce051e75a28528747ca007ffa5cb7a97f3d01fec932c9636d12c"
       }
     },
     {
@@ -553,7 +553,7 @@
     {
       "file": "candidates/apps/mobile/features/tracking/mission-finalization.tsx",
       "kind": "file",
-      "sha256": "12c7c6a8025715da9e696abdbcf903b613d2c4a4fb6613d243e20dcf76b613e0",
+      "sha256": "bc96bf714f7dd098d4b8694a2c532d55117a793c0a0ead95c507fb913ad05c33",
       "targetPaths": [
         "apps/mobile/features/tracking/mission-finalization.tsx"
       ],
@@ -561,7 +561,7 @@
         "apps/mobile/features/tracking/mission-finalization.tsx": "0429e9e436469cb7a9dc9508678fc47d70000cf5fc0260ef9f7da7b24a927aee"
       },
       "targetFingerprints": {
-        "apps/mobile/features/tracking/mission-finalization.tsx": "12c7c6a8025715da9e696abdbcf903b613d2c4a4fb6613d243e20dcf76b613e0"
+        "apps/mobile/features/tracking/mission-finalization.tsx": "bc96bf714f7dd098d4b8694a2c532d55117a793c0a0ead95c507fb913ad05c33"
       }
     },
     {
@@ -861,7 +861,7 @@
     {
       "file": "candidates/apps/mobile/features/chat/use-mobile-chat-thread.ts",
       "kind": "file",
-      "sha256": "126b31caac01b51eb96fd66439eec9239c188aad6b653a051a6a6aa5b1b65f66",
+      "sha256": "050686fd6c69fdc68ca462673c11fcd8b44eac36c26fcaff7da780276f13b81f",
       "targetPaths": [
         "apps/mobile/features/chat/use-mobile-chat-thread.ts"
       ],
@@ -869,13 +869,13 @@
         "apps/mobile/features/chat/use-mobile-chat-thread.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/chat/use-mobile-chat-thread.ts": "126b31caac01b51eb96fd66439eec9239c188aad6b653a051a6a6aa5b1b65f66"
+        "apps/mobile/features/chat/use-mobile-chat-thread.ts": "050686fd6c69fdc68ca462673c11fcd8b44eac36c26fcaff7da780276f13b81f"
       }
     },
     {
       "file": "candidates/apps/mobile/features/chat/chat-thread-screen.tsx",
       "kind": "file",
-      "sha256": "0977bcace0200ec0d23bfbfb81d157b2e46350df857205ecadd86f09e2383f08",
+      "sha256": "b3d0565343a661c367310d3a2352e268a0facfb7be131768914d7da645a6d80f",
       "targetPaths": [
         "apps/mobile/features/chat/chat-thread-screen.tsx"
       ],
@@ -883,7 +883,7 @@
         "apps/mobile/features/chat/chat-thread-screen.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/chat/chat-thread-screen.tsx": "0977bcace0200ec0d23bfbfb81d157b2e46350df857205ecadd86f09e2383f08"
+        "apps/mobile/features/chat/chat-thread-screen.tsx": "b3d0565343a661c367310d3a2352e268a0facfb7be131768914d7da645a6d80f"
       }
     },
     {
@@ -912,6 +912,62 @@
       },
       "targetFingerprints": {
         "apps/mobile/tests/chat-contract.test.ts": "bcefb7b0a5a3ba83ab1220537991afa69a0cf3fe5d97f998e1238ee82315e300"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/actions/harvest-contract.ts",
+      "kind": "file",
+      "sha256": "eb03264d9e3a09dffe2941c2b6fe1fcb85fdfc8c7e32ddc4a8feaee9d557e3a0",
+      "targetPaths": [
+        "apps/mobile/features/actions/harvest-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/actions/harvest-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/actions/harvest-contract.ts": "eb03264d9e3a09dffe2941c2b6fe1fcb85fdfc8c7e32ddc4a8feaee9d557e3a0"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/actions/mobile-harvest-service.ts",
+      "kind": "file",
+      "sha256": "cf62f1d8a3ea871557aff90187785408aad3f801e9e3c527d884ea7f9c54dcc8",
+      "targetPaths": [
+        "apps/mobile/features/actions/mobile-harvest-service.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/actions/mobile-harvest-service.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/actions/mobile-harvest-service.ts": "cf62f1d8a3ea871557aff90187785408aad3f801e9e3c527d884ea7f9c54dcc8"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/actions/harvest-report-panel.tsx",
+      "kind": "file",
+      "sha256": "13f1d33d13006fecef5dbbc539e9fcef94adb6a9541b1cd28cc8b298753f97a6",
+      "targetPaths": [
+        "apps/mobile/features/actions/harvest-report-panel.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/actions/harvest-report-panel.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/actions/harvest-report-panel.tsx": "13f1d33d13006fecef5dbbc539e9fcef94adb6a9541b1cd28cc8b298753f97a6"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/harvest-contract.test.ts",
+      "kind": "test",
+      "sha256": "f500d8510df8e1fa6681af9c6b52f281d24ba4775bce5f0282ef85a606ac8b79",
+      "targetPaths": [
+        "apps/mobile/tests/harvest-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/harvest-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/harvest-contract.test.ts": "f500d8510df8e1fa6681af9c6b52f281d24ba4775bce5f0282ef85a606ac8b79"
       }
     }
   ]
