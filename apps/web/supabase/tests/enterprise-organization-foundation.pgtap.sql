@@ -92,7 +92,7 @@ select lives_ok($test$select public.mutate_organization_membership((select id fr
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')),3,'owner sees both active members and its pending invitation');
 select results_eq(
   $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a') order by state,member_role,membership_id$actual$,
-  $expected$select membership.id::text,expected.member_role,expected.state
+  $expected$select membership.id,expected.member_role,expected.state
     from (values
       ('clerk-owner-a','owner','active'),
       ('clerk-alpha-member','member','active'),
@@ -107,7 +107,7 @@ select is((select count(*)::integer from public.organization_memberships where c
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor')),3,'ordinary active manager can read all three active team members');
 select results_eq(
   $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor') order by state,member_role,membership_id$actual$,
-  $expected$select membership.id::text,expected.member_role,expected.state
+  $expected$select membership.id,expected.member_role,expected.state
     from (values
       ('clerk-owner-a','owner','active'),
       ('clerk-alpha-member','member','active'),
@@ -123,7 +123,7 @@ select lives_ok($test$select public.mutate_organization_membership((select id fr
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c')),4,'ordinary active member can read all four active team members');
 select results_eq(
   $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c') order by state,member_role,membership_id$actual$,
-  $expected$select membership.id::text,expected.member_role,expected.state
+  $expected$select membership.id,expected.member_role,expected.state
     from (values
       ('clerk-owner-a','owner','active'),
       ('clerk-alpha-member','member','active'),
