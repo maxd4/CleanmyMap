@@ -24,7 +24,10 @@ async function runStage(stage, sql, timeoutMs = 20_000) {
     const code = message.match(/(?:SQLSTATE|SQL state)\s*[:=]?\s*([0-9A-Z]{5})/i)?.[1]
       ?? message.match(/ERROR:\s*([0-9A-Z]{5}):/i)?.[1]
       ?? "unknown";
-    throw new Error(`PROOF_PHASE=${stage} SQLSTATE=${code}`);
+    const databaseMessage = message.match(/ERROR:\s*[0-9A-Z]{5}:\s*([^\r\n]+)/i)?.[1]
+      ?.replace(/[^a-zA-Z0-9 _-]/g, "")
+      .slice(0, 120);
+    throw new Error(`PROOF_PHASE=${stage} SQLSTATE=${code}${databaseMessage ? ` MESSAGE=${databaseMessage}` : ""}`);
   }
 }
 
