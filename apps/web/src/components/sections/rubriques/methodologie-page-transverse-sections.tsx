@@ -10,7 +10,6 @@ import {
 import { DISPLAY_MODE_DESCRIPTIONS } from "@/lib/ui/preferences";
 import type { EnvironmentalImpactInfrastructureServiceEstimate } from "@/lib/environmental-impact-estimator/types";
 import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
-import { FreePlanServicesMethodologyVisual } from "./free-plan-services-methodology-visual";
 import { ReferenceDocCard, type OpenSourceDoc } from "./action-map-methodology-section";
 
 type MethodologyData = {
@@ -182,9 +181,6 @@ type QuotaProps = BaseProps & {
 };
 
 export function MethodologieQuotaSection({
-  freePlanServices,
-  githubStats,
-  impactTotals,
   isFrench,
   quotaServicesDoc,
 }: QuotaProps) {
@@ -199,16 +195,9 @@ export function MethodologieQuotaSection({
             : "The quota section relies on the site architecture sheet and stays focused on the risk of exceeding plan limits."}
         </p>
       </div>
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="grid gap-4 md:grid-cols-2">
         <ReferenceDocCard doc={quotaServicesDoc} schemaLabel={{ fr: "Schéma: onglet 1", en: "Schema: tab 1" }} schemaHref="#quota-services" isFrench={isFrench} />
-        <FreePlanServicesMethodologyVisual
-          services={freePlanServices}
-          impactTotals={impactTotals}
-          githubStats={githubStats}
-          isFrench={isFrench}
-          displayMode="quota"
-          sectionId="quota-services"
-        />
+        <a href="/reports?tab=quotas" className="flex min-h-28 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-center font-bold text-rose-900 underline underline-offset-4">{isFrench ? "Consulter les quotas des services" : "View service quotas"}</a>
       </div>
     </section>
   );

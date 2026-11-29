@@ -85,7 +85,7 @@ Table de lecture qualitative, pas un registre exhaustif d'onglets. Les noms/para
 | /actions/new | Préparer, Jour J, Bilan ; panneaux itinéraire/météo | Espaces de workflow, `space=prepare/day/bilan` ; panneaux `panel=itineraire/meteo` ; conserver paramètres utiles et compatibilités. |
 | /sections/rejoindre-une-action | Actions futures, passées, besoins | `tab=future/past/needs` documentés. |
 | /sections/messagerie | Discussions, messages privés | `tab=dm` ; même page, droits de chaque vue. |
-| /reports | Analyse, Mes fichiers | `tab=analysis` documenté ; historique owner-scoped, autre paramètre à confirmer. |
+| /reports | Génération, Analyse, Mon empreinte IA, Quotas des services | `tab=files`/`tab=library` ouvrent les sections correspondantes de Génération ; historique owner-scoped, bibliothèque publiée publique. |
 | /learn/bonnes-pratiques | Bien trier, Composter, Éviter les déchets abandonnés, Sobriété numérique | Config `learn-practice-theme-tabs.data.ts` ; ne pas inventer query. |
 | /sections/annuaire | Services publics, Annuaire, Carte & réseau | IDs organization/directory/map ; état local initial organization dans annuaire-section ; aucun deep-link URL démontré par cette lecture. |
 | /spogomi/[eventSlug] | overview, teams, rankings, balance, information | `tab` et focus/division validés par navigation-intent ; ne pas fabriquer de slug réel. |

@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { BarChart3, FileText, FolderOpen, LibraryBig } from "lucide-react";
+import { BarChart3, FileText, Brain, Gauge } from "lucide-react";
 import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
+import type { Locale } from "@/lib/ui/preferences";
 
-export type ReportsPageTabId = "generation" | "analysis" | "files" | "library";
+export type ReportsPageTabId = "generation" | "analysis" | "empreinte-ia" | "quotas";
 
 type ReportsPageTabsProps = {
   activeTab: ReportsPageTabId;
+  locale?: Locale;
+  preservedParams?: { actionId?: string; resumeId?: string; detail?: boolean };
 };
 
 const TAB_DEFINITIONS: Array<{
@@ -24,14 +27,14 @@ const TAB_DEFINITIONS: Array<{
     icon: BarChart3,
   },
   {
-    id: "files",
-    label: "Mes fichiers",
-    icon: FolderOpen,
+    id: "empreinte-ia",
+    label: "Mon empreinte IA",
+    icon: Brain,
   },
   {
-    id: "library",
-    label: "Tous les fichiers",
-    icon: LibraryBig,
+    id: "quotas",
+    label: "Quotas des services",
+    icon: Gauge,
   },
 ];
 
@@ -41,17 +44,14 @@ export function resolveReportsTab(
   if (requestedTab === "analysis" || requestedTab === "pilotage") {
     return "analysis";
   }
-  if (requestedTab === "files") {
-    return "files";
-  }
-  if (requestedTab === "library") {
-    return "library";
-  }
+  if (requestedTab === "files" || requestedTab === "library") return "generation";
+  if (requestedTab === "empreinte-ia") return "empreinte-ia";
+  if (requestedTab === "quotas") return "quotas";
 
   return "generation";
 }
 
-export function ReportsPageTabs({ activeTab }: ReportsPageTabsProps) {
+export function ReportsPageTabs({ activeTab, locale = "fr", preservedParams }: ReportsPageTabsProps) {
   return (
     <nav
       aria-label="Onglets des rapports"
@@ -61,7 +61,11 @@ export function ReportsPageTabs({ activeTab }: ReportsPageTabsProps) {
       {TAB_DEFINITIONS.map((tab) => {
         const Icon = tab.icon;
         const active = activeTab === tab.id;
-        const href = `?tab=${tab.id}`;
+        const query = new URLSearchParams({ tab: tab.id });
+        if (preservedParams?.actionId) query.set("actionId", preservedParams.actionId);
+        if (preservedParams?.resumeId) query.set("resumeId", preservedParams.resumeId);
+        if (preservedParams?.detail) query.set("detail", "1");
+        const href = `?${query.toString()}`;
 
         return (
           <Link
@@ -71,7 +75,7 @@ export function ReportsPageTabs({ activeTab }: ReportsPageTabsProps) {
             className={tabItemClassName("family", active)}
           >
             <Icon size={17} aria-hidden="true" className="mr-2 shrink-0" />
-            <span>{tab.label}</span>
+            <span>{locale === "fr" ? tab.label : ({ generation: "Generation", analysis: "Analysis", "empreinte-ia": "My AI footprint", quotas: "Service quotas" } as const)[tab.id]}</span>
           </Link>
         );
       })}

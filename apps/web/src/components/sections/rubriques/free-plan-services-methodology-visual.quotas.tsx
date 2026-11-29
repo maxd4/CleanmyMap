@@ -51,6 +51,7 @@ type Props = {
   onSelect: (key: QuotaDisplayServiceKey) => void;
   hoveredKey: QuotaDisplayServiceKey | null;
   onHover: (key: QuotaDisplayServiceKey | null) => void;
+  allowTabSwitch?: boolean;
 };
 
 export function FreePlanServicesMethodologyVisualQuotas({
@@ -64,6 +65,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
   onSelect,
   hoveredKey,
   onHover,
+  allowTabSwitch = true,
 }: Props) {
   const activeKey = hoveredKey ?? selectedKey;
   const selectedService =
@@ -98,7 +100,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          {allowTabSwitch ? <div className="flex flex-wrap gap-3">
             {TAB_ITEMS.map((tab) => (
               <TabPill
                 key={tab.key}
@@ -107,7 +109,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
                 onClick={() => onTabChange(tab.key)}
               />
             ))}
-          </div>
+          </div> : null}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">

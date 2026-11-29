@@ -25,7 +25,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |
 | 18 LEARN-4 | Réceptionné ; candidat consommé | Fiches canoniques Mode École |
 | 19 METHOD | Intégré localement ; validations ciblées et E2E PASS ; publication en attente de la plage partagée | Fiche canonique `/methodologie` ; candidat et plan de transfert consommés |
-| 20 REPORTS-HUB | Actif, séquencement multi-surfaces | Plan dans le document fourni du programme |
+| 20 REPORTS-HUB | Intégration locale ; validations et publication en cours | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data |
 | 21 CHAT | Actif ; preuve SQL distincte | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
 | 23 DS-FINAL | Actif ; clôture après réception des consommateurs | [design-system-premium](./design-system-premium/README_CODEX.md) |

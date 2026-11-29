@@ -16,6 +16,14 @@
 - **Composants concernés** : `ReportsAnalysisDashboard`, `AnalyticsCockpit`,
   `KpiMethodBlock`, `ReportsPageTabs` et les flux de génération/export
   existants.
+- **Navigation CURRENT** : quatre onglets pleine largeur — Génération, Analyse,
+  Mon empreinte IA et Quotas des services. `Mes fichiers` et `Tous les fichiers`
+  sont deux divulgations séparées dans Génération, fermées par défaut et
+  chargées seulement à leur ouverture. `?tab=files` et `?tab=library` restent
+  les alias directs ; la bibliothèque publique reste accessible anonymement.
+  L'ancienne route `/learn/empreinte-ia` redirige vers
+  `/reports?tab=empreinte-ia`. La vue Quotas lit les snapshots publics existants
+  et ne déclenche aucune capture ni appel fournisseur.
 - **Notes d'audit** : le snapshot sépare les indicateurs d'impact calculés par
   proxy des indicateurs de qualité et de couverture. `ReportModel`, les
   calculateurs d'impact et `IMPACT_PROXY_CONFIG` restent les sources de vérité;

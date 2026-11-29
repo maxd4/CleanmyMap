@@ -5,7 +5,6 @@ import {
   loadReportsPageContext,
   renderReportsAuthenticatedTab,
   renderReportsAnonymousTab,
-  renderReportsLibraryTab,
   type ReportsPageSearchParams,
 } from "./page-orchestration";
 
@@ -20,10 +19,13 @@ export const metadata: Metadata = buildPageMetadata("/reports", {
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const [context, resolvedSearchParams] = await Promise.all([loadReportsPageContext(), searchParams]);
   const activeTab = resolveReportsTab(resolvedSearchParams.tab);
-  if (activeTab === "library") return renderReportsLibraryTab();
-  if (!context.userId) return renderReportsAnonymousTab(activeTab, context.clerkReachable);
+  const section = resolvedSearchParams.section ?? (resolvedSearchParams.tab === "files" ? "files" : resolvedSearchParams.tab === "library" ? "library" : undefined);
+  if (!context.userId) return renderReportsAnonymousTab(activeTab, context.clerkReachable, section, context.locale, resolvedSearchParams.files, resolvedSearchParams.library);
   return renderReportsAuthenticatedTab({
     tab: activeTab,
+    section,
+    files: resolvedSearchParams.files,
+    library: resolvedSearchParams.library,
     detail: resolvedSearchParams.detail === "1",
     actionId: resolvedSearchParams.actionId,
     resumeId: resolvedSearchParams.resumeId,

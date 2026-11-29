@@ -2,6 +2,13 @@
 
 **Statut : PLAN / candidat partiellement reçu.** Ce manifeste conserve uniquement les décisions et éléments nécessaires aux preuves encore manquantes et au lot 21 conditionnel. Les contrats scientifiques durables appartiennent aux sources `CURRENT` existantes ; aucun document de ce dossier ne les remplace.
 
+La surface interactive actuellement reçue est `/reports?tab=empreinte-ia` ;
+`/learn/empreinte-ia` redirige de façon permanente. Le déplacement concerne
+la présentation seulement : API, modèles, normalisation, calculs,
+persistance, RLS et contrats scientifiques restent dans leurs owners
+canoniques. Les éléments conditionnels ci-dessous ne sont pas activés par ce
+changement de navigation.
+
 ## Acquis à préserver
 
 - Les lots 0, 08, 1 et 2 ont des implémentations intégrées. Ne pas réappliquer les candidats consommés ni refaire leurs créations initiales.

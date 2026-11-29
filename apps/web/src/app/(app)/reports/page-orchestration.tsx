@@ -1,6 +1,9 @@
 import { AccountCompletionGate } from "@/components/account/account-completion-gate";
 import { ReportsFiles } from "@/components/reports/reports-files";
 import { ReportsLibrary } from "@/components/reports/reports-library";
+import { PersonalAiDeclarationClient } from "@/components/reports/personal-ai-declaration-client";
+import { PersonalAiImportClient } from "@/components/reports/personal-ai-import-client";
+import { ReportsServiceQuotas } from "@/components/reports/reports-service-quotas";
 import { ReportsPageV2Layout } from "@/components/reports/page-sections/reports-page-v2-layout";
 import { getCurrentUserIdentity, getCurrentUserRoleLabel } from "@/lib/authz";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
@@ -8,6 +11,7 @@ import { loadAccountCompletionGateState } from "@/lib/auth/account-completion-ga
 import { getServerLocale } from "@/lib/server-preferences";
 import { getProfileLabel, getProfilePrimaryAction, getProfileSecondaryAction, toProfile } from "@/lib/profiles";
 import { buildReportsSummaryKpis } from "@/lib/reports/page-data";
+import { loadReportsQuotaProjection } from "./reports-quota-projection";
 import {
   buildAnonymousGenerationContent,
   buildReportsAnalysisContent,
@@ -29,6 +33,9 @@ import type { Locale } from "@/lib/ui/preferences";
 
 export type ReportsPageSearchParams = {
   tab?: string;
+  section?: string;
+  files?: string;
+  library?: string;
   actionId?: string;
   resumeId?: string;
   detail?: string;
@@ -53,22 +60,33 @@ export async function loadReportsPageContext(): Promise<ReportsPageContext> {
   return { userId, clerkReachable, locale, accountCompletion, role, identity };
 }
 
-export async function renderReportsLibraryTab() {
-  const initialResult = await loadReportsLibraryPage();
-  return <ReportsPageV2Layout activeTab="library" libraryContent={<ReportsLibrary initialPage={initialResult.page} initialAvailability={initialResult.availability} />} />;
-}
-
-export async function renderReportsAnonymousTab(tab: "generation" | "files" | "analysis", clerkReachable: boolean) {
-  if (tab === "generation" || tab === "files") {
+export async function renderReportsAnonymousTab(tab: "generation" | "analysis" | "empreinte-ia" | "quotas", clerkReachable: boolean, section?: string, locale: Locale = "fr", filesParam?: string, libraryParam?: string) {
+  if (tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={tab} locale={locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient /><PersonalAiImportClient /></div>} />;
+  if (tab === "quotas") return <ReportsPageV2Layout activeTab={tab} locale={locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={locale === "fr"} />} />;
+  if (tab === "generation") {
     const lockedContent = buildAnonymousGenerationContent(clerkReachable);
-    return <ReportsPageV2Layout activeTab={tab} {...(tab === "generation" ? { generationContent: lockedContent } : { filesContent: lockedContent })} />;
+    const filesOpen = filesParam === "1" || section === "files";
+    const libraryOpen = libraryParam === "1" || section === "library";
+    const library = libraryOpen ? await loadReportsLibraryPage() : null;
+    const toggleHref = (files: boolean, open: boolean) => {
+      const query = new URLSearchParams({ tab: "generation" });
+      if (files ? open : filesOpen) query.set("files", "1");
+      if (files ? libraryOpen : open) query.set("library", "1");
+      return `?${query.toString()}`;
+    };
+    return <ReportsPageV2Layout activeTab={tab} locale={locale} generationContent={lockedContent}
+      filesSection={<details open={filesOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={toggleHref(true, !filesOpen)} aria-expanded={filesOpen}>Mes fichiers</a></summary>{filesOpen ? lockedContent : null}</details>}
+      librarySection={<details open={libraryOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={toggleHref(false, !libraryOpen)} aria-expanded={libraryOpen}>Tous les fichiers</a></summary>{library ? <ReportsLibrary initialPage={library.page} initialAvailability={library.availability} /> : null}</details>} />;
   }
   const publicSummary = await loadReportsPublicSummaryPage();
-  return <ReportsPageV2Layout activeTab="analysis" analysisContent={buildReportsPublicSummaryContent(publicSummary)} />;
+  return <ReportsPageV2Layout activeTab="analysis" locale={locale} analysisContent={buildReportsPublicSummaryContent(publicSummary)} />;
 }
 
 export async function renderReportsAuthenticatedTab(params: {
-  tab: "generation" | "files" | "analysis";
+  tab: "generation" | "analysis" | "empreinte-ia" | "quotas";
+  section?: string;
+  files?: string;
+  library?: string;
   detail: boolean;
   actionId?: string;
   resumeId?: string;
@@ -84,15 +102,22 @@ export async function renderReportsAuthenticatedTab(params: {
     const { generationData, resumeContext, dailyExportAvailability } = await loadReportsGenerationPage({ userId: params.userId, context: generationContext });
     const activeSingleAction = resumeContext.config?.scope?.kind === "single_action" ? resumeContext.singleAction : generationContext.singleAction;
     const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
-    return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="generation" generationContent={generationContent} /></AccountCompletionGate>;
+    const filesOpen = params.files === "1" || params.section === "files";
+    const libraryOpen = params.library === "1" || params.section === "library";
+    const filesContent = filesOpen ? await loadReportsFilesPage(params.userId).then((result) => <ReportsFiles initialPage={result.page} initialAvailability={result.availability} />) : null;
+    const libraryContent = libraryOpen ? await loadReportsLibraryPage().then((result) => <ReportsLibrary initialPage={result.page} initialAvailability={result.availability} />) : null;
+    const preserved = new URLSearchParams();
+    if (params.actionId) preserved.set("actionId", params.actionId);
+    if (params.resumeId) preserved.set("resumeId", params.resumeId);
+    if (params.detail) preserved.set("detail", "1");
+    const sectionHref = (files: boolean, open: boolean) => { const query = new URLSearchParams({ tab: "generation" }); if (files ? open : filesOpen) query.set("files", "1"); if (files ? libraryOpen : open) query.set("library", "1"); preserved.forEach((value, key) => query.set(key, value)); return `?${query.toString()}`; };
+    return <ReportsPageV2Layout activeTab="generation" locale={params.locale} preservedParams={{ actionId: params.actionId, resumeId: params.resumeId, detail: params.detail }} generationContent={<AccountCompletionGate state={params.accountCompletion}>{generationContent}</AccountCompletionGate>} filesSection={<details open={filesOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(true, !filesOpen)} aria-expanded={filesOpen}>{params.locale === "fr" ? "Mes fichiers" : "My files"}</a></summary>{filesOpen ? <AccountCompletionGate state={params.accountCompletion}>{filesContent}</AccountCompletionGate> : null}</details>} librarySection={<details open={libraryOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(false, !libraryOpen)} aria-expanded={libraryOpen}>{params.locale === "fr" ? "Tous les fichiers" : "All files"}</a></summary>{libraryContent}</details>} />;
   }
-  if (params.tab === "files") {
-    const initialResult = await loadReportsFilesPage(params.userId);
-    return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="files" filesContent={<ReportsFiles initialPage={initialResult.page} initialAvailability={initialResult.availability} />} /></AccountCompletionGate>;
-  }
+  if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient /><PersonalAiImportClient /></div>} />;
+  if (params.tab === "quotas") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={params.locale === "fr"} />} />;
   if (!params.detail) {
     const publicSummary = await loadReportsPublicSummaryPage();
-    return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" analysisContent={buildReportsPublicSummaryContent(publicSummary, true)} /></AccountCompletionGate>;
+    return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" locale={params.locale} analysisContent={buildReportsPublicSummaryContent(publicSummary, true)} /></AccountCompletionGate>;
   }
   const analysisResult = await loadReportsAnalysisPage();
   const dailyExportAvailability = await loadReportsExportAvailability(params.userId);
@@ -102,5 +127,5 @@ export async function renderReportsAuthenticatedTab(params: {
   const analysisContent = analysisResult.availability === "unavailable"
     ? buildReportsAnalysisUnavailableContent()
     : buildReportsAnalysisContent({ locale: params.locale, roleLabel, primaryAction: getProfilePrimaryAction(profile), secondaryAction: getProfileSecondaryAction(profile), summaryKpis: buildReportsSummaryKpis(analysisResult.data.overview), overview: analysisResult.data.overview, communityEventsAvailability: analysisResult.data.communityEventsAvailability, report: analysisResult.data.report, monthlyData: analysisResult.data.monthlyData, dailyExportAvailability });
-  return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" analysisContent={analysisContent} /></AccountCompletionGate>;
+  return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" locale={params.locale} analysisContent={analysisContent} /></AccountCompletionGate>;
 }

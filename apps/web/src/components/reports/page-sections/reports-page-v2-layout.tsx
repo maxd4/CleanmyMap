@@ -5,21 +5,30 @@ import { PageHeader } from "@/components/ui/page-header";
 import { resolvePageFamily } from "@/lib/ui/page-families";
 import { ReportsPageTabs } from "./reports-page-tabs";
 import type { ReportsPageTabId } from "./reports-page-tabs";
+import type { Locale } from "@/lib/ui/preferences";
 
 type ReportsPageV2LayoutProps = {
   activeTab: ReportsPageTabId;
   generationContent?: ReactNode;
   analysisContent?: ReactNode;
-  filesContent?: ReactNode;
-  libraryContent?: ReactNode;
+  aiFootprintContent?: ReactNode;
+  quotasContent?: ReactNode;
+  filesSection?: ReactNode;
+  librarySection?: ReactNode;
+  locale?: Locale;
+  preservedParams?: { actionId?: string; resumeId?: string; detail?: boolean };
 };
 
 export function ReportsPageV2Layout({
   activeTab,
   generationContent,
   analysisContent,
-  filesContent,
-  libraryContent,
+  aiFootprintContent,
+  quotasContent,
+  filesSection,
+  librarySection,
+  locale = "fr",
+  preservedParams,
 }: ReportsPageV2LayoutProps) {
   const pageFamily = resolvePageFamily("/reports");
 
@@ -40,7 +49,7 @@ export function ReportsPageV2Layout({
       </CmmGridItem>
 
       <CmmGridItem span={{ mobile: 4, tablet: 6, desktop: 12 }}>
-        <ReportsPageTabs activeTab={activeTab} />
+        <ReportsPageTabs activeTab={activeTab} locale={locale} preservedParams={preservedParams} />
       </CmmGridItem>
 
       <CmmGridItem span={{ mobile: 4, tablet: 6, desktop: 12 }}>
@@ -53,9 +62,12 @@ export function ReportsPageV2Layout({
             ? generationContent
             : activeTab === "analysis"
               ? analysisContent
-              : activeTab === "files"
-                ? filesContent
-                : libraryContent}
+            : activeTab === "empreinte-ia"
+              ? aiFootprintContent
+              : activeTab === "quotas"
+                ? quotasContent
+                : null}
+          {activeTab === "generation" ? <div className="mt-8 space-y-4">{filesSection}{librarySection}</div> : null}
         </div>
       </CmmGridItem>
     </CmmGrid>

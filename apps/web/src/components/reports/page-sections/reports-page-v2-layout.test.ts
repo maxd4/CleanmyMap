@@ -27,31 +27,41 @@ describe("ReportsPageV2Layout", () => {
     expect(markup).toContain('id="reports-tabpanel-analysis"');
   });
 
-  it("renders the files content for the files tab", () => {
+  it("renders file sections only inside generation", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ReportsPageV2Layout, {
-        activeTab: "files",
+        activeTab: "generation",
         generationContent: React.createElement("div", null, "Génération"),
         analysisContent: React.createElement("div", null, "Analyse"),
-        filesContent: React.createElement("div", null, "Mes fichiers actifs"),
+        filesSection: React.createElement("div", null, "Mes fichiers actifs"),
       }),
     );
 
     expect(markup).toContain("Mes fichiers actifs");
-    expect(markup).not.toContain("Génération active");
-    expect(markup).not.toContain("Analyse active");
-    expect(markup).toContain('id="reports-tabpanel-files"');
+    expect(markup).toContain('id="reports-tabpanel-generation"');
   });
 
-  it("renders the public library content for the library tab", () => {
+  it("renders the public library section inside generation", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ReportsPageV2Layout, {
-        activeTab: "library",
-        libraryContent: React.createElement("div", null, "Tous les fichiers publics"),
+        activeTab: "generation",
+        librarySection: React.createElement("div", null, "Tous les fichiers publics"),
       }),
     );
 
     expect(markup).toContain("Tous les fichiers publics");
-    expect(markup).toContain('id="reports-tabpanel-library"');
+    expect(markup).toContain('id="reports-tabpanel-generation"');
+  });
+
+  it("keeps file sections absent outside generation", () => {
+    const markup = renderToStaticMarkup(React.createElement(ReportsPageV2Layout, {
+      activeTab: "quotas",
+      filesSection: React.createElement("div", null, "Private history"),
+      librarySection: React.createElement("div", null, "Public library"),
+      quotasContent: React.createElement("div", null, "Quota view"),
+    }));
+    expect(markup).toContain("Quota view");
+    expect(markup).not.toContain("Private history");
+    expect(markup).not.toContain("Public library");
   });
 });

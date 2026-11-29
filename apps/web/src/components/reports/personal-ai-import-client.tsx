@@ -202,7 +202,7 @@ export function PersonalAiImportClient() {
         </label>
       </li>)}</ul>
       {isSignedIn ? <button type="button" onClick={() => void confirm()} disabled={busy || selected.size === 0} className="mt-4 rounded-lg bg-rose-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Confirmation…" : `Confirmer ${selected.size} ligne(s)`}</button>
-        : <p className="mt-4 text-sm text-slate-700">L&apos;aperçu reste anonyme. <a className="font-bold underline" href="/sign-in?redirect_url=%2Flearn%2Fempreinte-ia">Connectez-vous pour confirmer l&apos;import</a>.</p>}
+        : <p className="mt-4 text-sm text-slate-700">L&apos;aperçu reste anonyme. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour confirmer l&apos;import</a>.</p>}
     </div> : null}
     {warnings.map((warning) => <p key={warning} className="mt-3 text-sm text-amber-900">{warning}</p>)}
     {preview.length === 0 && rejectedCount > 0 ? <p className="mt-3 text-sm text-rose-800">Lignes rejetées : {rejectedCount}.</p> : null}

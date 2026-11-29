@@ -50,9 +50,14 @@ Les contenus existants restent associés à leur `routeId` :
 
 - `map` : lecture cartographique, scores, couleurs, géométries et limites ;
 - `new` : préparation, mesures et itinéraire, avec lien vers le contrat de création ;
-- `reports` : KPI Impact terrain, proxys et historique ;
-- `methodologie` : règles transversales, modes, versionnement, transparence
-  et scénarios Mon empreinte IA (une seule instance).
+- `reports` : KPI Impact terrain, proxys, historique et accès canoniques aux vues Rapports ;
+- `methodologie` : règles transversales, modes, versionnement, transparence,
+  explications et sources d'empreinte IA. Le calcul et l'import interactifs
+  sont accessibles dans `/reports?tab=empreinte-ia`.
+
+La lecture interactive des quotas est portée par `/reports?tab=quotas` ;
+Méthodologie conserve la documentation, les sources et l'ancre historique
+`#quota-services`, sans présenter de second tableau interactif.
 
 Les rubriques qui n’avaient pas de contenu reçoivent une introduction
 documentaire localisée (FR/EN) distinguant données utilisées, méthode et

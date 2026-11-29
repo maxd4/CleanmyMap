@@ -64,7 +64,10 @@ export default defineConfig({
       name: "local authenticated",
       testMatch: /(?:route-campaign-3c\.spec\.ts|(?:personal-ai-authenticated|mobile-header-authenticated)\.test\.ts)/,
       dependencies: ["global setup"],
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: "artifacts/playwright/clerk/user.json",
+      },
     },
     {
       name: "soft-gate authentication",

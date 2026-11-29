@@ -42,12 +42,12 @@ test("authenticated user saves and manages a private chatbot scenario without to
 });
 
 test("authenticated user saves, edits, excludes, reactivates and deletes only personal declarations", async ({ page }) => {
-  await page.goto("/learn/empreinte-ia");
+  await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Mes déclarations privées" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("42000");
   await page.getByLabel("Tokens de sortie visibles").fill("5000");
-  await page.getByRole("button", { name: "Calculer" }).click();
+  await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer dans mon espace privé" }).click();
   await expect(page.getByRole("status")).toContainText("Déclaration enregistrée");
   const item = page.getByTestId("personal-ai-declaration-row").first();
@@ -55,7 +55,7 @@ test("authenticated user saves, edits, excludes, reactivates and deletes only pe
 
   await item.getByRole("button", { name: "Modifier" }).click();
   await page.getByLabel("Tokens d’entrée déclarés").fill("43000");
-  await page.getByRole("button", { name: "Calculer" }).click();
+  await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer la modification" }).click();
   await expect(page.getByRole("status")).toContainText("Déclaration enregistrée");
 
@@ -75,7 +75,7 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   page.on("request", (request) => {
     if (request.url().endsWith("/api/personal-ai/imports") && request.method() === "POST") postedBody = request.postData() ?? "";
   });
-  await page.goto("/learn/empreinte-ia");
+  await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
     name: "organization-usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)),
@@ -86,8 +86,8 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   await expect(page.getByRole("status")).toContainText("entrée 1 000 · sortie 500");
   expect(postedBody).not.toContain("organization-usage.json");
   expect(postedBody).not.toContain("prompt");
-  expect(postedBody).not.toContain("project_id");
   expect(JSON.parse(postedBody).rows[0]).toHaveProperty("sourceIdentityHash");
   expect(JSON.parse(postedBody).rows[0]).toHaveProperty("sourceScope");
+  expect(postedBody).not.toContain("project-fixture");
   expect(postedBody).not.toContain("key-fixture");
 });

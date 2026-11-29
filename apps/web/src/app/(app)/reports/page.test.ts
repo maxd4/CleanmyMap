@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   loadCachedReportCommunityEvents: vi.fn(),
   loadPilotageOverview: vi.fn(),
   getCurrentUserRoleLabel: vi.fn(),
+  getCurrentUserIdentity: vi.fn(),
   isAdminLikeProfile: vi.fn(),
   toProfile: vi.fn(),
   fetchCachedUnifiedActionContracts: vi.fn(),
@@ -108,16 +109,19 @@ vi.mock("@/components/reports/deferred-reports-web-document", () => ({
 }));
 
 vi.mock("@/components/reports/page-sections/reports-page-v2-layout", () => ({
-  ReportsPageV2Layout: ({ activeTab, generationContent, analysisContent, filesContent }: {
+  ReportsPageV2Layout: ({ activeTab, generationContent, analysisContent, filesSection, librarySection, aiFootprintContent, quotasContent }: {
     activeTab: string;
     generationContent?: React.ReactNode;
     analysisContent?: React.ReactNode;
-    filesContent?: React.ReactNode;
+    filesSection?: React.ReactNode;
+    librarySection?: React.ReactNode;
+    aiFootprintContent?: React.ReactNode;
+    quotasContent?: React.ReactNode;
   }) =>
     React.createElement(
       "main",
       { "data-testid": "reports-layout", "data-active-tab": activeTab },
-      activeTab === "generation" ? generationContent : activeTab === "analysis" ? analysisContent : filesContent,
+      activeTab === "generation" ? [generationContent, filesSection, librarySection] : activeTab === "analysis" ? analysisContent : activeTab === "empreinte-ia" ? aiFootprintContent : quotasContent,
     ),
 }));
 
@@ -180,6 +184,7 @@ vi.mock("@/lib/pilotage/overview", () => ({
 
 vi.mock("@/lib/authz", () => ({
   getCurrentUserRoleLabel: mocks.getCurrentUserRoleLabel,
+  getCurrentUserIdentity: mocks.getCurrentUserIdentity,
 }));
 
 vi.mock("@/lib/server-preferences", () => ({
@@ -236,7 +241,12 @@ vi.mock("@/lib/reports/single-action-report", () => ({
   SingleActionReportTargetUnavailableError: mocks.SingleActionReportTargetUnavailableError,
 }));
 
+vi.mock("./reports-quota-projection", () => ({
+  loadReportsQuotaProjection: vi.fn(async () => null),
+}));
+
 import ReportsPage from "./page";
+import { loadReportsPageContext, renderReportsAnonymousTab, renderReportsAuthenticatedTab } from "./page-orchestration";
 
 describe("/reports page contract", () => {
   beforeEach(() => {
@@ -270,6 +280,40 @@ describe("/reports page contract", () => {
     mocks.getReportExportAvailability.mockResolvedValue("available");
     mocks.resolveSingleActionReportContract.mockResolvedValue(contract);
     mocks.getSingleActionReportScopeLabel.mockReturnValue("Action canonique");
+  });
+
+  it("routes anonymous and authenticated AI/quota tabs without entering report loaders", async () => {
+    const anonymousGeneration = await renderReportsAnonymousTab("generation", true);
+    const anonymousFilesOpen = await renderReportsAnonymousTab("generation", true, undefined, "fr", "1");
+    const anonymousAnalysis = await renderReportsAnonymousTab("analysis", true);
+    const anonymousAi = await renderReportsAnonymousTab("empreinte-ia", true);
+    const anonymousQuotas = await renderReportsAnonymousTab("quotas", true);
+    const authenticatedAi = await renderReportsAuthenticatedTab({
+      tab: "empreinte-ia", detail: false, userId: "user-1", accountCompletion: completeAccountState,
+      clerkReachable: true, locale: "fr", role: "benevole", identity: null,
+    });
+    const authenticatedQuotas = await renderReportsAuthenticatedTab({
+      tab: "quotas", detail: false, userId: "user-1", accountCompletion: completeAccountState,
+      clerkReachable: true, locale: "fr", role: "benevole", identity: null,
+    });
+
+    expect([anonymousGeneration, anonymousFilesOpen, anonymousAnalysis, anonymousAi, anonymousQuotas, authenticatedAi, authenticatedQuotas]
+      .map((element) => element?.props?.activeTab)).toEqual([
+      "generation", "generation", "analysis", "empreinte-ia", "quotas", "empreinte-ia", "quotas",
+    ]);
+    expect(mocks.getReportGenerationSnapshotById).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reports context anonymous when optional profile lookups fail", async () => {
+    mocks.getSafeAuthSession.mockResolvedValue({ userId: "user-1", clerkReachable: true });
+    mocks.getServerLocale.mockResolvedValue("fr");
+    mocks.loadAccountCompletionGateState.mockRejectedValue(new Error("gate unavailable"));
+    mocks.getCurrentUserRoleLabel.mockRejectedValue(new Error("role unavailable"));
+    mocks.getCurrentUserIdentity.mockRejectedValue(new Error("identity unavailable"));
+
+    const context = await loadReportsPageContext();
+
+    expect(context).toMatchObject({ userId: "user-1", clerkReachable: true, locale: "fr", accountCompletion: null, role: "anonymous", identity: null });
   });
 
   it("renders a public summary without loading authenticated reports", async () => {
@@ -506,7 +550,7 @@ describe("/reports page contract", () => {
     expect(mocks.computeReportModel).not.toHaveBeenCalled();
   });
 
-  it("renders all authenticated history in the files tab", async () => {
+  it("opens authenticated history from the legacy files alias inside generation", async () => {
     mocks.getCurrentUserRoleLabel.mockResolvedValue("admin");
     mocks.toProfile.mockReturnValue("admin");
     mocks.isAdminLikeProfile.mockReturnValue(true);

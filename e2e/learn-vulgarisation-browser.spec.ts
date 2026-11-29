@@ -120,14 +120,8 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
       await expect(search).toHaveValue("climat");
     }
 
-    const aiLink = scalePanel.getByRole("link", { name: /Mon empreinte IA/ });
     await scale.click();
-    await expect(aiLink).toHaveAttribute("href", "/learn/empreinte-ia");
-    await aiLink.click();
-    await expect(page).toHaveURL(/\/learn\/empreinte-ia(?:[?#]|$)/);
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`${PATH.replaceAll("/", "\\/")}(?:[?#].*)?$`));
-    await expect(page.getByRole("tab", { name: "Repères" })).toHaveAttribute("aria-selected", "true");
+    await expect(scalePanel.locator('a[href^="/learn/empreinte-ia"]')).toHaveCount(0);
   });
 
   test("langues, thèmes, modes d'affichage, contrastes réellement rendus et largeurs", async ({ page }) => {

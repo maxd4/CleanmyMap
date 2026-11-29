@@ -1,11 +1,38 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Reports public and protected boundaries", () => {
+  test("keeps the two generation disclosures independent and fluid on mobile", async ({ page }) => {
+    let privateHistoryRequests = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/reports/generations?")) privateHistoryRequests += 1;
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    const response = await page.goto("/reports?tab=generation&files=1&library=1");
+    expect(response?.status()).toBeLessThan(500);
+    const files = page.locator("details").filter({ has: page.getByRole("link", { name: "Mes fichiers", exact: true }) });
+    const library = page.locator("details").filter({ has: page.getByRole("link", { name: "Tous les fichiers", exact: true }) });
+    await expect(files).toHaveAttribute("open", "");
+    await expect(library).toHaveAttribute("open", "");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(privateHistoryRequests).toBe(0);
+
+    await page.getByRole("link", { name: "Mes fichiers", exact: true }).click();
+    await expect(page).toHaveURL(/\/reports\?tab=generation&library=1$/);
+    await expect(files).not.toHaveAttribute("open", "");
+    await expect(library).toHaveAttribute("open", "");
+    await page.getByRole("link", { name: "Mes fichiers", exact: true }).click();
+    await expect(page).toHaveURL(/\/reports\?tab=generation&files=1&library=1$/);
+    await expect(files).toHaveAttribute("open", "");
+    expect(privateHistoryRequests).toBe(0);
+  });
+
   test("keeps public analysis visible while protecting generation and action history", async ({ page }) => {
     const reportsResponse = await page.goto("/reports?tab=analysis");
 
     expect(reportsResponse?.status()).toBeLessThan(500);
     await expect(page.getByRole("navigation", { name: "Onglets des rapports" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mon empreinte IA", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Quotas des services", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Analyse", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByTestId("reports-public-summary").or(page.getByRole("alert")).first(),
@@ -53,7 +80,8 @@ test.describe("Reports public and protected boundaries", () => {
 
     const response = await page.goto("/reports?tab=library");
     expect(response?.status()).toBeLessThan(500);
-    await expect(page.getByRole("heading", { name: "Tous les fichiers" })).toBeVisible();
+    await expect(page).toHaveURL(/\/reports\?tab=library$/);
+    await expect(page.getByTestId("reports-library").getByRole("heading", { name: "Tous les fichiers", exact: true })).toBeVisible();
 
     await page.getByRole("textbox", { name: "Rechercher par titre" }).fill("public");
     await page.getByRole("combobox", { name: "Période" }).selectOption("six_months");

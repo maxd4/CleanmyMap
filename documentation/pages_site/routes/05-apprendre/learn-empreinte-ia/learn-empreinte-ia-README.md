@@ -2,13 +2,14 @@
 
 ## Fiche canonique
 
-- **Route** : `/learn/empreinte-ia`
+- **Route canonique** : `/reports?tab=empreinte-ia`
+- **Compatibilité** : `/learn/empreinte-ia` redirige de façon permanente vers la vue canonique.
 - **Accès** : public pour le calcul anonyme; fonctionnalités de sauvegarde et de gestion authentifiées et owner-scoped.
-- **Fichier source** : `apps/web/src/app/learn/empreinte-ia/page.tsx`
-- **Clients de saisie, gestion et import** : `apps/web/src/app/learn/empreinte-ia/personal-ai-declaration-client.tsx`, `personal-ai-import-client.tsx`
+- **Fichier source de redirection** : `apps/web/src/app/learn/empreinte-ia/page.tsx`
+- **Clients de saisie, gestion et import** : `apps/web/src/components/reports/personal-ai-declaration-client.tsx`, `personal-ai-import-client.tsx`
 - **Owner scientifique et normalisation** : `apps/web/src/lib/environmental-impact-estimator/`
 - **Persistance** : `public.personal_ai_declarations`; lecture/suppression via RLS Clerk et toute création, édition, exclusion, réactivation ou import via `/api/personal-ai/*` et RPC internes `service_role` only.
-- **Famille visuelle** : Apprendre; accents d'impact repris du composant pédagogique.
+- **Famille visuelle** : Rapports; accents d'impact repris des composants pédagogiques.
 
 ## Parcours
 

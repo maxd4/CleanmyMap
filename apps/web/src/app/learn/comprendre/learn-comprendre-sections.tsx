@@ -67,7 +67,6 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
           <Zap className="h-6 w-6 text-amber-800" aria-hidden="true" />
           <h3 className="text-lg font-bold cmm-text-primary">{fr ? "Énergie, carbone et IA" : "Energy, carbon and AI"}</h3>
           <p className="cmm-text-body">{fr ? "Une consommation électrique et les émissions associées dépendent d'unités et d'hypothèses distinctes. Explorez le calculateur d'empreinte IA et ses incertitudes." : "Electricity use and associated emissions depend on different units and assumptions. Explore the AI footprint calculator and its uncertainties."}</p>
-          <CmmButton href="/learn/empreinte-ia" tone="secondary" size="sm">{fr ? "Mon empreinte IA" : "My AI footprint"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
         </CmmCard>
       </div>
     </>

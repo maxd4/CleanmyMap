@@ -22,6 +22,8 @@ export function DashboardHomePanel({ profile, locale }: { profile: AppProfile; l
           <h2 className="text-lg font-bold cmm-text-primary">{fr ? "Mon suivi" : "My activity"}</h2>
           <p className="text-sm cmm-text-secondary">{fr ? "Retrouvez vos participations documentées et les enregistrements accessibles." : "Find your documented participation and accessible records."}</p>
           <div className="flex flex-wrap gap-2">
+            <CmmButton href="/reports?tab=empreinte-ia" tone="secondary">{fr ? "Mon empreinte IA" : "My AI footprint"}</CmmButton>
+            <CmmButton href="/reports?tab=quotas" tone="secondary">{fr ? "Quotas des services" : "Service quotas"}</CmmButton>
             <CmmButton href="/profil/engagement" tone="primary">{fr ? "Mon dossier d'engagement" : "My engagement record"}</CmmButton>
             <CmmButton href="/profil/impact" tone="secondary">{fr ? "Mon impact personnel" : "My personal impact"}</CmmButton>
             <CmmButton href="/actions/history" tone="secondary">{fr ? "Historique terrain" : "Field history"}</CmmButton>

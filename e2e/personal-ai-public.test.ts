@@ -34,8 +34,8 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await dismissRejectedCookieBanner(page);
   await page.getByRole("button", { name: "Cartographie & Impact" }).click();
   await page.locator('[data-methodology-route-id="methodologie"] summary').click();
-  await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/learn/empreinte-ia");
-  await page.goto("/learn/empreinte-ia");
+  await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/reports?tab=empreinte-ia");
+  await page.goto("/reports?tab=empreinte-ia");
   await expect(page.getByRole("heading", { name: "Mon empreinte IA" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("30000");
   await page.getByLabel("Tokens de sortie visibles").fill("3000");
@@ -52,6 +52,7 @@ test("anonymous chatbot user gets a traceable quick scenario without tokens or p
   let privateApiCalls = 0;
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1; });
   await page.goto("/learn/empreinte-ia");
+  await expect(page).toHaveURL(/\/reports\?tab=empreinte-ia$/);
   await page.setViewportSize({ width: 375, height: 812 });
   await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Estimation rapide" })).toBeVisible();

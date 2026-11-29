@@ -55,6 +55,6 @@ describe("AiFootprintMethodologySection interactions", () => {
 
   it("offers the secondary link to the personal declaration page", () => {
     render();
-    expect(host.querySelector('a[href="/learn/empreinte-ia"]')?.textContent).toContain("Déclarer et estimer");
+    expect(host.querySelector('a[href="/reports?tab=empreinte-ia"]')?.textContent).toContain("Déclarer et estimer");
   });
 });

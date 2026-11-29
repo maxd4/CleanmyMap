@@ -197,6 +197,18 @@ describe("proxy route context", () => {
     expect(config.matcher).toContain(expectedMatcher);
   });
 
+  it("provides Clerk request context to private personal AI endpoints without making them anonymous-safe", async () => {
+    expect(CLERK_CONTEXT_API_ROUTE_PREFIXES).toContain("/api/personal-ai");
+    expect(PROXY_MATCHER_PATTERNS).toContain("/api/personal-ai(.*)");
+    expect(config.matcher).toContain("/api/personal-ai(.*)");
+    const request = new NextRequest("http://localhost/api/personal-ai/declarations", { method: "POST" });
+    expect(isAnonymousSafeApiRequest(request)).toBe(false);
+
+    const response = await proxy(request, {} as never);
+    expect(response?.status).toBe(200);
+    expect(clerkContextRequestMock).toHaveBeenCalledWith("/api/personal-ai/declarations", null);
+  });
+
   it("covers SPOGOMI server auth context without protecting public or team-session endpoints", () => {
     expect(CLERK_CONTEXT_API_ROUTE_PREFIXES).toContain("/api/spogomi");
     expect(config.matcher).toContain("/api/spogomi(.*)");

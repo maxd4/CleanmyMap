@@ -1,0 +1,265 @@
+/** @vitest-environment jsdom */
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PersonalAiDeclarationClient } from "./personal-ai-declaration-client";
+import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
+import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, personalAiDeclarationSchema } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const clerk = vi.hoisted(() => ({ useUser: vi.fn() }));
+vi.mock("@clerk/nextjs", () => ({ useUser: clerk.useUser }));
+
+let container: HTMLDivElement;
+let root: Root;
+
+function mount(element: ReactNode) {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  return act(async () => { root.render(element); });
+}
+
+async function click(button: HTMLButtonElement) {
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+}
+
+afterEach(async () => {
+  if (root) await act(async () => root.unmount());
+  container?.remove();
+  vi.unstubAllGlobals();
+});
+
+describe("personal AI declaration client", () => {
+  beforeEach(() => {
+    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
+  });
+
+  it("sends raw HTTP drafts for create and edit so the strict API normalizes them server-side", async () => {
+    const requests: Array<{ url: string; init: RequestInit }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      const method = init.method ?? "GET";
+      if (method === "POST" || method === "PATCH") requests.push({ url, init });
+      if (url === "/api/personal-ai/declarations?limit=50") {
+        return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
+      }
+      const body = JSON.parse(String(init.body)) as unknown;
+      const draft = method === "PATCH" ? (body as { declaration: unknown }).declaration : body;
+      const parsed = parsePersonalAiDeclaration(draft);
+      const item = {
+        id: "declaration-1", status: "ACTIVE", declaration: parsed,
+        snapshot: calculatePersonalAiDeclaration(parsed).snapshot, created_at: "2026-11-22T00:00:00.000Z",
+      };
+      return new Response(JSON.stringify({ item }), { status: method === "POST" ? 201 : 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await mount(<PersonalAiDeclarationClient />);
+    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer");
+    expect(calculate).toBeTruthy();
+    await click(calculate!);
+    const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé");
+    expect(save).toBeTruthy();
+    await click(save!);
+
+    expect(requests).toHaveLength(1);
+    const createBody = JSON.parse(String(requests[0]!.init.body)) as Record<string, unknown>;
+    expect(personalAiDeclarationSchema.safeParse(createBody).success).toBe(true);
+    expect(createBody).not.toHaveProperty("normalizationVersion");
+    expect(createBody.tokens).not.toHaveProperty("logicalTotal");
+
+    const row = container.querySelector('[data-declaration-id="declaration-1"]');
+    expect(row).toBeTruthy();
+    await click([...row!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
+    const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification");
+    expect(saveEdit).toBeTruthy();
+    await click(saveEdit!);
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.url).toBe("/api/personal-ai/declarations/declaration-1");
+    const updateBody = JSON.parse(String(requests[1]!.init.body)) as { declaration: Record<string, unknown> };
+    expect(personalAiDeclarationSchema.safeParse(updateBody.declaration).success).toBe(true);
+    expect(updateBody.declaration).not.toHaveProperty("normalizationVersion");
+    expect(updateBody.declaration.tokens).not.toHaveProperty("logicalTotal");
+  });
+
+  it("exercises the editable declaration fields and keeps the anonymous calculation local", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+    await act(async () => {
+      const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(checkbox, false);
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      const mainDates = [...container.querySelectorAll("label")].filter((label) => /Début de période|Fin exclusive/.test(label.textContent ?? ""));
+      mainDates.forEach((label, index) => { const input = label.querySelector<HTMLInputElement>("input")!; setValue.call(input, index === 0 ? "2026-11-01" : "2026-12-01"); input.dispatchEvent(new Event("change", { bubbles: true })); });
+      for (const select of container.querySelectorAll<HTMLSelectElement>("select")) {
+        if (select.closest("label")?.textContent?.includes("Environnement")) continue;
+        const option = [...select.options].find((candidate) => candidate.value && candidate.value !== select.value);
+        if (option) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, option.value); select.dispatchEvent(new Event("change", { bubbles: true })); }
+      }
+      for (const input of container.querySelectorAll<HTMLInputElement>('input[type="number"], input[type="text"]')) {
+        const fieldName = input.closest("label")?.textContent ?? "";
+        if (fieldName.includes("Puissance moyenne") || fieldName.includes("Durée de mesure") || fieldName.includes("Puissance à vide")) continue;
+        setValue.call(input, input.type === "number" ? "0" : fieldName.includes("Région physique") ? "FR" : "fixture");
+        input.dispatchEvent(new Event(input.type === "number" ? "input" : "change", { bubbles: true }));
+      }
+    });
+    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!;
+    await click(calculate);
+    expect(container.textContent).toContain("Résultats qualifiés");
+    expect(container.textContent).toContain("Le calcul reste anonyme sur cette page");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("offers reimport instead of generic editing for a stored import", async () => {
+    const imported = {
+      id: "imported-declaration-1", source_identity_hash: "a".repeat(64), status: "ACTIVE",
+      declaration: { provider: "OPENAI", periodStartUtc: null, periodEndUtc: null },
+      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null } },
+      created_at: "2026-11-22T00:00:00.000Z",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [imported], hasMore: false }), { status: 200 })));
+
+    await mount(<PersonalAiDeclarationClient />);
+
+    const row = container.querySelector('[data-declaration-id="imported-declaration-1"]');
+    expect(row?.textContent).toContain("réimportez la source");
+    expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Modifier")).toBe(false);
+    expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Exclure")).toBe(true);
+  });
+
+  it("updates status, paginates history and deletes only after explicit confirmation", async () => {
+    const item = {
+      id: "manual-1", status: "ACTIVE", source_identity_hash: "a".repeat(64),
+      declaration: { provider: "OPENAI", periodStartUtc: null, periodEndUtc: null },
+      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null } },
+      created_at: "2026-11-22T00:00:00.000Z",
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (init.method === "PATCH") return new Response(JSON.stringify({ item: { ...item, status: "EXCLUDED" } }), { status: 200 });
+      if (init.method === "DELETE") return new Response("{}", { status: 200 });
+      if (url.includes("offset=1")) return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
+      return new Response(JSON.stringify({ items: [item], hasMore: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    await mount(<PersonalAiDeclarationClient />);
+    const clickLabel = async (label: string) => {
+      const button = [...container.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
+      if (!button) throw new Error(`Button not found: ${label}`);
+      await act(async () => { button.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    };
+    const row = container.querySelector('[data-declaration-id="manual-1"]')!;
+    expect(row.textContent).toContain("Active");
+    expect(row.textContent).not.toContain("Modifier");
+    await clickLabel("Exclure");
+    expect(fetchMock).toHaveBeenCalledWith("/api/personal-ai/declarations/manual-1", expect.objectContaining({ method: "PATCH" }));
+    await clickLabel("Charger plus");
+    expect(container.textContent).not.toContain("Charger plus");
+    await clickLabel("Supprimer");
+    expect(fetchMock).toHaveBeenCalledWith("/api/personal-ai/declarations/manual-1", expect.objectContaining({ method: "DELETE" }));
+    expect(container.querySelector('[data-declaration-id="manual-1"]')).toBeNull();
+  });
+
+  it("keeps the anonymous quick chatbot path first and its personal impacts NA without sending a request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<>
+      <PersonalAiQuickScenarioClient isSignedIn={false} isLoaded />
+      <h2>Déclaration d’usage</h2>
+    </>);
+
+    const quickTitle = container.querySelector("#personal-ai-quick-title")!;
+    const declarationTitle = [...container.querySelectorAll("h2")].find((heading) => heading.textContent?.trim() === "Déclaration d’usage")!;
+    expect(quickTitle.compareDocumentPosition(declarationTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const selectors = [...container.querySelectorAll("select")];
+    expect(selectors[0]!.textContent).toContain("ChatGPT");
+    expect(selectors[0]!.textContent).toContain("Claude");
+    expect(selectors[0]!.textContent).toContain("Gemini");
+    expect(selectors.some((select) => select.textContent?.includes("Gratuite") && select.textContent.includes("Abonnement"))).toBe(true);
+
+    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte");
+    await click(calculate!);
+    expect(container.textContent).toContain("Énergie attribuable à cette activité : NA kWh. CO₂e et eau : NA.");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves an authenticated dated quick scenario and handles an API rejection", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: "Sauvegarde indisponible" }), { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiQuickScenarioClient isSignedIn isLoaded />);
+    const periodUnknown = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(periodUnknown, false);
+      periodUnknown.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const dates = container.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setValue.call(dates[0], "2026-11-01"); dates[0]!.dispatchEvent(new Event("change", { bubbles: true }));
+      setValue.call(dates[1], "2026-11-02"); dates[1]!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!;
+    await click(calculate);
+    const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer mon scénario");
+    expect(save).toBeTruthy();
+    await act(async () => { save!.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetchMock).toHaveBeenCalledWith("/api/personal-ai/declarations", expect.objectContaining({ method: "POST" }));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Sauvegarde indisponible");
+  });
+
+  it("edits a saved quick scenario through its event, saves the revision, and supports cancellation", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ item: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiQuickScenarioClient isSignedIn isLoaded />);
+    const set = async (element: HTMLInputElement | HTMLSelectElement, value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await set(container.querySelector("select")!, "OTHER");
+    const other = container.querySelector('input[maxlength="80"]')!;
+    await set(other, "Local assistant");
+    const unknown = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(unknown, false); unknown.dispatchEvent(new Event("change", { bubbles: true })); });
+    const dates = container.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    await set(dates[0]!, "2026-11-01"); await set(dates[1]!, "2026-11-02");
+    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!;
+    await click(calculate);
+    const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer mon scénario")!;
+    await act(async () => { save.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetchMock).toHaveBeenCalledWith("/api/personal-ai/declarations", expect.objectContaining({ method: "POST" }));
+
+    window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: {
+      id: "quick-1", declaration: { periodStartUtc: "2026-11-01T00:00:00.000Z", periodEndUtc: "2026-11-02T00:00:00.000Z", quickScenario: {
+        chatbot: "OTHER", chatbotLabel: "Local assistant", accessMode: "FREE", frequency: "DAILY", exchanges: 1,
+        questionCharacters: 20, answerCharacters: 40, imageUse: false, audioUse: null,
+      } },
+    } }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    const cancel = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Annuler la modification");
+    expect(cancel).toBeTruthy();
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
+    const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")!;
+    await act(async () => { saveEdit.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/personal-ai/declarations/quick-1", expect.objectContaining({ method: "PATCH" }));
+    window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: {
+      id: "quick-1", declaration: { periodStartUtc: null, periodEndUtc: null, quickScenario: {
+        chatbot: "OTHER", chatbotLabel: "Local assistant", accessMode: "FREE", frequency: "DAILY", exchanges: null,
+        questionCharacters: null, answerCharacters: null, imageUse: null, audioUse: null,
+      } },
+    } }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    const finalCancel = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Annuler la modification")!;
+    await click(finalCancel);
+    expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+});

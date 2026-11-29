@@ -77,6 +77,7 @@ export function FreePlanServicesMethodologyVisual({
       onSelect={setSelectedKey}
       hoveredKey={hoveredKey}
       onHover={setHoveredKey}
+      allowTabSwitch={displayMode === "both"}
     />
   );
 }

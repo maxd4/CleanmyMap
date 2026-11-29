@@ -4,6 +4,10 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 ## `CURRENT`
 
+- **Navigation `/reports` :** quatre onglets principaux : Génération, Analyse, Mon empreinte IA et Quotas des services. Dans Génération, `Mes fichiers` et `Tous les fichiers` sont deux sections indépendantes, fermées par défaut. `?tab=files` et `?tab=library` ouvrent respectivement ces sections ; l'historique personnel reste owner-scoped derrière AuthN/AuthZ, tandis que la bibliothèque publiée reste consultable anonymement via sa projection publique. Les chargements de section sont conditionnels. L'alias `pilotage` et les paramètres utiles `detail`, `actionId`, `resumeId` restent compatibles.
+- **Empreinte IA :** `/reports?tab=empreinte-ia` réutilise les formulaires, estimateurs, importeurs, API et politiques existants. Le calcul demeure anonyme ; l'enregistrement et la confirmation d'import restent privés et authentifiés. `/learn/empreinte-ia` redirige de façon permanente vers cette vue. Les empreintes personnelle, technique CleanMyMap et terrain restent distinctes ; `NA` et les provenances sont préservés.
+- **Quotas des services :** `/reports?tab=quotas` utilise les projections publiques et la présentation existante. Sa consultation ne déclenche pas de capture fournisseur. Méthodologie conserve les sources, explications et l'ancre historique `#quota-services`, avec accès à la vue interactive.
+
 - `POST /api/reports/ai-export` sert les configurations `single_action` et
   `multi_action` avec le même contrat strict, la même sélection canonique et
   les mêmes builders que la génération de rapport. Il produit un unique

@@ -9,5 +9,6 @@
 - **Sources runtime** : open-data-section.tsx, open-data-explorer.tsx, open-data-research.model.ts et GET /api/actions/map.
 - **Données et droits** : licence logicielle distincte de la licence des données ; pas de corpus exhaustif annoncé ni d'export privé.
 - **Palette** : surfaces neutres du design system et accents de famille.
+- **Passerelles Rapports** : la page propose des liens directs vers `/reports?tab=empreinte-ia` et `/reports?tab=quotas`, sans charger leurs données dans Open Data.
 
 [Présentation détaillée](./open-data-presentation-detaillee.md)

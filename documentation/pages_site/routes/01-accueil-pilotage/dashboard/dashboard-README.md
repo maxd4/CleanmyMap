@@ -49,6 +49,7 @@
 ## Navigation et chargement
 
 - Aujourd'hui (par défaut) : accès prioritaires du rôle actif, suivi des participations via le dossier d'engagement, historique terrain et profil. Aucun KPI collectif n'est présenté comme personnel.
+- La vue Aujourd'hui offre aussi les accès FR/EN directs à `/reports?tab=empreinte-ia` (calcul anonyme, sauvegarde authentifiée) et `/reports?tab=quotas` (projection publique des quotas). Ces liens ne chargent pas de données dans le dashboard.
 - Notifications : centre de suivi existant, chargé seulement à l'ouverture.
 - Indicateurs collectifs : agrégat de plateforme approuvé via `loadPilotageOverview`, comparaison sur 30 jours, dernière activité publiée disponible (qui peut être antérieure à la période), limites de source et recommandations ; aucun scope personnel implicite.
 - Engagement : parrainages et classement global par consentement existant, accès au profil détaillé, erreurs de données indépendantes.

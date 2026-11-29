@@ -11,6 +11,13 @@ test("targeted Vitest paths and V8 includes use the derived src-relative file on
   assert.ok(!arguments_.some((argument) => argument.includes("src/src/")));
 });
 
+test("targeted V8 escapes literal route-group parentheses", () => {
+  const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/app/(app)/reports/page-orchestration.tsx"] });
+
+  assert.deepEqual(arguments_.slice(1, 3), ["related", "src/app/(app)/reports/page-orchestration.tsx"]);
+  assert.ok(arguments_.includes("--coverage.include=src/app/\\(app\\)/reports/page-orchestration.tsx"));
+});
+
 test("FULL uses the global Vitest run and does not invent a changed-file allowlist", () => {
   const arguments_ = buildVitestArguments({ fullSuite: true, files: [] });
 
