@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import type { MobileAccountPayload } from './mobile-account-service'
+import { HarvestReportPanel } from '../actions/harvest-report-panel'
 import { RetrospectiveEditorPanel } from '../actions/retrospective-editor'
 import { CompletedMissionTrackPanel } from '../tracking/completed-mission-track-panel'
 import { ACTIVITY_LABELS, buildActivityHistory, filterActivityHistory, type ActivityKind } from './activity-history'
@@ -38,6 +39,7 @@ export function ActivityHistoryScreen({ account }: { account: MobileAccountPaylo
       <Text style={styles.helper}>{entry.date ?? 'Date indisponible'}</Text>
       <Text style={styles.text}>Statut : {entry.status}</Text>
       {entry.phase ? <Text style={styles.helper}>Étape : {entry.phase}</Text> : null}
+      {entry.kind === 'organization' && !['rejected', 'cancelled'].includes(entry.status) ? <HarvestReportPanel ownerId={account.identity.userId} actionId={entry.id} /> : null}
       {entry.kind === 'organization' && entry.phase === 'post_action_complete' && !['rejected', 'cancelled'].includes(entry.status) ? <RetrospectiveEditorPanel ownerId={account.identity.userId} actionId={entry.id} /> : null}
       {entry.kind === 'mission' ? <>
         <Text style={styles.text}>Distance finale : {entry.distanceM === null ? 'Non disponible' : entry.distanceM + ' m'}</Text>
