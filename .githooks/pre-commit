@@ -1,4 +1,9 @@
 #!/bin/sh
 set -eu
-hook_shell_winpid=$(ps -W | awk -v pid="$$" '$1 == pid { print $4; exit }')
-CMM_GIT_HOOK_STAGE=pre-commit CMM_GIT_HOOK_SHELL_PID="$hook_shell_winpid" exec npm run precommit:guard
+hook_shell_pid=$$
+case "$(uname -s 2>/dev/null || printf unknown)" in
+  MINGW*|MSYS*|CYGWIN*)
+    hook_shell_pid=$(ps -W | awk -v pid="$$" '$1 == pid { print $4; exit }')
+    ;;
+esac
+CMM_GIT_HOOK_STAGE=pre-commit CMM_GIT_HOOK_SHELL_PID="$hook_shell_pid" exec npm run precommit:guard

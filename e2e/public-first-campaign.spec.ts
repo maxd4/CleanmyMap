@@ -128,12 +128,13 @@ async function stubPublicMapResponse(
 
 test.describe("campaign 1 - public reading and late authentication", () => {
   test("public map renders anonymously", async ({ page }) => {
-    await page.goto("/actions/map");
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Cartographie des actions", { exact: true })).toBeVisible();
   });
 
   test("public directory renders anonymously", async ({ page }) => {
     await page.goto("/sections/annuaire");
+    await page.getByRole("tab", { name: "Annuaire", exact: true }).click();
     await expect(page.getByPlaceholder(/rechercher une structure/i)).toBeVisible();
     await expect(page.getByText("Connexion requise", { exact: true })).toHaveCount(0);
   });
@@ -141,6 +142,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
   test("public partner network renders anonymously", async ({ page }) => {
     await page.goto("/partners/network");
     await expect(page).toHaveURL(/\/sections\/annuaire$/);
+    await page.getByRole("tab", { name: "Annuaire", exact: true }).click();
     await expect(page.getByPlaceholder("Rechercher une structure, un domaine...", { exact: true })).toBeVisible();
   });
 
@@ -161,8 +163,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await dismissCookies(page);
     await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
 
-    await page.getByRole("button", { name: /Essentiel/i }).click();
-    await expect(page.getByRole("heading", { name: "Les informations essentielles" })).toBeVisible();
+    await expect(page.getByRole("main", { name: "Définir l'action" })).toBeVisible();
     await expect(page.getByLabel("Titre de l’action")).toBeVisible();
   });
 
@@ -174,9 +175,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await page.setViewportSize(viewport);
       await page.goto("/actions/new");
       await dismissCookies(page);
-      await page.getByRole("button", { name: /Essentiel/i }).click();
-
-      await expect(page.getByRole("heading", { name: "Les informations essentielles" })).toBeVisible();
+      await expect(page.getByRole("main", { name: "Définir l'action" })).toBeVisible();
       await expect(page.getByLabel("Titre de l’action")).toBeVisible();
       await expect(page.getByLabel("Date prévue")).toBeVisible();
       await expect(page.getByLabel("Heure de rendez-vous")).toBeVisible();
@@ -272,7 +271,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     const emptyMapPayload = buildPublicMapPayload([]);
     const getMapRequestCount = await stubPublicMapResponse(page, emptyMapPayload);
 
-    await page.goto("/actions/map");
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect.poll(() => getMapRequestCount(), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(emptyMapPayload.count).toBe(0);
@@ -319,7 +318,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     ]);
     const getMapRequestCount = await stubPublicMapResponse(page, mapPayload);
 
-    await page.goto("/actions/map");
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect.poll(() => getMapRequestCount(), { timeout: 30_000 }).toBeGreaterThan(0);
 
@@ -339,7 +338,11 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await mkdir(downloadDirectory, { recursive: true });
 
     async function downloadFormat(format: "CSV" | "GeoJSON" | "PNG") {
-      await exportButton.click();
+      // Desktop Safari opens hover menus as the pointer crosses the trigger;
+      // a click on an already hover-open menu then closes it. Keyboard opening
+      // exercises the same accessible export path consistently per engine.
+      await exportButton.focus();
+      await exportButton.press("Enter");
       const menuItem = page.getByRole("menuitem", { name: new RegExp(`^${format}`) });
       await expect(menuItem).toBeVisible();
       const downloadPromise = page.waitForEvent("download", { timeout: 30_000 });

@@ -54,7 +54,6 @@ function sanitizePrintableHtml(reportWindow: Window, html: string, trustedCss?: 
 type PrintableWindowWatch = {
   reportWindow: Window;
   documentUrl: string;
-  initialDocument: Document | null;
   options: PrintableWindowOptions;
   settled: boolean;
   observedDocument: Document | null;
@@ -117,7 +116,10 @@ function inspectPrintableWindow(watch: PrintableWindowWatch): void {
     currentDocument.addEventListener("readystatechange", watch.inspectListener);
   }
 
-  if (currentDocument !== watch.initialDocument && currentUrl === watch.documentUrl && currentDocument.readyState === "complete") {
+  // WebKit may preserve the Document wrapper across a blob: navigation. The
+  // document's own URL distinguishes the loaded print document from the
+  // initial about:blank document without relying on wrapper identity.
+  if (currentUrl === watch.documentUrl && currentDocument.URL === watch.documentUrl && currentDocument.readyState === "complete") {
     finishPrintableWindow(watch, currentDocument);
     return;
   }
@@ -127,14 +129,12 @@ function inspectPrintableWindow(watch: PrintableWindowWatch): void {
 function startPrintableWindowWatch(
   reportWindow: Window,
   documentUrl: string,
-  initialDocument: Document | null,
   options: PrintableWindowOptions,
 ): void {
   const watch = {} as PrintableWindowWatch;
   Object.assign(watch, {
     reportWindow,
     documentUrl,
-    initialDocument,
     options,
     settled: false,
     observedDocument: null,
@@ -169,9 +169,7 @@ export function renderReportHtmlWindow(
     throw new PrintableReportDeliveryError();
   }
 
-  let initialDocument: Document | null = null;
   try {
-    initialDocument = reportWindow.document;
     reportWindow.location.replace(documentUrl);
   } catch {
     URL.revokeObjectURL(documentUrl);
@@ -179,7 +177,7 @@ export function renderReportHtmlWindow(
     throw new PrintableReportDeliveryError();
   }
 
-  startPrintableWindowWatch(reportWindow, documentUrl, initialDocument, options);
+  startPrintableWindowWatch(reportWindow, documentUrl, options);
 }
 
 export function getDefaultPrintableWindowOptions(): PrintableWindowOptions {

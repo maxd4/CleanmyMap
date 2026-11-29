@@ -68,9 +68,24 @@ export async function startWithoutCookieConsent(page) {
 
 /** Shared UI fallback for isolated browser contexts that cannot use storageState. */
 export async function dismissRejectedCookieBanner(page) {
+  // Wait for the client navigation shell before concluding that no banner exists.
+  // On slower engines the consent UI can mount after DOMContentLoaded.
+  await page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue/i })
+    .waitFor({ state: "visible", timeout: 15_000 })
+    .catch(() => undefined);
+  await page.waitForFunction((storageKey) => {
+    const banner = document.querySelector("[data-cmm-cookie-consent-banner]");
+    if (banner) return true;
+    try {
+      const consent = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+      return (consent?.choice === "rejected" || consent?.choice === "accepted")
+        && !(consent.choice === "accepted" && consent.ageBand === "unknown");
+    } catch {
+      return false;
+    }
+  }, COOKIE_CONSENT_KEY, { timeout: 15_000 });
   const banner = page.locator("[data-cmm-cookie-consent-banner]");
-  const present = await banner.waitFor({ state: "visible", timeout: 5_000 }).then(() => true).catch(() => false);
-  if (!present) return;
+  if (!(await banner.isVisible().catch(() => false))) return;
   const reject = page.getByRole("button", { name: "Tout refuser", exact: true });
   await reject.click();
   await banner.waitFor({ state: "hidden" });

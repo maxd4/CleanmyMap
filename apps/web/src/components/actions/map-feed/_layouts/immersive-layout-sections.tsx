@@ -72,6 +72,7 @@ export function ImmersiveLayoutMapFrame({
 }: ImmersiveLayoutMapFrameProps) {
   const {
     items,
+    isLoading,
     mapCanvasError,
     MapCanvas,
     tone,
@@ -95,12 +96,28 @@ export function ImmersiveLayoutMapFrame({
         </div>
       ) : !isInitialViewportResolved ? (
         <MapLoadingState fullViewport={fullViewport} compact={compact} tone={tone} />
-      ) : !hasItems ? (
-        <MapEmptyStateFromLayout layoutProps={layoutProps} mode={emptyMode} />
       ) : !MapCanvas ? (
         <MapLoadingState fullViewport={fullViewport} compact={compact} tone={tone} />
       ) : (
-        <MapCanvasView layoutProps={layoutProps} fullViewport={fullViewport} />
+        <>
+          <MapCanvasView layoutProps={layoutProps} fullViewport={fullViewport} />
+          {isLoading ? (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Chargement des actions de la carte"
+              className="pointer-events-none absolute bottom-3 left-1/2 z-[1100] -translate-x-1/2 rounded-full border border-sky-200 bg-white/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-lg"
+            >
+              Actualisation des actions…
+            </div>
+          ) : !hasItems ? (
+            <div className="pointer-events-none absolute inset-0 z-[800] flex items-center justify-center p-3">
+              <div className="pointer-events-auto max-h-full w-full max-w-2xl overflow-auto">
+                <MapEmptyStateFromLayout layoutProps={layoutProps} mode={emptyMode} />
+              </div>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );

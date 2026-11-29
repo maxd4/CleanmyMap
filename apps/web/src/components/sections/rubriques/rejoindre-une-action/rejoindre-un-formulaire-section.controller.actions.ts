@@ -214,6 +214,7 @@ export function useJoinFormSectionActions({
     try {
       const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/group-join`, {
         method: "DELETE",
+        ...(organizationId ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId }) } : {}),
       });
 
       const payload = (await response.json()) as LeaveActionResponse | { error?: string };

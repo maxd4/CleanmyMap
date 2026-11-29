@@ -3,7 +3,7 @@ name: e2e-supabase-ephemeral
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL') || github.event_name == 'schedule' && 'FULL' || 'DEVELOPMENT' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'FULL' || inputs.validation_mode == 'RELEASE') && 'FULL_OR_RELEASE') || (github.event_name == 'schedule' && 'FULL') || 'DEVELOPMENT' }}
   # Do not discard a long-lived ephemeral proof when a later push arrives.
   cancel-in-progress: false
 
@@ -13,13 +13,14 @@ on:
   workflow_dispatch:
     inputs:
       validation_mode:
-        description: "DEVELOPMENT (proportionné au diff) ou FULL (campagne complète)"
+        description: "DEVELOPMENT (diff), FULL (campagne complète) ou RELEASE (campagne de publication)"
         required: true
         default: DEVELOPMENT
         type: choice
         options:
           - DEVELOPMENT
           - FULL
+          - RELEASE
   push:
     branches:
       - main
@@ -98,6 +99,8 @@ on:
       - "scripts/ci/e2e-project-catalog.mjs"
       - "scripts/ci/select-e2e-sql-plan.mjs"
       - "scripts/ci/ci-timing-report.mjs"
+      - "scripts/ci/**"
+      - ".githooks/**"
       - "scripts/dev/**"
       - ".github/workflows/e2e-supabase.yml"
       - "playwright.config.ts"
@@ -127,6 +130,8 @@ on:
       - "scripts/ci/e2e-project-catalog.mjs"
       - "scripts/ci/select-e2e-sql-plan.mjs"
       - "scripts/ci/ci-timing-report.mjs"
+      - "scripts/ci/**"
+      - ".githooks/**"
       - "scripts/dev/**"
       - "apps/web/src/lib/spogomi/**"
       - "apps/web/src/app/api/spogomi/**"
@@ -207,6 +212,7 @@ jobs:
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}
       run_persistent_e2e: ${{ steps.select.outputs.run_persistent_e2e }}
       playwright_projects: ${{ steps.select.outputs.playwright_projects }}
+      run_browser_compatibility: ${{ steps.select.outputs.run_browser_compatibility }}
       unmapped_e2e_files: ${{ steps.select.outputs.unmapped_e2e_files }}
       reason: ${{ steps.select.outputs.reason }}
       inputs_digest: ${{ steps.select.outputs.inputs_digest }}
@@ -234,6 +240,64 @@ jobs:
           VALIDATION_MODE: ${{ inputs.validation_mode }}
         run: node scripts/ci/select-e2e-sql-plan.mjs
 
+  script-portability:
+    name: Portable script contracts (${{ matrix.os }})
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies without lifecycle scripts
+        timeout-minutes: 10
+        run: npm ci --ignore-scripts
+
+      - name: Run portable script and selector contracts
+        run: npm run test:portable:scripts
+
+      - name: Verify PowerShell selection and Unicode argument passing
+        run: node scripts/ci/run-powershell.mjs scripts/ci/portable-powershell-smoke.ps1 "été avec espaces"
+
+      - name: Run PowerShell filesystem self-test
+        run: npm run audit:repository-tree:self-test
+
+      - name: Parse touched PowerShell owners
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "scripts/ci/portable-powershell-smoke.ps1",
+            "scripts/ci/pre_commit_guard.ps1",
+            "scripts/ci/pre_push_guard.ps1",
+            "scripts/ci/release-finalization-lock.ps1",
+            "scripts/audits/audit-repository-tree.helpers.ps1"
+          )
+          foreach ($scriptPath in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "$scriptPath contains PowerShell syntax errors: $($errors -join '; ')" }
+          }
+
+      - name: Validate Git hook shell syntax
+        shell: bash
+        run: bash -n .githooks/pre-commit .githooks/pre-push .githooks/post-commit
+
   persistent-e2e:
     name: Persistent E2E on ephemeral Supabase
     needs: plan
@@ -243,7 +307,7 @@ jobs:
     # Hosted runner only. The generated Supabase network was absent in recent
     # failures, so the existing CLI lane receives one run-scoped bridge network.
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
 
@@ -413,23 +477,37 @@ jobs:
         run: |
           ./node_modules/.bin/supabase db query --workdir apps/web --local "notify pgrst, 'reload schema';"
 
-      - name: Restore Playwright Chromium cache
+      - name: Restore selected Playwright browser cache
         if: needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true'
         id: playwright_cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-playwright-${{ needs.plan.outputs.run_browser_compatibility }}-${{ hashFiles('package-lock.json') }}
 
-      - name: Install Playwright Chromium browser (cache miss)
+      - name: Install selected Playwright browsers (cache miss)
         if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit != 'true'
-        run: ./node_modules/.bin/playwright install --with-deps chromium
+        env:
+          RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
+        run: |
+          browsers=(chromium)
+          if [[ "$RUN_BROWSER_COMPATIBILITY" == "true" ]]; then
+            browsers+=(firefox webkit)
+          fi
+          ./node_modules/.bin/playwright install --with-deps "${browsers[@]}"
 
-      - name: Install Playwright system dependencies (cache hit)
+      - name: Install selected Playwright system dependencies (cache hit)
         if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit == 'true'
-        run: ./node_modules/.bin/playwright install-deps chromium
+        env:
+          RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
+        run: |
+          browsers=(chromium)
+          if [[ "$RUN_BROWSER_COMPATIBILITY" == "true" ]]; then
+            browsers+=(firefox webkit)
+          fi
+          ./node_modules/.bin/playwright install-deps "${browsers[@]}"
 
-      - name: Run SPOGOMI business tests (FULL campaign)
+      - name: Run SPOGOMI business tests (FULL/RELEASE campaign)
         if: needs.plan.outputs.run_spogomi_business_tests == 'true'
         run: |
           npm run test -w apps/web -- \

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { resolvePowerShellExecutable } from "./clean-local-temp.mjs";
+import { fileURLToPath } from "node:url";
 
-const repoRoot = resolve(process.cwd());
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const scriptName = "report-local-dev-processes.mjs";
 const patterns = [
   "cleanmymap-main",
@@ -22,10 +23,6 @@ const patterns = [
   "npm run test",
   "npm run build",
 ];
-
-function escapeForSingleQuotes(value) {
-  return String(value).replaceAll("'", "''");
-}
 
 function classifyProcess(commandLine, name) {
   const haystack = `${name ?? ""} ${commandLine ?? ""}`.toLowerCase();
@@ -53,71 +50,85 @@ function classifyProcess(commandLine, name) {
   return "other";
 }
 
-const psScript = [
-  "$patterns = @(",
-  patterns.map((pattern) => `'${escapeForSingleQuotes(pattern)}'`).join(", "),
-  ")",
-  "Get-CimInstance Win32_Process |",
-  "  Where-Object {",
-  "    $cmd = $_.CommandLine",
-  "    if (-not $cmd) { return $false }",
-  `    if ($cmd -match [regex]::Escape('${escapeForSingleQuotes(scriptName)}')) { return $false }`,
-  "    $haystack = ($cmd + ' ' + $_.Name).ToLowerInvariant()",
-  "    foreach ($pattern in $patterns) {",
-  "      if ($haystack -like ('*' + $pattern.ToLowerInvariant() + '*')) { return $true }",
-  "    }",
-  "    return $false",
-  "  } |",
-  "  Select-Object ProcessId, ParentProcessId, Name, CommandLine |",
-  "  Sort-Object Name, ProcessId |",
-  "  ConvertTo-Json -Depth 4",
-].join("\n");
-
-const powershell = resolvePowerShellExecutable();
-if (!powershell) {
-  throw new Error("HOST_ENVIRONMENT: Windows PowerShell was not found in the trusted system directory.");
+export function parsePosixProcessInventory(raw) {
+  return String(raw).split(/\r?\n/).flatMap((line) => {
+    const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/);
+    if (!match) return [];
+    return [{
+      ProcessId: Number(match[1]),
+      ParentProcessId: Number(match[2]),
+      Name: match[3],
+      CommandLine: match[4] || match[3],
+    }];
+  });
 }
 
-const raw = execFileSync(
-  powershell,
-  ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript],
-  {
-    cwd: repoRoot,
-    encoding: "utf8",
-  },
-).trim();
-
-let processes = [];
-if (raw.length > 0) {
-  const parsed = JSON.parse(raw);
-  processes = Array.isArray(parsed) ? parsed : [parsed];
+export function redactCommandLine(commandLine) {
+  return String(commandLine)
+    .replace(/((?:token|secret|password|api[-_]?key|authorization|cookie|credential|service[_-]?role[_-]?key)(?:=|\s+))("[^"]*"|'[^']*'|[^\s]+)/gi, "$1[REDACTED]")
+    .replace(/([?&](?:token|secret|password|key)=)[^&\s]+/gi, "$1[REDACTED]");
 }
 
-if (processes.length === 0) {
-  console.log("[local-dev-processes] No likely CleanMyMap dev processes found.");
-  process.exit(0);
+export function readProcessInventory({
+  platform = process.platform,
+  execFileSyncImpl = execFileSync,
+  env = process.env,
+} = {}) {
+  if (platform === "win32") {
+    const powershell = resolvePowerShellExecutable({ platform, env });
+    if (!powershell) throw new Error("HOST_ENVIRONMENT: PowerShell is required to inspect local Windows processes.");
+    const output = execFileSyncImpl(powershell, [
+      "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress",
+    ], { cwd: repoRoot, encoding: "utf8" }).trim();
+    if (!output) return [];
+    const parsed = JSON.parse(output);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  }
+  const args = platform === "darwin"
+    ? ["-axo", "pid=,ppid=,comm=,args="]
+    : ["-eo", "pid=,ppid=,comm=,args="];
+  return parsePosixProcessInventory(execFileSyncImpl("ps", args, { cwd: repoRoot, encoding: "utf8" }));
 }
 
-const rows = processes.map((process) => ({
-  pid: process.ProcessId,
-  parentPid: process.ParentProcessId ?? "",
-  name: process.Name ?? "",
-  kind: classifyProcess(process.CommandLine, process.Name),
-  commandLine: process.CommandLine ?? "",
-}));
+function main() {
+  const processes = readProcessInventory().filter((candidate) => {
+    const commandLine = candidate.CommandLine ?? "";
+    if (commandLine.includes(scriptName)) return false;
+    const haystack = `${commandLine} ${candidate.Name ?? ""}`.toLowerCase();
+    return patterns.some((pattern) => haystack.includes(pattern.toLowerCase()));
+  });
 
-console.log(`[local-dev-processes] repo=${repoRoot}`);
-console.log(`[local-dev-processes] matches=${rows.length}`);
-console.log("");
+  if (processes.length === 0) {
+    console.log("[local-dev-processes] No likely CleanMyMap dev processes found.");
+    return;
+  }
 
-for (const row of rows) {
-  console.log(
-    [
-      String(row.pid).padEnd(7),
-      String(row.parentPid).padEnd(7),
-      row.name.padEnd(26),
-      row.kind.padEnd(12),
-      row.commandLine,
-    ].join(" | "),
-  );
+  const rows = processes.map((process) => ({
+    pid: process.ProcessId,
+    parentPid: process.ParentProcessId ?? "",
+    name: process.Name ?? "",
+    kind: classifyProcess(process.CommandLine, process.Name),
+    commandLine: redactCommandLine(process.CommandLine ?? ""),
+  }));
+
+  console.log(`[local-dev-processes] repo=${repoRoot}`);
+  console.log(`[local-dev-processes] matches=${rows.length}`);
+  console.log("");
+
+  for (const row of rows) {
+    console.log(
+      [
+        String(row.pid).padEnd(7),
+        String(row.parentPid).padEnd(7),
+        row.name.padEnd(26),
+        row.kind.padEnd(12),
+        row.commandLine,
+      ].join(" | "),
+    );
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  main();
 }

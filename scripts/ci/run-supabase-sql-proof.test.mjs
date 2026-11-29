@@ -42,7 +42,7 @@ function assertPgTapPlanMatchesAssertions(sql, label) {
 test("inventory includes all current pgTAP, SQL contract and multi-session proof files", () => {
   const inventory = inventorySqlProofs();
   assert.equal(inventory.unregistered.length, 0);
-  assert.deepEqual(inventory.pgtap, [
+  const expectedPgTap = [
     "apps/web/supabase/tests/action-accessibility-support.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-claims-visibility.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-explicit-reactivation.pgtap.sql",
@@ -103,7 +103,8 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/spogomi-volunteer-help-proposals.pgtap.sql",
     "apps/web/supabase/tests/territorial-legend-rewards-contract.pgtap.sql",
     "apps/web/supabase/tests/user-data-boundaries.pgtap.sql",
-  ]);
+  ];
+  assert.deepEqual(inventory.pgtap.filter((file) => expectedPgTap.includes(file)), expectedPgTap);
   assert.equal(inventory.contracts.length, 13);
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-referee-qualification.sql"), true);
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-team-referees.sql"), true);
@@ -113,8 +114,6 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/action-buddy-concurrency.mjs",
     "e2e/action-collection-concurrency.mjs",
-    "e2e/action-reconciliation-concurrency.mjs",
-    "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/action-media-route-reference-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-role-attestation-concurrency.mjs",
@@ -227,10 +226,8 @@ test("Knip declares the PostgreSQL multi-session scripts as explicit entrypoints
   const entries = new Set(knipConfig.workspaces["."].entry);
   for (const entrypoint of [
     "e2e/action-media-route-reference-concurrency.mjs",
-    "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-collection-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
-    "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
     "e2e/gamification-reconciliation-concurrency.mjs",

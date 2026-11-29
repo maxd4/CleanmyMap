@@ -32,11 +32,11 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
 
-  assert.match(packageJson.scripts["precommit:guard"], /pre_commit_guard\.ps1/);
-  assert.match(packageJson.scripts["checks:staged:quick"], /check_changed_quick\.ps1 -StagedOnly/);
+  assert.match(packageJson.scripts["precommit:guard"], /run-powershell\.mjs scripts\/ci\/pre_commit_guard\.ps1/);
+  assert.match(packageJson.scripts["checks:staged:quick"], /run-powershell\.mjs scripts\/checks\/check_changed_quick\.ps1 -StagedOnly/);
   assert.match(guard, /check_changed_quick\.ps1 -StagedOnly/);
   assert.doesNotMatch(guard, /run-staged-web-coverage\.mjs/);
-  assert.match(guard, /does not block a local commit on missing or insufficient behavioral or V8 evidence/s);
+  assert.match(guard, /it does not block[\s\S]{0,100}local commits when that evidence is missing or insufficient/);
   for (const qualityGuard of ["check-complexity-policy", "check-top-heavy-files", "quality:complexity", "quality:top-heavy"]) {
     assert.doesNotMatch(guard, new RegExp(qualityGuard.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\$&")));
   }
@@ -120,7 +120,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(testsJob, /validation-policy\.mjs --assert-full-suite/);
   assert.match(testsJob, /github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
   assert.match(testsJob, /web_coverage_relevant/);
-  assert.match(testsJob, /npm run test:coverage/);
+  assert.match(testsJob, /npm run test -w apps\/web/);
   assert.match(testsJob, /run-targeted-web-coverage\.mjs --base-ref/);
   assert.match(testsJob, /CMM_COVERAGE_BASE_SHA/);
   assert.match(testsJob, /coverage-targeted-tests\.json/);
@@ -134,7 +134,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(coverageJob, /actions\/download-artifact@/);
   assert.match(coverageJob, /name: web-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}[\s\S]*path: \./);
   assert.match(coverageJob, /Verify Web coverage artifact layout/);
-  assert.match(coverageJob, /artifacts\/coverage-publication\/\$\{CANDIDATE_SHA\}\/web/);
+  assert.match(workflow, /coverage-diagnostics-\$\{\{ env\.CANDIDATE_SHA \}\}/);
   assert.match(coverageJob, /--from-existing-summary/);
   assert.doesNotMatch(coverageJob, /npm run test\s/);
   assert.match(extractJob(workflow, "web-vercel-audit"), /npm run audit:vercel:ci/);
@@ -151,7 +151,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const mobileJob = extractJob(workflow, "mobile-validation");
   assert.match(mobileJob, /^    needs: scope$/m);
   assert.match(mobileJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'/);
-  for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run mobile:coverage", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
+  for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run test -w apps/mobile", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
     assert.match(mobileJob, new RegExp(command.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")), command);
   }
   assert.match(mobileJob, /name: mobile-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}[\s\S]*artifacts\/coverage-publication/);
@@ -318,13 +318,19 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
 
   assert.match(preCommitHook, /npm run precommit:guard/);
   assert.match(preCommitHook, /CMM_GIT_HOOK_STAGE=pre-commit/);
+  assert.match(preCommitHook, /MINGW\*\|MSYS\*\|CYGWIN\*/);
+  assert.match(preCommitHook, /hook_shell_pid=\$\$/);
   assert.match(preCommitHook, /ps -W \| awk/);
+  assert.match(preCommitHook, /exec npm run precommit:guard/);
   assert.match(preCommitHook, /CMM_GIT_HOOK_SHELL_PID=/);
-  assert.match(postCommitHook, /release-finalization-lock\.ps1/);
+  assert.match(postCommitHook, /run-powershell\.mjs scripts\/ci\/release-finalization-lock\.ps1/);
   assert.match(postCommitHook, /CMM_GIT_HOOK_SHELL_PID=/);
-  assert.match(packageJson.scripts["prepush:guard"], /pre_push_guard\.ps1/);
+  assert.match(packageJson.scripts["precommit:guard"], /run-powershell\.mjs scripts\/ci\/pre_commit_guard\.ps1/);
+  assert.match(packageJson.scripts["prepush:guard"], /run-powershell\.mjs scripts\/ci\/pre_push_guard\.ps1/);
   assert.match(prePushHook, /exec npm run prepush:guard/);
   assert.match(prePushHook, /CMM_GIT_HOOK_STAGE=pre-push/);
+  assert.match(prePushHook, /MINGW\*\|MSYS\*\|CYGWIN\*/);
+  assert.match(prePushHook, /hook_shell_pid=\$\$/);
   assert.match(prePushHook, /ps -W \| awk/);
   assert.match(prePushHook, /CMM_GIT_HOOK_SHELL_PID=/);
   assert.match(prePushHook, /"\$@"/);

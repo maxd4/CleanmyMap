@@ -164,6 +164,7 @@ function configurePageState({
   handleViewportChange?: ReturnType<typeof vi.fn>;
   items?: unknown[];
 } = {}) {
+  const setZoneQuery = vi.fn();
   mocks.useActionsMapFilters.mockReturnValue({
     filters: {
       days: 30,
@@ -172,7 +173,7 @@ function configurePageState({
       visibleCategories: {},
     },
     setDateScope: vi.fn(),
-    setZoneQuery: vi.fn(),
+    setZoneQuery,
     toggleCategory: vi.fn(),
     resetFilters: vi.fn(),
   });
@@ -201,6 +202,7 @@ function configurePageState({
     partialSourcesLabel: "inconnues",
     hasPartialSource: false,
   });
+  return { setZoneQuery };
 }
 
 function renderPage() {
@@ -343,5 +345,18 @@ describe("ActionsMapPageClient initial viewport contract", () => {
     const selectedFeedContentProps = mocks.feedContentProps.mock.calls.at(-1)?.[0] as unknown as FeedContentProps;
     selectedFeedContentProps.onOpenAction("action-1");
     expect(mocks.routerPush).toHaveBeenCalledWith("/actions/map", { scroll: false });
+  });
+
+  it("does not navigate when a filter changes without a selected action", () => {
+    const { setZoneQuery } = configurePageState();
+    renderPage();
+    const feedContentProps = mocks.feedContentProps.mock.calls[0]?.[0] as unknown as FeedContentProps & {
+      onZoneQueryChange: (query: string) => void;
+    };
+
+    feedContentProps.onZoneQueryChange("Paris");
+
+    expect(setZoneQuery).toHaveBeenCalledWith("Paris");
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 });

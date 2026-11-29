@@ -28,6 +28,7 @@ function createRealDomReportWindow() {
     href: "about:blank",
     replace: vi.fn((url: string) => {
       location.href = url;
+      loadedDom.reconfigure({ url });
       currentDocument = loadedDocument;
     }),
   };

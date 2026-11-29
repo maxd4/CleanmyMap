@@ -695,12 +695,27 @@ distante. Lancer d'abord l'application locale puis le runner ; le rapport JSON
 est écrit sous `artifacts/performance/<runId>/`. Définir
 `CMM_PERF_SERVER_PROFILE` explicitement (par exemple `next-dev` ou
 `next-start-production-build`) pour qualifier la source.
-`CMM_PERF_REPETITIONS` accepte 1 à 5 répétitions (utiliser au moins 3 pour une
-comparaison), et les variables
+`CMM_PERF_REPETITIONS` accepte 5 à 20 répétitions (défaut 5). Le rapport
+calcule par moteur/route/mode/cache la médiane, Q1, Q3, minimum, maximum et le
+nombre d'échantillons valides pour LCP, CLS, JavaScript transféré, requêtes,
+tâches longues, Event Timing et heap JS quand disponibles. Les variables
 `CMM_PERF_ROUTES`, `CMM_PERF_MODES` et `CMM_PERF_ENGINES` permettent de cibler
 une campagne sans changer son protocole. Le mode est posé dans le cookie et le
 stockage local de chaque contexte puis vérifié dans l'attribut runtime
 `data-display-mode`.
+
+Le test d'interaction de `/actions/map` ouvre les filtres, saisit « Paris » et
+attend la persistance locale avant de relever Event Timing et le temps de
+retour Playwright ; il réinitialise ensuite le filtre. Le temps de retour inclut
+le transport de l'automatisation et n'est pas une mesure INP. Pour isoler le
+rendu cartographique, la fixture par défaut `synthetic-map-v1-200` intercepte
+l'API et fournit 200 points synthétiques déterministes ; elle n'inclut donc pas
+le coût serveur ou réseau du backend. `CMM_PERF_MAP_FIXTURE=live-local` mesure
+l'API locale et son jeu de données courant, qui n'est déterministe que si
+l'opérateur identifie et stabilise explicitement cette source. Le rapport
+conserve l'identifiant non sensible de fixture, le SHA Git, une empreinte
+SHA-256 du diff et des fichiers non suivis, le build Next lorsqu'il existe, les
+versions navigateur, Node, Playwright et les caractéristiques de l'hôte.
 
 Chaque répétition distingue un contexte navigateur neuf d'un rechargement dans
 le même contexte. « Froid » signifie donc cache HTTP de contexte neuf, pas cache
@@ -713,8 +728,9 @@ mêmes versions, build, données, session, matériel, viewport, modes et état d
 cache avant/après, idéalement sur build optimisé.
 
 Le runner enregistre LCP, CLS, ressources/requêtes et octets JavaScript
-transférés, tâches longues et métadonnées de réponses API ; pour la carte, il
-ne conserve que le nombre d'éléments retournés, jamais leurs contenus. INP n'est
+transférés, tâches longues et métadonnées de réponses API. Pour une API locale,
+il conserve uniquement le nombre d'éléments et leurs recouvrements en mémoire,
+jamais leurs contenus ou identifiants dans le rapport. INP n'est
 pas mesuré sans interaction métier représentative ; les durées Event Timing
 restent des observations, pas un INP. CPU n'est pas échantillonné, et la mémoire
 disponible sous Chromium est uniquement une estimation du heap JavaScript ;

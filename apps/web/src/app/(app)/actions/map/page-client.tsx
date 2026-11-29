@@ -44,13 +44,16 @@ export function ActionsMapPageClient({
 function useActionsMapSelectionHandlers({ router, pathname, searchParams, requestedActionId, filterControls }: { router: ReturnType<typeof useRouter>; pathname: string; searchParams: ReturnType<typeof useSearchParams>; requestedActionId: string | null; filterControls: ReturnType<typeof useActionsMapFilters> }) {
   const { setDateScope, setZoneQuery, setContextFilter, toggleCategory, resetFilters } = filterControls;
   const updateSelectionUrl = useCallback((actionId: string | null) => { router.push(buildActionsMapSelectionHref(pathname, searchParams.toString(), actionId), { scroll: false }); }, [pathname, router, searchParams]);
+  const clearSelectedActionFromUrl = useCallback(() => {
+    if (requestedActionId) updateSelectionUrl(null);
+  }, [requestedActionId, updateSelectionUrl]);
   const handleSelectAction = useCallback((actionId: string) => updateSelectionUrl(requestedActionId === actionId ? null : actionId), [requestedActionId, updateSelectionUrl]);
-  const handleDateScopeChange = useCallback((dateScopeValue: ActionsMapDateScope) => { updateSelectionUrl(null); setDateScope(dateScopeValue); }, [setDateScope, updateSelectionUrl]);
-  const handleZoneQueryChange = useCallback((zoneQueryValue: string) => { updateSelectionUrl(null); setZoneQuery(zoneQueryValue); }, [setZoneQuery, updateSelectionUrl]);
-  const handleContextFilterChange = useCallback((contextFilterValue: ActionContextFilter) => { updateSelectionUrl(null); setContextFilter(contextFilterValue); }, [setContextFilter, updateSelectionUrl]);
-  const handleCategoryToggle = useCallback((category: MarkerCategory) => { updateSelectionUrl(null); toggleCategory(category); }, [toggleCategory, updateSelectionUrl]);
-  const handleResetFilters = useCallback(() => { updateSelectionUrl(null); resetFilters(); }, [resetFilters, updateSelectionUrl]);
-  const clearSelection = useCallback(() => updateSelectionUrl(null), [updateSelectionUrl]);
+  const handleDateScopeChange = useCallback((dateScopeValue: ActionsMapDateScope) => { clearSelectedActionFromUrl(); setDateScope(dateScopeValue); }, [clearSelectedActionFromUrl, setDateScope]);
+  const handleZoneQueryChange = useCallback((zoneQueryValue: string) => { clearSelectedActionFromUrl(); setZoneQuery(zoneQueryValue); }, [clearSelectedActionFromUrl, setZoneQuery]);
+  const handleContextFilterChange = useCallback((contextFilterValue: ActionContextFilter) => { clearSelectedActionFromUrl(); setContextFilter(contextFilterValue); }, [clearSelectedActionFromUrl, setContextFilter]);
+  const handleCategoryToggle = useCallback((category: MarkerCategory) => { clearSelectedActionFromUrl(); toggleCategory(category); }, [clearSelectedActionFromUrl, toggleCategory]);
+  const handleResetFilters = useCallback(() => { clearSelectedActionFromUrl(); resetFilters(); }, [clearSelectedActionFromUrl, resetFilters]);
+  const clearSelection = useCallback(() => clearSelectedActionFromUrl(), [clearSelectedActionFromUrl]);
   return { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handleCategoryToggle, handleResetFilters, clearSelection, updateSelectionUrl };
 }
 

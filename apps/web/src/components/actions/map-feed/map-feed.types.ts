@@ -70,6 +70,7 @@ export type ActionsMapLayoutCommonProps = Pick<
   isTruncated: boolean;
   partialSourcesLabel: string;
   freshnessLabel: string | null;
+  isLoading: boolean;
   isValidating: boolean;
   mapCanvasError: string | null;
   MapCanvas: ActionsMapCanvasComponent | null;

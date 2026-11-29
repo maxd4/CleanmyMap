@@ -77,7 +77,7 @@ function restorePreparationDraftField(
     return true;
   }
   if (key === "accessMode") {
-    if (value === "public" || value === "invite_link") next.accessMode = value;
+    if (value === "public" || value === "invite_link" || value === "internal") next.accessMode = value;
     return true;
   }
   return false;

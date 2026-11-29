@@ -14,17 +14,12 @@ try {
     $commitGuardSucceeded = $false
 
     try {
-        $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
         $hookShellPid = 0
         if ($env:CMM_GIT_HOOK_SHELL_PID -match "^[1-9][0-9]*$") { $hookShellPid = [int]$env:CMM_GIT_HOOK_SHELL_PID }
         $processId = if ($hookShellPid -gt 0) { $hookShellPid } else { $PID }
-        $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $processId } | Select-Object -First 1).ParentProcessId)
-        while ($parentPid -gt 0) {
-            $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
-            if (-not $parentProcess) { break }
-            if ($parentProcess.Name -match "^git(?:\.exe)?$") { $finalizationGitPid = $parentPid; break }
-            $parentPid = [int]$parentProcess.ParentProcessId
-        }
+        $gitPidOutput = @(& node scripts/ci/git-hook-owner.mjs "--pid=$processId" 2>&1)
+        if ($LASTEXITCODE -ne 0) { throw "Could not inspect the Git hook process tree: $($gitPidOutput -join ' ')" }
+        $finalizationGitPid = [int](($gitPidOutput | Select-Object -Last 1).ToString().Trim())
     } catch {
         # Direct validation commands do not belong to a Git commit phase.
     }

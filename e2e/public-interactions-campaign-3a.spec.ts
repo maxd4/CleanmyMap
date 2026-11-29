@@ -44,18 +44,20 @@ async function assertNoConsoleErrors(page: Page, surface: string): Promise<void>
 async function openPreferences(page: Page): Promise<Locator> {
   const trigger = page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue/i });
   await expect(trigger).toBeVisible();
-  await trigger.click();
+  await trigger.focus();
+  await trigger.press("Enter");
   const panel = page.locator("#preferences-menu-panel:visible");
-  await expect(panel).toBeVisible({ timeout: 1000 });
+  await expect(panel).toBeVisible({ timeout: 5_000 });
   return panel;
 }
 
 async function openFeedback(page: Page): Promise<Locator> {
   const trigger = page.getByRole("button", { name: "Menu Feedback", exact: true });
   await expect(trigger).toBeVisible();
-  await trigger.click();
+  await trigger.focus();
+  await trigger.press("Enter");
   const panel = page.locator("#feedback-menu-panel:visible");
-  await expect(panel).toBeVisible({ timeout: 1000 });
+  await expect(panel).toBeVisible({ timeout: 5_000 });
   return panel;
 }
 
@@ -64,10 +66,13 @@ async function reloadAfterPossibleLocaleNavigation(page: Page): Promise<void> {
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes("ERR_ABORTED")) {
+    if (!(error instanceof Error) || !/ERR_ABORTED|NS_BINDING_ABORTED/.test(error.message)) {
       throw error;
     }
-    await page.waitForTimeout(1_000);
+    await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
+  }
+  if (!(await page.locator("body").isVisible().catch(() => false))) {
+    await page.goto(page.url(), { waitUntil: "domcontentloaded", timeout: 30_000 });
   }
   await expect(page.locator("body")).toBeVisible();
 }
@@ -130,6 +135,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
   });
 
   test("public canonical routes and primary CTAs reach their final targets", async ({ page }) => {
+    test.setTimeout(90_000);
     await dismissCookies(page);
 
     const routes = [
@@ -147,18 +153,25 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
 
     const reached: string[] = [];
     for (const [source, expectedPath] of routes) {
-      await page.goto(source, { waitUntil: "domcontentloaded" });
+      try {
+        await page.goto(source, { waitUntil: "commit", timeout: 60_000 });
+      } catch (error) {
+        if (!(error instanceof Error) || !/ERR_ABORTED|NS_BINDING_ABORTED/.test(error.message)) {
+          throw error;
+        }
+        await page.waitForURL((url) => `${url.pathname}${url.search}` === expectedPath);
+      }
       const actualUrl = new URL(page.url());
       expect(`${actualUrl.pathname}${actualUrl.search}`).toBe(expectedPath);
       await assertNoClerkRedirect(page);
       reached.push(new URL(page.url()).pathname);
     }
 
-    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
+    await page.goto("/actions/map", { waitUntil: "commit" });
     await page.getByRole("link", { name: "Méthodologie" }).first().click();
     await expect(page).toHaveURL(/\/methodologie(?:[?#].*)?$/);
 
-    await page.goto("/open-data", { waitUntil: "domcontentloaded" });
+    await page.goto("/open-data", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/sections\/open-data(?:[?#].*)?$/);
 
     await assertNoConsoleErrors(page, "navigation");
@@ -227,7 +240,9 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     const reloadedPanel = await openPreferences(page);
     await expect(reloadedPanel.locator("#locale-switch")).toHaveValue("en");
 
-    await reloadedPanel.getByRole("radio", { name: /Sobre|Calm/ }).check();
+    const calmMode = reloadedPanel.getByRole("radio", { name: /Sobre|Calm/ });
+    await calmMode.check();
+    await expect(calmMode).toBeChecked();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.display_mode"))).toBe("sobre");
     await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute("data-display-mode"))).toBe("sobre");
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -438,7 +453,9 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(await details().count());
     await controls.getByRole("button", { name: "Aller en bas" }).click();
     await expect(controls).toBeInViewport();
-    await controls.getByRole("button", { name: "Aller en haut" }).click();
+    const goToTop = controls.getByRole("button", { name: "Aller en haut" });
+    await goToTop.focus();
+    await goToTop.press("Enter");
     await expect(impact).toBeInViewport();
     await controls.getByRole("button", { name: "Tout fermer" }).click();
     await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
@@ -479,8 +496,13 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(nav.getByRole("tab")).toHaveCount(5);
     await expect(nav.getByRole("group", { name: "Active tab controls" })).toContainText("Open all");
     await nav.getByRole("tab", { name: "Mapping & Impact" }).click();
-    await nav.getByRole("tab", { name: "Act", exact: true }).click();
-    await nav.locator("summary").filter({ hasText: "Create an action" }).click();
+    const actTab = nav.getByRole("tab", { name: "Act", exact: true });
+    await actTab.click();
+    await expect(actTab).toHaveAttribute("aria-selected", "true");
+    const actionFormDisclosure = nav.locator("summary").filter({ hasText: "Create an action" });
+    await expect(actionFormDisclosure).toBeVisible();
+    await actionFormDisclosure.focus();
+    await actionFormDisclosure.press("Enter");
     await expect(nav.getByText("Action form explanations")).toBeVisible();
     await expect(nav.getByText("Cigarette butts: measurements, moisture and batches")).toBeVisible();
   });

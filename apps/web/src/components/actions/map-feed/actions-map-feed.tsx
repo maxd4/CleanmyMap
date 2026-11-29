@@ -11,7 +11,6 @@ import { ACTIONS_MAP_PUBLIC_FEED_DEFAULTS } from "@/components/actions/map/filte
 import { useMapFeedData, type MapFeedDataState } from "./use-map-feed-data";
 import { ImmersiveLayout } from "./_layouts/immersive-layout";
 import { DefaultLayout } from "./_layouts/default-layout";
-import { MapLoadingState } from "./_layouts/map-loading-state";
 import { logFailure } from "@/lib/logging/failure-log";
 import { CmmFeedback } from "@/components/ui/cmm-feedback";
 import { CmmButton } from "@/components/ui/cmm-button";
@@ -147,7 +146,6 @@ function ActionsMapFeedFrameView({
   compact: boolean;
 }) {
   const singleCanvas = isImmersive && layoutProps.fullViewport;
-  const waitingForFirstFeed = singleCanvas && feedData.isLoading && layoutProps.items.length === 0;
   return (
     <section ref={mapShellRef} className={shellClass}>
       {initialViewportError ? (
@@ -164,8 +162,6 @@ function ActionsMapFeedFrameView({
         >
           Impossible de résoudre une zone cartographique stable. Réessaie le chargement de la carte.
         </CmmFeedback>
-      ) : waitingForFirstFeed ? (
-        <MapLoadingState fullViewport />
       ) : isImmersive ? (
         <ImmersiveLayout {...layoutProps} />
       ) : (
@@ -233,6 +229,7 @@ function ActionsMapFeedFrame({
     isTruncated: feedData.isTruncated,
     partialSourcesLabel: feedData.partialSourcesLabel,
     freshnessLabel: feedData.freshnessLabel,
+    isLoading: feedData.isLoading,
     isValidating: feedData.isValidating,
     mapCanvasError,
     MapCanvas,

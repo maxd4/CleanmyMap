@@ -74,6 +74,21 @@ canonique versionnée sous `e2e/` :
 npm run test:e2e:navigation:local
 ```
 
+La campagne publique de compatibilité navigateur se lance séparément :
+
+```bash
+npm run test:e2e:compat
+```
+
+Elle réutilise les six suites publiques sélectionnées littéralement dans
+`playwright.config.ts` et teste Chromium, Firefox et WebKit. La commande
+historique `npm run test:e2e` reste inchangée. Dans la lane éphémère, `FULL`,
+`RELEASE` et le planning hebdomadaire exécutent ces mêmes suites sur Firefox et
+WebKit en complément des projets Chromium déjà sélectionnés ; Chromium n'est
+pas répété via `compat chromium`. Les durées par projet/scénario sont ajoutées
+au résumé CI. WebKit Playwright sur runner Linux ne prouve pas Safari réel sur
+macOS/iOS.
+
 Ces commandes sélectionnent uniquement les projets Playwright locaux qui ne
 requièrent pas de base Supabase mutable. Les E2E persistants ne sont pas une
 obligation pour chaque petit commit : la lane GitHub Actions les sélectionne à
@@ -105,8 +120,8 @@ En mode `DEVELOPMENT`, un diff limité à l'entreprise sélectionne son projet
 Playwright et son contrat PostgreSQL ; il ne lance pas SPOGOMI. Les migrations
 SPOGOMI nommées sélectionnent les contrats SQL liés au sous-domaine, sans
 lancer toutes les campagnes E2E. Une migration non qualifiée ou une surface
-transversale reste conservatrice. `FULL` et le déclenchement hebdomadaire
-conservent toutes les campagnes SQL et E2E.
+transversale reste conservatrice. `FULL`, `RELEASE` et le déclenchement
+hebdomadaire conservent toutes les campagnes SQL et E2E.
 
 L'installation Node, le démarrage Supabase et le replay des migrations/seed
 ont des étapes Actions séparées. La lane E2E journalise séparément les deux
@@ -267,11 +282,28 @@ attestation d'intégration, ne lance pas pgTAP/concurrence et n'est jamais
 consommé par la convergence Production. `complete-proof` reste la seule voie
 d'attestation.
 
-Ou via le script PowerShell :
+Ou via le lanceur Node portable qui choisit Windows PowerShell sur Windows et
+PowerShell Core (`pwsh`) sur Linux/macOS :
 
 ```bash
-powershell -ExecutionPolicy Bypass -File scripts/ci/run_checks2.ps1 -Scope full -IncludeE2E
+node scripts/ci/run-powershell.mjs scripts/ci/run_checks2.ps1 -Scope full -IncludeE2E
 ```
+
+Les hooks Git gardent leur interpréteur POSIX ; seul Git for Windows utilise
+`ps -W` pour traduire le PID MSYS en PID Windows. La résolution de l'ancêtre Git
+et le rapport des processus locaux passent par l'owner Node existant, avec une
+commande `ps` POSIX sur Linux/macOS. Les arguments PowerShell sont transmis
+comme un tableau, et le rapport de processus masque les valeurs de jetons, clés,
+cookies et secrets. Les lanceurs `.bat` restent des raccourcis Windows
+facultatifs ; ils ne sont pas le contrat de commande.
+
+Le job `Portable script contracts` de `e2e-supabase.yml` valide sur
+`windows-latest`, `ubuntu-latest` et `macos-latest` un `npm ci --ignore-scripts`,
+les tests Node ciblés, le self-test PowerShell du scanner de dépôt et la syntaxe
+des hooks Bash. Ce job n'exécute aucun build Web, ne démarre pas Supabase et ne
+reçoit aucun secret. Il vérifie le graphe de dépendances optionnelles natives
+du lockfile, sans prétendre remplacer un build de chaque workspace sur chaque
+OS.
 
 Le premier périmètre E2E doit rester limité aux parcours à fort risque :
 

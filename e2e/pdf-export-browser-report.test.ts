@@ -19,6 +19,11 @@ async function buildBrowserBundle(entry: string, name: string): Promise<string> 
   const result = await build({
     configFile: false,
     resolve: { alias: { "@": path.resolve("apps/web/src") } },
+    // This is an isolated browser bundle. Never inline the host process env.
+    define: {
+      "process.env": "{}",
+      "process.env.NODE_ENV": JSON.stringify("production"),
+    },
     build: {
       write: false,
       minify: false,
@@ -75,8 +80,11 @@ test("prints only after the navigated Blob document has completed loading", asyn
 
   expect(opened).toBe(true);
   const popup = await popupPromise;
+  // window.open emits the popup while it is still at about:blank; waiting for
+  // that document's load state can race the subsequent Blob navigation.
+  await popup.waitForURL((url) => url.protocol === "blob:");
   await popup.waitForLoadState("load");
-  await expect.poll(() => popup.evaluate(() => (window as unknown as { __cmmPdfPrintState?: { count: number } }).__cmmPdfPrintState?.count ?? 0)).toBe(1);
+  await popup.waitForFunction(() => (window as unknown as { __cmmPdfPrintState?: { count: number } }).__cmmPdfPrintState?.count === 1);
 
   const result = await popup.evaluate(() => ({
     readyState: document.readyState,
@@ -184,7 +192,14 @@ test("keeps the form and report print outputs local and A4", async ({ page }) =>
   }));
   const renderPage = await page.context().newPage();
   await renderPage.setContent(printableState.html, { waitUntil: "load" });
-  const pdf = await renderPage.pdf({ format: "A4", printBackground: true });
+  if (test.info().project.name === "compat chromium") {
+    const pdf = await renderPage.pdf({ format: "A4", printBackground: true });
+    expect(String.fromCharCode(...pdf.subarray(0, 5))).toBe("%PDF-");
+    expect(pdf.byteLength).toBeGreaterThan(1_000);
+  } else {
+    await renderPage.emulateMedia({ media: "print" });
+    await expect(renderPage.locator("body")).toContainText("Déclaration d'action");
+  }
 
   expect(reportStyles.styles).toContain("@page { size: A4; margin: 0; }");
   expect(reportStyles.styles).not.toContain("fonts.googleapis.com");
@@ -195,8 +210,6 @@ test("keeps the form and report print outputs local and A4", async ({ page }) =>
   expect(printableState.styles).not.toContain("fonts.gstatic.com");
   expect(printableState.bodyFontFamily).toContain("Segoe UI");
   expect(printableState.bodyText).toContain("Déclaration d'action");
-  expect(String.fromCharCode(...pdf.subarray(0, 5))).toBe("%PDF-");
-  expect(pdf.byteLength).toBeGreaterThan(1_000);
   expect(googleFontRequests).toEqual([]);
 
   await renderPage.close();

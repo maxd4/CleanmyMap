@@ -373,10 +373,46 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
   `proxy.ts`, infra E2E/SQL) : les intégrations et suites concernées sont
   sélectionnées automatiquement.
 - **Campagne complète** : planification hebdomadaire (`schedule`) ou
-  `workflow_dispatch` avec `validation_mode=FULL`.
+  `workflow_dispatch` avec `validation_mode=FULL`/`RELEASE`. Cette voie ajoute
+  les projets publics `compat firefox` et `compat webkit` à la sélection
+  Chromium existante ; le projet `compat chromium` reste local seulement pour
+  éviter de répéter la campagne Chromium. L'exécution produit des durées
+  Playwright par projet/scénario pour suivre le coût réel.
+
+  Sur un snapshot du checkout Windows avant le correctif final du renderer PDF
+  et les adaptations E2E clavier, la campagne complète du 29 novembre 2026 a
+  duré 33 min 20 s : 88/120 cas-moteur réussis. Les cas de filtres et reset de
+  carte passent sur les trois moteurs. Les échecs restants couvrent des
+  sélecteurs/contrôles publics à rapprocher du DOM courant (annuaire, formulaires
+  et rapports), des requêtes/chunks qui ne se chargent pas (homepage, carte
+  Firefox, chat Firefox) et des timeouts Playwright/Next, surtout sous WebKit.
+  Le téléchargement PNG de la carte n'est pas validé sous WebKit : le menu
+  clavier a produit CSV/GeoJSON mais l'attente du téléchargement PNG a expiré.
+  Une attente du renderer PDF fondée sur l'identité du `Document` a été
+  corrigée pour utiliser l'URL blob réelle et `readyState` ; les tests unitaires
+  et popup WebKit ciblés passent. Les 9 tests PDF ciblés passent sur les trois
+  moteurs ; `%PDF-` reste vérifié uniquement sous Chromium. Sa couverture V8 est
+  78,88/78,94/81,25/81,81 % (statements/branches/fonctions/lignes). Les tests
+  Firefox/WebKit valident le HTML/CSS A4, la sécurité et un `print()` simulé ;
+  ils ne valident pas l'impression native. La campagne complète n'a pas été
+  relancée après cette correction. Le test WebKit de préférences passe au rerun
+  avec assertion d'état radio ; le parcours de méthodologie reste en échec de
+  synchronisation entre fixture de persistance et bannière consentement chargée
+  dynamiquement, et l'export PNG WebKit reste en échec après CSV/GeoJSON.
+  Le précédent résultat 78/120 (42 échecs) n'a pas
+  d'artefact JSON : son détail scénario par scénario reste incertain.
+
+  La configuration Playwright a expiré à 120 s en lançant son serveur Next.
+  Une campagne V8 indépendante tournait alors et utilisait environ 2,2 Go ; le
+  lancement manuel du serveur a pris 53 s sous cette charge, contre 2,8 s lors
+  d'un essai précédent. Revalider hors contention. Les parcours authentifiés Clerk
+  Development/Supabase éphémère et les mesures de performance restent
+  `NOT_RUN`. Les moteurs restent en validation jusqu'à une campagne applicable
+  verte ; leur sélection seule ne prouve pas la compatibilité.
 
 Les caches CI portent uniquement sur `node_modules` (clé sur `package-lock.json`
-et `apps/web/.nvmrc`) et `~/.cache/ms-playwright` (clé sur `package-lock.json`) ;
+et `apps/web/.nvmrc`) et `~/.cache/ms-playwright` (clé sur le lockfile Playwright
+et la sélection Chromium seule ou les trois moteurs) ;
 aucun état de base PostgreSQL/Supabase mutable n'est mis en cache. En CI,
 Playwright fonctionne avec `retries: 0` par défaut (`PLAYWRIGHT_CI_RETRIES=1`
 opt-in uniquement) afin de ne pas masquer les tests instables, et les suites

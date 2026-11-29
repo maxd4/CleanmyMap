@@ -28,8 +28,16 @@ describe("dev-with-fallback-port", () => {
       preferredPort: 3010,
       passthrough: ["--", "--verbose"],
       openBrowser: true,
+      strictPort: false,
     });
     assert.equal(parsePortArgs([]).openBrowser, false);
+    assert.equal(parsePortArgs([]).strictPort, false);
+    assert.deepEqual(parsePortArgs(["--strict-port", "--port", "3010"]), {
+      preferredPort: 3010,
+      passthrough: [],
+      openBrowser: false,
+      strictPort: true,
+    });
   });
 
   it("keeps port 3000 when free and falls back when it is occupied", async () => {
@@ -45,6 +53,52 @@ describe("dev-with-fallback-port", () => {
       }),
       3001,
     );
+  });
+
+  it("rejects an occupied strict port before spawning Next", async () => {
+    for (const [argv, env] of [
+      [["--strict-port", "--port", "3000"], {}],
+      [["--port", "3000"], { DEV_STRICT_PORT: "1" }],
+    ]) {
+      let spawned = false;
+      let observedStrictPort;
+      await assert.rejects(
+        runDevServer(argv, {
+          env,
+          choosePortImpl: (port, options) => {
+            observedStrictPort = options.strictPort;
+            return chooseAvailablePort(port, {
+              ...options,
+              isPortFreeImpl: async () => false,
+            });
+          },
+          spawnImpl: () => {
+            spawned = true;
+            throw new Error("Next must not be spawned");
+          },
+        }),
+        /Le port 3000 est déjà utilisé/,
+      );
+      assert.equal(observedStrictPort, true);
+      assert.equal(spawned, false);
+    }
+  });
+
+  it("opens the platform default browser on macOS and Linux", async () => {
+    for (const [platform, expected] of [["darwin", "open"], ["linux", "xdg-open"]]) {
+      const calls = [];
+      await openUrlInBrowser("http://localhost:3010", {
+        platform,
+        spawnImpl: (command, args) => {
+          calls.push({ command, args });
+          const child = new EventEmitter();
+          child.unref = () => {};
+          queueMicrotask(() => child.emit("spawn"));
+          return child;
+        },
+      });
+      assert.deepEqual(calls, [{ command: expected, args: ["http://localhost:3010"] }]);
+    }
   });
 
   it("passes the selected fallback port to Next and the browser", async () => {

@@ -12,7 +12,7 @@ describe("MapCanvasView", () => {
     const layoutProps: ActionsMapLayoutCommonProps = {
       MapCanvas, items: [], allItems: [], selectedActionId: null,
       hasPartialSource: false, isTruncated: false, partialSourcesLabel: "",
-      freshnessLabel: null, isValidating: false, mapCanvasError: null,
+      freshnessLabel: null, isLoading: false, isValidating: false, mapCanvasError: null,
       onContextFilterChange, onResetFilters, onSelectAction: vi.fn(), onReload: vi.fn(),
     };
     renderToStaticMarkup(<MapCanvasView layoutProps={layoutProps} fullViewport />);

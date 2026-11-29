@@ -33,9 +33,15 @@ export function parsePortArgs(argv) {
   const passthrough = [];
   let preferredPort = Number(process.env.PORT ?? 3000);
   let openBrowser = false;
+  let strictPort = false;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+
+    if (arg === "--strict-port") {
+      strictPort = true;
+      continue;
+    }
 
     if (arg === "--open-browser") {
       openBrowser = true;
@@ -70,7 +76,7 @@ export function parsePortArgs(argv) {
     passthrough.push(arg);
   }
 
-  return { preferredPort, passthrough, openBrowser };
+  return { preferredPort, passthrough, openBrowser, strictPort };
 }
 
 export function isPortFree(port, host = defaultHost) {
@@ -344,13 +350,14 @@ export async function runDevServer(
   } = {},
 ) {
   const host = parseDevHost(env.DEV_HOST);
-  const strictPort = env.DEV_STRICT_PORT === "1";
+  const strictPortFromEnv = env.DEV_STRICT_PORT === "1";
   const requestedBundler = env.DEV_BUNDLER?.toLowerCase();
   if (requestedBundler === "webpack") {
     throw new Error("[dev] Webpack est désactivé dans ce dépôt. Utilise le flux Turbopack par défaut.");
   }
 
-  const { preferredPort, passthrough, openBrowser } = parsePortArgs(argv);
+  const { preferredPort, passthrough, openBrowser, strictPort: strictPortFromArgs } = parsePortArgs(argv);
+  const strictPort = strictPortFromEnv || strictPortFromArgs;
   if (env.DEV_CLEAR_TURBOPACK_CACHE === "1") {
     await clearTurbopackCache();
   }

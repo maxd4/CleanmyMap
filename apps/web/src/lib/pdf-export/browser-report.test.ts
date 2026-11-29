@@ -25,6 +25,7 @@ const payload = {
 function createFakeDocument(readyState: DocumentReadyState) {
   const listeners = new Map<string, Set<() => void>>();
   let currentReadyState = readyState;
+  let currentUrl = "about:blank";
   const document = {
       open: vi.fn(),
       write: vi.fn(),
@@ -43,6 +44,12 @@ function createFakeDocument(readyState: DocumentReadyState) {
       get readyState() {
         return currentReadyState;
       },
+      get URL() {
+        return currentUrl;
+      },
+      setUrl: (next: string) => {
+        currentUrl = next;
+      },
       setReadyState: (next: DocumentReadyState) => {
         currentReadyState = next;
       },
@@ -50,12 +57,15 @@ function createFakeDocument(readyState: DocumentReadyState) {
   return document as unknown as Document & {
     dispatch: (type: string) => void;
     setReadyState: (next: DocumentReadyState) => void;
+    setUrl: (next: string) => void;
   };
 }
 
-function createReportWindow(loadImmediately = true) {
+function createReportWindow(loadImmediately = true, preserveDocumentIdentity = false) {
   const initialDocument = createFakeDocument("complete");
-  const loadedDocument = createFakeDocument(loadImmediately ? "complete" : "loading");
+  const loadedDocument = preserveDocumentIdentity
+    ? initialDocument
+    : createFakeDocument(loadImmediately ? "complete" : "loading");
   let currentDocument = initialDocument;
   let closed = false;
   const windowListeners = new Map<string, Set<() => void>>();
@@ -63,7 +73,9 @@ function createReportWindow(loadImmediately = true) {
     href: "about:blank",
     replace: vi.fn((url: string) => {
       location.href = url;
-      currentDocument = loadedDocument;
+      loadedDocument.setUrl(url);
+      if (preserveDocumentIdentity) loadedDocument.setReadyState(loadImmediately ? "complete" : "loading");
+      else currentDocument = loadedDocument;
     }),
   };
   const reportWindow = {
@@ -266,6 +278,19 @@ describe("browser report delivery", () => {
     expect(openPrintableHtmlWindow("<html><body>Rapport</body></html>", { autoPrint: true })).toBe(true);
     expect(reportWindow.print).not.toHaveBeenCalled();
 
+    loadedDocument.setReadyState("complete");
+    loadedDocument.dispatch("readystatechange");
+    expect(reportWindow.print).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the navigated document URL when WebKit preserves its Document wrapper", () => {
+    vi.useFakeTimers();
+    const { reportWindow, loadedDocument } = createReportWindow(false, true);
+    vi.stubGlobal("window", { open: vi.fn().mockReturnValue(reportWindow) });
+    stubObjectUrl();
+
+    expect(openPrintableHtmlWindow("<html><body>Rapport</body></html>", { autoPrint: true })).toBe(true);
+    expect(reportWindow.print).not.toHaveBeenCalled();
     loadedDocument.setReadyState("complete");
     loadedDocument.dispatch("readystatechange");
     expect(reportWindow.print).toHaveBeenCalledTimes(1);

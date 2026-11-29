@@ -16,11 +16,107 @@ Preuves à la préparation : lecture des sources sur la base, comparaison des bl
 Intègre 01-browser-and-dev-portability.patch après vérification du manifeste et des changements concurrents. Exécute node --test scripts/dev/dev-with-fallback-port.test.mjs, vérifie la configuration TypeScript et les projets Playwright, puis exécute npm run test:e2e:compat sur Chromium, Firefox et WebKit. Installer les moteurs avec Playwright existant. PUBLIC, AUTH_MODE NONE, URL locale réelle, PERSISTENCE NONE/REMOTE_READONLY selon les fixtures ; préserver les garde-fous. Corrige uniquement les incompatibilités reproduites. Ne pas affaiblir les tests ni publier d'artefacts sensibles. Conserve les preuves par moteur/OS/version/SHA, en distinguant fixture, mock et intégration. STOP : patch consommé, tests Node et campagne effectivement exécutés, résultats et blocages exacts établis, publication conforme. Si un résultat ne peut pas être produit, ne pas déclarer la compatibilité validée.
 ```
 
-## Lot 02 : portabilité et CI
+## Lot 02 : portabilité et CI — candidat intégré, réception en attente
 
 ```text
 Étends les owners existants de la sélection E2E et de la CI pour lancer la campagne ciblée sur les trois moteurs dans FULL/RELEASE, sans nouvelle CI persistante ni duplication de la suite complète. Installer uniquement les moteurs nécessaires aux projets sélectionnés ; conserver les permissions et l'export de preuves sûr. Vérifie les commandes npm powershell/pwsh, hooks, chemins, encodage, processus et dépendances natives sur Windows/macOS/Linux. Garde les .bat facultatifs, corrige les causes reproduites et ajoute une matrice OS légère de tests Node sans secrets, sur déclenchement proportionné. STOP : validation de la sélection CI, hooks et commandes prouvées sur les OS réellement testés, écarts restants explicites, documentation TESTING.md et owners concernés alignés. Ne pas modifier les protections ou contourner les hooks.
 ```
+
+Résultats locaux (29 novembre 2026, Windows ; les exécutions complètes et
+ciblées ne sont pas toutes sur le même snapshot ; aucun SHA publié ne contient
+ces corrections) :
+
+- `npm run test:portable:scripts` : PASS, 45/45 tests Node ; couvre la
+  sélection FULL/RELEASE, les entrées PowerShell, les hooks et les commandes
+  de processus Linux/macOS simulées.
+- `npm run check:github-actions` : PASS, 12 workflows.
+- `npm run audit:repository-tree:self-test` : PASS ; contrôle PowerShell
+  Unicode/espaces : PASS ; parsing des owners PowerShell : PASS ; `bash -n` des
+  trois hooks : PASS.
+- `playwright test --list --project="compat chromium" --project="compat firefox"
+  --project="compat webkit"` : PASS, 120 cas listés. FULL/RELEASE/schedule
+  ajoutent Firefox/WebKit seulement ; Chromium est déjà dans la liste CI.
+- `npm run test:e2e:compat` : 33 min 20 s, 88/120 réussis, 32 échecs sur le
+  snapshot antérieur à la correction finale du renderer PDF et aux adaptations
+  E2E clavier. Les
+  cas carte filtres/réinitialisation passent sur les trois moteurs. Les erreurs
+  restantes observées se répartissent entre : contenu/contrôles dont le DOM ne
+  correspond pas aux sélecteurs E2E (annuaire, formulaire d'action, rapports),
+  requêtes/chargements absents ou interrompus (homepage, carte Firefox, chunks
+  chat Firefox), et délais Playwright/Next en navigation ou évaluation WebKit.
+  Les échecs E2E de consentement/menus restent à revalider après adaptation de
+  l'ouverture clavier. Le test d'export WebKit a ouvert le menu au clavier et
+  téléchargé CSV/GeoJSON, mais a expiré en attendant le PNG ; sa cause précise
+  reste à établir.
+  Le rapport complet initial 78/120 n'avait pas d'artefact JSON conservé ; les
+  42 échecs de cette exécution initiale ne peuvent donc pas être reliés un à un
+  aux résultats courants.
+- PDF : le vrai binaire `%PDF-` reste testé uniquement sous Chromium. HTML,
+  CSS A4, sécurité et impression simulée sont communs ; aucune preuve
+  d'impression système/native n'est revendiquée. Une incompatibilité WebKit
+  reproduite dans l'attente du document Blob a été corrigée en attendant
+  `Document.URL` + `readyState` plutôt que l'identité du wrapper `Document` ;
+  tests unitaires 12/12, le scénario popup ciblé et les 9 tests PDF de la suite
+  sur les trois moteurs passent après ce correctif. Le PDF binaire n'est
+  exécuté que sous Chromium. La campagne complète n'a pas été relancée après
+  ce correctif.
+- Couverture V8 ciblée après les tests comportementaux cartographiques :
+  `actions-map-feed.tsx` 84,90/83,01/88,23/90,69 % et
+  `immersive-layout-sections.tsx` 100/71,42/100/100 % (statements/branches/
+  fonctions/lignes), au-dessus des planchers UI. Le test valide la transition
+  données → chargement → zéro résultat → nouvelles données, l'absence de
+  données périmées, la conservation du panneau/viewport, le reset et le
+  rechargement du canvas.
+- Couverture V8 du renderer PDF : `report-window-renderer.ts` 78,88/78,94/
+  81,25/81,81 % (statements/branches/fonctions/lignes), au-dessus des
+  planchers UI.
+- Le serveur Next lancé par Playwright a expiré à 120 s. Une campagne V8
+  complète d'un autre writer tournait alors et utilisait environ 2,2 Go ; mon
+  serveur ponctuel a aussi mis 53 s à démarrer sous cette charge. Un démarrage
+  manuel antérieur avait pris 2,8 s. La stabilité doit être revalidée hors
+  contention.
+- Parcours authentifiés Clerk Development + Supabase éphémère : NOT_RUN ; aucun
+  workflow distant n'a validé le candidat. Le runner reproductible
+  `scripts/performance/measure-browser-routes.mjs` a parcouru `/`,
+  `/actions/map`, `/actions/new` et `/reports`, dans les trois modes et moteurs,
+  une répétition par combinaison, sur le build Next optimisé, rapport généré avec le SHA candidat local
+  `6de69eeca64e9550500c49dc5ab44010d784632e`, hôte Windows 12 CPU/16,5 Go
+  déclarés (virtualisation non vérifiée), viewport 1440 × 900. LCP/CLS, requêtes,
+  octets JS, tâches longues et heap JavaScript Chromium sont conservés dans
+  `artifacts/performance/2026-11-29T21-06-31.541Z/` ; ce sont des artefacts
+  locaux, pas une preuve publiée. LCP observé, non médian : Chromium 484–2464 ms,
+  Firefox 587–3109 ms, WebKit 512–3076 ms ; CLS observé 0. JS transféré :
+  Chromium 0,92–1,27 MB, Firefox 0,95–1,27 MB, WebKit 0,76–1,13 MB. Les
+  requêtes totales allaient de 55 à 103, 52 à 104 et 36 à 102 respectivement.
+  Les trois modes ont bien été appliqués ; froid désigne un contexte navigateur
+  neuf, chaud un rechargement dans le même contexte, sans vider cache système ni
+  serveur. Le contenu reste anonyme et ne prouve aucune session Clerk. La carte
+  renvoie cinq actions dans ce jeu local ; quatre lectures API sont observées,
+  dont trois `limit=300` bornées avec des recouvrements de 1, 5 et 5 actions.
+  Les URL sont distinctes : le recouvrement sur ce petit jeu ne prouve pas que
+  les lectures sont évitables pour d'autres emprises ou cardinalités.
+  INP n'est pas mesuré faute d'interaction métier ; CPU n'est pas échantillonné,
+  et la mémoire n'est pas comparable entre moteurs. Aucune optimisation runtime
+  n'a donc été justifiée par ce profil seul, et aucune comparaison avant/après
+  n'est disponible. Le typecheck du build, d'abord bloqué par `NODE_ENV` readonly
+  dans `apps/web/src/lib/env.test.ts`, a été corrigé sans changement de contrat :
+  10 tests env passent et le build optimisé termine. Les parcours authentifiés,
+  les répétitions statistiques et les vérifications Safari/macOS/iOS réels
+  restent à faire. Aucun commit ni push : la STOP CONDITION n'est pas satisfaite.
+- Vérifications ciblées post-campagne : le scénario WebKit de persistance du
+  mode d'affichage passe lors du rerun avec assertion explicite du radio coché.
+  Le parcours WebKit de méthodologie demeure FAIL : la fixture efface la
+  préférence locale, puis le composant de consentement chargé dynamiquement
+  n'est pas monté avant le délai observé ; la bannière a aussi été visible
+  après le retour prématuré du helper dans une exécution précédente. La
+  synchronisation d'hydratation/consentement doit être résolue sans neutraliser
+  le contrôle de consentement. L'export PNG de la carte reste FAIL dans WebKit
+  après que CSV et GeoJSON ont été téléchargés ; la cause renderer reste à
+  établir. Ces résultats empêchent de déclarer la campagne conforme.
+- Seul Windows a été exécuté localement. La matrice Linux/macOS/Windows est
+  ajoutée au workflow, mais ses résultats distants restent à obtenir. Les
+  parcours authentifiés Clerk Development + Supabase éphémère du lot 03 ne
+  sont pas couverts par cette campagne publique.
 
 ## Lot 03 : parcours authentifiés et performances
 

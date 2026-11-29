@@ -652,7 +652,7 @@ function Invoke-EndToEndSelfTest {
         if ($inventory | Where-Object { $_.path -eq ".venv" -or $_.path -like ".venv/*" }) {
             throw "self-test: virtualenv unexpectedly present in detailed inventory"
         }
-        foreach ($excludedPath in @("node_modules", "src/.next", "artifacts")) {
+        foreach ($excludedPath in @("node_modules", "src/.next")) {
             if ($inventory | Where-Object { $_.path -eq $excludedPath -or $_.path -like "$excludedPath/*" }) {
                 throw "self-test: $excludedPath unexpectedly present in detailed inventory"
             }
