@@ -78,6 +78,15 @@ describe("joinActionParticipation eligibility boundary", () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date("2026-09-14T09:00:00.000Z") }));
   afterEach(() => vi.useRealTimers());
 
+  it("fails closed when the action disappears before registration is read", async () => {
+    const { supabase, from } = createActionSupabase(null as unknown as ActionFixture);
+    await expect(joinActionParticipation(supabase, {
+      actionId: "deleted-action", userId: "user-1", isAdminLike: false,
+    })).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(from).toHaveBeenCalledWith("actions");
+  });
+
   it.each([
     ["past", { action_date: "2026-09-13" }],
     ["rejected", { status: "rejected" as const }],
