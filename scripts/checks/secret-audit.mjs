@@ -187,7 +187,7 @@ const SECRET_PATTERNS = [
 const HASH_DIGEST_SENSITIVE_WORDS = /password|token|secret|credential/i;
 const HASH_DIGEST_AUTH_CONTEXT = /(?:^|[^a-z0-9_\/])auth(?:entication|orization)?(?:$|[^a-z0-9_\/])|(?:^|[^a-z0-9_\/])auth[A-Z][a-z0-9_]*/i;
 const GIT_BLOB_SHA_JSON_ENTRY = /"(?:apps|documentation|scripts|e2e|packages|maintenance)\/[^"]+"\s*:\s*"([a-f0-9]{40})"/gi;
-const GIT_COMMIT_SHA_DOC_ENTRY = /(?:référence(?: factuelle(?: lue)?)?|sha|commit|revision|révision|base)\s*:?\s*`?([a-f0-9]{40})`?/gi;
+const GIT_COMMIT_SHA_DOC_ENTRY = /\b(?:référence(?:\s+factuelle(?:\s+lue)?)?|git\s+sha|sha|commit(?:\s+(?:sha|id))?|revision|révision|base(?:\s+sha)?)\b\s*:?\s*`?([a-f0-9]{40})`?/gi;
 
 function isGitReferenceOccurrence(line, raw, hashIndex) {
   for (const pattern of [GIT_BLOB_SHA_JSON_ENTRY, GIT_COMMIT_SHA_DOC_ENTRY]) {
@@ -203,11 +203,9 @@ function isGitReferenceOccurrence(line, raw, hashIndex) {
 
 function hasHashDigestSecretContext(line, raw, occurrenceIndex = line.indexOf(raw ?? "")) {
   const hashIndex = Math.max(0, occurrenceIndex);
-  if (isGitReferenceOccurrence(line, raw, hashIndex)) return false;
   const nearby = line.slice(Math.max(0, hashIndex - 64), hashIndex + (raw?.length ?? 0) + 64);
-  if (HASH_DIGEST_SENSITIVE_WORDS.test(nearby)) {
-    return true;
-  }
+  if (HASH_DIGEST_SENSITIVE_WORDS.test(nearby)) return true;
+  if (isGitReferenceOccurrence(line, raw, hashIndex)) return false;
   return HASH_DIGEST_AUTH_CONTEXT.test(nearby) || /\b(?:digest|checksum|empreinte)\b/i.test(nearby);
 }
 

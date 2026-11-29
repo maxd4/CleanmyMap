@@ -268,6 +268,18 @@ test("a hash next to a password or token remains blocked", () => {
   assert.match(result.stderr, /Hash digest/);
 });
 
+test("passwordSha is a sensitive field and cannot be treated as a Git SHA marker", () => {
+  const sensitiveDigest = "e".repeat(40);
+  const result = runAudit({
+    candidateContent: `passwordSha: ${sensitiveDigest}\n`,
+    foreignContent: "no secret here\n",
+  });
+
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Hash digest/);
+  assert.doesNotMatch(result.stderr, new RegExp(sensitiveDigest));
+});
+
 test("a generated radar Git SHA beside an auth path is not a secret", () => {
   const radarRef = "f528abe403800460874b0976a730f9688671a3a5";
   const result = runAudit({
