@@ -86,6 +86,8 @@ try {
   await runStage("internal-action-fixture", `
     begin;
     set local role postgres;
+    select set_config('request.jwt.claims','{"role":"service_role","sub":"${owner}"}',true);
+    select set_config('request.jwt.claim.role','service_role',true);
     insert into public.organization_sites(id,organization_id,name) values ('${siteId}'::uuid,'${organizationId}'::uuid,'Concurrency site');
     insert into public.actions(id,created_by_clerk_id,actor_name,action_date,location_label,status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id,organizer_name)
     values ('${actionId}'::uuid,'${owner}','Owner',current_date+10,'Internal race','approved',now(),'{}','action','pre_action','internal','visible','company','internal-concurrency-ref','Internal concurrency');
