@@ -285,6 +285,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     expect(foreignJoinList).toEqual({ status: 200, containsInternal: false });
     const internalPublicGet = await memberPage.evaluate(async actionId => (await fetch(`/api/actions/${actionId}/public`)).status, internalActionId);
     expect(internalPublicGet).toBe(404);
+    const internalDirectRead = await memberPage.evaluate(async actionId => (await fetch(`/api/actions/${actionId}`)).status, internalActionId);
+    expect([403, 404]).toContain(internalDirectRead);
     const internalDirectJoin = await memberPage.evaluate(async actionId => {
       const response = await fetch("/api/actions/group-join", {
         method: "POST", headers: { "Content-Type": "application/json" },
