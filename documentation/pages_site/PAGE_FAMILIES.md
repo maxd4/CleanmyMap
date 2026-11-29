@@ -106,7 +106,7 @@ Le détail exhaustif du comportement appartient à
 
 ## Sections volontairement non classées
 
-Tant qu'aucune décision produit n'est publiée :
+Tant qu'aucune décision produit de famille visuelle n'est publiée :
 
 ```txt
 /sections/recycling
@@ -114,10 +114,7 @@ Tant qu'aucune décision produit n'est publiée :
 /sections/climate
 ```
 
-ne reçoivent pas de famille métier implicite.
-
-Elles ne doivent pas être mappées silencieusement pour satisfaire un audit ou
-uniformiser une couleur.
+restent en fallback runtime `secours`. Leurs dossiers documentaires sont désormais rattachés selon leur utilité (tri et compostage dans `05-apprendre`, climat dans `03-cartographie-impact`), comme indiqué dans INDEX.md. Ce rattachement ne change ni le resolver ni la navigation. La décision de famille visuelle reste ouverte.
 
 ## Exceptions actuelles
 

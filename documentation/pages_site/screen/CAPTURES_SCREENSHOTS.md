@@ -46,11 +46,11 @@ exemple `documentation/design-system/navigation-dropdowns-snapshots/`.
 - Les fiches route continuent de documenter la capture attendue, même lorsque
   le dossier `screenshots/` de la page est encore vide.
 
-### Consigne temporaire
+### Campagne documentaire explicitement demandée
 
-- Jusqu'à nouvel ordre, ne produire que les captures `desktop`.
-- Aucune nouvelle capture `mobile` ne doit être générée sans instruction explicite.
-- Les fiches peuvent continuer à documenter la capture mobile attendue, mais le flux opérationnel reste desktop-first tant que cette règle n'est pas levée.
+La demande du 29 novembre 2026 autorise desktop et mobile. La référence documentaire est une capture intégrale du runtime réel : GoFullPage sur Chrome desktop et Capture full size screenshot dans Chrome DevTools mobile. Viewports cibles 1440 × 960 et 390 × 844 CSS px, français, mode exhaustif, refus des cookies. Se référer à [README.md](../README.md) pour les paramètres, la confidentialité et la provenance.
+
+Les sorties Playwright de QA restent dans les artefacts et ne remplacent jamais ces références. Ne pas appliquer de CSS qui rend visible un contenu normalement caché, neutralise une transformation ou change le rendu pour embellir la capture. Le manifeste de chaque page doit distinguer les vues nominales, les états de gate et les captures manquantes.
 
 ### Structure des dossiers
 
@@ -82,9 +82,9 @@ documentation/liberte-UX-UI/
 
 ### Formats générés
 
-**Captures écran officielles** :
+**Sorties du pipeline QA historique (non documentaires)** :
 - `artifacts/screenshots/pages-site/<family>/<slug>/desktop.png` (1440x1200, PNG, full page)
-- les captures `mobile` sont suspendues jusqu'à nouvel ordre
+- ce pipeline reste desktop ; la campagne documentaire mobile utilise DevTools
 
 ## Utilisation
 
@@ -112,6 +112,10 @@ Les pages principales génèrent automatiquement des captures PNG dans
 Les routes sont lues depuis `documentation/pages_site/INDEX.md` par
 `capture-routes.mjs`, via le parseur commun utilisé par l'audit de dérive des
 pages. Les alias, redirections et patterns dynamiques ne sont pas capturés.
+La branche publiée signale aussi un ancien état de QA où `capture-routes.mjs`
+référençait l'export `entries` de `generate-canonical-pages.mjs`. Cet export a
+été supprimé ; le registre canonique reste `INDEX.md`. Vérifier la voie QA avant
+réutilisation et ne pas réintroduire de génération destructive.
 
 ### Actions avant capture
 Le pipeline supporte des actions optionnelles avant capture :

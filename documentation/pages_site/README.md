@@ -207,6 +207,16 @@ Les snapshots restent protégés : aucun nettoyage, remplacement, régénératio
 déplacement automatique n'est autorisé hors d'une migration explicitement
 demandée.
 
+## Fiches et captures : contrat de complétude
+
+Pour chaque page réelle, la fiche propriétaire distingue la route et ses paramètres, l'utilité, les points d'entrée prouvés (menu, footer, CTA localisé, workflow, lien privé ou URL directe), les sous-vues et leurs états, les accès et capacités, les données et limites. Utiliser le [contrat de lecture transverse](./VUE_GLOBALE_IA.md) pour les catégories et ne pas transformer une absence de preuve en URL_ONLY. Les notes éditoriales existantes ont leur owner dans le tableur désigné par ce contrat ; ne pas créer un second barème concurrent. Une note UI suppose un rendu observé.
+
+La campagne de référence demandée pour les nouvelles captures utilise Chrome GoFullPage sur desktop (viewport cible 1440 × 960 CSS px, zoom 100 %) et Chrome DevTools en mode appareil sur mobile (390 × 844 CSS px, capture de taille complète). Le mode exhaustif et la langue française sont les valeurs par défaut de cette campagne. Refuser les cookies via le contrat existant ; ne pas masquer la bannière par CSS. Les dimensions effectives et les écarts sont consignés, pas supposés.
+
+Pour une page dynamique, utiliser une instance autorisée représentative, sans jeton ni identifiant sensible dans les métadonnées. Pour une page privée, employer des données de test et des rôles authentifiés autorisés ; ne jamais photographier des données personnelles réelles ou provoquer une mutation métier. Les alias purement redirigés ne reçoivent pas une seconde capture. Capturer les sous-vues principales distinctes, pas toutes les combinaisons possibles de filtres. Attendre le rendu des contenus différés et cartes avant capture. Les images anciennes sont conservées comme SNAPSHOT jusqu'à remplacement vérifié.
+
+Chaque nouvelle capture doit être liée à sa fiche avec chemin, SHA/version effectivement rendue, date, outil, viewport, mode, langue, rôle et sous-vue, ainsi qu'une empreinte SHA-256. Ne pas annoncer une capture sans fichier réel et ne pas confondre capture de gate/erreur et capture nominale. Les captures manquantes restent NOT_RUN/BLOCKED avec leur cause. Aucun outil automatique ne doit écraser une capture de référence.
+
 ## Générateur et contrôle de drift
 
 `generate-canonical-pages.mjs` est non destructif. Il ne doit jamais écraser

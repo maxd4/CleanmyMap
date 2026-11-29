@@ -20,9 +20,9 @@ La rubrique `Feedback` centralise les retours d'usage, les idées d'amélioratio
 
 ## Ce que la page doit préserver
 
-- un accès explicite depuis le bloc `Réseau & Discussions`
+- un accès explicite depuis le menu utilitaire Feedback, sans ajout implicite au bloc `network`
 - une lecture très claire des différents questionnaires
-- une continuité entre le sommaire, la barre supérieure et la rubrique `feedback`
+- une continuité entre le menu utilitaire de la barre supérieure, les liens contextuels et la rubrique `feedback`
 - un ton utile, rapide et non administratif
 
 ## Points d'attention

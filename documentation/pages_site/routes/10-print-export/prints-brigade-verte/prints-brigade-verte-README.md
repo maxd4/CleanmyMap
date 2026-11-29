@@ -1,0 +1,34 @@
+# Relevé imprimable Brigade Verte
+
+**Statut documentaire :** CURRENT
+
+## Fiche canonique
+
+- **Route** : `/prints/brigade-verte`
+- **Famille documentaire** : `10-print-export`
+- **Famille visuelle** : impression
+- **Accès runtime** : `protected` ; deux preuves vérifiées requises
+- **Source principale** : `apps/web/src/app/(app)/prints/brigade-verte/page.tsx`
+- **Preuve** : lecture statique du runtime publié au SHA `d205aff9f34c99a10969ee64fff5e7fcff47e098`, 29 novembre 2026 ; rendu navigateur non exécuté.
+
+## Utilité et accès
+
+Produire un relevé personnel informatif A4 de deux opérations « Quartier Propre » vérifiées par CleanMyMap. La page est noindex/nofollow et recalcule les preuves du compte courant côté serveur via `computeBrigadeVerteProgress(userId)`.
+
+## Points d'entrée et vues
+
+- CTA du panneau Brigade Verte dans [Progression & badges](../../03-cartographie-impact/gamification/gamification-README.md), lorsque les conditions sont réunies.
+- URL directe avec vérification de session et d'éligibilité ; retour vers la progression.
+- Une vue imprimable et des états de refus, sans onglet.
+
+## Contenu et interactions
+
+Sans session, la page prévoit une invitation à se connecter ; avec moins de deux preuves ou un calcul indisponible, elle affiche un justificatif indisponible. Si les conditions sont réunies, le relevé affiche deux opérations, la date d'édition, les lieux et références, la date de qualification et les démarches externes restantes. Le champ bénéficiaire facultatif est local, sans transmission URL. Le bouton d'impression utilise le navigateur.
+
+Le relevé n'est ni un diplôme ni une attestation officielle de Brigade Verte Paris. Une invalidation bloque les nouvelles éditions ; une copie imprimée est historique. Contrat détaillé : [projection personnelle Brigade Verte](../../01-accueil-pilotage/parcours/parcours-brigade-verte-CURRENT.md). Capture avec deux preuves synthétiques et aucun nom réel.
+
+## Maturité et captures
+
+- Évaluation fonctionnelle chiffrée : non établie ; ne pas déduire une note des seules sources.
+- Évaluation UI : non observée.
+- Captures desktop GoFullPage et mobile Chrome DevTools : NOT_RUN. Voir les conventions du [registre](../../../README.md).
