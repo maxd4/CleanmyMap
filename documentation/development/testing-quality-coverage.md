@@ -550,9 +550,14 @@ appelant ne peut réduire ce périmètre. Le résumé V8 est contrôlé pour cha
 fichier candidat sans compensation par `total`.
 
 Les preuves sont écrites sous `artifacts/coverage-publication/<SHA>/<scope>/`
-et restent ignorées par Git. Elles sont réutilisées pour le même SHA et le
-même périmètre ; elles ne changent jamais automatiquement une baseline, une
-classification ou une exclusion. Les changements documentaires seuls, y
+et restent ignorées par Git. Une preuve de publication est réutilisée pour le
+même SHA ; une preuve Web peut aussi être reprise pour un autre SHA si le gate
+canonique confirme la même base et le même arbre Git exact. Les tests
+comportementaux sont alors réexécutés. Si l'arbre runtime diffère, la preuve
+complète n'est pas réutilisée ; la réutilisation sélective par fichier entre
+candidats distincts reste à démontrer. Les preuves ne changent jamais
+automatiquement une baseline, une classification ou une exclusion. Les
+changements documentaires seuls, y
 compris un Markdown sous `apps/web/`, n'exigent aucune suite de couverture.
 Les changements Web runtime instrumentables produisent les tests
 comportementaux `vitest related`; une preuve V8 ciblée peut également être

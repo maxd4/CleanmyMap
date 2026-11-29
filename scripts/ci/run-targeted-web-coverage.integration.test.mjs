@@ -236,6 +236,32 @@ test("active V8 iteration retains a conforming file and reruns only the deficit"
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("an exact-tree reusable proof still reruns behavioral tests without V8", () => {
+  const root = temporaryRepository();
+  let coverageEnabled = null;
+  let gateCalls = 0;
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: false } },
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
+      getCumulativeGitDiffStats: () => ({ added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 }),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      findReusableWebCoverageProof: () => ({ proof: {}, root: path.join(root, "previous-proof"), attestedCandidateSha: "c".repeat(40) }),
+      runVitest: (options) => { coverageEnabled = options.coverageEnabled; return syntheticVitest(root); },
+      createTestManifest: () => ({ schemaVersion: 1, method: "vitest-related", candidateSha, baseSha, success: true, testCount: 2, testFileCount: 1, testFiles: [{ path: testPath, sha256: "c".repeat(64) }] }),
+      runCoveragePublicationGate: () => { gateCalls += 1; return { status: "PASS" }; },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(coverageEnabled, false);
+    assert.equal(gateCalls, 1);
+    assert.equal(context.testExecution.status, "PASS");
+    assert.equal(context.gateStatus, "PASS");
+    assert.equal(context.proofStatus, "VALID");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("coverage insights use the real evidence validator", () => {
   const root = temporaryRepository();
   try {

@@ -13,7 +13,7 @@ import { computeConfigurationFingerprint, validateCoverageEvidence, writeCoverag
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
-import { runCoveragePublicationGate, writeCoveragePublicationProof, getCandidateDiffFiles, getCoveragePublicationRequirements } from "./coverage-publication.mjs";
+import { runCoveragePublicationGate, writeCoveragePublicationProof, findReusableWebCoverageProof, getCandidateDiffFiles, getCoveragePublicationRequirements } from "./coverage-publication.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { buildVitestArguments } from "./targeted-web-coverage-command.mjs";
 import { COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
@@ -244,6 +244,7 @@ export function runTargetedWebCoverage({
   const writeCoverageEvidenceFn = dependencies.writeCoverageEvidence ?? writeCoverageEvidence;
   const writeCoveragePublicationProofFn = dependencies.writeCoveragePublicationProof ?? writeCoveragePublicationProof;
   const runCoveragePublicationGateFn = dependencies.runCoveragePublicationGate ?? runCoveragePublicationGate;
+  const findReusableWebCoverageProofFn = dependencies.findReusableWebCoverageProof ?? findReusableWebCoverageProof;
   const blobHashFn = dependencies.blobHash ?? blobHash;
   const computeConfigurationFingerprintFn = dependencies.computeConfigurationFingerprint ?? computeConfigurationFingerprint;
   const coveragePolicy = dependencies.coveragePolicy ?? COVERAGE_ENFORCEMENT_POLICY;
@@ -329,14 +330,18 @@ export function runTargetedWebCoverage({
     if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
   };
   const proofPath = path.join(context.reportRoot, "coverage-publication-proof.json");
-  if (fs.existsSync(proofPath) && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible) {
+  const reusableProof = !fullSuite && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible && !fs.existsSync(proofPath)
+    ? findReusableWebCoverageProofFn(root, candidateSha, env.CMM_COVERAGE_PUBLICATION_ROOT)
+    : null;
+  if (!fullSuite && (fs.existsSync(proofPath) || reusableProof) && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible) {
     const reuseStartedAt = performance.now();
+    context.files = resolveRuntimeFilesFn({ baseSha, candidateSha });
+    const behavior = runVitestFn({ fullSuite, files: context.files, coverageEnabled: false });
+    if (!captureVitestExecution(context, behavior, { root, persist: persistDiagnosticFn })) return context;
     if (runGate()) {
-      context.files = (context.coverageResult?.candidateFileCoverage?.assessments ?? []).map((entry) => entry.file);
-      context.testExecution = { status: "REUSED_PROOF" };
       persistResult();
-      console.log(`COVERAGE_PROOF_REUSE_SECONDS: ${((performance.now() - reuseStartedAt) / 1000).toFixed(3)} status=VALID`);
-      console.log(`TARGETED_WEB_COVERAGE: REUSED candidate=${candidateSha} files=${context.files.length} method=${method}`);
+      console.log(`COVERAGE_PROOF_REUSE_SECONDS: ${((performance.now() - reuseStartedAt) / 1000).toFixed(3)} status=VALID identity=${reusableProof ? "SAME_TREE" : "EXACT_CANDIDATE"}`);
+      console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=REUSED`);
       return context;
     }
     context.coverageResult = null;
