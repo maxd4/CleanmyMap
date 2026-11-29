@@ -61,7 +61,7 @@ describe("runtime persistence guard", () => {
     expect(() => assertPersistenceAvailable("contact_requests")).not.toThrow();
   });
 
-  it("accepts only an HTTPS Supabase server configuration", () => {
+  it("accepts HTTPS and rejects untrusted HTTP Supabase server configuration", () => {
     expect(canUseSupabaseServerPersistence()).toBe(false);
 
     envMock.NEXT_PUBLIC_SUPABASE_URL = "http://supabase.example";
@@ -74,6 +74,27 @@ describe("runtime persistence guard", () => {
 
     envMock.SUPABASE_SERVICE_ROLE_KEY = "12345678901234567890";
     expect(canUseSupabaseServerPersistence()).toBe(true);
+  });
+
+  it("allows loopback HTTP only for explicitly authorized ephemeral Supabase tests", () => {
+    envMock.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    envMock.SUPABASE_SERVICE_ROLE_KEY = "12345678901234567890";
+
+    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "ephemeral");
+    expect(canUseSupabaseServerPersistence()).toBe(false);
+
+    vi.stubEnv("CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION", "I_UNDERSTAND_EPHEMERAL_ONLY");
+    expect(canUseSupabaseServerPersistence()).toBe(true);
+
+    envMock.NEXT_PUBLIC_SUPABASE_URL = "not-a-url";
+    expect(canUseSupabaseServerPersistence()).toBe(false);
+
+    envMock.NEXT_PUBLIC_SUPABASE_URL = "http://supabase.example";
+    expect(canUseSupabaseServerPersistence()).toBe(false);
+
+    envMock.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "production");
+    expect(canUseSupabaseServerPersistence()).toBe(false);
   });
 
   it("fails closed outside development when local persistence is not explicitly enabled", async () => {

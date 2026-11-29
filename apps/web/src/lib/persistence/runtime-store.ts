@@ -4,8 +4,25 @@ import { hasHttpsProtocol } from "@/lib/security/validation";
 export function canUseSupabaseServerPersistence(): boolean {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  let authorizedEphemeralLoopback = false;
+
+  if (
+    process.env.CMM_SUPABASE_TEST_ENVIRONMENT === "ephemeral" &&
+    process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION === "I_UNDERSTAND_EPHEMERAL_ONLY" &&
+    typeof url === "string"
+  ) {
+    try {
+      const parsed = new URL(url);
+      authorizedEphemeralLoopback =
+        parsed.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+    } catch {
+      authorizedEphemeralLoopback = false;
+    }
+  }
+
   return Boolean(
-    hasHttpsProtocol(url) &&
+    (hasHttpsProtocol(url) || authorizedEphemeralLoopback) &&
       typeof key === "string" &&
       key.length >= 20,
   );
