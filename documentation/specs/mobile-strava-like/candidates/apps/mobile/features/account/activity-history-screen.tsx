@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import type { MobileAccountPayload } from './mobile-account-service'
+import { CompletedMissionTrackPanel } from '../tracking/completed-mission-track-panel'
 import { ACTIVITY_LABELS, buildActivityHistory, filterActivityHistory, type ActivityKind } from './activity-history'
 
 const TABS = [
@@ -39,6 +40,7 @@ export function ActivityHistoryScreen({ account }: { account: MobileAccountPaylo
       {entry.kind === 'mission' ? <>
         <Text style={styles.text}>Distance finale : {entry.distanceM === null ? 'Non disponible' : entry.distanceM + ' m'}</Text>
         <Text style={styles.text}>Durée finale : {entry.durationS === null ? 'Non disponible' : entry.durationS + ' s'}</Text>
+        {entry.status === 'completed' ? <CompletedMissionTrackPanel ownerId={account.identity.userId} missionId={entry.id} /> : null}
       </> : null}
     </View>)}
     {filtered.length > limit ? <TouchableOpacity style={styles.chip} accessibilityRole="button" onPress={() => setLimit(value => value + PAGE_SIZE)}>

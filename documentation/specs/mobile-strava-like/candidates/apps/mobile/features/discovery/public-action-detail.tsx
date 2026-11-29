@@ -5,6 +5,7 @@ import { usePublicResource } from '../../shared/lib/use-public-resource'
 import { DiscoveryButton, DiscoveryState, discoveryStyles as styles } from './discovery-ui'
 import { publicActionWebPath } from './public-discovery-contract'
 import { loadPublicActionReference } from './public-discovery-service'
+import { GeometryPreviewMap } from '../../shared/ui/geometry-preview-map'
 
 export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin }: {
   id: string; active: boolean; onBack: () => void; onOpenWeb: (path: string) => void; onJoin: () => void
@@ -23,6 +24,9 @@ export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin
         {state.data.startTime ? <Text style={styles.text}>Horaire : {state.data.startTime}{state.data.endTime ? ' à ' + state.data.endTime : ''}</Text> : null}
         {state.data.objective ? <Text style={styles.helper}>Objectif : {state.data.objective}</Text> : null}
       </View>
+      {state.data.geometry ? <GeometryPreviewMap geometry={state.data.geometry} label={state.data.kind === 'invitation' ? 'Géométrie publique prévue' : 'Géométrie publique de l’action'} /> : null}
+      {state.data.geometryUnavailable ? <Text accessibilityRole="alert" style={styles.warning}>Géométrie indisponible sur mobile. Consultez la carte Web.</Text> : null}
+      <Text style={styles.helper}>Cette géométrie publique ne certifie ni un parcours GPS individuel ni une surface nettoyée.</Text>
       {state.data.retrospective.length > 0 ? <View style={styles.card}>
         <Text style={styles.title}>Retour d’expérience publié</Text>
         {state.data.retrospective.map(entry => <View key={entry.label}><Text style={styles.eyebrow}>{entry.label}</Text><Text style={styles.text}>{entry.text}</Text></View>)}

@@ -3,6 +3,7 @@ import type { MobileAccountPayload } from './mobile-account-service'
 export type ActivityKind = 'participation' | 'mission' | 'organization'
 export type ActivityHistoryEntry = {
   key: string
+  id: string
   kind: ActivityKind
   title: string
   date: string | null
@@ -21,18 +22,18 @@ function metric(value: number | null): number | null {
 export function buildActivityHistory(account: MobileAccountPayload): ActivityHistoryEntry[] {
   const history: ActivityHistoryEntry[] = [
     ...account.history.map((item): ActivityHistoryEntry => ({
-      key: JSON.stringify(['participation', item.id, item.joinedAt]), kind: 'participation',
+      id: item.id, key: JSON.stringify(['participation', item.id, item.joinedAt]), kind: 'participation',
       title: item.actionTitle || item.location_label, date: item.action_date || null,
       status: item.participationStatus, phase: item.actionPhase, distanceM: null, durationS: null,
     })),
     ...account.missions.map((item): ActivityHistoryEntry => ({
-      key: JSON.stringify(['mission', item.id]), kind: 'mission', title: item.label,
+      id: item.id, key: JSON.stringify(['mission', item.id]), kind: 'mission', title: item.label,
       date: item.started_at ?? item.created_at, status: item.status, phase: null,
       distanceM: item.status === 'completed' ? metric(item.distance_m) : null,
       durationS: item.status === 'completed' ? metric(item.duration_s) : null,
     })),
     ...account.createdActions.map((item): ActivityHistoryEntry => ({
-      key: JSON.stringify(['organization', item.id]), kind: 'organization',
+      id: item.id, key: JSON.stringify(['organization', item.id]), kind: 'organization',
       title: item.title || item.locationLabel, date: item.actionDate || null, status: item.status,
       phase: item.actionPhase, distanceM: null, durationS: null,
     })),

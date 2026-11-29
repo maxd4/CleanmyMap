@@ -63,7 +63,7 @@
     {
       "file": "candidates/apps/mobile/features/account/activity-history.ts",
       "kind": "file",
-      "sha256": "5ebdc11bc9400e1f4cbfe6459bb449a4a8aa9f6003412e8e74ab14ae448f59a9",
+      "sha256": "95f5a2583632020b8a487985e6fcd7079fc0ffa173b746780769ba6f2ee5dd92",
       "targetPaths": [
         "apps/mobile/features/account/activity-history.ts"
       ],
@@ -71,13 +71,13 @@
         "apps/mobile/features/account/activity-history.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/account/activity-history.ts": "5ebdc11bc9400e1f4cbfe6459bb449a4a8aa9f6003412e8e74ab14ae448f59a9"
+        "apps/mobile/features/account/activity-history.ts": "95f5a2583632020b8a487985e6fcd7079fc0ffa173b746780769ba6f2ee5dd92"
       }
     },
     {
       "file": "candidates/apps/mobile/features/account/activity-history-screen.tsx",
       "kind": "file",
-      "sha256": "5ee1d74ef09c1aeec2208f7484b80ac947cce7ab8fd5f934c4ee8054564b1592",
+      "sha256": "d003494b7d20e84b6df449c114cfc90c7bb7bba24f5bdb2318e4a2b6eadfedd8",
       "targetPaths": [
         "apps/mobile/features/account/activity-history-screen.tsx"
       ],
@@ -85,7 +85,7 @@
         "apps/mobile/features/account/activity-history-screen.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/account/activity-history-screen.tsx": "5ee1d74ef09c1aeec2208f7484b80ac947cce7ab8fd5f934c4ee8054564b1592"
+        "apps/mobile/features/account/activity-history-screen.tsx": "d003494b7d20e84b6df449c114cfc90c7bb7bba24f5bdb2318e4a2b6eadfedd8"
       }
     },
     {
@@ -217,7 +217,7 @@
     {
       "file": "candidates/apps/mobile/features/discovery/public-discovery-contract.ts",
       "kind": "file",
-      "sha256": "7cc7c6606614ecf08fa341c4b8819a84ef9cd15a9efed6bfdb25580aa1890799",
+      "sha256": "bed8f68f37a383788e8d6b0d4db4a64148ee0fa7cdc5a5bc1c3086bbfe248961",
       "targetPaths": [
         "apps/mobile/features/discovery/public-discovery-contract.ts"
       ],
@@ -225,7 +225,7 @@
         "apps/mobile/features/discovery/public-discovery-contract.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/discovery/public-discovery-contract.ts": "7cc7c6606614ecf08fa341c4b8819a84ef9cd15a9efed6bfdb25580aa1890799"
+        "apps/mobile/features/discovery/public-discovery-contract.ts": "bed8f68f37a383788e8d6b0d4db4a64148ee0fa7cdc5a5bc1c3086bbfe248961"
       }
     },
     {
@@ -259,7 +259,7 @@
     {
       "file": "candidates/apps/mobile/features/discovery/public-action-detail.tsx",
       "kind": "file",
-      "sha256": "5db781b4717d83ec2e66b9d3915225b4c8bdcf4325e64f4076ef40fbada9493b",
+      "sha256": "e54fd7040616f54319e8689011d8172ed755bc294a116c7bf0e317a259a4911d",
       "targetPaths": [
         "apps/mobile/features/discovery/public-action-detail.tsx"
       ],
@@ -267,7 +267,7 @@
         "apps/mobile/features/discovery/public-action-detail.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/discovery/public-action-detail.tsx": "5db781b4717d83ec2e66b9d3915225b4c8bdcf4325e64f4076ef40fbada9493b"
+        "apps/mobile/features/discovery/public-action-detail.tsx": "e54fd7040616f54319e8689011d8172ed755bc294a116c7bf0e317a259a4911d"
       }
     },
     {
@@ -455,7 +455,7 @@
     {
       "file": "candidates/apps/mobile/App.tsx",
       "kind": "file",
-      "sha256": "93915ba522c57367a6248173938614cf2d04304f190ee222745b5a0effbd2057",
+      "sha256": "469719c9a11e876b2f7891aa0bf53f0d1173f4263d913d6484f3d13f1d6944f7",
       "targetPaths": [
         "apps/mobile/App.tsx"
       ],
@@ -463,7 +463,7 @@
         "apps/mobile/App.tsx": "78e3dd5126f831a336b3eea0fc4b4f10e194ae32f0ec98e77d88b19d8c53a91f"
       },
       "targetFingerprints": {
-        "apps/mobile/App.tsx": "93915ba522c57367a6248173938614cf2d04304f190ee222745b5a0effbd2057"
+        "apps/mobile/App.tsx": "469719c9a11e876b2f7891aa0bf53f0d1173f4263d913d6484f3d13f1d6944f7"
       }
     },
     {
@@ -492,6 +492,104 @@
       },
       "targetFingerprints": {
         "apps/mobile/AGENTS.md": "50d070375c4e82f2f6737e2728ef99d9188ac26e72eec505db0c7a25b5c70fab"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/shared/lib/geometry-preview.ts",
+      "kind": "file",
+      "sha256": "e1c8a5971812d0b1268661234b2bc288c8ea76edba04ca24016e147782025a7f",
+      "targetPaths": [
+        "apps/mobile/shared/lib/geometry-preview.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/shared/lib/geometry-preview.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/shared/lib/geometry-preview.ts": "e1c8a5971812d0b1268661234b2bc288c8ea76edba04ca24016e147782025a7f"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/shared/ui/geometry-preview-map.tsx",
+      "kind": "file",
+      "sha256": "fc46f98f0c0dd1dcfcc5f97f4ea910d2d291b4130a8d7acc49ff673d9b9b0d4e",
+      "targetPaths": [
+        "apps/mobile/shared/ui/geometry-preview-map.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/shared/ui/geometry-preview-map.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/shared/ui/geometry-preview-map.tsx": "fc46f98f0c0dd1dcfcc5f97f4ea910d2d291b4130a8d7acc49ff673d9b9b0d4e"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/tracking/completed-mission-track.ts",
+      "kind": "file",
+      "sha256": "7a946be9d1675fe88e63b5ec3e573b771a9df73123613c3899d9f1c46cd58ef7",
+      "targetPaths": [
+        "apps/mobile/features/tracking/completed-mission-track.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/tracking/completed-mission-track.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/tracking/completed-mission-track.ts": "7a946be9d1675fe88e63b5ec3e573b771a9df73123613c3899d9f1c46cd58ef7"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/tracking/completed-mission-track-panel.tsx",
+      "kind": "file",
+      "sha256": "7b50996b37354a424a1e0a8d10303db0a75fc8cdf1ce19a0756f07c3c23d1c5e",
+      "targetPaths": [
+        "apps/mobile/features/tracking/completed-mission-track-panel.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/tracking/completed-mission-track-panel.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/tracking/completed-mission-track-panel.tsx": "7b50996b37354a424a1e0a8d10303db0a75fc8cdf1ce19a0756f07c3c23d1c5e"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/tracking/mission-finalization.tsx",
+      "kind": "file",
+      "sha256": "12c7c6a8025715da9e696abdbcf903b613d2c4a4fb6613d243e20dcf76b613e0",
+      "targetPaths": [
+        "apps/mobile/features/tracking/mission-finalization.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/tracking/mission-finalization.tsx": "0429e9e436469cb7a9dc9508678fc47d70000cf5fc0260ef9f7da7b24a927aee"
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/tracking/mission-finalization.tsx": "12c7c6a8025715da9e696abdbcf903b613d2c4a4fb6613d243e20dcf76b613e0"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/geometry-preview.test.ts",
+      "kind": "file",
+      "sha256": "1a9d93e624b3fc5dfe1528513b20982ce1b79818e58ce84e16fc47108dd9be47",
+      "targetPaths": [
+        "apps/mobile/tests/geometry-preview.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/geometry-preview.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/geometry-preview.test.ts": "1a9d93e624b3fc5dfe1528513b20982ce1b79818e58ce84e16fc47108dd9be47"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/completed-mission-track.test.ts",
+      "kind": "file",
+      "sha256": "b80d2488e8e3b95cc453b2c8503d785dc5e4686d0b9b06fb6da20b6b9a282f52",
+      "targetPaths": [
+        "apps/mobile/tests/completed-mission-track.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/completed-mission-track.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/completed-mission-track.test.ts": "b80d2488e8e3b95cc453b2c8503d785dc5e4686d0b9b06fb6da20b6b9a282f52"
       }
     }
   ]
