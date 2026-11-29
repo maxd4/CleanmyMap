@@ -7,7 +7,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
+import { validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
@@ -83,7 +83,7 @@ function runVitest({ fullSuite, files }) {
   };
 }
 
-function createTestManifest({ reportPath, candidateSha, baseSha, method }) {
+export function createTestManifest({ reportPath, candidateSha, baseSha, method, repositoryRoot: root = repositoryRoot, blobHashFn = blobHash }) {
   const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
   if (report.success !== true || !Number.isInteger(report.numTotalTests) || report.numTotalTests < 1
     || !Array.isArray(report.testResults) || report.testResults.length === 0) {
@@ -91,11 +91,11 @@ function createTestManifest({ reportPath, candidateSha, baseSha, method }) {
   }
   const testFiles = report.testResults.map((result) => {
     const absolute = path.resolve(result.name);
-    const relative = path.relative(repositoryRoot, absolute).replaceAll("\\", "/");
+    const relative = path.relative(root, absolute).replaceAll("\\", "/");
     if (!/^apps\/web\/src\/.*\.test\.tsx?$/i.test(relative) || result.status !== "passed") {
       throw new Error(`Vitest result is outside the accepted Web test scope or failed: ${relative}.`);
     }
-    return { path: relative, sha256: blobHash(candidateSha, relative) };
+    return { path: relative, sha256: blobHashFn(candidateSha, relative) };
   }).sort((left, right) => left.path.localeCompare(right.path, "en"));
   if (new Set(testFiles.map((entry) => entry.path)).size !== testFiles.length) throw new Error("Vitest returned duplicate test-file identities.");
   const manifest = {
@@ -108,9 +108,10 @@ function createTestManifest({ reportPath, candidateSha, baseSha, method }) {
     testFileCount: testFiles.length,
     testFiles,
   };
-  const manifestPath = path.join(repositoryRoot, "apps/web/coverage/coverage-targeted-tests.json");
+  const manifestPath = path.join(root, "apps/web/coverage/coverage-targeted-tests.json");
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   fs.rmSync(reportPath, { force: true });
+  return manifest;
 }
 
 function readJsonIfPresent(filePath) {
@@ -127,17 +128,7 @@ function isFreshReport(filePath, execution) {
   } catch { return false; }
 }
 
-function targetedPublicationRoot() {
-  return process.env.CMM_COVERAGE_PUBLICATION_ROOT
-    ? path.resolve(process.env.CMM_COVERAGE_PUBLICATION_ROOT)
-    : path.join(repositoryRoot, "artifacts/coverage-publication");
-}
-
-function targetedReportRoot(candidateSha) {
-  return path.join(targetedPublicationRoot(), candidateSha, "web");
-}
-
-function readCoverageInsights(reportRoot, candidateSha) {
+export function readCoverageInsights(reportRoot, candidateSha, candidateRepositoryRoot = repositoryRoot) {
   const reports = REPORT_DEFINITIONS.filter((definition) => definition.scope === "web");
   const report = buildCoverageInsightsReport({
     root: reportRoot,
@@ -145,13 +136,19 @@ function readCoverageInsights(reportRoot, candidateSha) {
     reports,
     scope: "web",
     includeUncoveredElements: true,
-    validateEvidence: () => ({ gitHead: candidateSha }),
+    validateEvidence: () => validateCoverageEvidence({
+      repositoryRoot: candidateRepositoryRoot,
+      reportRoot,
+      scope: "web",
+      expectedCandidateSha: candidateSha,
+      candidateRef: candidateSha,
+    }),
     validateSonar: ({ root, reports: selected }) => validateSonarCoverageReports({
       root,
       reports: selected,
       write: false,
       mode: "SONAR_PARTIAL",
-      sourceRootDirectory: repositoryRoot,
+      sourceRootDirectory: candidateRepositoryRoot,
     }),
   });
   return report.scopes[0] ?? null;
@@ -159,8 +156,9 @@ function readCoverageInsights(reportRoot, candidateSha) {
 
 function persistDiagnostic(context) {
   if (!context.candidateSha || !context.baseSha) return null;
+  const root = context.repositoryRoot ?? repositoryRoot;
   const diagnostic = buildCoverageDiagnostics({
-    repositoryRoot,
+    repositoryRoot: root,
     candidateSha: context.candidateSha,
     baseSha: context.baseSha,
     method: context.method,
@@ -175,14 +173,16 @@ function persistDiagnostic(context) {
     failureCode: context.failureCode,
   });
   return writeCoverageDiagnostics({
-    repositoryRoot,
-    publicationRoot: targetedPublicationRoot(),
+    repositoryRoot: root,
+    publicationRoot: process.env.CMM_COVERAGE_PUBLICATION_ROOT
+      ? path.resolve(process.env.CMM_COVERAGE_PUBLICATION_ROOT)
+      : path.join(root, "artifacts/coverage-publication"),
     candidateSha: context.candidateSha,
     diagnostic,
   });
 }
 
-function captureVitestExecution(context, vitest) {
+function captureVitestExecution(context, vitest, { root = repositoryRoot, persist = persistDiagnostic } = {}) {
   context.testReport = isFreshReport(vitest.reportPath, vitest) ? readJsonIfPresent(vitest.reportPath) : null;
   context.testExecution = {
     status: vitest.launchFailed ? "RUNNER_FAILURE"
@@ -194,85 +194,100 @@ function captureVitestExecution(context, vitest) {
 
   context.failureCode = vitest.launchFailed ? "VITEST_LAUNCH_FAILED"
     : context.testExecution.status === "FAIL" ? "VITEST_TESTS_FAILED" : "VITEST_EXECUTION_FAILED";
-  const summaryPath = path.join(repositoryRoot, "apps/web/coverage/coverage-summary.json");
-  const lcovPath = path.join(repositoryRoot, "apps/web/coverage/lcov.info");
+  const summaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
+  const lcovPath = path.join(root, "apps/web/coverage/lcov.info");
   if (isFreshReport(summaryPath, vitest) && isFreshReport(lcovPath, vitest)) {
-    context.insightScope = readCoverageInsights(repositoryRoot, context.candidateSha);
-    context.reportRoot = path.join(repositoryRoot, "artifacts/coverage-publication", context.candidateSha, "web");
+    context.insightScope = readCoverageInsights(root, context.candidateSha, root);
   }
-  const diagnosticPath = persistDiagnostic(context);
+  const diagnosticPath = persist(context);
   if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
   console.error(`TARGETED_WEB_COVERAGE: FAIL candidate=${context.candidateSha} code=${context.failureCode}`);
-  process.exitCode = 1;
   return false;
 }
 
-function runPublicationGate(context) {
-  context.proofStatus = "CREATED";
-  context.gateStatus = "RUNNING";
-  try {
-    runCoveragePublicationGate({
-      repositoryRoot,
-      candidateSha: context.candidateSha,
-      baseRef: context.baseSha,
-      currentRef: context.candidateSha,
-      onCoverageResult: ({ result }) => { context.coverageResult = result; },
-      coverageCheck: (options) => runCoverageCheck(options),
-    });
-    context.proofStatus = "VALID";
-    context.gateStatus = "PASS";
-  } catch {
-    context.gateStatus = "FAIL";
-    context.proofStatus = context.coverageResult ? "VALID" : "INVALID";
-    context.failureCode = context.coverageResult ? "COVERAGE_GATE_FAILED" : "COVERAGE_PROOF_INVALID";
-    console.error(`TARGETED_WEB_COVERAGE_GATE: FAIL code=${context.failureCode}`);
-  }
-  context.insightScope = readCoverageInsights(context.reportRoot, context.candidateSha);
-  const diagnosticPath = persistDiagnostic(context);
-  console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
-}
-
-function main() {
-  const baseRef = process.argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length)
-    ?? process.env.CMM_COVERAGE_BASE_SHA;
+export function runTargetedWebCoverage({
+  root = repositoryRoot,
+  argv = process.argv,
+  env = process.env,
+  dependencies = {},
+} = {}) {
+  const runVitestFn = dependencies.runVitest ?? runVitest;
+  const createTestManifestFn = dependencies.createTestManifest ?? createTestManifest;
+  const writeCoverageEvidenceFn = dependencies.writeCoverageEvidence ?? writeCoverageEvidence;
+  const writeCoveragePublicationProofFn = dependencies.writeCoveragePublicationProof ?? writeCoveragePublicationProof;
+  const runCoveragePublicationGateFn = dependencies.runCoveragePublicationGate ?? runCoveragePublicationGate;
+  const persistDiagnosticFn = dependencies.persistDiagnostic ?? persistDiagnostic;
+  const readCoverageInsightsFn = dependencies.readCoverageInsights ?? readCoverageInsights;
+  const resolveRuntimeFilesFn = dependencies.resolveRuntimeFiles ?? resolveRuntimeFiles;
+  const gitTextFn = dependencies.gitText ?? gitText;
+  const baseRef = argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length)
+    ?? env.CMM_COVERAGE_BASE_SHA;
   if (!baseRef || !/^[0-9a-f]{40}$/i.test(baseRef)) throw new Error("Targeted Web coverage requires --base-ref=<full SHA>.");
-  const baseSha = gitText(["rev-parse", "--verify", `${baseRef}^{commit}`]);
-  const candidateSha = gitText(["rev-parse", "HEAD"]);
+  const baseSha = gitTextFn(["rev-parse", "--verify", `${baseRef}^{commit}`]);
+  const candidateSha = gitTextFn(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Targeted Web coverage requires an exact committed candidate.");
-  const fullSuite = process.argv.includes("--full-suite");
-  const files = resolveRuntimeFiles({ baseSha, candidateSha });
+  const fullSuite = argv.includes("--full-suite");
+  const files = resolveRuntimeFilesFn({ baseSha, candidateSha });
   if (files.length === 0 && !fullSuite) throw new Error("Targeted Web coverage was requested without an instrumentable candidate runtime file.");
   const method = fullSuite ? "vitest-full" : "vitest-related";
   const context = {
-    candidateSha, baseSha, files, method,
-    reportRoot: targetedReportRoot(candidateSha),
-    testExecution: { status: "NOT_RUN" },
-    testReport: null,
-    testManifest: null,
-    coverageResult: null,
-    insightScope: null,
-    proofStatus: "NOT_CREATED",
-    gateStatus: "NOT_RUN",
-    failureCode: null,
+    repositoryRoot: root, candidateSha, baseSha, files, method,
+    reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
+    testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
+    insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
   };
-  const vitest = runVitest({ fullSuite, files });
-  if (!captureVitestExecution(context, vitest)) return;
-
-  context.testManifest = createTestManifest({ reportPath: vitest.reportPath, candidateSha, baseSha, method });
-  process.env.CMM_COVERAGE_BASE_SHA = baseSha;
-  writeCoverageEvidence({ repositoryRoot, scope: "web" });
-  writeCoveragePublicationProof({ repositoryRoot, scope: "web" });
-  runPublicationGate(context);
-  if (context.gateStatus !== "PASS") {
-    process.exitCode = 1;
-    return;
+  try {
+    const vitest = runVitestFn({ fullSuite, files });
+    if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
+    context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+    env.CMM_COVERAGE_BASE_SHA = baseSha;
+    writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+    writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+    context.gateStatus = "RUNNING";
+    try {
+      runCoveragePublicationGateFn({
+        repositoryRoot: root, candidateSha, baseRef: baseSha, currentRef: candidateSha,
+        onCoverageResult: ({ result }) => { context.coverageResult = result; },
+        coverageCheck: (options) => runCoverageCheck(options),
+      });
+      context.proofStatus = "VALID";
+      context.gateStatus = "PASS";
+    } catch (error) {
+      context.gateStatus = "FAIL";
+      context.proofStatus = context.coverageResult ? "VALID" : "INVALID";
+      context.failureCode = context.coverageResult ? "COVERAGE_GATE_FAILED" : "COVERAGE_PROOF_INVALID";
+      context.error = error;
+    }
+  } catch (error) {
+    context.failureCode ??= context.testManifest === null ? "COVERAGE_PROOF_INVALID" : "COVERAGE_PROOF_WRITE_FAILED";
+    context.proofStatus = "INVALID";
+    context.gateStatus = context.coverageResult ? "FAIL" : "NOT_RUN";
+    context.error = error;
+    console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
   }
-  console.log(`TARGETED_WEB_COVERAGE: PASS candidate=${candidateSha} files=${files.length} method=${method}`);
+  if (context.gateStatus !== "NOT_RUN" || context.proofStatus === "INVALID") {
+    const reportRoot = context.gateStatus === "PASS" ? context.reportRoot : root;
+    try { context.insightScope = readCoverageInsightsFn(reportRoot, candidateSha, root); } catch { /* Preserve the primary failure and persist what remains available. */ }
+    try {
+      const diagnosticPath = persistDiagnosticFn(context);
+      if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
+    } catch (error) {
+      console.error(`COVERAGE_DIAGNOSTICS_PERSIST_FAILED: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
+    }
+  }
+  return context;
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+function main() {
+  const context = runTargetedWebCoverage();
+  if (context.gateStatus !== "PASS") process.exitCode = 1;
+  else console.log(`TARGETED_WEB_COVERAGE: PASS candidate=${context.candidateSha} files=${context.files.length} method=${context.method}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (error) {
+    console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 }

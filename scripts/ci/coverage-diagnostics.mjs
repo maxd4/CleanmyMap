@@ -77,6 +77,26 @@ function summarizeFileBlockers(coverageResult, insightScope) {
   }).sort((left, right) => left.path.localeCompare(right.path, "en"));
 }
 
+function summarizeFileObservations(coverageResult, insightScope) {
+  const assessed = new Set((coverageResult?.candidateFileCoverage?.assessments ?? []).map((entry) => `apps/web/${entry.file}`));
+  return (insightScope?.files ?? []).filter((entry) => !assessed.has(entry.path)).map((entry) => ({
+    path: entry.path,
+    riskFamily: entry.riskFamily ?? "unclassified",
+    status: "OBSERVED_UNATTESTED",
+    metrics: Object.fromEntries(["statements", "lines", "functions", "branches"].map((name) => {
+      const metric = entry.metrics?.[name];
+      return [name, metric ? { covered: metric.covered ?? null, total: metric.total ?? null, pct: metric.pct ?? null } : null];
+    })),
+    uncovered: {
+      lines: entry.uncoveredLines ?? [],
+      functions: entry.uncoveredFunctions ?? [],
+      branches: (entry.decisionPoints ?? []).filter((point) => !point.covered)
+        .map(({ line, block, branch }) => ({ line, block, branch })),
+    },
+  })).filter((entry) => entry.uncovered.lines.length || entry.uncovered.functions.length || entry.uncovered.branches.length)
+    .sort((left, right) => left.path.localeCompare(right.path, "en"));
+}
+
 function summarizeFamilyBlockers(coverageResult, fileDiagnostics) {
   const fileFailures = new Set(fileDiagnostics.flatMap((file) => file.blockers.map((entry) => `${file.riskFamily}:${entry.metric}`)));
   return (coverageResult?.policy?.failures ?? []).filter((failure) => failure.domain && failure.metric
@@ -108,6 +128,7 @@ export function buildCoverageDiagnostics({
   failureCode = null,
 } = {}) {
   const files = summarizeFileBlockers(coverageResult, insightScope);
+  const fileObservations = summarizeFileObservations(coverageResult, insightScope);
   const hasMeasuredDeficit = files.some((entry) => entry.blockers.some((blocker) => Number.isFinite(blocker.covered)
     && Number.isFinite(blocker.total) && Number.isFinite(blocker.threshold)))
     || (coverageResult?.policy?.failures ?? []).some((failure) => failure.code === "ENFORCE_THRESHOLD_NOT_MET");
@@ -131,6 +152,7 @@ export function buildCoverageDiagnostics({
     tests: summarizeTests({ repositoryRoot, report: testReport, testManifest, testExecution }),
     measurementDiagnostics: (insightScope?.diagnostics ?? []).map((entry) => entry.code).filter(Boolean),
     fileBlockers: files.filter((entry) => entry.blockers.length > 0 || entry.uncovered.lines.length || entry.uncovered.functions.length || entry.uncovered.branches.length),
+    fileObservations,
     familyBlockers: summarizeFamilyBlockers(coverageResult, files),
   };
 }
