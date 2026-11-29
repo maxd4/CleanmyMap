@@ -1,3 +1,4 @@
 #!/bin/sh
 set -eu
-CMM_GIT_HOOK_STAGE=pre-push CMM_FINALIZATION_OWNER_PID="${PPID:-}" GIT_OPTIONAL_LOCKS=0 exec npm run prepush:guard -- "$@"
+hook_shell_winpid=$(ps -W | awk -v pid="$$" '$1 == pid { print $4; exit }')
+CMM_GIT_HOOK_STAGE=pre-push CMM_GIT_HOOK_SHELL_PID="$hook_shell_winpid" GIT_OPTIONAL_LOCKS=0 exec npm run prepush:guard -- "$@"

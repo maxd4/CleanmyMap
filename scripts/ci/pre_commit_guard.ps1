@@ -13,13 +13,12 @@ try {
     $finalizationLockNested = $false
     $commitGuardSucceeded = $false
 
-    if ($env:CMM_FINALIZATION_OWNER_PID -match "^[1-9][0-9]*$") {
-        $finalizationGitPid = [int]$env:CMM_FINALIZATION_OWNER_PID
-    }
     try {
-        if ($finalizationGitPid -gt 0) { throw "Git PID supplied by hook wrapper." }
         $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
-        $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
+        $hookShellPid = 0
+        if ($env:CMM_GIT_HOOK_SHELL_PID -match "^[1-9][0-9]*$") { $hookShellPid = [int]$env:CMM_GIT_HOOK_SHELL_PID }
+        $processId = if ($hookShellPid -gt 0) { $hookShellPid } else { $PID }
+        $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $processId } | Select-Object -First 1).ParentProcessId)
         while ($parentPid -gt 0) {
             $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
             if (-not $parentProcess) { break }

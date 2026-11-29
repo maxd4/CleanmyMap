@@ -631,17 +631,16 @@ function Invoke-GuardStep {
     if (-not $manualFallback) {
         try {
             $gitPid = 0
-            if ($env:CMM_FINALIZATION_OWNER_PID -match "^[1-9][0-9]*$") {
-                $gitPid = [int]$env:CMM_FINALIZATION_OWNER_PID
-            } else {
-                $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
-                $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
-                while ($parentPid -gt 0) {
-                    $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
-                    if (-not $parentProcess) { break }
-                    if ($parentProcess.Name -match "^git(?:\.exe)?$") { $gitPid = $parentPid; break }
-                    $parentPid = [int]$parentProcess.ParentProcessId
-                }
+            $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+            $hookShellPid = 0
+            if ($env:CMM_GIT_HOOK_SHELL_PID -match "^[1-9][0-9]*$") { $hookShellPid = [int]$env:CMM_GIT_HOOK_SHELL_PID }
+            $processId = if ($hookShellPid -gt 0) { $hookShellPid } else { $PID }
+            $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $processId } | Select-Object -First 1).ParentProcessId)
+            while ($parentPid -gt 0) {
+                $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
+                if (-not $parentProcess) { break }
+                if ($parentProcess.Name -match "^git(?:\.exe)?$") { $gitPid = $parentPid; break }
+                $parentPid = [int]$parentProcess.ParentProcessId
             }
         } catch {
             throw "Cannot inspect the Git process required to serialize PUSH_CANDIDATE finalization."
@@ -723,7 +722,7 @@ function Invoke-GuardStep {
                 $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef))
                 if ($webCoverageFiles.Count -gt 0) {
                     $reuseArguments = @("scripts/ci/coverage-publication.mjs", "--candidate-ref=$candidateRef", "--base-ref=$($candidateBaseRef)", "--check-only")
-                    $reuseOutput = @(& node @reuseArguments 2>&1)
+                    $reuseOutput = @(& node @reuseArguments 2>$null)
                     if ($LASTEXITCODE -eq 0) {
                         $reuseOutput | ForEach-Object { Write-Host $_ }
                         Write-Host "[reuse] per-commit Web coverage proof is valid for $candidateRef"

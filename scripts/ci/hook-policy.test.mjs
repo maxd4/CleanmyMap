@@ -295,13 +295,15 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
 
   assert.match(preCommitHook, /npm run precommit:guard/);
   assert.match(preCommitHook, /CMM_GIT_HOOK_STAGE=pre-commit/);
-  assert.match(preCommitHook, /CMM_FINALIZATION_OWNER_PID=.*PPID/);
+  assert.match(preCommitHook, /ps -W \| awk/);
+  assert.match(preCommitHook, /CMM_GIT_HOOK_SHELL_PID=/);
   assert.match(postCommitHook, /release-finalization-lock\.ps1/);
-  assert.match(postCommitHook, /CMM_FINALIZATION_OWNER_PID=.*PPID/);
+  assert.match(postCommitHook, /CMM_GIT_HOOK_SHELL_PID=/);
   assert.match(packageJson.scripts["prepush:guard"], /pre_push_guard\.ps1/);
   assert.match(prePushHook, /exec npm run prepush:guard/);
   assert.match(prePushHook, /CMM_GIT_HOOK_STAGE=pre-push/);
-  assert.match(prePushHook, /CMM_FINALIZATION_OWNER_PID=.*PPID/);
+  assert.match(prePushHook, /ps -W \| awk/);
+  assert.match(prePushHook, /CMM_GIT_HOOK_SHELL_PID=/);
   assert.match(prePushHook, /"\$@"/);
   assert.match(prePushHook, /GIT_OPTIONAL_LOCKS=0\s+exec npm run prepush:guard/);
   assert.match(prePushGuard, /PUSH_CANDIDATE/);

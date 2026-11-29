@@ -7,4 +7,5 @@ if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
   exit 0
 fi
 
-CMM_FINALIZATION_OWNER_PID="${PPID:-}" exec powershell -ExecutionPolicy Bypass -File scripts/ci/release-finalization-lock.ps1
+hook_shell_winpid=$(ps -W | awk -v pid="$$" '$1 == pid { print $4; exit }')
+CMM_GIT_HOOK_SHELL_PID="$hook_shell_winpid" exec powershell -ExecutionPolicy Bypass -File scripts/ci/release-finalization-lock.ps1
