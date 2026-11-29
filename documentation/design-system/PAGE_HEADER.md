@@ -1,5 +1,9 @@
 # PageHeader — contrat canonique des titres de page
 
+Le rendu représentatif du header desktop/mobile et des modes d'affichage est
+contrôlé par le pilote Playwright ciblé décrit dans
+[`TESTING.md`](../development/TESTING.md#pilote-de-régression-visuelle-playwright).
+
 `PageHeader` est le composant de référence pour tous les titres de page visibles du repo.
 
 Ce document est la **source canonique unique pour la géométrie et la typographie du titre et du sous-titre de page**. Les autres documents peuvent définir la couleur, la famille visuelle ou une exception de positionnement, mais ne doivent pas redéfinir les tailles, graisses, interlignages, tracking, largeurs ou comportements responsive du couple titre / sous-titre.

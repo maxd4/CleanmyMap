@@ -153,6 +153,12 @@ un lot distinct, avec une preuve d'exécution adaptée à la surface concernée.
 
 ## 12. Méthode CURRENT de revue UX
 
+Pour les régressions visuelles reproductibles, le pilote Playwright ciblé et
+ses limites sont définis dans [`TESTING.md`](../development/TESTING.md#pilote-de-régression-visuelle-playwright).
+Les contrats propriétaires restent dans `PAGE_HEADER.md`, `ACTIONS_BUTTONS.md`,
+`SURFACES_CARDS.md` et les contrats des formulaires/onglets ; le pilote vérifie
+leur rendu sans créer de nouvelles règles de design ni de captures documentaires.
+
 Cette procédure est la méthode commune de revue UX pour le Web CleanMyMap et
 pour l'application mobile Expo/React Native. Elle complète les contrats
 spécialisés ; elle ne crée ni nouvelle charte, ni nouvelle primitive, ni

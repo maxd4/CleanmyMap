@@ -1,5 +1,10 @@
 # Forms & Controls — contrat canonique
 
+La régression visuelle représentative du formulaire public est couverte par le
+pilote Playwright décrit dans [`TESTING.md`](../development/TESTING.md#pilote-de-régression-visuelle-playwright).
+Les contrôles de labels, focus, contraste et débordement restent des assertions
+comportementales ; la capture ne constitue pas une preuve d'accessibilité à elle seule.
+
 Ce document est la source canonique des champs texte standards de CleanMyMap.
 Il complète les contrats de surfaces, d'actions et de modes d'affichage sans
 créer de recette locale par formulaire.

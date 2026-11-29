@@ -1,5 +1,10 @@
 # Surfaces & Cards — contrat canonique
 
+Le pilote Playwright ciblé décrit dans
+[`TESTING.md`](../development/TESTING.md#pilote-de-régression-visuelle-playwright)
+contrôle une carte publique déterministe sur desktop/mobile et les trois
+modes, en complément des assertions comportementales.
+
 Ce document gouverne les surfaces standard de CleanMyMap. Il complète
 `BLOC_COLOR_SYSTEM_PREMIUM.md` (couleurs par famille) et
 `DISPLAY_MODES_CANONICAL.md` (contrat global des modes), sans créer de

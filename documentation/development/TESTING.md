@@ -347,6 +347,42 @@ frontière, un autre contrat public ou être consolidé.
 
 ## Artefacts de validation
 
+### Pilote de régression visuelle Playwright
+
+Le pilote ciblé se lance avec `npm run test:e2e:visual-pilot`. Il réutilise le
+serveur local et Playwright déjà présents, sans appartenir aux suites E2E
+obligatoires. Il couvre des régions publiques bornées de Contact et
+Vulgarisation (PageHeader, action primaire, champ, carte et barre d'onglets),
+sur Chromium desktop/mobile et les trois modes d'affichage. Les assertions de
+rôle/état, navigation clavier, focus, contraste du libellé et débordement
+complètent les comparaisons `toHaveScreenshot`.
+
+Les seuls snapshots de référence vivent dans `e2e/visual-snapshots/`, séparés
+des captures éditoriales de `documentation/`. Le navigateur, la langue, le
+fuseau, le facteur d'échelle et le mode mouvement sont fixés ; les captures
+attendent les polices. Le serveur reçoit un `NEXT_DIST_DIR` dédié sous
+`artifacts/validation/visual-pilot-next`, évitant le cache partagé du serveur de
+développement courant. Le config fixe `updateSnapshots: "none"` : une
+différence ne peut pas réécrire sa référence pendant une exécution normale.
+Une référence nouvelle ou changée doit être produite explicitement, examinée
+comme une modification d'image et liée à un changement de contrat approuvé.
+Ne pas masquer des éléments pour réduire les différences ; ne capturer que les
+composants déterministes nécessaires.
+
+Le test « intentional isolated difference » injecte une bordure magenta dans
+la page de test, puis vérifie que le matcher refuse la référence existante.
+Cette sonde n'altère aucun fichier runtime. Conserver le pilote optionnel tant
+que plusieurs exécutions sans changement n'établissent pas une stabilité et un
+coût utiles ; ne pas généraliser ses baselines aux pages dynamiques ou aux
+gates de publication sur la seule base de son existence.
+
+Mesure initiale du pilote : 30 régions capturées ; deux comparaisons complètes
+sans mise à jour ont réussi en environ 60 s et 53 s (13 réussites et la sonde
+mobile non répétée à chaque projet). La sonde desktop a bien refusé la bordure
+magenta temporaire. Ce coût local inclut le serveur de développement isolé et
+ne constitue pas un budget CI ; le pilote reste opt-in en attendant des mesures
+répétées sur les environnements de validation visés.
+
 Les sorties locales et les candidates de contrôle ne sont pas des sources
 documentaires :
 

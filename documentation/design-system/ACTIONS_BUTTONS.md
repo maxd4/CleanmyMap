@@ -1,5 +1,10 @@
 # Actions & Buttons — contrat canonique
 
+Le rendu public des boutons est inclus dans le pilote visuel Playwright décrit
+dans [`TESTING.md`](../development/TESTING.md#pilote-de-régression-visuelle-playwright).
+Ses assertions de contraste et de focus complètent ce contrat ; les snapshots
+ne remplacent pas les vérifications de comportement et d'accessibilité.
+
 `CmmButton` est la primitive unique des actions standard du web. Les pages
 choisissent une intention (`tone`), une densité (`size`), une forme
 (`variant`) et, lorsque la composition le justifie, une largeur (`width`) ;
