@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountEvolutionPanel } from "./account-evolution-panel";
 
 vi.mock("@/components/sections/rubriques/promotion-request-form", () => ({
-  PromotionRequestForm: () => <div data-testid="promotion-request-form" />,
+  PromotionRequestForm: ({ onSubmitted }: { onSubmitted?: () => void | Promise<void> }) => {
+    (globalThis as typeof globalThis & { __promotionRequestSubmitted?: () => void | Promise<void> }).__promotionRequestSubmitted = onSubmitted;
+    return <div data-testid="promotion-request-form" />;
+  },
 }));
 
 const keyFor = (userId: string) => ["account-promotion-requests", userId] as const;
@@ -56,6 +59,7 @@ describe("AccountEvolutionPanel SWR account isolation", () => {
   afterEach(() => {
     act(() => root?.unmount());
     host?.remove();
+    delete (globalThis as typeof globalThis & { __promotionRequestSubmitted?: () => void | Promise<void> }).__promotionRequestSubmitted;
     vi.unstubAllGlobals();
   });
 
@@ -170,6 +174,8 @@ describe("AccountEvolutionPanel SWR account isolation", () => {
         </SWRConfig>,
       );
     });
+    expect(host.textContent).not.toContain("Vérification de votre demande…");
+    expect(host.querySelector('[data-testid="promotion-request-form"]')).not.toBeNull();
     await act(async () => {
       resolveResponse(jsonResponse("pending_owner_review"));
       await Promise.resolve();
@@ -177,6 +183,34 @@ describe("AccountEvolutionPanel SWR account isolation", () => {
 
     expect(host.textContent).not.toContain("Demande en cours d’examen");
     expect(host.querySelector('[data-testid="cache-account-b"]')?.textContent).toBe("false");
+    expect(host.querySelector('[data-testid="promotion-request-form"]')).not.toBeNull();
+  });
+
+  it("ignores a submitted callback retained across account change or unmount", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse("rejected"));
+    vi.stubGlobal("fetch", fetchMock);
+    const submitted = () => (globalThis as typeof globalThis & { __promotionRequestSubmitted?: () => void | Promise<void> }).__promotionRequestSubmitted;
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    act(() => {
+      root = createRoot(host);
+      root.render(<SWRConfig value={{ provider: () => new Map() }}><Panel userId="account-a" initialStatusAvailable /></SWRConfig>);
+    });
+    const callbackForA = submitted();
+    expect(callbackForA).toBeTypeOf("function");
+
+    act(() => {
+      root.render(<SWRConfig value={{ provider: () => new Map() }}><Panel userId="account-b" initialStatusAvailable /></SWRConfig>);
+    });
+    await act(async () => { await callbackForA?.(); });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain("Vérification de votre demande…");
+    expect(host.querySelector('[data-testid="promotion-request-form"]')).not.toBeNull();
+
+    const callbackForB = submitted();
+    act(() => root.unmount());
+    await act(async () => { await callbackForB?.(); });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not mutate SWR after the panel unmounts", async () => {

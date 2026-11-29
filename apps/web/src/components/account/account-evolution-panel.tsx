@@ -95,12 +95,14 @@ export function AccountEvolutionPanel({
       requestVersion.current += 1;
       setLatestRequest(initialRequest);
       setStatusAvailable(initialStatusAvailable);
+      setIsRefreshing(!initialStatusAvailable);
     }
   }, [userId, initialRequest, initialStatusAvailable]);
 
   const refreshStatus = useCallback(async () => {
-    const version = ++requestVersion.current;
     const requestUserId = userId;
+    if (!isMounted.current || requestUserId !== renderedUserId.current) return;
+    const version = ++requestVersion.current;
     setIsRefreshing(true);
     try {
       const response = await fetch("/api/account/promotion-requests", {
