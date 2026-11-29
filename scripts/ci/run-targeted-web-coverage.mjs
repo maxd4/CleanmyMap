@@ -12,10 +12,10 @@ import { validateCoverageEvidence, writeCoverageEvidence } from "../checks/cover
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
-import { runCoveragePublicationGate, writeCoveragePublicationProof, getCandidateDiffFiles } from "./coverage-publication.mjs";
+import { runCoveragePublicationGate, writeCoveragePublicationProof, getCandidateDiffFiles, getCoveragePublicationRequirements } from "./coverage-publication.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { buildVitestArguments } from "./targeted-web-coverage-command.mjs";
-import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY, isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -66,8 +66,9 @@ function runVitest({ fullSuite, files }) {
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
   const selectionStartedAt = performance.now();
-  const args = buildVitestArguments({ fullSuite, files });
-  console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${((performance.now() - selectionStartedAt) / 1000).toFixed(3)}`);
+  const coverageEnabled = COVERAGE_ENFORCEMENT_POLICY.suspension?.active !== true;
+  const args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
+  console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${((performance.now() - selectionStartedAt) / 1000).toFixed(3)} coverage=${coverageEnabled ? "enabled" : "suspended"}`);
   const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
   const vitestStartedAt = performance.now();
   const result = spawnSync(process.execPath, [vitestCli, ...args.slice(1)], {
@@ -261,7 +262,9 @@ export function runTargetedWebCoverage({
         onCoverageResult: ({ result }) => { context.coverageResult = result; },
         coverageCheck: (options) => runCoverageCheck(options),
       });
-      context.proofStatus = gateResult.status === "NOT_REQUIRED" ? "NOT_REQUIRED" : "VALID";
+      context.proofStatus = ["NOT_REQUIRED", "OBSERVE"].includes(gateResult.status)
+        ? (gateResult.status === "OBSERVE" ? "SUSPENDED" : "NOT_REQUIRED")
+        : "VALID";
       context.gateStatus = "PASS";
       return gateResult;
     } catch (error) {
@@ -281,7 +284,7 @@ export function runTargetedWebCoverage({
     if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
   };
   const proofPath = path.join(context.reportRoot, "coverage-publication-proof.json");
-  if (fs.existsSync(proofPath)) {
+  if (fs.existsSync(proofPath) && COVERAGE_ENFORCEMENT_POLICY.suspension?.active !== true) {
     const reuseStartedAt = performance.now();
     if (runGate()) {
       context.files = (context.coverageResult?.candidateFileCoverage?.assessments ?? []).map((entry) => entry.file);
@@ -309,6 +312,13 @@ export function runTargetedWebCoverage({
   try {
     const vitest = runVitestFn({ fullSuite, files: context.files });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
+    if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+      runGate();
+      context.proofStatus = "SUSPENDED";
+      persistResult();
+      console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=SUSPENDED`);
+      return context;
+    }
     const evidenceStartedAt = performance.now();
     context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
     env.CMM_COVERAGE_BASE_SHA = baseSha;
@@ -319,11 +329,20 @@ export function runTargetedWebCoverage({
     console.log(`COVERAGE_PUBLICATION_PROOF_GENERATION_SECONDS: ${((performance.now() - publicationProofStartedAt) / 1000).toFixed(3)}`);
     runGate();
   } catch (error) {
-    context.failureCode ??= context.testManifest === null ? "COVERAGE_PROOF_INVALID" : "COVERAGE_PROOF_WRITE_FAILED";
-    context.proofStatus = "INVALID";
-    context.gateStatus = context.coverageResult ? "FAIL" : "NOT_RUN";
-    context.error = error;
-    console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
+    const requirements = getCoveragePublicationRequirements({ changedFiles: context.files }).requirements;
+    if (requirements.length === 0 && context.testExecution.status === "PASS") {
+      context.failureCode = null;
+      context.proofStatus = "SUSPENDED";
+      context.gateStatus = "PASS";
+      context.error = error;
+      console.warn(`TARGETED_WEB_COVERAGE: OBSERVE_ONLY ${error instanceof Error ? error.message : String(error)}`);
+    } else {
+      context.failureCode ??= context.testManifest === null ? "COVERAGE_PROOF_INVALID" : "COVERAGE_PROOF_WRITE_FAILED";
+      context.proofStatus = "INVALID";
+      context.gateStatus = context.coverageResult ? "FAIL" : "NOT_RUN";
+      context.error = error;
+      console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   if (context.gateStatus !== "NOT_RUN" || context.proofStatus === "INVALID") {
     try { persistResult(); }

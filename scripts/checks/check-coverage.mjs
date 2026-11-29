@@ -3,6 +3,7 @@
 import path from "node:path";
 import process from "node:process";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { validateCoverageEvidence } from "./coverage-evidence.mjs";
 import {
@@ -70,7 +71,7 @@ export function runCoverageCheck({
   validateCoverageEnforcementPolicy(enforcementPolicy);
   const enforceScope = hasEnforceScope(enforcementPolicy, scope);
   const enforceChangedLines = hasEnforceChangedLines(enforcementPolicy, scope);
-  if (fromExistingSummary || enforceScope || enforceChangedLines) {
+  if (enforceScope || enforceChangedLines) {
     const candidateSha = expectedCandidateSha({ repositoryRoot, currentCommit, currentRef });
     if (scope === "web") {
       validateEvidence({ repositoryRoot, expectedCandidateSha: candidateSha });
@@ -87,7 +88,38 @@ export function runCoverageCheck({
     console.log(`REUSED_EVIDENCE_SOURCE: ${scope === "mobile" ? "apps/mobile/coverage" : "apps/web/coverage/coverage-evidence.json"}`);
   }
 
-  const rawSummary = loadCoverageSummary(paths.summary);
+  let rawSummary;
+  try {
+    if (fromExistingSummary && !enforceScope && !enforceChangedLines && !existsSync(paths.summary)) {
+      console.log(`COVERAGE_ENFORCEMENT_STATUS: OBSERVE`);
+      console.log(`COVERAGE_REPORT_STATUS: NOT_MEASURED (${paths.summary})`);
+      return {
+        status: "NOT_MEASURED",
+        historicalStatus: "NOT_MEASURED",
+        enforcementStatus: "OBSERVE",
+        policyStatus: "OBSERVE",
+        candidateFileCoverage: { status: "OBSERVE", scope, files: [], assessments: [], failures: [] },
+        changedLineCoverage: { status: "NOT_MEASURED", reason: "REPORT_MISSING", files: [], lines: null },
+        current: null,
+      };
+    }
+    rawSummary = loadCoverageSummary(paths.summary);
+  } catch (error) {
+    if (fromExistingSummary && !enforceScope && !enforceChangedLines) {
+      console.log(`COVERAGE_ENFORCEMENT_STATUS: OBSERVE`);
+      console.log(`COVERAGE_REPORT_STATUS: INVALID (${error instanceof Error ? error.message : String(error)})`);
+      return {
+        status: "NOT_MEASURED",
+        historicalStatus: "NOT_MEASURED",
+        enforcementStatus: "OBSERVE",
+        policyStatus: "OBSERVE",
+        candidateFileCoverage: { status: "OBSERVE", scope, files: [], assessments: [], failures: [] },
+        changedLineCoverage: { status: "NOT_MEASURED", reason: "REPORT_INVALID", files: [], lines: null },
+        current: null,
+      };
+    }
+    throw error;
+  }
   const current = aggregateCoverage(rawSummary, { scope });
   console.log(`COVERAGE_SCOPE: ${scope}`);
 

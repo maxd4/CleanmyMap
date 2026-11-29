@@ -32,11 +32,11 @@ techniques de CI/release.
 3. Remonter au garde-fou et au scénario réel avant de changer un seuil, une baseline, un timeout ou une exclusion. Ne jamais rendre vert en affaiblissant le contrôle.
 4. Pour les intégrations externes, séparer Git publié, build terminé, déploiement actif et comportement de production observé.
 5. Tester les changements de garde-fou avec cas qui doit réussir et cas qui doit échouer, selon la gouvernance scoped.
-6. Le pre-commit ne bloque que sur les contrôles rapides obligatoires : un lot cohérent peut être commité localement même si ses tests comportementaux ou sa preuve V8 restent à faire. Après commit, exécuter les tests consommateurs et la couverture sur le candidat immuable. Le pre-push et le publisher refusent la publication si les preuves du candidat final exact manquent ou sont insuffisantes.
+6. Le pre-commit ne bloque que sur les contrôles rapides obligatoires : un lot cohérent peut être commité localement même si ses tests comportementaux ou sa preuve V8 restent à faire. Après commit, exécuter les tests consommateurs. Jusqu'à nouvel ordre, V8 est informatif et son absence ou son insuffisance ne bloque pas la publication ; les contrôles comportementaux, de sécurité et d'intégrité restent actifs.
 7. Au pre-push, vérifier chaque commit envoyé; réutiliser uniquement une preuve de lot dont l'arbre, le parent, les sources/tests, dépendances, configuration et politique sont encore identiques. Remesurer les preuves absentes ou invalides. Ne jamais mesurer le worktree partagé comme scope d'un writer.
 8. Le verrou `publication-finalization` ne sérialise que la validation finale, le commit et le push. Le développement et les validations de candidats immuables restent parallèles.
 
-Si un test, lint, typecheck, seuil de couverture ou hook échoue dans le périmètre
+Si un test, lint, typecheck ou hook échoue dans le périmètre
 attribué, poursuivre le diagnostic et les corrections autorisées jusqu'à une
 nouvelle validation conforme ; un rejet du pre-push appelle une correction, un
 commit attribué et une nouvelle tentative avec les hooks normaux. La clôture

@@ -470,6 +470,17 @@ Le moteur unique porte aussi `COVERAGE_ENFORCEMENT_POLICY`, versionné dans
 `scripts/checks/coverage-policy.mjs`. Chaque périmètre possède un état explicite
 :
 
+**Suspension temporaire active depuis le 2026-11-29 :** la bascule unique
+`COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`
+vaut `true` pendant la suspension et `false` pour restaurer l'enforcement
+configuré. Jusqu'à nouvel ordre,
+tous les états Web, Mobile, Node et Python sont informatifs pour tous les lots.
+Les mesures, rapports et objectifs nominaux restent disponibles sans être une
+condition de commit, publication, FULL ou RELEASE. Les tests comportementaux,
+les contrôles de sécurité/intégrité et les preuves PostgreSQL/RLS, concurrence
+et E2E ne sont pas suspendus. La reprise de l'enforcement exige une instruction
+explicite ultérieure ; aucun seuil, baseline, exclusion ou ratchet n'est modifié.
+
 - `OBSERVE` mesure les historiques et affiche leurs quatre ratios exacts
   `covered / total` sans activer de seuils sur tous les fichiers anciens ;
 - `ENFORCE` n'est applicable qu'après une modification explicite de la
@@ -489,15 +500,14 @@ neutralise jamais `COVERAGE_ENFORCEMENT_STATUS: FAIL`. Toute mesure obligatoire
 fait échouer le périmètre `ENFORCE` ; `NOT_MEASURED` n'est jamais un succès dans
 cet état. La commande retourne alors un code non nul. Une activation sans seuil
 numérique et mesure effectivement implémentée est refusée ; Node et Python
-restent donc `OBSERVE`. Le périmètre Web `candidateFiles` est `ENFORCE` : chaque
-fichier instrumentable du diff exact base→candidat doit figurer dans le rapport
-et satisfaire chaque cible nominale ou rester dans la tolérance maximale de
-5 points. Les rapports distinguent le `PASS` nominal du
-`PASS_WITH_TOLERANCE`. Une ligne candidate absente du rapport, une métrique
-incomplète ou un résultat sous le plancher toléré bloque le gate et impose de
-poursuivre les tests puis de mesurer à nouveau. Les invariants comportementaux
-critiques restent exigés quelle que soit la couverture numérique. Les domaines historiques
-restent `OBSERVE` pour ne pas imposer les seuils au code ancien non modifié.
+restent donc `OBSERVE`. Le périmètre Web `candidateFiles` et Mobile sont
+actuellement `OBSERVE` sous la suspension globale : une ligne candidate
+absente, une métrique incomplète ou une mesure sous cible est informative et ne
+bloque pas le gate. Les seuils nominaux et la tolérance existante restent
+documentés comme objectifs ; aucun seuil n'est modifié. Les invariants
+comportementaux critiques restent exigés quelle que soit la couverture
+numérique. Les domaines historiques restent `OBSERVE` pour ne pas imposer les
+seuils au code ancien non modifié.
 
 Web et mobile sont contrôlés séparément. Les rapports Node (`scripts/coverage/`)
 et Python (`maintenance/python/coverage.xml`) restent des producteurs distincts
@@ -513,11 +523,13 @@ couverture : il vérifie la preuve produite par le rapport, son empreinte de
 fichiers, le hash du résumé et du LCOV, la configuration lue dans l'arbre Git
 du candidat et le SHA complet du candidat. La validation canonique est
 également appliquée aux rapports Web matérialisés dans l'artefact de
-publication ; une simple empreinte de manifeste ne suffit donc pas. Une preuve `WORKTREE` n'est acceptée
+publication ; une simple empreinte de manifeste ne suffit donc pas lorsque
+l'enforcement est actif. Une preuve `WORKTREE` n'est acceptée
 que si `HEAD`, `refs/heads/main` et le worktree sont cohérents ; une preuve
 `DYNAMIC_CANDIDATE` provient de l'arbre Git éphémère exact. Une preuve absente,
 illisible, falsifiée, périmée ou rattachée à un autre SHA échoue lorsqu'un
-périmètre est `ENFORCE`. Pour Web, les fichiers concernés sont redérivés par
+périmètre est `ENFORCE`; durant la suspension, cette preuve reste informative.
+Pour Web, les fichiers concernés sont redérivés par
 Git depuis `baseRef` et le SHA candidat ; aucune allowlist transmise par un
 appelant ne peut réduire ce périmètre. Le résumé V8 est contrôlé pour chaque
 fichier candidat sans compensation par `total`.
@@ -528,8 +540,8 @@ même périmètre ; elles ne changent jamais automatiquement une baseline, une
 classification ou une exclusion. Les changements documentaires seuls, y
 compris un Markdown sous `apps/web/`, n'exigent aucune suite de couverture.
 Les changements Web runtime instrumentables produisent les tests
-comportementaux `vitest related` et une preuve V8 ciblée sur l'arbre candidat
-exact. Le périmètre est la réunion déterministe des chemins runtime réellement
+comportementaux `vitest related`; une preuve V8 ciblée peut également être
+produite à titre informatif. Le périmètre est la réunion déterministe des chemins runtime réellement
 modifiés dans chacun des commits envoyés, y compris ceux ensuite annulés. La
 preuve lie SHA de base/candidat, empreintes source et tests, configuration,
 politique et dénominateurs des quatre métriques par fichier. Les changements
@@ -568,9 +580,9 @@ obligatoires lorsqu'ils changent, indépendamment du besoin de V8 runtime.
 
 Le flux durable est donc : implémentation → contrôles rapides pre-commit →
 commit local attribué de sauvegarde → tests comportementaux sur candidat
-commité → mesure ciblée → analyse des éléments non couverts → tests manquants
-→ nouveau commit correctif → nouvelle mesure jusqu'à conformité → gate et
-publication. `OBSERVE` reste un diagnostic
+commité → publication après contrôles obligatoires. Pendant la suspension,
+la mesure ciblée peut servir au diagnostic, sans exiger une boucle de seuils.
+`OBSERVE` reste un diagnostic
 historique chiffré ; il ne peut pas être présenté comme une conformité.
 `ENFORCE` est bloquant avant l'envoi normal. `NOT_MEASURED` n'est jamais PASS ;
 il exige une impossibilité réelle d'instrumentation motivée et des preuves
@@ -643,15 +655,12 @@ Une amélioration de la baseline doit être ratifiée par une modification
 explicite de ce fichier et ne peut pas régresser silencieusement. Les métriques
 historiques ne sont jamais recalculées automatiquement.
 
-`quality:coverage` réutilise automatiquement une preuve de couverture valide
-du même candidat ; `npm run quality:coverage -- --from-existing-summary`
-force explicitement le mode checker-only et échoue si la preuve manque ou ne
-correspond plus. Ainsi `checks:full` peut consommer une couverture déjà
-produite sans relancer Vitest, tandis qu'un candidat sans preuve recalcule la
-suite complète. Dans la CI, `web-tests` produit la suite couverte et publie
-l'artefact court terme ; `web-coverage` le télécharge puis exécute uniquement
-la comparaison informative. `checks:fast` ne relance pas cette suite complète instrumentée afin
-de respecter son budget et d'éviter une seconde exécution inutile des tests.
+`quality:coverage` peut consommer un rapport existant ; `npm run quality:coverage
+-- --from-existing-summary` est checker-only. Pendant la suspension, rapport ou
+preuve absent/invalide produit `NOT_MEASURED` informatif et ne relance pas
+Vitest ni ne bloque. Dans la CI, les jobs Web lancent les tests comportementaux
+sans V8 obligatoire ; les rapports courts éventuels sont facultatifs.
+`checks:fast` n'ajoute pas une suite instrumentée.
 
 Les étapes CI `Duplication ratchet` et `GitNexus cycle ratchet (skipped by
 policy)` restent exécutées avec `continue-on-error: true` afin de conserver
@@ -661,19 +670,15 @@ rattachés au candidat courant et à une baseline ancêtre ; le cycle
 `SKIPPED_BY_POLICY` est accepté uniquement comme suspension explicite et ne
 contribue jamais à un score `PASS`. Un `FAIL`, une baseline obsolète, une
 preuve manquante, invalide ou rattachée à un autre SHA fait échouer
-`web-quality`. Le job `web-coverage` télécharge la preuve produite par
-`web-tests` et exécute directement la comparaison checker-only ; une baisse
-numérique reste informative et ne relance pas Vitest. La génération de la
-couverture, l'intégrité de la preuve et les rapports obligatoires restent
-fail-closed et bloquants. Aucun de ces contrôles ne peut donc devenir vert par
-simple masquage de son code de sortie.
+`web-quality`. Pendant la suspension, les rapports V8 absents ou invalides
+restent informatifs et ne bloquent pas `web-coverage` ; les suites
+comportementales et contrôles indépendants conservent leur statut normal.
 
-Le même moteur V8 mesure séparément le mobile. Le périmètre mobile est
-désormais `ENFORCE` : chaque candidat doit atteindre au moins 80 % en
-instructions, branches, fonctions et lignes. Le contrôle échoue en cas de
-rapport absent, incomplet, falsifié ou inférieur à l'un de ces seuils ; aucun
-fichier insuffisamment couvert n'est masqué par une exclusion ou une
-modification du dénominateur.
+Le même moteur V8 peut mesurer séparément le mobile. Les objectifs nominaux
+restent à 80 % en instructions, branches, fonctions et lignes. Pendant la
+suspension, l'absence, l'incomplétude ou un résultat sous seuil ne bloque pas
+publication ni FULL ; les tests comportementaux et contrôles indépendants
+restent requis.
 
 ```bash
 npm run quality:mobile-coverage
@@ -696,10 +701,10 @@ exact du candidat, à l'empreinte de configuration mobile, au résumé JSON et a
 LCOV ; le gate vérifie ces éléments séparément du Web. Une preuve mobile d'un
 autre candidat, un résumé ou LCOV modifié, une configuration divergente, une
 mesure absente ou incomplète ne peut donc pas être réutilisée comme succès.
-Les preuves valides du même candidat sont réutilisées sans relancer Vitest.
-La comparaison historique mobile reste informative, mais l'échec des tests,
-de la production du rapport, de sa validation ou du seuil courant bloque la
-lane mobile CI et le contrôle de publication lorsque le périmètre est activé.
+Les preuves valides du même candidat peuvent être réutilisées sans relancer
+Vitest. Pendant la suspension, l'échec d'un seuil ou l'absence d'une preuve V8
+ne bloque pas la lane mobile CI ; l'échec des tests comportementaux, sécurité,
+typecheck ou lint reste bloquant selon son contrat.
 
 Les couvertures Web et mobile produites par Vitest/V8, Node par c8/V8 et Python
 par coverage.py mesurent chacune leur propre périmètre instrumenté ; leurs
@@ -763,12 +768,10 @@ disponible pour un diagnostic indépendant, mais il n'autorise plus une nouvelle
 publication sur le projet SonarQube canonique.
 
 En mode `FULL` explicite de `ci.yml`, le garde-fou final attend les cinq jobs
-`web-tests`, `web-coverage`, `mobile-validation`, `node-coverage` et
-`python-validation` en état `success`. Il télécharge les preuves Web, mobile,
-Node et Python du candidat, puis vérifie leur présence, leur structure, leur
-SHA et leur provenance. Un job absent, `skipped`, annulé ou en échec, un rapport
-manquant ou une provenance divergente font échouer le garde-fou ; aucune
-couverture partielle n'est promue en couverture complète.
+de tests `web-tests`, `web-coverage`, `mobile-validation`, `node-coverage` et
+`python-validation` en état `success`. Pendant la suspension, les artefacts V8
+peuvent manquer et leur provenance n'est pas vérifiée par ce garde-fou ; un job
+de tests absent, `skipped`, annulé ou en échec reste bloquant.
 
 Les résultats indépendants sont affichés sous la forme :
 

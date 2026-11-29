@@ -213,9 +213,12 @@ npm run mobile:security
 npm run mobile:lint
 ```
 
-La couverture mobile et sa comparaison historique informative sont mesurées par `mobile-validation` sur
-chaque push vers `main` et chaque Pull Request ciblant `main`. Elle reste aussi
-disponible en FULL et en pré-release de code avec :
+La suite mobile et ses rapports de couverture peuvent être produits par
+`mobile-validation` sur chaque push vers `main` et chaque Pull Request ciblant
+`main`. Jusqu'à nouvel ordre, les métriques V8 sont informatives et ne bloquent
+ni publication ni FULL. La suite de tests, le typecheck, la sécurité et le lint
+restent distincts. Le producteur de rapport reste aussi disponible en FULL et
+en pré-release de code avec :
 
 ```bash
 npm run quality:mobile-coverage

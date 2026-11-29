@@ -200,6 +200,12 @@ test("le gate candidat ciblé applique toujours les quatre seuils au diff exact"
         paths: { summary: summaryPath, lcov: lcovPath, baseline: path.join(root, "missing-baseline.json") },
         candidateFiles: [candidateFile],
         candidateFilesRequired: true,
+        enforcementPolicy: (() => {
+          const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+          policy.scopes.web.candidateFiles.state = "ENFORCE";
+          policy.scopes.web.candidateFiles.activation = { version: 1, sourceCommit: "a".repeat(40) };
+          return policy;
+        })(),
         setProcessExitCode: false,
       });
     };
@@ -664,6 +670,12 @@ test("une preuve obligatoire invalide reste bloquante", () => {
       () => runCoverageCheck({
         paths,
         fromExistingSummary: true,
+        enforcementPolicy: (() => {
+          const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+          policy.scopes.web.domains.business.state = "ENFORCE";
+          policy.scopes.web.domains.business.activation = { version: 1, sourceCommit: "a".repeat(40) };
+          return policy;
+        })(),
         validateEvidence: () => { throw new Error("mandatory coverage evidence is invalid"); },
       }),
       /mandatory coverage evidence is invalid/,
@@ -707,21 +719,54 @@ test("la couverture mobile reste un scope indépendant sans domaines web", () =>
   assert.doesNotThrow(() => validateBaseline(baseline, { scope: "mobile" }));
   assert.deepEqual(compareCoverage(current, baseline), { status: "PASS", failures: [], grace: [] });
   assert.throws(() => validateBaseline({ ...baseline, scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT }, { scope: "mobile" }), /stale/);
-  assert.equal(evaluateCoveragePolicy(current, { scope: "mobile" }).status, "FAIL");
+  const enforced = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+  enforced.scopes.mobile.state = "ENFORCE";
+  enforced.scopes.mobile.activation = { version: 1, sourceCommit: "a".repeat(40) };
+  assert.equal(evaluateCoveragePolicy(current, { scope: "mobile", policy: enforced }).status, "FAIL");
 });
 
-test("la politique mobile publiée exige les quatre métriques à 80 pour cent", () => {
+test("la suspension globale laisse les métriques Web et mobile en observation sans changer leurs objectifs", () => {
   const mobilePolicy = COVERAGE_ENFORCEMENT_POLICY.scopes.mobile;
 
-  assert.equal(mobilePolicy.state, "ENFORCE");
+  assert.equal(COVERAGE_ENFORCEMENT_POLICY.suspension.active, true);
+  const expectedState = COVERAGE_ENFORCEMENT_POLICY.suspension.active ? "OBSERVE" : "ENFORCE";
+  assert.equal(COVERAGE_ENFORCEMENT_POLICY.scopes.web.candidateFiles.state, expectedState);
+  assert.equal(mobilePolicy.state, expectedState);
   assert.deepEqual(mobilePolicy.minimum, {
     statements: 80,
     branches: 80,
     functions: 80,
     lines: 80,
   });
-  assert.equal(mobilePolicy.activation.version, 1);
-  assert.match(mobilePolicy.activation.sourceCommit, /^[0-9a-f]{40}$/);
+  assert.equal(mobilePolicy.activation, null);
+});
+
+test("un résumé existant reste informatif sans exiger une preuve pendant la suspension", () => {
+  withCoverageFixture(({ root, paths }) => {
+    const current = aggregateCoverage(summary());
+    fs.writeFileSync(paths.summary, JSON.stringify(summary()), "utf8");
+    fs.writeFileSync(paths.baseline, JSON.stringify(baselineFrom(current)), "utf8");
+    const result = runCoverageCheck({
+      repositoryRoot: root,
+      paths,
+      fromExistingSummary: true,
+      validateEvidence: () => { throw new Error("proof must not be required while suspended"); },
+      enforcementPolicy: COVERAGE_ENFORCEMENT_POLICY,
+    });
+    assert.equal(result.enforcementStatus, "OBSERVE");
+  });
+});
+
+test("un rapport absent ne bloque pas le contrôle checker-only pendant la suspension", () => {
+  withCoverageFixture(({ paths }) => {
+    const result = runCoverageCheck({
+      paths,
+      fromExistingSummary: true,
+      enforcementPolicy: COVERAGE_ENFORCEMENT_POLICY,
+    });
+    assert.equal(result.status, "NOT_MEASURED");
+    assert.equal(result.enforcementStatus, "OBSERVE");
+  });
 });
 
 test("une activation mobile compare un ratio exact et refuse un seuil non atteint", () => {

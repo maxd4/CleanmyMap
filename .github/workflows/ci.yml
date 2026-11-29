@@ -397,7 +397,7 @@ jobs:
           path: |
             maintenance/python/coverage.xml
             artifacts/coverage-publication
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 3
 
   web-quality:
@@ -553,12 +553,12 @@ jobs:
       - name: Web targeted security and regression tests
         run: npm run test:security && npm run test:regression-gates
 
-      - name: Web targeted V8 proof or FULL global suite
+      - name: Web targeted behavioral tests or FULL global suite
         if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.validation_mode }}" = "FULL" ]; then
             node scripts/checks/validation-policy.mjs --assert-full-suite
-            npm run test:coverage
+            npm run test -w apps/web
           else
             node scripts/ci/run-targeted-web-coverage.mjs --base-ref="$CMM_COVERAGE_BASE_SHA"
           fi
@@ -574,7 +574,7 @@ jobs:
             apps/web/coverage/coverage-evidence.json
             apps/web/coverage/coverage-targeted-tests.json
             artifacts/coverage-publication
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 1
 
       - name: Upload targeted coverage diagnostics after a gate failure
@@ -646,10 +646,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s apps/web/coverage/coverage-summary.json
-          test -s apps/web/coverage/lcov.info
-          test -s apps/web/coverage/coverage-evidence.json
-          test -n "$(find "artifacts/coverage-publication/${CANDIDATE_SHA}/web" -name coverage-publication-proof.json -print -quit)"
+          echo "Coverage reports and V8 proof are informational while enforcement is suspended."
 
       - name: Web coverage comparison from existing evidence
         shell: bash
@@ -703,7 +700,7 @@ jobs:
           path: |
             scripts/coverage
             artifacts/coverage-publication
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 3
 
   web-vercel-audit:
@@ -824,8 +821,8 @@ jobs:
       - name: Mobile typecheck
         run: npm run mobile:typecheck
 
-      - name: Mobile Vitest tests + coverage
-        run: npm run mobile:coverage
+      - name: Mobile behavioral tests
+        run: npm run test -w apps/mobile
 
       - name: Mobile Vitest coverage comparison from existing evidence
         if: needs.scope.outputs.mobile_code_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
@@ -840,7 +837,7 @@ jobs:
             apps/mobile/coverage/lcov.info
             apps/mobile/coverage/coverage-evidence.json
             artifacts/coverage-publication
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 3
 
       - name: Mobile lint

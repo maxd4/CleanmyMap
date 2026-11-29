@@ -57,6 +57,19 @@ export const COVERAGE_RISK_FAMILIES = Object.freeze({
 
 const COVERAGE_ENFORCEMENT_SCHEMA_VERSION = 2;
 
+// Single version-controlled switch for the temporary repository-wide pause.
+// Set to false to restore the existing Web per-file and Mobile enforcement.
+export const COVERAGE_ENFORCEMENT_SUSPENDED = true;
+
+const WEB_CANDIDATE_FILES_ACTIVATION = Object.freeze({
+  version: 1,
+  sourceCommit: "c7d81741f215927e1d620555498738552a3ae510",
+});
+const MOBILE_COVERAGE_ACTIVATION = Object.freeze({
+  version: 1,
+  sourceCommit: "27d3d7554359aa1d6e93c777c456ac5916a4fefb",
+});
+
 function observePolicyEntry() {
   return Object.freeze({ state: "OBSERVE", policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION, activation: null });
 }
@@ -71,6 +84,13 @@ export const COVERAGE_CHANGED_LINE_POLICY = Object.freeze({
 export const COVERAGE_ENFORCEMENT_POLICY = Object.freeze({
   schemaVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
   policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
+  suspension: Object.freeze({
+    active: COVERAGE_ENFORCEMENT_SUSPENDED,
+    since: "2026-11-29",
+    reason: COVERAGE_ENFORCEMENT_SUSPENDED
+      ? "User instruction: suspend mandatory coverage enforcement for all repository lots until further notice."
+      : "Repository-wide coverage enforcement is active.",
+  }),
   scopes: Object.freeze({
     web: Object.freeze({
       kind: "risk-domains",
@@ -80,20 +100,19 @@ export const COVERAGE_ENFORCEMENT_POLICY = Object.freeze({
       historical: observePolicyEntry(),
       changedLines: COVERAGE_CHANGED_LINE_POLICY,
       candidateFiles: Object.freeze({
-        state: "ENFORCE",
+        state: COVERAGE_ENFORCEMENT_SUSPENDED ? "OBSERVE" : "ENFORCE",
         policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-        activation: Object.freeze({ version: 1, sourceCommit: "c7d81741f215927e1d620555498738552a3ae510" }),
+        activation: COVERAGE_ENFORCEMENT_SUSPENDED ? null : WEB_CANDIDATE_FILES_ACTIVATION,
       }),
     }),
-    // Mobile has a stable, representative V8 campaign and now enforces the
-    // four global metrics. The activation points at the measured parent
-    // candidate; the exact proof is still required for every later candidate.
+    // Numeric targets remain unchanged and reports remain observable; the
+    // repository-wide suspension disables their publication enforcement.
     mobile: Object.freeze({
       kind: "global-metrics",
       minimum: Object.freeze({ statements: 80, branches: 80, functions: 80, lines: 80 }),
-      state: "ENFORCE",
+      state: COVERAGE_ENFORCEMENT_SUSPENDED ? "OBSERVE" : "ENFORCE",
       policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-      activation: Object.freeze({ version: 1, sourceCommit: "27d3d7554359aa1d6e93c777c456ac5916a4fefb" }),
+      activation: COVERAGE_ENFORCEMENT_SUSPENDED ? null : MOBILE_COVERAGE_ACTIVATION,
     }),
     node: Object.freeze({
       kind: "external-report",

@@ -48,7 +48,7 @@ test("Node coverage failure in preflight prevents c8, test:scripts, and publicat
   assert.equal(calls.length, 0);
 });
 
-test("Node coverage carries exact preflight identity through c8 and publication", () => {
+test("suspended Node coverage runs the behavioral suite with exact candidate identity", () => {
   const calls = [];
   const identity = {
     version: 1,
@@ -72,16 +72,10 @@ test("Node coverage carries exact preflight identity through c8 and publication"
     npmExecutable: "npm-test",
     nodeExecutable: "node-test",
   }), 0);
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].executable, "c8-test");
-  assert.equal(calls[0].args.at(-2), "run");
-  assert.equal(calls[0].args.at(-1), "test:scripts");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].executable, "npm-test");
+  assert.deepEqual(calls[0].args, ["run", "test:scripts"]);
   assert.deepEqual(JSON.parse(calls[0].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY), identity);
-  assert.deepEqual(calls[1], {
-    executable: "node-test",
-    args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=node"],
-    options: calls[0].options,
-  });
 });
 
 test("Node WORKTREE_LIVE diagnostics run without being promoted to exact proof", () => {
@@ -106,6 +100,14 @@ test("Node WORKTREE_LIVE diagnostics run without being promoted to exact proof",
     npmExecutable: "npm-test",
     nodeExecutable: "node-test",
   }), 0);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.equal(calls[0][2].env.CMM_COVERAGE_CANDIDATE_IDENTITY, undefined);
+});
+
+test("Node behavioral test failures remain blocking during the V8 suspension", () => {
+  assert.equal(runNodeCoverage({
+    spawn: () => ({ status: 2 }),
+    candidateIdentity: () => null,
+    npmExecutable: "npm-test",
+  }), 2);
 });

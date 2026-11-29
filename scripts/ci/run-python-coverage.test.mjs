@@ -45,7 +45,7 @@ test("Python coverage delegates to the locked coverage and pytest modules", () =
   });
 });
 
-test("Python coverage runs both reports before publication", () => {
+test("suspended Python coverage runs behavioral pytest without generating V8 reports", () => {
   const calls = [];
   const spawn = (executable, args) => {
     calls.push({ executable, args });
@@ -53,13 +53,11 @@ test("Python coverage runs both reports before publication", () => {
   };
   assert.equal(runPythonCoverage({ spawn, pythonExecutable: "python-test", nodeExecutable: "node-test", candidateIdentity: () => null }), 0);
   assert.deepEqual(calls, [
-    { executable: "python-test", args: pythonCoverageCommands({ pythonExecutable: "python-test" })[0].args },
-    { executable: "python-test", args: pythonCoverageCommands({ pythonExecutable: "python-test" })[1].args },
-    { executable: "node-test", args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=python"] },
+    { executable: "python-test", args: ["-m", "pytest", "-q", "maintenance/python/tests"] },
   ]);
 });
 
-test("Python coverage stops before XML and publication when pytest fails", () => {
+test("Python behavioral test failures remain blocking while coverage is suspended", () => {
   const calls = [];
   const spawn = (executable, args) => {
     calls.push({ executable, args });
@@ -70,7 +68,7 @@ test("Python coverage stops before XML and publication when pytest fails", () =>
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0], {
     executable: "python-test",
-    args: pythonCoverageCommands({ pythonExecutable: "python-test" })[0].args,
+    args: ["-m", "pytest", "-q", "maintenance/python/tests"],
   });
 });
 
@@ -85,26 +83,26 @@ test("Python coverage reports a missing interpreter without publishing partial e
   assert.equal(calls.length, 1);
 });
 
-test("Python coverage stops before publication when XML generation fails", () => {
+test("Python coverage reports are not generated during the suspension", () => {
   const calls = [];
   const spawn = (executable, args) => {
     calls.push({ executable, args });
-    return { status: calls.length === 1 ? 0 : 4 };
+    return { status: 0 };
   };
 
-  assert.equal(runPythonCoverage({ spawn, pythonExecutable: "python-test", nodeExecutable: "node-test", candidateIdentity: () => null }), 4);
-  assert.equal(calls.length, 2);
+  assert.equal(runPythonCoverage({ spawn, pythonExecutable: "python-test", nodeExecutable: "node-test", candidateIdentity: () => null }), 0);
+  assert.equal(calls.length, 1);
 });
 
-test("Python coverage propagates a publication failure", () => {
+test("Python behavioral failures still propagate", () => {
   const calls = [];
   const spawn = (executable, args) => {
     calls.push({ executable, args });
-    return { status: calls.length === 3 ? 7 : 0 };
+    return { status: 7 };
   };
 
   assert.equal(runPythonCoverage({ spawn, pythonExecutable: "python-test", nodeExecutable: "node-test", candidateIdentity: () => null }), 7);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 1);
 });
 
 test("Python coverage stops before instrumentation when the declared candidate is dirty", () => {
@@ -141,5 +139,5 @@ test("Python coverage carries the verified candidate identity through publicatio
     return { status: 0 };
   };
   assert.equal(runPythonCoverage({ spawn, candidateIdentity: () => identity, pythonExecutable: "python-test", nodeExecutable: "node-test" }), 0);
-  assert.equal(JSON.parse(calls[2].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY).sourceTreeSha, identity.sourceTreeSha);
+  assert.equal(JSON.parse(calls[0].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY).sourceTreeSha, identity.sourceTreeSha);
 });

@@ -65,7 +65,7 @@ de `check:candidate-lifecycle`, réservé aux artefacts temporaires de validatio
 
 Les contrôles de commit portent sur le staged attribué au lot courant ; les changements étrangers restent hors de ce commit. Les contrôles de push portent sur tous les commits locaux validés en avance sur `origin/main`. L'attribution du commit courant et celle de chaque commit publié sont distinctes : `publish-main.mjs` énumère tous les SHA de la plage et refuse les chemins hors allowlist des lots explicitement attribués à chaque commit. Il examine aussi les chemins ensuite annulés ; le diff net ne détermine jamais l'attribution. Les scripts qui matérialisent des candidats doivent garder leur mapping source/cible, l'empreinte et la preuve sur le SHA concerné. Les candidats durables décrits par R04 restent sous `documentation/specs/<chantier>/`; les sorties éphémères de validation restent exclusivement sous `artifacts/validation/prepush-candidate/<sha>/` et relèvent de `candidate-lifecycle.mjs`.
 
-Les hooks `.githooks/pre-commit`, `.githooks/post-commit` et `.githooks/pre-push` restent obligatoires et lisent leurs scopes exacts. Le pre-commit bloque sur les contrôles rapides obligatoires de `STAGED` (intégrité, attribution, sécurité, syntaxe, gouvernance et historique des migrations), mais ne mesure pas V8 et ne requiert pas encore les validations comportementales. Un lot cohérent qui passe ces contrôles est commité localement comme sauvegarde. Après commit, les tests consommateurs et V8 ciblés s'exécutent sur un `DYNAMIC_CANDIDATE` immuable ; le commit n'atteste pas sa conformité et n'autorise pas sa publication. Le post-commit libère le verrou de finalisation détenu par le processus Git. Au pre-push, l'attribution, la sécurité et l'intégrité sont vérifiées séparément pour chaque SHA de commit. La couverture V8 est évaluée sur le candidat final exact, avec le périmètre runtime instrumentable dérivé de l'union des chemins modifiés par tous les commits envoyés ; aucun gate indépendant ne vise chaque commit intermédiaire. Les preuves de lot sont réutilisables seulement selon R09 et si leur identité complète reste valide ; toute mesure manquante ou invalide porte sur le candidat final. Le publisher et le pre-push refusent toute publication avant cette conformité. Le verrou `publication-finalization` sérialise les étapes finales du commit assisté et du publisher, pas le développement ni les validations immuables. `publish-main.mjs` valide l'attribution de chaque commit publié à partir de ses chemins réellement modifiés, même lorsqu'un commit ultérieur les annule. En DEPLOY, `--candidate-file` attribue uniquement le commit créé par ce run ; les commits antérieurs nécessitent des options `--publish-attribution=<sha>=<path>` explicites. Le scope calculé depuis Production Vercel sert aux validations et rapports, jamais à autoriser les chemins du push. Avant chaque décision de publication, fetcher et comparer les refs ; si aucun commit n'est en avance, constater la convergence sans push. Avant tout push effectif, le publisher exige exactement une destination via `git remote get-url --push --all origin`, vérifie l'identité liée au credential de cette URL, puis contrôle toutes les règles effectives et tous leurs rulesets sources. Seul le bypass `update` explicitement autorisé à l'identité courante est accepté ; tout bypass possible par un ruleset effectif supplémentaire, toute destination multiple ou incertaine bloque le push. Les protections `deletion`/`non_fast_forward`, hooks et contrôles restent intacts. Une réponse `Bypassed rule violations` est recevable uniquement lorsque la seule violation listée est l'update autorisé. Aucun helper ne modifie les rulesets.
+Les hooks `.githooks/pre-commit`, `.githooks/post-commit` et `.githooks/pre-push` restent obligatoires et lisent leurs scopes exacts. Le pre-commit bloque sur les contrôles rapides obligatoires de `STAGED` (intégrité, attribution, sécurité, syntaxe, gouvernance et historique des migrations), mais ne mesure pas V8 et ne requiert pas encore les validations comportementales. Un lot cohérent qui passe ces contrôles est commité localement comme sauvegarde. Après commit, les tests consommateurs s'exécutent sur un `DYNAMIC_CANDIDATE` immuable ; jusqu'à nouvel ordre, V8 reste informatif et le commit n'atteste pas sa conformité ni n'autorise à lui seul sa publication. Le post-commit libère le verrou de finalisation détenu par le processus Git. Au pre-push, l'attribution, la sécurité et l'intégrité sont vérifiées séparément pour chaque SHA de commit. La couverture V8 est évaluée sur le candidat final exact, avec le périmètre runtime instrumentable dérivé de l'union des chemins modifiés par tous les commits envoyés ; aucun gate indépendant ne vise chaque commit intermédiaire. Les preuves de lot V8 sont informatives pendant la suspension ; l'attribution, la sécurité, l'intégrité et les tests comportementaux requis restent contrôlés avant publication. Le verrou `publication-finalization` sérialise les étapes finales du commit assisté et du publisher, pas le développement ni les validations immuables. `publish-main.mjs` valide l'attribution de chaque commit publié à partir de ses chemins réellement modifiés, même lorsqu'un commit ultérieur les annule. En DEPLOY, `--candidate-file` attribue uniquement le commit créé par ce run ; les commits antérieurs nécessitent des options `--publish-attribution=<sha>=<path>` explicites. Le scope calculé depuis Production Vercel sert aux validations et rapports, jamais à autoriser les chemins du push. Avant chaque décision de publication, fetcher et comparer les refs ; si aucun commit n'est en avance, constater la convergence sans push. Avant tout push effectif, le publisher exige exactement une destination via `git remote get-url --push --all origin`, vérifie l'identité liée au credential de cette URL, puis contrôle toutes les règles effectives et tous leurs rulesets sources. Seul le bypass `update` explicitement autorisé à l'identité courante est accepté ; tout bypass possible par un ruleset effectif supplémentaire, toute destination multiple ou incertaine bloque le push. Les protections `deletion`/`non_fast_forward`, hooks et contrôles restent intacts. Une réponse `Bypassed rule violations` est recevable uniquement lorsque la seule violation listée est l'update autorisé. Aucun helper ne modifie les rulesets.
 
 `DEVELOPMENT`, `FULL` et `RELEASE` sont des profils de validation, pas des états de livraison et ne modifient pas les règles R01–R12. Les procédures canoniques définissent les contrôles exigés par une opération ; l'étendue supplémentaire reste proportionnée au risque conformément à R09. Un préflight Supabase et une publication Git sont des opérations indépendantes ; l'application DB suit le runbook et ses preuves PostgreSQL.
 
@@ -170,9 +170,10 @@ projection offline.
   observables sans changer le périmètre de validation ;
 - le pre-push rapide conserve protocole Git, fast-forward, diff check, audit
   secrets, contrôles statiques critiques et preuves SQL de syntaxe applicables
-  sur le PUSH_CANDIDATE exact. Il exécute également les tests Vitest related
-  et V8 ciblés requis par R09 lorsqu'il existe des sources Web instrumentables,
-  puis vérifie la preuve de publication. Il ne lance pas automatiquement la
+  sur le PUSH_CANDIDATE exact. Il exécute les tests Vitest related lorsqu'il
+  existe des sources Web instrumentables. Jusqu'à nouvel ordre, la mesure V8
+  est informative et l'absence ou l'insuffisance de sa preuve ne bloque pas
+  la publication. Il ne lance pas automatiquement la
   suite Web globale, test:scripts, lint global, typecheck global, build ou
   Vercel et n'installe aucune dépendance. Les reprises de déficits suivent la
   procédure de TESTING.md ; le candidat final est vérifié par ref poussée,
@@ -188,17 +189,11 @@ projection offline.
   npm/Vercel utilisent explicitement `--dependency-mode=isolated`. Cette voie
   complète est opt-in avec `npm run prepush:guard -- -Full`; les validations
   larges restent disponibles via les commandes de release canoniques ;
-- la couverture suit la même frontière : le pré-push rapide produit dans
-  `DYNAMIC_CANDIDATE` les tests comportementaux `vitest related` et la mesure
-  V8 limitée aux fichiers runtime instrumentables dérivés de tous les commits
-  envoyés. Les empreintes du manifeste lient SHA de base/candidat, hashes de sources et tests,
-  configuration, politique et quatre dénominateurs par fichier. Le gate
-  recalcule le scope Git et exige chaque cible nominale ou son plancher R09 à
-  cinq points ; aucune allowlist de l'appelant ne peut le réduire. Le gate
-  marque explicitement les métriques tolérées. Une preuve absente, périmée,
-  falsifiée, incomplète ou sous ce plancher bloque. Cette preuve ciblée n'est
-  pas globale. `-Full` conserve la
-  suite V8 complète et les contrôles globaux ; les autres rapports restent
+- la sélection de tests suit la même frontière : le pré-push rapide produit dans
+  `DYNAMIC_CANDIDATE` les tests comportementaux `vitest related` sur les chemins
+  dérivés de tous les commits envoyés. Jusqu'à nouvel ordre, V8 peut être mesuré
+  à titre informatif, mais sa preuve et ses seuils ne sont pas bloquants. `-Full`
+  conserve ses suites de tests et les contrôles globaux ; les autres rapports restent
   dans un `DYNAMIC_CANDIDATE` avant vérification du SHA exact ;
 - `work/` est interdit à la racine du dépôt, y compris pour les fichiers
   temporaires ; aucun générateur ne doit y écrire. `artifacts/` est la
@@ -285,10 +280,10 @@ Une dérive de candidat est un échec de stabilité, jamais un `PASS`.
 Le planificateur ne déclenche jamais `FULL` implicitement. Les suites Web
 complètes, duplication, cycles, Knip, mutation, E2E et audits distants restent
 donc disponibles pour FULL sans être ajoutées aux hooks. La CI exécute toutefois
-les tests liés et la couverture Web ciblée lorsque le diff concerne des fichiers
+les tests liés et une observation Web ciblée lorsque le diff concerne des fichiers
 runtime instrumentables, ainsi que Node ou Python selon leurs producteurs ;
 `FULL` conserve les mesures globales et le job mobile reste séparé. Un changement
-documentaire ne déclenche pas sa couverture. Un contrôle différé en DEVELOPMENT est
+documentaire ne déclenche pas de mesure. Un contrôle différé en DEVELOPMENT est
 `SKIPPED_BY_POLICY`, jamais `PASS`. Le gate `quality:cycles` est actuellement
 suspendu par cette politique : son invocation produit cette preuve explicite
 sans lancer GitNexus jusqu'à réactivation documentée.

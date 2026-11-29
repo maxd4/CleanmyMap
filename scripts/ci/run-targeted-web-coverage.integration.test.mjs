@@ -95,37 +95,32 @@ test("failed Vitest preserves LCOV details as explicitly unattested observations
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("each proof creation exception still persists an invalid-proof diagnostic", async (t) => {
-  for (const failedWriter of ["manifest", "evidence", "publication proof"]) {
-    await t.test(failedWriter, () => {
-      const root = temporaryRepository();
-      try {
-        const seen = [];
-        const fail = () => { throw new Error(`${failedWriter} write failed`); };
-        const dependencies = {
-          gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
-          resolveRuntimeFiles: () => ["src/lib/sample.ts"],
-          runVitest: () => syntheticVitest(root),
-          writeCoverageEvidence: () => {},
-          runCoveragePublicationGate: () => {},
-          readCoverageInsights: () => null,
-          persistDiagnostic: diagnosticWriter(root, seen),
-        };
-        if (failedWriter === "manifest") dependencies.createTestManifest = fail;
-        else {
-          dependencies.createTestManifest = () => ({ success: true, testCount: 2, testFiles: [{ path: testPath }] });
-          if (failedWriter === "evidence") dependencies.writeCoverageEvidence = fail;
-          else dependencies.writeCoveragePublicationProof = fail;
-        }
-        runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies });
-        assert.equal(seen.length, 1);
-        assert.equal(seen[0].proofStatus, "INVALID");
-        assert.ok(seen[0].failureCode);
-        assert.equal(seen[0].candidateSha, candidateSha);
-        assert.equal(seen[0].baseSha, baseSha);
-      } finally { fs.rmSync(root, { recursive: true, force: true }); }
-    });
-  }
+test("suspended runner keeps behavioral tests and does not require V8 evidence", () => {
+  const root = temporaryRepository();
+  try {
+    const seen = [];
+    let evidenceWrites = 0;
+    let proofWrites = 0;
+    const dependencies = {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: () => syntheticVitest(root),
+      writeCoverageEvidence: () => { evidenceWrites += 1; },
+      writeCoveragePublicationProof: () => { proofWrites += 1; },
+      runCoveragePublicationGate: () => ({ status: "OBSERVE" }),
+      readCoverageInsights: () => null,
+      persistDiagnostic: diagnosticWriter(root, seen),
+    };
+    const result = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies });
+    assert.equal(result.testExecution.status, "PASS");
+    assert.equal(result.gateStatus, "PASS");
+    assert.equal(result.proofStatus, "SUSPENDED");
+    assert.equal(evidenceWrites, 0);
+    assert.equal(proofWrites, 0);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].candidateSha, candidateSha);
+    assert.equal(seen[0].baseSha, baseSha);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("coverage insights use the real evidence validator", () => {
@@ -138,23 +133,25 @@ test("coverage insights use the real evidence validator", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an existing proof is reused only after the canonical gate accepts candidate and base", () => {
+test("an existing V8 proof does not suppress behavior tests during suspension", () => {
   const root = temporaryRepository();
   const proof = path.join(root, "artifacts/coverage-publication", candidateSha, "web/coverage-publication-proof.json");
   fs.mkdirSync(path.dirname(proof), { recursive: true });
   fs.writeFileSync(proof, "{}\n");
   let gateInput;
+  let testRuns = 0;
   try {
     const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
-      resolveRuntimeFiles: () => { throw new Error("proof reuse must precede Vitest scope work"); },
-      runCoveragePublicationGate: (input) => { gateInput = input; return { status: "PASS" }; },
-      runVitest: () => { throw new Error("a conforming exact proof must prevent a redundant campaign"); },
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runCoveragePublicationGate: (input) => { gateInput = input; return { status: "OBSERVE" }; },
+      runVitest: () => { testRuns += 1; return syntheticVitest(root); },
       readCoverageInsights: () => null,
-      persistDiagnostic: () => null,
+      persistDiagnostic: diagnosticWriter(root, []),
     } });
-    assert.equal(context.testExecution.status, "REUSED_PROOF");
-    assert.equal(context.proofStatus, "VALID");
+    assert.equal(context.testExecution.status, "PASS");
+    assert.equal(context.proofStatus, "SUSPENDED");
+    assert.equal(testRuns, 1);
     assert.equal(gateInput.candidateSha, candidateSha);
     assert.equal(gateInput.baseRef, baseSha);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }

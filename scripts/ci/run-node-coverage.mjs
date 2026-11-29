@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 
 import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
 import { resolveCoverageCandidate } from "./coverage-publication.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(import.meta.url);
@@ -70,6 +71,20 @@ export function runNodeCoverage({
     delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (node)`);
+
+  if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+    const tests = spawn(npmExecutable, ["run", "test:scripts"], {
+      cwd: repositoryRoot,
+      stdio: "inherit",
+      windowsHide: true,
+      env: executionEnvironment,
+    });
+    if (tests.error) {
+      console.error(`Node behavioral tests could not start: ${tests.error.message}`);
+      return tests.status ?? 1;
+    }
+    return tests.status ?? 1;
+  }
 
   for (const command of nodeCoverageCommands({ c8Executable, npmExecutable })) {
     const result = spawn(command.executable, command.args, {

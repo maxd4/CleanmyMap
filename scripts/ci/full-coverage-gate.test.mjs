@@ -6,6 +6,7 @@ import {
   parseCoverageJobResults,
   validateFullCoverageArtifacts,
 } from "./full-coverage-gate.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const successJobs = Object.fromEntries([
   ["web-tests", "success"],
@@ -40,6 +41,7 @@ test("FULL validates each canonical report exactly once after job success", () =
   const result = validateFullCoverageArtifacts({
     candidateSha: "a".repeat(40),
     jobResults: successJobs,
+    policy: { ...COVERAGE_ENFORCEMENT_POLICY, suspension: { active: false } },
     validateProof: ({ scope }) => {
       proofCalls.push(scope);
       return { proof: { candidateSha: "a".repeat(40), scope } };
@@ -54,6 +56,18 @@ test("FULL validates each canonical report exactly once after job success", () =
   assert.equal(result.reports.length, 4);
 });
 
+test("la politique suspendue conserve les jobs de tests mais ne rend pas les artefacts V8 bloquants", () => {
+  const result = validateFullCoverageArtifacts({
+    candidateSha: "a".repeat(40),
+    jobResults: successJobs,
+    validateProof: () => { throw new Error("V8 proof should be informational while suspended"); },
+    validateReports: () => { throw new Error("V8 report should be informational while suspended"); },
+  });
+  assert.equal(result.coverageEnforcement, "SUSPENDED");
+  assert.deepEqual(result.reports, []);
+  assert.equal(result.jobs.length, 5);
+});
+
 test("FULL keeps report, provenance and artifact failures fail-closed", () => {
   for (const failure of [
     new Error("report is missing"),
@@ -65,6 +79,7 @@ test("FULL keeps report, provenance and artifact failures fail-closed", () => {
       () => validateFullCoverageArtifacts({
         candidateSha: "b".repeat(40),
         jobResults: successJobs,
+        policy: { ...COVERAGE_ENFORCEMENT_POLICY, suspension: { active: false } },
         validateProof: () => { throw failure; },
         validateReports: () => [{ scope: "web", files: 1 }],
       }),

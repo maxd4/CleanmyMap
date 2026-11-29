@@ -280,6 +280,21 @@ export function getCoveragePublicationRequirements({
 
   const requirements = [];
   const domains = webRiskDomains(files);
+  if (policy?.suspension?.active === true) {
+    return Object.freeze({
+      files,
+      requirements: Object.freeze([]),
+      observeScopes: Object.freeze([
+        files.some(isWebFile) ? "web" : null,
+        files.some(isMobileFile) ? "mobile" : null,
+        files.some(isNodeFile) ? "node" : null,
+        files.some(isPythonFile) ? "python" : null,
+      ].filter(Boolean)),
+      sqlRequiresPostgresProof: files.some(isSqlFile),
+      riskDomains: domains,
+      reason: "ENFORCEMENT_SUSPENDED",
+    });
+  }
   if (files.some(isWebRuntimeCoverageRelevantFile) && hasEnforcedWebRequirement(policy)) {
     const enforceDomains = domains.filter((domain) => policy?.scopes?.web?.domains?.[domain]?.state === "ENFORCE");
     requirements.push({ scope: "web", state: "ENFORCE", domains: enforceDomains });
@@ -699,6 +714,11 @@ function runCoveragePublicationGateImpl({
   onCoverageResult = null,
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
+  if (policy.suspension?.active === true) {
+    const selection = getCoveragePublicationRequirements({ changedFiles: [], policy });
+    console.log("COVERAGE_PUBLICATION_GATE: OBSERVE (enforcement suspended)");
+    return { status: "OBSERVE", selection, results: [] };
+  }
   const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha });
   const candidateFiles = getCandidateInstrumentableWebFiles({ repositoryRoot, baseRef, candidateSha, changedFiles: exactChangedFiles })
     .map((file) => `apps/web/${file}`);

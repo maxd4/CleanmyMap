@@ -24,3 +24,10 @@ test("FULL uses the global Vitest run and does not invent a changed-file allowli
   assert.deepEqual(arguments_.slice(0, 2), ["vitest", "run"]);
   assert.ok(!arguments_.some((argument) => argument.startsWith("--coverage.include=")));
 });
+
+test("suspended V8 still runs targeted behavioral tests without a coverage provider", () => {
+  const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/lib/reports/report.ts"], coverage: false });
+  assert.deepEqual(arguments_.slice(0, 3), ["vitest", "related", "src/lib/reports/report.ts"]);
+  assert.ok(!arguments_.includes("--coverage"));
+  assert.ok(arguments_.includes("--reporter=json"));
+});

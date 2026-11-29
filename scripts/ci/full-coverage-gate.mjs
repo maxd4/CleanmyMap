@@ -8,6 +8,7 @@ import {
   REPORT_DEFINITIONS,
   validateSonarCoverageReports,
 } from "../checks/prepare-sonarqube-coverage.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 import { validateCoveragePublicationProof } from "./coverage-publication.mjs";
 
 const REQUIRED_JOBS = Object.freeze([
@@ -53,11 +54,15 @@ export function validateFullCoverageArtifacts({
   repositoryRoot = process.cwd(),
   candidateSha,
   jobResults,
+  policy = COVERAGE_ENFORCEMENT_POLICY,
   validateProof = validateCoveragePublicationProof,
   validateReports = validateSonarCoverageReports,
 } = {}) {
   const sha = assertCandidateSha(candidateSha);
   assertFullCoverageJobs(jobResults);
+  if (policy.suspension?.active === true) {
+    return { candidateSha: sha, jobs: REQUIRED_JOBS, reports: [], coverageEnforcement: "SUSPENDED" };
+  }
   const reports = [];
   for (const definition of REPORT_DEFINITIONS) {
     const proof = validateProof({ repositoryRoot, candidateSha: sha, scope: definition.scope });
@@ -80,7 +85,9 @@ function main() {
       candidateSha,
       jobResults,
     });
-    console.log(`FULL_COVERAGE_GATE: PASS (${result.reports.map((report) => report.scope).join(", ")})`);
+    console.log(result.coverageEnforcement === "SUSPENDED"
+      ? "FULL_COVERAGE_GATE: SUSPENDED (behavioral jobs remain required)"
+      : `FULL_COVERAGE_GATE: PASS (${result.reports.map((report) => report.scope).join(", ")})`);
     console.log(`CANDIDATE_SHA: ${result.candidateSha}`);
   } catch (error) {
     console.error(`FULL_COVERAGE_GATE: FAIL — ${error instanceof Error ? error.message : String(error)}`);

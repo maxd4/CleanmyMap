@@ -92,7 +92,7 @@ PERSISTENCE: NONE | REMOTE_READONLY | CI_EPHEMERAL
   prouve le défaut visé ; ne pas en fabriquer pour un invariant déjà présent.
   Les changements purement visuels ne requièrent pas un TDD strict ; leur
   preuve reste visuelle lorsque c'est ce que le contrat demande.
-- Pour un runtime UI instrumentable créé ou modifié, compléter les tests comportementaux et la mesure V8 ciblée jusqu'au minimum de 70 % sur statements, lignes, fonctions et branches, par fichier ; une moyenne globale ne remplace pas cette preuve.
+- Pour un runtime UI instrumentable créé ou modifié, écrire des tests comportementaux utiles. Jusqu'à nouvel ordre, la mesure V8 ciblée reste informative et son minimum nominal de 70 % par métrique et fichier n'est pas bloquant ; la suspension ne dispense pas des invariants critiques.
 - Pour une cible UI fournie, comparer réellement le rendu aux largeurs pertinentes ; ne pas substituer une interprétation libre à la référence visuelle.
 - Une capture est une preuve visuelle, pas une preuve d'AuthZ ou de persistence.
 

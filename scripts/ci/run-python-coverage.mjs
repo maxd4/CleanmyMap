@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
 import { resolveCoverageCandidate } from "./coverage-publication.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -64,6 +65,19 @@ export function runPythonCoverage({
   const executionEnvironment = { ...process.env };
   if (identity?.verified) {
     executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY = JSON.stringify(identity);
+  }
+  if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+    const tests = spawn(pythonExecutable, ["-m", "pytest", "-q", "maintenance/python/tests"], {
+      cwd: repositoryRoot,
+      stdio: "inherit",
+      windowsHide: true,
+      env: executionEnvironment,
+    });
+    if (tests.error) {
+      console.error(`Python behavioral tests could not start: ${tests.error.message}`);
+      return tests.status ?? 1;
+    }
+    return tests.status ?? 1;
   }
   for (const command of pythonCoverageCommands({ pythonExecutable })) {
     const result = spawn(command.executable, command.args, {

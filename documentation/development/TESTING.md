@@ -80,26 +80,25 @@ des migrations). Il ne lance pas Vitest/V8 et ne bloque pas un commit sur une
 preuve de couverture absente ou insuffisante. Chaque lot cohérent qui satisfait
 ces contrôles est commité localement comme sauvegarde, sans que ce commit
 atteste sa conformité ni autorise sa publication. Après commit, les tests
-comportementaux requis et la boucle V8 ciblée s'exécutent sur le candidat exact.
-Un résultat plus de 5 points sous la cible nominale par métrique et fichier
-reste bloquant pour la publication et impose des tests comportementaux utiles
-et une nouvelle mesure. Les invariants critiques restent obligatoires.
+comportementaux requis s'exécutent sur le candidat exact. Jusqu'à nouvel ordre,
+les mesures V8 restent informatives pour tous les lots : leur absence,
+invalidité ou niveau sous cible ne bloque ni commit ni publication. Les
+invariants critiques restent obligatoires.
 
 La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
 sources et tests exécutés, arbre des dépendances, configuration, politique,
 rapport V8 et dénominateurs par fichier. Une dépendance, source, test,
 configuration ou politique différente invalide toute preuve dont l'identité
 est affectée. Au pre-push, l'attribution, la sécurité et l'intégrité sont
-vérifiées séparément pour chaque commit de `PUSH_CANDIDATE`. La couverture V8
-est vérifiée sur le candidat final exact, pour le périmètre runtime
-instrumentable dérivé de l'union des chemins modifiés dans tous les commits
-envoyés ; une validation de couverture distincte de chaque commit intermédiaire
-n'est pas exigée. Toute preuve réutilisée doit correspondre à l'identité
-complète attendue par R09 ; si la preuve du candidat final manque ou est
-invalide, la mesure est faite sur ce candidat dans `DYNAMIC_CANDIDATE`.
+vérifiées séparément pour chaque commit de `PUSH_CANDIDATE`. Jusqu'à nouvel
+ordre, les rapports V8 éventuellement produits sur le candidat final exact
+restent informatifs ; une preuve absente ou invalide ne bloque pas la
+publication. Les preuves comportementales, sécurité et intégrité restent
+distinctes et obligatoires selon le contrat.
 Ces preuves autorisent uniquement la publication : elles ne valent pas
 couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et
-`RELEASE` gardent les suites globales, ratchets et contrôles d'intégration. Un échec global
+`RELEASE` gardent leurs tests et contrôles d'intégration, tandis que la mesure
+de couverture ne bloque pas pendant la suspension. Un échec global
 préexistant hors périmètre ne bloque une publication incrémentale que si la base
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.
@@ -200,10 +199,9 @@ Sélectionner selon le risque les cas nominaux, refus, limites, valeurs absentes
 ou nulles, rôles et scopes, permissions, concurrence, reprise/idempotence et
 compatibilité. Ne pas imposer toute la matrice à chaque changement ni ajouter
 de tests artificiels. Une preuve statique peut protéger la structure, mais ne
-remplace pas le test comportemental ou d'intégration requis. Après les tests
-comportementaux, la boucle de couverture ciblée R09 ci-dessous reste
-obligatoire pour chaque fichier runtime Web instrumentable, aux seuils déjà
-définis ; le TDD ne la remplace ni ne l'affaiblit.
+remplace pas le test comportemental ou d'intégration requis. Jusqu'à nouvel
+ordre, V8 reste informatif pour tous les lots ; le TDD et les tests
+comportementaux requis restent indépendants de cette suspension.
 
 Un `EXECUTED_DB_CONTRACT` exécute réellement le contrat dans l'environnement
 de validation supporté et doit être nommé comme tel dans le compte rendu. Si
@@ -355,26 +353,20 @@ terminé si un objectif important de cette matrice reste sans preuve.
 
 ## Seuils et qualité des assertions
 
-### Boucle de couverture runtime obligatoire
+### Mesure de couverture runtime informative pendant la suspension
 
-Pour chaque fichier runtime Web instrumentable créé ou modifié, le cycle requis
-est : implémentation → tests comportementaux → mesure ciblée V8 → inspection
-des éléments non couverts → ajout des tests utiles manquants → nouvelle mesure,
-répétée jusqu'à ce que chaque fichier atteigne la cible nominale ou reste dans
-la tolérance maximale de 5 points de pourcentage sous chaque métrique nominale.
-Les cibles nominales restent les objectifs qualité ; un résultat sous celles-ci
-est affiché `PASS_WITH_TOLERANCE`. La tolérance s'applique une seule fois, sans
-cumul avec les marges de régression existantes, et ne dispense pas des tests
-comportementaux d'invariants critiques de sécurité, d'autorisation, d'intégrité
-des données et de persistance. Les seuils de risque sont définis dans
+Les rapports V8 éventuellement produits pour les fichiers runtime instrumentables
+restent informatifs jusqu'à nouvel ordre. Leur absence, invalidité ou résultat
+sous les seuils ne bloque pas commit, publication, FULL ou RELEASE. Les cibles
+nominales restent les objectifs qualité et la tolérance maximale de 5 points
+n'est pas modifiée. Cette suspension ne dispense pas des tests comportementaux
+d'invariants critiques de sécurité, d'autorisation, d'intégrité des données et
+de persistance. Les seuils de risque sont définis dans
 [`testing-quality-coverage.md`](./testing-quality-coverage.md). Le périmètre est
-dérivé du diff Git exact base→candidat par `coverage-publication.mjs` ; aucun
-argument contenant une liste de fichiers ne peut l'autoriser ou le réduire.
-Un résultat global moyen ne compense pas un fichier sous le plancher toléré. `NOT_MEASURED`
-exige une impossibilité d'instrumentation démontrée, des tests comportementaux
-compensatoires et reste distinct d'un `PASS`. La preuve exacte et conforme est
-requise avant la publication normale du runtime concerné. Les preuves
-PostgreSQL/RLS, concurrence et E2E restent indépendantes de V8.
+dérivé du diff Git exact base→candidat par `coverage-publication.mjs` quand une
+observation ciblée est exécutée. Un résultat global moyen ne masque pas un
+fichier observé sous cible dans le rapport. Les preuves PostgreSQL/RLS,
+concurrence et E2E restent indépendantes de V8.
 
 ### Reprise autonome des rejets et des commits locaux en attente
 
@@ -407,17 +399,15 @@ Application opérationnelle de R05, R06, R07, R08, R09 et R12 :
    relancer que si une correction ou un changement d'entrée peut modifier le
    résultat. Éviter toute suite globale ou installation non nécessaire.
 5. Relire et commiter uniquement les chemins attribués, avec les hooks normaux.
-   Recalculer le candidat et produire la preuve R09 de la plage entière
-   depuis la base distante réellement utilisée. Le runner ciblé
-   `scripts/ci/run-targeted-web-coverage.mjs --base-ref=<SHA complet>` est
-   exécuté dans le candidat exact matérialisé par l'outillage existant, pas
-   dans un checkout mutable présenté comme preuve.
-6. Si le gate échoue, revenir directement à l'étape 2, ajouter les preuves
-   manquantes et créer un nouveau commit correctif. Ne pas abandonner après
-   un FAIL, une durée indicative ou un nombre arbitraire d'itérations. Si le
-   SHA change, revalider la preuve exacte ; si le SHA/base et toutes les
-   empreintes sont inchangés, éviter les mesures redondantes et n'utiliser
-   que la preuve que le vérificateur canonique accepte.
+   Recalculer le candidat et exécuter les tests comportementaux affectés dans
+   l'arbre exact. Le runner ciblé
+   `scripts/ci/run-targeted-web-coverage.mjs --base-ref=<SHA complet>` sélectionne
+   les suites à partir du candidat ; jusqu'à nouvel ordre il n'active pas V8.
+6. Corriger les échecs de tests comportementaux ou d'autres contrôles toujours
+   obligatoires selon R05/R09. L'absence, l'invalidité ou le niveau d'une preuve
+   V8 ne demande aucune itération ni ne bloque la publication pendant la
+   suspension. Si une observation est produite, rattacher son origine au SHA
+   exact et éviter de réutiliser des données périmées comme résultat mesuré.
 7. Publier normalement avec les attributions de tous les commits envoyés,
    puis fetcher et vérifier 0/0. Une reprise réellement impossible applique
    R05 : obstacle externe démontré, chemins/owners concernés, solutions

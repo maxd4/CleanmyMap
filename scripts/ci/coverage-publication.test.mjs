@@ -199,13 +199,17 @@ test("reuses per-lot coverage only for the same parent and exact Git tree", () =
 
 function enforcedWebPolicy() {
   const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+  policy.suspension.active = false;
   policy.scopes.web.domains.business.state = "ENFORCE";
   policy.scopes.web.domains.business.activation = { version: 1, sourceCommit: candidateSha() };
+  policy.scopes.web.candidateFiles.state = "ENFORCE";
+  policy.scopes.web.candidateFiles.activation = { version: 1, sourceCommit: candidateSha() };
   return policy;
 }
 
 function changedLinesEnforcedWebPolicy() {
   const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+  policy.suspension.active = false;
   policy.scopes.web.changedLines.state = "ENFORCE";
   policy.scopes.web.changedLines.activation = { version: 1, sourceCommit: candidateSha() };
   return policy;
@@ -213,6 +217,7 @@ function changedLinesEnforcedWebPolicy() {
 
 function enforcedMobilePolicy() {
   const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+  policy.suspension.active = false;
   policy.scopes.mobile.state = "ENFORCE";
   policy.scopes.mobile.minimum = { lines: 80 };
   policy.scopes.mobile.activation = { version: 1, sourceCommit: candidateSha() };
@@ -557,12 +562,25 @@ test("documentation-only candidates do not request a coverage suite", () => {
   assert.equal(result.reason, "DOCUMENTATION_ONLY_OR_EMPTY");
 });
 
-test("un candidat Web runtime exige une preuve même si les agrégats historiques restent OBSERVE", () => {
-  assert.throws(() => runCoveragePublicationGateImpl({
+test("la suspension rend informative la preuve V8 de publication pour un candidat Web runtime", () => {
+  const selection = getCoveragePublicationRequirements({
+    changedFiles: ["apps/web/src/lib/authz.ts"],
+  });
+  assert.equal(selection.reason, "ENFORCEMENT_SUSPENDED");
+  assert.deepEqual(selection.requirements, []);
+  const result = runCoveragePublicationGateImpl({
     repositoryRoot,
     candidateSha: candidateSha(),
-    changedFiles: ["apps/web/src/lib/authz.ts"],
-  }), /requires a Git baseRef; changed-file allowlists are not accepted/);
+  });
+  assert.equal(result.status, "OBSERVE");
+});
+
+test("la suspension V8 ne retire pas le marqueur séparé de preuve PostgreSQL", () => {
+  const result = getCoveragePublicationRequirements({
+    changedFiles: ["apps/web/supabase/migrations/20261129180000_example.sql"],
+  });
+  assert.deepEqual(result.requirements, []);
+  assert.equal(result.sqlRequiresPostgresProof, true);
 });
 
 test("changedLines ENFORCE alone requires Web proof for a relevant file", () => {
@@ -644,6 +662,7 @@ test("the real publication gate rejects an under-threshold file despite 100% agg
       baseRef: sha,
       changedFiles: ["apps/web/src/lib/authz.ts"],
       candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+      policy: enforcedWebPolicy(),
       onCoverageResult: ({ scope, result }) => observedCoverageResults.push({ scope, result }),
     }), /Coverage ENFORCE failed for web/);
     assert.equal(observedCoverageResults.length, 1);
@@ -669,6 +688,7 @@ test("the real publication gate rejects a candidate file omitted from the report
       candidateSha: sha,
       baseRef: sha,
       candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+      policy: enforcedWebPolicy(),
     }), /Targeted V8 report omits a changed instrumentable file/);
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
@@ -717,6 +737,7 @@ test("a valid proof with an under-threshold verdict is rejected", () => {
 
 test("a node ENFORCE activation is rejected before a proof can become PASS", () => {
   const policy = structuredClone(COVERAGE_ENFORCEMENT_POLICY);
+  policy.suspension.active = false;
   policy.scopes.node.state = "ENFORCE";
   policy.scopes.node.activation = { version: 1, sourceCommit: candidateSha() };
   assert.throws(
@@ -756,7 +777,7 @@ test("an absent or differently fingerprinted proof fails closed", () => {
       policy,
       coverageCheck: () => ({ policyStatus: "PASS" }),
     }),
-    /Coverage proof is missing|Coverage proof policy fingerprint|Targeted Web coverage test manifest is stale/,
+    /Coverage proof is missing|Coverage proof policy fingerprint|Targeted Web coverage test manifest is stale|incomplete targeted provenance/,
   );
   assert.equal(MOBILE_COVERAGE_SCOPE_FINGERPRINT.length, 64);
 });
@@ -815,6 +836,7 @@ test("targeted Web proof from another base cannot authorize publication", () => 
       candidateSha: sha,
       baseRef: baseSha,
       candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+      policy: enforcedWebPolicy(),
       coverageCheck: () => ({ policyStatus: "PASS" }),
     }), /stale|another candidate\/base/i);
   } finally {

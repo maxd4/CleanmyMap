@@ -384,7 +384,8 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const r12 = ruleSection(rootAgents, "R12", "CLÔTURE CONTRÔLÉE");
   assert.match(r05, /échec corrigeable.*étape intermédiaire.*diagnostiquer.*corriger.*revalider.*poursuivre/s);
   assert.match(r05, /obstacle externe.*épuisement des solutions autorisées.*coordination avec les writers/i);
-  assert.match(r09, /branches manquantes.*tests comportementaux.*nouvelle mesure.*jusqu'à conformité/s);
+  assert.match(r09, /Jusqu'à nouvel ordre.*seuil V8 est suspendu/s);
+  assert.match(r09, /invariants critiques.*restent obligatoires/s);
   assert.match(r09, /rejet du pre-push.*commit correctif attribué.*relancer la publication normale/s);
   assert.match(r12, /manque de temps.*validation échoue/);
   assert.match(r12, /solutions autorisées ont été épuisées.*writers concernés ont été coordonnés/s);
