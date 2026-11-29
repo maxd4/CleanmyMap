@@ -1,6 +1,7 @@
 -- Executes the canonical creation and detach RPCs against real PostgreSQL state.
 begin;
 select plan(24);
+select set_config('request.jwt.claims', '{"role":"service_role","sub":"enterprise-lifecycle-proof"}', true);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
