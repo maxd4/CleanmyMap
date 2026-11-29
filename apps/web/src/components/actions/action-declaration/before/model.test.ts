@@ -92,6 +92,20 @@ describe("sanitizePreActionForm", () => {
     expect(sanitized.volunteersCount).toBe("");
   });
 
+  it("preserves the invitation-only access choice and a spontaneous organizer label", () => {
+    const form = createInitialFormState("Maxence", "action");
+    const sanitized = sanitizePreActionForm({
+      ...form,
+      accessMode: "invite_link",
+      associationName: "Action spontanée",
+      organizerType: "spontaneous",
+      organizerName: "Collectif local",
+    });
+    expect(sanitized.accessMode).toBe("invite_link");
+    expect(sanitized.associationName).toBe("Action spontanée");
+    expect(sanitized.organizerName).toBe("Collectif local");
+  });
+
   it("preserves the declared action time and event window in the pre-form", () => {
     const form = createInitialFormState("Maxence", "action");
     const sanitized = sanitizePreActionForm({
