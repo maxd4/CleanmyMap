@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
@@ -18,6 +19,10 @@ const GENERATED_CANDIDATE_PATHS = Object.freeze([
   /(^|\/)(?:dist|build|playwright-report|test-results)\//,
   /(^|\/)\.vercel\//,
 ]);
+
+function logElapsed(label, startedAt) {
+  console.log(`${label}_SECONDS: ${((performance.now() - startedAt) / 1000).toFixed(3)}`);
+}
 
 function normalizePath(file) {
   return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -334,7 +339,9 @@ export async function publishMain({
   let candidateSha = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const fetchStartedAt = performance.now();
     const fetch = runGitCommand(["fetch", "origin", "main"]);
+    logElapsed("PUBLISH_FETCH", fetchStartedAt);
     if (fetch.status !== 0) {
       throw new Error(`git fetch origin main failed: ${(fetch.stderr || fetch.stdout).trim()}`);
     }
@@ -367,23 +374,33 @@ export async function publishMain({
     }
 
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
+    const attributionStartedAt = performance.now();
     verifyPublishedCommitAttributions({ remoteSha, candidateSha, attributedCommits: rawAttributedCommits, runGitCommand });
+    logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
     if (coverageGate) {
+      const coverageStartedAt = performance.now();
       coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
+      logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
       log(`Coverage publication gate passed for candidate ${candidateSha}.`);
     }
     const pushUrl = resolveSinglePushDestination(runGitCommand);
+    const authorizationStartedAt = performance.now();
     await verifyAuthorization({ pushUrl, candidateSha, remoteSha, targetRef: "refs/heads/main" });
+    logElapsed("PUBLISH_AUTHORIZATION", authorizationStartedAt);
     assertCandidateIsCurrent(runGitCommand, candidateSha, "after GitHub authorization verification");
     if (resolveSinglePushDestination(runGitCommand) !== pushUrl) {
       throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
     }
+    const pushStartedAt = performance.now();
     const push = runGitCommand(["push", "origin", `${candidateSha}:refs/heads/main`]);
+    logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
     const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
     const authorizedUpdateBypass = validatePushBypassAcknowledgement(pushOutput);
     if (authorizedUpdateBypass) log("GitHub acknowledged the configured main update ruleset bypass; pre-push guards remain mandatory.");
     if (push.status === 0) {
+      const verifyFetchStartedAt = performance.now();
       const verifyFetch = runGitCommand(["fetch", "origin", "main"]);
+      logElapsed("PUBLISH_POST_PUSH_FETCH", verifyFetchStartedAt);
       if (verifyFetch.status !== 0) {
         throw new Error(`Post-push fetch failed: ${(verifyFetch.stderr || verifyFetch.stdout).trim()}`);
       }

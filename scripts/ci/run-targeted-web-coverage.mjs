@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
 import { validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
@@ -64,8 +65,11 @@ function runVitest({ fullSuite, files }) {
   }));
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
+  const selectionStartedAt = performance.now();
   const args = buildVitestArguments({ fullSuite, files });
+  console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${((performance.now() - selectionStartedAt) / 1000).toFixed(3)}`);
   const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
+  const vitestStartedAt = performance.now();
   const result = spawnSync(process.execPath, [vitestCli, ...args.slice(1)], {
     cwd: webRoot,
     encoding: "utf8",
@@ -73,9 +77,12 @@ function runVitest({ fullSuite, files }) {
     shell: false,
     env: { ...process.env, CI: "true" },
   });
+  const elapsedMs = performance.now() - vitestStartedAt;
+  console.log(`TARGETED_VITEST_V8_TOTAL_SECONDS: ${(elapsedMs / 1000).toFixed(3)}`);
   return {
     reportPath,
     startedAt,
+    elapsedMs,
     exitCode: result.status ?? 1,
     launchFailed: Boolean(result.error),
     args,
@@ -190,6 +197,17 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
         : vitest.exitCode === 0 ? "PASS" : "RUNNER_FAILURE",
     exitCode: vitest.exitCode,
   };
+  const suiteResults = context.testReport?.testResults ?? [];
+  const suiteStarts = suiteResults.map((entry) => Number(entry.startTime)).filter(Number.isFinite);
+  const suiteEnds = suiteResults.map((entry) => Number(entry.endTime)).filter(Number.isFinite);
+  if (suiteStarts.length > 0) {
+    const firstSuiteStart = Math.min(...suiteStarts);
+    const lastSuiteEnd = suiteEnds.length > 0 ? Math.max(...suiteEnds) : firstSuiteStart;
+    console.log(`TARGETED_TEST_SELECTION_AND_STARTUP_SECONDS: ${(Math.max(0, firstSuiteStart - vitest.startedAt) / 1000).toFixed(3)} suites=${suiteResults.length}`);
+    console.log(`TARGETED_TEST_SUITES_ELAPSED_SECONDS: ${(Math.max(0, lastSuiteEnd - firstSuiteStart) / 1000).toFixed(3)}`);
+  } else {
+    console.log(`TARGETED_TEST_SELECTION_AND_STARTUP_SECONDS: NOT_MEASURED suites=${suiteResults.length}`);
+  }
   if (context.testExecution.status === "PASS") return true;
 
   context.failureCode = vitest.launchFailed ? "VITEST_LAUNCH_FAILED"
@@ -227,37 +245,79 @@ export function runTargetedWebCoverage({
   const candidateSha = gitTextFn(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Targeted Web coverage requires an exact committed candidate.");
   const fullSuite = argv.includes("--full-suite");
-  const files = resolveRuntimeFilesFn({ baseSha, candidateSha });
-  if (files.length === 0 && !fullSuite) throw new Error("Targeted Web coverage was requested without an instrumentable candidate runtime file.");
   const method = fullSuite ? "vitest-full" : "vitest-related";
   const context = {
-    repositoryRoot: root, candidateSha, baseSha, files, method,
+    repositoryRoot: root, candidateSha, baseSha, files: [], method,
     reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
     testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
     insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
   };
-  try {
-    const vitest = runVitestFn({ fullSuite, files });
-    if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
-    context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
-    env.CMM_COVERAGE_BASE_SHA = baseSha;
-    writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
-    writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+  const runGate = () => {
+    const gateStartedAt = performance.now();
     context.gateStatus = "RUNNING";
     try {
-      runCoveragePublicationGateFn({
+      const gateResult = runCoveragePublicationGateFn({
         repositoryRoot: root, candidateSha, baseRef: baseSha, currentRef: candidateSha,
         onCoverageResult: ({ result }) => { context.coverageResult = result; },
         coverageCheck: (options) => runCoverageCheck(options),
       });
-      context.proofStatus = "VALID";
+      context.proofStatus = gateResult.status === "NOT_REQUIRED" ? "NOT_REQUIRED" : "VALID";
       context.gateStatus = "PASS";
+      return gateResult;
     } catch (error) {
       context.gateStatus = "FAIL";
       context.proofStatus = context.coverageResult ? "VALID" : "INVALID";
       context.failureCode = context.coverageResult ? "COVERAGE_GATE_FAILED" : "COVERAGE_PROOF_INVALID";
       context.error = error;
+      return null;
+    } finally {
+      console.log(`COVERAGE_PUBLICATION_GATE_SECONDS: ${((performance.now() - gateStartedAt) / 1000).toFixed(3)} status=${context.gateStatus}`);
     }
+  };
+  const persistResult = () => {
+    const reportRoot = context.gateStatus === "PASS" ? context.reportRoot : root;
+    try { context.insightScope = readCoverageInsightsFn(reportRoot, candidateSha, root); } catch { /* Keep the primary gate result. */ }
+    const diagnosticPath = persistDiagnosticFn(context);
+    if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
+  };
+  const proofPath = path.join(context.reportRoot, "coverage-publication-proof.json");
+  if (fs.existsSync(proofPath)) {
+    const reuseStartedAt = performance.now();
+    if (runGate()) {
+      context.files = (context.coverageResult?.candidateFileCoverage?.assessments ?? []).map((entry) => entry.file);
+      context.testExecution = { status: "REUSED_PROOF" };
+      persistResult();
+      console.log(`COVERAGE_PROOF_REUSE_SECONDS: ${((performance.now() - reuseStartedAt) / 1000).toFixed(3)} status=VALID`);
+      console.log(`TARGETED_WEB_COVERAGE: REUSED candidate=${candidateSha} files=${context.files.length} method=${method}`);
+      return context;
+    }
+    context.coverageResult = null;
+    context.failureCode = null;
+    context.proofStatus = "NOT_CREATED";
+    context.gateStatus = "NOT_RUN";
+    console.log(`COVERAGE_PROOF_REUSE_SECONDS: ${((performance.now() - reuseStartedAt) / 1000).toFixed(3)} status=INVALID`);
+  }
+  const scopeStartedAt = performance.now();
+  context.files = resolveRuntimeFilesFn({ baseSha, candidateSha });
+  console.log(`TARGETED_RUNTIME_SCOPE_SELECTION_SECONDS: ${((performance.now() - scopeStartedAt) / 1000).toFixed(3)} files=${context.files.length} source=runner`);
+  if (context.files.length === 0 && !fullSuite) {
+    context.testExecution = { status: "NOT_RUN" };
+    runGate();
+    persistResult();
+    return context;
+  }
+  try {
+    const vitest = runVitestFn({ fullSuite, files: context.files });
+    if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
+    const evidenceStartedAt = performance.now();
+    context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+    env.CMM_COVERAGE_BASE_SHA = baseSha;
+    writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+    console.log(`COVERAGE_EVIDENCE_GENERATION_SECONDS: ${((performance.now() - evidenceStartedAt) / 1000).toFixed(3)}`);
+    const publicationProofStartedAt = performance.now();
+    writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+    console.log(`COVERAGE_PUBLICATION_PROOF_GENERATION_SECONDS: ${((performance.now() - publicationProofStartedAt) / 1000).toFixed(3)}`);
+    runGate();
   } catch (error) {
     context.failureCode ??= context.testManifest === null ? "COVERAGE_PROOF_INVALID" : "COVERAGE_PROOF_WRITE_FAILED";
     context.proofStatus = "INVALID";
@@ -266,12 +326,8 @@ export function runTargetedWebCoverage({
     console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
   }
   if (context.gateStatus !== "NOT_RUN" || context.proofStatus === "INVALID") {
-    const reportRoot = context.gateStatus === "PASS" ? context.reportRoot : root;
-    try { context.insightScope = readCoverageInsightsFn(reportRoot, candidateSha, root); } catch { /* Preserve the primary failure and persist what remains available. */ }
-    try {
-      const diagnosticPath = persistDiagnosticFn(context);
-      if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
-    } catch (error) {
+    try { persistResult(); }
+    catch (error) {
       console.error(`COVERAGE_DIAGNOSTICS_PERSIST_FAILED: ${error instanceof Error ? error.message : String(error)}`);
       throw error;
     }

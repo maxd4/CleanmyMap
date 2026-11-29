@@ -292,6 +292,9 @@ test("web push keeps only quick candidate gates by default", () => {
     "scripts/ci/run-targeted-web-coverage.mjs",
     "--base-ref=refs/web-remote",
   ]));
+  assert.match(result.output, /targeted Web runner validated the same exact candidate and full publication requirements/);
+  assert.doesNotMatch(result.output, /PREPUSH_WEB_SCOPE_SELECTION_SECONDS/);
+  assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertNoCommand(result.log, "vercel build");
   assert.doesNotMatch(result.log, /duplication-publication\.mjs/);
 });
@@ -457,4 +460,15 @@ test("coverage publication receives Git refs and derives its own exact file set"
   assert.match(GUARD_SOURCE, /"--candidate-ref=\$CandidateRef"/);
   assert.match(GUARD_SOURCE, /"--base-ref=\$BaseRef"/);
   assert.doesNotMatch(GUARD_SOURCE, /changed-files-file/);
+});
+
+test("test-only Web changes keep the independent coverage proof guard", () => {
+  const result = runGuard({
+    records: ["refs/heads/web refs/web-local refs/heads/main refs/web-remote"],
+    rangeFiles: { "refs/web-remote..refs/web-local": ["apps/web/src/lib/example.test.ts"] },
+  });
+
+  assert.equal(result.status, 0, result.output);
+  assertNoCommand(result.log, "node scripts/ci/run-dynamic-candidate-check.mjs --ref=refs/web-local --command=node --dependency-mode=reuse -- scripts/ci/run-targeted-web-coverage.mjs --base-ref=refs/web-remote");
+  assert.match(result.output, /coverage publication proof \(refs\/web-local\)/);
 });

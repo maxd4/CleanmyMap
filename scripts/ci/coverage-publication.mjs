@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
 
 import {
   COVERAGE_ENFORCEMENT_POLICY,
@@ -35,6 +36,12 @@ const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
 const PROOF_SCHEMA_VERSION = 1;
 const PUBLICATION_ROOT = path.join("artifacts", "coverage-publication");
+
+function timed(label, action) {
+  const startedAt = performance.now();
+  try { return action(); }
+  finally { console.log(`${label}: ${((performance.now() - startedAt) / 1000).toFixed(3)}`); }
+}
 
 function normalizePath(file) {
   return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -119,7 +126,7 @@ function hasEnforcedWebRequirement(policy) {
   return stateFor(policy, "web") === "ENFORCE";
 }
 
-export function getCandidateDiffFiles({ repositoryRoot, baseRef, candidateSha }) {
+function getCandidateDiffFilesImpl({ repositoryRoot, baseRef, candidateSha }) {
   if (!baseRef) throw new Error("Coverage publication requires a Git baseRef; changed-file allowlists are not accepted.");
   const base = gitSha(repositoryRoot, baseRef);
   const candidate = gitSha(repositoryRoot, candidateSha);
@@ -142,7 +149,11 @@ export function getCandidateDiffFiles({ repositoryRoot, baseRef, candidateSha })
   return [...files].sort((left, right) => left.localeCompare(right, "en"));
 }
 
-export function getCandidateInstrumentableWebFiles({ repositoryRoot = process.cwd(), baseRef, candidateSha, changedFiles = null } = {}) {
+export function getCandidateDiffFiles(options) {
+  return timed("COVERAGE_CUMULATIVE_GIT_SCOPE_SECONDS", () => getCandidateDiffFilesImpl(options));
+}
+
+function getCandidateInstrumentableWebFilesImpl({ repositoryRoot = process.cwd(), baseRef, candidateSha, changedFiles = null } = {}) {
   const exactChangedFiles = changedFiles ?? getCandidateDiffFiles({ repositoryRoot, baseRef, candidateSha });
   return exactChangedFiles
     .filter((file) => isWebFile(file))
@@ -150,6 +161,10 @@ export function getCandidateInstrumentableWebFiles({ repositoryRoot = process.cw
     .filter((file) => isInstrumentableCoveragePath(file, { scope: "web" }))
     .filter((file) => gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`) !== null)
     .sort((left, right) => left.localeCompare(right, "en"));
+}
+
+export function getCandidateInstrumentableWebFiles(options = {}) {
+  return timed("COVERAGE_WEB_RUNTIME_SELECTION_SECONDS", () => getCandidateInstrumentableWebFilesImpl(options));
 }
 
 function gitBlobHash(repositoryRoot, candidateSha, relativePath) {
@@ -194,7 +209,7 @@ function readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, base
   return { manifest, manifestPath };
 }
 
-export function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {
+function buildTargetedWebScopeImpl({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {
   const normalizedSummary = normalizeCoverageSummarySources(summary, { repositoryRoot: reportRoot, sourceRoot: "apps/web" });
   const instrumentedFiles = exactChangedFiles
     .filter((file) => isWebFile(file))
@@ -237,6 +252,10 @@ export function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryR
   };
   scope.fingerprint = createHash("sha256").update(JSON.stringify(scope)).digest("hex");
   return scope;
+}
+
+export function buildTargetedWebScope(options) {
+  return timed("COVERAGE_TARGETED_SCOPE_FINGERPRINT_SECONDS", () => buildTargetedWebScopeImpl(options));
 }
 
 function webRiskDomains(files) {
@@ -341,22 +360,47 @@ function proofPath(repositoryRoot, candidateSha, scope, publicationRoot = null) 
   return path.join(proofRoot(repositoryRoot, candidateSha, scope, publicationRoot), "coverage-publication-proof.json");
 }
 
-function commitSnapshotIdentity(repositoryRoot, candidateSha) {
-  const parents = execFileSync(gitExecutable(), ["rev-list", "--parents", "-n", "1", candidateSha], {
-    cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }).trim().split(/\s+/).slice(1);
-  if (parents.length !== 1 || !SHA_PATTERN.test(parents[0])) return null;
-  const treeSha = execFileSync(gitExecutable(), ["rev-parse", `${candidateSha}^{tree}`], {
-    cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-  return { baseSha: parents[0], treeSha };
+function commitSnapshotIdentities(repositoryRoot, candidateShas) {
+  const identities = new Map();
+  const uniqueShas = [...new Set(candidateShas)];
+  const chunkSize = 200;
+  for (let offset = 0; offset < uniqueShas.length; offset += chunkSize) {
+    const shas = uniqueShas.slice(offset, offset + chunkSize);
+    const objectRows = execFileSync(gitExecutable(), ["cat-file", "--batch-check=%(objectname) %(objecttype)"], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      input: `${shas.join("\n")}\n`,
+      maxBuffer: 8 * 1024 * 1024,
+    }).split(/\r?\n/).filter(Boolean);
+    const validShas = objectRows.map((row) => row.trim().split(/\s+/))
+      .filter(([, type]) => type === "commit").map(([sha]) => sha);
+    if (validShas.length === 0) continue;
+    const parentRows = execFileSync(gitExecutable(), ["rev-list", "--no-walk", "--parents", ...validShas], {
+      cwd: repositoryRoot, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    }).split(/\r?\n/).filter(Boolean);
+    const parentsBySha = new Map(parentRows.map((row) => {
+      const [sha, ...parents] = row.trim().split(/\s+/);
+      return [sha, parents];
+    }));
+    const treeRows = execFileSync(gitExecutable(), ["rev-parse", ...validShas.map((sha) => `${sha}^{tree}`)], {
+      cwd: repositoryRoot, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    }).split(/\r?\n/).filter(Boolean);
+    validShas.forEach((sha, index) => {
+      const parents = parentsBySha.get(sha) ?? [];
+      if (parents.length === 1 && SHA_PATTERN.test(parents[0]) && SHA_PATTERN.test(treeRows[index] ?? "")) {
+        identities.set(sha.toLowerCase(), { baseSha: parents[0].toLowerCase(), treeSha: treeRows[index].toLowerCase() });
+      }
+    });
+  }
+  return identities;
 }
 
 export function hasSameCoverageCandidateSnapshot(repositoryRoot, proofSha, candidateSha) {
   if (!SHA_PATTERN.test(String(proofSha ?? "")) || !SHA_PATTERN.test(String(candidateSha ?? ""))) return false;
   try {
-    const proofIdentity = commitSnapshotIdentity(repositoryRoot, proofSha);
-    const candidateIdentity = commitSnapshotIdentity(repositoryRoot, candidateSha);
+    const identities = commitSnapshotIdentities(repositoryRoot, [proofSha, candidateSha]);
+    const proofIdentity = identities.get(proofSha.toLowerCase());
+    const candidateIdentity = identities.get(candidateSha.toLowerCase());
     return Boolean(proofIdentity && candidateIdentity
       && proofIdentity.baseSha === candidateIdentity.baseSha
       && proofIdentity.treeSha === candidateIdentity.treeSha);
@@ -366,27 +410,37 @@ export function hasSameCoverageCandidateSnapshot(repositoryRoot, proofSha, candi
 }
 
 export function findReusableWebCoverageProof(repositoryRoot, candidateSha, publicationRoot = null) {
+  const scanStartedAt = performance.now();
   const configured = publicationRoot ?? process.env.CMM_COVERAGE_PUBLICATION_ROOT;
   const root = configured
     ? assertSafeExternalPath(configured, { label: "coverage publication root" })
     : path.join(repositoryRoot, PUBLICATION_ROOT);
   if (!fs.existsSync(root)) return null;
+  const candidates = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || !SHA_PATTERN.test(entry.name) || entry.name === candidateSha) continue;
     const candidatePath = path.join(root, entry.name, "web", "coverage-publication-proof.json");
     if (!fs.existsSync(candidatePath)) continue;
     try {
       const proof = JSON.parse(fs.readFileSync(candidatePath, "utf8"));
-      if (proof.scope === "web" && proof.candidateSha === entry.name
-        && hasSameCoverageCandidateSnapshot(repositoryRoot, entry.name, candidateSha)) {
-        return { proof, root: path.dirname(candidatePath), attestedCandidateSha: entry.name };
-      }
+      if (proof.scope === "web" && proof.candidateSha === entry.name) candidates.push({ proof, root: path.dirname(candidatePath), sha: entry.name });
     } catch {
       // An unrelated or malformed proof is not reusable. Continue looking for
       // a complete proof bound to the exact same parent and Git tree.
     }
   }
-  return null;
+  const snapshotStartedAt = performance.now();
+  const identities = commitSnapshotIdentities(repositoryRoot, [candidateSha, ...candidates.map((candidate) => candidate.sha)]);
+  console.log(`COVERAGE_REUSABLE_PROOF_SNAPSHOT_INDEX_SECONDS: ${((performance.now() - snapshotStartedAt) / 1000).toFixed(3)} candidates=${candidates.length}`);
+  const targetIdentity = identities.get(candidateSha.toLowerCase());
+  const reusable = candidates.find((candidate) => {
+    const sourceIdentity = identities.get(candidate.sha.toLowerCase());
+    return sourceIdentity && targetIdentity
+      && sourceIdentity.baseSha === targetIdentity.baseSha
+      && sourceIdentity.treeSha === targetIdentity.treeSha;
+  });
+  console.log(`COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: ${((performance.now() - scanStartedAt) / 1000).toFixed(3)} status=${reusable ? "FOUND" : "NOT_FOUND"}`);
+  return reusable ? { proof: reusable.proof, root: reusable.root, attestedCandidateSha: reusable.sha } : null;
 }
 
 function assertSafeRelativePath(value) {
@@ -468,7 +522,7 @@ function reportPath(proof, root, source) {
   return resolvePathWithinRoot(root, assertSafeRelativePath(report.path), { label: "coverage report" });
 }
 
-export function validateCoveragePublicationProof({
+function validateCoveragePublicationProofImpl({
   repositoryRoot = process.cwd(),
   candidateSha,
   scope,
@@ -553,6 +607,10 @@ export function validateCoveragePublicationProof({
   return { proof, root };
 }
 
+export function validateCoveragePublicationProof(options) {
+  return timed("COVERAGE_PROOF_VERIFICATION_SECONDS", () => validateCoveragePublicationProofImpl(options));
+}
+
 function sourceReports(scope) {
   if (scope === "web") return [
     "apps/web/coverage/coverage-summary.json",
@@ -584,6 +642,7 @@ function copyReports(repositoryRoot, targetRoot, sources) {
 }
 
 export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), scope } = {}) {
+  const proofStartedAt = performance.now();
   assertSafeDirectoryRoot(repositoryRoot, { label: "coverage repository root" });
   const candidate = resolveCoverageCandidate({ repositoryRoot });
   const { candidateSha } = candidate;
@@ -601,7 +660,9 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
     : null;
   const targetRoot = proofRoot(repositoryRoot, candidateSha, scope);
   fs.mkdirSync(targetRoot, { recursive: true });
+  const reportsStartedAt = performance.now();
   const reports = copyReports(repositoryRoot, targetRoot, sourceReports(scope));
+  console.log(`COVERAGE_REPORT_COPY_SECONDS: ${((performance.now() - reportsStartedAt) / 1000).toFixed(3)} scope=${scope}`);
   let targetedScope = null;
   if (scope === "web") {
     const exactChangedFiles = getCandidateDiffFiles({ repositoryRoot, baseRef: baseSha, candidateSha });
@@ -622,11 +683,12 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
     generatedAt: new Date().toISOString(),
   };
   fs.writeFileSync(path.join(targetRoot, "coverage-publication-proof.json"), `${JSON.stringify(proof, null, 2)}\n`, "utf8");
+  console.log(`COVERAGE_PROOF_GENERATION_TOTAL_SECONDS: ${((performance.now() - proofStartedAt) / 1000).toFixed(3)} scope=${scope}`);
   console.log(`COVERAGE_PUBLICATION_PROOF_WRITTEN: ${path.join(targetRoot, "coverage-publication-proof.json")}`);
   return proof;
 }
 
-export function runCoveragePublicationGate({
+function runCoveragePublicationGateImpl({
   repositoryRoot = process.cwd(),
   candidateSha,
   baseRef = null,
@@ -723,6 +785,10 @@ export function runCoveragePublicationGate({
   }
   console.log(`COVERAGE_PUBLICATION_GATE: PASS (${results.map((result) => result.scope).join(", ")})`);
   return { status: "PASS", selection, results };
+}
+
+export function runCoveragePublicationGate(options) {
+  return timed("COVERAGE_GATE_TOTAL_SECONDS", () => runCoveragePublicationGateImpl(options));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

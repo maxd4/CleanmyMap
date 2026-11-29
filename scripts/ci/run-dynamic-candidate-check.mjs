@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
+import { performance } from "node:perf_hooks";
 import {
   CANDIDATE_FAMILIES,
   createCandidateMaterialization,
@@ -363,7 +364,9 @@ function run() {
   if (!parsedArguments) return 2;
   const { ref, command, dependencyMode, commandArguments } = parsedArguments;
   const repositoryRoot = path.resolve(process.cwd());
+  const materializationStartedAt = performance.now();
   const materialization = materializeCandidate(repositoryRoot, ref, dependencyMode);
+  console.log(`DYNAMIC_CANDIDATE_MATERIALIZATION_SECONDS: ${((performance.now() - materializationStartedAt) / 1000).toFixed(3)}`);
   let detachSignalCleanup = () => {};
   try {
     const candidateNodeModules = path.join(materialization.candidateTreeRoot, "node_modules");
@@ -372,7 +375,11 @@ function run() {
       !materialization.dependenciesMatch ||
       !fs.existsSync(candidateNodeModules);
     if (needsIsolatedInstall) {
+      const installStartedAt = performance.now();
       installIsolatedDependencies(materialization);
+      console.log(`DYNAMIC_CANDIDATE_DEPENDENCY_INSTALL_SECONDS: ${((performance.now() - installStartedAt) / 1000).toFixed(3)} mode=isolated`);
+    } else {
+      console.log("DYNAMIC_CANDIDATE_DEPENDENCY_INSTALL_SECONDS: 0.000 mode=reuse");
     }
     detachSignalCleanup = installCandidateSignalCleanup(materialization);
     const invocation = resolveInvocation(command);
@@ -423,6 +430,7 @@ function run() {
     }
     const childEnvironment = cleanGitEnvironment();
     delete childEnvironment.CMM_DYNAMIC_CANDIDATE_ROOT;
+    const commandStartedAt = performance.now();
     const result = spawnSync(invocation.executable, [...invocation.prefixArguments, ...effectiveArguments], {
       cwd: materialization.candidateTreeRoot,
       env: {
@@ -437,6 +445,7 @@ function run() {
       windowsHide: true,
       shell: invocation.shell,
     });
+    console.log(`DYNAMIC_CANDIDATE_COMMAND_SECONDS: ${((performance.now() - commandStartedAt) / 1000).toFixed(3)} command=${command}`);
     if (result.error) {
       if (result.error.code === "ENOENT") {
         console.error(
@@ -452,7 +461,9 @@ function run() {
     return typeof result.status === "number" ? result.status : 1;
   } finally {
     detachSignalCleanup();
+    const cleanupStartedAt = performance.now();
     materialization.cleanup(materialization.linkedPaths);
+    console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
   }
 }
 

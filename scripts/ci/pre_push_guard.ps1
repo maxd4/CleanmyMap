@@ -721,13 +721,16 @@ function Invoke-GuardStep {
             $candidateHasWebRuntimePath = @($candidateFiles | Where-Object {
                 $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
             }).Count -gt 0
+            $targetedWebCoverageHandledPublicationGate = $false
             if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
-                $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef))
-                if ($webCoverageFiles.Count -gt 0) {
-                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
-                }
+                Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                $targetedWebCoverageHandledPublicationGate = $true
             }
-            Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)
+            if ($targetedWebCoverageHandledPublicationGate) {
+                Write-SkippedGuardStep "coverage publication proof ($candidateRef)" "targeted Web runner validated the same exact candidate and full publication requirements"
+            } else {
+                Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)
+            }
         }
 
         Write-Host ""

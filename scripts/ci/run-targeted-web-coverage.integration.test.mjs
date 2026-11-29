@@ -137,3 +137,46 @@ test("coverage insights use the real evidence validator", () => {
     assert.equal(scope.files[0].path, "apps/web/src/lib/sample.ts");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("an existing proof is reused only after the canonical gate accepts candidate and base", () => {
+  const root = temporaryRepository();
+  const proof = path.join(root, "artifacts/coverage-publication", candidateSha, "web/coverage-publication-proof.json");
+  fs.mkdirSync(path.dirname(proof), { recursive: true });
+  fs.writeFileSync(proof, "{}\n");
+  let gateInput;
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => { throw new Error("proof reuse must precede Vitest scope work"); },
+      runCoveragePublicationGate: (input) => { gateInput = input; return { status: "PASS" }; },
+      runVitest: () => { throw new Error("a conforming exact proof must prevent a redundant campaign"); },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(context.testExecution.status, "REUSED_PROOF");
+    assert.equal(context.proofStatus, "VALID");
+    assert.equal(gateInput.candidateSha, candidateSha);
+    assert.equal(gateInput.baseRef, baseSha);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("an empty instrumentable scope skips Vitest but still executes the publication gate", () => {
+  const root = temporaryRepository();
+  let gateCalls = 0;
+  let vitestCalls = 0;
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => [],
+      runCoveragePublicationGate: () => { gateCalls += 1; return { status: "NOT_REQUIRED" }; },
+      runVitest: () => { vitestCalls += 1; throw new Error("empty scope must not start Vitest"); },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(context.testExecution.status, "NOT_RUN");
+    assert.equal(context.gateStatus, "PASS");
+    assert.equal(context.proofStatus, "NOT_REQUIRED");
+    assert.equal(gateCalls, 1);
+    assert.equal(vitestCalls, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
