@@ -41,6 +41,8 @@ export type ActionBeforeDeclarationFormProps = {
   duplicateFromActionId?: string | null;
   /** Verified organization context for atomic canonical creation; ignored on edits. */
   organizationLink?: { organizationId: string; siteId: string | null } | null;
+  /** Keep the current host route when this canonical form is embedded in another workspace. */
+  preserveCurrentRoute?: boolean;
   initialRecordType?: "action";
   onPassToComplete: (actionId: string) => void | Promise<void>;
   onFormChange?: (form: FormState) => void;

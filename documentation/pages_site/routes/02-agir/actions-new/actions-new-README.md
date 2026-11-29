@@ -1,5 +1,10 @@
 # Créer une action
 
+Le même shell canonique peut être embarqué dans l’onglet « Mes collectes ».
+Dans ce contexte il conserve la route entreprise après la publication et
+notifie son parent afin de recharger la liste; l’entrée autonome `/actions/new`
+garde sa navigation propre.
+
 ## Fiche canonique
 
 - **Route** : `/actions/new`

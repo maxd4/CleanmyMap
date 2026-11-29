@@ -43,12 +43,12 @@ export function useJoinFormSectionActions({
   organizationId,
 }: {
   fr: boolean;
-  listUrl: string;
+  listUrl: string | null;
   onQueueMutation?: (actionId: string) => void;
   organizationId?: string;
 }) {
   const [items, setItems] = useState<JoinableActionItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(listUrl !== null);
   const [error, setError] = useState<string | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
@@ -60,6 +60,9 @@ export function useJoinFormSectionActions({
 
   const loadActions = useCallback(
     async (signal?: AbortSignal) => {
+      if (!listUrl) {
+        return;
+      }
       setLoading(true);
       setError(null);
 
@@ -87,12 +90,13 @@ export function useJoinFormSectionActions({
   );
 
   useEffect(() => {
+    if (!listUrl) return;
     const controller = new AbortController();
     void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ (async () => {
       await loadActions(controller.signal);
     })().catch(() => undefined);
     return () => controller.abort();
-  }, [loadActions]);
+  }, [listUrl, loadActions]);
 
   const updateActionCounts = useCallback(
     (actionId: string, participantsCount: number | null, pendingRequestsCount: number) => {

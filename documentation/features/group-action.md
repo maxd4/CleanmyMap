@@ -2,6 +2,20 @@
 
 Cette page documente le flux `Rejoindre une action` pour CleanMyMap.
 
+## Espace entreprise
+
+L’onglet « Mes collectes » intègre `ActionCreationShell` en mode embarqué et
+réutilise `useJoinFormSectionActions` pour rejoindre et annuler. Les vues
+« À venir », « Mes inscriptions » et « Historique » sont limitées aux actions
+rattachées au workspace autorisé. Si le workspace n’a aucune collecte, le
+contrôleur ne charge pas la liste globale. Les onglets suivent le modèle ARIA
+avec focus roving et navigation clavier `←`/`→`, `↑`/`↓`, `Home` et `End`.
+L’annulation reste une mutation de
+participation; elle ne supprime ni l’action ni une présence terrain. Le mode
+d’accès `internal` réservé aux membres n’est pas encore dans le contrat
+`ActionAccessMode`/la contrainte SQL : l’espace ne doit pas le simuler par un
+lien d’invitation.
+
 ## But
 
 Permettre a un bénévole de rejoindre le formulaire visible d'une action publiée, sans creer une nouvelle action.

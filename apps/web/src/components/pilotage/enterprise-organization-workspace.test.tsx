@@ -73,7 +73,7 @@ describe("enterprise organization workspace roster", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
-    await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Préparer une collecte")?.click());
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Créer une collecte")?.click());
     expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe(orgId);
     expect(host.textContent).toContain("Préparer une collecte de l’organisation");
   });
@@ -118,7 +118,7 @@ describe("enterprise organization workspace roster", () => {
     expect(host.textContent).toContain("Collecte Alpha");
     expect(host.textContent).toContain("Bilans RSE");
     expect(host.textContent).toContain("Les exports détaillés sont réservés");
-    expect([...host.querySelectorAll("button")].some((button) => button.textContent === "Préparer une collecte")).toBe(false);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent === "Créer une collecte")).toBe(false);
     expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Exporter le CSV détaillé")?.disabled).toBe(true);
   });
 

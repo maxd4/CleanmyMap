@@ -45,7 +45,7 @@ function joinable(id: string, status: JoinableActionItem["participationStatus"] 
     joinedAt: status ? "2026-01-02T00:00:00Z" : null, participationStatus: status,
     participationSource: status ? "group_form" : null, participationUpdatedAt: null,
     groupJoinEnabled: true, pendingRequestsCount: 0,
-    practicalInfo: { accessibility: null, safetyInstructions: null, materialsToBring: null, derivedMaterials: [], derivedSafetyRecommendations: [], materialsProvided: null, equipmentProvided: [], refreshmentsProvided: [], participantMessage: null },
+    practicalInfo: { accessibility: null, safetyInstructions: "Gants obligatoires", materialsToBring: null, derivedMaterials: [], derivedSafetyRecommendations: [], materialsProvided: null, equipmentProvided: [], refreshmentsProvided: [], participantMessage: "Rendez-vous devant l’entrée" },
   };
 }
 
@@ -75,18 +75,42 @@ describe("organization collection participation", () => {
       listUrl: expect.stringContaining(`actionIds=${includedId}%2C${privateId}`),
     }));
     expect(html).toContain("Collecte publique");
+    expect(html).toContain("Gants obligatoires");
+    expect(html).toContain("Rendez-vous devant l’entrée");
+    expect(html).toContain("Personnes inscrites");
     expect(html).not.toContain("Collecte sur invitation");
     expect(html).not.toContain(foreignId);
   });
 
-  it("uses the authorized organization scope for an empty collection list", () => {
+  it("does not request the global participation list when the organization has no collections", () => {
     mocks.useActions.mockReturnValue(actionState({ items: [] }));
     const emptyWorkspace = { ...workspace, actions: [] } as OrganizationWorkspace;
     renderToStaticMarkup(<OrganizationCollectionParticipation workspace={emptyWorkspace} locale="fr" />);
     expect(mocks.useActions).toHaveBeenCalledWith(expect.objectContaining({
       organizationId,
-      listUrl: expect.stringContaining(`organizationId=${organizationId}`),
+      listUrl: null,
     }));
+  });
+
+  it("supports arrow, Home and End navigation with roving focus across all three tabs", async () => {
+    mocks.useActions.mockReturnValue(actionState());
+    const host = document.createElement("div"); document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<OrganizationCollectionParticipation workspace={workspace} locale="fr" />));
+      const tabs = [...host.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+      await act(async () => tabs[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+      expect(host.querySelector('[role="tablist"] [aria-selected="true"]')?.textContent).toBe("Mes inscriptions");
+      expect(document.activeElement).toBe(tabs[1]);
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+      await act(async () => tabs[1]?.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+      expect(document.activeElement).toBe(tabs[2]);
+      expect(host.querySelector('[role="tablist"] [aria-selected="true"]')?.textContent).toBe("Historique");
+      await act(async () => tabs[2]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
+      expect(document.activeElement).toBe(tabs[0]);
+      expect(host.querySelector('[role="tablist"] [aria-selected="true"]')?.textContent).toBe("À venir");
+    } finally { await act(async () => root.unmount()); host.remove(); }
   });
 
   it("asks the canonical registration controller to join the selected collection", async () => {

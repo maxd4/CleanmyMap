@@ -38,6 +38,7 @@ export function ActionBeforeDeclarationForm({
   initialActionId,
   duplicateFromActionId,
   organizationLink,
+  preserveCurrentRoute = false,
   initialRecordType = "action",
   onPassToComplete,
   onFormChange,
@@ -102,9 +103,9 @@ export function ActionBeforeDeclarationForm({
   }, [validationIssueFields]);
 
   useEffect(() => {
-    if (!publishedAt || !createdId || initialActionId) return;
+    if (!publishedAt || !createdId || initialActionId || preserveCurrentRoute) return;
     window.history.replaceState(null, "", `/actions/new?from=before&actionId=${encodeURIComponent(createdId)}`);
-  }, [createdId, initialActionId, publishedAt]);
+  }, [createdId, initialActionId, preserveCurrentRoute, publishedAt]);
 
   if (isHydratingAction) return <ActionBeforeHydrationView />;
   if (terminalActionStatus) return <ActionBeforeTerminalView status={terminalActionStatus} createdId={createdId} />;

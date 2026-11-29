@@ -4,6 +4,16 @@
 
 ## Permissions sur les actions
 
+Le workspace entreprise relit l’adhésion active et son périmètre avant les
+lectures ou mutations d’organisation. L’accès de gestion d’une action reste
+porté par `can_manage` (creator ou action organizer) et ne découle pas du seul
+rôle `owner`, `manager` ou `site_manager`. Le parcours `group-join` avec
+`organizationId` vérifie le workspace puis réutilise la mutation canonique
+`joinActionParticipation` en scope organisation; sans ce scope, la lecture
+publique exige `access_mode = public`. Une inscription confirmée n’atteste
+jamais une présence effective. Les collectes réservées aux membres ne sont pas
+encore un mode d’accès pris en charge par le contrat de données.
+
 ### Utilisateur ordinaire
 
 Un utilisateur ordinaire peut suivre le parcours normal prévu par le produit.

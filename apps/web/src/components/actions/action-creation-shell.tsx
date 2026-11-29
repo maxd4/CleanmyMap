@@ -136,7 +136,7 @@ function ActionCreationShellView({
     },
     preparationContext,
     formalitiesReadiness,
-    formProps,
+    formProps: { ...formProps, preserveCurrentRoute: navigationMode === "embedded" },
     localDevAuth,
     preparationPersistenceStatus,
     onActionPersisted: handleBeforeActionPersisted,

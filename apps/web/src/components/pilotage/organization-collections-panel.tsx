@@ -11,6 +11,7 @@ export function OrganizationCollectionsPanel({
   onCreateAction,
   onDuplicateAction,
   onManageAction,
+  onDayAction,
   onDetachAction,
 }: {
   workspace: OrganizationWorkspace;
@@ -21,6 +22,7 @@ export function OrganizationCollectionsPanel({
   onCreateAction?: () => void;
   onDuplicateAction?: (actionId: string) => void;
   onManageAction?: (actionId: string) => void;
+  onDayAction?: (actionId: string) => void;
   onDetachAction?: (actionId: string, siteId: string | null) => void;
 }) {
   const en = locale === "en";
@@ -36,12 +38,13 @@ export function OrganizationCollectionsPanel({
     : "Détacher cette collecte de l’organisation ? L’action reste disponible dans CleanMyMap ; ses liens aux campagnes seront également retirés.";
   const duplicateLabel = en ? "Duplicate collection" : "Dupliquer la collecte";
   const manageActionLabel = en ? "Manage collection" : "Gérer la collecte";
+  const dayActionLabel = en ? "Day of action" : "Jour J";
 
   return (
     <CmmCard className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold">{title}</h2>
-        {canManage && onCreateAction ? <CmmButton onClick={onCreateAction}>{en ? "Prepare a collection" : "Préparer une collecte"}</CmmButton> : null}
+        {canManage && onCreateAction ? <CmmButton onClick={onCreateAction}>{en ? "Create a collection" : "Créer une collecte"}</CmmButton> : null}
       </div>
       {workspace.collections_available === false ? <p role="status">{pending}</p> : workspace.actions.length ? (
         <ul className="divide-y divide-border">
@@ -51,6 +54,7 @@ export function OrganizationCollectionsPanel({
               <span> · {action.title} · {action.status}</span>
               {canManage && action.can_manage ? <div className="mt-2 flex flex-wrap gap-2">
                 {onManageAction ? <CmmButton onClick={() => onManageAction(action.id)} size="sm">{manageActionLabel}</CmmButton> : null}
+                {onDayAction ? <CmmButton onClick={() => onDayAction(action.id)} size="sm">{dayActionLabel}</CmmButton> : null}
                 <CmmButton onClick={() => onDuplicateAction?.(action.id)} size="sm">{duplicateLabel}</CmmButton>
                 {onDetachAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onDetachAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
               </div> : null}

@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionCreationShell } from "./action-creation-shell";
+import { ActionCreationActionBar } from "./action-creation-action-bar";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis });
 
@@ -81,6 +82,7 @@ vi.mock("./action-creation-legal-panel", () => ({
     <div data-testid="formalities-action-id">{actionId ?? "none"}</div>
   ),
 }));
+vi.mock("./action-day-view", () => ({ ActionDayView: () => <div data-testid="action-day-view" /> }));
 vi.mock("@/components/sections/rubriques/route", () => ({
   RouteSection: () => <div data-testid="route-engine" />,
 }));
@@ -168,7 +170,9 @@ describe("ActionCreationShell", () => {
       onActionPersisted: (actionId: string) => void;
       actionBar: { onNext: () => void };
       onPassToComplete: (actionId: string) => Promise<void>;
+      preserveCurrentRoute: boolean;
     };
+    expect(props.preserveCurrentRoute).toBe(true);
     await act(async () => {
       props.actionBar.onNext();
     });
@@ -184,6 +188,36 @@ describe("ActionCreationShell", () => {
       await props.onPassToComplete("action-enterprise");
     });
     expect(renderer.root.findByProps({ "data-testid": "action-bilan-view" })).toBeTruthy();
+    expect(routerReplaceMock).not.toHaveBeenCalled();
+    await act(async () => renderer.unmount());
+  });
+
+  it("navigates to the previous guided workflow step when sections are disabled", async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ActionCreationShell, {
+        actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
+        userMetadata: { userId: "test" }, initialPanel: "pre-formulaire", sectionsEnabled: false,
+        tabSearchParams: { step: "paris" },
+      } as ComponentProps<typeof ActionCreationShell>));
+    });
+    const actionBar = renderer.root.findByType(ActionCreationActionBar);
+    await act(async () => actionBar.props.config.onPrevious());
+    expect(routerReplaceMock).toHaveBeenCalledWith(expect.stringContaining("step=itineraire"));
+    await act(async () => renderer.unmount());
+  });
+
+  it("renders the day-of-action shell for an action inside the enterprise workspace", async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ActionCreationShell, {
+        actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
+        userMetadata: { userId: "test" }, initialActionId: "action-42", initialPanel: "pre-formulaire",
+        initialSpace: "day", navigationMode: "embedded",
+      } as ComponentProps<typeof ActionCreationShell>));
+    });
+    expect(renderer.root.findByProps({ "data-testid": "action-day-shell" })).toBeTruthy();
+    expect(renderer.root.findByProps({ "data-testid": "action-day-view" })).toBeTruthy();
     expect(routerReplaceMock).not.toHaveBeenCalled();
     await act(async () => renderer.unmount());
   });

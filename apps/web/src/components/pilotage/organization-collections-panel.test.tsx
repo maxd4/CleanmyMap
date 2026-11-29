@@ -35,14 +35,14 @@ describe("organization collection panel", () => {
     const html = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={base} locale="fr" busy={false} offset={100} onPage={onPage} />);
     expect(html).toContain("Collecte Alpha");
     expect(html).toContain("2026-04-03");
-    expect(html).not.toContain("Préparer une collecte");
+    expect(html).not.toContain("Créer une collecte");
     expect(html).toContain("Pages de collectes");
   });
 
   it("offers preparation only to managers and renders the empty state", () => {
     const owner = { ...base, role: "owner" as const, actions: [], actions_has_more: false };
     const html = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={owner} locale="en" busy={false} offset={0} onPage={() => undefined} onCreateAction={() => undefined} />);
-    expect(html).toContain("Prepare a collection");
+    expect(html).toContain("Create a collection");
     expect(html).not.toContain("/actions/new");
     expect(html).toContain("No collections on this page.");
     expect(html).toContain("disabled");
@@ -102,6 +102,20 @@ describe("organization collection panel", () => {
       await act(async () => root.unmount());
       host.remove();
     }
+  });
+
+  it("exposes day-of-action access only when the action grants management rights", async () => {
+    const onDayAction = vi.fn();
+    const allowed = { ...base, role: "manager" as const, actions: [{ ...action, can_manage: true }] };
+    const host = document.createElement("div"); document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<OrganizationCollectionsPanel workspace={allowed} locale="fr" busy={false} offset={0} onPage={() => undefined} onDayAction={onDayAction} />));
+      await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Jour J")?.click());
+      expect(onDayAction).toHaveBeenCalledWith(action.id);
+    } finally { await act(async () => root.unmount()); host.remove(); }
+    const denied = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...allowed, actions: [{ ...action, can_manage: false }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDayAction={onDayAction} />);
+    expect(denied).not.toContain("Jour J");
   });
 
   it("calls detach only after confirmation and keeps collection paging interactive", async () => {
