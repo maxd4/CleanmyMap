@@ -7,4 +7,4 @@ if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
   exit 0
 fi
 
-exec powershell -ExecutionPolicy Bypass -File scripts/ci/release-finalization-lock.ps1
+CMM_FINALIZATION_OWNER_PID="${PPID:-}" exec powershell -ExecutionPolicy Bypass -File scripts/ci/release-finalization-lock.ps1

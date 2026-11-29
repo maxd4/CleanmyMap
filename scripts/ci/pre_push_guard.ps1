@@ -630,20 +630,25 @@ function Invoke-GuardStep {
     $manualFallback = [string]::IsNullOrWhiteSpace($RemoteName) -and [string]::IsNullOrWhiteSpace($RemoteUrl)
     if (-not $manualFallback) {
         try {
-            $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
-            $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
             $gitPid = 0
-            while ($parentPid -gt 0) {
-                $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
-                if (-not $parentProcess) { break }
-                if ($parentProcess.Name -match "^git(?:\.exe)?$") { $gitPid = $parentPid; break }
-                $parentPid = [int]$parentProcess.ParentProcessId
+            if ($env:CMM_FINALIZATION_OWNER_PID -match "^[1-9][0-9]*$") {
+                $gitPid = [int]$env:CMM_FINALIZATION_OWNER_PID
+            } else {
+                $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+                $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
+                while ($parentPid -gt 0) {
+                    $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
+                    if (-not $parentProcess) { break }
+                    if ($parentProcess.Name -match "^git(?:\.exe)?$") { $gitPid = $parentPid; break }
+                    $parentPid = [int]$parentProcess.ParentProcessId
+                }
             }
         } catch {
             throw "Cannot inspect the Git process required to serialize PUSH_CANDIDATE finalization."
         }
+        if ($gitPid -le 0 -and $env:CMM_GIT_HOOK_STAGE -eq "pre-push") { throw "Cannot resolve the Git process required to serialize PUSH_CANDIDATE finalization." }
         if ($gitPid -le 0) { throw "Cannot resolve the Git process required to serialize PUSH_CANDIDATE finalization." }
-        $candidateSha = (& git rev-parse --verify HEAD^{commit}).Trim()
+        $candidateSha = (& git rev-parse --verify 'HEAD^{commit}').Trim()
         $lockOutput = @(& node scripts/ci/publication-finalization-lock.mjs acquire "--owner-pid=$gitPid" "--candidate-sha=$candidateSha" 2>&1)
         if ($LASTEXITCODE -ne 0) { throw "Could not serialize PUSH_CANDIDATE finalization: $($lockOutput -join ' ')" }
         Write-Host "PUSH_FINALIZATION_LOCK: acquired for Git PID $gitPid (held through push completion)."

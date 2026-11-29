@@ -13,7 +13,11 @@ try {
     $finalizationLockNested = $false
     $commitGuardSucceeded = $false
 
+    if ($env:CMM_FINALIZATION_OWNER_PID -match "^[1-9][0-9]*$") {
+        $finalizationGitPid = [int]$env:CMM_FINALIZATION_OWNER_PID
+    }
     try {
+        if ($finalizationGitPid -gt 0) { throw "Git PID supplied by hook wrapper." }
         $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
         $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
         while ($parentPid -gt 0) {
@@ -26,12 +30,15 @@ try {
         # Direct validation commands do not belong to a Git commit phase.
     }
 
+    if ($finalizationGitPid -le 0 -and $env:CMM_GIT_HOOK_STAGE -eq "pre-commit") {
+        throw "Cannot resolve the Git process required to serialize this commit's final validation."
+    }
     if ($finalizationGitPid -le 0 -and -not [string]::IsNullOrWhiteSpace($env:GIT_PREFIX)) {
         throw "Cannot resolve the Git process required to serialize this commit's final validation."
     }
 
     if ($finalizationGitPid -gt 0) {
-        $candidateSha = (& git rev-parse --verify HEAD^{commit}).Trim()
+        $candidateSha = (& git rev-parse --verify 'HEAD^{commit}').Trim()
         $lockOutput = @(& node scripts/ci/publication-finalization-lock.mjs acquire "--owner-pid=$finalizationGitPid" "--candidate-sha=$candidateSha" 2>&1)
         if ($LASTEXITCODE -ne 0) { throw "Could not serialize finalization for Git commit: $($lockOutput -join ' ')" }
         $lockRecord = ($lockOutput | Select-Object -Last 1) | ConvertFrom-Json
