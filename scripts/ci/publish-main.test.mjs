@@ -9,6 +9,7 @@ import {
   captureWorktreeCandidate,
   commitCandidate,
   publishMain as publishMainImpl,
+  runCandidateCoverageGate,
   validatePushBypassAcknowledgement,
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
@@ -308,6 +309,47 @@ test("blocks before push when the active coverage proof is absent", async () => 
   assert.equal(pushCalls(fake).length, 0);
 });
 
+test("publisher runs final-candidate coverage with the exact base and candidate", () => {
+  const calls = [];
+  const result = runCandidateCoverageGate({
+    candidateSha: "final-candidate-sha",
+    baseRef: "origin-base-sha",
+    repositoryRoot: "C:/repo",
+    runCommand: (_command, args, options) => {
+      calls.push({ args, options });
+      if (args[0].endsWith("coverage-publication.mjs") && args.includes("--print-web-runtime-files")) {
+        return { status: 0, stdout: '["apps/web/src/lib/example.ts"]', stderr: "" };
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    },
+  });
+  assert.deepEqual(result, {
+    candidateSha: "final-candidate-sha",
+    baseRef: "origin-base-sha",
+    files: ["apps/web/src/lib/example.ts"],
+  });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(({ args }) => args.some((arg) => arg === "--candidate-ref=final-candidate-sha" || arg === "--ref=final-candidate-sha")));
+  assert.ok(calls.every(({ args }) => args.some((arg) => arg === "--base-ref=origin-base-sha")));
+  assert.ok(calls[1].args.join(" ").includes("run-targeted-web-coverage.mjs"));
+  assert.equal(calls[0].options.env.CMM_COVERAGE_BASE_SHA, "origin-base-sha");
+});
+
+test("publisher refuses a failed final candidate coverage run", () => {
+  let calls = 0;
+  assert.throws(() => runCandidateCoverageGate({
+    candidateSha: "undercovered-final",
+    baseRef: "base",
+    runCommand: (_command, args) => {
+      calls += 1;
+      return args.includes("--print-web-runtime-files")
+        ? { status: 0, stdout: '["apps/web/src/secret.ts"]', stderr: "" }
+        : { status: 1, stdout: "COVERAGE_PUBLICATION_GATE_BLOCKED", stderr: "" };
+    },
+  }), /Final candidate behavioral and V8 validation failed/);
+  assert.equal(calls, 2);
+});
+
 test("accepts only the configured main update bypass and still verifies convergence", async () => {
   let authorizationCalls = 0;
   const fake = fakeGit({
@@ -536,6 +578,30 @@ test("commits exactly the validated tree and leaves no attributed file uncommitt
     assert.equal(execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim(), candidate.candidateTreeSha);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
+    candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("local commit saves a runtime lot when quick pre-commit checks pass without running V8", () => {
+  const root = fixtureRepository();
+  try {
+    const file = path.join(root, "apps", "web", "src", "undercovered.ts");
+    fs.writeFileSync(file, "export function choice(value) { return value ? 1 : 0; }\n");
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/undercovered.ts"] });
+    const commands = [];
+    const result = commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      runCommand: (executable, args) => {
+        commands.push([executable, args]);
+        return { status: 0, stdout: "quick integrity/security checks passed", stderr: "" };
+      },
+    });
+    assert.match(result.commitSha, /^[0-9a-f]{40}$/);
+    assert.deepEqual(commands.map(([, args]) => args), [["run", "precommit:guard"]]);
+    assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });

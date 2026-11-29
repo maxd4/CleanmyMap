@@ -103,14 +103,10 @@ try {
         Write-Host "[skip] staged-surface quick checks: no staged web JS/TS or Python files"
     }
 
-    $hasStagedWebRuntime = @($stagedFiles | Where-Object {
-            $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.d\.ts$"
-        }).Count -gt 0
-    if ($hasStagedWebRuntime) {
-        Invoke-GuardStep "STAGED Web behavioral tests and per-file V8 coverage" { node scripts/ci/run-staged-web-coverage.mjs }
-    } else {
-        Write-Host "[skip] staged Web coverage: no staged instrumentable Web runtime"
-    }
+    # Behavioral and V8 validation runs after the attributed commit,
+    # against the immutable final publication candidate; it does not block
+    # local commits when that evidence is missing or insufficient. The
+    # publisher and pre-push remain the enforcement gates.
 
     if ($hasTypographyFiles) {
         Invoke-GuardStep "staged readable typography" { node scripts/checks/check-readable-typography.mjs --staged }

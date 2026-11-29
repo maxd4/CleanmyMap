@@ -436,6 +436,52 @@ export async function publishMain({
   throw new Error("Publication retries exhausted.");
 }
 
+export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot = process.cwd(), runCommand = spawnSync } = {}) {
+  if (!candidateSha || !baseRef) throw new Error("PUBLISH_COVERAGE_IDENTITY_REQUIRED: candidate and base refs are required.");
+  const runNode = (args, label) => {
+    const result = runCommand(process.execPath, args, {
+      cwd: repositoryRoot,
+      env: {
+        ...process.env,
+        CMM_CANONICAL_REPO_ROOT: repositoryRoot,
+        CMM_COVERAGE_PUBLICATION_ROOT: path.join(repositoryRoot, "artifacts/coverage-publication"),
+        CMM_COVERAGE_BASE_SHA: baseRef,
+      },
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    if ((result.status ?? 1) !== 0) throw new Error(`${label} failed for candidate ${candidateSha} on base ${baseRef}.`);
+    return result;
+  };
+  const scope = runNode([
+    "scripts/ci/coverage-publication.mjs",
+    `--candidate-ref=${candidateSha}`,
+    `--base-ref=${baseRef}`,
+    "--print-web-runtime-files",
+  ], "Coverage scope derivation");
+  const scopeOutput = String(scope.stdout ?? "").trim().split(/\r?\n/).at(-1) ?? "";
+  const files = JSON.parse(scopeOutput);
+  if (!Array.isArray(files)) throw new Error("PUBLISH_COVERAGE_SCOPE_INVALID: expected a JSON file list.");
+  if (files.length > 0) {
+    runNode([
+      "scripts/ci/run-dynamic-candidate-check.mjs",
+      `--ref=${candidateSha}`,
+      "--command=node",
+      "--dependency-mode=reuse",
+      "--",
+      "scripts/ci/run-targeted-web-coverage.mjs",
+      `--base-ref=${baseRef}`,
+    ], "Final candidate behavioral and V8 validation");
+  } else {
+    runNode([
+      "scripts/ci/coverage-publication.mjs",
+      `--candidate-ref=${candidateSha}`,
+      `--base-ref=${baseRef}`,
+    ], "Coverage publication gate");
+  }
+  return { candidateSha, baseRef, files };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let lock;
   const previousToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
@@ -452,6 +498,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
       backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
       attributedCommits: JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]"),
+      coverageGate: ({ candidateSha, baseRef }) => runCandidateCoverageGate({ candidateSha, baseRef }),
     }).catch((error) => {
       console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
       process.exitCode = 1;

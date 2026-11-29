@@ -566,9 +566,11 @@ exécute toujours la comparaison globale `quality:coverage` ; une preuve ciblée
 ne la remplace jamais. Les tests des moteurs de politique et du gate restent
 obligatoires lorsqu'ils changent, indépendamment du besoin de V8 runtime.
 
-Le flux durable est donc : implémentation → tests comportementaux → mesure
-ciblée → analyse des éléments non couverts → tests manquants → nouvelle mesure
-jusqu'à conformité → validation → commit/push. `OBSERVE` reste un diagnostic
+Le flux durable est donc : implémentation → contrôles rapides pre-commit →
+commit local attribué de sauvegarde → tests comportementaux sur candidat
+commité → mesure ciblée → analyse des éléments non couverts → tests manquants
+→ nouveau commit correctif → nouvelle mesure jusqu'à conformité → gate et
+publication. `OBSERVE` reste un diagnostic
 historique chiffré ; il ne peut pas être présenté comme une conformité.
 `ENFORCE` est bloquant avant l'envoi normal. `NOT_MEASURED` n'est jamais PASS ;
 il exige une impossibilité réelle d'instrumentation motivée et des preuves

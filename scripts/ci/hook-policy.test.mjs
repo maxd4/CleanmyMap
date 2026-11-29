@@ -35,7 +35,8 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.match(packageJson.scripts["precommit:guard"], /pre_commit_guard\.ps1/);
   assert.match(packageJson.scripts["checks:staged:quick"], /check_changed_quick\.ps1 -StagedOnly/);
   assert.match(guard, /check_changed_quick\.ps1 -StagedOnly/);
-  assert.match(guard, /run-staged-web-coverage\.mjs/);
+  assert.doesNotMatch(guard, /run-staged-web-coverage\.mjs/);
+  assert.match(guard, /does not block a local commit on missing or insufficient behavioral or V8 evidence/s);
   for (const qualityGuard of ["check-complexity-policy", "check-top-heavy-files", "quality:complexity", "quality:top-heavy"]) {
     assert.doesNotMatch(guard, new RegExp(qualityGuard.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\$&")));
   }
@@ -48,6 +49,24 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.doesNotMatch(guard, /npm run security:secrets\s*\}/);
   assert.doesNotMatch(guard, /git diff --check\s*\}/);
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
+});
+
+test("coverage is a post-commit publication gate, while attributed local commits remain saveable", async () => {
+  const root = await readRepoFile("AGENTS.md");
+  const scripts = await readRepoFile("scripts/AGENTS.md");
+  const testing = await readRepoFile("documentation/development/TESTING.md");
+  const quality = await readRepoFile("documentation/development/testing-quality-coverage.md");
+  const chatgpt = await readRepoFile("CHATGPT.md");
+  const skill = await readRepoFile(".codex/skills/cleanmymap-release-ci/SKILL.md");
+  const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
+  const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
+  for (const document of [root, scripts, testing, quality, chatgpt, skill, skillMirror]) {
+    assert.match(document, /commit local.{0,160}(?:sauvegarde|sauvegarder)|commité localement comme sauvegarde|commit local attribué de sauvegarde|commité localement même si/i);
+  }
+  assert.match(root, /ne bloque pas sur une validation comportementale ou V8 manquante\/insuffisante/);
+  assert.match(root, /union des chemins runtime modifiés/);
+  assert.match(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
+  assert.match(publisher, /Final candidate behavioral and V8 validation/);
 });
 
 function extractJob(workflow, jobId) {

@@ -74,15 +74,16 @@ contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 (R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
 `PASS`.
 
-Avant chaque commit Web runtime, le pre-commit matérialise l'index `STAGED` en
-`DYNAMIC_CANDIDATE`, sans lire les changements étrangers de `WORKTREE_LIVE`,
-puis lance `vitest related` et V8 pour les seuls fichiers runtime attribués et
-leurs tests consommateurs. Un résultat plus de 5 points sous sa cible
-nominale par métrique et fichier bloque le commit et impose la boucle déficit
-→ assertions comportementales utiles → nouvelle mesure, jusqu'à atteindre la
-cible ou rester dans cette tolérance. Le gate marque explicitement les métriques
-tolérées ; les marges de régression existantes ne se cumulent pas avec elle.
-Les tests des invariants critiques restent obligatoires.
+Le pre-commit contrôle le diff `STAGED` attribué et conserve les validations
+rapides obligatoires (intégrité, sécurité, syntaxe, gouvernance et historique
+des migrations). Il ne lance pas Vitest/V8 et ne bloque pas un commit sur une
+preuve de couverture absente ou insuffisante. Chaque lot cohérent qui satisfait
+ces contrôles est commité localement comme sauvegarde, sans que ce commit
+atteste sa conformité ni autorise sa publication. Après commit, les tests
+comportementaux requis et la boucle V8 ciblée s'exécutent sur le candidat exact.
+Un résultat plus de 5 points sous la cible nominale par métrique et fichier
+reste bloquant pour la publication et impose des tests comportementaux utiles
+et une nouvelle mesure. Les invariants critiques restent obligatoires.
 
 La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
 sources et tests exécutés, arbre des dépendances, configuration, politique,
