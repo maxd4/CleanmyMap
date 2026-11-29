@@ -61,7 +61,7 @@ async function loadEnv(overrides: Record<string, string>, nodeEnvironment = "tes
   const previousNodeEnvironment = process.env.NODE_ENV;
 
   for (const key of schemaKeys) delete process.env[key];
-  process.env.NODE_ENV = nodeEnvironment;
+  Reflect.set(process.env, "NODE_ENV", nodeEnvironment);
   Object.assign(process.env, overrides);
   vi.resetModules();
 
@@ -73,8 +73,8 @@ async function loadEnv(overrides: Record<string, string>, nodeEnvironment = "tes
       if (previous === undefined) delete process.env[key];
       else process.env[key] = previous;
     }
-    if (previousNodeEnvironment === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previousNodeEnvironment;
+    if (previousNodeEnvironment === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Reflect.set(process.env, "NODE_ENV", previousNodeEnvironment);
     vi.resetModules();
   }
 }

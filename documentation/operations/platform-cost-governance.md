@@ -686,6 +686,45 @@ Cette campagne ne mesure pas les invocations Vercel, les octets Supabase ou
 les reconstructions serveur ; ces métriques fournisseur restent à qualifier
 séparément lorsque les accès d'observation sont disponibles.
 
+### 9.4 Campagne reproductible des pages
+
+Le runner `scripts/performance/measure-browser-routes.mjs` mesure `/`,
+`/actions/map`, `/actions/new` et `/reports` dans Chromium, Firefox et WebKit,
+pour les modes `exhaustif`, `minimaliste` et `sobre`. Il refuse une origine
+distante. Lancer d'abord l'application locale puis le runner ; le rapport JSON
+est écrit sous `artifacts/performance/<runId>/`. Définir
+`CMM_PERF_SERVER_PROFILE` explicitement (par exemple `next-dev` ou
+`next-start-production-build`) pour qualifier la source.
+`CMM_PERF_REPETITIONS` accepte 1 à 5 répétitions (utiliser au moins 3 pour une
+comparaison), et les variables
+`CMM_PERF_ROUTES`, `CMM_PERF_MODES` et `CMM_PERF_ENGINES` permettent de cibler
+une campagne sans changer son protocole. Le mode est posé dans le cookie et le
+stockage local de chaque contexte puis vérifié dans l'attribut runtime
+`data-display-mode`.
+
+Chaque répétition distingue un contexte navigateur neuf d'un rechargement dans
+le même contexte. « Froid » signifie donc cache HTTP de contexte neuf, pas cache
+serveur, système de fichiers ou réseau froid. Le profil par défaut est un
+viewport desktop 1440 × 900, sur l'hôte courant (virtualisation non vérifiée) ;
+il ne simule pas un téléphone et ne prouve pas Safari sur macOS/iOS réel. Une
+exécution sur Next.js en développement ne constitue pas un chiffre de
+production : comparer les
+mêmes versions, build, données, session, matériel, viewport, modes et état de
+cache avant/après, idéalement sur build optimisé.
+
+Le runner enregistre LCP, CLS, ressources/requêtes et octets JavaScript
+transférés, tâches longues et métadonnées de réponses API ; pour la carte, il
+ne conserve que le nombre d'éléments retournés, jamais leurs contenus. INP n'est
+pas mesuré sans interaction métier représentative ; les durées Event Timing
+restent des observations, pas un INP. CPU n'est pas échantillonné, et la mémoire
+disponible sous Chromium est uniquement une estimation du heap JavaScript ;
+elle exclut mémoire native, GPU et processus navigateur. Les autres moteurs
+n'exposent pas une mesure mémoire comparable. Un refus AuthN/AuthZ, une
+redirection ou l'absence des données attendues invalide l'échantillon de la
+surface protégée ; utiliser uniquement le storage state du harness Clerk
+Development canonique et un environnement de données autorisé, sans exporter
+ni conserver cet état dans le rapport.
+
 ## 10. Checklist de modification
 
 Avant publication d'une fonctionnalité touchant aux coûts plateforme :
