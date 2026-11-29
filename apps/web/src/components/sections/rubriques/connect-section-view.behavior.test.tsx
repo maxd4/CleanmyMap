@@ -14,7 +14,7 @@ describe("ConnectSectionView tabs", () => {
   it("keeps only the selected chat surface active and maps navigation updates to their tab", () => {
     const onNavigationChange = vi.fn(); let tree!: ReturnType<typeof create>;
     const input = { fr: true, activeTab: "discussions", setActiveTab: vi.fn(), isStaticMotion: true, discussion: { navigationState: state, recipient: null, messageId: "message-1", initialChannelType: "community", initialTopicId: null, initialActionId: null }, dmNavigation: { ...state, activeChannelType: "dm" }, shell: { initialChannelType: "community", initialTopicId: null, initialActionId: null, initialRecipient: null, initialMessageId: null, initialFeedbackId: null, initialContactRequestId: null, initialBuddyRequestId: null } };
-    act(() => { tree = create(<ConnectSectionView {...input as never} onNavigationChange={onNavigationChange} />); });
+    act(() => { tree = create(<ConnectSectionView {...(input as unknown as React.ComponentProps<typeof ConnectSectionView>)} onNavigationChange={onNavigationChange} />); });
     expect(tree.root.findAllByProps({ "data-shell-active": "true" })).toHaveLength(1);
     expect(tree.root.findAllByProps({ "data-shell-active": "false" })).toHaveLength(1);
     expect(tree.root.findAllByProps({ hidden: true }).length).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ describe("ConnectSectionView tabs", () => {
   it("switches the active panel and its channel defaults for the DM tab", () => {
     let tree!: ReturnType<typeof create>;
     const input = { fr: false, activeTab: "dm", setActiveTab: vi.fn(), isStaticMotion: false, discussion: { navigationState: state, recipient: null, messageId: null, initialChannelType: "action", initialTopicId: "sante", initialActionId: "action-1" }, dmNavigation: { ...state, activeChannelType: "dm" }, shell: { initialChannelType: "action", initialTopicId: "sante", initialActionId: "action-1", initialRecipient: null, initialMessageId: null, initialFeedbackId: null, initialContactRequestId: null, initialBuddyRequestId: null } };
-    act(() => { tree = create(<ConnectSectionView {...input as never} onNavigationChange={vi.fn()} />); });
+    act(() => { tree = create(<ConnectSectionView {...(input as unknown as React.ComponentProps<typeof ConnectSectionView>)} onNavigationChange={vi.fn()} />); });
     expect(tree.root.findAllByProps({ "data-shell-active": "true" })[0].props["data-channel"]).toBe("dm");
     expect(tree.root.findByProps({ "data-active-tab": "dm" })).toBeTruthy();
     act(() => tree.unmount());

@@ -84,10 +84,10 @@ describe("directory search and display",()=>{
     click(el,"Page 3");
     click(el,"Suivant");
     expect(onPageChange.mock.calls).toEqual([[1],[3],[3]]);
-    act(()=>root?.unmount());host?.remove();root=null;host=null;
+    act(()=>root?.unmount());(host as unknown as HTMLDivElement | null)?.remove();root=null;host=null;
     const first=mount(<AnnuairePagination fr currentPage={1} totalPages={2} onPageChange={onPageChange}/>);
     expect(first.querySelector('button[disabled]')?.textContent).toBe("Précédent");
-    act(()=>root?.unmount());host?.remove();root=null;host=null;
+    act(()=>root?.unmount());(host as unknown as HTMLDivElement | null)?.remove();root=null;host=null;
     const last=mount(<AnnuairePagination fr currentPage={2} totalPages={2} onPageChange={onPageChange}/>);
     expect(last.querySelector('button[disabled]')?.textContent).toBe("Suivant");
   });

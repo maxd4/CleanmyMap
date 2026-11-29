@@ -11,6 +11,8 @@ import {
   COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
   COVERAGE_SCOPE_FINGERPRINT,
   MOBILE_COVERAGE_SCOPE_FINGERPRINT,
+  COVERAGE_METRICS,
+  evaluateCandidateFileCoverage,
 } from "../checks/coverage-policy.mjs";
 import {
   computeConfigurationFingerprint,
@@ -21,6 +23,7 @@ import {
 import {
   getCoveragePublicationRequirements,
   getCandidateDiffFiles,
+  getCandidateInstrumentableWebFiles,
   findReusableWebCoverageProof,
   hasSameCoverageCandidateSnapshot,
   resolveCoverageCandidate,
@@ -84,6 +87,54 @@ test("le diff réel de publication est calculé depuis deux commits Git, sans al
     gitAt(fixture.root, ["commit", "--quiet", "-m", "revert runtime change"]);
     const candidateShaValue = gitAt(fixture.root, ["rev-parse", "HEAD"]);
     assert.deepEqual(getCandidateDiffFiles({ repositoryRoot: fixture.root, baseRef, candidateSha: candidateShaValue }), ["apps/web/src/lib/actions/action.ts", "README.md"]);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("a corrective commit publishes the final candidate while retaining cumulative coverage paths", () => {
+  const fixture = createCoverageIdentityFixture();
+  try {
+    const sourcePath = "apps/web/src/lib/actions/recovered-action.ts";
+    const testPath = "apps/web/src/lib/actions/recovered-action.test.ts";
+    const sourceFile = path.join(fixture.root, ...sourcePath.split("/"));
+    fs.mkdirSync(path.dirname(sourceFile), { recursive: true });
+    fs.writeFileSync(sourceFile, "export function allows(value) { return value ? true : false; }\n", "utf8");
+    gitAt(fixture.root, ["add", "--", sourcePath]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "intermediate runtime candidate"]);
+    const intermediateSha = gitAt(fixture.root, ["rev-parse", "HEAD"]);
+
+    const makeSummary = (branchPct) => {
+      const metrics = Object.fromEntries(COVERAGE_METRICS.map((metric) => [metric, {
+        total: 100,
+        covered: metric === "branches" ? branchPct : 100,
+        pct: metric === "branches" ? branchPct : 100,
+      }]));
+      return { total: metrics, [sourcePath]: metrics };
+    };
+    assert.equal(evaluateCandidateFileCoverage(makeSummary(60), [sourcePath]).status, "FAIL");
+
+    fs.writeFileSync(sourceFile, "export function allows(value) { return value === true; }\n", "utf8");
+    const testFile = path.join(fixture.root, ...testPath.split("/"));
+    fs.writeFileSync(testFile, `import assert from "node:assert/strict";\nimport { allows } from "./recovered-action.js";\nassert.equal(allows(true), true);\nassert.equal(allows(false), false);\n`, "utf8");
+    gitAt(fixture.root, ["add", "--", sourcePath, testPath]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "correct final candidate"]);
+    const finalSha = gitAt(fixture.root, ["rev-parse", "HEAD"]);
+
+    const cumulativePaths = getCandidateDiffFiles({
+      repositoryRoot: fixture.root,
+      baseRef: fixture.sha,
+      candidateSha: finalSha,
+    });
+    assert.notEqual(finalSha, intermediateSha);
+    assert.deepEqual(cumulativePaths, [testPath, sourcePath]);
+    assert.deepEqual(getCandidateInstrumentableWebFiles({
+      repositoryRoot: fixture.root,
+      baseRef: fixture.sha,
+      candidateSha: finalSha,
+      changedFiles: cumulativePaths,
+    }), ["src/lib/actions/recovered-action.ts"]);
+    assert.equal(evaluateCandidateFileCoverage(makeSummary(100), cumulativePaths).status, "PASS");
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }

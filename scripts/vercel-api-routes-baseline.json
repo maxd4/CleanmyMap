@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-11-27T00:00:00.000Z",
-  "apiRouteCount": 255,
+  "apiRouteCount": 257,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -22,6 +22,13 @@
       "reason": "Registre privé d’assiduité par action, dont l’accès aux données et les mutations restent sous le contrôle d’ownership organisateur et du propriétaire canonique de participation.",
       "costContract": "GET limité à une action ; POST limite chaque mutation à une entrée, un requestId et une révision attendue. Authentification Clerk et autorisation organisateur sont vérifiées côté serveur ; le pointeur service_role reste serveur, l’identité Clerk liée est validée, et la RPC propriétaire protège atomicité/révisions. Réponse private/no-store et aucune projection publique du roster.",
       "reviewedAt": "2026-11-22"
+    },
+    {
+      "route": "apps/web/src/app/api/chat/spogomi/route.ts",
+      "introducedBy": "796e045587389f7296dbb7125b5dc17c4728263f",
+      "reason": "Messagerie événementielle privée pour les salons SPOGOMI, avec identité vérifiée côté serveur et contrôle des droits par RPC.",
+      "costContract": "GET limité à un salon, une page et un curseur validé ; POST authentifié, rate-limité et borné par le schéma Zod ; les messages et erreurs restent private/no-store, sans cache partagé.",
+      "reviewedAt": "2026-11-29"
     },
     {
       "route": "apps/web/src/app/api/reports/ai-export/route.ts",
@@ -707,6 +714,7 @@
     "apps/web/src/app/api/chat/route.ts",
     "apps/web/src/app/api/chat/search/route.ts",
     "apps/web/src/app/api/chat/share-destinations/route.ts",
+    "apps/web/src/app/api/chat/spogomi/route.ts",
     "apps/web/src/app/api/chat/users/route.ts",
     "apps/web/src/app/api/community/bug-reports/[reportId]/screenshot/finalize/route.ts",
     "apps/web/src/app/api/community/bug-reports/[reportId]/screenshot/intent/route.ts",

@@ -41,7 +41,7 @@ describe("chat action discussions", () => {
     let fetcher!: () => Promise<ActionListItem[]>;
     let state!: ReturnType<typeof useChatActionDiscussions>;
     mocks.fetchActions.mockResolvedValueOnce({ items: [visible, hidden] }).mockResolvedValueOnce({ items: [] });
-    mocks.swr.mockImplementation((key: unknown, load: () => Promise<ActionListItem[]>) => { fetcher = load; return { data: [visible], error: undefined, isLoading: false, mutate: vi.fn() }; });
+    mocks.swr.mockImplementation((_key: unknown, load: () => Promise<ActionListItem[]>) => { fetcher = load; return { data: [visible], error: undefined, isLoading: false, mutate: vi.fn() }; });
     function Probe({ enabled = true }: { enabled?: boolean }) { state = useChatActionDiscussions(enabled, "member-1", "benevole", { from } as never); return null; }
     let tree!: ReturnType<typeof create>; act(() => { tree = create(createElement(Probe)); });
     expect(mocks.swr.mock.calls.at(-1)?.[0]).toEqual(["chat-action-discussions", "member-1", "benevole"]);

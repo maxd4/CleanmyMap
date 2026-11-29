@@ -632,21 +632,27 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
   });
 
   it("keeps the exact temporary index across the full pre-commit guard", () => {
-    const candidate = join(WEB_SOURCE, "components", "ui", "__codex-pre-commit-index.ts");
+    const candidate = join(WEB_SOURCE, "components", "ui", "pre-commit-index-sentinel.ts");
+    const behavioralTest = candidate.replace(/\.ts$/, ".test.ts");
     const indexRoot = mkdtempSync(join(tmpdir(), "cleanmymap-precommit-index-"));
     const env = {
       ...withoutCandidateGitEnvironment(),
       GIT_INDEX_FILE: join(indexRoot, "index"),
     };
     try {
-      writeFileSync(candidate, "export const preCommitCandidate = true;\n");
+      writeFileSync(candidate, 'export function preCommitCandidate(value: boolean): string { return value ? "yes" : "no"; }\n');
+      writeFileSync(
+        behavioralTest,
+        'import { expect, it } from "vitest";\nimport { preCommitCandidate } from "./pre-commit-index-sentinel";\nit("keeps the staged pre-commit candidate available", () => { expect(preCommitCandidate(true)).toBe("yes"); expect(preCommitCandidate(false)).toBe("no"); });\n',
+      );
       runGit(["read-tree", "HEAD"], env);
-      runGit(["add", "--", candidate.slice(ROOT.length + 1).replaceAll("\\", "/")], env);
+      runGit(["add", "--", candidate.slice(ROOT.length + 1).replaceAll("\\", "/"), behavioralTest.slice(ROOT.length + 1).replaceAll("\\", "/")], env);
       const result = runPowerShell(join(ROOT, "scripts", "ci", "pre_commit_guard.ps1"), [], env);
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
       assert.match(output, /staged canonical workspace sentinels/);
-      assert.match(output, /changed total: 1/);
+      assert.match(output, /changed total: 2/);
+      assert.match(output, /changed web test files: 1/);
       assert.match(output, /staged readable typography/);
       assert.match(output, /staged secret audit/);
       assert.match(output, /staged Supabase migration history/);
@@ -654,6 +660,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       assert.match(output, /Pre-commit guardrail passed/);
     } finally {
       rmSync(candidate, { force: true });
+      rmSync(behavioralTest, { force: true });
       rmSync(indexRoot, { recursive: true, force: true });
     }
   });

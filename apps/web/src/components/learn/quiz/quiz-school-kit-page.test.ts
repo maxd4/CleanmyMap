@@ -79,7 +79,7 @@ describe("QuizSchoolKitPage", () => {
     const markup = renderToStaticMarkup(
       React.createElement(SitePreferencesProvider, {
         initialLocale: "en",
-      }, React.createElement(QuizSchoolKitPage)),
+      } as React.ComponentProps<typeof SitePreferencesProvider>, React.createElement(QuizSchoolKitPage)),
     );
 
     expect(markup).toContain("Launch a session");

@@ -58,7 +58,7 @@ test("persistent E2E workflow is hosted, ephemeral, and never targets production
   assert.match(workflow, /No isolated Supabase Docker network was created; skipping removal/);
   assert.match(workflow, /Isolated Supabase Docker network is already absent; skipping removal/);
   assert.doesNotMatch(workflow, /Require Clerk Development credentials/);
-  assert.doesNotMatch(workflow, /run-github-actions-persistent\.mjs require-clerk/);
+  assert.match(workflow, /Validate Clerk Development credentials before environment setup[\s\S]*?run: node e2e\/run-github-actions-persistent\.mjs require-clerk/);
   assert.match(workflow, /apps\/web\/supabase\/migrations/);
   assert.match(workflow, /apps\/web\/supabase\/seed\.sql/);
   const seed = read("apps/web/supabase/seed.sql");
@@ -86,9 +86,11 @@ test("persistent E2E workflow is hosted, ephemeral, and never targets production
 test("SPOGOMI business checks run before the Clerk-dependent Cachan integration", () => {
   const workflow = read(".github/workflows/e2e-supabase.yml");
   const businessIndex = workflow.indexOf("- name: Run SPOGOMI business tests");
-  const projectListIndex = workflow.indexOf("- name: Verify persistent Playwright projects are listable");
   const cachanIndex = workflow.indexOf("- name: Run SPOGOMI Cachan mixed integration on ephemeral Supabase");
-  assert.ok(businessIndex >= 0 && projectListIndex > businessIndex && cachanIndex > projectListIndex);
+  const persistentE2eIndex = workflow.indexOf("- name: Run persistent E2E");
+  assert.ok(businessIndex >= 0 && cachanIndex > businessIndex && persistentE2eIndex > cachanIndex);
+  assert.match(workflow.slice(persistentE2eIndex), /PLAYWRIGHT_PROJECTS: \$\{\{ needs\.plan\.outputs\.playwright_projects \}\}/);
+  assert.match(workflow.slice(persistentE2eIndex), /UNMAPPED_E2E_FILES: \$\{\{ needs\.plan\.outputs\.unmapped_e2e_files \}\}/);
   for (const path of [
     "src/lib/spogomi/preparation/preparation-service.gpx.test.ts",
     "src/lib/spogomi/preparation/preparation-migration.contract.test.ts",
@@ -113,11 +115,13 @@ test("only the independent SQL proof lane stages the SQL attestation", () => {
 test("Supabase status readers use the apps/web CLI project workdir", () => {
   const concurrency = read("e2e/spogomi-concurrency.mjs");
   const persistent = read("e2e/run-github-actions-persistent.mjs");
-  for (const source of [concurrency, persistent]) {
-    assert.match(source, /path\.join\(root, "apps", "web"\)/);
-    assert.match(source, /\["supabase", "status", "--workdir", supabaseDirectory/);
-    assert.doesNotMatch(source, /path\.join\(root, "apps", "web", "supabase"\)/);
-  }
+  assert.match(concurrency, /path\.join\(root, "apps", "web"\)/);
+  assert.match(concurrency, /\["supabase", "status", "--workdir", supabaseDirectory/);
+  assert.doesNotMatch(concurrency, /path\.join\(root, "apps", "web", "supabase"\)/);
+  assert.match(persistent, /path\.join\(root, "apps", "web"\)/);
+  assert.match(persistent, /path\.join\(root, "node_modules", "\.bin", "supabase"\)/);
+  assert.match(persistent, /\["status", "--workdir", supabaseDirectory/);
+  assert.doesNotMatch(persistent, /path\.join\(root, "apps", "web", "supabase"\)/);
   assert.doesNotMatch(concurrency, /reload schema/);
   assert.doesNotMatch(concurrency, /waitForSupabaseSchema/);
 });

@@ -7,6 +7,7 @@ import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit
 import { reserveDiscussionMessageSlot, toDiscussionRateLimitErrorPayload } from "@/lib/community/discussion-rate-limit";
 import { spogomiDirectorySchema, spogomiEventSchema, spogomiReadSchema, spogomiSendSchema, spogomiThreadSchema, isSpogomiRoomWritable } from "@/lib/chat/spogomi-chat-contract";
 
+// Vercel cache justification: authenticated room content must never enter a shared or persistent cache.
 const reply = (data: unknown, status = 200) => NextResponse.json(data, {
   status, headers: { "Cache-Control": "private, no-store" },
 });

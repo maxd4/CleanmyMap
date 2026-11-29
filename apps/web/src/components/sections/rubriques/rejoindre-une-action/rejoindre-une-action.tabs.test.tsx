@@ -90,7 +90,7 @@ describe("JoinActionTabs", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const timer = vi.spyOn(window, "setTimeout").mockImplementation(() => 1);
+    const timer = vi.spyOn(window, "setTimeout").mockImplementation(() => 1 as unknown as ReturnType<typeof window.setTimeout>);
     act(() => root.render(<JoinActionTabs activeTab="before" idPrefix="route-tab" tabs={[
       { id: "before", label: "Prepare" }, { id: "after", label: "Review" },
     ]} buildHref={(tab) => `/actions/new?tab=${tab}`} />));

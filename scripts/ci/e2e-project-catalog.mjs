@@ -164,6 +164,7 @@ export const LOCAL_ONLY_E2E_SPECS = Object.freeze([
   /^e2e\/route-additionality\.spec\.ts$/,
   /^e2e\/route-campaign-3c\.spec\.ts$/,
   /^e2e\/soft-gate-authentication\.spec\.ts$/,
+  /^e2e\/visual-regression-primitives\.spec\.ts$/,
 ]);
 
 export const ALL_CI_E2E_PROJECTS = Object.freeze(

@@ -413,6 +413,18 @@ test("catalog changes, separated domain projects, PR SHA digest, and Playwright 
   assert.ok(runnerSource.includes("UNMAPPED_E2E_FILES"), "persistent runner must enforce UNMAPPED_E2E_FILES coverage");
 });
 
+test("visual regression pilot remains local-only and does not schedule persistent E2E or SQL", () => {
+  const spec = "e2e/visual-regression-primitives.spec.ts";
+  assert.equal(isLocalOnlyE2eSpec(spec), true);
+  assert.deepEqual(matchCiProjectsForFile(spec), []);
+
+  const plan = planE2eAndSql({ changedFiles: [spec] });
+  assert.equal(plan.e2e_should_run, false);
+  assert.equal(plan.run_persistent_e2e, false);
+  assert.equal(plan.sql_should_run, false);
+  assert.equal(plan.unmapped_e2e_files, "");
+});
+
 test("persistent lane validates Clerk before setup and avoids unconditional Playwright discovery", () => {
   const root = path.resolve(import.meta.dirname, "../..");
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/e2e-supabase.yml"), "utf8");

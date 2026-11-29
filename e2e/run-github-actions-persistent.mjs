@@ -85,8 +85,8 @@ function assertLocalSupabaseStatus(status) {
 
 async function readLocalSupabaseStatus() {
   const result = await runCommand(
-    "npx",
-    ["supabase", "status", "--workdir", supabaseDirectory, "--output", "json"],
+    path.join(root, "node_modules", ".bin", "supabase"),
+    ["status", "--workdir", supabaseDirectory, "--output", "json"],
     { cwd: root },
   );
   if (result.code !== 0) {
@@ -257,9 +257,10 @@ async function runPersistentE2E() {
     };
     const playwrightStartedAt = performance.now();
     const result = await runCommand(
-      "npx",
+      process.platform === "win32"
+        ? path.join(root, "node_modules", ".bin", "playwright")
+        : path.join(root, "node_modules", ".bin", "playwright"),
       [
-        "playwright",
         "test",
         ...projects.map((project) => `--project=${project}`),
       ],
