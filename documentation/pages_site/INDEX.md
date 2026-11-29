@@ -142,6 +142,7 @@ mais ne constituent pas des pages de recherche autonomes.
 | /spogomi/[eventSlug]/equipe | `PRIVATE` | `NOINDEX` | `PARTNER_SESSION` | `NONE` |
 | /partners/dashboard et /partners/onboarding | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /prints/report | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /prints/brigade-verte | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /sections/elus | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /sections/gamification | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /sections/messagerie | `PRIVATE` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
@@ -408,24 +409,27 @@ figurent pas et le pattern ne possède donc pas de fiche de page propre.
 | `/admin/godmode` | [Administration avancée](./routes/09-admin-superadmin/admin-godmode/admin-godmode-README.md) | `max-only` | `apps/web/src/app/(app)/admin/godmode/page.tsx` |
 | `/admin/quiz-bank` | [Banque de quiz](./routes/09-admin-superadmin/admin-quiz-bank/admin-quiz-bank-README.md) | `admin-like` | `apps/web/src/app/(app)/admin/quiz-bank/page.tsx` |
 | `/admin/services` | [Administration des services](./routes/09-admin-superadmin/admin-services/admin-services-README.md) | `protected` + permissions internes | `apps/web/src/app/(app)/admin/services/page.tsx` |
+| `/admin/organizations` | [Mandats des organisations](./routes/09-admin-superadmin/admin-organizations/admin-organizations-README.md) | `admin-like` ; capacité canAccessAdminPage | `apps/web/src/app/admin/organizations/page.tsx` |
+| `/admin/relations-institutionnelles` | [Relations institutionnelles](./routes/09-admin-superadmin/admin-relations-institutionnelles/admin-relations-institutionnelles-README.md) | `admin-like` ; capacité canAccessAdminPage | `apps/web/src/app/admin/relations-institutionnelles/page.tsx` |
+| `/admin/brigade-verte` | [Administration Brigade Verte](./routes/09-admin-superadmin/admin-brigade-verte/admin-brigade-verte-README.md) | `max-only` ; checkCreatorAccess | `apps/web/src/app/admin/brigade-verte/page.tsx` |
+| `/admin/brigade-verte/[actionId]` | [Décision de qualification Brigade Verte](./routes/09-admin-superadmin/admin-brigade-verte-action/admin-brigade-verte-action-README.md) | `max-only` ; checkCreatorAccess | `apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx` |
 
 ## Print & Export
 
 | Route | Fiche | Accès | Source |
 |---|---|---|---|
 | `/prints/report` | [Rapport imprimable](./routes/10-print-export/prints-report/prints-report-README.md) | `protected` | `apps/web/src/app/(app)/prints/report/page.tsx` |
+| `/prints/brigade-verte` | [Relevé imprimable Brigade Verte](./routes/10-print-export/prints-brigade-verte/prints-brigade-verte-README.md) | `protected` ; deux preuves vérifiées requises | `apps/web/src/app/(app)/prints/brigade-verte/page.tsx` |
 
-## Sections runtime à classer
+## Sections réelles à famille visuelle non arbitrée
 
-Ces sections existent dans le registre et le renderer, mais leur famille documentaire définitive n'est pas arbitrée ici.
+Ces trois surfaces disposent d'une fiche canonique. Le rattachement documentaire par utilité ne change ni leur navigation ni leur famille runtime `secours` ; l'arbitrage visuel reste ouvert.
 
-| Route | Label runtime | Accès | Statut documentaire |
-|---|---|---|---|
-| `/sections/recycling` | Guide du tri | `public-visible` | famille à arbitrer |
-| `/sections/compost` | Compostage | `public-visible` | famille à arbitrer |
-| `/sections/climate` | Comprendre l'enjeu | `public-visible` | famille à arbitrer |
-
-Ne pas créer leurs dossiers canoniques dans une famille arbitraire avant décision.
+| Route | Fiche | Accès | Famille | Source |
+|---|---|---|---|---|
+| `/sections/recycling` | [Guide du tri](./routes/05-apprendre/sections-recycling/sections-recycling-README.md) | `public-visible` ; détail privé authentifié | `secours` (visuel), 05-apprendre (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/compost` | [Compostage](./routes/05-apprendre/sections-compost/sections-compost-README.md) | `public-visible` | `secours` (visuel), 05-apprendre (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/climate` | [Impact climat et biodiversité](./routes/03-cartographie-impact/sections-climate/sections-climate-README.md) | `public-visible` | `secours` (visuel), 03-cartographie-impact (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
 ## Sources techniques de référence
 
