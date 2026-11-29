@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { normalizeCoverageSourcePath, normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 
 export const COVERAGE_METRICS = Object.freeze([
   "statements",
@@ -570,13 +571,13 @@ function metricValue(metric, key, label) {
 }
 
 function normalizeCoveragePath(file, scope = "web") {
-  const normalized = String(file).replaceAll("\\", "/");
-  const marker = `/${getCoverageScope(scope).root}/`;
-  const markerIndex = normalized.indexOf(marker);
-  if (markerIndex >= 0) return normalized.slice(markerIndex + marker.length);
-  const rootPrefix = `${getCoverageScope(scope).root}/`;
-  if (normalized.startsWith(rootPrefix)) return normalized.slice(rootPrefix.length);
-  return normalized;
+  const sourceRoot = getCoverageScope(scope).root;
+  return normalizeCoverageSourcePath(file, { sourceRoot }).slice(sourceRoot.length + 1);
+}
+
+function normalizedSummary(summary, scope = "web") {
+  const sourceRoot = getCoverageScope(scope).root;
+  return normalizeCoverageSummarySources(summary, { sourceRoot });
 }
 
 function riskMatches(normalizedPath) {
@@ -639,7 +640,7 @@ export function aggregateRiskCoverage(summary, { scope = "web" } = {}) {
   if (scope !== "web") return {};
 
   const rowsByDomain = new Map();
-  for (const [file, row] of Object.entries(summary).filter(([file]) => file !== "total")) {
+  for (const [file, row] of Object.entries(normalizedSummary(summary, scope)).filter(([file]) => file !== "total")) {
     const { domain } = classifyCoverageFile(file, { scope });
     const rows = rowsByDomain.get(domain) ?? [];
     rows.push(row);
@@ -661,7 +662,8 @@ export function aggregateRiskCoverage(summary, { scope = "web" } = {}) {
 export function aggregateCoverage(summary, { scope = "web" } = {}) {
   if (!summary || typeof summary !== "object") throw new Error("Coverage summary must be an object.");
   const scopeConfig = getCoverageScope(scope);
-  const files = Object.entries(summary).filter(([file]) => file !== "total");
+  const canonical = normalizedSummary(summary, scope);
+  const files = Object.entries(canonical).filter(([file]) => file !== "total");
   const total = Object.fromEntries(
     COVERAGE_METRICS.map((metric) => [metric, normalizeMetricRecord(summary.total?.[metric], metric)]),
   );
@@ -729,12 +731,14 @@ export function isInstrumentableCoveragePath(file, { scope = "web" } = {}) {
 
 export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope = "web" } = {}) {
   if (!Array.isArray(candidateFiles)) throw new Error("Candidate coverage files must be derived from the Git diff.");
+  const canonicalSummary = normalizedSummary(summary ?? {}, scope);
   const selected = [...new Set(candidateFiles.map((file) => normalizeCoveragePath(file, scope))) ]
     .filter((file) => isInstrumentableCoveragePath(file, { scope }))
     .sort((a, b) => a.localeCompare(b, "en"));
   const assessments = [];
   for (const file of selected) {
-    const row = Object.entries(summary ?? {}).find(([reportedPath]) => normalizeCoveragePath(reportedPath, scope) === file)?.[1];
+    const canonicalFile = `${getCoverageScope(scope).root}/${file}`;
+    const row = canonicalSummary[canonicalFile];
     const classification = classifyCoverageFile(file, { scope });
     const minimum = classification.domain === COVERAGE_UNCLASSIFIED_RISK_DOMAIN
       ? COVERAGE_RISK_FAMILIES["new-code-non-critical"].minimum
@@ -866,13 +870,18 @@ export function getChangedInstrumentableCoverageFiles({ repositoryRoot = process
     .filter((file) => isInstrumentableCoveragePath(file, { scope })))].sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function parseLcovLineCoverage(content, { scope = "web" } = {}) {
+function parseLcovLineCoverage(content, { scope = "web", repositoryRoot = process.cwd() } = {}) {
   const records = new Map();
   let currentPath = null;
   for (const rawLine of String(content ?? "").split(/\r?\n/)) {
     if (rawLine.startsWith("SF:")) {
-      currentPath = normalizeCoveragePath(rawLine.slice(3), scope);
-      if (!records.has(currentPath)) records.set(currentPath, new Map());
+      const sourceRoot = getCoverageScope(scope).root;
+      const sourceId = normalizeCoverageSourcePath(rawLine.slice(3), { repositoryRoot, sourceRoot });
+      currentPath = sourceId.slice(sourceRoot.length + 1);
+      if (records.has(currentPath)) {
+        throw new Error(`${scope} LCOV sources collide after normalization: ${rawLine.slice(3)} -> ${sourceId}`);
+      }
+      records.set(currentPath, new Map());
     } else if (rawLine.startsWith("DA:") && currentPath) {
       const [lineValue, hitsValue] = rawLine.slice(3).split(",");
       const line = Number(lineValue);
@@ -992,7 +1001,7 @@ export function measureChangedLineCoverage({
 
     const lcov = lcovContent ?? (lcovPath ? readFileSync(lcovPath, "utf8") : null);
     if (lcov === null) return { status: "NOT_MEASURED", reason: "LCOV_REQUIRED", files: [], lines: null, provenance };
-    const records = parseLcovLineCoverage(lcov, { scope });
+    const records = parseLcovLineCoverage(lcov, { scope, repositoryRoot });
     const files = [];
     const byDomain = new Map();
     let covered = 0;

@@ -161,6 +161,18 @@ test("un rapport ciblé évalue les fichiers candidats sans inventer les domaine
   assert.deepEqual(comparison.missingDomains, Object.keys(historicalBaseline.domains));
 });
 
+test("JSON summary readers reject duplicate repository-relative identities", () => {
+  const file = "C:\\repo\\apps\\web\\src\\lib\\actions\\feature.ts";
+  const row = Object.fromEntries(COVERAGE_METRICS.map((name) => [name, metric(100)]));
+  const summaryValue = {
+    total: row,
+    "src/lib/actions/feature.ts": row,
+    [file]: row,
+  };
+  assert.throws(() => aggregateCoverage(summaryValue), /collide after normalization/);
+  assert.throws(() => evaluateCandidateFileCoverage(summaryValue, ["src/lib/actions/feature.ts"]), /collide after normalization/);
+});
+
 test("le gate candidat ciblé applique toujours les quatre seuils au diff exact", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-candidate-"));
   const candidateFile = "src/components/pilotage/enterprise-organization-workspace.tsx";
@@ -755,6 +767,30 @@ test("le diff Git des lignes ajoutées et le LCOV restent bornés au candidat", 
   assert.deepEqual(measured.lines, { covered: 1, total: 2, pct: 50 });
   assert.equal(measured.observations[0].target, 90);
   assert.equal(measured.observations[0].gapPp, -40);
+});
+
+test("LCOV Windows absolu correspond au même identifiant relatif et rejette les doublons", () => {
+  const changedLines = [{ path: "apps/web/src/lib/actions/feature.ts", lines: [1] }];
+  const winLcov = [
+    "SF:C:\\agent\\_work\\checkout\\apps\\web\\src\\lib\\actions\\feature.ts",
+    "DA:1,1",
+    "end_of_record",
+  ].join("\n");
+  const measured = measureChangedLineCoverage({ changedLines, lcovContent: winLcov });
+  assert.equal(measured.status, "OBSERVE");
+  assert.deepEqual(measured.lines, { covered: 1, total: 1, pct: 100 });
+
+  const duplicate = measureChangedLineCoverage({
+    changedLines,
+    lcovContent: [
+      winLcov,
+      "SF:/tmp/relocated/apps/web/src/lib/actions/feature.ts",
+      "DA:1,1",
+      "end_of_record",
+    ].join("\n"),
+  });
+  assert.equal(duplicate.status, "NOT_MEASURED");
+  assert.match(duplicate.message, /collide after normalization/);
 });
 
 test("changedLines applique le ratio exact au seuil et échoue juste en dessous", () => {

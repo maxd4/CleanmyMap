@@ -137,6 +137,60 @@ test("normalizes workspace-relative SF paths and verifies LCOV against JSON summ
   assert.match(fs.readFileSync(path.join(root, "apps/web/coverage/lcov.info"), "utf8"), /SF:apps\/web\/src\/feature\.ts/);
 });
 
+test("uses one repository-relative identity for Windows JSON keys and Linux LCOV sources", () => {
+  const root = fixtureRoot();
+  const summaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
+  const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+  const row = summary["src/feature.ts"];
+  delete summary["src/feature.ts"];
+  summary["C:\\agent\\_work\\checkout\\apps\\web\\src\\feature.ts"] = row;
+  fs.writeFileSync(summaryPath, JSON.stringify(summary));
+  const lcovPath = path.join(root, "apps/web/coverage/lcov.info");
+  const lcov = fs.readFileSync(lcovPath, "utf8")
+    .replace("SF:src\\feature.ts", "SF:/tmp/relocated/checkout/apps/web/src/feature.ts");
+  fs.writeFileSync(lcovPath, lcov);
+
+  const result = validateSonarCoverageReports({
+    root,
+    reports: [{ scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", sourceRoot: "apps/web" }],
+  });
+  assert.equal(result[0].files, 1);
+  assert.match(fs.readFileSync(lcovPath, "utf8"), /SF:apps\/web\/src\/feature\.ts/);
+});
+
+test("rejects JSON and LCOV paths that collide after normalization", () => {
+  const jsonRoot = fixtureRoot();
+  try {
+    const summaryPath = path.join(jsonRoot, "apps/web/coverage/coverage-summary.json");
+    const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+    summary["C:\\agent\\_work\\checkout\\apps\\web\\src\\feature.ts"] = summary["src/feature.ts"];
+    fs.writeFileSync(summaryPath, JSON.stringify(summary));
+    assert.throws(() => validateSonarCoverageReports({
+      root: jsonRoot,
+      reports: [{ scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", sourceRoot: "apps/web" }],
+    }), /summary paths collide after normalization/);
+  } finally {
+    fs.rmSync(jsonRoot, { recursive: true, force: true });
+  }
+
+  const lcovRoot = fixtureRoot();
+  try {
+    const lcovPath = path.join(lcovRoot, "apps/web/coverage/lcov.info");
+    fs.appendFileSync(lcovPath, [
+      "SF:/tmp/relocated/checkout/apps/web/src/feature.ts",
+      "DA:1,1",
+      "end_of_record",
+      "",
+    ].join("\n"));
+    assert.throws(() => validateSonarCoverageReports({
+      root: lcovRoot,
+      reports: [{ scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", sourceRoot: "apps/web" }],
+    }), /LCOV sources collide after normalization/);
+  } finally {
+    fs.rmSync(lcovRoot, { recursive: true, force: true });
+  }
+});
+
 test("fails closed when LCOV points to a missing source", () => {
   const root = fixtureRoot();
   const lcovPath = path.join(root, "apps/web/coverage/lcov.info");

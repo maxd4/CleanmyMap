@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 
 export const REPORT_DEFINITIONS = Object.freeze([
   Object.freeze({
@@ -55,19 +56,21 @@ function normalizePath(value) {
 }
 
 function normalizeSourcePath(rawPath, { root, sourceRoot, sourceRootDirectory = root, sourceFsApi = fs }) {
-  const raw = normalizePath(rawPath);
-  if (!raw) throw new Error("LCOV contains an empty SF path.");
-  const isAbsolute = path.isAbsolute(raw) || path.win32.isAbsolute(raw);
-  const sourceRootPath = path.resolve(sourceRootDirectory);
-  const absolute = isAbsolute ? path.resolve(raw) : path.resolve(sourceRootPath, ...raw.split("/"));
-  const rootRelative = path.relative(sourceRootPath, absolute).replaceAll("\\", "/");
-  const sourcePrefix = sourceRoot === "." ? "" : `${sourceRoot}/`;
-  const candidate = isAbsolute ? rootRelative : raw.startsWith(sourcePrefix) ? raw : `${sourcePrefix}${raw}`;
-  const normalized = normalizePath(candidate);
-  if (rootRelative.startsWith("..") || path.isAbsolute(rootRelative) || (sourceRoot !== "." && !normalized.startsWith(sourcePrefix))) {
-    throw new Error(`LCOV SF path escapes the checked-out source root: ${rawPath}`);
+  let normalized;
+  try {
+    normalized = normalizeCoverageSourcePath(rawPath, { repositoryRoot: root, sourceRoot });
+  } catch (error) {
+    if (error instanceof Error && /escapes (?:the repository|apps\/|maintenance\/|scripts\/)/.test(error.message)) {
+      throw new Error(`LCOV SF path escapes the checked-out source root: ${rawPath}`);
+    }
+    throw error;
   }
-  const target = repositoryFile(sourceRootPath, normalized);
+  const scopePrefix = sourceRoot === "." ? "" : `${sourceRoot}/`;
+  const scopeRelative = sourceRoot === "." ? normalized : normalized.slice(scopePrefix.length);
+  const sourceDirectory = path.resolve(sourceRootDirectory);
+  const scopeDirectory = sourceRoot === "." ? path.resolve(root) : path.resolve(root, ...sourceRoot.split("/"));
+  const targetRelative = sourceDirectory === scopeDirectory ? scopeRelative : normalized;
+  const target = repositoryFile(sourceDirectory, targetRelative);
   let targetStat;
   try {
     targetStat = sourceFsApi.statSync(target, { throwIfNoEntry: false });
@@ -177,6 +180,7 @@ function parseBranchHitCount(value) {
 function parseLcov(content, definition, root, validationContext = {}) {
   const lines = String(content).split(/\r?\n/);
   const records = [];
+  const seenSources = new Set();
   let current = null;
   const normalizedLines = [];
   const finish = () => {
@@ -189,6 +193,8 @@ function parseLcov(content, definition, root, validationContext = {}) {
     if (line.startsWith("SF:")) {
       finish();
       const source = normalizeSourcePath(line.slice(3), { root, sourceRoot: definition.sourceRoot, ...validationContext });
+      if (seenSources.has(source)) throw new Error(`${definition.scope} LCOV sources collide after normalization: ${source}.`);
+      seenSources.add(source);
       current = { source, lines: { total: 0, covered: 0 }, branches: { total: 0, covered: 0 }, functions: { total: 0, covered: 0 }, hasMetric: false };
       normalizedLines.push(`SF:${source}`);
       continue;
@@ -231,7 +237,14 @@ function parseLcov(content, definition, root, validationContext = {}) {
 
 function summarySources(summary, definition, root, validationContext = {}) {
   if (!summary?.total || typeof summary.total !== "object") throw new Error(`${definition.scope} coverage summary has no total metrics.`);
-  return new Set(Object.keys(summary).filter((key) => key !== "total").map((key) => normalizeSourcePath(key, { root, sourceRoot: definition.sourceRoot, ...validationContext })));
+  const sources = new Map();
+  for (const key of Object.keys(summary).filter((entry) => entry !== "total")) {
+    const source = normalizeSourcePath(key, { root, sourceRoot: definition.sourceRoot, ...validationContext });
+    const previous = sources.get(source);
+    if (previous) throw new Error(`${definition.scope} coverage summary paths collide after normalization: ${previous} and ${key} -> ${source}.`);
+    sources.set(source, key);
+  }
+  return new Set(sources.keys());
 }
 
 function assertMetricsMatchSummary(records, summary, definition, root, validationContext = {}) {

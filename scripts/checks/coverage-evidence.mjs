@@ -15,8 +15,10 @@ import {
 } from "../ci/validation-evidence.mjs";
 import { assertSafeGitRef, gitExecutable } from "../ci/git-executable.mjs";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 
-const COVERAGE_EVIDENCE_VERSION = 2;
+const COVERAGE_EVIDENCE_VERSION = 3;
+const COVERAGE_SOURCE_PATH_CONTRACT = "repository-relative-v1";
 export const COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "web", "coverage", "coverage-summary.json");
 export const COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "web", "coverage", "lcov.info");
 export const MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-summary.json");
@@ -119,7 +121,7 @@ function readCandidateFile(repositoryRoot, relativePath, candidateRef = null) {
   return fs.readFileSync(repositoryPath(repositoryRoot, relativePath));
 }
 
-export function computeConfigurationFingerprint({ repositoryRoot = process.cwd(), candidateRef = null, scope = "web" } = {}) {
+export function computeConfigurationFingerprint({ repositoryRoot = process.cwd(), candidateRef = null, scope = "web", contractVersion = COVERAGE_EVIDENCE_VERSION } = {}) {
   assertSafeDirectoryRoot(repositoryRoot, { label: "coverage repository root" });
   const configurationFiles = SCOPE_CONFIGURATION_FILES[scope];
   if (!configurationFiles) throw new Error(`Coverage evidence is not implemented for scope: ${scope}.`);
@@ -153,7 +155,25 @@ export function computeCoverageEnvironmentFingerprint(options = {}) {
   return hashJson(environmentDescriptor(options));
 }
 
-function canonicalSummary(summary, repositoryRoot) {
+function canonicalSummary(summary, repositoryRoot, scope = "web") {
+  const report = scopeReport(scope);
+  const sourceRoot = path.posix.dirname(path.posix.dirname(report.summaryPath.replaceAll("\\", "/")));
+  const absoluteRoot = path.resolve(repositoryRoot).replaceAll("\\", "/");
+  const replaceRoot = (value) => typeof value === "string"
+    ? value.replaceAll("\\", "/").replaceAll(absoluteRoot, "<repository>")
+    : value;
+  const normalize = (value) => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.keys(value).sort((left, right) => left.localeCompare(right, "en")).map((key) => [key, normalize(value[key])]));
+    }
+    return replaceRoot(value);
+  };
+  const normalizedSources = normalizeCoverageSummarySources(summary, { repositoryRoot, sourceRoot });
+  return normalize(normalizedSources);
+}
+
+function canonicalSummaryLegacy(summary, repositoryRoot) {
   const absoluteRoot = path.resolve(repositoryRoot).replaceAll("\\", "/");
   const replaceRoot = (value) => typeof value === "string"
     ? value.replaceAll("\\", "/").replaceAll(absoluteRoot, "<repository>")
@@ -168,8 +188,19 @@ function canonicalSummary(summary, repositoryRoot) {
   return normalize(summary);
 }
 
-export function computeCoverageSummaryHash(summary, repositoryRoot) {
-  return hashJson(canonicalSummary(summary, repositoryRoot));
+export function computeCoverageSummaryHash(summary, repositoryRoot, scope = "web", contractVersion = COVERAGE_EVIDENCE_VERSION) {
+  if (contractVersion === 2) {
+    const report = scopeReport(scope);
+    const sourceRoot = path.posix.dirname(path.posix.dirname(report.summaryPath.replaceAll("\\", "/")));
+    normalizeCoverageSummarySources(summary, { repositoryRoot, sourceRoot });
+    return computeLegacyCoverageSummaryHash(summary, repositoryRoot);
+  }
+  if (contractVersion !== COVERAGE_EVIDENCE_VERSION) throw new Error(`Coverage summary hash contract is unsupported: ${contractVersion}.`);
+  return hashJson(canonicalSummary(summary, repositoryRoot, scope));
+}
+
+function computeLegacyCoverageSummaryHash(summary, repositoryRoot) {
+  return hashJson(canonicalSummaryLegacy(summary, repositoryRoot));
 }
 
 export function computeCoverageFileHash(file) {
@@ -184,6 +215,7 @@ function expectedEvidence(
     reportRoot = repositoryRoot,
     candidateRef = null,
     validateCandidateFingerprint = true,
+    contractVersion = COVERAGE_EVIDENCE_VERSION,
   } = {},
 ) {
   const report = scopeReport(scope);
@@ -195,15 +227,19 @@ function expectedEvidence(
   const environment = environmentDescriptor();
   const lcovPath = repositoryPath(reportRoot, report.lcovPath.replaceAll("\\", "/"));
   return {
-    schemaVersion: COVERAGE_EVIDENCE_VERSION,
+    schemaVersion: contractVersion,
     kind: report.kind,
+    ...(contractVersion >= 3 ? { sourcePathContract: COVERAGE_SOURCE_PATH_CONTRACT } : {}),
     ...(validateCandidateFingerprint ? { candidateFingerprint } : {}),
     gitHead: candidateRef ?? gitHead(repositoryRoot),
     scope,
     scopeFingerprint: report.scopeFingerprint,
-    configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot, candidateRef, scope }),
+    configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot, candidateRef, scope, contractVersion }),
     environmentFingerprint: hashJson(environment),
-    summarySha256: computeCoverageSummaryHash(summary, reportRoot),
+    summarySha256: contractVersion >= 3
+      ? computeCoverageSummaryHash(summary, reportRoot, scope)
+      : computeLegacyCoverageSummaryHash(summary, reportRoot),
+    ...(contractVersion >= 3 ? { summaryRawSha256: computeCoverageFileHash(repositoryPath(reportRoot, report.summaryPath.replaceAll("\\", "/"))) } : {}),
     summaryPath: report.summaryPath.replaceAll("\\", "/"),
     lcovSha256: computeCoverageFileHash(lcovPath),
     lcovPath: report.lcovPath.replaceAll("\\", "/"),
@@ -247,15 +283,23 @@ export function validateCoverageEvidence({
   } catch (error) {
     throw new Error(`Coverage evidence incomplete or unreadable: ${error instanceof Error ? error.message : String(error)}`);
   }
+  const evidenceVersion = evidence?.schemaVersion;
+  if (![2, COVERAGE_EVIDENCE_VERSION].includes(evidenceVersion)) {
+    throw new Error(`Coverage evidence schema is unsupported: ${evidenceVersion ?? "missing"}.`);
+  }
+  const sourceRoot = path.posix.dirname(path.posix.dirname(report.summaryPath.replaceAll("\\", "/")));
+  normalizeCoverageSummarySources(summary, { repositoryRoot: reportRoot, sourceRoot });
   const expected = expectedEvidence(repositoryRoot, summary, {
     scope,
     reportRoot,
     candidateRef,
     validateCandidateFingerprint,
+    contractVersion: evidenceVersion,
   });
   for (const field of [
     "schemaVersion",
     "kind",
+    ...(evidenceVersion >= 3 ? ["sourcePathContract", "summaryRawSha256"] : []),
     "gitHead",
     "scope",
     "scopeFingerprint",

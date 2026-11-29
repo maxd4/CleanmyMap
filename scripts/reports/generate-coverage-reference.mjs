@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { assertSafeDirectoryRoot, assertSafeExternalPath, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
-import { validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
+import { computeCoverageSummaryHash, validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import {
@@ -432,8 +432,23 @@ function readProvenance(file, scope, reportFiles, validation = null, auditedSha 
         : "UNATTESTED_WORKTREE";
 
   const divergences = [];
-  if (data?.summarySha256 && reportHashes.summary && data.summarySha256 !== reportHashes.summary) {
-    divergences.push({ artifact: "summary", expected: data.summarySha256, actual: reportHashes.summary, status: "MISMATCH" });
+  if (data?.summarySha256 && reportHashes.summary) {
+    let actualSummaryHash = reportHashes.summary;
+    if (["web", "mobile"].includes(scope) && data.scope === scope && data.kind === `cleanmymap-${scope === "web" ? "web" : "mobile"}-coverage`) {
+      try {
+        const summary = JSON.parse(fs.readFileSync(reportFiles.summary, "utf8"));
+        actualSummaryHash = computeCoverageSummaryHash(summary, repositoryRoot, scope, data.schemaVersion === 2 ? 2 : 3);
+      } catch {
+        actualSummaryHash = null;
+      }
+    }
+    if (actualSummaryHash !== data.summarySha256) {
+      divergences.push({ artifact: "summary", expected: data.summarySha256, actual: actualSummaryHash, status: "MISMATCH" });
+    }
+  }
+  if (data?.schemaVersion >= 3 && data.summaryRawSha256 && reportHashes.summary
+    && data.summaryRawSha256 !== reportHashes.summary) {
+    divergences.push({ artifact: "summaryRaw", expected: data.summaryRawSha256, actual: reportHashes.summary, status: "MISMATCH" });
   }
   if (data?.lcovSha256 && reportHashes.lcov && data.lcovSha256 !== reportHashes.lcov) {
     divergences.push({ artifact: "lcov", expected: data.lcovSha256, actual: reportHashes.lcov, status: "MISMATCH" });

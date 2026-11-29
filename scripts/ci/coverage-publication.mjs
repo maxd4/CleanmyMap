@@ -29,6 +29,7 @@ import {
 } from "./validation-evidence.mjs";
 import { assertSafeGitRef, gitExecutable } from "./git-executable.mjs";
 import { assertSafeDirectoryRoot, assertSafeExternalPath, resolvePathWithinRoot } from "./safe-paths.mjs";
+import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
@@ -194,12 +195,8 @@ function readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, base
 }
 
 function coverageRow(summary, repositoryRoot, relativePath) {
-  const wanted = normalizePath(path.join(repositoryRoot, "apps/web", relativePath));
-  return Object.entries(summary).find(([file]) => normalizePath(file) === wanted)?.[1]
-    ?? Object.entries(summary).find(([file]) => normalizePath(file) === normalizePath(path.join("apps/web", relativePath)))?.[1]
-    ?? Object.entries(summary).find(([file]) => normalizePath(file).endsWith(`/apps/web/${relativePath}`))?.[1]
-    ?? Object.entries(summary).find(([file]) => normalizePath(file).endsWith(`/${relativePath}`))?.[1]
-    ?? null;
+  const normalized = normalizeCoverageSummarySources(summary, { repositoryRoot, sourceRoot: "apps/web" });
+  return normalized[`apps/web/${relativePath}`] ?? null;
 }
 
 function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {

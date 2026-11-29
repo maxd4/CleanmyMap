@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -12,6 +13,7 @@ import {
   MOBILE_COVERAGE_LCOV_RELATIVE_PATH,
   MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH,
   computeConfigurationFingerprint,
+  computeCoverageSummaryHash,
   computeCoverageEnvironmentFingerprint,
   validateCoverageEvidence,
   writeCoverageEvidence,
@@ -30,6 +32,7 @@ function fixture() {
     "scripts/checks/coverage-policy.mjs",
     "scripts/checks/check-coverage.mjs",
     "scripts/checks/coverage-evidence.mjs",
+  "scripts/checks/coverage-source-paths.mjs",
   ]) {
     const target = path.join(root, ...relativePath.split("/"));
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -66,6 +69,7 @@ function mobileFixture() {
     "scripts/checks/coverage-policy.mjs",
     "scripts/checks/check-coverage.mjs",
     "scripts/checks/coverage-evidence.mjs",
+  "scripts/checks/coverage-source-paths.mjs",
   ]) {
     const target = path.join(root, ...relativePath.split("/"));
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -92,6 +96,95 @@ test("coverage evidence accepts the same candidate/configuration", () => {
     const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     assert.doesNotThrow(() => validateCoverageEvidence({ repositoryRoot: root, expectedCandidateSha: candidateSha }));
     assert.throws(() => validateCoverageEvidence({ repositoryRoot: root, expectedCandidateSha: "f".repeat(40) }), /candidate mismatch/);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test("source identifiers and canonical summary hashes are stable across Windows, Linux, and moved roots", () => {
+  const summary = (source) => ({
+    total: { lines: { total: 1, covered: 1, pct: 100 } },
+    [source]: { lines: { total: 1, covered: 1, pct: 100 } },
+  });
+  const windows = computeCoverageSummaryHash(summary("C:\\agent\\_work\\project\\apps\\web\\src\\feature.ts"), "C:\\agent\\_work\\project");
+  const linux = computeCoverageSummaryHash(summary("/tmp/runner/work/project/apps/web/src/feature.ts"), "/tmp/runner/work/project");
+  const moved = computeCoverageSummaryHash(summary("/mnt/relocated/apps/web/src/feature.ts"), "/mnt/relocated");
+  assert.equal(windows, linux);
+  assert.equal(linux, moved);
+});
+
+test("summary source keys that collide after normalization are rejected", () => {
+  const collision = {
+    total: { lines: { total: 2, covered: 2, pct: 100 } },
+    "src/feature.ts": { lines: { total: 1, covered: 1, pct: 100 } },
+    "C:\\agent\\_work\\project\\apps\\web\\src\\feature.ts": { lines: { total: 1, covered: 1, pct: 100 } },
+  };
+  assert.throws(() => computeCoverageSummaryHash(collision, "C:\\agent\\_work\\project"), /collide after normalization/);
+  assert.throws(() => computeCoverageSummaryHash(collision, "C:\\agent\\_work\\project", "web", 2), /collide after normalization/);
+});
+
+test("version 3 evidence remains valid after its report directory is moved", () => {
+  const root = fixture();
+  const movedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-report-moved-"));
+  try {
+    const evidence = writeCoverageEvidence({ repositoryRoot: root });
+    assert.equal(evidence.schemaVersion, 3);
+    assert.equal(evidence.sourcePathContract, "repository-relative-v1");
+    assert.match(evidence.summaryRawSha256, /^[0-9a-f]{64}$/);
+    fs.mkdirSync(path.join(movedRoot, "apps", "web"), { recursive: true });
+    fs.cpSync(path.join(root, "apps", "web", "coverage"), path.join(movedRoot, "apps", "web", "coverage"), { recursive: true });
+    assert.doesNotThrow(() => validateCoverageEvidence({ repositoryRoot: root, reportRoot: movedRoot }));
+  } finally {
+    cleanup(movedRoot);
+    cleanup(root);
+  }
+});
+
+test("raw summary report alteration is rejected even when its source normalizes identically", () => {
+  const root = fixture();
+  try {
+    const summaryPath = path.join(root, ...COVERAGE_SUMMARY_RELATIVE_PATH.split("/"));
+    const initial = {
+      total: { lines: { total: 1, covered: 1, pct: 100 } },
+      "src/example.ts": { lines: { total: 1, covered: 1, pct: 100 }, label: root },
+    };
+    fs.writeFileSync(summaryPath, JSON.stringify(initial), "utf8");
+    const evidence = writeCoverageEvidence({ repositoryRoot: root });
+    const altered = {
+      total: initial.total,
+      "/temporary/relocated/apps/web/src/example.ts": { ...initial["src/example.ts"] },
+    };
+    fs.writeFileSync(summaryPath, JSON.stringify(altered), "utf8");
+    assert.equal(computeCoverageSummaryHash(initial, root), computeCoverageSummaryHash(altered, root));
+    assert.throws(() => validateCoverageEvidence({ repositoryRoot: root }), /summaryRawSha256/);
+    assert.match(evidence.summaryRawSha256, /^[0-9a-f]{64}$/);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test("historical schema version 2 remains explicitly readable", () => {
+  const root = fixture();
+  try {
+    const generated = writeCoverageEvidence({ repositoryRoot: root });
+    const summary = JSON.parse(fs.readFileSync(path.join(root, ...COVERAGE_SUMMARY_RELATIVE_PATH.split("/")), "utf8"));
+    const stable = (value) => {
+      if (Array.isArray(value)) return value.map(stable);
+      if (value && typeof value === "object") {
+        return Object.fromEntries(Object.keys(value).sort((left, right) => left.localeCompare(right, "en")).map((key) => [key, stable(value[key])]));
+      }
+      return typeof value === "string" ? value.replaceAll("\\", "/").replaceAll(root.replaceAll("\\", "/"), "<repository>") : value;
+    };
+    const evidence = {
+      ...generated,
+      schemaVersion: 2,
+      configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot: root, contractVersion: 2 }),
+      summarySha256: createHash("sha256").update(JSON.stringify(stable(summary))).digest("hex"),
+    };
+    delete evidence.sourcePathContract;
+    delete evidence.summaryRawSha256;
+    fs.writeFileSync(path.join(root, "apps", "web", "coverage", "coverage-evidence.json"), JSON.stringify(evidence) + "\n", "utf8");
+    assert.doesNotThrow(() => validateCoverageEvidence({ repositoryRoot: root }));
   } finally {
     cleanup(root);
   }
@@ -143,7 +236,7 @@ test("coverage evidence rejects a changed candidate, configuration, or summary",
       fs.writeFileSync(path.join(cleanRoot, ...COVERAGE_SUMMARY_RELATIVE_PATH.split("/")), "corrupt", "utf8");
       assert.throws(() => validateCoverageEvidence({ repositoryRoot: cleanRoot }), /evidence incomplete or unreadable/);
       fs.writeFileSync(path.join(cleanRoot, ...COVERAGE_SUMMARY_RELATIVE_PATH.split("/")), JSON.stringify({ total: {} }), "utf8");
-      assert.throws(() => validateCoverageEvidence({ repositoryRoot: cleanRoot }), /summarySha256/);
+      assert.throws(() => validateCoverageEvidence({ repositoryRoot: cleanRoot }), /summaryRawSha256/);
     } finally {
       cleanup(cleanRoot);
     }

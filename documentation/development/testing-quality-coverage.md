@@ -538,6 +538,15 @@ leurs tests de gouvernance et contrôles de sécurité, sans campagne V8 globale
 par défaut. Les producteurs mobile, scripts/Node et Python restent distincts ;
 SQL exige sa preuve PostgreSQL.
 
+Les preuves de couverture utilisent le schéma v3 : les clés des sources JSON
+et les champs `SF:` LCOV sont rapprochés par un identifiant POSIX relatif au
+dépôt (par exemple `apps/web/src/lib/module.ts`), indépendamment de la racine
+temporaire du producteur. Les collisions après normalisation et les sources
+ambiguës sont rejetées. `summarySha256` couvre le résumé canonique ;
+`summaryRawSha256` et `lcovSha256` conservent les empreintes des octets bruts.
+Le lecteur accepte explicitement le schéma historique v2 avec son calcul
+historique ; les nouveaux producteurs n'émettent que le contrat v3.
+
 Dans GitHub Actions, `web-tests` téléverse les rapports Web et la preuve de
 publication dans une archive commune ; `web-coverage` la télécharge à la
 racine du checkout afin de restaurer simultanément
