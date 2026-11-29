@@ -20,6 +20,8 @@ function safeRelative(value) {
 
 function digest(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
 function sorted(values) { return [...values].sort((a, b) => Buffer.from(a).compare(Buffer.from(b))); }
+function isHash(value) { return typeof value === "string" && HASH.test(value); }
+function isGitSha(value) { return typeof value === "string" && GIT_SHA.test(value); }
 
 function patchTargets(content) {
   const targets = new Set();
@@ -55,13 +57,13 @@ function isObject(value) {
 
 function sourceMatches(view, relative, expected, filesystemRoot = null) {
   const symlink = hasSymlinkInView(view, filesystemRoot, relative);
-  if (expected === null) return !view.isFile(relative) && !symlink;
-  return HASH.test(expected) && view.isFile(relative) && !symlink
+  if (expected === null) return !view.exists(relative) && !symlink;
+  return isHash(expected) && view.isFile(relative) && !symlink
     && digest(view.readBinary(relative)) === expected.toLowerCase();
 }
 
 function resolveViewSha(view, root) {
-  if (GIT_SHA.test(view.ref ?? "")) return view.ref.toLowerCase();
+  if (isGitSha(view.ref)) return view.ref.toLowerCase();
   const reference = view.mode === "git" ? view.ref : "HEAD";
   if (!reference) return null;
   try {
@@ -92,7 +94,7 @@ function canonicalDiagnostics(view, relative, manifest, filesystemRoot, baseView
   if (!isObject(manifest)) return [`${label}: manifest must be a JSON object.`];
   if (manifest.schemaVersion !== CANONICAL_CANDIDATE_SCHEMA_VERSION) errors.push(`${label}: schemaVersion must be ${CANONICAL_CANDIDATE_SCHEMA_VERSION}.`);
   if (typeof manifest.candidateId !== "string" || !/^[a-z0-9][a-z0-9._-]*$/i.test(manifest.candidateId)) errors.push(`${label}: candidateId is required.`);
-  if (!GIT_SHA.test(manifest.baseSha ?? "")) errors.push(`${label}: baseSha must be a full Git SHA.`);
+  if (!isGitSha(manifest.baseSha)) errors.push(`${label}: baseSha must be a full Git SHA.`);
   else if (!baseView) errors.push(`${label}: baseSha does not resolve to a commit in this repository.`);
   if (!Array.isArray(manifest.dependencies) || manifest.dependencies.some((id) => typeof id !== "string" || !/^[a-z0-9][a-z0-9._-]*$/i.test(id))) errors.push(`${label}: dependencies must be candidate IDs.`);
   if (!Array.isArray(manifest.artifacts) || manifest.artifacts.length === 0) errors.push(`${label}: artifacts must be non-empty.`);
@@ -111,7 +113,7 @@ function canonicalDiagnostics(view, relative, manifest, filesystemRoot, baseView
     if (hasSymlinkInView(view, filesystemRoot, artifactPath)) { errors.push(`${item}: symlink in artifact path.`); continue; }
     if (!view.isFile(artifactPath)) { errors.push(`${item}: artifact is absent.`); continue; }
     const bytes = view.readBinary(artifactPath);
-    if (!HASH.test(artifact.sha256 ?? "") || digest(bytes) !== artifact.sha256?.toLowerCase()) errors.push(`${item}: SHA-256 mismatch.`);
+    if (!isHash(artifact.sha256) || digest(bytes) !== artifact.sha256.toLowerCase()) errors.push(`${item}: SHA-256 mismatch.`);
     if (!new Set(["file", "patch", "sql", "test"]).has(artifact.kind)) errors.push(`${item}: unsupported kind.`);
     if (Array.isArray(artifact.targetPaths) && artifact.targetPaths.length && artifact.targetPaths.every(safeRelative) && artifact.kind === "patch" && JSON.stringify(sorted(artifact.targetPaths)) !== JSON.stringify(patchTargets(bytes))) {
       errors.push(`${item}: targetPaths do not exactly match patch paths.`);
@@ -120,14 +122,14 @@ function canonicalDiagnostics(view, relative, manifest, filesystemRoot, baseView
       errors.push(`${item}: sourceFingerprints are required.`);
     } else {
       for (const [source, sha] of Object.entries(artifact.sourceFingerprints)) {
-        if (!safeRelative(source) || (sha !== null && !HASH.test(sha))) errors.push(`${item}: invalid source fingerprint.`);
+        if (!safeRelative(source) || (sha !== null && !isHash(sha))) errors.push(`${item}: invalid source fingerprint.`);
         else if (baseView && !sourceMatches(baseView, source, sha)) errors.push(`${item}: source fingerprint does not match baseSha for ${source}.`);
       }
     }
     if (artifact.targetFingerprints !== undefined) {
       if (!isObject(artifact.targetFingerprints)) errors.push(`${item}: targetFingerprints must be a path-to-fingerprint object.`);
       else for (const [target, fingerprint] of Object.entries(artifact.targetFingerprints)) {
-        if (!safeRelative(target) || (fingerprint !== null && !HASH.test(fingerprint))) errors.push(`${item}: invalid target fingerprint.`);
+        if (!safeRelative(target) || (fingerprint !== null && !isHash(fingerprint))) errors.push(`${item}: invalid target fingerprint.`);
       }
     }
   }
@@ -142,7 +144,7 @@ export function validateCandidateManifestFile(repositoryRoot, manifestPath) {
   catch { return [`${relative}: invalid JSON.`]; }
   const view = createRepositoryView({ root });
   let baseView = null;
-  if (isObject(manifest) && GIT_SHA.test(manifest.baseSha ?? "")) {
+  if (isObject(manifest) && isGitSha(manifest.baseSha)) {
     try { baseView = createCommitView(root, manifest.baseSha); } catch { /* Reported as invalid baseSha below. */ }
   }
   return canonicalDiagnostics(view, relative, manifest, root, baseView);
@@ -160,7 +162,7 @@ export function inspectCandidateArtifactManifests(repositoryRoot, { view = null 
   const manifests = new Map(paths.map((file) => [file, readManifest(repositoryView, file)]));
   const baseViews = new Map();
   const baseViewFor = (baseSha) => {
-    if (!GIT_SHA.test(baseSha ?? "")) return null;
+    if (!isGitSha(baseSha)) return null;
     if (!baseViews.has(baseSha)) {
       try { baseViews.set(baseSha, createCommitView(root, baseSha)); }
       catch { baseViews.set(baseSha, null); }

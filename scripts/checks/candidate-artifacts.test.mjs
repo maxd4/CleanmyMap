@@ -72,6 +72,66 @@ test("valid JSON with null or invalid artifacts returns blocking diagnostics wit
   } finally { fs.rmSync(x.root, { recursive: true, force: true }); }
 });
 
+test("rejects non-string SHA and Git SHA values with blocking diagnostics", () => {
+  const x = setup();
+  try {
+    const artifact = x.manifest.artifacts[0];
+    const cases = [
+      {
+        mutate: () => { artifact.sha256 = [artifact.sha256]; },
+        message: "SHA-256 mismatch",
+      },
+      {
+        mutate: () => { x.manifest.baseSha = [x.baseSha]; },
+        message: "baseSha must be a full Git SHA",
+      },
+      {
+        mutate: () => { artifact.sourceFingerprints = { "AGENTS.md": [sha256("source baseline\n")] }; },
+        message: "invalid source fingerprint",
+      },
+      {
+        mutate: () => { artifact.targetFingerprints = { "AGENTS.md": [sha256("source baseline\n")] }; },
+        message: "invalid target fingerprint",
+      },
+    ];
+
+    for (const { mutate, message } of cases) {
+      x.manifest.baseSha = x.baseSha;
+      artifact.sha256 = sha256(fs.readFileSync(x.artifactPath));
+      artifact.sourceFingerprints = {};
+      delete artifact.targetFingerprints;
+      mutate();
+      fs.writeFileSync(x.manifestPath, JSON.stringify(x.manifest));
+      let result;
+      assert.doesNotThrow(() => { result = inspectCandidateArtifactManifests(x.root); });
+      assert.ok(result.findings.some((finding) => finding.includes(message)), message);
+    }
+  } finally { fs.rmSync(x.root, { recursive: true, force: true }); }
+});
+
+test("null fingerprint means the path is absent, not a directory", () => {
+  const x = setup();
+  try {
+    const nestedPath = path.join(x.root, "nested");
+    fs.mkdirSync(nestedPath);
+    fs.writeFileSync(path.join(nestedPath, "entry.txt"), "directory exists\n");
+    git(x.root, ["add", "nested"]);
+    git(x.root, ["commit", "-m", "add directory source"]);
+    x.manifest.baseSha = git(x.root, ["rev-parse", "HEAD"]);
+    const patch = "diff --git a/nested b/nested\n";
+    fs.writeFileSync(x.artifactPath, patch);
+    x.manifest.artifacts[0] = {
+      ...x.manifest.artifacts[0],
+      targetPaths: ["nested"],
+      sha256: sha256(patch),
+      sourceFingerprints: { nested: null },
+    };
+    fs.writeFileSync(x.manifestPath, JSON.stringify(x.manifest));
+    const errors = validateCandidateManifestFile(x.root, x.manifestPath);
+    assert.ok(errors.some((error) => error.includes("source fingerprint does not match baseSha for nested")));
+  } finally { fs.rmSync(x.root, { recursive: true, force: true }); }
+});
+
 test("integrity invalid remains the primary diagnostic when sources and targets also overlap", () => {
   const x = setup("candidates/missing.patch");
   try {
