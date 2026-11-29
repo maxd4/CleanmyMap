@@ -29,7 +29,7 @@ async function runStage(stage, sql, timeoutMs = 20_000) {
     const code = message.match(/(?:SQLSTATE|SQL state)\s*[:=]?\s*([0-9A-Z]{5})/i)?.[1]
       ?? message.match(/ERROR:\s*([0-9A-Z]{5}):/i)?.[1]
       ?? "unknown";
-    throw new Error(`Enterprise organization concurrency failed at stage=${stage}; SQLSTATE=${code}`);
+    throw new Error(`PROOF_PHASE=${stage} SQLSTATE=${code}`);
   }
 }
 
