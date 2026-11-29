@@ -33,6 +33,38 @@ Documenter uniquement une connaissance durable pertinente, notamment :
 Une modification interne sans conséquence durable ne crée pas, à elle seule,
 une obligation documentaire.
 
+## Spécification proportionnée et critères comportementaux
+
+Pour les macro-lots et lots XL complexes, inscrire les critères d'acceptation
+dans le document de chantier déjà responsable. Ne pas créer une spec par défaut
+ni un deuxième registre. Une correction simple et localisée peut rester sans
+dossier spec ; sa taille seule n'impose pas de formalisation supplémentaire.
+
+Le document de chantier distingue :
+
+- **exigences produit** : comportements attendus et cas interdits, exprimés
+  avec des scénarios observables (Given/When/Then ou Étant donné/Quand/Alors) ;
+- **décisions techniques** : architecture ou choix d'implémentation retenus,
+  avec leur rationale si nécessaire ;
+- **candidats d'implémentation** : code, patchs ou migrations proposés, qui ne
+  deviennent pas des contrats par leur seule présence ;
+- **preuves exécutées** : validations réellement lancées, résultat, portée et
+  provenance, selon `documentation/development/TESTING.md`.
+
+Pour assurer la traçabilité sans recopier les contrats `CURRENT`, la matrice
+reste limitée à : identifiant stable, comportement attendu, invariant, scénario
+de validation et preuve nécessaire. Relier les exigences aux owners concernés,
+aux dépendances entre lots et à une `STOP CONDITION` vérifiable. Le scénario
+décrit ce qui doit être testé ; il ne prétend pas que le test a été exécuté.
+L'exécution BDD est une façon de formuler et relier les critères, pas une
+obligation d'installer un framework ou d'adopter un format machine particulier.
+
+Les consignes de préparation et de découpage sont portées par la gouvernance
+racine `AGENTS.md`. Ne pas réécrire systématiquement les anciennes specs ni
+modifier des candidats actifs pour les conformer rétroactivement ; intégrer la
+méthode lors de leur prochaine évolution justifiée. Aucun outillage Spec Kit,
+Cucumber ou gouvernance parallèle n'est introduit.
+
 ## Où documenter
 
 Choisir d'abord le domaine responsable :
@@ -130,8 +162,9 @@ Règles de cycle de vie de `documentation/specs/` :
 
 Le registre `documentation/specs/README.md` reste un index temporaire tant que
 des chantiers suivis dans cette zone sont actifs. Une fois le programme clos,
-le remplacer par un README court décrivant uniquement le rôle temporaire et le
-cycle de vie de `specs/`.
+le remplacer par un README court décrivant le rôle temporaire et le cycle de vie
+de `specs/`, accompagné d'un exemple minimal de matrice d'acceptation. Ne pas
+modifier le README du programme avant cette clôture.
 
 Règles générales :
 

@@ -26,6 +26,14 @@ Avant d'écrire :
 3. Définir invariants, `STOP CONDITION` et preuves selon les risques réels (et non selon la facilité).
 4. Pour une tâche ciblée sur un workspace (`apps/web` ou `apps/mobile`), commencer par son `AGENTS.md` scoped, son README et ses contrats ; n'étendre aux autres zones que pour une dépendance, un consommateur ou un impact démontré.
 
+### Spécification proportionnée et scénarios comportementaux
+
+- Une correction simple et localisée ne nécessite pas de dossier spec. Pour un macro-lot ou un lot XL complexe, utiliser le document de chantier existant ; n'en créer un que si aucun owner documentaire adapté n'existe.
+- Dans ce document, garder une matrice concise et traçable : `ID | comportement attendu | invariant | scénario de validation | preuve nécessaire`. Écrire le comportement en langage métier, idéalement sous la forme Given/When/Then (Étant donné / Quand / Alors), puis lier chaque ligne à un ou plusieurs tests/scénarios observables. Inclure les cas interdits ou négatifs pertinents au risque.
+- Identifier les dépendances entre lots et les owners/callers concernés, puis formuler une `STOP CONDITION` vérifiable couvrant les exigences, invariants, preuves et publication applicables. Les jalons ordonnent le travail ; ils ne remplacent pas cette condition.
+- Séparer explicitement les exigences produit, les décisions techniques, les candidats d'implémentation et les preuves exécutées. Une décision ou un candidat ne prouve pas le comportement ; un scénario prévu n'est pas une preuve exécutée. Référencer les contrats `CURRENT` canoniques au lieu de recopier leur contenu.
+- Cette discipline décrit et relie les critères d'acceptation ; elle n'impose ni syntaxe/outillage BDD, ni Cucumber/Spec Kit, ni réécriture systématique des specs historiques. Elle ne modifie pas la taille indicative des lots ni leurs critères de risque.
+
 ## 3. Invariants de développement et qualité
 
 1. **Un seul owner par comportement.** Identifier l'owner canonique avant toute écriture ; réutiliser/étendre plutôt que créer une seconde vérité. Si aucun owner sûr n'existe, `STOP`.
