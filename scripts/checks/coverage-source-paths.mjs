@@ -55,6 +55,9 @@ export function normalizeCoverageSourcePath(rawPath, {
 
   if (isAbsoluteSourcePath(normalized)) {
     repositoryRelative = relativeToRootIfContained(normalized, repositoryRoot);
+    if (root && repositoryRelative !== null && repositoryRelative !== root && !repositoryRelative.startsWith(`${root}/`)) {
+      repositoryRelative = absolutePathWithinSourceRoot(normalized, root) ?? repositoryRelative;
+    }
     if (repositoryRelative === null && root) repositoryRelative = absolutePathWithinSourceRoot(normalized, root);
     if (repositoryRelative === null) {
       throw new Error(`Coverage source path is outside the repository or cannot be resolved: ${original}`);

@@ -113,6 +113,24 @@ test("source identifiers and canonical summary hashes are stable across Windows,
   assert.equal(linux, moved);
 });
 
+test("absolute coverage sources remain repository-relative when report roots are nested at apps/web", () => {
+  const summary = (source) => ({
+    total: { lines: { total: 1, covered: 1, pct: 100 } },
+    [source]: { lines: { total: 1, covered: 1, pct: 100 } },
+  });
+  const windowsCandidate = computeCoverageSummaryHash(
+    summary("C:\\agent\\_work\\project\\artifacts\\candidate\\tree\\apps\\web\\src\\feature.ts"),
+    "C:\\agent\\_work\\project\\artifacts\\candidate\\tree\\apps\\web",
+  );
+  const linuxCandidate = computeCoverageSummaryHash(
+    summary("/tmp/project/artifacts/candidate/tree/apps/web/src/feature.ts"),
+    "/tmp/project/artifacts/candidate/tree/apps/web",
+  );
+  const relative = computeCoverageSummaryHash(summary("src/feature.ts"), "/tmp/unrelated/apps/web");
+  assert.equal(windowsCandidate, linuxCandidate);
+  assert.equal(linuxCandidate, relative);
+});
+
 test("summary source keys that collide after normalization are rejected", () => {
   const collision = {
     total: { lines: { total: 2, covered: 2, pct: 100 } },
