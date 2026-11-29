@@ -91,23 +91,48 @@ select throws_ok($test$select * from public.read_organization_workspace((select 
 select lives_ok($test$select public.mutate_organization_membership((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a','invite',null::uuid,'clerk-successor','manager',null::uuid,'00000000-0000-4000-8000-000000000121')$test$,'owner can invite a targeted manager');
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')),3,'owner sees both active members and its pending invitation');
 select results_eq(
-  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')$actual$,
-  $expected$select id,member_role,state from public.organization_memberships where organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha') and clerk_user_id in ('clerk-owner-a','clerk-alpha-member','clerk-successor') order by id$expected$,
+  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a') order by state,member_role,membership_id$actual$,
+  $expected$select membership.id::text,expected.member_role,expected.state
+    from (values
+      ('clerk-owner-a','owner','active'),
+      ('clerk-alpha-member','member','active'),
+      ('clerk-successor','manager','pending')
+    ) as expected(clerk_user_id,member_role,state)
+    join public.organization_memberships membership on membership.clerk_user_id=expected.clerk_user_id
+    where membership.organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha')
+    order by expected.state,expected.member_role,membership.id$expected$,
   'owner roster contains Alpha owner, Alpha member and pending manager with their expected roles and states');
 select lives_ok($test$select public.mutate_organization_membership((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor','accept',(select id from public.organization_memberships where clerk_user_id='clerk-successor'),null::text,null::text,null::uuid,'00000000-0000-4000-8000-000000000122')$test$,'invited account can accept only its own invitation');
 select is((select count(*)::integer from public.organization_memberships where clerk_user_id='clerk-successor' and state='active' and member_role='manager'),1,'acceptance activates the invited manager');
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor')),3,'ordinary active manager can read all three active team members');
 select results_eq(
-  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor')$actual$,
-  $expected$select id,member_role,state from public.organization_memberships where organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha') and clerk_user_id in ('clerk-owner-a','clerk-alpha-member','clerk-successor') order by id$expected$,
+  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-successor') order by state,member_role,membership_id$actual$,
+  $expected$select membership.id::text,expected.member_role,expected.state
+    from (values
+      ('clerk-owner-a','owner','active'),
+      ('clerk-alpha-member','member','active'),
+      ('clerk-successor','manager','active')
+    ) as expected(clerk_user_id,member_role,state)
+    join public.organization_memberships membership on membership.clerk_user_id=expected.clerk_user_id
+    where membership.organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha')
+    order by expected.state,expected.member_role,membership.id$expected$,
   'manager roster contains owner, Alpha member and accepted successor with their expected roles and active states');
 select throws_ok($test$select * from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-a')$test$,'42501','scope unavailable','Alpha member cannot read the real Beta roster');
 select lives_ok($test$select public.mutate_organization_membership((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a','invite',null::uuid,'clerk-member-c','member',null::uuid,'00000000-0000-4000-8000-000000000124')$test$,'owner can invite an ordinary member');
 select lives_ok($test$select public.mutate_organization_membership((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c','accept',(select id from public.organization_memberships where clerk_user_id='clerk-member-c'),null::text,null::text,null::uuid,'00000000-0000-4000-8000-000000000125')$test$,'ordinary invitee can accept only its own invitation');
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c')),4,'ordinary active member can read all four active team members');
 select results_eq(
-  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c')$actual$,
-  $expected$select id,member_role,state from public.organization_memberships where organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha') and clerk_user_id in ('clerk-owner-a','clerk-alpha-member','clerk-successor','clerk-member-c') order by id$expected$,
+  $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c') order by state,member_role,membership_id$actual$,
+  $expected$select membership.id::text,expected.member_role,expected.state
+    from (values
+      ('clerk-owner-a','owner','active'),
+      ('clerk-alpha-member','member','active'),
+      ('clerk-successor','manager','active'),
+      ('clerk-member-c','member','active')
+    ) as expected(clerk_user_id,member_role,state)
+    join public.organization_memberships membership on membership.clerk_user_id=expected.clerk_user_id
+    where membership.organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-alpha')
+    order by expected.state,expected.member_role,membership.id$expected$,
   'member roster contains owner, Alpha member, successor and current member with their expected roles and active states');
 select ok(not exists(select 1 from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c') m cross join lateral jsonb_object_keys(to_jsonb(m)) as keys(key) where keys.key='clerk_user_id'),'team projection contains no raw Clerk account identifier');
 select lives_ok($test$select public.leave_organization((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-member-c','00000000-0000-4000-8000-000000000126')$test$,'active member can leave its organization');
