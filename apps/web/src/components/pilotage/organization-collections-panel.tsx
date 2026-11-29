@@ -9,6 +9,7 @@ export function OrganizationCollectionsPanel({
   offset,
   onPage,
   onCreateAction,
+  onManageAction,
   onDetachAction,
 }: {
   workspace: OrganizationWorkspace;
@@ -17,6 +18,7 @@ export function OrganizationCollectionsPanel({
   offset: number;
   onPage: (direction: "previous" | "next") => void;
   onCreateAction?: () => void;
+  onManageAction?: (actionId: string) => void;
   onDetachAction?: (actionId: string, siteId: string | null) => void;
 }) {
   const en = locale === "en";
@@ -46,7 +48,7 @@ export function OrganizationCollectionsPanel({
               <time dateTime={action.action_date}>{action.action_date}</time>
               <span> · {action.title} · {action.status}</span>
               {canManage && action.can_manage ? <div className="mt-2 flex flex-wrap gap-2">
-                <CmmButton href={`/actions/new?tab=${action.action_phase?.startsWith("post_action") || action.status === "completed" ? "after" : "before"}&actionId=${encodeURIComponent(action.id)}`} size="sm">{manageActionLabel}</CmmButton>
+                {onManageAction ? <CmmButton onClick={() => onManageAction(action.id)} size="sm">{manageActionLabel}</CmmButton> : null}
                 <CmmButton href={`/actions/new?tab=before&duplicateFrom=${encodeURIComponent(action.id)}&organizationId=${encodeURIComponent(workspace.id)}${action.site_id ? `&siteId=${encodeURIComponent(action.site_id)}` : ""}`} size="sm">{duplicateLabel}</CmmButton>
                 {onDetachAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onDetachAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
               </div> : null}

@@ -54,16 +54,17 @@ describe("organization collection panel", () => {
     expect(html).not.toContain("Aucune collecte sur cette page.");
   });
 
-  it("offers audited detach only when both the role and action rights allow it", () => {
+  it("offers in-place management and audited detach only when both the role and action rights allow it", () => {
     const manager = { ...base, role: "manager" as const, actions: [{ ...action, can_manage: true }] };
-    const html = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={manager} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
+    const html = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={manager} locale="fr" busy={false} offset={0} onPage={() => undefined} onManageAction={() => undefined} onDetachAction={() => undefined} />);
     expect(html).toContain("Retirer de l’organisation");
-    expect(html).toContain("/actions/new?tab=after&amp;actionId=00000000-0000-4000-8000-000000000051");
+    expect(html).toContain("Gérer la collecte");
+    expect(html).not.toContain("/actions/new?tab=after");
     expect(html).not.toContain("/actions/history");
     expect(html).toContain("/actions/new?tab=before&amp;duplicateFrom=00000000-0000-4000-8000-000000000051&amp;organizationId=00000000-0000-4000-8000-000000000001");
 
     const planned = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...manager, actions: [{ ...action, can_manage: true, action_date: "2026-04-04", action_phase: "pre_action", status: "planned" }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
-    expect(planned).toContain("/actions/new?tab=before&amp;actionId=00000000-0000-4000-8000-000000000051");
+    expect(planned).not.toContain("/actions/new?tab=before&amp;actionId");
 
     const noActionRights = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...manager, actions: [{ ...action, can_manage: false }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
     expect(noActionRights).not.toContain("Retirer de l’organisation");
@@ -71,6 +72,21 @@ describe("organization collection panel", () => {
     const member = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...base, actions: [{ ...action, can_manage: true }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
     expect(member).not.toContain("Retirer de l’organisation");
     expect(member).not.toContain("Gérer la collecte");
+  });
+
+  it("routes management to the workspace callback rather than leaving the enterprise space", async () => {
+    const onManageAction = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<OrganizationCollectionsPanel workspace={{ ...base, role: "manager", actions: [{ ...action, can_manage: true }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onManageAction={onManageAction} />));
+      await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Gérer la collecte")?.click());
+      expect(onManageAction).toHaveBeenCalledWith(action.id);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
   it("calls detach only after confirmation and keeps collection paging interactive", async () => {

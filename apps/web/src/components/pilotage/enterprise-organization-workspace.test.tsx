@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnterpriseOrganizationWorkspace } from "./enterprise-organization-workspace";
 
 vi.mock("@/components/actions/action-creation-shell", () => ({
-  ActionCreationShell: ({ organizationLink }: { organizationLink: { organizationId: string; siteId: string | null } }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink.organizationId, "data-site": organizationLink.siteId ?? "central" }),
+  ActionCreationShell: ({ organizationLink, initialActionId }: { organizationLink?: { organizationId: string; siteId: string | null }; initialActionId?: string }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink?.organizationId ?? "", "data-site": organizationLink?.siteId ?? "central", "data-action": initialActionId ?? "" }),
 }));
 
 const orgId = "00000000-0000-4000-8000-000000000001";
@@ -27,7 +27,7 @@ const workspace = (role: "owner" | "member" | "manager" | "site_manager", id = o
     { id: "00000000-0000-4000-8000-000000000043", title: "Terminée", starts_on: "2026-01-01", ends_on: "2026-12-31", target_actions: 2, state: "completed", completed_actions: 2 },
     { id: "00000000-0000-4000-8000-000000000044", title: "Archivée", starts_on: "2026-01-01", ends_on: "2026-12-31", target_actions: null, state: "archived", completed_actions: 1 },
   ] : [],
-  actions: rich ? [{ id: "00000000-0000-4000-8000-000000000051", action_date: "2026-04-03", title: "Collecte Alpha", status: "completed", action_phase: null, site_id: null, can_manage: true }] : [],
+  actions: rich ? [{ id: "00000000-0000-4000-8000-000000000051", action_date: "2026-04-03", title: "Collecte Alpha", status: "completed", action_phase: null as "pre_action" | null, site_id: null, can_manage: true }] : [],
   actions_has_more: rich, link_candidates: rich ? [{ id: "00000000-0000-4000-8000-000000000052", action_date: "2026-04-04", title: "Action à rattacher", status: "completed", action_phase: null }] : [], candidates_has_more: rich,
 });
 
@@ -76,6 +76,18 @@ describe("enterprise organization workspace roster", () => {
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Préparer une collecte")?.click());
     expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe(orgId);
     expect(host.textContent).toContain("Préparer une collecte de l’organisation");
+  });
+
+  it("opens an existing collection in the canonical form without leaving the organization workspace", async () => {
+    apiWorkspace = { ...workspace("manager", orgId, "Entreprise Alpha", true), actions: [{ id: "00000000-0000-4000-8000-000000000051", action_date: "2026-04-03", title: "Collecte Alpha", status: "planned", action_phase: "pre_action", site_id: null, can_manage: true }] };
+    await act(async () => {
+      root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: { active: false, role: null }, sectionsEnabled: true, initialPanel: "pre-formulaire", initialSection: "definir", initialSubsection: undefined, initialTab: "before", initialSpace: "prepare", tabSearchParams: { tab: "before" } }} />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Gérer la collecte")?.click());
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-action")).toBe("00000000-0000-4000-8000-000000000051");
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe("");
   });
 
   it("shows a minimized team and email invitation form to the owner", async () => {
@@ -293,7 +305,7 @@ describe("enterprise organization workspace roster", () => {
     expect(host.textContent).toContain("Active");
     expect(host.textContent).toContain("Terminée");
     expect(host.querySelector('a[href="/actions/history"]')).toBeNull();
-    expect(host.querySelector('a[href="/actions/new?tab=after&actionId=00000000-0000-4000-8000-000000000051"]')).not.toBeNull();
+    expect(host.querySelector('a[href^="/actions/new?tab=after&actionId="]')).toBeNull();
     expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Précédent")?.disabled).toBe(true);
 
     for (const [title, state, label] of [["Brouillon", "active", "Activer"], ["Active", "completed", "Terminer"], ["Terminée", "archived", "Archiver"]]) {
