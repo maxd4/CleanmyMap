@@ -746,7 +746,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     }
     runCoveragePublicationGate({ repositoryRoot: process.cwd(), candidateSha, baseRef, currentRef: candidateSha });
   } catch (error) {
-    console.error(`COVERAGE_PUBLICATION_GATE_BLOCKED: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = process.argv.includes("--check-only") ? 3 : 1;
+    const diagnostic = `COVERAGE_PUBLICATION_GATE_BLOCKED: ${error instanceof Error ? error.message : String(error)}`;
+    if (process.argv.includes("--check-only")) {
+      console.log(diagnostic);
+      process.exitCode = 3;
+    } else {
+      console.error(diagnostic);
+      process.exitCode = 1;
+    }
   }
 }
