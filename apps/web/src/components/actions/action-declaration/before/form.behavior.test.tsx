@@ -10,18 +10,38 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const hookMock = vi.hoisted(() => vi.fn());
 vi.mock("./use-before-action-form", () => ({ useBeforeActionForm: hookMock }));
 vi.mock("./action-before-form-view", () => ({
-  ActionBeforeFormView: (props: { onEditDefinition?: (field?: string) => void }) => React.createElement(
+  ActionBeforeFormView: (props: {
+    onEditDefinition?: (field?: string) => void;
+    onCountryCodeChange: (code: "FR") => void;
+    onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
+    onRetryDraftLoad?: () => void;
+    onToggleGroupJoinHelp: () => void;
+    actionBar: { onPrevious: () => void };
+  }) => React.createElement(
     "div",
     null,
     React.createElement("button", { onClick: () => props.onEditDefinition?.() }, "no field"),
     React.createElement("button", { onClick: () => props.onEditDefinition?.("unknownField") }, "unknown field"),
     React.createElement("button", { onClick: () => props.onEditDefinition?.("actionTitle") }, "known field"),
+    React.createElement("button", { onClick: () => props.onCountryCodeChange("FR") }, "country"),
+    React.createElement("button", { onClick: () => props.onFormalitiesReadiness?.({ known: true, blocked: false }) }, "formalities"),
+    React.createElement("button", { onClick: () => props.onRetryDraftLoad?.() }, "retry draft"),
+    React.createElement("button", { onClick: props.onToggleGroupJoinHelp }, "toggle join help"),
+    React.createElement("button", { onClick: props.actionBar.onPrevious }, "previous"),
   ),
 }));
 vi.mock("./form-status-views", () => ({
   ActionBeforeHydrationView: () => React.createElement("p", null, "hydrating"),
   ActionBeforeTerminalView: ({ status }: { status: string }) => React.createElement("p", null, `terminal:${status}`),
-  ActionBeforePublicationView: ({ createdId }: { createdId: string | null }) => React.createElement("p", null, `published:${createdId}`),
+  ActionBeforePublicationView: ({ createdId, onConfirmPublish }: { createdId: string | null; onConfirmPublish: () => void | Promise<void> }) => React.createElement(
+    "div",
+    null,
+    React.createElement("p", null, `published:${createdId}`),
+    React.createElement("button", { onClick: onConfirmPublish }, "confirm publish"),
+  ),
+}));
+vi.mock("./persistence-status", () => ({
+  ActionBeforePersistenceStatus: ({ onRetry }: { onRetry?: () => void }) => React.createElement("button", { onClick: onRetry }, "retry persistence"),
 }));
 
 const frameCallbacks: FrameRequestCallback[] = [];
@@ -66,7 +86,7 @@ function defaultHookResult(overrides: Partial<ReturnType<typeof useBeforeActionF
   } satisfies ReturnType<typeof useBeforeActionForm>;
 }
 
-function mount(overrides: Partial<ReturnType<typeof useBeforeActionForm>> = {}, props: { initialActionId?: string; onEditDefinition?: (field?: string) => void } = {}): ReactTestRenderer {
+function mount(overrides: Partial<ReturnType<typeof useBeforeActionForm>> = {}, props: { initialActionId?: string; onEditDefinition?: (field?: string) => void; onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void } = {}): ReactTestRenderer {
   hookMock.mockReturnValue(defaultHookResult(overrides));
   return create(React.createElement(ActionBeforeDeclarationForm, {
     actorNameOptions: ["Tester"],
@@ -80,6 +100,12 @@ function mount(overrides: Partial<ReturnType<typeof useBeforeActionForm>> = {}, 
 
 function flushFrames(): void {
   while (frameCallbacks.length > 0) frameCallbacks.shift()?.(0);
+}
+
+function clickButton(renderer: ReactTestRenderer, label: string): void {
+  const button = renderer.root.findAllByType("button").find((candidate) => candidate.children[0] === label);
+  if (!button) throw new Error(`Missing button: ${label}`);
+  button.props.onClick();
 }
 
 describe("ActionBeforeDeclarationForm behavior", () => {
@@ -106,7 +132,7 @@ describe("ActionBeforeDeclarationForm behavior", () => {
     const onEditDefinition = vi.fn();
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount({}, { onEditDefinition }); });
-    await act(async () => { renderer.root.findAllByType("button")[0].props.onClick(); });
+    await act(async () => clickButton(renderer, "no field"));
     expect(onEditDefinition).toHaveBeenCalledWith(undefined);
     expect(getElementByIdMock).not.toHaveBeenCalled();
     await act(async () => renderer.unmount());
@@ -115,7 +141,7 @@ describe("ActionBeforeDeclarationForm behavior", () => {
   it("does not query the DOM for an unmapped field", async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount(); });
-    await act(async () => { renderer.root.findAllByType("button")[1].props.onClick(); });
+    await act(async () => clickButton(renderer, "unknown field"));
     expect(getElementByIdMock).not.toHaveBeenCalled();
     await act(async () => renderer.unmount());
   });
@@ -123,7 +149,7 @@ describe("ActionBeforeDeclarationForm behavior", () => {
   it("focuses a known field after the two animation frames", async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount(); });
-    await act(async () => { renderer.root.findAllByType("button")[2].props.onClick(); });
+    await act(async () => clickButton(renderer, "known field"));
     expect(frameCallbacks).toHaveLength(1);
     await act(async () => flushFrames());
     expect(getElementByIdMock).toHaveBeenCalledWith("before-action-title");
@@ -135,7 +161,7 @@ describe("ActionBeforeDeclarationForm behavior", () => {
     target = null;
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount(); });
-    await act(async () => { renderer.root.findAllByType("button")[2].props.onClick(); });
+    await act(async () => clickButton(renderer, "known field"));
     await act(async () => flushFrames());
     expect(getElementByIdMock).toHaveBeenCalledWith("before-action-title");
     await act(async () => renderer.unmount());
@@ -150,10 +176,43 @@ describe("ActionBeforeDeclarationForm behavior", () => {
     expect(target?.focus).not.toHaveBeenCalled();
   });
 
+  it("forwards country, formalities, retry, join-help and action-bar interactions", async () => {
+    const readiness = vi.fn();
+    const retry = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = mount({ retryDraftPersistence: retry }, { onFormalitiesReadiness: readiness }); });
+    await act(async () => {
+      clickButton(renderer, "country");
+      clickButton(renderer, "formalities");
+      clickButton(renderer, "retry draft");
+      clickButton(renderer, "toggle join help");
+      clickButton(renderer, "previous");
+    });
+    expect(readiness).toHaveBeenCalledWith({ known: true, blocked: false });
+    expect(retry).toHaveBeenCalledOnce();
+    expect(getElementByIdMock).not.toHaveBeenCalled();
+    await act(async () => renderer.unmount());
+  });
+
   it("restores the created action URL after successful creation", async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount({ submissionState: "success", createdId: "action-42", publishedAt: "2026-11-29T12:00:00Z" }); });
     expect(replaceStateMock).toHaveBeenCalledWith(null, "", "/actions/new?from=before&actionId=action-42");
+    await act(async () => renderer.unmount());
+  });
+
+  it("delegates persistence retry and handles publish rejection at the UI boundary", async () => {
+    const retryDraftPersistence = vi.fn();
+    const confirmPublish = vi.fn().mockRejectedValue(new Error("publication unavailable"));
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = mount({ submissionState: "success", retryDraftPersistence, confirmPublish }); });
+    await act(async () => {
+      clickButton(renderer, "retry persistence");
+      clickButton(renderer, "confirm publish");
+      await Promise.resolve();
+    });
+    expect(retryDraftPersistence).toHaveBeenCalledOnce();
+    expect(confirmPublish).toHaveBeenCalledOnce();
     await act(async () => renderer.unmount());
   });
 
