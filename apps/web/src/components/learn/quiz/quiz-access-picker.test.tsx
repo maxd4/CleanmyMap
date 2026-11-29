@@ -7,7 +7,7 @@ import { rendererText } from "@/__tests__/support/action-behavior-test-helpers";
 import type { QuizPersonalProgressSnapshot } from "@/lib/learning/quiz/quiz-personal-progress";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-vi.mock("next/dynamic", () => ({ default: () => () => <div data-testid="progress-overview" /> }));
+vi.mock("next/dynamic", () => ({ default: () => (props: { density?: string }) => <div data-testid="progress-overview" data-density={props.density} /> }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...props }: ComponentProps<"a">) => <a href={href} {...props}>{children}</a>,
 }));
@@ -91,6 +91,16 @@ describe("QuizAccessPicker", () => {
     expect(renderer.root.findAllByProps({ "aria-pressed": true })).toHaveLength(1);
     act(() => renderer.unmount());
     vi.unstubAllGlobals();
+  });
+
+  it("renders the full personal progress panel only when a real snapshot is supplied", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<QuizAccessPicker locale="en" selectedTrapLevel="medium" personalProgress={currentProgress} {...callbacks()} />); });
+    const progressTab = renderer.root.findAllByProps({ role: "tab" })[1];
+    act(() => progressTab.props.onClick());
+    const progress = renderer.root.findByProps({ "data-testid": "progress-overview" });
+    expect(progress.props["data-density"]).toBe("full");
+    act(() => renderer.unmount());
   });
 });
 
