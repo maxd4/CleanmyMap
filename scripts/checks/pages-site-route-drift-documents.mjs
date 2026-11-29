@@ -293,6 +293,10 @@ export async function loadRoutePackages({ manifestDocKeys, routesRoot, repoRoot 
         .filter((entry) => entry.isFile() && entry.name.endsWith("-README.md"))
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b, "fr"));
+      const legacyRedirect = canonicalReadmes.length === 1 &&
+        /note de compatibilité\s+`?LEGACY\s*\/\s*REDIRECT`?/iu.test(
+          await fs.readFile(path.join(packagePath, canonicalReadmes[0]), "utf8"),
+        );
 
       packages.push({
         key: `${family}/${childEntry.name}`,
@@ -300,6 +304,7 @@ export async function loadRoutePackages({ manifestDocKeys, routesRoot, repoRoot 
         name: childEntry.name,
         path: normalizeRelativePath(path.relative(repoRoot, packagePath)),
         canonicalReadmes,
+        legacyRedirect,
       });
     }
   }

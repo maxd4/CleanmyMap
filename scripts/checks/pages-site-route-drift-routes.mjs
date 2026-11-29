@@ -8,6 +8,8 @@ export const REQUIRED_SURFACE_ACCESS_ROUTES = new Set([
 ]);
 
 export const DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE = new Set([
+  // Compatibility redirects declared in proxy.ts rather than page.tsx.
+  "/sections/community",
   "/sections/dm",
   "/sections/guide",
   "/sections/weather",

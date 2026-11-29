@@ -29,4 +29,21 @@ describe("LearnComprendreVisualIntro", () => {
     expect(markup).toContain("Méthode");
     expect(markup).toContain("Passer au quiz");
   });
+
+  it("renders the same visual method in English", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(LearnComprendreVisualIntro, {
+        locale: "en",
+        card: LEARN_OVERVIEW_CARDS.en[0],
+        question: "Explain before acting",
+        clue: "Read the context and assumptions first.",
+        action: { href: "/learn/sentrainer", label: "Open quiz" },
+      }),
+    );
+
+    expect(markup).toContain("Visual overview");
+    expect(markup).toContain("From data to interpretation");
+    expect(markup).toContain("An estimate never becomes an observation.");
+    expect(markup).toContain("Open quiz");
+  });
 });

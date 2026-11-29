@@ -209,6 +209,10 @@ export function validateRoutePackageLayout({
       });
     }
 
+    if (packageEntry.legacyRedirect) {
+      continue;
+    }
+
     if (linkedRoutes.length === 0) {
       orphanPagePackages.push({
         package: packageEntry.path,

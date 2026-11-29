@@ -127,7 +127,7 @@ function HomeHeroLocaleSwitcher({ locale, setLocale }: { locale: Locale; setLoca
             aria-label={copy.localeLabels[option]}
             aria-pressed={isActive}
             onClick={() => setLocale(option)}
-            className={`min-h-8 rounded-full px-2.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action-primary-bg)] focus-visible:ring-offset-2 focus-visible:ring-offset-white ${isActive ? "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]" : "text-[var(--action-primary-bg)] hover:bg-emerald-50"}`}
+            className={`min-h-8 rounded-full px-2.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--action-primary-bg)] focus-visible:ring-offset-2 focus-visible:ring-offset-white ${isActive ? "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]" : "text-emerald-700 hover:bg-emerald-50"}`}
           >
             {option.toUpperCase()}
           </button>
@@ -167,7 +167,7 @@ export function HomeHero({
                 </h1>
                 <HomeHeroLocaleSwitcher locale={locale} setLocale={setLocale} />
               </div>
-              <p className="mt-5 max-w-[37rem] text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48] text-white/90">
+              <p className="mt-5 max-w-[37rem] text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48] text-white">
                 {copy.brandSlogan}
               </p>
 
@@ -217,7 +217,7 @@ export function HomeHero({
           <p
             role="status"
             data-impact-snapshot-version={impactSnapshot?.methodologyVersion ?? "unavailable"}
-            className="relative z-10 mt-2 px-1 text-xs font-semibold text-white/85 sm:px-2"
+            className="relative z-10 mt-2 px-1 text-xs font-semibold text-white sm:px-2"
           >
             {impactSnapshot
               ? `${copy.snapshotGenerated(snapshotDateLabel ?? "")} ${copy.snapshotUpdate}`

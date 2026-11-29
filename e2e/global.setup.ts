@@ -142,10 +142,46 @@ setup("authenticate and save official Clerk state", async ({ page }) => {
   // This is a server-authenticated surface. Its main element is rendered only
   // after getSafeAuthSession has resolved a real userId; the anonymous preview
   // is deliberately not accepted as setup evidence.
-  await page.goto("/dashboard");
-  await page.locator("main[data-display-mode]").waitFor();
-  await page.locator("[data-auth-gate-card]").waitFor({ state: "detached" });
-  await page.waitForFunction(() => !window.location.pathname.startsWith("/sign-in"));
+  const dashboardRequests: Array<{ cookieNames: string[]; authorizationPresent: boolean }> = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname !== "/dashboard") return;
+    void request.allHeaders().then((headers) => {
+      const cookieNames = (headers.cookie ?? "")
+        .split(";")
+        .map((cookie) => cookie.split("=", 1)[0]?.trim())
+        .filter((name): name is string => Boolean(name));
+      dashboardRequests.push({ cookieNames, authorizationPresent: Boolean(headers.authorization) });
+    });
+  });
+  const dashboardResponse = await page.goto("/dashboard");
+  await page.locator("body").waitFor();
+  const serverSurface = await page.locator("main[data-display-mode]").count();
+  const authGateVisible = await page.locator("[data-auth-gate-card]").count() > 0;
+  const contextCookieNames = (await page.context().cookies(page.url())).map((cookie) => cookie.name);
+  const browserSession = await page.evaluate(() => {
+    const clerk = (window as Window & {
+      Clerk?: { loaded?: boolean; user?: { id?: string } | null; session?: { id?: string; status?: string } | null };
+    }).Clerk;
+    return {
+      loaded: Boolean(clerk?.loaded),
+      userPresent: Boolean(clerk?.user?.id),
+      sessionActive: clerk?.session?.status === "active",
+    };
+  });
+  const serverAuthEvidence = {
+    responseStatus: dashboardResponse?.status() ?? null,
+    responsePath: dashboardResponse ? new URL(dashboardResponse.url()).pathname : null,
+    browserPath: new URL(page.url()).pathname,
+    browserSession,
+    serverSurface,
+    authGateVisible,
+    contextCookieNames,
+    dashboardRequests,
+  };
+  if (serverSurface !== 1 || authGateVisible || serverAuthEvidence.browserPath.startsWith("/sign-in")) {
+    throw new Error(`Clerk Development session did not reach the server-authenticated Dashboard: ${JSON.stringify(serverAuthEvidence)}`);
+  }
   await page.context().storageState({ path: authFileForTests });
+  console.log(`CLERK_SERVER_AUTH_PROOF=${JSON.stringify(serverAuthEvidence)}`);
   console.log(`CLERK_SESSION_SETUP_DURATION_MS=${Math.round(performance.now() - clerkSignInStartedAt)}`);
 });

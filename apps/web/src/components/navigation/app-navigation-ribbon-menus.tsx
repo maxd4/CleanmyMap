@@ -127,7 +127,7 @@ export function RibbonFeedbackMenu({
           <button {...triggerProps} data-navigation-tutorial-target="feedback" aria-label={locale === "fr" ? "Menu Feedback" : "Feedback menu"} data-cmm-button-tone="secondary" data-cmm-button-size="md" data-cmm-button-variant="pill" data-cmm-button-width="auto" className={cn("cmm-button cmm-navigation-feedback-trigger cmm-dropdown-trigger inline-flex h-11 min-h-11 !w-11 !min-w-11 shrink-0 items-center justify-center gap-2 !border-white/12 !bg-white/8 !px-0 !text-white !shadow-none hover:!border-cyan-200/32 hover:!bg-white/14 hover:!shadow-none xl:h-10 xl:min-h-0 xl:!w-auto xl:!min-w-0 xl:!px-3", open && "ring-2 ring-white/60 ring-offset-2 ring-offset-slate-950")}>
             <MessageSquare className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
             <span className="cmm-ribbon-text hidden font-semibold min-[1440px]:inline">Feedback</span>
-            <ChevronDown className="hidden h-4 w-4 shrink-0 text-white/80 min-[1440px]:inline" aria-hidden="true" />
+            <ChevronDown className="hidden h-4 w-4 shrink-0 text-white min-[1440px]:inline" aria-hidden="true" />
           </button>
         )}
       >

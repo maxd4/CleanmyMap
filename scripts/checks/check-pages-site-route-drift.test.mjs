@@ -12,6 +12,42 @@ import {
   validateDocumentedAccessCoherence,
   validateRoutePackageLayout,
 } from "./check-pages-site-route-drift.mjs";
+import { DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE } from "./pages-site-route-drift-routes.mjs";
+import { loadRoutePackages } from "./pages-site-route-drift-documents.mjs";
+
+test("le redirect proxy historique de community est un alias runtime connu", () => {
+  assert.equal(DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE.has("/sections/community"), true);
+});
+
+test("une fiche LEGACY / REDIRECT non indexée n'est pas un package de page actif", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "pages-site-legacy-redirect-"));
+  const routesRoot = path.join(directory, "documentation", "pages_site", "routes");
+  const packagePath = path.join(routesRoot, "04-reseau-discussions", "community");
+  await mkdir(packagePath, { recursive: true });
+  await writeFile(
+    path.join(packagePath, "community-README.md"),
+    "# Communauté — compatibilité historique\n\nCe document est une note de compatibilité `LEGACY / REDIRECT`, pas une fiche `CURRENT`.\n",
+    "utf8",
+  );
+
+  try {
+    const { packages } = await loadRoutePackages({
+      manifestDocKeys: new Set(["04-reseau-discussions"]),
+      routesRoot,
+      repoRoot: directory,
+    });
+    assert.equal(packages[0]?.legacyRedirect, true);
+    const report = validateRoutePackageLayout({
+      indexEntries: [],
+      routeDocs: [],
+      packages,
+      manifestDocKeys: new Set(["04-reseau-discussions"]),
+    });
+    assert.deepEqual(report.orphanPagePackages, []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 function entry(route, readmePath, overrides = {}) {
   return {

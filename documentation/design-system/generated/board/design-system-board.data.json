@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T07:31:42.254Z",
+  "generatedAt": "2026-11-29T16:53:23.261Z",
   "stats": {
     "tokens": 8,
     "blocks": 5,
@@ -122,13 +122,13 @@
     "provenance": {
       "verified": false,
       "measuredContent": "worktree",
-      "referenceGitSha": "1f39c35421ef5036b6288207bdf42880e05cf718",
+      "referenceGitSha": "bc34b5fb14dd5cb0d945c6429e534d9dff56cd34",
       "consumerGraph": {
         "report": "architecture-import-graph",
         "verified": false,
         "measuredSource": "filesystem",
         "gitSha": null,
-        "referenceGitSha": "1f39c35421ef5036b6288207bdf42880e05cf718"
+        "referenceGitSha": "bc34b5fb14dd5cb0d945c6429e534d9dff56cd34"
       }
     }
   },
@@ -1142,6 +1142,7 @@
         "apps/web/src/components/pilotage/access-screen/views/pilotage-overview-support-sections.tsx",
         "apps/web/src/components/pilotage/access-screen/views/pilotage-restricted-page.tsx",
         "apps/web/src/components/pilotage/enterprise-action-links.tsx",
+        "apps/web/src/components/pilotage/enterprise-communication-panel.tsx",
         "apps/web/src/components/pilotage/organization-collection-participation.tsx",
         "apps/web/src/components/pilotage/organization-collections-panel.tsx",
         "apps/web/src/components/pilotage/pilotage-cluster-panels.tsx",
@@ -1394,8 +1395,12 @@
         "apps/web/src/components/pilotage/access-screen/views/pilotage-overview-support-sections.tsx",
         "apps/web/src/components/pilotage/access-screen/views/pilotage-restricted-page.tsx",
         "apps/web/src/components/pilotage/enterprise-action-links.tsx",
+        "apps/web/src/components/pilotage/enterprise-communication-panel.tsx",
+        "apps/web/src/components/pilotage/enterprise-opportunities-panel.tsx",
         "apps/web/src/components/pilotage/enterprise-organization-workspace.tsx",
+        "apps/web/src/components/pilotage/organization-campaigns-panel.tsx",
         "apps/web/src/components/pilotage/organization-collections-panel.tsx",
+        "apps/web/src/components/pilotage/organization-overview-panel.tsx",
         "apps/web/src/components/pilotage/organization-rse-reports-panel.tsx",
         "apps/web/src/components/pilotage/organization-team-panel.tsx",
         "apps/web/src/components/pilotage/published-decision-panels.tsx",
@@ -2288,6 +2293,7 @@
       "consumers": [
         "apps/web/src/components/actions/action-declaration/before/private-action-access-section.tsx",
         "apps/web/src/components/gamification/referral-invite-badge.tsx",
+        "apps/web/src/components/pilotage/enterprise-communication-panel.tsx",
         "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-une-action.community-events.tsx"
       ],
       "tests": [
@@ -3292,7 +3298,9 @@
       "consumers": [
         "apps/web/src/components/chat/hooks/use-chat-shell-context.ts"
       ],
-      "tests": [],
+      "tests": [
+        "apps/web/src/components/chat/hooks/use-chat-shell-data.behavior.test.tsx"
+      ],
       "surfaceBoundary": "web"
     },
     {
@@ -3387,7 +3395,9 @@
         "apps/web/src/components/chat/hooks/use-chat-shell-context.ts",
         "apps/web/src/components/chat/hooks/use-chat-shell-data.ts"
       ],
-      "tests": [],
+      "tests": [
+        "apps/web/src/components/chat/hooks/use-chat-shell-runtime-context.behavior.test.tsx"
+      ],
       "surfaceBoundary": "web"
     },
     {
@@ -3750,6 +3760,7 @@
       ],
       "colocalized": true,
       "consumers": [
+        "apps/web/src/components/pilotage/enterprise-opportunities-panel.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-directory-catalog.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-exploration-view.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-network-only-filters.ts",

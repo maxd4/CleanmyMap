@@ -100,7 +100,7 @@ export function ActionCreationSectionNavigation({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-xs font-black leading-4 text-emerald-950 sm:text-sm">{labels[fr ? "fr" : "en"]}</span>
-                  <span className="block text-xs font-semibold leading-4 text-emerald-900/70">{statusLabel}</span>
+                  <span className="block text-xs font-semibold leading-4 text-emerald-900 dark:text-emerald-100">{statusLabel}</span>
                   <span id={`action-creation-section-description-${section}`} className="sr-only">{labels.description[fr ? "fr" : "en"]}</span>
                 </span>
               </button>

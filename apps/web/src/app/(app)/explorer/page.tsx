@@ -162,10 +162,10 @@ export default async function ExplorerPage() {
 
         {/* ── Header ── */}
         <div className="mb-14 space-y-4">
-          <h1 className="text-[clamp(3rem,6vw,5.5rem)] font-black leading-[0.92] tracking-[-0.05em] text-stone-950">
+          <h1 className="text-[clamp(3rem,6vw,5.5rem)] font-black leading-[0.92] tracking-[-0.05em] text-stone-950 dark:text-stone-100">
             {locale === "fr" ? "Sommaire" : "Summary"}
           </h1>
-          <p className="max-w-xl text-base font-medium leading-relaxed text-black">
+          <p className="max-w-xl text-base font-medium leading-relaxed text-black dark:text-slate-300">
             {locale === "fr"
               ? "CleanMyMap en un coup d'œil"
               : "CleanMyMap at a glance"}

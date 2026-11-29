@@ -47,8 +47,8 @@ const TONE_THEMES: Record<NonNullable<RolePrimaryActionsProps["tone"]>, ToneThem
   light: {
     section: "border-slate-200 bg-white",
     heading: "cmm-text-primary decoration-emerald-500",
-    primaryCard: "border-emerald-500 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 [data-display-mode='minimaliste']_&:border-none [data-display-mode='minimaliste']_&:bg-emerald-600 [data-display-mode='minimaliste']_&:text-white",
-    secondaryCard: "border-slate-200 bg-white cmm-text-primary hover:border-emerald-200 hover:bg-emerald-50",
+    primaryCard: "border-emerald-500 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 [data-display-mode='minimaliste']_&:border-none [data-display-mode='minimaliste']_&:bg-emerald-600 [data-display-mode='minimaliste']_&:text-emerald-950",
+    secondaryCard: "border-slate-200 bg-white text-slate-900 hover:border-emerald-200 hover:bg-emerald-50",
     slotPrimary: "text-emerald-700",
     slotSecondary: "text-slate-500",
     badgePrimary: "border-emerald-200 bg-white/70 text-emerald-700",
@@ -56,7 +56,7 @@ const TONE_THEMES: Record<NonNullable<RolePrimaryActionsProps["tone"]>, ToneThem
     titlePrimary: "",
     titleSecondary: "",
     detailPrimary: "opacity-90",
-    detailSecondary: "cmm-text-caption cmm-text-muted",
+    detailSecondary: "cmm-text-caption text-slate-600",
   },
   dark: {
     section: "border-white/10 bg-black/25",

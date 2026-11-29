@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPublicImpactMetrics } from "@/lib/impact/public-impact-kpis";
 
@@ -158,5 +159,29 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain('aria-label="English"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('href="/actions/map"');
+  });
+
+  it("switches locale from the accessible controls and formats a published snapshot date", () => {
+    const onSetLocale = vi.fn();
+    preferences.setLocale = onSetLocale;
+    const snapshot = { generatedAt: "2026-11-01T00:00:00.000Z", methodologyVersion: "2026-11" } as never;
+    const findElements = (node: ReactNode): ReactElement[] => {
+      if (node === null || node === undefined || typeof node !== "object") return [];
+      if (!isValidElement(node)) return Children.toArray(node).flatMap(findElements);
+      return [node, ...Children.toArray((node.props as { children?: ReactNode }).children).flatMap(findElements)];
+    };
+    const hero = HomeHero({ metrics: [], impactSnapshot: snapshot });
+    const markup = renderToStaticMarkup(hero);
+    expect(markup).toContain("1 nov. 2026");
+
+    const switcher = findElements(hero).find((element) =>
+      typeof element.type === "function" && element.type.name === "HomeHeroLocaleSwitcher",
+    );
+    expect(switcher).toBeDefined();
+    const switcherMarkup = (switcher!.type as (props: unknown) => ReactNode)(switcher!.props);
+    const controls = findElements(switcherMarkup).filter((element) => element.type === "button");
+    (controls[1]!.props as { onClick: () => void }).onClick();
+    (controls[0]!.props as { onClick: () => void }).onClick();
+    expect(onSetLocale.mock.calls).toEqual([["en"], ["fr"]]);
   });
 });

@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, create } from "react-test-renderer";
 
 const mocks = vi.hoisted(() => ({
   useUser: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useUser: mocks.useUser }));
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/dynamic", () => ({ default: (loader: () => Promise<unknown>) => { void loader().catch(() => undefined); return () => null; } }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ui/cmm-skeleton", () => ({ CmmSkeleton: () => null }));
@@ -28,6 +29,9 @@ vi.mock("./components/route-assistant", () => ({ RouteAssistant: () => null }));
 vi.mock("./components/route-list", () => ({ RouteList: () => null }));
 vi.mock("./components/route-event-selector", () => ({ RouteEventSelector: () => <div data-route-event-selector /> }));
 vi.mock("./components/route-explanation", () => ({ RouteExplanation: () => <div data-route-explanation /> }));
+vi.mock("./components/route-pdf-export", () => ({ RoutePdfExport: ({ onUsePatterns }: { onUsePatterns: () => void }) => <button type="button" onClick={onUsePatterns}>Use patterns</button> }));
+vi.mock("./components/route-weather-summary", () => ({ RouteWeatherSummary: () => <div data-route-weather-summary /> }));
+vi.mock("./components/route-alternative-comparison", () => ({ RouteAlternativeComparison: () => <div data-route-alternative-comparison /> }));
 vi.mock("./route-origin", () => ({ getRouteOriginLabel: () => "", getRouteRecommendationErrorMessage: () => "" }));
 vi.mock("./hooks/use-route-data", () => ({
   useRouteData: () => ({
@@ -64,6 +68,121 @@ import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state"
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { buildActionCreationPanelHref } from "@/lib/actions/action-creation-routes";
 import { buildPlannerActionHref, RouteSection } from "./route-section";
+import { RouteResults } from "./route-section.results";
+
+function buildRouteResults(overrides: Record<string, unknown> = {}) {
+  const data = {
+    routeTopology: "open",
+    isLoop: false,
+    volunteers: 8,
+    groupCount: 2,
+    multiRoute: { totalDistanceKm: 4, coverageGain: 0.8, sharedTargetRatio: 0.25, sharedDistanceRatio: null },
+    scoreBreakdown: { priority: 64 },
+    constraintsApplied: { pickupPreference: "cigarette_butts" },
+    meetingPoint: null,
+    meetingOpportunities: [],
+    tradeoffs: ["Keep groups separate"],
+    plannerRiskContext: { projectionVersionId: "projection-v1", modelVersion: null },
+    riskHeatmap: { counts: { predictedSegments: 2 } },
+    groupRoutes: [
+      {
+        groupIndex: 1,
+        label: "North",
+        volunteerCount: 4,
+        travelDistanceKm: 2,
+        travelMinutes: 12,
+        targetCount: 3,
+        stops: [],
+        plannedSector: { center: { latitude: 48.85, longitude: 2.35 }, radiusKm: 1.2 },
+        plannedWaypoints: [{ id: "north-1", label: "North waypoint", latitude: 48.85, longitude: 2.35, order: 0 }],
+        guidedRouting: {
+          availability: "network",
+          loopVerified: false,
+          originVerified: true,
+          waypointOrderVerified: true,
+          waypointIds: ["north-1"],
+          sectorDeviationKm: null,
+          sectorWithinBounds: false,
+          sectorStatus: "outside",
+          warning: null,
+          budget: { totalMinutes: 70, organizationMarginMinutes: 10, minimumCollectionMinutes: 30, travelMaxMinutes: 30, travelMinutes: 12, collectionMinutesAvailable: 48, withinBudget: true },
+        },
+        operationalBudget: { actionMinutes: 40, withinBudget: true },
+        meetingPoint: { coordinates: [48.85, 2.35], cumulativeDistanceKm: 1.2, progress: 0.5, estimatedDurationMinutes: 8, provenance: "manual_midpoint" },
+        meetingOpportunities: [{ candidateId: "candidate-1", label: "Observed point", coordinates: [48.851, 2.351], distanceMeters: 80, distanceType: "straight_line", provenance: "observed", source: "survey" }],
+      },
+      {
+        groupIndex: 2,
+        volunteerCount: 4,
+        travelDistanceKm: 2,
+        travelMinutes: 14,
+        targetCount: 1,
+        stops: [],
+        plannedSector: null,
+        plannedWaypoints: [],
+        guidedRouting: {
+          availability: "fallback",
+          loopVerified: false,
+          originVerified: false,
+          waypointOrderVerified: false,
+          waypointIds: [],
+          sectorDeviationKm: null,
+          sectorWithinBounds: null,
+          sectorStatus: "unknown",
+          warning: null,
+          budget: { totalMinutes: 70, organizationMarginMinutes: 10, minimumCollectionMinutes: 30, travelMaxMinutes: 30, travelMinutes: 14, collectionMinutesAvailable: 46, withinBudget: false },
+        },
+        operationalBudget: { actionMinutes: null, withinBudget: false },
+        meetingPoint: null,
+        meetingOpportunities: [],
+      },
+    ],
+    weatherContext: { status: "unavailable" },
+    ...overrides,
+  };
+  const groups = data.groupRoutes as unknown[];
+  return (
+    <RouteResults
+      data={data as never}
+      fr={overrides.locale !== "en"}
+      hasData
+      hasRoute
+      originMode="browser"
+      mapOrigin={null}
+      setMapOrigin={() => undefined}
+      clearMapOrigin={() => undefined}
+      selectedStopId={null}
+      setSelectedStopId={() => undefined}
+      selectedGroupIndex={null}
+      setSelectedGroupIndex={() => undefined}
+      multiRouteDisplayMode="patterns"
+      setMultiRouteDisplayMode={() => undefined}
+      riskHeatmapCategory="mixed"
+      setRiskHeatmapCategory={() => undefined}
+      groupRoutes={groups as never}
+      visibleStops={[]}
+      visibleGeometry={{} as never}
+      totalKm={4}
+      totalMinutes={26}
+      serviceMinutes={null}
+      operationalTotalMinutes={null}
+      actionDurationLabel="Not reliable"
+      operationalTotalLabel="Unavailable"
+      eventBudgetMinutes={null}
+      actionBudgetMinutes={null}
+      organizationMarginMinutes={null}
+      onCreateAction={() => undefined}
+      isAlternativeLoading
+      alternativeError={new Error("Alternative unavailable")}
+      onAcceptAlternative={() => undefined}
+      onKeepCurrentRoute={() => undefined}
+    />
+  );
+}
+
+function renderRouteResults(overrides: Record<string, unknown> = {}) {
+  return renderToStaticMarkup(buildRouteResults(overrides));
+}
 
 describe("RouteSection explainability wiring", () => {
   beforeEach(() => {
@@ -102,6 +221,81 @@ describe("RouteSection explainability wiring", () => {
     expect(buildPlannerActionHref(undefined, { type: "free" })).toBe(
       "/actions/new?from=planner",
     );
+  });
+
+  it("renders a complete open multi-group result with unavailable operational budgets", () => {
+    const markup = renderRouteResults();
+
+    expect(markup).toContain("Keep groups separate");
+    expect(markup).toContain("Pas de rendez-vous commun");
+    expect(markup).toContain("majorité mégots");
+    expect(markup).toContain("Passages planifiés (ordre)");
+    expect(markup).toContain("hors périmètre");
+    expect(markup).toContain("inconnu (géométrie non vérifiable)");
+    expect(markup).toContain("Trait : continu");
+    expect(markup).toContain("data-route-alternative-comparison");
+    expect(markup).toContain("data-route-weather-summary");
+    expect(markup).toContain("Use patterns");
+  });
+
+  it("renders an English loop with a manual meeting point, measured distances and no method tradeoffs", () => {
+    const markup = renderRouteResults({
+      routeTopology: "loop",
+      isLoop: true,
+      constraintsApplied: { pickupPreference: "waste" },
+      meetingPoint: {
+        coordinates: [48.86, 2.36],
+        cumulativeDistanceKm: null,
+        progress: 0.5,
+        estimatedDurationMinutes: null,
+        provenance: "manual_midpoint",
+      },
+      meetingOpportunities: [],
+      tradeoffs: [],
+      locale: "en",
+      multiRoute: { totalDistanceKm: 4, coverageGain: 0.8, sharedTargetRatio: 0.25, sharedDistanceRatio: 0.2 },
+      groupRoutes: [
+        {
+          groupIndex: 3,
+          volunteerCount: 8,
+          travelDistanceKm: 4,
+          travelMinutes: 26,
+          targetCount: 0,
+          stops: [],
+          operationalBudget: { actionMinutes: 20, withinBudget: null },
+          meetingPoint: null,
+          meetingOpportunities: [],
+        },
+      ],
+    });
+
+    expect(markup).toContain("Boucle de 4.00 km");
+    expect(markup).toContain("waste majority");
+    expect(markup).toContain("relative distance unavailable");
+    expect(markup).toContain("relative time unavailable");
+    expect(markup).toContain("manual point preserved");
+    expect(markup).toContain("No admissible local opportunity.");
+  });
+
+  it("operates the group selectors, representation radios and PDF pattern handoff", () => {
+    let tree: ReturnType<typeof create> | null = null;
+    act(() => { tree = create(buildRouteResults()); });
+    const click = (label: string) => {
+      const button = tree!.root.findAllByType("button").find((candidate) =>
+        candidate.children.join("") === label || candidate.props["aria-label"] === label,
+      );
+      expect(button, `button ${label}`).toBeDefined();
+      act(() => button!.props.onClick?.());
+    };
+
+    click("Tous les groupes");
+    click("North");
+    click("North — 4 bénévoles");
+    act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "colors")!.props.onChange());
+    act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "patterns")!.props.onChange());
+    click("Use patterns");
+
+    expect(tree!.root.findAllByType("input").map((input) => input.props.value)).toEqual(["colors", "patterns"]);
   });
 
   it("keeps a guided route visible when its groups contain only planned passages", () => {

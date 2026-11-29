@@ -22,7 +22,7 @@ export function LearnComprendreVisualIntro({ locale, card, question, clue, actio
   return (
     <CmmCard tone="family" as="section" className={className}>
       <div className="space-y-2">
-        <p className="cmm-text-caption font-bold uppercase tracking-wide text-amber-800">{locale === "fr" ? "Aperçu visuel" : "Visual overview"} · {card.title}</p>
+        <p className="cmm-text-caption font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">{locale === "fr" ? "Aperçu visuel" : "Visual overview"} · {card.title}</p>
         <h2 className="text-2xl font-bold tracking-tight cmm-text-primary">{question}</h2>
         <p className="cmm-text-body">{clue}</p>
       </div>

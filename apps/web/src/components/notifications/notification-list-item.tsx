@@ -222,8 +222,8 @@ function NotificationOpenButton({
   onClick: (notification: AppNotification) => void;
 }) {
   const actionEventLabel = getActionEventLabel(notification, locale);
-  const titleClass = compact ? (isUnread ? "text-white" : "text-white/60") : "cmm-text-primary";
-  const contentClass = compact ? (isUnread ? "text-white/72" : "text-white/54") : "cmm-text-secondary";
+  const titleClass = compact ? (isUnread ? "text-white" : "text-slate-200") : "cmm-text-primary";
+  const contentClass = compact ? "text-slate-200" : "cmm-text-secondary";
   const stateClass = displayState === "decision_pending"
     ? (compact ? "border-amber-300/50 text-amber-200" : "border-current/30 cmm-text-warning")
     : displayState === "unavailable"
@@ -248,7 +248,7 @@ function NotificationOpenButton({
         <span className={`min-w-0 flex-1 ${compact ? "line-clamp-1" : "break-words"} font-bold tracking-tight cmm-text-caption ${titleClass}`}>
           {notification.title}
         </span>
-        <time dateTime={notification.created_at} className={`shrink-0 cmm-text-caption ${compact ? "text-white/50" : "cmm-text-secondary"}`}>
+      <time dateTime={notification.created_at} className={`shrink-0 cmm-text-caption ${compact ? "text-slate-300" : "cmm-text-secondary"}`}>
           {compact ? relativeDate : `${absoluteDate} · ${relativeDate}`}
         </time>
       </div>

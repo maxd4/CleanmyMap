@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+const preferences = vi.hoisted(() => ({ locale: "fr" as "fr" | "en" }));
+
 vi.mock("@/components/ui/site-preferences-provider", () => ({
-  useSitePreferences: () => ({ locale: "fr" as const }),
+  useSitePreferences: () => preferences,
 }));
 
 vi.mock("@/lib/ui/page-families", async (importOriginal) => {
@@ -59,5 +61,52 @@ describe("LearnRubricShell", () => {
     expect(subtitleIndex).toBeGreaterThan(headerIndex);
     expect(actionsIndex).toBeGreaterThan(subtitleIndex);
     expect(visualPanelIndex).toBeGreaterThan(actionsIndex);
+  });
+
+  it("supports the English dark accent without a visual panel or CTA", () => {
+    preferences.locale = "en";
+    const markup = renderToStaticMarkup(
+      <LearnRubricShell
+        title={{ fr: "Comprendre", en: "Understand" }}
+        subtitle={{ fr: "Sous-titre", en: "Subtitle" }}
+        description={{ fr: "Description", en: "Description" }}
+        backHref="/learn"
+        backLabel={{ fr: "Retour", en: "Back" }}
+        accent="blue"
+        showVisualPanel={false}
+      >
+        <div>English content</div>
+      </LearnRubricShell>,
+    );
+
+    expect(markup).toContain("Understand");
+    expect(markup).toContain("English content");
+    expect(markup).not.toContain("Lecture visuelle");
+    expect(markup).toContain("Back");
+    expect(markup).not.toContain("Start</a>");
+    preferences.locale = "fr";
+  });
+
+  it("renders the English emerald visual panel with empty highlights and a fallback cue", () => {
+    preferences.locale = "en";
+    const markup = renderToStaticMarkup(
+      <LearnRubricShell
+        title={{ fr: "Comprendre", en: "Understand" }}
+        subtitle={{ fr: "Sous-titre", en: "Subtitle" }}
+        description={{ fr: "Description", en: "Description" }}
+        backHref="/learn"
+        backLabel={{ fr: "Retour", en: "Back" }}
+        accent="emerald"
+        highlights={[]}
+      >
+        <div>English emerald content</div>
+      </LearnRubricShell>,
+    );
+
+    expect(markup).toContain("Visual read");
+    expect(markup).toContain("3 quick cues");
+    expect(markup).toContain("Continue");
+    expect(markup).not.toContain("Rappel actif");
+    preferences.locale = "fr";
   });
 });

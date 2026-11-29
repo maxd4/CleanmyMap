@@ -107,6 +107,15 @@ describe("RolePrimaryActions behavior", () => {
     );
   });
 
+  it("keeps light action-card labels readable when dark-theme tokens are active", () => {
+    render("benevole", { tone: "light" });
+
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+    expect(links[0]?.className).toContain("text-emerald-950");
+    expect(links[1]?.className).toContain("text-slate-900");
+    expect(links[1]?.querySelectorAll("p")[2]?.className).toContain("text-slate-600");
+  });
+
   it("preserves English labels and dark theme styling for a privileged profile", () => {
     mocks.locale = "en";
     render("admin", { tone: "dark", title: "Admin actions" });

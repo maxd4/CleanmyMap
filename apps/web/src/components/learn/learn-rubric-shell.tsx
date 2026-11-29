@@ -54,7 +54,7 @@ function LearnCueGraphic({ variant, isLightOrange, highlights, locale }: Pick<Le
 function LearnVisualCue({ icon: Icon, number, body, isFrench, isLightOrange, variant, highlights, locale, cta }: LearnVisualCueProps) {
   const cardClass = isLightOrange ? "rounded-[1.4rem] border border-amber-200 bg-amber-50/80 p-4" : "rounded-[1.4rem] border border-white/12 bg-black/10 p-4";
   const iconClass = isLightOrange ? "inline-flex h-8 w-8 items-center justify-center rounded-2xl bg-white text-amber-700 shadow-sm" : "inline-flex h-8 w-8 items-center justify-center rounded-2xl bg-white/10";
-  const numberClass = isLightOrange ? "cmm-text-caption font-black uppercase tracking-[0.16em] text-amber-700" : "cmm-text-caption font-black uppercase tracking-[0.16em] text-white/80";
+  const numberClass = isLightOrange ? "cmm-text-caption font-black uppercase tracking-[0.16em] text-amber-700" : "cmm-text-caption font-black uppercase tracking-[0.16em] text-white";
   const bodyClass = isLightOrange ? "mt-3 text-sm font-semibold text-slate-700" : "mt-3 text-sm font-semibold text-white";
 
   return (

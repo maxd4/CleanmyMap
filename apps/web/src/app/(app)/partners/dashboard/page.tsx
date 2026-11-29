@@ -123,7 +123,7 @@ function PartnerDashboardContent({
                 return <article key={organizer?.organizerId ?? impact.events[0]?.actionId} className="rounded-2xl border border-white/10 bg-white/5 p-5">
                   <h3 className="font-black text-white">{organizer?.verifiedName ?? "Organisateur vérifié"}</h3>
                   <p className="mt-1 text-xs font-bold uppercase tracking-[0.15em] text-white/50">{impact.publishedEditionCount} édition{impact.publishedEditionCount === 1 ? "" : "s"} publiée{impact.publishedEditionCount === 1 ? "" : "s"}</p>
-                  <dl className="mt-4 grid gap-2 text-sm text-white/70 sm:grid-cols-2">
+                  <dl className="mt-4 grid gap-2 text-sm text-white sm:grid-cols-2">
                     <div><dt className="font-bold text-white">Participations terrain</dt><dd>{impact.confirmedTerrainParticipations ?? "Non disponible"}</dd></div>
                     <div><dt className="font-bold text-white">Déchets mesurés</dt><dd>{impact.totalWasteMassKg === null ? "Non disponible" : `${impact.totalWasteMassKg.toFixed(2)} kg`}</dd></div>
                     <div><dt className="font-bold text-white">Mégots comptés</dt><dd>{impact.countedCigaretteButts ?? "Non disponible"}</dd></div>
@@ -178,13 +178,13 @@ function PartnerDashboardAccessState({
 }) {
   return (
     <section
-      className="rounded-[2rem] border border-amber-400/20 bg-amber-400/5 p-6 text-amber-100"
+      className="rounded-[2rem] border border-amber-400/20 bg-amber-50 p-6 text-amber-950 dark:bg-amber-400/5 dark:text-amber-100"
       data-partners-dashboard-access="denied"
     >
       <h1 className="text-xl font-black">
         {isAuthenticated ? "Accès de gouvernance refusé" : "Connexion requise"}
       </h1>
-      <p className="mt-2 text-sm text-amber-100/70">
+      <p className="mt-2 text-sm text-amber-900 dark:text-amber-200">
         {isAuthenticated
           ? "Cette surface est réservée aux capacités administratives actives admin ou max."
           : "Connectez-vous avec un compte autorisé pour consulter la gouvernance des partenariats."}

@@ -55,7 +55,7 @@ export function NavigationTreeContent({
   const router = useRouter();
   return <div>
     <div className="flex items-center justify-end border-b border-black/10 px-3 py-2.5 sm:px-4">
-      <button type="button" onClick={onClose} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/12 bg-white/60 text-black/70 transition hover:border-black/22 hover:bg-white/75 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20" aria-label={locale === "fr" ? "Fermer le menu de navigation" : "Close navigation menu"}><Menu className="h-4 w-4" /></button>
+      <button type="button" onClick={onClose} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/12 bg-white/60 text-black transition hover:border-black/22 hover:bg-white/75 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20" aria-label={locale === "fr" ? "Fermer le menu de navigation" : "Close navigation menu"}><Menu className="h-4 w-4" /></button>
     </div>
     <div className="max-h-[calc(100vh-11rem)] overflow-y-auto px-3 py-3 sm:px-4 lg:max-h-[min(72vh,36rem)]">
       <div className="space-y-2">

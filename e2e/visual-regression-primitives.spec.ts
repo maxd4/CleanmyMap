@@ -1,7 +1,63 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import pageFamiliesManifest from "../apps/web/src/lib/ui/page-families/page-families.manifest.json";
+import { resolvePageSurfacePalette } from "../apps/web/src/lib/ui/page-families/surface-palette";
 
 const modes = ["exhaustif", "minimaliste", "sobre"] as const;
+
+type VisualMode = (typeof modes)[number];
+type VisualTheme = "mixed" | "dark";
+type FamilyId = (typeof pageFamiliesManifest)[number]["runtimeId"];
+
+type FamilyScenario = {
+  id: string;
+  route: string;
+  family: FamilyId;
+  viewport: 390 | 768 | 1280 | 1440 | 1920;
+  locale: "fr" | "en";
+  mode: VisualMode;
+  theme: VisualTheme;
+  finalPath?: string;
+  exception?: string;
+  protected?: boolean;
+};
+
+const familyScenarios: FamilyScenario[] = [
+  { id: "family-homepage", route: "/", family: "homepage", viewport: 1440, locale: "fr", mode: "exhaustif", theme: "mixed" },
+  { id: "family-accueil-pilotage", route: "/dashboard", family: "accueil-pilotage", viewport: 768, locale: "en", mode: "minimaliste", theme: "dark", protected: true },
+  { id: "family-agir", route: "/actions/new", family: "agir", viewport: 390, locale: "fr", mode: "sobre", theme: "mixed", protected: true },
+  { id: "family-cartographie-impact", route: "/actions/map", family: "cartographie-impact", viewport: 1280, locale: "en", mode: "exhaustif", theme: "dark", protected: true },
+  { id: "family-reseau-discussions", route: "/sections/open-data", family: "reseau-discussions", viewport: 1920, locale: "fr", mode: "minimaliste", theme: "mixed" },
+  { id: "family-apprendre", route: "/learn/comprendre", family: "apprendre", viewport: 1440, locale: "en", mode: "sobre", theme: "dark" },
+  { id: "family-auth-onboarding", route: "/sign-in", family: "authentification", viewport: 390, locale: "fr", mode: "exhaustif", theme: "mixed" },
+  { id: "family-legal", route: "/contact", family: "juridique", viewport: 1280, locale: "en", mode: "minimaliste", theme: "dark" },
+  { id: "family-systeme", route: "/preview/actions/new", family: "systeme", viewport: 768, locale: "fr", mode: "sobre", theme: "mixed" },
+  { id: "family-administration", route: "/admin", family: "administration", viewport: 1920, locale: "en", mode: "exhaustif", theme: "dark", protected: true },
+  { id: "family-print-export", route: "/prints/report", family: "impression", viewport: 1440, locale: "fr", mode: "minimaliste", theme: "mixed", protected: true },
+  { id: "exception-explorer-sommaire", route: "/explorer", family: "apprendre", viewport: 390, locale: "fr", mode: "minimaliste", theme: "dark", exception: "explorer-sommaire" },
+  { id: "exception-methodologie-impact", route: "/methodologie", family: "cartographie-impact", viewport: 768, locale: "en", mode: "sobre", theme: "mixed", exception: "methodologie-impact" },
+  { id: "exception-reports-impact", route: "/reports", family: "cartographie-impact", viewport: 1280, locale: "fr", mode: "exhaustif", theme: "dark", exception: "reports-impact", protected: true },
+  { id: "exception-gamification-impact", route: "/sections/gamification", family: "cartographie-impact", viewport: 1440, locale: "en", mode: "minimaliste", theme: "mixed", exception: "reports-impact" },
+  { id: "exception-annuaire-white-canvas", route: "/sections/annuaire", family: "reseau-discussions", viewport: 1920, locale: "fr", mode: "sobre", theme: "dark", exception: "annuaire-white-canvas" },
+  { id: "exception-partners-indigo", route: "/partners/dashboard", family: "reseau-discussions", viewport: 390, locale: "en", mode: "exhaustif", theme: "mixed", exception: "partners-indigo", protected: true },
+  { id: "exception-rate-limit", route: "/error/429", family: "systeme", viewport: 768, locale: "fr", mode: "minimaliste", theme: "dark", exception: "error-429" },
+  { id: "exception-weather-redirect", route: "/sections/weather", family: "agir", viewport: 1280, locale: "en", mode: "sobre", theme: "mixed", finalPath: "/actions/new" },
+  { id: "exception-join-action", route: "/sections/rejoindre-une-action", family: "agir", viewport: 1440, locale: "fr", mode: "exhaustif", theme: "dark", exception: "join-action" },
+  { id: "exception-community-redirect", route: "/sections/community", family: "agir", viewport: 1920, locale: "en", mode: "minimaliste", theme: "mixed", finalPath: "/sections/rejoindre-une-action" },
+  { id: "exception-sign-up-canvas", route: "/sign-up", family: "authentification", viewport: 1280, locale: "en", mode: "exhaustif", theme: "mixed" },
+];
+
+const manifestedFamilyIds = pageFamiliesManifest.map((family) => family.runtimeId).sort();
+const exercisedFamilyIds = [...new Set(familyScenarios.slice(0, 11).map((scenario) => scenario.family))].sort();
+assert.deepEqual(exercisedFamilyIds, manifestedFamilyIds, "visual family matrix must cover every family in the canonical manifest");
+
+const evidenceDirectory = process.env.CMM_I3_EVIDENCE_DIR
+  ? path.resolve(process.env.CMM_I3_EVIDENCE_DIR)
+  : path.resolve(process.cwd(), "artifacts/validation/design-system-i3");
+const evidenceCandidateSha = process.env.CMM_I3_CANDIDATE_SHA ?? "UNBOUND_WORKTREE";
+const visualPilotBaseUrl = process.env.CMM_VISUAL_PILOT_BASE_URL ?? "http://localhost:3000";
 
 async function prepare(page: Page, mode: (typeof modes)[number]) {
   await page.addInitScript((selectedMode) => {
@@ -20,32 +76,306 @@ async function settle(page: Page, mode: (typeof modes)[number]) {
   await expect(page.locator("body")).toBeVisible();
 }
 
+async function prepareFamilyScenario(page: Page, scenario: FamilyScenario) {
+  await page.setViewportSize({ width: scenario.viewport, height: 960 });
+  await page.context().addCookies([
+    { name: "cleanmymap.locale", value: scenario.locale, url: visualPilotBaseUrl },
+    { name: "cleanmymap.display_mode", value: scenario.mode, url: visualPilotBaseUrl },
+  ]);
+  await page.addInitScript((preferences) => {
+    localStorage.setItem("cleanmymap.locale", preferences.locale);
+    localStorage.setItem("cleanmymap.theme", preferences.theme);
+    localStorage.setItem("cleanmymap.display_mode", preferences.mode);
+  }, { locale: scenario.locale, theme: scenario.theme, mode: scenario.mode });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+}
+
+async function inspectRenderedTextContrast(page: Page) {
+  return page.evaluate(() => {
+    type Color = { r: number; g: number; b: number; a: number };
+    const colorCanvas = document.createElement("canvas");
+    colorCanvas.width = 1;
+    colorCanvas.height = 1;
+    const colorContext = colorCanvas.getContext("2d", { willReadFrequently: true });
+    const parseColor = (value: string): Color | null => {
+      if (!colorContext || !CSS.supports("color", value)) return null;
+      colorContext.clearRect(0, 0, 1, 1);
+      colorContext.fillStyle = value;
+      colorContext.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = colorContext.getImageData(0, 0, 1, 1).data;
+      return { r: r!, g: g!, b: b!, a: a! / 255 };
+    };
+    const over = (top: Color, bottom: Color): Color => {
+      const alpha = top.a + bottom.a * (1 - top.a);
+      if (alpha <= 0) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: (top.r * top.a + bottom.r * bottom.a * (1 - top.a)) / alpha,
+        g: (top.g * top.a + bottom.g * bottom.a * (1 - top.a)) / alpha,
+        b: (top.b * top.a + bottom.b * bottom.a * (1 - top.a)) / alpha,
+        a: alpha,
+      };
+    };
+    const linear = (channel: number) => {
+      const normalized = channel / 255;
+      return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (color: Color) =>
+      0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+    const ratio = (foreground: Color, background: Color) => {
+      const fg = over(foreground, { ...background, a: 1 });
+      const lighter = Math.max(luminance(fg), luminance(background));
+      const darker = Math.min(luminance(fg), luminance(background));
+      return (lighter + 0.05) / (darker + 0.05);
+    };
+    const computedStyleCache = new WeakMap<Element, CSSStyleDeclaration>();
+    const pseudoPaintCache = new WeakMap<Element, boolean>();
+    const styleOf = (element: Element) => {
+      let style = computedStyleCache.get(element);
+      if (!style) {
+        style = getComputedStyle(element);
+        computedStyleCache.set(element, style);
+      }
+      return style;
+    };
+    const hasPaintedPseudo = (element: Element) => {
+      const cached = pseudoPaintCache.get(element);
+      if (cached !== undefined) return cached;
+      const paints = [getComputedStyle(element, "::before"), getComputedStyle(element, "::after")].some((pseudo) =>
+        pseudo.content !== "none" && pseudo.content !== "normal" &&
+        (pseudo.backgroundImage !== "none" || (parseColor(pseudo.backgroundColor)?.a ?? 0) > 0),
+      );
+      pseudoPaintCache.set(element, paints);
+      return paints;
+    };
+    const visible = (element: Element) => {
+      const style = styleOf(element);
+      const rects = element.getClientRects();
+      return style.display !== "none" && style.visibility !== "hidden" && rects.length > 0 &&
+        [...rects].some((rect) => rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight);
+    };
+    const scope = document.querySelector("main") ?? document.body;
+    const elements: Element[] = [];
+    const failures: { text: string; ratio: number; target: number; tag: string; foreground: string; background: string; className: string; ancestors: string[] }[] = [];
+    const unmeasurable = new Map<string, { count: number; examples: string[] }>();
+    let measured = 0;
+    const addUnmeasurable = (reason: string, text: string) => {
+      const entry = unmeasurable.get(reason) ?? { count: 0, examples: [] };
+      entry.count += 1;
+      if (entry.examples.length < 4) entry.examples.push(text.slice(0, 100));
+      unmeasurable.set(reason, entry);
+    };
+
+    for (const candidate of scope.querySelectorAll("*")) {
+      const hasDirectText = [...candidate.childNodes].some((node) =>
+        node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()),
+      );
+      if (!hasDirectText) continue;
+      const text = (candidate.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      if (candidate.closest("svg")) {
+        addUnmeasurable("svg-rendered-text", text);
+        continue;
+      }
+      const hiddenLabel = candidate.querySelector(".sr-only");
+      if (candidate.closest(".sr-only") || (hiddenLabel && text === hiddenLabel.textContent?.trim())) {
+        addUnmeasurable("visually-hidden-text", text);
+        continue;
+      }
+      if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s0-9#*]+$/u.test(text)) {
+        addUnmeasurable("decorative-pictogram", text);
+        continue;
+      }
+      if (visible(candidate)) elements.push(candidate);
+    }
+
+    for (const element of elements) {
+      const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+      const foregroundStyle = styleOf(element);
+      const textColor = parseColor(foregroundStyle.webkitTextFillColor || foregroundStyle.color);
+      if (!textColor) {
+        addUnmeasurable("unsupported-foreground-color", text);
+        continue;
+      }
+      if (textColor.a === 0) {
+        addUnmeasurable("transparent-or-gradient-text", text);
+        continue;
+      }
+
+      let background: Color = { r: 0, g: 0, b: 0, a: 0 };
+      let reason: string | null = null;
+      let current: Element | null = element;
+      while (current && background.a < 0.999) {
+        const style = styleOf(current);
+        if (style.opacity !== "1" && Number.parseFloat(style.opacity) < 0.999) {
+          reason = "ancestor-opacity-compositing";
+          break;
+        }
+        if (style.backgroundImage !== "none") {
+          reason = "background-image-or-gradient";
+          break;
+        }
+        if (style.backdropFilter !== "none" || (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter && (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter !== "none") {
+          reason = "backdrop-filter";
+          break;
+        }
+        if (hasPaintedPseudo(current)) {
+          reason = "painted-pseudo-element";
+          break;
+        }
+        const backgroundColor = parseColor(style.backgroundColor);
+        if (!backgroundColor) {
+          reason = "unsupported-background-color";
+          break;
+        }
+        background = over(background, backgroundColor);
+        current = current.parentElement;
+      }
+      if (reason) {
+        addUnmeasurable(reason, text);
+        continue;
+      }
+      if (background.a < 0.999) {
+        // The browser paints the initial containing block on a white canvas
+        // when every DOM background remains transparent.
+        background = over(background, { r: 255, g: 255, b: 255, a: 1 });
+      }
+
+      const fontSize = Number.parseFloat(foregroundStyle.fontSize);
+      const fontWeight = Number.parseInt(foregroundStyle.fontWeight, 10) || 400;
+      const target = fontSize >= 24 || (fontSize >= 18.67 && fontWeight >= 700) ? 3 : 4.5;
+      const measuredRatio = ratio(textColor, background);
+      measured += 1;
+      if (measuredRatio + 0.001 < target) {
+        failures.push({
+          text: text.slice(0, 100),
+          ratio: Number(measuredRatio.toFixed(2)),
+          target,
+          tag: element.tagName.toLowerCase(),
+          foreground: foregroundStyle.webkitTextFillColor || foregroundStyle.color,
+          background: `rgb(${Math.round(background.r)}, ${Math.round(background.g)}, ${Math.round(background.b)})`,
+          className: typeof element.className === "string" ? element.className.slice(0, 100) : "",
+          ancestors: [element.parentElement, element.parentElement?.parentElement].filter((ancestor): ancestor is Element => Boolean(ancestor)).map((ancestor) => `${ancestor.tagName.toLowerCase()}[${String((ancestor as HTMLElement).className)}] color=${getComputedStyle(ancestor).color} bg=${getComputedStyle(ancestor).backgroundColor}`),
+        });
+      }
+    }
+
+    return {
+      inspectedTextNodes: elements.length,
+      measured,
+      failures,
+      unmeasurable: [...unmeasurable].map(([reason, value]) => ({ reason, ...value })),
+    };
+  });
+}
+
+async function inspectFocusAndMotion(page: Page) {
+  await page.keyboard.press("Tab");
+  const focus = await page.evaluate(() => {
+    const target = document.activeElement;
+    if (!(target instanceof HTMLElement) || target === document.body) return null;
+    const style = getComputedStyle(target);
+    const hasOutline = style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0;
+    return {
+      tag: target.tagName.toLowerCase(),
+      accessibleName: target.getAttribute("aria-label") ?? target.textContent?.trim().slice(0, 80) ?? "",
+      focusVisible: target.matches(":focus-visible"),
+      indicator: hasOutline || style.boxShadow !== "none",
+      outline: `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}`,
+      boxShadow: style.boxShadow,
+    };
+  });
+  const motion = await page.evaluate(() => ({
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    activeAnimations: document.getAnimations().filter((animation) => animation.playState === "running").slice(0, 32).map((animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      const timing = animation.effect?.getComputedTiming();
+      return {
+        target: target instanceof Element ? `${target.tagName.toLowerCase()}.${String(target.className).slice(0, 80)}` : "unknown",
+        duration: timing?.duration ?? 0,
+      };
+    }),
+  }));
+  return { focus, motion };
+}
+
+for (const scenario of familyScenarios) {
+  test(`visual family evidence · ${scenario.id}${scenario.protected ? " @protected" : ""}`, async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    test.skip(testInfo.project.name.includes("mobile"), "One deterministic capture per matrix cell; primitive snapshots retain desktop/mobile projects.");
+    test.skip(Boolean(scenario.protected) !== testInfo.project.name.includes("authenticated"), "Use the matching public or official authenticated browser state.");
+    await prepareFamilyScenario(page, scenario);
+    const response = await page.goto(scenario.route, { waitUntil: "domcontentloaded" });
+    expect(response?.status(), `${scenario.id} HTTP status`).toBeLessThan(400);
+    await expect(page.locator("body")).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    await expect(page.locator("html")).toHaveAttribute("lang", scenario.locale);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scenario.theme);
+    await expect(page.locator("html")).toHaveAttribute("data-display-mode", scenario.mode);
+
+    const finalUrl = new URL(page.url());
+    if (scenario.finalPath) expect(finalUrl.pathname, `${scenario.id} redirect target`).toBe(scenario.finalPath);
+    const paletteId = resolvePageSurfacePalette(finalUrl.pathname);
+    if (paletteId) {
+      await expect.poll(() => page.evaluate(() => document.body.dataset.cmmPagePalette), {
+        message: `${scenario.id} deferred family palette applied before visual inspection`,
+      }).toBe(paletteId);
+    }
+    const main = page.locator("main").first();
+    const content = await main.count() ? main : page.locator("body");
+    await expect(content).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+      main: document.querySelector("main")?.scrollWidth ?? null,
+      offenders: [...document.querySelectorAll("body *")].flatMap((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.right > document.documentElement.clientWidth + 0.5
+          ? [{ tag: element.tagName.toLowerCase(), className: typeof element.className === "string" ? element.className.slice(0, 100) : "", right: Math.round(rect.right * 10) / 10, width: Math.round(rect.width * 10) / 10 }]
+          : [];
+      }).slice(0, 8),
+    }));
+    expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
+
+    const contrast = await inspectRenderedTextContrast(page);
+    expect(contrast.measured > 0 || contrast.unmeasurable.length > 0, `${scenario.id} rendered text is measured or explicitly qualified as unmeasurable`).toBe(true);
+    expect(contrast.failures, `${scenario.id} WCAG AA contrast failures`).toEqual([]);
+    const accessibility = await inspectFocusAndMotion(page);
+    expect(accessibility.focus, `${scenario.id} first keyboard focus target`).not.toBeNull();
+    expect(accessibility.focus?.focusVisible, `${scenario.id} keyboard focus-visible`).toBe(true);
+    expect(accessibility.focus?.indicator, `${scenario.id} visible focus indicator`).toBe(true);
+    expect(accessibility.motion.reducedMotion, `${scenario.id} reduced-motion preference`).toBe(true);
+    expect(accessibility.motion.activeAnimations.every((animation) => Number(animation.duration) <= 16.7), `${scenario.id} reduced-motion animations remain at or below one frame`).toBe(true);
+
+    await mkdir(evidenceDirectory, { recursive: true });
+    const evidence = {
+      schemaVersion: 1,
+      candidateSha: evidenceCandidateSha,
+      scenario,
+      finalUrl: page.url(),
+      viewport: dimensions,
+      rendered: {
+        locale: await page.locator("html").getAttribute("lang"),
+        theme: await page.locator("html").getAttribute("data-theme"),
+        displayMode: await page.locator("html").getAttribute("data-display-mode"),
+        familyHeaderTone: await page.evaluate(() => document.querySelector("[data-cmm-family-header]")?.getAttribute("data-cmm-family-header") ?? null),
+      },
+      contrast,
+      accessibility,
+    };
+    const evidencePath = path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`);
+    await writeFile(evidencePath, `${JSON.stringify({ ...evidence, screenshot: "Playwright test result screenshot attachment" }, null, 2)}\n`, "utf8");
+  });
+}
+
 async function assertNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
     content: document.documentElement.scrollWidth,
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
-}
-
-async function assertTextContrast(locator: Locator) {
-  const ratio = await locator.evaluate((node) => {
-    const style = getComputedStyle(node);
-    const channels = style.color.match(/[\d.]+/g)?.map(Number);
-    if (!channels || channels.length < 3) throw new Error(`Unsupported computed color: ${style.color}`);
-    const convert = (channel: number) => {
-      const c = channel / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    };
-    const foreground = 0.2126 * convert(channels[0]!) + 0.7152 * convert(channels[1]!) + 0.0722 * convert(channels[2]!);
-    // Approximate the translucent white field surface with a slightly darker
-    // neutral to avoid overstating contrast on the page's pale background.
-    const surface = 0.2126 * convert(248) + 0.7152 * convert(248) + 0.0722 * convert(248);
-    const lighter = Math.max(foreground, surface);
-    const darker = Math.min(foreground, surface);
-    return (lighter + 0.05) / (darker + 0.05);
-  });
-  expect(ratio, "text contrast ratio").toBeGreaterThanOrEqual(4.5);
 }
 
 for (const mode of modes) {
@@ -63,7 +393,10 @@ for (const mode of modes) {
 
     const deliveryLabel = form.getByText("Mode d'envoi *");
     await expect(deliveryLabel).toBeVisible();
-    await assertTextContrast(deliveryLabel);
+    const renderedContrast = await inspectRenderedTextContrast(page);
+    expect(renderedContrast.measured > 0 || renderedContrast.unmeasurable.length > 0,
+      "Contact text is measured or explicitly qualified as unmeasurable").toBe(true);
+    expect(renderedContrast.failures, "Contact WCAG AA contrast failures").toEqual([]);
     const deliveryOption = form.getByRole("button", { name: /envoi automatique/i });
     await deliveryOption.focus();
     await expect(deliveryOption).toBeFocused();

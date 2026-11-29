@@ -153,7 +153,7 @@ function RouteResultSummary({
             <span className="text-4xl font-black tracking-tighter text-white sm:text-5xl">{totalMinutes}</span>
             <span className="text-sm font-black uppercase tracking-widest text-emerald-200">min déplacement</span>
           </div>
-          <dl className="grid gap-2 text-sm text-white/80 sm:grid-cols-3" data-route-operational-budget>
+            <dl className="grid gap-2 text-sm text-white sm:grid-cols-3" data-route-operational-budget>
             <div><dt className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">Déplacement</dt><dd className="mt-1 font-bold">{totalMinutes} min</dd></div>
             <div><dt className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">Durée d’action</dt><dd className="mt-1 font-bold">{serviceMinutes === null ? "Non fiable" : actionDurationLabel}</dd></div>
             <div><dt className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">Créneau total</dt><dd className="mt-1 font-bold">{operationalTotalMinutes === null ? "Non disponible" : operationalTotalLabel}</dd></div>
@@ -225,7 +225,7 @@ function RouteGroupSelection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
             <p className="cmm-text-caption font-black uppercase tracking-[0.28em] text-emerald-100/68">{fr ? (isLoop ? "Boucles coordonnées" : "Trajets ouverts coordonnés") : (isLoop ? "Coordinated loops" : "Coordinated open routes")}</p>
-          <p className="mt-2 text-sm font-semibold text-white/80">{fr ? (isLoop ? "Chaque groupe reçoit une boucle différente afin de couvrir davantage de rues." : "Chaque groupe reçoit un trajet ouvert différent afin de couvrir davantage de rues.") : (isLoop ? "Each group receives a different loop to cover more streets." : "Each group receives a different open route to cover more streets.")}</p>
+          <p className="mt-2 text-sm font-semibold text-white">{fr ? (isLoop ? "Chaque groupe reçoit une boucle différente afin de couvrir davantage de rues." : "Chaque groupe reçoit un trajet ouvert différent afin de couvrir davantage de rues.") : (isLoop ? "Each group receives a different loop to cover more streets." : "Each group receives a different open route to cover more streets.")}</p>
         </div>
         <fieldset className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2" aria-label={fr ? "Différencier les itinéraires par" : "Differentiate routes by"}>
           <legend className="px-1 cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-100/70">{fr ? "Différencier les itinéraires par" : "Differentiate routes by"}</legend>

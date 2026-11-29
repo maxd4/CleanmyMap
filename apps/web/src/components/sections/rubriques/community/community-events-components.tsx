@@ -31,7 +31,7 @@ export const EventListStates = memo(function EventListStates({
 }) {
   if (eventsLoading) {
     return (
-      <p className="cmm-text-small cmm-text-muted" role="status" aria-live="polite">
+      <p className="cmm-text-small text-slate-700 dark:text-slate-100" role="status" aria-live="polite">
         Missions en cours de chargement…
       </p>
     );

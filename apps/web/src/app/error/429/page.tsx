@@ -50,9 +50,9 @@ export default function RateLimitErrorPage() {
           </CmmButton>
         </SystemStateAction>
 
-        <p className="text-xs leading-5 text-slate-500">
+        <p className="text-xs leading-5 text-slate-500 dark:text-slate-300">
           Si le problème persiste, contactez-nous à{" "}
-          <a className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4" href={`mailto:${contactEmail}`}>
+          <a className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 dark:text-slate-200 dark:decoration-slate-500" href={`mailto:${contactEmail}`}>
             {contactEmail}
           </a>
         </p>
