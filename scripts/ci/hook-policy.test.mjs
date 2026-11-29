@@ -21,6 +21,13 @@ function currentSection(document, heading) {
   return sectionMatching(document, new RegExp(`^## ${heading}\\s*$`, "m"), heading);
 }
 
+function ruleSection(document, ruleId, title) {
+  const heading = `### ${ruleId} — ${title}`;
+  const start = document.indexOf(heading);
+  assert.notEqual(start, -1, `missing governance rule: ${ruleId}`);
+  return document.slice(start + heading.length).split(/^### /m, 1)[0].split(/^## /m, 1)[0];
+}
+
 test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratchets", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
@@ -336,6 +343,16 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(rootAgents, /ruleset actif l'accorde explicitement/i);
   assert.match(rootAgents, /hooks, contrôles obligatoires.*protections de sécurité/i);
   assert.match(rootAgents, /COMMIT_READY.*PUSH_READY.*PUBLISHED.*INTEGRATION_VALIDATED.*RELEASE_READY.*COMPLETED/s);
+  const r05 = ruleSection(rootAgents, "R05", "BLOCAGE DÉMONTRÉ");
+  const r09 = ruleSection(rootAgents, "R09", "VALIDATIONS PROPORTIONNÉES");
+  const r12 = ruleSection(rootAgents, "R12", "CLÔTURE CONTRÔLÉE");
+  assert.match(r05, /échec corrigeable.*étape intermédiaire.*diagnostiquer.*corriger.*revalider.*poursuivre/s);
+  assert.match(r05, /obstacle externe.*épuisement des solutions autorisées.*coordination avec les writers/i);
+  assert.match(r09, /branches manquantes.*tests comportementaux.*nouvelle mesure.*jusqu'à conformité/s);
+  assert.match(r09, /rejet du pre-push.*commit correctif attribué.*relancer la publication normale/s);
+  assert.match(r12, /manque de temps.*validation échoue/);
+  assert.match(r12, /solutions autorisées ont été épuisées.*writers concernés ont été coordonnés/s);
+  assert.match(r12, /commit attribué.*push normal.*convergence `HEAD = origin\/main`, ahead\/behind `0\/0`/);
   assert.match(scriptsAgents, /WORKTREE_LIVE.*STAGED.*COMMITTED_SNAPSHOT.*PUSH_CANDIDATE/);
   assert.match(rootAgents, /Chaque writer peut travailler simultanément sur `main`/);
   assert.match(rootAgents, /un worktree dirty ne bloque jamais les opérations indépendantes/i);
@@ -356,6 +373,9 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.equal(releaseSkill, releaseSkillMirror);
   assert.match(releaseSkill, /R11.*autorisation d'update explicitement accordée par un\s+ruleset à l'identité de publication/s);
   assert.doesNotMatch(releaseSkill, /protections actives, sans bypass/i);
+  assert.match(releaseSkill, /échec.*diagnostic et les corrections autorisées.*nouvelle validation conforme/s);
+  assert.match(releaseSkill, /rejet du pre-push.*commit attribué.*nouvelle tentative/s);
+  assert.match(releaseSkill, /R05, R09 et R12 dans `AGENTS\.md`/);
   assert.match(supabaseRunbook, /Les règles R03\/R10 distinguent la publication Git de l'application DB/);
   assert.doesNotMatch(supabaseRunbook, /deux états séparés selon\s+Les règles R03\/R10/);
 });

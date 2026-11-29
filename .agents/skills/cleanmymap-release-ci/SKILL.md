@@ -34,6 +34,14 @@ techniques de CI/release.
 5. Tester les changements de garde-fou avec cas qui doit réussir et cas qui doit échouer, selon la gouvernance scoped.
 6. Pour toute publication Web runtime, exiger la preuve V8 liée au SHA et le gate ciblé par fichier dérivé du diff Git exact ; une couverture sous seuil ou `NOT_MEASURED` ne vaut jamais `PASS` et interdit la publication normale.
 
+Si un test, lint, typecheck, seuil de couverture ou hook échoue dans le périmètre
+attribué, poursuivre le diagnostic et les corrections autorisées jusqu'à une
+nouvelle validation conforme ; un rejet du pre-push appelle une correction, un
+commit attribué et une nouvelle tentative avec les hooks normaux. La clôture
+normale après modification exige le push et la convergence `0/0`. Les règles
+universelles de reprise, de blocage externe et de clôture restent définies par
+R05, R09 et R12 dans `AGENTS.md`.
+
 ## Livraison
 
-Appliquer le workflow Git documenté dans le checkout Codex, avec allowlist et préservation des autres writers ; le skill ne redéfinit pas la politique Git. Ne pas demander de publication hors périmètre. À clôture, citer preuves observées et blocages sans inventer un `PASS`.
+Appliquer le workflow Git documenté dans le checkout Codex, avec allowlist et préservation des autres writers ; le skill ne redéfinit pas la politique Git. À clôture, citer preuves observées et tout blocage externe démontré sans inventer un `PASS`.
