@@ -1,6 +1,6 @@
 -- PostgreSQL behavior for organization-only Actions, access isolation and retained registrations.
 begin;
-select plan(21);
+select plan(25);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
@@ -23,6 +23,18 @@ select set_config('test.internal_alpha_org_id',(select id::text from public.orga
 select set_config('test.internal_beta_org_id',(select id::text from public.organizations where partner_entry_id='test-enterprise-internal-beta'),true);
 select set_config('test.internal_member_id',(select id::text from public.organization_memberships where clerk_user_id='clerk-internal-member-a'),true);
 select set_config('test.internal_site_id','00000000-0000-4000-8000-000000000615',true);
+select is((select clerk_user_id from public.organization_memberships
+  where organization_id=current_setting('test.internal_alpha_org_id')::uuid and member_role='owner' and state='active'),
+  'clerk-internal-owner-a','Alpha fixture owner is the verified organization owner');
+select ok(current_setting('test.internal_alpha_org_id')::uuid <> current_setting('test.internal_beta_org_id')::uuid
+  and exists(select 1 from public.organization_memberships
+    where organization_id=current_setting('test.internal_beta_org_id')::uuid
+      and clerk_user_id='clerk-internal-owner-b' and member_role='owner' and state='active'),
+  'Beta fixture has its own verified owner and distinct organization identity');
+select is((select count(*)::integer from public.organization_memberships
+  where id=current_setting('test.internal_member_id')::uuid and organization_id=current_setting('test.internal_alpha_org_id')::uuid
+    and clerk_user_id='clerk-internal-member-a' and member_role='member' and state='active'),
+  1,'internal fixture actor is an active Alpha member');
 
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-action-proof"}',true);
@@ -48,7 +60,11 @@ select lives_ok($test$
   )
 $test$,'canonical Action creation attaches an internal collection to its verified organization');
 reset role;
-select set_config('test.internal_action_id',(select id::text from public.actions where client_request_id='internal-action-create'),true);
+select set_config('test.internal_action_id',coalesce(
+  (select id::text from public.actions where client_request_id='internal-action-create'),
+  '00000000-0000-4000-8000-000000000699'),true);
+select is((select count(*)::integer from public.actions where id=current_setting('test.internal_action_id')::uuid),
+  1,'canonical internal Action creation persisted exactly one action');
 select is((select site_id from public.action_organizations where action_id=current_setting('test.internal_action_id')::uuid),current_setting('test.internal_site_id')::uuid,'authorized establishment is attached during canonical creation');
 select throws_ok($test$
   update public.actions set organizer_type='association',organizer_id='forged-organizer-ref'
@@ -107,12 +123,15 @@ select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-a
 select set_config('request.jwt.claim.role','service_role',true);
 select ok(((public.read_organization_member_collections(
   current_setting('test.internal_alpha_org_id')::uuid,
-  'clerk-internal-member-a',0)->'actions') @> jsonb_build_array(jsonb_build_object('id',current_setting('test.internal_action_id')::uuid))),
+  'clerk-internal-member-a',0)->'actions') @> jsonb_build_array(jsonb_build_object('id',current_setting('test.internal_action_id')::uuid)))
+  and exists(select 1 from public.actions where id=current_setting('test.internal_action_id')::uuid),
   'authorized active member can discover the internal collection through the private organization projection');
 select throws_ok($test$select public.read_organization_member_collections(
   current_setting('test.internal_beta_org_id')::uuid,
   'clerk-internal-owner-b',0)$test$,'42501','scope unavailable','another organization cannot discover the internal collection through its private projection');
-select ok(not exists(select 1 from public.actions_map_feed() feed where feed.id=current_setting('test.internal_action_id')::uuid),'public map projection excludes an internal collection');
+select ok(exists(select 1 from public.actions where id=current_setting('test.internal_action_id')::uuid)
+  and not exists(select 1 from public.actions_map_feed() feed where feed.id=current_setting('test.internal_action_id')::uuid),
+  'public map projection excludes the successfully created internal collection');
 
 select throws_ok($test$
   select * from public.mutate_internal_action_registration(

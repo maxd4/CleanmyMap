@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   ALL_CI_E2E_PROJECTS,
   CI_EXECUTABLE_PROJECTS,
+  FULL_COMPATIBILITY_PROJECTS,
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
 } from "./e2e-project-catalog.mjs";
@@ -18,6 +19,7 @@ import {
 import {
   assertUnmappedSpecsExecutedInReport,
   collectExecutedSpecFilesFromReport,
+  resolvePersistentProjects,
 } from "../../e2e/run-github-actions-persistent.mjs";
 
 function listE2eSpecsRecursively(dir, prefix = "e2e") {
@@ -161,27 +163,58 @@ test("enterprise organization migrations select only their PostgreSQL contract i
   assert.equal(plan.validate_all_sql, false);
 });
 
-test("internal organization migrations select only scoped PostgreSQL proofs", () => {
+test("internal organization migrations select internal, Actions, public projection, and authenticated E2E proofs", () => {
   const plan = planE2eAndSql({
     eventName: "push",
     validationMode: "DEVELOPMENT",
     changedFiles: [
       "apps/web/supabase/migrations/20261129150000_internal_organization_action_access.sql",
-      "apps/web/supabase/migrations/20261129160000_reconcile_brigade_verte_historical_actions.sql",
       "apps/web/supabase/migrations/20261129170000_protect_linked_action_organizer_identity.sql",
+      "apps/web/supabase/migrations/20261129160000_reconcile_brigade_verte_historical_actions.sql",
     ],
   });
-  assert.equal(plan.e2e_should_run, false);
+
+  assert.equal(plan.e2e_should_run, true);
   assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.run_persistent_e2e, true);
+  assert.deepEqual(plan.playwright_projects.split(",").sort(), [
+    "action sharing",
+    "enterprise organization",
+    "local public",
+  ]);
   assert.equal(plan.sql_should_run, true);
   assert.equal(plan.validate_all_sql, false);
   assert.deepEqual(plan.sql_proof_targets.split(",").sort(), [
-    "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql",
+    "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+    "apps/web/supabase/tests/action-needs-contract.pgtap.sql",
+    "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
     "apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql",
     "apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql",
+    "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql",
+    "apps/web/supabase/tests/public-action-map-reconstruction-projection.pgtap.sql",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/enterprise-internal-action-concurrency.mjs",
   ].sort());
+  assert.ok(!plan.sql_proof_targets.includes("enterprise-organization-foundation.pgtap.sql"));
+});
+
+test("internal access migration selects only internal consumers without a foreign Brigade Verte migration", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: [
+      "apps/web/supabase/migrations/20261129150000_internal_organization_action_access.sql",
+      "apps/web/supabase/migrations/20261129170000_protect_linked_action_organizer_identity.sql",
+    ],
+  });
+
+  assert.equal(plan.sql_should_run, true);
+  assert.equal(plan.validate_all_sql, false);
+  assert.ok(plan.sql_proof_targets.includes("enterprise-internal-action-access.pgtap.sql"));
+  assert.ok(plan.sql_proof_targets.includes("action-needs-contract.pgtap.sql"));
+  assert.ok(plan.sql_proof_targets.includes("action-statistical-public-views.pgtap.sql"));
+  assert.ok(plan.sql_proof_targets.includes("public-action-map-reconstruction-projection.pgtap.sql"));
+  assert.ok(!plan.sql_proof_targets.includes("brigade-verte-historical-reconciliation.pgtap.sql"));
 });
 
 test("isolated SPOGOMI migration selects only domain SQL contracts", () => {
@@ -202,6 +235,7 @@ test("isolated SPOGOMI migration selects only domain SQL contracts", () => {
 test("FULL validation mode or schedule runs the complete campaign", () => {
   for (const input of [
     { eventName: "workflow_dispatch", validationMode: "FULL", changedFiles: ["README.md"] },
+    { eventName: "workflow_dispatch", validationMode: "RELEASE", changedFiles: ["README.md"] },
     { eventName: "schedule", validationMode: "DEVELOPMENT", changedFiles: [] },
   ]) {
     const plan = planE2eAndSql(input);
@@ -209,10 +243,43 @@ test("FULL validation mode or schedule runs the complete campaign", () => {
     assert.equal(plan.run_spogomi_integration, true);
     assert.equal(plan.run_spogomi_business_tests, true);
     assert.equal(plan.run_persistent_e2e, true);
+    assert.equal(plan.run_browser_compatibility, true);
+    assert.deepEqual(
+      plan.playwright_projects.split(",").slice(-FULL_COMPATIBILITY_PROJECTS.length),
+      FULL_COMPATIBILITY_PROJECTS,
+    );
+    assert.equal(plan.playwright_projects.split(",").includes("compat chromium"), false);
     assert.equal(plan.sql_should_run, true);
     assert.equal(plan.sql_proof_targets, "");
     assert.equal(plan.validate_all_sql, true);
   }
+});
+
+test("DEVELOPMENT plans do not add the full Firefox/WebKit compatibility campaign", () => {
+  const targeted = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["e2e/annuaire-public-cleanliness.test.ts"],
+  });
+  const uncertain = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: [],
+    scopeUncertain: true,
+  });
+
+  assert.equal(targeted.run_browser_compatibility, false);
+  assert.equal(uncertain.run_browser_compatibility, false);
+  assert.ok(!targeted.playwright_projects.includes("compat firefox"));
+  assert.ok(!uncertain.playwright_projects.includes("compat webkit"));
+});
+
+test("persistent E2E runner accepts only cataloged full compatibility project names", () => {
+  assert.deepEqual(resolvePersistentProjects("compat firefox,compat webkit"), [
+    "compat firefox",
+    "compat webkit",
+  ]);
+  assert.throws(() => resolvePersistentProjects("compat chromium"), /Unsupported Playwright project/);
 });
 
 test("signalements API, route-reference-action-sharing spec, bootstrap infra, and uncertain scope select safely", () => {
@@ -419,6 +486,24 @@ test("catalog changes, separated domain projects, PR SHA digest, and Playwright 
     );
   }
 
+  const expectedCompatibilitySpecs = [
+    "e2e/homepage-reveal.spec.ts",
+    "e2e/pdf-export-browser-report.test.ts",
+    "e2e/public-first-campaign.spec.ts",
+    "e2e/public-interactions-campaign-3a.spec.ts",
+    "e2e/reports-public.test.ts",
+    "e2e/smoke-public.spec.ts",
+  ];
+  for (const name of FULL_COMPATIBILITY_PROJECTS) {
+    const testMatch = pwProjects.get(name);
+    assert.ok(testMatch, `playwright.config.ts missing literal compatibility project: ${name}`);
+    assert.deepEqual(
+      e2eFiles.filter((file) => testMatch.test(file)).sort(),
+      expectedCompatibilitySpecs,
+      `${name} must run the same curated cross-browser suite`,
+    );
+  }
+
   // Every spec matched by non-CI Playwright projects must still be explicitly accounted for.
   const ciSet = new Set(ALL_CI_E2E_PROJECTS);
   for (const [name, pwTestMatch] of pwProjects.entries()) {
@@ -457,7 +542,16 @@ test("persistent lane validates Clerk before setup and avoids unconditional Play
       workflow.indexOf("Start ephemeral Supabase"),
   );
   assert.equal(workflow.includes("Verify persistent Playwright projects are listable"), false);
-  assert.ok(workflow.includes("timeout-minutes: 45"), "persistent lane must retain its bounded job timeout");
+  assert.ok(workflow.includes("timeout-minutes: 60"), "persistent FULL/RELEASE lane must leave bounded headroom for the browser matrix");
+  assert.ok(workflow.includes("run_browser_compatibility: ${{ steps.select.outputs.run_browser_compatibility }}"));
+  assert.ok(workflow.includes("browsers+=(firefox webkit)"));
+  assert.ok(workflow.includes("playwright install-deps \"${browsers[@]}\""));
+  assert.ok(workflow.includes("Portable script contracts (${{ matrix.os }})"));
+  for (const os of ["windows-latest", "ubuntu-latest", "macos-latest"]) {
+    assert.ok(workflow.includes(os), `portable script matrix missing ${os}`);
+  }
+  assert.ok(workflow.includes("npm run test:portable:scripts"));
+  assert.ok(workflow.includes("audit:repository-tree:self-test"));
 });
 
 test("settings authenticated and homepage chromium dependencies trigger catalog, selector, and workflows", () => {
@@ -497,6 +591,8 @@ test("settings authenticated and homepage chromium dependencies trigger catalog,
     "apps/web/src/components/accueil/**",
     "apps/web/src/lib/accueil/**",
     "scripts/dev/**",
+    "scripts/ci/**",
+    ".githooks/**",
     "e2e/**/*.spec.ts",
     "e2e/**/*.test.ts",
     "package.json",

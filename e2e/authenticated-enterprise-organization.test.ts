@@ -212,6 +212,23 @@ test("two Clerk Development accounts share only their authorized organization wo
     queryEphemeralDatabase(`update public.actions set status='approved',published_at=now(),review_state='approved' where id=${quote(internalActionId)}::uuid;`);
     await expect(page.getByText(internalTitle)).toBeVisible();
     await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
+    const publicActionProjections = await page.evaluate(async actionId => {
+      const [mapResponse, listResponse] = await Promise.all([
+        fetch("/api/actions/map?types=action&status=approved&floorDate=all&limit=200"),
+        fetch("/api/actions?types=action&status=approved&limit=200"),
+      ]);
+      const [mapPayload, listPayload] = await Promise.all([
+        mapResponse.json() as Promise<{ items?: Array<{ id: string }> }>,
+        listResponse.json() as Promise<{ items?: Array<{ id: string }> }>,
+      ]);
+      return {
+        mapStatus: mapResponse.status,
+        listStatus: listResponse.status,
+        inMap: mapPayload.items?.some(item => item.id === actionId) ?? false,
+        inList: listPayload.items?.some(item => item.id === actionId) ?? false,
+      };
+    }, internalActionId);
+    expect(publicActionProjections).toEqual({ mapStatus: 200, listStatus: 200, inMap: false, inList: false });
     await expect.poll(async () => page.evaluate(async ({ organizationId, actionId }) => {
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
       const workspace = (await response.json()).workspace as { actions: Array<{ id: string; site_id: string | null }> };

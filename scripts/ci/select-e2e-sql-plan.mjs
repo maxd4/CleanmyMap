@@ -7,6 +7,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import {
   ALL_CI_E2E_PROJECTS,
+  FULL_COMPATIBILITY_PROJECTS,
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
 } from "./e2e-project-catalog.mjs";
@@ -110,14 +111,18 @@ function findUnmappedActiveE2eFiles(activeE2eFiles = []) {
     .sort();
 }
 
-function fullConservativePlan(reason, { runSpogomiBusinessTests = false, activeE2eFiles = [] } = {}) {
+function fullConservativePlan(reason, { runSpogomiBusinessTests = false, runBrowserCompatibility = false, activeE2eFiles = [] } = {}) {
   return {
     docs_only: false,
     e2e_should_run: true,
     run_spogomi_integration: true,
     run_spogomi_business_tests: runSpogomiBusinessTests,
     run_persistent_e2e: true,
-    playwright_projects: ALL_CI_E2E_PROJECTS.join(","),
+    run_browser_compatibility: runBrowserCompatibility,
+    playwright_projects: [
+      ...ALL_CI_E2E_PROJECTS,
+      ...(runBrowserCompatibility ? FULL_COMPATIBILITY_PROJECTS : []),
+    ].join(","),
     unmapped_e2e_files: findUnmappedActiveE2eFiles(activeE2eFiles).join(","),
     sql_should_run: true,
     sql_proof_targets: "",
@@ -143,10 +148,18 @@ export function planE2eAndSql({
   const mode = String(validationMode ?? "DEVELOPMENT").trim().toUpperCase() || "DEVELOPMENT";
   const event = String(eventName ?? "push").trim();
 
-  if (event === "schedule" || mode === "FULL") {
+  if (event === "schedule" || mode === "FULL" || mode === "RELEASE") {
     return fullConservativePlan(
-      event === "schedule" ? "scheduled-full-campaign" : "full-validation-mode",
-      { runSpogomiBusinessTests: true, activeE2eFiles: activeE2eList ?? [] },
+      event === "schedule"
+        ? "scheduled-full-campaign"
+        : mode === "RELEASE"
+          ? "release-validation-mode"
+          : "full-validation-mode",
+      {
+        runSpogomiBusinessTests: true,
+        runBrowserCompatibility: true,
+        activeE2eFiles: activeE2eList ?? [],
+      },
     );
   }
 
@@ -163,6 +176,7 @@ export function planE2eAndSql({
       run_spogomi_integration: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
+      run_browser_compatibility: false,
       playwright_projects: "",
       unmapped_e2e_files: "",
       sql_should_run: false,
@@ -179,6 +193,7 @@ export function planE2eAndSql({
       run_spogomi_integration: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
+      run_browser_compatibility: false,
       playwright_projects: "",
       unmapped_e2e_files: "",
       sql_should_run: false,
@@ -226,6 +241,15 @@ export function planE2eAndSql({
       sqlTargets.add("apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql");
       sqlTargets.add("apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql");
       sqlTargets.add("e2e/enterprise-internal-action-concurrency.mjs");
+      // Internal access changes share Actions APIs and must remain absent from
+      // public needs, map/search, and export projections.
+      sqlTargets.add("apps/web/supabase/tests/action-needs-contract.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/action-statistical-public-views.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/public-action-map-reconstruction-projection.pgtap.sql");
+      projects.add("action sharing");
+      projects.add("enterprise organization");
+      projects.add("local public");
     } else {
       sqlTargets.add("apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql");
     }
@@ -303,6 +327,7 @@ export function planE2eAndSql({
     // Already covered by ci.yml web-tests on push/PR; reserved for FULL/schedule.
     run_spogomi_business_tests: false,
     run_persistent_e2e: runPersistentE2e,
+    run_browser_compatibility: false,
     playwright_projects: [...projects].join(","),
     unmapped_e2e_files: [...unmappedE2eFiles].sort().join(","),
     sql_should_run: sqlShouldRun,
