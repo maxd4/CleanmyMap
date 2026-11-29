@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pageFamiliesManifest from "../apps/web/src/lib/ui/page-families/page-families.manifest.json";
@@ -22,26 +23,28 @@ type FamilyScenario = {
   finalPath?: string;
   exception?: string;
   protected?: boolean;
+  expectedHeading?: RegExp;
+  adminRequired?: boolean;
 };
 
 const familyScenarios: FamilyScenario[] = [
   { id: "family-homepage", route: "/", family: "homepage", viewport: 1440, locale: "fr", mode: "exhaustif", theme: "mixed" },
-  { id: "family-accueil-pilotage", route: "/dashboard", family: "accueil-pilotage", viewport: 768, locale: "en", mode: "minimaliste", theme: "dark", protected: true },
-  { id: "family-agir", route: "/actions/new", family: "agir", viewport: 390, locale: "fr", mode: "sobre", theme: "mixed", protected: true },
-  { id: "family-cartographie-impact", route: "/actions/map", family: "cartographie-impact", viewport: 1280, locale: "en", mode: "exhaustif", theme: "dark", protected: true },
+  { id: "family-accueil-pilotage", route: "/dashboard", family: "accueil-pilotage", viewport: 768, locale: "en", mode: "minimaliste", theme: "dark", protected: true, expectedHeading: /dashboard|tableau de bord/i },
+  { id: "family-agir", route: "/actions/new", family: "agir", viewport: 390, locale: "fr", mode: "sobre", theme: "mixed", protected: true, expectedHeading: /organiser une action|organize an action/i },
+  { id: "family-cartographie-impact", route: "/actions/map", family: "cartographie-impact", viewport: 1280, locale: "en", mode: "exhaustif", theme: "dark", protected: true, expectedHeading: /cartographie des actions|actions map/i },
   { id: "family-reseau-discussions", route: "/sections/open-data", family: "reseau-discussions", viewport: 1920, locale: "fr", mode: "minimaliste", theme: "mixed" },
   { id: "family-apprendre", route: "/learn/comprendre", family: "apprendre", viewport: 1440, locale: "en", mode: "sobre", theme: "dark" },
   { id: "family-auth-onboarding", route: "/sign-in", family: "authentification", viewport: 390, locale: "fr", mode: "exhaustif", theme: "mixed" },
   { id: "family-legal", route: "/contact", family: "juridique", viewport: 1280, locale: "en", mode: "minimaliste", theme: "dark" },
   { id: "family-systeme", route: "/preview/actions/new", family: "systeme", viewport: 768, locale: "fr", mode: "sobre", theme: "mixed" },
-  { id: "family-administration", route: "/admin", family: "administration", viewport: 1920, locale: "en", mode: "exhaustif", theme: "dark", protected: true },
-  { id: "family-print-export", route: "/prints/report", family: "impression", viewport: 1440, locale: "fr", mode: "minimaliste", theme: "mixed", protected: true },
+  { id: "family-administration", route: "/admin", family: "administration", viewport: 1920, locale: "en", mode: "exhaustif", theme: "dark", protected: true, expectedHeading: /cockpit opérationnel/i, adminRequired: true },
+  { id: "family-print-export", route: "/prints/report", family: "impression", viewport: 1440, locale: "fr", mode: "minimaliste", theme: "mixed", protected: true, expectedHeading: /rapport d’impact imprimable|rapport d'impact imprimable/i },
   { id: "exception-explorer-sommaire", route: "/explorer", family: "apprendre", viewport: 390, locale: "fr", mode: "minimaliste", theme: "dark", exception: "explorer-sommaire" },
   { id: "exception-methodologie-impact", route: "/methodologie", family: "cartographie-impact", viewport: 768, locale: "en", mode: "sobre", theme: "mixed", exception: "methodologie-impact" },
-  { id: "exception-reports-impact", route: "/reports", family: "cartographie-impact", viewport: 1280, locale: "fr", mode: "exhaustif", theme: "dark", exception: "reports-impact", protected: true },
+  { id: "exception-reports-impact", route: "/reports", family: "cartographie-impact", viewport: 1280, locale: "fr", mode: "exhaustif", theme: "dark", exception: "reports-impact", protected: true, expectedHeading: /rapports d’impact|rapports d'impact|impact reports/i },
   { id: "exception-gamification-impact", route: "/sections/gamification", family: "cartographie-impact", viewport: 1440, locale: "en", mode: "minimaliste", theme: "mixed", exception: "reports-impact" },
   { id: "exception-annuaire-white-canvas", route: "/sections/annuaire", family: "reseau-discussions", viewport: 1920, locale: "fr", mode: "sobre", theme: "dark", exception: "annuaire-white-canvas" },
-  { id: "exception-partners-indigo", route: "/partners/dashboard", family: "reseau-discussions", viewport: 390, locale: "en", mode: "exhaustif", theme: "mixed", exception: "partners-indigo", protected: true },
+  { id: "exception-partners-indigo", route: "/partners/dashboard", family: "reseau-discussions", viewport: 390, locale: "en", mode: "exhaustif", theme: "mixed", exception: "partners-indigo", protected: true, expectedHeading: /gouvernance des partenariats|partnership governance/i, adminRequired: true },
   { id: "exception-rate-limit", route: "/error/429", family: "systeme", viewport: 768, locale: "fr", mode: "minimaliste", theme: "dark", exception: "error-429" },
   { id: "exception-weather-redirect", route: "/sections/weather", family: "agir", viewport: 1280, locale: "en", mode: "sobre", theme: "mixed", finalPath: "/actions/new" },
   { id: "exception-join-action", route: "/sections/rejoindre-une-action", family: "agir", viewport: 1440, locale: "fr", mode: "exhaustif", theme: "dark", exception: "join-action" },
@@ -56,7 +59,16 @@ assert.deepEqual(exercisedFamilyIds, manifestedFamilyIds, "visual family matrix 
 const evidenceDirectory = process.env.CMM_I3_EVIDENCE_DIR
   ? path.resolve(process.env.CMM_I3_EVIDENCE_DIR)
   : path.resolve(process.cwd(), "artifacts/validation/design-system-i3");
-const evidenceCandidateSha = process.env.CMM_I3_CANDIDATE_SHA ?? "UNBOUND_WORKTREE";
+function resolveVerifiedCandidateSha() {
+  const candidateSha = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim();
+  if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Visual evidence requires a complete Git HEAD SHA.");
+  const dirtyPaths = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim();
+  if (dirtyPaths) throw new Error("Visual evidence requires a clean committed runtime tree; candidate identity cannot be inferred from an environment variable.");
+  const requestedSha = process.env.CMM_I3_CANDIDATE_SHA?.trim();
+  if (requestedSha && requestedSha !== candidateSha) throw new Error("Requested visual candidate SHA does not match the checked out Git HEAD.");
+  return candidateSha;
+}
+const evidenceCandidateSha = resolveVerifiedCandidateSha();
 const visualPilotBaseUrl = process.env.CMM_VISUAL_PILOT_BASE_URL ?? "http://localhost:3000";
 
 async function prepare(page: Page, mode: (typeof modes)[number]) {
@@ -151,14 +163,23 @@ async function inspectRenderedTextContrast(page: Page) {
       const style = styleOf(element);
       const rects = element.getClientRects();
       return style.display !== "none" && style.visibility !== "hidden" && rects.length > 0 &&
-        [...rects].some((rect) => rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight);
+        [...rects].some((rect) => rect.width > 0 && rect.height > 0);
     };
     const scope = document.querySelector("main") ?? document.body;
-    const elements: Element[] = [];
+    const elements: Array<{ element: Element; text: string; foregroundColor: string | null }> = [];
     const failures: { text: string; ratio: number; target: number; tag: string; foreground: string; background: string; className: string; ancestors: string[] }[] = [];
     const unmeasurable = new Map<string, { count: number; examples: string[] }>();
     let measured = 0;
+    let numericTextCandidates = 0;
+    let numericTextMeasured = 0;
+    let numericTextUnmeasurable = 0;
+    let numericTextFilteredAsPictogram = 0;
+    const isNumericText = (value: string) => /\d/.test(value) && /^[\d\s.,%+\-]+$/.test(value);
     const addUnmeasurable = (reason: string, text: string) => {
+      if (isNumericText(text)) {
+        numericTextUnmeasurable += 1;
+        if (reason === "decorative-pictogram") numericTextFilteredAsPictogram += 1;
+      }
       const entry = unmeasurable.get(reason) ?? { count: 0, examples: [] };
       entry.count += 1;
       if (entry.examples.length < 4) entry.examples.push(text.slice(0, 100));
@@ -166,12 +187,21 @@ async function inspectRenderedTextContrast(page: Page) {
     };
 
     for (const candidate of scope.querySelectorAll("*")) {
+      const formControl = candidate.matches("input:not([type=hidden]), textarea, select");
       const hasDirectText = [...candidate.childNodes].some((node) =>
         node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()),
       );
-      if (!hasDirectText) continue;
-      const text = (candidate.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!hasDirectText && !formControl) continue;
+      const controlText = candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement
+        ? candidate.placeholder
+        : candidate instanceof HTMLSelectElement
+          ? candidate.selectedOptions[0]?.textContent ?? ""
+          : "";
+      const text = (formControl ? controlText : candidate.textContent ?? "").replace(/\s+/g, " ").trim();
       if (!text) continue;
+      if (!visible(candidate)) continue;
+      const numericText = isNumericText(text);
+      if (numericText) numericTextCandidates += 1;
       if (candidate.closest("svg")) {
         addUnmeasurable("svg-rendered-text", text);
         continue;
@@ -181,17 +211,22 @@ async function inspectRenderedTextContrast(page: Page) {
         addUnmeasurable("visually-hidden-text", text);
         continue;
       }
-      if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s0-9#*]+$/u.test(text)) {
+      if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s#*]+$/u.test(text)) {
         addUnmeasurable("decorative-pictogram", text);
         continue;
       }
-      if (visible(candidate)) elements.push(candidate);
+      const controlForegroundColor = candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement
+        ? getComputedStyle(candidate, "::placeholder").color
+        : candidate instanceof HTMLSelectElement
+          ? styleOf(candidate).color
+          : null;
+      elements.push({ element: candidate, text, foregroundColor: controlForegroundColor });
     }
 
-    for (const element of elements) {
-      const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+    for (const { element, text, foregroundColor: controlForegroundColor } of elements) {
       const foregroundStyle = styleOf(element);
-      const textColor = parseColor(foregroundStyle.webkitTextFillColor || foregroundStyle.color);
+      const foregroundColor = controlForegroundColor ?? (foregroundStyle.webkitTextFillColor || foregroundStyle.color);
+      const textColor = parseColor(foregroundColor);
       if (!textColor) {
         addUnmeasurable("unsupported-foreground-color", text);
         continue;
@@ -245,13 +280,14 @@ async function inspectRenderedTextContrast(page: Page) {
       const target = fontSize >= 24 || (fontSize >= 18.67 && fontWeight >= 700) ? 3 : 4.5;
       const measuredRatio = ratio(textColor, background);
       measured += 1;
+      if (isNumericText(text)) numericTextMeasured += 1;
       if (measuredRatio + 0.001 < target) {
         failures.push({
           text: text.slice(0, 100),
           ratio: Number(measuredRatio.toFixed(2)),
           target,
           tag: element.tagName.toLowerCase(),
-          foreground: foregroundStyle.webkitTextFillColor || foregroundStyle.color,
+          foreground: foregroundColor,
           background: `rgb(${Math.round(background.r)}, ${Math.round(background.g)}, ${Math.round(background.b)})`,
           className: typeof element.className === "string" ? element.className.slice(0, 100) : "",
           ancestors: [element.parentElement, element.parentElement?.parentElement].filter((ancestor): ancestor is Element => Boolean(ancestor)).map((ancestor) => `${ancestor.tagName.toLowerCase()}[${String((ancestor as HTMLElement).className)}] color=${getComputedStyle(ancestor).color} bg=${getComputedStyle(ancestor).backgroundColor}`),
@@ -262,6 +298,10 @@ async function inspectRenderedTextContrast(page: Page) {
     return {
       inspectedTextNodes: elements.length,
       measured,
+      numericTextCandidates,
+      numericTextMeasured,
+      numericTextUnmeasurable,
+      numericTextFilteredAsPictogram,
       failures,
       unmeasurable: [...unmeasurable].map(([reason, value]) => ({ reason, ...value })),
     };
@@ -301,11 +341,23 @@ async function inspectFocusAndMotion(page: Page) {
 for (const scenario of familyScenarios) {
   test(`visual family evidence · ${scenario.id}${scenario.protected ? " @protected" : ""}`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
+    expect(resolveVerifiedCandidateSha(), "runtime source remains the verified committed candidate").toBe(evidenceCandidateSha);
     test.skip(testInfo.project.name.includes("mobile"), "One deterministic capture per matrix cell; primitive snapshots retain desktop/mobile projects.");
     test.skip(Boolean(scenario.protected) !== testInfo.project.name.includes("authenticated"), "Use the matching public or official authenticated browser state.");
     await prepareFamilyScenario(page, scenario);
+    let authorizedRoleLabel: string | null = null;
+    if (scenario.adminRequired && scenario.route !== "/admin") {
+      await page.goto("/admin", { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(/\/admin(?:\?|$)/);
+      await expect(page.getByRole("heading", { name: /cockpit opérationnel/i })).toBeVisible();
+      const roleLabel = page.getByText(/Administrateur|Administrator|IMU/).first();
+      await expect(roleLabel, `${scenario.id} preflight role authorized for administration surfaces`).toBeVisible();
+      authorizedRoleLabel = (await roleLabel.innerText()).trim();
+    }
     const response = await page.goto(scenario.route, { waitUntil: "domcontentloaded" });
     expect(response?.status(), `${scenario.id} HTTP status`).toBeLessThan(400);
+    const expectedPath = scenario.finalPath ?? scenario.route;
+    expect(new URL(page.url()).pathname, `${scenario.id} final URL`).toBe(expectedPath);
     await expect(page.locator("body")).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -326,6 +378,18 @@ for (const scenario of familyScenarios) {
     const main = page.locator("main").first();
     const content = await main.count() ? main : page.locator("body");
     await expect(content).toBeVisible();
+    await expect(page.locator("[data-auth-gate-card], [data-partners-dashboard-access=denied]")).toHaveCount(0);
+    if (scenario.expectedHeading) {
+      await expect(content.getByRole("heading", { name: scenario.expectedHeading }).first(), `${scenario.id} expected business content`).toBeVisible();
+    }
+    if (scenario.adminRequired) {
+      if (!authorizedRoleLabel) {
+        const roleLabel = page.getByText(/Administrateur|Administrator|IMU/).first();
+        await expect(roleLabel, `${scenario.id} authorized role`).toBeVisible();
+        authorizedRoleLabel = (await roleLabel.innerText()).trim();
+      }
+    }
+    await revealScrollableContent(page);
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       content: document.documentElement.scrollWidth,
@@ -341,6 +405,11 @@ for (const scenario of familyScenarios) {
 
     const contrast = await inspectRenderedTextContrast(page);
     expect(contrast.measured > 0 || contrast.unmeasurable.length > 0, `${scenario.id} rendered text is measured or explicitly qualified as unmeasurable`).toBe(true);
+    expect(contrast.numericTextFilteredAsPictogram, `${scenario.id} numeric KPI text is not discarded as a decorative pictogram`).toBe(0);
+    expect(contrast.numericTextCandidates, `${scenario.id} all visible numeric text is either measured or qualified`).toBe(contrast.numericTextMeasured + contrast.numericTextUnmeasurable);
+    if (scenario.route === "/partners/dashboard") {
+      expect(contrast.numericTextCandidates, `${scenario.id} includes rendered numeric partner KPIs`).toBeGreaterThan(0);
+    }
     expect(contrast.failures, `${scenario.id} WCAG AA contrast failures`).toEqual([]);
     const accessibility = await inspectFocusAndMotion(page);
     expect(accessibility.focus, `${scenario.id} first keyboard focus target`).not.toBeNull();
@@ -350,9 +419,13 @@ for (const scenario of familyScenarios) {
     expect(accessibility.motion.activeAnimations.every((animation) => Number(animation.duration) <= 16.7), `${scenario.id} reduced-motion animations remain at or below one frame`).toBe(true);
 
     await mkdir(evidenceDirectory, { recursive: true });
+    expect(resolveVerifiedCandidateSha(), "runtime source stayed on the verified committed candidate").toBe(evidenceCandidateSha);
+    const screenshotName = `${evidenceCandidateSha}-${scenario.id}.png`;
+    await page.screenshot({ path: path.join(evidenceDirectory, screenshotName), animations: "disabled" });
     const evidence = {
       schemaVersion: 1,
       candidateSha: evidenceCandidateSha,
+      runtimeIdentity: "Git HEAD verified against a clean checkout; Playwright launched the isolated local webServer with reuseExistingServer=false",
       scenario,
       finalUrl: page.url(),
       viewport: dimensions,
@@ -362,11 +435,46 @@ for (const scenario of familyScenarios) {
         displayMode: await page.locator("html").getAttribute("data-display-mode"),
         familyHeaderTone: await page.evaluate(() => document.querySelector("[data-cmm-family-header]")?.getAttribute("data-cmm-family-header") ?? null),
       },
+      authorization: scenario.protected ? {
+        status: "PROTECTED_CONTENT_VERIFIED",
+        ...(authorizedRoleLabel ? { effectiveRoleLabel: authorizedRoleLabel } : {}),
+      } : { status: "PUBLIC" },
       contrast,
       accessibility,
     };
     const evidencePath = path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`);
-    await writeFile(evidencePath, `${JSON.stringify({ ...evidence, screenshot: "Playwright test result screenshot attachment" }, null, 2)}\n`, "utf8");
+    await writeFile(evidencePath, `${JSON.stringify({ ...evidence, screenshot: screenshotName }, null, 2)}\n`, "utf8");
+  });
+}
+
+async function revealScrollableContent(page: Page) {
+  await page.evaluate(async () => {
+    const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const scrollDocument = async () => {
+      const step = Math.max(320, Math.floor(innerHeight * 0.8));
+      for (let top = 0; top < document.documentElement.scrollHeight; top += step) {
+        window.scrollTo(0, top);
+        await settle();
+      }
+      window.scrollTo(0, 0);
+      await settle();
+    };
+    await scrollDocument();
+    const scrollers = [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => {
+      const style = getComputedStyle(element);
+      return /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
+    });
+    for (const scroller of scrollers) {
+      scroller.scrollIntoView({ block: "center", inline: "nearest" });
+      await settle();
+      const step = Math.max(240, Math.floor(scroller.clientHeight * 0.8));
+      for (let top = 0; top < scroller.scrollHeight; top += step) {
+        scroller.scrollTop = top;
+        await settle();
+      }
+      scroller.scrollTop = 0;
+    }
+    await scrollDocument();
   });
 }
 

@@ -452,11 +452,29 @@ frontière, un autre contrat public ou être consolidé.
 
 Le pilote ciblé se lance avec `npm run test:e2e:visual-pilot`. Il réutilise le
 serveur local et Playwright déjà présents, sans appartenir aux suites E2E
-obligatoires. Il couvre des régions publiques bornées de Contact et
-Vulgarisation (PageHeader, action primaire, champ, carte et barre d'onglets),
-sur Chromium desktop/mobile et les trois modes d'affichage. Les assertions de
-rôle/état, navigation clavier, focus, contraste du libellé et débordement
-complètent les comparaisons `toHaveScreenshot`.
+obligatoires. Sa matrice couvre les 11 familles canoniques et les exceptions
+retenues, sur les largeurs 390/768/1280/1440/1920, en FR/EN, dans les trois
+modes d'affichage et les thèmes disponibles. Les parcours protégés vérifient
+l'URL finale, l'absence d'un état de refus et un titre métier propre à la
+surface ; les routes Administration et Partenaires exigent aussi le profil
+administrateur effectif visible dans l'interface. Ils utilisent exclusivement
+le harness Clerk Development officiel et un compte déjà autorisé, sans
+élévation de rôle.
+
+Avant de mesurer le contraste WCAG AA, le pilote fait défiler le document et
+les zones défilantes imbriquées pour activer les contenus différés. Il mesure
+les textes visibles hors viewport, les KPI numériques, les contrôles de
+formulaire et leurs placeholders ; les fonds dont le rendu ne peut pas être
+composé avec certitude restent explicitement qualifiés comme non mesurables.
+Les assertions de rôle/état, navigation clavier, focus, mouvement réduit et
+débordement complètent ces mesures et les comparaisons `toHaveScreenshot`.
+
+Le SHA des captures et rapports est dérivé de `git HEAD` dans un checkout
+propre, puis vérifié avant et après chaque scénario ; la variable
+`CMM_I3_CANDIDATE_SHA` ne peut que provoquer un rejet si elle diverge. Le
+serveur dédié est lancé par Playwright avec `reuseExistingServer: false` et un
+port strict. Les captures et rapports I3 restent sous
+`artifacts/validation/design-system-i3/` et ne sont pas versionnés.
 
 Les seuls snapshots de référence vivent dans `e2e/visual-snapshots/`, séparés
 des captures éditoriales de `documentation/`. Le navigateur, la langue, le
