@@ -199,6 +199,19 @@ test("every active E2E spec on disk is classified and mixed commits never skip u
     );
   }
 
+  assert.deepEqual(matchCiProjectsForFile("e2e/learn-sentrainer-authenticated.spec.ts"), ["authenticated campaign"]);
+  assert.equal(
+    CI_EXECUTABLE_PROJECTS.find((project) => project.name === "authenticated campaign")?.requiresAuth,
+    true,
+    "LEARN-2 must remain in an authenticated CI project",
+  );
+  assert.equal(
+    planE2eAndSql({ changedFiles: ["e2e/learn-sentrainer-authenticated.spec.ts"] }).playwright_projects,
+    "authenticated campaign",
+    "LEARN-2 must be selected when its authenticated spec changes",
+  );
+  assert.deepEqual(matchCiProjectsForFile("e2e/learn-vulgarisation-browser.spec.ts"), ["local public"]);
+
   const mixedPlan = planE2eAndSql({
     changedFiles: ["e2e/action-sharing.spec.ts", "e2e/unmapped-new-scenario.spec.ts"],
   });

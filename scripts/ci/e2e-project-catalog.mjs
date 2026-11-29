@@ -6,7 +6,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     name: "local public",
     requiresAuth: false,
     specPatterns: [
-      /^e2e\/(?:smoke-public|reports-public|ui-consistency-geometry|footer-responsive-public|navigation-ribbon-variants|network-demand-public|public-first-campaign|public-interactions-campaign-3a|public-locale-explorer-campaign-3a1|public-campaign-3b|security-boundaries|accessibility-lighthouse-controls|personal-ai-public|annuaire-public-cleanliness|annuaire-catalog|open-data-science|funding-transparency|page-layout-fluid|formalities-interface)\.(?:spec|test)\.ts$/,
+      /^e2e\/(?:smoke-public|reports-public|ui-consistency-geometry|footer-responsive-public|navigation-ribbon-variants|network-demand-public|public-first-campaign|public-interactions-campaign-3a|public-locale-explorer-campaign-3a1|public-campaign-3b|learn-vulgarisation-browser|security-boundaries|accessibility-lighthouse-controls|personal-ai-public|annuaire-public-cleanliness|annuaire-catalog|open-data-science|funding-transparency|page-layout-fluid|formalities-interface)\.(?:spec|test)\.ts$/,
     ],
     dependencyPrefixes: [
       "apps/web/src/lib/partners/",
@@ -60,7 +60,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     name: "authenticated campaign",
     requiresAuth: true,
     specPatterns: [
-      /^e2e\/authenticated-campaign\.(?:spec|test)\.ts$/,
+      /^e2e\/(?:authenticated-campaign|learn-sentrainer-authenticated)\.(?:spec|test)\.ts$/,
     ],
     dependencyPrefixes: [
       "apps/web/src/app/(app)/actions/new/",
