@@ -36,8 +36,9 @@ const requiredDependencyAdvisoryGovernanceMarkers = [
 
 function documentMetadata(content) {
   const header = content.split(/\r?\n/).slice(0, 40).join("\n");
-  const statusLine = header.split(/\r?\n/).find((line) => /(?:statut documentaire|document status|type)\s*:/i.test(line));
-  const statusTail = statusLine?.replace(/^.*?(?:statut documentaire|document status|type)\s*:/i, "") ?? "";
+  const statusLabel = /(?:statut(?: documentaire)?|document status|type)\s*:/i;
+  const statusLine = header.split(/\r?\n/).find((line) => statusLabel.test(line));
+  const statusTail = statusLine?.replace(/^.*?(?:statut(?: documentaire)?|document status|type)\s*:/i, "") ?? "";
   const status = statusTail.match(/^\s*(?:\*\*)?\s*`?\s*(CURRENT|PLAN|AUDIT|HISTORY|SNAPSHOT|ADR|GENERATED)\b/i)?.[1]?.toUpperCase()
     ?? (statusTail.match(/^\s*(?:\*\*)?\s*plan\b/i) ? "PLAN"
       : statusTail.match(/^\s*(?:\*\*)?\s*archive\b/i) ? "HISTORY" : "UNSPECIFIED");
@@ -130,10 +131,10 @@ export function validateSpecsLifecycle(view) {
     if (filePath.startsWith("documentation/specs/") && filePath !== "documentation/specs/README.md") continue;
     const lines = view.readText(filePath).split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
-      for (const match of lines[index].matchAll(/\[[^\]]+\]\(([^)#?\s]+)\)/gi)) {
+      for (const match of lines[index].matchAll(/\[[^\]]+\]\(([^)\s]+)\)/gi)) {
         const rawTarget = match[1];
         if (/^(?:https?:|mailto:|data:)/i.test(rawTarget)) continue;
-        const normalizedTarget = rawTarget.replaceAll("\\", "/");
+        const normalizedTarget = rawTarget.split(/[?#]/, 1)[0].replaceAll("\\", "/");
         const resolved = normalizedTarget.startsWith("documentation/")
           ? normalizedTarget
           : path.posix.normalize(path.posix.join(path.posix.dirname(filePath), normalizedTarget));

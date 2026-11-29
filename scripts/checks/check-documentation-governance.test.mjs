@@ -25,17 +25,18 @@ describe("documentation roadmap governance", () => {
     const view = createView({
       "documentation/specs/active/README_CODEX.md": "> Statut documentaire : CURRENT\n",
       "documentation/specs/active/manifest.json": '{"status":"CURRENT"}',
+      "documentation/specs/active/candidate.md": "**Statut : CURRENT.**\n",
       [DEPENDENCY_ADVISORY_PATH]: DEPENDENCY_ADVISORY_CONTENT,
     });
 
     const findings = validateDocumentationGovernance(view);
 
-    assert.equal(findings.filter((finding) => finding.pattern === "temporary-spec-marked-current").length, 2);
+    assert.equal(findings.filter((finding) => finding.pattern === "temporary-spec-marked-current").length, 3);
   });
 
   it("allows PLAN specs and rejects links to deleted spec candidates", () => {
     const view = createView({
-      "documentation/plans/active.md": "Voir [le candidat](../specs/active/README_CODEX.md) et [l'ancien](../specs/consumed/README_CODEX.md).\n",
+      "documentation/plans/active.md": "Voir [le candidat](../specs/active/README_CODEX.md) et [l'ancien](../specs/consumed/README_CODEX.md#section).\n",
       "documentation/specs/active/README_CODEX.md": "> Statut documentaire : PLAN\n",
       [DEPENDENCY_ADVISORY_PATH]: DEPENDENCY_ADVISORY_CONTENT,
     });
@@ -44,6 +45,7 @@ describe("documentation roadmap governance", () => {
 
     assert.equal(findings.filter((finding) => finding.pattern === "temporary-spec-marked-current").length, 0);
     assert.ok(findings.some((finding) => finding.pattern === "orphaned-spec-reference" && /consumed/.test(finding.snippet)));
+    assert.ok(findings.some((finding) => finding.pattern === "orphaned-spec-reference" && /#section/.test(finding.snippet)));
   });
 
   it("rejects two roadmap documents without a distinct historical status", () => {
