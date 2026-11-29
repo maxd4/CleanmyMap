@@ -28,7 +28,34 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
 | 21 CHAT | Actif ; preuve SQL distincte | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
-| 23 DS-FINAL | Actif ; clôture après réception des consommateurs | [design-system-premium](./design-system-premium/README_CODEX.md) |
+| 23 DS-FINAL | I3 actif ; board régénéré ; contrôles et audit route exécutés, rendu multi-famille/AA incomplet | [design-system-premium](./design-system-premium/README_CODEX.md) |
+
+## Réconciliation de l'inventaire initial
+
+Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-dessous. « Intégré/adapté » signifie que l'owner runtime/documentaire existe dans l'historique local ou distant indiqué ; cela ne vaut pas preuve de publication des commits locaux en avance.
+
+| Dossier initial | Candidats | État et preuve de consommation |
+|---|---|---|
+| `design-system-premium` | `01`–`03` | I1/I2 intégrés (`0ba42a949`, `e8f5b931b`), candidats retirés ; I3 reste ouvert, voir fiche dédiée |
+| `annuaire-ui` | `06`–`17` | Intégrés en plusieurs lots, catalogue final `945f0e05b`; candidats supprimés |
+| `dashboard-ui` | `01`–`04` | Intégrés (`085f5eba5`), candidats supprimés |
+| `pilotage-ui` | `01`–`05` | Intégrés (`31503ecc5`), candidats supprimés |
+| `accueil-pilotage-completion` | `01`–`04` | Intégrés (`739d564c0`), candidats supprimés |
+| `reports-ui` | `01`–`04` | Remplacés par la décision ultérieure à quatre onglets REPORTS-HUB ; runtime/documentation locaux, publication bloquée par le pre-push partagé (ligne 20) |
+| `methodologie-ui` | `01`–`02` | Intégrés (`48a288776`, tests `77c8d7c04`, `b221c8c29`, `1dcdf331e`); plan de transfert consommé ; aucun candidat restant |
+| `open-data-sciences` | `01`–`02` | Intégrés (`857d7b2fd`), candidats supprimés |
+| `funding-ui` | `01`–`02` | Intégrés (`b5080efbf`), candidats supprimés |
+| `sentrainer-ui` | `01-sentrainer.patch` | Intégré/adapté (`77d46a7b0` et tests/coverage ultérieurs), candidat consommé |
+| `vulgarisation-ui` | `01-vulgarisation.patch` | Intégré avec palette Apprendre (`58d611bff`), candidat consommé |
+| `bonnes-pratiques-ui` | `01-bonnes-pratiques.patch` | Intégré (`f13cfa3ab`), candidat consommé |
+| `ecole-ui` | `01-ecole.patch` | Intégré sur `origin/main` (`d205aff9f`), candidat consommé |
+| `cartographie-ui` | candidats complets | Runtime intégré ; réception cartographique encore à établir (ligne 13), ne pas déclarer clos |
+| `messagerie-ui` | candidats UI et SQL | Actif ; validation UI/DB/concurrence/couverture et publication restent à établir (ligne 21) |
+| `gamification-ui` | candidats complets | Moteur actif et expansion conditionnelle ; réception transversale incomplète (ligne 14 et dossiers complémentaires) |
+| `empreinte-ia` | candidats 0+08/1/2 et plans futurs | Acquis qualifiés selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |
+| `suppression-charte-dark` | plan historique | Non autorisé et contradictoire avec le contrat premium courant ; aucune action runtime ni candidate à reprendre |
+
+Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboard 4, pilotage 5, accueil 4, reports 4, méthode 2, Open Data 2, financement 2 et Apprendre 4. Les suites sans numérotation (cartographie, messagerie, gamification, transfert, empreinte IA, SYNC-A et SEC) restent suivies par leurs owners et statuts ci-dessus ou dans les lignes du programme ; aucun candidat n'est considéré consommé sur la seule base de son nom.
 
 ## Chantiers complémentaires actifs
 
@@ -45,7 +72,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | `gamification-expansion` | PLAN / CONDITIONAL | Après réception du moteur et décisions produit |
 | `github-release-proof` | Candidat actif | Défaut de preuve de release référencé par l'audit GitHub |
 | `messagerie-ui` | Candidat actif | UI et isolation SQL, séparément réceptionnées |
-| `methodologie-ui` | Candidat actif | Refonte de la page Méthodologie |
-| `suppression-charte-dark` | Historique sans chantier autorisé ; supprimé | Contrat du design system canonique |
+| `methodologie-ui` | Consommé ; aucun candidat restant | Owner canonique `/methodologie`; publication locale à reprendre selon ligne 19 |
+| `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
 Les plans fournis à la racine de ce dossier restent des instructions de programme en cours. Les tâches closes ne doivent pas être réappliquées. Une fois tous les lots reçus, cet index sera remplacé par un README court décrivant seulement le rôle temporaire et le cycle de vie de `specs/`.
