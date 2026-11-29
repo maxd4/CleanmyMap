@@ -19,42 +19,20 @@ flowchart TD
 
 ## Contenu actuel
 
-### Introduction
+### Navigation et lancement
 
-Quatre repères :
-
-- public visé ;
-- durée ;
-- absence de compte élève ;
-- fonctionnement classe entière.
-
-### Lancement
-
-Le lancement est prioritaire et propose d'abord le niveau (`6e`, `5e`, `4e` ou
-`3e`), puis le format :
-
-- ouvrir le mode École ;
-- lancer la démo.
-
-Après le niveau choisi, un encart rappelle la durée, le matériel minimal et le
-fonctionnement collectif du format sélectionné avant le CTA `Lancer la séance`.
+L'onglet initial permet de choisir une classe et un format, d'en lire la durée, le matériel et le déroulé, puis de lancer la séance ou la démo. Le choix est conservé entre les onglets. Aucun visuel de progression fictif. Les profils scolaires et les deux formats restent ceux du moteur existant.
 
 ### Aides de séance
 
-- fiche enseignant ;
-- fiche élève.
-
-Ces aides viennent après le bloc de lancement. La banque détaillée reste
-repliée et placée en dernier : elle sert à préparer ou prolonger une séance,
-mais n'est pas une étape préalable au choix du niveau et au lancement.
+- Préparer la séance : déroulé 30 minutes et séquence 15/30/15 minutes, fiche enseignant, conseils d'animation.
+- Fiche élève : quatre invites à compléter sur papier sans nom ni collecte de réponses.
 
 ### Banque
 
-Le code expose une banque partagée, répartie en quatre tracks internes. Le
-professeur ne choisit pas un track : le moteur compose le lot selon le niveau.
-Le format `quiz-30` lance la séance courte. Le format `atelier-60` enchaîne un
-pré-quiz de 15 minutes, une séquence pédagogique de 30 minutes, un post-quiz de
-15 minutes et un bilan collectif.
+Le support du kit est distinct de la banque de questions du moteur. Il est consultable dans un onglet dédié, par thème, avec corrigés, sources et statuts de revue. Les thèmes internes du moteur ne sont pas un choix de lancement. Le support original est en français ; les commandes et fiches de préparation sont localisées.
+
+Le format `quiz-30` lance la séance courte. Le format `atelier-60` enchaîne un pré-quiz de 15 minutes, une séquence pédagogique de 30 minutes, un post-quiz de 15 minutes et un bilan collectif.
 
 Dans `atelier-60`, le pré-quiz contient huit items couvrant les connaissances,
 idées reçues, ordres de grandeur et décisions. Le post-quiz reprend les mêmes

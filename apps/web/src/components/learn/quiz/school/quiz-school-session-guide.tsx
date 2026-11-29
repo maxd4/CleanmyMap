@@ -1,150 +1,72 @@
-import { BookOpen, CheckCircle, ShieldAlert } from "lucide-react";
+import { BookOpen, CheckCircle, ClipboardList, Clock } from "lucide-react";
+import { CmmCard } from "@/components/ui/cmm-card";
 import type { SupportedLocale } from "@/lib/learning/cognitive-principles";
+import { getQuizSchoolKitSupport } from "@/lib/learning/quiz/school/quiz-school-kit";
 import {
-  QUIZ_SCHOOL_KIT_STEPS,
-  QUIZ_SCHOOL_STUDENT_SHEET,
-  QUIZ_SCHOOL_TEACHER_GUIDE,
-} from "@/lib/learning/quiz/school/quiz-school-kit";
+  QUIZ_SCHOOL_SESSION_DURATION_MINUTES,
+  QUIZ_SCHOOL_WORKSHOP_DURATION_MINUTES,
+  QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES,
+  QUIZ_SCHOOL_WORKSHOP_ACTIVITY_DURATION_MINUTES,
+} from "@/lib/learning/quiz/school/quiz-school-types";
 
-const WORKSHOP_SUMMARY = [
-  { value: "30 min", label: { fr: "quiz collectif", en: "collective quiz" } },
-  { value: "60 min", label: { fr: "atelier complet", en: "full workshop" } },
-] as const;
-
-export function QuizSchoolSessionGuide({ locale }: { locale: SupportedLocale }) {
-  const isFrench = locale === "fr";
+export function QuizSchoolSessionGuide({ locale, view }: { locale: SupportedLocale; view: "teacher" | "student" }) {
+  const fr = locale === "fr";
+  const { teacher, student, steps } = getQuizSchoolKitSupport(locale);
+  if (view === "student") return (
+    <CmmCard tone="slate" className="space-y-4 p-4 md:p-6">
+      <div className="flex items-start gap-3">
+        <ClipboardList size={28} className="shrink-0 text-[color:var(--cmm-family-heading)]" aria-hidden="true" />
+        <div><h2 className="text-2xl font-bold cmm-text-primary">{fr ? "Fiche élève" : "Student sheet"}</h2>
+          <p className="mt-1 cmm-text-body">{fr ? "À compléter sur papier en fin de séance, sans nom ni saisie sur le site." : "Complete on paper at the end of the session, without names or online entry."}</p></div>
+      </div>
+      <ol className="grid gap-3 sm:grid-cols-2">
+        {student.map((prompt, index) => (
+          <li key={prompt} className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4">
+            <div className="flex items-start gap-3"><span className="font-bold text-[color:var(--cmm-family-heading)]">{index + 1}</span><h3 className="font-bold cmm-text-primary">{prompt}</h3></div>
+            <p className="mt-2 cmm-text-small cmm-text-secondary">{fr ? "Formule une réponse courte avec tes propres mots." : "Write a short response in your own words."}</p>
+          </li>
+        ))}
+      </ol>
+    </CmmCard>
+  );
 
   return (
-    <section className="space-y-5 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-slate-600">
-            {isFrench ? "Repères de séance" : "Session cues"}
-          </p>
-          <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">
-            {isFrench ? "Les aides à garder visibles" : "Keep the aids visible"}
-          </h3>
-          <p className="cmm-text-body mt-2 max-w-3xl">
-            {isFrench
-              ? "Les fiches restent juste après le lancement pour préparer la classe sans chercher longtemps."
-              : "The sheets sit just after the launch block so you can prepare the class without searching."}
-          </p>
-        </div>
-        <BookOpen className="h-10 w-10 text-amber-600" aria-hidden="true" />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <article
-          id="fiche-enseignant"
-          className="scroll-mt-24 rounded-[2rem] border border-slate-200 bg-slate-50 p-5 shadow-sm md:p-6"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-slate-600">
-                {isFrench ? "Fiche enseignant" : "Teacher sheet"}
-              </p>
-              <h4 className="mt-1 text-xl font-black tracking-tight text-slate-900 md:text-2xl">
-                {isFrench ? "Les repères à garder sous la main" : "Keep these cues close at hand"}
-              </h4>
+    <div className="space-y-4">
+      <CmmCard tone="family" className="space-y-3 p-4 md:p-5">
+        <h2 className="flex items-center gap-2 text-xl font-bold cmm-text-primary"><Clock size={22} aria-hidden="true" />{fr ? "Déroulé de la séance" : "Session flow"}</h2>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4 space-y-2">
+            <h3 className="font-bold cmm-text-primary">{QUIZ_SCHOOL_SESSION_DURATION_MINUTES} min · {fr ? "Quiz collectif" : "Collective quiz"}</h3>
+            <p className="cmm-text-small cmm-text-secondary">{fr ? "Question, vote, justification, révélation et explication." : "Question, vote, justification, reveal and explanation."}</p>
+            <p className="font-semibold cmm-text-primary">{fr ? "Faire argumenter avant de révéler." : "Ask for reasoning before revealing."}</p>
+          </div>
+          <div className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4 space-y-2">
+            <h3 className="font-bold cmm-text-primary">{QUIZ_SCHOOL_WORKSHOP_DURATION_MINUTES} min · {fr ? "Atelier complet" : "Full workshop"}</h3>
+            <div className="grid grid-cols-[1fr_2fr_1fr] gap-1 text-center" aria-label={fr ? "Répartition de la durée de l’atelier" : "Workshop duration breakdown"}>
+              {[
+                { min: QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES, label: fr ? "Pré-quiz" : "Pre-quiz" },
+                { min: QUIZ_SCHOOL_WORKSHOP_ACTIVITY_DURATION_MINUTES, label: fr ? "Atelier" : "Workshop" },
+                { min: QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES, label: fr ? "Post-quiz" : "Post-quiz" },
+              ].map((part, index) => <div key={part.label} className={"min-w-0 rounded-lg px-1 py-2 cmm-text-primary " + (index === 1 ? "bg-[color:var(--cmm-family-tint)]" : "bg-[color:var(--bg-muted)]")}><p className="font-bold">{part.min} min</p><p className="text-xs break-words">{part.label}</p></div>)}
             </div>
-            <ShieldAlert className="h-10 w-10 text-amber-600" aria-hidden="true" />
-          </div>
-
-          <ul className="mt-4 space-y-3">
-            {QUIZ_SCHOOL_TEACHER_GUIDE.map((item) => (
-              <li
-                key={item}
-                className="cmm-text-body flex items-start gap-3 rounded-2xl border border-amber-100 bg-amber-50/70 p-4"
-              >
-                <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </article>
-
-        <article
-          id="fiche-eleve"
-          className="scroll-mt-24 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm md:p-6"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-slate-600">
-                {isFrench ? "Fiche élève" : "Student sheet"}
-              </p>
-              <h4 className="mt-1 text-xl font-black tracking-tight text-slate-900 md:text-2xl">
-                {isFrench ? "Une trace simple et utile" : "A simple and useful reflection sheet"}
-              </h4>
-            </div>
-            <BookOpen className="h-10 w-10 text-amber-600" aria-hidden="true" />
-          </div>
-
-          <div className="mt-4 grid gap-3">
-            {QUIZ_SCHOOL_STUDENT_SHEET.map((item, index) => (
-              <div key={item} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-xs font-black text-white">
-                  {index + 1}
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{item}</p>
-                  <p className="cmm-text-body mt-1">
-                    {index === 0
-                      ? "Ce que j'ai compris et ce que je retiens."
-                      : index === 1
-                        ? "Une idée reçue à ne plus répéter."
-                        : index === 2
-                          ? "Un geste concret à changer dès maintenant."
-                          : "Une question encore ouverte à garder pour la suite."}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-      </div>
-
-      <div className="rounded-[2rem] border border-amber-200 bg-amber-50/70 p-5 shadow-sm md:p-6">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-3xl">
-            <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-amber-800">
-              {isFrench ? "Déroulé de l'atelier" : "Workshop flow"}
-            </p>
-            <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
-              {isFrench ? "Deux formats, un lancement collectif" : "Two formats, one collective launch"}
-            </h3>
-            <p className="cmm-text-body mt-2">
-              {isFrench
-                ? "Le quiz-30 reste direct ; l'atelier-60 ajoute une séquence pédagogique entre le pré-quiz et le post-quiz."
-                : "The quiz-30 stays direct; atelier-60 adds a teaching sequence between the pre-quiz and post-quiz."}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 cmm-text-small font-black uppercase tracking-[0.18em] text-amber-800">
-            {WORKSHOP_SUMMARY.map((item) => (
-              <span key={item.label.fr} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-center shadow-sm">
-                {item.value} {item.label[locale]}
-              </span>
-            ))}
           </div>
         </div>
+      </CmmCard>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {QUIZ_SCHOOL_KIT_STEPS.map((step, index) => (
-            <article key={step.title} className="rounded-[1.6rem] border border-amber-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-600 text-sm font-black text-white">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="cmm-text-small font-black uppercase tracking-[0.18em] text-amber-800">
-                  {index === 0 ? "Intro" : index === 1 ? "Quiz" : index === 2 ? "Discussion" : "Conclusion"}
-                </span>
-              </div>
-              <h4 className="mt-4 text-lg font-black tracking-tight text-slate-900">{step.title}</h4>
-              <p className="mt-2 text-sm font-bold text-slate-700">{step.lead}</p>
-              <p className="cmm-text-body mt-2">{step.detail}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+      <CmmCard tone="slate" className="space-y-3 p-4 md:p-5">
+        <h2 className="flex items-center gap-2 text-xl font-bold cmm-text-primary"><BookOpen size={22} aria-hidden="true" />{fr ? "Fiche enseignant" : "Teacher sheet"}</h2>
+        <ul className="grid gap-3 md:grid-cols-2">
+          {teacher.map((item) => <li key={item} className="flex items-start gap-2 cmm-text-body"><CheckCircle size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /><span>{item}</span></li>)}
+        </ul>
+      </CmmCard>
+
+      <CmmCard tone="slate" className="space-y-3 p-4 md:p-5">
+        <h2 className="text-xl font-bold cmm-text-primary">{fr ? "Conseils d’animation" : "Facilitation tips"}</h2>
+        <p className="cmm-text-small cmm-text-secondary">{fr ? "Repères pédagogiques pour accompagner les deux formats, sans imposer un minutage supplémentaire." : "Teaching cues for both formats, without imposing additional timing."}</p>
+        <ol className="grid gap-3 md:grid-cols-2">
+          {steps.map((step, index) => <li key={step.title} className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-3"><div className="flex items-start gap-2"><span className="font-bold text-[color:var(--cmm-family-heading)]">{index + 1}</span><h3 className="font-bold cmm-text-primary">{step.title}</h3></div><p className="mt-1 font-semibold cmm-text-small cmm-text-primary">{step.lead}</p><p className="mt-1 cmm-text-small cmm-text-secondary">{step.detail}</p></li>)}
+        </ol>
+      </CmmCard>
+    </div>
   );
 }

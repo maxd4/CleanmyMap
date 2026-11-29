@@ -12,7 +12,7 @@ Page pédagogique publique pour préparer et lancer un atelier collectif CleanMy
 
 - accès : public ;
 - famille : Apprendre ;
-- palette : yellow / amber ;
+- palette : famille Apprendre, surfaces jaune/orange clair via le registre partagé, canvas neutre ;
 - type : page éducative ;
 - source principale : `apps/web/src/app/learn/ecole/page.tsx`.
 
@@ -40,6 +40,12 @@ Elle permet de :
 - utiliser une fiche élève ;
 - ouvrir ensuite, si nécessaire, les détails de la banque de questions ;
 - conserver un fonctionnement sans compte professeur, sans compte élève, sans nom d’élève et sans donnée personnelle.
+
+## Organisation de la page
+
+Quatre onglets : Lancer une séance (par défaut), Préparer la séance, Fiche élève, Banque de questions. Les ancres historiques `#choisir-niveau`, `#fiche-enseignant`, `#fiche-eleve` sélectionnent le panneau correspondant ; `#banque-questions` ouvre le support. Le clavier utilise flèches, Home et End. Le choix de classe et de format reste en mémoire lors du changement d'onglet. Le lancement exige une classe et conserve les URL existantes. Le format et les repères matériels sont visibles avant lancement. La fiche élève est à compléter sur papier, sans saisie nominative sur le site.
+
+Le support enseignant `QUIZ_SCHOOL_KIT_BANK` est distinct de la banque du moteur : ses questions et corrigés sont regroupés en quatre thèmes, sans sélection de track pour la séance. Le total et les statuts de revue sont dérivés du support. Les questions à vérifier sont explicitement identifiées et ne sont pas proposées par le moteur public. Le texte original de ce support est en français ; les commandes et fiches de préparation sont localisées en FR/EN. Les corrigés sont réservés à la consultation du support, à ne pas projeter pendant le vote.
 
 ## Repères actuels
 
@@ -159,9 +165,7 @@ apps/web/src/lib/learning/quiz/school/README.md
 - Les catégories `debat-classe`, `mission-terrain`, `ordres-de-grandeur` et
   `gestes-du-quotidien` servent à équilibrer la séance en interne ; elles ne
   sont pas proposées comme choix principal.
-- La banque et ses détails restent en aval du lancement et des fiches : le
-  professeur choisit d’abord le niveau, puis lance la séance sans parcourir la
-  banque complète.
+- La banque du kit et ses corrigés restent dans un onglet secondaire, avec des groupes fermés par défaut. Le professeur peut lancer la séance sans consulter ce support.
 - Une question peut être éligible à plusieurs niveaux sans être recopiée : le
   contrat porte les profils de difficulté et de compétences par niveau, tandis
   que le texte de la question reste unique.

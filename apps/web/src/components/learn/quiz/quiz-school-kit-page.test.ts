@@ -30,43 +30,63 @@ describe("QuizSchoolKitPage", () => {
     expect(getQuizSchoolLaunchHref("3e", "atelier-60")).not.toContain("answer");
   });
 
-  it("renders the teacher kit content for school mode", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(
-        SitePreferencesProvider,
-        null,
-        React.createElement(QuizSchoolKitPage),
-      ),
-    );
+  it("keeps all eight public class and format combinations", () => {
+    const levels = ["6e", "5e", "4e", "3e"] as const;
+    const formats = ["quiz-30", "atelier-60"] as const;
+    const links = levels.flatMap((level) => formats.map((format) => getQuizSchoolLaunchHref(level, format)));
 
+    expect(links).toHaveLength(8);
+    expect(new Set(links).size).toBe(8);
+    for (const level of levels) {
+      for (const format of formats) {
+        expect(links).toContain(`/learn/sentrainer?mode=ecole&level=${level}&format=${format}`);
+      }
+    }
+    expect(links.join("\n")).not.toMatch(/answer|response|student|name/i);
+  });
+
+  it("renders four accessible panels, with launch first and no duplicate launch actions", () => {
+    const markup = renderToStaticMarkup(React.createElement(SitePreferencesProvider, null, React.createElement(QuizSchoolKitPage)));
     expect(markup).toContain("Mode École");
     expect(markup).toContain("Séance publique de la 6e à la 3e");
-    expect(markup).toContain("Lancement immédiat");
-    expect(markup).toContain("Choisir le niveau, puis le format");
-    expect(markup).toContain("Choisissez un quiz de 30 minutes ou un atelier de 60 minutes.");
-    expect(markup).toContain("Formats : quiz 30 min · atelier 60 min");
-    expect(markup).toContain("Repères de séance");
-    expect(markup).toContain("Les aides à garder visibles");
-    expect(markup).toContain("Fiche enseignant");
-    expect(markup).toContain("Fiche élève");
-    expect(markup).toContain("Aucun compte, nom d’élève ou donnée personnelle.");
-    expect(markup).toContain("Une banque partagée, sélectionnée selon le niveau");
-    expect(markup).toContain("Banque en réserve");
-    expect(markup).toContain("Sous-modes disponibles si besoin");
-    expect(markup).toContain("Ouvrir les questions détaillées");
-    expect(markup).not.toContain("20 questions");
-    expect(markup).not.toContain("Lancer ce format");
-    expect(markup).toContain("focus-visible:ring-amber-300/70");
-    expect(markup).toContain('href="#choisir-niveau"');
-    expect(markup).toContain("Formats : quiz 30 min · atelier 60 min");
-    expect(markup).not.toContain("Élèves de 4e et 3e.");
-    expect(markup).toContain('href="/learn/sentrainer?mode=demo"');
+    expect(markup.match(/role="tab"/g)).toHaveLength(4);
+    expect(markup.match(/role="tabpanel"/g)).toHaveLength(4);
+    expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(markup).toContain('id="choisir-niveau"');
+    expect(markup).toContain('id="fiche-enseignant"');
+    expect(markup).toContain('id="fiche-eleve"');
+    expect(markup).toContain('id="banque-questions"');
+    expect(markup).toContain("Configurer la séance");
+    expect(markup).toContain("Quiz 30 min");
+    expect(markup).toContain("Atelier 60 min");
+    expect(markup).toContain("Sélectionnez d’abord une classe.");
+    expect(markup).toContain("Lancer la séance");
+    expect(markup).not.toContain('href="/learn/sentrainer?mode=ecole');
+    expect(markup.match(/href="\/learn\/sentrainer\?mode=demo"/g)).toHaveLength(1);
     expect(markup).toContain('href="/learn/bonnes-pratiques"');
-    expect(markup).toContain("Retour aux bonnes pratiques");
+    expect(markup).not.toContain("3 repères rapides");
+    expect(markup).toContain("20 questions de support");
+    expect(markup).toContain("Ce support est distinct des questions sélectionnées automatiquement");
+    expect(markup).toContain("À vérifier · hors séance publique");
+    expect(markup).toContain("Réponse attendue");
+    expect(markup).toContain("sans nom ni saisie sur le site");
+    expect(markup).toContain("Fiche enseignant");
     expect(markup).not.toContain("/learn/ressources");
-    expect(markup.indexOf("Lancement immédiat")).toBeLessThan(markup.indexOf("Fiche enseignant"));
-    expect(markup.indexOf("Repères de séance")).toBeLessThan(markup.indexOf("Public visé"));
-    expect(markup.indexOf("Fiche enseignant")).toBeLessThan(markup.indexOf("Public visé"));
-    expect(markup.indexOf("Passage au quiz")).toBeLessThan(markup.indexOf("Banque en réserve"));
+    expect(markup.indexOf("Configurer la séance")).toBeLessThan(markup.indexOf("Fiche enseignant"));
+  });
+
+  it("keeps the support bank visibly French in the English interface", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(SitePreferencesProvider, {
+        initialLocale: "en",
+      }, React.createElement(QuizSchoolKitPage)),
+    );
+
+    expect(markup).toContain("Launch a session");
+    expect(markup).toContain("Prepare the session");
+    expect(markup).toContain("Student sheet");
+    expect(markup).toContain("Question bank");
+    expect(markup).toContain('lang="fr"');
+    expect(markup).toContain("Needs review · excluded from public sessions");
   });
 });

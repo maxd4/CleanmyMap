@@ -1,180 +1,71 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown, ShieldAlert } from "lucide-react";
+import { CmmCard } from "@/components/ui/cmm-card";
 import type { SupportedLocale } from "@/lib/learning/cognitive-principles";
 import { cn } from "@/lib/utils";
 import { getQuizSchoolTrackLabel, QUIZ_SCHOOL_TRACKS } from "@/components/learn/quiz/school/quiz-school-modes";
 import {
   QUIZ_SCHOOL_KIT_BANK,
   groupQuizSchoolKitQuestionsByTrack,
+  type QuizSchoolKitQuestion,
 } from "@/lib/learning/quiz/school/quiz-school-kit";
 
 const bankByTrack = groupQuizSchoolKitQuestionsByTrack(QUIZ_SCHOOL_KIT_BANK);
 
-const BANK_SUMMARY = [
-  { value: "1", label: { fr: "banque partagée", en: "shared bank" } },
-  { value: "4", label: { fr: "tracks internes", en: "internal tracks" } },
-  { value: "Auto", label: { fr: "sélection par niveau", en: "level-based selection" } },
-  { value: "30/60", label: { fr: "formats publics", en: "public formats" } },
-] as const;
-
-function QuestionStatusBadge({
-  kind,
-  label,
-  href,
-  note,
-}: {
-  kind?: "source" | "needsReview";
-  label?: string;
-  href?: string;
-  note?: string;
-}) {
-  if (!kind) return null;
-
-  if (kind === "source" && label && href) {
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 cmm-text-small font-black uppercase tracking-[0.18em] text-sky-800 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
-      >
-        {label}
-        <ArrowRight className="h-3 w-3" aria-hidden="true" />
-      </a>
-    );
-  }
-
+function SupportQuestion({ question, locale, index }: { question: QuizSchoolKitQuestion; locale: SupportedLocale; index: number }) {
+  const fr = locale === "fr";
+  const status = question.status;
   return (
-    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-800">
-      À vérifier
-      {note ? <span className="ml-2 hidden font-medium normal-case tracking-normal text-amber-700 md:inline">{note}</span> : null}
-    </span>
+    <CmmCard as="article" tone="slate" className="space-y-3 p-4">
+      <div>
+        <p lang="fr" className="cmm-text-caption cmm-text-secondary">{index + 1} · {question.typeLabel}</p>
+        <h4 lang="fr" className="mt-1 font-bold cmm-text-primary">{question.question}</h4>
+      </div>
+      {status?.kind === "needsReview" ? <div className="rounded-xl border border-amber-300 bg-[color:var(--bg-muted)] p-3 cmm-text-small cmm-text-primary">
+        <p className="flex gap-2 font-bold"><ShieldAlert size={18} className="shrink-0" aria-hidden="true" />{fr ? "À vérifier · hors séance publique" : "Needs review · excluded from public sessions"}</p>
+        <p lang="fr" className="mt-1">{status.note}</p>
+      </div> : null}
+      <dl className="space-y-2">
+        <div><dt className="font-semibold cmm-text-primary">{fr ? "Réponse attendue" : "Expected answer"}</dt><dd lang="fr" className="cmm-text-body">{question.answer}</dd></div>
+        <div><dt className="font-semibold cmm-text-primary">{fr ? "Explication courte" : "Short explanation"}</dt><dd lang="fr" className="cmm-text-body">{question.explanation}</dd></div>
+        <div className="rounded-xl bg-[color:var(--bg-muted)] p-3"><dt className="font-semibold cmm-text-primary">{fr ? "À retenir" : "Takeaway"}</dt><dd lang="fr" className="cmm-text-body">{question.takeaway}</dd></div>
+      </dl>
+      {status?.kind === "source" ? <a href={status.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold underline underline-offset-2 cmm-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"><span lang="fr">{status.label}</span><ArrowRight size={14} aria-hidden="true" /></a> : null}
+    </CmmCard>
   );
 }
 
 export function QuizSchoolBankSection({ locale }: { locale: SupportedLocale }) {
-  const isFrench = locale === "fr";
-
+  const fr = locale === "fr";
   return (
-    <section className="space-y-4 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div className="max-w-3xl">
-          <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">
-            {isFrench ? "Banque en réserve" : "Bank in reserve"}
-          </p>
-          <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
-            {isFrench ? "Sous-modes disponibles si besoin" : "Sub-modes available if needed"}
-          </h3>
-          <p className="mt-2 text-sm font-bold text-slate-800 md:text-base">
-            {isFrench ? "Une banque partagée, sélectionnée selon le niveau" : "One shared bank, selected by level"}
-          </p>
-          <p className="cmm-text-body mt-2">
-            {isFrench
-              ? "La banque reste derrière le déroulé principal. Elle sert à ajuster un sous-mode, prolonger le débat ou préparer une séance sans prendre la place du lancement."
-              : "The bank sits behind the main flow. It helps adjust a sub-mode, extend the debate or prepare a session without taking over the launch."}
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {BANK_SUMMARY.map((item) => (
-            <div key={item.label.fr} className="rounded-[1.3rem] border border-amber-200 bg-amber-50 px-4 py-3 text-center shadow-sm">
-              <p className="text-2xl font-black tracking-tight text-amber-900">{item.value}</p>
-              <p className="mt-1 cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">{item.label[locale]}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-4">
+      <CmmCard tone="family" className="space-y-2 p-4 md:p-5">
+        <h2 className="text-2xl font-bold cmm-text-primary">{fr ? "Banque de questions du kit" : "Teaching kit question bank"}</h2>
+        <p className="font-semibold cmm-text-primary">{QUIZ_SCHOOL_KIT_BANK.length} {fr ? "questions de support" : "support questions"} · {QUIZ_SCHOOL_TRACKS.length} {fr ? "thèmes" : "themes"}</p>
+        <p className="cmm-text-body">{fr ? "Exemples pour préparer ou prolonger le débat. Ce support est distinct des questions sélectionnées automatiquement par le moteur pour la séance." : "Examples for preparing or extending discussion. This support is separate from the questions automatically selected by the session engine."}</p>
+        <p className="cmm-text-small cmm-text-secondary">{fr ? "Les corrigés sont visibles à l’ouverture d’un thème : ne pas projeter cet onglet pendant le vote." : "Answers are visible when a theme is opened: do not project this tab during voting. The original support questions and answers are in French."}</p>
+      </CmmCard>
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
         {QUIZ_SCHOOL_TRACKS.map((track) => {
           const questions = bankByTrack[track.id];
+          const reviewCount = questions.filter((question) => question.status?.kind === "needsReview").length;
           return (
-            <article key={track.id} className="rounded-[1.6rem] border border-amber-100 bg-amber-50/60 p-4 shadow-sm">
-              <div className="flex items-start gap-3">
-                <span className={cn("inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-inner", track.tone)}>
-                  {track.icon}
-                </span>
-                <div className="min-w-0">
-                  <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">{getQuizSchoolTrackLabel(track.id, locale)}</p>
-                  <h4 className="mt-1 text-base font-black tracking-tight text-slate-900">{getQuizSchoolTrackLabel(track.id, locale)}</h4>
-                  <p className="cmm-text-body mt-1">{track.description[locale]}</p>
+            <details key={track.id} className="group rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)]">
+              <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
+                <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", track.tone)} aria-hidden="true">{track.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold cmm-text-primary">{getQuizSchoolTrackLabel(track.id, locale)}</h3>
+                  <p className="mt-1 cmm-text-small cmm-text-secondary">{track.description[locale]}</p>
+                  <p className="mt-2 cmm-text-small font-semibold cmm-text-primary">{questions.length} questions{reviewCount ? " · " + reviewCount + (fr ? " à vérifier" : " need review") : ""}</p>
                 </div>
+                <ChevronDown size={18} className="shrink-0 transition group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="space-y-3 border-t border-[color:var(--border-default)] p-3">
+                {questions.map((question, index) => <SupportQuestion key={question.id} question={question} locale={locale} index={index} />)}
               </div>
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white bg-white px-3 py-2">
-                <span className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">{isFrench ? "Temps collectif" : "Collective step"}</span>
-                <span className="text-sm font-black text-amber-900">{questions.length} questions</span>
-              </div>
-            </article>
+            </details>
           );
         })}
       </div>
-
-      <details className="group overflow-hidden rounded-[1.8rem] border border-amber-200 bg-white shadow-sm">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 outline-none transition hover:bg-amber-50/60 focus-visible:bg-amber-50/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70 md:px-6">
-          <div className="min-w-0">
-            <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">{isFrench ? "Détails de la banque" : "Bank details"}</p>
-            <h4 className="mt-1 text-lg font-black tracking-tight text-slate-900">{isFrench ? "Ouvrir les questions détaillées" : "Open the detailed questions"}</h4>
-          </div>
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-800">Support</span>
-        </summary>
-        <div className="border-t border-amber-100 p-5 md:p-6">
-          <div className="space-y-4">
-            {QUIZ_SCHOOL_TRACKS.map((track) => {
-              const questions = bankByTrack[track.id];
-              return (
-                <details key={track.id} className="group overflow-hidden rounded-[2rem] border border-amber-200 bg-white shadow-sm">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 outline-none transition hover:bg-amber-50/60 focus-visible:bg-amber-50/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300/70 md:px-6">
-                    <div className="flex items-center gap-3">
-                      <span className={cn("inline-flex h-12 w-12 items-center justify-center rounded-2xl shadow-inner", track.tone)}>{track.icon}</span>
-                      <div>
-                        <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">{getQuizSchoolTrackLabel(track.id, locale)}</p>
-                        <h5 className="mt-1 text-xl font-black tracking-tight text-slate-900">{getQuizSchoolTrackLabel(track.id, locale)}</h5>
-                        <p className="cmm-text-body mt-1">{track.description[locale]}</p>
-                      </div>
-                    </div>
-                        <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-800">{questions.length} questions</span>
-                  </summary>
-                  <div className="border-t border-amber-100 p-5 md:p-6">
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      {questions.map((question, index) => (
-                        <article key={question.id} className="rounded-[1.6rem] border border-slate-200 bg-slate-50 p-4 shadow-sm">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">{String(index + 1).padStart(2, "0")} · {question.typeLabel}</p>
-                              <h6 className="mt-1 text-base font-black leading-snug text-slate-900">{question.question}</h6>
-                            </div>
-                            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl bg-white text-xs font-black text-amber-900 shadow-sm">{index + 1}</span>
-                          </div>
-                          <div className="mt-4 space-y-3">
-                            <div className="rounded-2xl border border-white bg-white p-3">
-                              <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">{isFrench ? "Réponse attendue" : "Expected answer"}</p>
-                              <p className="mt-1 text-sm font-bold text-slate-900 md:text-base">{question.answer}</p>
-                            </div>
-                            <div className="rounded-2xl border border-white bg-white p-3">
-                              <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-500">{isFrench ? "Explication courte" : "Short explanation"}</p>
-                              <p className="cmm-text-body mt-1">{question.explanation}</p>
-                            </div>
-                            <div className="rounded-2xl border border-amber-100 bg-amber-50 p-3">
-                              <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">À retenir</p>
-                              <p className="mt-1 text-sm font-medium text-amber-950 md:text-base">{question.takeaway}</p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <QuestionStatusBadge
-                                kind={question.status?.kind}
-                                label={question.status?.kind === "source" ? question.status.label : undefined}
-                                href={question.status?.kind === "source" ? question.status.href : undefined}
-                                note={question.status?.kind === "needsReview" ? question.status.note : undefined}
-                              />
-                            </div>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </div>
-      </details>
-    </section>
+    </div>
   );
 }

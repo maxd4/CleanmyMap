@@ -1,21 +1,19 @@
 import { useState } from "react";
-import { ArrowRight, GraduationCap } from "lucide-react";
+import { ArrowRight, Check, PlayCircle } from "lucide-react";
+import { CmmCard } from "@/components/ui/cmm-card";
+import { cn } from "@/lib/utils";
+import { QUIZ_SCHOOL_WORKSHOP_PRE_ASSESSMENT_SIZE, QUIZ_SCHOOL_WORKSHOP_POST_ASSESSMENT_SIZE } from "@/lib/learning/quiz/school/quiz-school-workshop-assessment";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { SupportedLocale } from "@/lib/learning/cognitive-principles";
 import { getQuizUiCopy } from "@/lib/learning/quiz/quiz-i18n";
 import {
   QUIZ_SCHOOL_FORMAT_ORDER,
+  QUIZ_SCHOOL_SESSION_SIZE,
+  DEFAULT_QUIZ_SCHOOL_FORMAT,
   QUIZ_SCHOOL_LEVEL_ORDER,
   type QuizSchoolFormat,
   type QuizSchoolLevel,
 } from "@/lib/learning/quiz/school/quiz-school-types";
-
-const LEVEL_TONES: Record<QuizSchoolLevel, string> = {
-  "6e": "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100",
-  "5e": "border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100",
-  "4e": "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100",
-  "3e": "border-violet-200 bg-violet-50 text-violet-950 hover:bg-violet-100",
-};
 
 export function getQuizSchoolLaunchHref(level: QuizSchoolLevel, format: QuizSchoolFormat): string {
   return `/learn/sentrainer?mode=ecole&level=${level}&format=${format}`;
@@ -55,73 +53,53 @@ export function getQuizSchoolLaunchFormatFacts(format: QuizSchoolFormat, locale:
 }
 
 export function QuizSchoolLevelLauncher({ locale }: { locale: SupportedLocale }) {
+  const fr = locale === "fr";
   const [selectedLevel, setSelectedLevel] = useState<QuizSchoolLevel | null>(null);
-  const [selectedFormat, setSelectedFormat] = useState<QuizSchoolFormat>("quiz-30");
+  const [selectedFormat, setSelectedFormat] = useState<QuizSchoolFormat>(DEFAULT_QUIZ_SCHOOL_FORMAT);
+  const facts = getQuizSchoolLaunchFormatFacts(selectedFormat, locale);
   return (
-    <section id="choisir-niveau" className="scroll-mt-24 rounded-[2rem] border border-amber-200 bg-amber-50/70 p-5 shadow-sm md:p-6">
-      <div className="flex items-start gap-3">
-        <GraduationCap className="mt-0.5 h-7 w-7 shrink-0 text-amber-700" aria-hidden="true" />
+    <div className="space-y-4">
+      <CmmCard tone="family" className="space-y-4 p-4 md:p-5">
         <div>
-          <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-amber-700">
-            {getQuizUiCopy(locale, "school.levelPrompt")}
-          </p>
-          <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
-            {getQuizUiCopy(locale, "school.title")}
-          </h3>
-          <p className="cmm-text-body mt-2 max-w-3xl">
-            {getQuizUiCopy(locale, "school.levelNote")}
-          </p>
+          <h2 className="text-2xl font-bold cmm-text-primary">{fr ? "Configurer la séance" : "Configure the session"}</h2>
+          <p className="mt-1 cmm-text-body">{getQuizUiCopy(locale, "school.levelNote")}</p>
         </div>
-      </div>
-
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {QUIZ_SCHOOL_LEVEL_ORDER.map((level) => (
-          <button
-            key={level}
-            type="button"
-            onClick={() => setSelectedLevel(level)}
-            aria-pressed={selectedLevel === level}
-            className={`group rounded-2xl border p-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50 ${LEVEL_TONES[level]}`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-lg font-black">{getQuizUiCopy(locale, `school.level.${level}.label`)}</span>
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-sm leading-relaxed opacity-80">
-              {getQuizUiCopy(locale, `school.level.${level}.description`)}
-            </p>
-            <p className="cmm-text-small mt-3 font-black uppercase tracking-[0.18em] opacity-80">
-              {getQuizUiCopy(locale, "school.questionsLabel")} · {getQuizUiCopy(locale, "school.durationLabel")}
-            </p>
-          </button>
-        ))}
-      </div>
-
-      {selectedLevel ? (
-        <div className="mt-5 rounded-2xl border border-amber-200 bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h4 className="text-xl font-black text-slate-950">{getQuizUiCopy(locale, "school.formatPrompt")} · {selectedLevel}</h4>
-            <button type="button" onClick={() => setSelectedLevel(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">{getQuizUiCopy(locale, "school.format.back")}</button>
-          </div>
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4" aria-live="polite">
-            <p className="cmm-text-small font-black uppercase tracking-[0.18em] text-amber-700">{getQuizUiCopy(locale, "school.sessionCuesLabel")}</p>
-            <p className="mt-1 text-lg font-black text-slate-950">{getQuizSchoolLaunchFormatFacts(selectedFormat, locale).duration}</p>
-            <p className="cmm-text-body mt-2">{getQuizSchoolLaunchFormatFacts(selectedFormat, locale).materials}</p>
-            <p className="cmm-text-body mt-1">{getQuizSchoolLaunchFormatFacts(selectedFormat, locale).flow}</p>
-          </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {QUIZ_SCHOOL_FORMAT_ORDER.map((format) => (
-              <button key={format} type="button" aria-pressed={selectedFormat === format} onClick={() => setSelectedFormat(format)} className={`rounded-2xl border p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${selectedFormat === format ? "border-amber-600 bg-amber-50" : "border-slate-200 bg-white"}`}>
-                <span className="text-base font-black text-slate-950">{getQuizUiCopy(locale, `school.format.${format}.label`)}</span>
-                <p className="cmm-text-body mt-2">{getQuizUiCopy(locale, `school.format.${format}.description`)}</p>
+        <div role="group" aria-label={getQuizUiCopy(locale, "school.levelPrompt")}>
+          <h3 className="mb-2 font-bold cmm-text-primary">1. {getQuizUiCopy(locale, "school.levelPrompt")}</h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {QUIZ_SCHOOL_LEVEL_ORDER.map((level) => (
+              <button key={level} type="button" aria-pressed={selectedLevel === level} onClick={() => setSelectedLevel(level)}
+                className={cn("min-w-0 rounded-xl border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600", selectedLevel === level ? "border-[color:var(--cmm-family-primary)] bg-[color:var(--cmm-family-tint)]" : "border-[color:var(--border-default)] bg-[color:var(--bg-elevated)]")}>
+                <span className="flex items-center justify-between gap-1 text-lg font-bold cmm-text-primary">{getQuizUiCopy(locale, `school.level.${level}.label`)}{selectedLevel === level ? <Check size={18} aria-hidden="true" /> : null}</span>
+                <p className="mt-1 cmm-text-small cmm-text-secondary">{getQuizUiCopy(locale, `school.level.${level}.description`)}</p>
               </button>
             ))}
           </div>
-          <CmmButton href={getQuizSchoolLaunchHref(selectedLevel, selectedFormat)} tone="critical" variant="pill" size="md" className="mt-4">
-            {getQuizUiCopy(locale, "school.format.cta")}<ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </CmmButton>
         </div>
-      ) : null}
-    </section>
+        <div role="group" aria-label={getQuizUiCopy(locale, "school.formatPrompt")}>
+          <h3 className="mb-2 font-bold cmm-text-primary">2. {getQuizUiCopy(locale, "school.formatPrompt")}</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {QUIZ_SCHOOL_FORMAT_ORDER.map((format) => (
+              <button key={format} type="button" aria-pressed={selectedFormat === format} onClick={() => setSelectedFormat(format)}
+                className={cn("rounded-xl border p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600", selectedFormat === format ? "border-[color:var(--cmm-family-primary)] bg-[color:var(--cmm-family-tint)]" : "border-[color:var(--border-default)] bg-[color:var(--bg-elevated)]")}>
+                <span className="flex items-center justify-between gap-2 font-bold cmm-text-primary">{getQuizUiCopy(locale, `school.format.${format}.label`)}{selectedFormat === format ? <Check size={18} aria-hidden="true" /> : null}</span>
+                <p className="mt-1 cmm-text-small font-semibold cmm-text-primary">{format === "quiz-30" ? (fr ? "Jusqu’à " : "Up to ") + QUIZ_SCHOOL_SESSION_SIZE + " questions" : (fr ? "Avant : " : "Before: ") + QUIZ_SCHOOL_WORKSHOP_PRE_ASSESSMENT_SIZE + " · " + (fr ? "Après : " : "After: ") + QUIZ_SCHOOL_WORKSHOP_POST_ASSESSMENT_SIZE}</p>
+                <p className="mt-1 cmm-text-small cmm-text-secondary">{getQuizUiCopy(locale, `school.format.${format}.description`)}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div aria-live="polite" className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-4">
+          <h3 className="font-bold cmm-text-primary">{facts.duration}{selectedLevel ? " · " + getQuizUiCopy(locale, `school.level.${selectedLevel}.label`) : ""}</h3>
+          <p className="mt-1 cmm-text-small cmm-text-secondary">{facts.materials}</p>
+          <p className="mt-1 cmm-text-small cmm-text-secondary">{facts.flow}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedLevel ? <CmmButton href={getQuizSchoolLaunchHref(selectedLevel, selectedFormat)} tone="primary">{getQuizUiCopy(locale, "school.format.cta")}<ArrowRight size={16} aria-hidden="true" /></CmmButton> : <CmmButton tone="primary" disabled>{getQuizUiCopy(locale, "school.format.cta")}</CmmButton>}
+          <CmmButton href="/learn/sentrainer?mode=demo" tone="secondary"><PlayCircle size={16} aria-hidden="true" />{fr ? "Lancer la démo" : "Launch the demo"}</CmmButton>
+          {!selectedLevel ? <span className="cmm-text-small cmm-text-secondary">{fr ? "Sélectionnez d’abord une classe." : "Select a grade first."}</span> : null}
+        </div>
+      </CmmCard>
+    </div>
   );
 }

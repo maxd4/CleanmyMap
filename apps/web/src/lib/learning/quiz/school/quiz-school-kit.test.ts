@@ -6,6 +6,7 @@ import {
   QUIZ_SCHOOL_STUDENT_SHEET,
   QUIZ_SCHOOL_TEACHER_GUIDE,
   groupQuizSchoolKitQuestionsByTrack,
+  getQuizSchoolKitSupport,
 } from "./quiz-school-kit";
 import { getWastePedagogicalProjection } from "@/lib/waste";
 
@@ -26,6 +27,18 @@ describe("school/quiz-school-kit", () => {
     expect(
       QUIZ_SCHOOL_KIT_BANK.some((question) => question.status?.kind === "needsReview"),
     ).toBe(true);
+  });
+
+  it("provides equivalent teacher, student and facilitation support in both locales", () => {
+    const fr = getQuizSchoolKitSupport("fr");
+    const en = getQuizSchoolKitSupport("en");
+    expect(fr.teacher).toBe(QUIZ_SCHOOL_TEACHER_GUIDE);
+    expect(fr.student).toBe(QUIZ_SCHOOL_STUDENT_SHEET);
+    expect(fr.steps).toBe(QUIZ_SCHOOL_KIT_STEPS);
+    expect(en.teacher).toHaveLength(fr.teacher.length);
+    expect(en.student).toHaveLength(fr.student.length);
+    expect(en.steps).toHaveLength(fr.steps.length);
+    expect(en.student[0]).toBe("What I learned today.");
   });
 
   it("derives the syringe safety explanation from the canonical Waste projection", () => {

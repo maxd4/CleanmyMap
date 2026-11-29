@@ -75,6 +75,33 @@ export const QUIZ_SCHOOL_STUDENT_SHEET = [
   "Une question que je me pose encore.",
 ];
 
+/** Localized projection of the existing teaching support, not a second question bank. */
+export function getQuizSchoolKitSupport(locale: "fr" | "en") {
+  if (locale === "fr") return { teacher: QUIZ_SCHOOL_TEACHER_GUIDE, student: QUIZ_SCHOOL_STUDENT_SHEET, steps: QUIZ_SCHOOL_KIT_STEPS };
+  return {
+    teacher: [
+      "Goal: reason, explain and distinguish intuition from a reliable rule.",
+      "Formats: 30-minute collective quiz or 60-minute workshop (15-minute pre-quiz, 30-minute activity, 15-minute post-quiz).",
+      "Equipment: projector, board, voting sheets or a show of hands, and a timer if needed.",
+      "Facilitation: show a question, collect votes, ask for a short justification, then reveal the answer.",
+      "Discussion: ask students to restate another student's idea before sharing their own to explore nuances.",
+      "Privacy: no student account, no name and no unnecessary personal data collection.",
+    ],
+    student: [
+      "What I learned today.",
+      "A misconception I corrected.",
+      "One habit I can change.",
+      "One question I still have.",
+    ],
+    steps: [
+      { title: "Introduction", lead: "Why discuss waste and sustainable development?", detail: "Use concrete examples to connect daily habits with environmental quality, sorting and collective practices." },
+      { title: "Collective quiz", lead: "Vote, discuss, reveal", detail: "Students take a position, justify their choices and discuss the teacher's correction to understand the reasoning." },
+      { title: "Discussion", lead: "Why are some answers tricky?", detail: "Take time to unpack misleading wording, misconceptions and quick intuitive answers." },
+      { title: "Conclusion", lead: "Three practical habits to remember", detail: "Finish with three simple actions, one safety rule and a corrected misconception." },
+    ],
+  };
+}
+
 export const QUIZ_SCHOOL_KIT_BANK: QuizSchoolKitQuestion[] = [
   {
     id: "deb-1",

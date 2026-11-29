@@ -1,99 +1,98 @@
 "use client";
 
-import { ArrowRight, Compass, GraduationCap, School, Users } from "lucide-react";
-import { CmmButton } from "@/components/ui/cmm-button";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { BookOpen, ClipboardList, GraduationCap, Library, ShieldCheck, Users } from "lucide-react";
+import { CmmCard } from "@/components/ui/cmm-card";
+import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { LearnRubricShell } from "@/components/learn/learn-rubric-shell";
 import { QuizSchoolBankSection } from "@/components/learn/quiz/school/quiz-school-bank-section";
 import { QuizSchoolLevelLauncher } from "@/components/learn/quiz/school/quiz-school-level-launcher";
 import { QuizSchoolSessionGuide } from "@/components/learn/quiz/school/quiz-school-session-guide";
 
-const INTRO_CARDS = [
-  {
-    icon: School,
-    title: { fr: "Public visé", en: "Target audience" },
-    text: { fr: "Élèves de 6e, 5e, 4e et 3e.", en: "Students from grades 6 to 9." },
-  },
-  {
-    icon: GraduationCap,
-    title: { fr: "Durée conseillée", en: "Recommended duration" },
-    text: { fr: "Quiz 30 min ou atelier 60 min.", en: "30-minute quiz or 60-minute workshop." },
-  },
-  {
-    icon: Users,
-    title: { fr: "Sans compte", en: "No account" },
-    text: { fr: "Aucun compte, nom d’élève ou donnée personnelle.", en: "No account, student name or personal data." },
-  },
-  {
-    icon: Compass,
-    title: { fr: "Classe entière", en: "Whole class" },
-    text: { fr: "Lecture au vidéoprojecteur et vote collectif.", en: "Projector reading and collective voting." },
-  },
+const TABS = [
+  { id: "launch", anchor: "choisir-niveau", fr: "Lancer une séance", en: "Launch a session", icon: GraduationCap },
+  { id: "teacher", anchor: "fiche-enseignant", fr: "Préparer la séance", en: "Prepare the session", icon: BookOpen },
+  { id: "student", anchor: "fiche-eleve", fr: "Fiche élève", en: "Student sheet", icon: ClipboardList },
+  { id: "bank", anchor: "banque-questions", fr: "Banque de questions", en: "Question bank", icon: Library },
 ] as const;
+
+type SchoolTab = (typeof TABS)[number]["id"];
+
+function getTabFromHash(hash: string): SchoolTab {
+  return TABS.find((tab) => "#" + tab.anchor === hash)?.id ?? "launch";
+}
 
 export function QuizSchoolKitPage() {
   const { locale } = useSitePreferences();
-  const isFrench = locale === "fr";
+  const fr = locale === "fr";
+  const [active, setActive] = useState<SchoolTab>("launch");
+
+  useEffect(() => {
+    function syncHash() { setActive(getTabFromHash(window.location.hash)); }
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  function activate(index: number) {
+    const tab = TABS[index];
+    setActive(tab.id);
+    window.history.replaceState(window.history.state, "", "#" + tab.anchor);
+  }
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": case "ArrowDown": next = (index + 1) % TABS.length; break;
+      case "ArrowLeft": case "ArrowUp": next = (index + TABS.length - 1) % TABS.length; break;
+      case "Home": next = 0; break;
+      case "End": next = TABS.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    activate(next);
+    document.getElementById(TABS[next].anchor)?.focus();
+  }
 
   return (
     <LearnRubricShell
       title={{ fr: "Mode École", en: "School mode" }}
       subtitle={{ fr: "Séance publique de la 6e à la 3e", en: "Public session for grades 6 to 9" }}
-      description={{ fr: "Une page pour préparer une séance collective, faire voter la classe et garder un cadre simple, lisible et sérieux.", en: "A page to prepare a collective session, get the class voting and keep the frame simple, readable and serious." }}
+      description={{ fr: "Préparer et animer un quiz collectif sur les déchets et l’environnement.", en: "Prepare and lead a collective quiz on waste and the environment." }}
       backHref="/learn/bonnes-pratiques"
       backLabel={{ fr: "Retour aux bonnes pratiques", en: "Back to good practices" }}
       accent="yellow"
-      highlights={[{ fr: "Vidéoprojecteur", en: "Projector" }, { fr: "Débat", en: "Debate" }, { fr: "Sans compte élève", en: "No student account" }]}
-      cta={{ href: "#choisir-niveau", label: { fr: "Choisir le niveau", en: "Choose the grade" } }}
+      showVisualPanel={false}
     >
-      <div className="space-y-8">
-        <section className="rounded-[2rem] border border-amber-200 bg-white p-5 shadow-sm md:p-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-2">
-              <p className="cmm-text-small font-black uppercase tracking-[0.16em] text-amber-700">{isFrench ? "Lancement immédiat" : "Immediate launch"}</p>
-              <h3 className="text-2xl font-black tracking-tight text-slate-900 md:text-3xl">{isFrench ? "Choisir le niveau, puis le format" : "Choose the grade, then the format"}</h3>
-              <p className="text-sm leading-relaxed text-slate-700 md:text-base">{isFrench ? "Choisissez un quiz de 30 minutes ou un atelier de 60 minutes. La démo reste disponible pour tester le déroulé." : "Choose a 30-minute quiz or a 60-minute workshop. The demo stays available for a quick rehearsal."}</p>
-              <p className="cmm-text-small font-black uppercase tracking-[0.14em] text-amber-800">{isFrench ? "Formats : quiz 30 min · atelier 60 min" : "Formats: 30-minute quiz · 60-minute workshop"}</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <CmmButton href="#choisir-niveau" tone="critical" variant="pill">{isFrench ? "Choisir le niveau" : "Choose the grade"}<ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
-              <CmmButton href="/learn/sentrainer?mode=demo" tone="secondary" variant="pill">{isFrench ? "Lancer la démo" : "Launch the demo"}</CmmButton>
-            </div>
-          </div>
-        </section>
-
-        <QuizSchoolLevelLauncher locale={locale} />
-        <QuizSchoolSessionGuide locale={locale} />
-
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {INTRO_CARDS.map((card, index) => {
-            const Icon = card.icon;
-            return (
-              <article key={card.title.fr} className="rounded-[1.8rem] border border-amber-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between gap-3"><div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700"><Icon className="h-5 w-5" aria-hidden="true" /></div><span className="cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-600">{String(index + 1).padStart(2, "0")}</span></div>
-                <h3 className="mt-4 text-lg font-black tracking-tight text-slate-900">{card.title[locale]}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{card.text[locale]}</p>
-              </article>
-            );
-          })}
-        </section>
-
-        <section className="rounded-[2rem] border border-amber-200 bg-amber-50/80 p-5 shadow-sm md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="cmm-text-small font-black uppercase tracking-[0.16em] text-amber-700">{isFrench ? "Passage au quiz" : "Move to the quiz"}</p>
-              <h3 className="mt-1 text-2xl font-black tracking-tight text-slate-900">{isFrench ? "Le kit reste lisible, le quiz reste simple" : "The kit stays readable, the quiz stays simple"}</h3>
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">{isFrench ? "Quand la classe est prête, on passe sur le mode École depuis le quiz et on garde ce document comme support d’animation." : "When the class is ready, switch to school mode from the quiz and keep this document as the animation support."}</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <CmmButton href="#choisir-niveau" tone="critical" variant="pill">{isFrench ? "Choisir le niveau" : "Choose the grade"}<ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
-              <CmmButton href="/learn/sentrainer?mode=demo" tone="secondary" variant="pill">{isFrench ? "Lancer la démo" : "Launch the demo"}</CmmButton>
-              <CmmButton href="/learn/bonnes-pratiques" tone="secondary" variant="pill">{isFrench ? "Retour aux bonnes pratiques" : "Back to good practices"}</CmmButton>
-            </div>
-          </div>
-        </section>
-
-        <QuizSchoolBankSection locale={locale} />
+      <div className="space-y-4">
+        <div role="tablist" aria-label={fr ? "Mode École" : "School mode"} className={tabStripClassName("family", "grid-cols-2 lg:grid-cols-4")}>
+          {TABS.map((tab, index) => (
+            <button key={tab.id} id={tab.anchor} type="button" role="tab"
+              aria-selected={active === tab.id} aria-controls={"school-panel-" + tab.id}
+              tabIndex={active === tab.id ? 0 : -1} onClick={() => activate(index)}
+              onKeyDown={(event) => navigate(event, index)} className={tabItemClassName("family", active === tab.id) + " scroll-mt-24 gap-2"}>
+              <tab.icon size={18} className="shrink-0" aria-hidden="true" />
+              <span>{tab[locale]}</span>
+            </button>
+          ))}
+        </div>
+        {TABS.map((tab) => (
+          <section key={tab.id} id={"school-panel-" + tab.id} role="tabpanel" aria-labelledby={tab.anchor}
+            hidden={active !== tab.id} tabIndex={0} className="space-y-4">
+            {tab.id === "launch" ? <>
+              <QuizSchoolLevelLauncher locale={locale} />
+              <CmmCard tone="slate" className="grid gap-3 p-4 sm:grid-cols-2">
+                <div className="flex items-start gap-3"><Users size={22} className="shrink-0" aria-hidden="true" /><div><h3 className="font-bold cmm-text-primary">{fr ? "Classe entière" : "Whole class"}</h3><p className="cmm-text-small cmm-text-secondary">{fr ? "Vidéoprojecteur, vote collectif et discussion." : "Projector, collective vote and discussion."}</p></div></div>
+                <div className="flex items-start gap-3"><ShieldCheck size={22} className="shrink-0" aria-hidden="true" /><div><h3 className="font-bold cmm-text-primary">{fr ? "Sans compte élève" : "No student account"}</h3><p className="cmm-text-small cmm-text-secondary">{fr ? "Aucun nom d’élève demandé. Les réponses et résultats collectifs restent en mémoire pendant la séance." : "No student names requested. Collective answers and results stay in memory during the session."}</p></div></div>
+              </CmmCard>
+              <p className="cmm-text-small cmm-text-secondary">{fr ? "Les niveaux sont des profils pédagogiques internes, pas un alignement officiel aux programmes scolaires." : "Grades are internal teaching profiles, not official curriculum alignment."}</p>
+            </> : null}
+            {tab.id === "teacher" ? <QuizSchoolSessionGuide locale={locale} view="teacher" /> : null}
+            {tab.id === "student" ? <QuizSchoolSessionGuide locale={locale} view="student" /> : null}
+            {tab.id === "bank" ? <QuizSchoolBankSection locale={locale} /> : null}
+          </section>
+        ))}
       </div>
     </LearnRubricShell>
   );
