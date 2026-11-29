@@ -195,10 +195,18 @@ nouvelle variante de `PageHeader`.
 | formulaires et flows internes | H1 d'étape ou de sous-formulaire, sans rôle de titre de route | composants `actions/` et `account/` |
 | onglet `Messagerie` | Titre de sous-vue compacte dans la rubrique Connect | `components/sections/rubriques/connect-section.tsx` |
 | `impact-profile-page` | Libellé de carte d'impact interne, pas titre de page | `components/profil/impact-profile-page.tsx` |
+| pages docs générées | Titres du HTML Markdown et de son viewer, produits depuis le contenu documentaire | `app/docs/[...segments]/route-markdown.ts`, `route-viewer.ts` |
+| impression Brigade Verte | Titres dédiés au document imprimable | `app/(app)/prints/brigade-verte/page.tsx` |
+| fiche imprimable des formalités | Titre de document imprimé, distinct du chrome de route | `components/actions/action-formalities-print-sheet.tsx` |
+| étapes de création d'action | Titres d'étapes et d'état de fin à l'intérieur d'un flow | `components/actions/action-creation-shell-completion.tsx`, `action-creation-shell-workflow.tsx` |
+| état du formulaire de déclaration | Message de statut remplaçant le formulaire, pas un titre de route | `components/actions/action-declaration/before/form-status-views.tsx` |
+| rendu PDF et rapports exportés | Titres du document généré hors DOM de page interactive | `components/reports/web-document/report-cover-sections.tsx`, `components/sections/rubriques/route/route-pdf-export.ts`, `lib/pdf-export/` |
+| refus d'accès partenaire | Titre local à l'état d'accès refusé de la route partenaires | `app/(app)/partners/dashboard/page.tsx` |
 
-Les exceptions sont gardées dans l'allowlist commentée du garde-fou
-`check:page-header`. Toute nouvelle exception doit être ajoutée ici et dans
-ce garde-fou avec une justification propre à la surface.
+Les exceptions sont gardées dans l'allowlist du garde-fou `check:page-header`.
+Toute nouvelle exception doit être ajoutée ici et dans ce garde-fou avec une
+justification propre à la surface. Les anciens H1 de route qui ne sont plus
+consommés par ces exceptions doivent être migrés vers `PageHeader`.
 
 ### Exceptions de shell et de rythme
 

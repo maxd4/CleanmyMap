@@ -24,7 +24,7 @@ const baseAction = {
 } as const;
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/actions/invite/test-token" }));
 
 afterEach(() => { vi.unstubAllGlobals(); push.mockReset(); });
 
@@ -145,5 +145,31 @@ describe("PrivateActionInvitePage behavior", () => {
     await act(async () => { actionButton(renderer, "Rejoindre l’action").props.onClick(); await Promise.resolve(); });
     expect(text(renderer)).toContain("La réponse du serveur est invalide");
     expect(actionButton(renderer, "Rejoindre l’action").props.disabled).toBe(false);
+  });
+
+  it("reports unavailable invitation data for transport and malformed-load failures", async () => {
+    for (const failure of [new TypeError("network unavailable"), "unexpected failure"]) {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(failure));
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(<PrivateActionInvitePage token="unavailable-token" />);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(text(renderer)).toContain(
+        failure instanceof Error ? "network unavailable" : "Lien d’invitation indisponible.",
+      );
+      renderer.unmount();
+    }
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("not-json", { status: 200 })));
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(<PrivateActionInvitePage token="malformed-token" />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(text(renderer)).toContain("Lien d’invitation indisponible.");
+    renderer.unmount();
   });
 });

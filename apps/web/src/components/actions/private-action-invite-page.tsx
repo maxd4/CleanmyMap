@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CmmButton } from "@/components/ui/cmm-button";
+import { PageHeader } from "@/components/ui/page-header";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 
 type InviteProjection = {
@@ -128,7 +129,7 @@ export function PrivateActionInvitePage({ token }: { token: string }) {
         {error ? <div role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error}</div> : null}
         {!error && !action ? <p className="mt-5 text-sm text-slate-600">Chargement de l’invitation…</p> : null}
         {action ? <>
-          <h1 className="mt-3 text-3xl font-black tracking-tight text-emerald-950">{action.title}</h1>
+          <PageHeader title={action.title} tone="emerald" align="left" className="mt-3" />
           {action.shortDescription ? <p className="mt-3 cmm-text-body cmm-text-primary leading-6">{action.shortDescription}</p> : null}
           <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
             <div className="rounded-2xl bg-emerald-50 p-3"><dt className="text-xs font-bold uppercase text-emerald-700">Date</dt><dd className="mt-1 font-semibold text-emerald-950">{action.actionDate}{action.meetingTime ? ` · ${action.meetingTime}` : ""}</dd></div>

@@ -197,7 +197,7 @@ export function PersonalAiDeclarationClient() {
   ));
 
   return <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
-    <header><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Apprendre · calcul personnel</p><h1 className="mt-2 text-3xl font-black text-slate-950">Mon empreinte IA</h1><p className="mt-3 max-w-3xl text-slate-700">Déclarez une période d’usage et consultez une estimation à partir des données disponibles. Les champs laissés vides restent inconnus; aucune conversation ni aucun prompt ne sont demandés.</p></header>
+    <header><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Apprendre · calcul personnel</p><h2 className="mt-2 text-3xl font-black text-slate-950">Mon empreinte IA</h2><p className="mt-3 max-w-3xl text-slate-700">Déclarez une période d’usage et consultez une estimation à partir des données disponibles. Les champs laissés vides restent inconnus; aucune conversation ni aucun prompt ne sont demandés.</p></header>
     <PersonalAiQuickScenarioClient isSignedIn={isSignedIn === true} isLoaded={isLoaded} />
     <CmmCard as="section" tone="slate" variant="glass" size="lg">
       <h2 className="text-xl font-black text-slate-950">Déclaration d’usage</h2>
