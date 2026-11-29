@@ -2,7 +2,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createRepositoryView, parseRepositoryRef } from "./repository-view.mjs";
-import { inspectCandidateArtifactManifests, validateCandidateArtifactManifests } from "./candidate-artifacts.mjs";
+import { inspectCandidateArtifactManifests } from "./candidate-artifacts.mjs";
 
 export const canonicalAgentFiles = Object.freeze([
   "AGENTS.md",
@@ -256,10 +256,11 @@ function validateMarkers(view, findings) {
   }
 }
 
-export function validateAgentGovernance(repoRoot = process.cwd(), { view = null } = {}) {
+export function validateAgentGovernance(repoRoot = process.cwd(), { view = null, candidateInspection = null } = {}) {
   const findings = [];
   const repositoryView = view ?? createRepositoryView({ root: repoRoot });
-  findings.push(...validateCandidateArtifactManifests(repoRoot, { view: repositoryView }));
+  const inspection = candidateInspection ?? inspectCandidateArtifactManifests(repoRoot, { view: repositoryView });
+  findings.push(...inspection.findings);
   validateCanonicalFiles(repositoryView, findings);
   validateAgentLocations(repositoryView, findings);
   const { directories } = walk(repositoryView);
@@ -270,9 +271,9 @@ export function validateAgentGovernance(repoRoot = process.cwd(), { view = null 
 
 function main() {
   const ref = parseRepositoryRef();
-  const findings = validateAgentGovernance(process.cwd(), {
-    view: createRepositoryView({ root: process.cwd(), ref }),
-  });
+  const repositoryView = createRepositoryView({ root: process.cwd(), ref });
+  const candidateInspection = inspectCandidateArtifactManifests(process.cwd(), { view: repositoryView });
+  const findings = validateAgentGovernance(process.cwd(), { view: repositoryView, candidateInspection });
   if (findings.length > 0) {
     console.error("AGENTS governance check failed.");
     console.error("Expected canonical hierarchy: root → application → specialized boundary.");
@@ -284,8 +285,7 @@ function main() {
   }
 
   console.log(`AGENTS governance check passed (${canonicalAgentFiles.length} canonical files${ref ? ` for ref ${ref}` : ""}; no concurrent boundaries or second migration tree).`);
-  const candidates = inspectCandidateArtifactManifests(process.cwd(), { view: createRepositoryView({ root: process.cwd(), ref }) }).candidates;
-  for (const candidate of candidates) {
+  for (const candidate of candidateInspection.candidates) {
     const details = Array.isArray(candidate.details) ? candidate.details : [candidate.details];
     console.log(`CANDIDATE ${candidate.status}: ${candidate.file}${details.filter(Boolean).length ? ` — ${details.filter(Boolean).join("; ")}` : ""}`);
   }

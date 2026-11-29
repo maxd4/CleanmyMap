@@ -48,11 +48,14 @@ Les nouveaux candidats durables utilisent un unique `CANDIDATE.manifest.json` de
 `schemaVersion: 2` (validé par `check-agent-governance.mjs`). Le manifeste porte
 `candidateId`, `baseSha` (SHA Git complet), `dependencies` (IDs), et `artifacts`.
 Chaque artefact déclare `file`, `kind`, `sha256`, `targetPaths` et
-`sourceFingerprints` (objet chemin source → SHA-256). Un patch doit énumérer
+`sourceFingerprints` (objet chemin source → SHA-256, ou `null` si absent à la
+base). Un patch doit énumérer
 exactement les chemins de ses en-têtes `diff --git`; `targetFingerprints`
-(chemin cible → SHA-256 résultant) est facultatif et permet d'identifier un
-candidat potentiellement consommé. Le contrôle compare aussi les sources et
-signale les recouvrements comme informatifs. `MANIFEST.json` et les autres
+(chemin cible → SHA-256 résultant, ou `null` si supprimé) est facultatif et
+permet d'identifier un candidat potentiellement consommé uniquement si chaque
+cible a son empreinte vérifiée. Le contrôle vérifie les sources au commit de
+base, compare séparément le snapshot courant et signale les recouvrements comme
+informatifs. `MANIFEST.json` et les autres
 formats historiques restent en lecture seule et ne sont pas convertis par le
 contrôle. Les changements de base, de source et les recouvrements ne bloquent
 pas seuls. Aucun contrôle n'applique, ne supprime ou ne réécrit de candidat.

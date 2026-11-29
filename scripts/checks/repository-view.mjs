@@ -75,9 +75,10 @@ function filterGitIgnoredPaths(root, paths) {
   }
 }
 
-function createView({ files, directories = [], readBinary, mode, ref = null }) {
+function createView({ files, directories = [], readBinary, mode, ref = null, symlinks = [] }) {
   const fileList = [...new Set(files.map(normalizeRepositoryPath))].sort(compareRepositoryPaths);
   const fileSet = new Set(fileList);
+  const symlinkSet = new Set([...symlinks].map(normalizeRepositoryPath));
   const directorySet = new Set(directories.map(normalizeRepositoryPath).filter(Boolean));
   for (const file of fileList) {
     const parts = file.split("/");
@@ -117,6 +118,7 @@ function createView({ files, directories = [], readBinary, mode, ref = null }) {
     ref,
     exists,
     isFile: (relativePath) => fileSet.has(normalizeRepositoryPath(relativePath)),
+    isSymlink: (relativePath) => symlinkSet.has(normalizeRepositoryPath(relativePath)),
     isDirectory: (relativePath) => directorySet.has(normalizeRepositoryPath(relativePath)),
     readBinary,
     readText,
@@ -261,6 +263,7 @@ export function createGitRepositoryView(
     cwd: repositoryRoot,
   });
   const objectByPath = new Map();
+  const symlinkPaths = new Set();
   const sizeByObject = new Map();
   for (const record of treeOutput.toString("utf8").split("\0").filter(Boolean)) {
     const separator = record.indexOf("\t");
@@ -268,6 +271,7 @@ export function createGitRepositoryView(
     const relativePath = normalizeRepositoryPath(record.slice(separator + 1));
     if (header[1] === "blob") {
       objectByPath.set(relativePath, header[2]);
+      if (header[0] === "120000") symlinkPaths.add(relativePath);
       const size = Number(header[3]);
       if (!Number.isSafeInteger(size) || size < 0) {
         throw new Error(`Invalid Git tree blob size for ${relativePath}: ${header[3]}`);
@@ -296,6 +300,7 @@ export function createGitRepositoryView(
   return createView({
     mode: "git",
     ref,
+    symlinks: symlinkPaths,
     files,
     readBinary(relativePath) {
       const normalizedPath = normalizeRepositoryPath(relativePath);

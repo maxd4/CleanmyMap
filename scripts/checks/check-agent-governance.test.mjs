@@ -7,6 +7,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { canonicalAgentFiles, validateAgentGovernance } from "./check-agent-governance.mjs";
+import { createFilesystemRepositoryView } from "./repository-view.mjs";
 
 function createValidFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-agent-governance-"));
@@ -54,6 +55,29 @@ describe("AGENTS hierarchy governance", () => {
       const result = runCheck(script, fixture);
       assert.equal(result.status, 0);
       assert.match(result.output, /11 canonical files/);
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
+  it("reuses the candidate inspection supplied for the current repository view", () => {
+    const fixture = createValidFixture();
+    try {
+      const manifestPath = path.join(fixture, "documentation", "specs", "active", "CANDIDATE.manifest.json");
+      fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+      fs.writeFileSync(manifestPath, "null");
+      const baseView = createFilesystemRepositoryView(fixture);
+      let manifestReads = 0;
+      const view = Object.freeze({
+        ...baseView,
+        readText(relativePath) {
+          if (relativePath.endsWith("CANDIDATE.manifest.json")) manifestReads += 1;
+          return baseView.readText(relativePath);
+        },
+      });
+      const findings = validateAgentGovernance(fixture, { view, candidateInspection: { findings: [], candidates: [] } });
+      assert.equal(manifestReads, 0);
+      assert.equal(findings.some((finding) => finding.includes("manifest must be a JSON object")), false);
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
     }
