@@ -126,9 +126,9 @@ describe("buildPublicationSummary", () => {
     const form = createInitialFormState("Maxence", "action");
     const summary = buildPublicationSummary({
       ...form,
-      plannedObjective: "nettoyage",
+      plannedObjective: "nettoyage" as const,
       placeType: "parc",
-      estimatedDifficulty: "facile",
+      estimatedDifficulty: "facile" as const,
     });
     expect(summary.find((item) => item.label === "Itinéraire")?.value).toContain("Boucle");
   });

@@ -8,6 +8,9 @@ import { useBeforeActionForm } from "./use-before-action-form";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const fetchActionDuplicatePrefillMock = vi.hoisted(() => vi.fn());
+const createActionMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/actions/http", () => ({ createAction: createActionMock, updateAction: vi.fn() }));
 
 vi.mock("@/lib/actions/http-action-editor", () => ({
   fetchActionDuplicatePrefill: fetchActionDuplicatePrefillMock,
@@ -70,21 +73,28 @@ function createHookCapture() {
 
 function HookHarness({
   duplicateFromActionId,
+  organizationLink,
+  isAuthenticated = false,
+  onPassToComplete = vi.fn(),
   onFormChange,
   onReady,
 }: {
   duplicateFromActionId?: string | null;
+  organizationLink?: { organizationId: string; siteId: string | null } | null;
+  isAuthenticated?: boolean;
+  onPassToComplete?: (actionId: string) => void | Promise<void>;
   onFormChange: (form: FormState) => void;
   onReady: (result: HookResult) => void;
 }) {
   const result = useBeforeActionForm({
     actorNameOptions: ["Test"],
     defaultActorName: "Test",
-    isAuthenticated: false,
+    isAuthenticated,
     userMetadata: { userId: "user-1" },
     duplicateFromActionId,
+    organizationLink,
     onFormChange,
-    onPassToComplete: vi.fn(),
+    onPassToComplete,
   });
   useEffect(() => onReady(result), [onReady, result]);
   return null;
@@ -94,10 +104,11 @@ function renderHarness(
   duplicateFromActionId: string | null,
   onFormChange: (form: FormState) => void,
   onReady: (result: HookResult) => void,
+  options: { organizationLink?: { organizationId: string; siteId: string | null } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
 ): ReactTestRenderer {
   return create(
     <StrictMode>
-      <HookHarness duplicateFromActionId={duplicateFromActionId} onFormChange={onFormChange} onReady={onReady} />
+      <HookHarness duplicateFromActionId={duplicateFromActionId} {...options} onFormChange={onFormChange} onReady={onReady} />
     </StrictMode>,
   );
 }
@@ -118,13 +129,14 @@ async function updateHarness(
 }
 
 async function mountHarness(
-  duplicateFromActionId: string,
+  duplicateFromActionId: string | null,
   onFormChange: (form: FormState) => void,
   onReady: (result: HookResult) => void,
+  options: { organizationLink?: { organizationId: string; siteId: string | null } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
 ): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = renderHarness(duplicateFromActionId, onFormChange, onReady);
+    renderer = renderHarness(duplicateFromActionId, onFormChange, onReady, options);
   });
   return renderer;
 }
@@ -132,6 +144,28 @@ async function mountHarness(
 describe("useBeforeActionForm duplicate hydration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    createActionMock.mockResolvedValue({ id: "enterprise-created" });
+  });
+
+  it("submits the embedded organization/site context with the canonical action", async () => {
+    const capture = createHookCapture();
+    const onFormChange = vi.fn();
+    const onPassToComplete = vi.fn();
+    const organizationLink = { organizationId: "org-42", siteId: "site-7" };
+    const renderer = await mountHarness(null, onFormChange, capture.onReady, { organizationLink, isAuthenticated: true, onPassToComplete });
+    await act(async () => {
+      capture.latest.current?.updateFields({
+        actionTitle: "Collecte intégrée", actionDate: "2999-10-17", associationName: "Action spontanée",
+        organizerType: "spontaneous", departureLocationLabel: "Parc central", locationLabel: "Parc central",
+        meetingTime: "09:00", departureTime: "09:00", eventStartTime: "09:00", eventEndTime: "10:00",
+        durationMinutes: "60", volunteersCount: "1",
+      });
+    });
+    await act(async () => { await capture.latest.current?.handleSubmit(); });
+    expect(createActionMock).toHaveBeenCalledWith(expect.objectContaining({ organizationLink }), { idempotencyKey: expect.any(String) });
+    await act(async () => { capture.latest.current?.onContinueComplete(); });
+    expect(onPassToComplete).toHaveBeenCalledWith("enterprise-created");
+    await act(async () => renderer.unmount());
   });
 
   it("loads one source once under Strict Mode and preserves a concurrent local edit", async () => {

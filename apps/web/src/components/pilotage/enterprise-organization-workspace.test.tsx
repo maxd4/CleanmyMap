@@ -69,7 +69,7 @@ async function renderWorkspace() {
 describe("enterprise organization workspace roster", () => {
   it("opens the canonical form in the organization workspace with its selected scope", async () => {
     await act(async () => {
-      root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: false, sectionsEnabled: true, initialPanel: "before", initialSection: "identity", initialSubsection: undefined, initialTab: "before", initialSpace: "actions", tabSearchParams: { tab: "before" } }} />);
+      root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: { active: false, role: null }, sectionsEnabled: true, initialPanel: "pre-formulaire", initialSection: "definir", initialSubsection: undefined, initialTab: "before", initialSpace: "prepare", tabSearchParams: { tab: "before" } }} />);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
