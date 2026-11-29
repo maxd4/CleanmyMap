@@ -69,6 +69,7 @@ test("two Clerk Development accounts share only their authorized organization wo
   const requestId = randomUUID();
   const entryId = `e2e-org-${randomUUID()}`;
   const organizerRef = `e2e-company-${randomUUID()}`;
+  const actionId = randomUUID();
   let memberId = "";
   let memberContext: BrowserContext | null = null;
 
@@ -119,6 +120,15 @@ test("two Clerk Development accounts share only their authorized organization wo
       values (${quote(orgId)}::uuid,${quote(entryId)},${quote(organizerRef)},${quote(primary.userId)});
       insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
       values (${quote(orgId)}::uuid,${quote(primary.userId)},'owner','active');
+      insert into public.actions (
+        id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
+        status,published_at,notes,type,action_phase,access_mode,moderation_visibility
+      ) values (
+        ${quote(actionId)}::uuid,${quote(primary.userId)},'E2E enterprise collection',date '2030-06-10',time '10:00',
+        'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible'
+      );
+      insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
+      values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
       commit;
     `;
     queryEphemeralDatabase(sql);
@@ -150,6 +160,15 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(memberPage.getByText(/Mon équipe|My team/)).toBeVisible();
     await expect(memberPage.locator('input[type="email"]')).toHaveCount(0);
     await expect(memberPage.getByText(new RegExp(memberId, "i"))).toHaveCount(0);
+    await memberPage.getByRole("tab", { name: /Collectes|Collections/ }).click();
+    await expect(memberPage.getByText("E2E organization collection")).toBeVisible();
+    await memberPage.getByRole("button", { name: /Rejoindre|Join/ }).click();
+    await memberPage.getByRole("button", { name: /Envoyer la demande|Send request/ }).click();
+    await expect(memberPage.getByText(/En attente de validation|Pending approval/)).toBeVisible();
+    await memberPage.getByRole("tab", { name: /Mes inscriptions|My registrations/ }).click();
+    await memberPage.getByRole("button", { name: /Annuler l’inscription|Cancel registration/ }).click();
+    await memberPage.getByRole("button", { name: /Annuler la demande|Cancel request/ }).click();
+    await expect(memberPage.getByText(/Aucune inscription active|No active registration/)).toBeVisible();
     const forbiddenInviteStatus = await memberPage.evaluate(async ({ organizationId, email }) => {
       const response = await fetch("/api/organizations", {
         method: "POST",
@@ -186,6 +205,9 @@ test("two Clerk Development accounts share only their authorized organization wo
       delete from public.organization_campaign_actions where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_campaigns where organization_id=${quote(orgId)}::uuid;
       delete from public.action_organizations where organization_id=${quote(orgId)}::uuid;
+      delete from public.action_registrations where action_id=${quote(actionId)}::uuid;
+      delete from public.action_participants where action_id=${quote(actionId)}::uuid;
+      delete from public.actions where id=${quote(actionId)}::uuid;
       delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
       delete from public.organizations where id=${quote(orgId)}::uuid;

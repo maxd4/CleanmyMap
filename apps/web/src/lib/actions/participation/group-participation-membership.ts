@@ -186,11 +186,13 @@ type JoinableActionRow = {
   event_start_time?: string | null;
   published_at?: string | null;
   notes: string | null;
+  access_mode?: "public" | "internal" | "invite_link" | null;
 };
 
 async function loadJoinableFutureAction(
   supabase: SupabaseClient,
   actionId: string,
+  accessScope: "public" | "organization" = "public",
 ): Promise<JoinableActionRow> {
   const actionResult = await runSingleActionQuery<JoinableActionRow>(
     supabase,
@@ -206,6 +208,8 @@ async function loadJoinableFutureAction(
   if (
     !actionResult ||
     actionResult.status === "cancelled" ||
+    (accessScope === "public" && actionResult.access_mode !== "public") ||
+    (accessScope === "organization" && actionResult.access_mode !== "public" && actionResult.access_mode !== "internal") ||
     !isJoinableFuturePreAction(
       actionResult,
       actionMetadata ?? { groupJoinEnabled: false },
@@ -335,9 +339,9 @@ async function insertRegistrationWithRecovery(
 
 export async function joinActionParticipation(
   supabase: SupabaseClient,
-  params: { actionId: string; userId: string; isAdminLike: boolean },
+  params: { actionId: string; userId: string; isAdminLike: boolean; accessScope?: "public" | "organization" },
 ): Promise<ActionParticipationMutationResult> {
-  await loadJoinableFutureAction(supabase, params.actionId);
+  await loadJoinableFutureAction(supabase, params.actionId, params.accessScope);
   const desiredStatus = params.isAdminLike
     ? ACTIVE_PARTICIPATION_STATUS
     : PENDING_PARTICIPATION_STATUS;

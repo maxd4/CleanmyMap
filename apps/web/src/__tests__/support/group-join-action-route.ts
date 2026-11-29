@@ -47,6 +47,7 @@ export type ActionRow = {
   moderation_visibility?: "visible" | "hidden";
   action_phase?: "pre_action" | "post_action_draft" | "post_action_complete";
   published_at?: string | null; notes?: string | null;
+  access_mode?: "public" | "invite_link" | "internal" | null;
   preparation_data?: ActionPreparationData;
 };
 

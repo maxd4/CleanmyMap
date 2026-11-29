@@ -14,6 +14,8 @@ import {
 } from "@/lib/authz";
 import { refreshProgressionProfile } from "@/lib/gamification/reconciliation/progression-tracking";
 import { rebuildUserGamificationBadges } from "@/lib/gamification/badges/rebuild";
+import { readOrganization } from "@/lib/organizations/service";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 
 export const runtime = "nodejs";
 // Justification Vercel: l'adhesion a un groupe depend de la requete courante et du contexte Clerk.
@@ -24,11 +26,14 @@ const listQuerySchema = z.object({
   historyLimit: z.coerce.number().int().min(1).max(200).default(8),
   actionId: z.string().trim().min(1).optional(),
   actionIds: z.string().max(3699).transform((value) => value.split(",")).pipe(z.array(z.string().uuid()).min(1).max(100)).optional(),
+  organizationId: z.string().uuid().optional(),
 }).refine((query) => !(query.actionId && query.actionIds), "Use either actionId or actionIds")
-  .refine((query) => Boolean(query.actionIds) || query.limit <= 24, "Unfiltered action lists are limited to 24");
+  .refine((query) => !query.organizationId || (!query.actionId && !query.actionIds), "Organization requests resolve action IDs from the authorized workspace")
+  .refine((query) => Boolean(query.actionIds) || Boolean(query.organizationId) || query.limit <= 24, "Unfiltered action lists are limited to 24");
 
 const joinSchema = z.object({
   actionId: z.string().trim().min(1),
+  organizationId: z.string().uuid().optional(),
 });
 
 async function resolveUserIdForGroupJoin(): Promise<string | null> {
@@ -50,6 +55,7 @@ export async function GET(request: Request) {
     historyLimit: url.searchParams.get("historyLimit") ?? undefined,
     actionId: url.searchParams.get("actionId") ?? undefined,
     actionIds: url.searchParams.get("actionIds") ?? undefined,
+    organizationId: url.searchParams.get("organizationId") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -58,17 +64,29 @@ export async function GET(request: Request) {
 
   try {
     const userId = await resolveUserIdForGroupJoin();
+    let organizationActionIds: string[] | null = null;
+    if (parsed.data.organizationId) {
+      if (!userId) return unauthorizedJsonResponse();
+      const workspace = await readOrganization(userId, parsed.data.organizationId, 0);
+      organizationActionIds = workspace.actions.map(({ id }) => id);
+    }
+    if (parsed.data.organizationId && organizationActionIds?.length === 0) {
+      return NextResponse.json({ status: "ok", authenticated: Boolean(userId), count: 0, items: [], history: [] });
+    }
+    const scopedActionIds = parsed.data.organizationId ? organizationActionIds : parsed.data.actionIds;
     const supabase = getSupabaseServerClient(true);
     const items = await loadJoinableActions(supabase, {
       limit: parsed.data.limit,
       userId: userId ?? null,
       actionId: parsed.data.actionId ?? null,
-      actionIds: parsed.data.actionIds ?? null,
+      actionIds: scopedActionIds ?? null,
+      accessScope: parsed.data.organizationId ? "organization" : "public",
     });
     const history = userId
       ? await loadUserParticipationHistory(supabase, {
           userId,
           limit: parsed.data.historyLimit,
+          actionIds: parsed.data.organizationId ? organizationActionIds : parsed.data.actionIds,
         })
       : [];
 
@@ -80,6 +98,7 @@ export async function GET(request: Request) {
       history,
     });
   } catch (error) {
+    if (error instanceof OrganizationServiceError) return NextResponse.json({ error: "Organization access denied." }, { status: error.status });
     return handleApiError(error, "GET /api/actions/group-join");
   }
 }
@@ -108,10 +127,19 @@ export async function POST(request: Request) {
 
   try {
     const supabase = getSupabaseServerClient(true);
+    let accessScope: "public" | "organization" = "public";
+    if (parsed.data.organizationId) {
+      const workspace = await readOrganization(userId, parsed.data.organizationId, 0);
+      if (!workspace.actions.some(({ id }) => id === parsed.data.actionId)) {
+        return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+      }
+      accessScope = "organization";
+    }
     const joined = await joinActionParticipation(supabase, {
       actionId: parsed.data.actionId,
       userId,
       isAdminLike: false,
+      accessScope,
     });
 
     if (joined.participationStatus === "confirmed") {
@@ -130,6 +158,7 @@ export async function POST(request: Request) {
       participantsCount: joined.participantsCount,
     });
   } catch (error) {
+    if (error instanceof OrganizationServiceError) return NextResponse.json({ error: "Organization access denied." }, { status: error.status });
     if (error instanceof Error) {
       if (error.name === "NotFoundError") {
         return NextResponse.json(

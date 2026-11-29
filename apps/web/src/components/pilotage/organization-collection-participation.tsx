@@ -10,8 +10,8 @@ import type { JoinableActionHistoryItem, JoinableActionItem } from "@/lib/action
 type Collection = OrganizationWorkspace["actions"][number];
 type Tab = "upcoming" | "registered" | "history";
 
-function buildListUrl(actions: Collection[]): string {
-  const params = new URLSearchParams({ limit: "100", historyLimit: "200" });
+function buildListUrl(actions: Collection[], organizationId: string): string {
+  const params = new URLSearchParams({ limit: "100", historyLimit: "200", organizationId });
   const actionIds = actions.map(({ id }) => id);
   if (actionIds.length) params.set("actionIds", actionIds.join(","));
   return `/api/actions/group-join?${params.toString()}`;
@@ -36,8 +36,8 @@ export function OrganizationCollectionParticipation({
 }) {
   const en = locale === "en";
   const [tab, setTab] = useState<Tab>("upcoming");
-  const listUrl = useMemo(() => buildListUrl(workspace.actions), [workspace.actions]);
-  const actions = useJoinFormSectionActions({ fr: !en, listUrl });
+  const listUrl = useMemo(() => buildListUrl(workspace.actions, workspace.id), [workspace.actions, workspace.id]);
+  const actions = useJoinFormSectionActions({ fr: !en, listUrl, organizationId: workspace.id });
   const organizationActionIds = useMemo(() => new Set(workspace.actions.map(({ id }) => id)), [workspace.actions]);
   const items = useMemo(() => actions.items ?? [], [actions.items]);
   const historyItems = actions.historyItems ?? [];

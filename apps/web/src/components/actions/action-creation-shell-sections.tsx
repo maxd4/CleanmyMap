@@ -116,6 +116,7 @@ export function ActionCreationSectionsView({
   transitionError,
   actionCreationSearchParams,
   onSelect,
+  onSelectSpace,
 }: {
   state: ActionCreationSectionState;
   fr: boolean;
@@ -126,6 +127,7 @@ export function ActionCreationSectionsView({
   transitionError: string | null;
   actionCreationSearchParams?: Record<string, string | string[] | undefined>;
   onSelect: (section: ActionCreationSectionId) => void;
+  onSelectSpace?: (space: ActionCreationSpace) => void;
 }) {
   const activeSection = state.activeSection;
   const labels = ACTION_CREATION_SECTION_LABELS[activeSection];
@@ -135,7 +137,7 @@ export function ActionCreationSectionsView({
       <div className="pointer-events-none absolute inset-0 exhaustive-only"><div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-emerald-200/45 blur-[110px]" /><div className="absolute right-0 top-8 h-80 w-80 rounded-full bg-emerald-100/50 blur-[120px]" /></div>
       <div className="cmm-page-width relative space-y-5">
         <PageHeader tone="emerald" title={fr ? "Organiser une action" : "Organize an action"} subtitle={fr ? "Définissez votre action, puis préparez-la et publiez-la." : "Define your action, then prepare and publish it."} />
-        <ActionLifecycleNavigation actionId={currentActionId} activeSpace={activeSpace} fr={fr} searchParams={actionCreationSearchParams} />
+        <ActionLifecycleNavigation actionId={currentActionId} activeSpace={activeSpace} fr={fr} searchParams={actionCreationSearchParams} onSelectSpace={onSelectSpace} />
         <ActionCreationSectionNavigation state={state} fr={fr} onSelect={onSelect} />
         {transitionError ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">{transitionError}</p> : null}
         <main aria-labelledby={`action-creation-section-${activeSection}`} className="min-w-0 space-y-4">

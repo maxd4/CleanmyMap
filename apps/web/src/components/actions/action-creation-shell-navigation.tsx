@@ -28,11 +28,13 @@ export function ActionLifecycleNavigation({
   activeSpace,
   searchParams,
   fr,
+  onSelectSpace,
 }: {
   actionId: string | null;
   activeSpace: ActionCreationSpace;
   searchParams?: SearchParams;
   fr: boolean;
+  onSelectSpace?: (space: ActionCreationSpace) => void;
 }) {
   if (!actionId) {
     return (
@@ -60,6 +62,7 @@ export function ActionLifecycleNavigation({
         { id: "bilan", label: fr ? "Bilan" : "Review", panelId: "action-creation-panel-bilan" },
       ]}
       buildHref={(space) => buildActionCreationSpaceHref(space as ActionCreationSpace, { ...(searchParams ?? {}), actionId })}
+      onSelect={onSelectSpace ? (space) => onSelectSpace(space as ActionCreationSpace) : undefined}
     />
   );
 }

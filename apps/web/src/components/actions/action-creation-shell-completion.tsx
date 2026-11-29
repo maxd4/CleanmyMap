@@ -15,10 +15,12 @@ function ActionFinalizationEntry({
   actionId,
   formProps,
   onActionPersisted,
+  onSelectSpace,
 }: {
   actionId: string | null;
   formProps: ActionCreationSectionFormProps;
   onActionPersisted?: (actionId: string) => void;
+  onSelectSpace?: (space: "prepare" | "day" | "bilan") => void;
 }) {
   const [action, setAction] = useState<ActionEditorRecord | null>(null);
   const [loadedActionId, setLoadedActionId] = useState<string | null>(null);
@@ -55,7 +57,7 @@ function ActionFinalizationEntry({
     return <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Cette action est terminée administrativement et ne peut pas être finalisée.</p>;
   }
   if (!action.finalizationEligible) {
-    return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3"><h2 className="text-lg font-black text-emerald-950">La pré-action reste ouverte</h2><p className="cmm-text-body cmm-text-primary">Les inscriptions et les informations de préparation restent accessibles. Le bilan pourra être complété après la fin de l’action.</p><CmmButton tone="secondary" variant="pill" size="md" href={`/actions/new?space=prepare&actionId=${encodeURIComponent(actionId)}`}>Retourner à Préparer</CmmButton></div></CmmCard>;
+    return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3"><h2 className="text-lg font-black text-emerald-950">La pré-action reste ouverte</h2><p className="cmm-text-body cmm-text-primary">Les inscriptions et les informations de préparation restent accessibles. Le bilan pourra être complété après la fin de l’action.</p><CmmButton tone="secondary" variant="pill" size="md" href={onSelectSpace ? undefined : `/actions/new?space=prepare&actionId=${encodeURIComponent(actionId)}`} onClick={onSelectSpace ? () => onSelectSpace("prepare") : undefined}>Retourner à Préparer</CmmButton></div></CmmCard>;
   }
   if (action.actionPhase === "post_action_draft") {
     return <ActionDeclarationForm {...formProps} initialActionId={actionId} onActionPersisted={onActionPersisted} />;
@@ -85,14 +87,16 @@ export function AfterActionCreationView({
   searchParams,
   fr,
   onActionPersisted,
+  onSelectSpace,
 }: {
   formProps: ActionCreationSectionFormProps;
   actionId: string | null;
   searchParams?: SearchParams;
   fr: boolean;
   onActionPersisted?: (actionId: string) => void;
+  onSelectSpace?: (space: "prepare" | "day" | "bilan") => void;
 }) {
-  return <div data-testid="action-creation-shell" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><CmmCard tone="emerald" variant="glass" size="lg"><h1 className="text-[clamp(2rem,4vw,3.4rem)] font-black tracking-tight text-emerald-950">Bilan d’une action réalisée</h1></CmmCard><ActionLifecycleNavigation actionId={actionId} activeSpace="bilan" fr={fr} searchParams={searchParams} /><ActionAttendanceRegistryEntryPoint actionId={actionId} mode="bilan" /><div role="tabpanel" aria-labelledby={actionId ? "action-creation-space-bilan" : "action-creation-tab-after"}><ActionFinalizationEntry actionId={actionId} formProps={formProps} onActionPersisted={onActionPersisted} /></div></div></div>;
+  return <div data-testid="action-creation-shell" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><CmmCard tone="emerald" variant="glass" size="lg"><h1 className="text-[clamp(2rem,4vw,3.4rem)] font-black tracking-tight text-emerald-950">Bilan d’une action réalisée</h1></CmmCard><ActionLifecycleNavigation actionId={actionId} activeSpace="bilan" fr={fr} searchParams={searchParams} onSelectSpace={onSelectSpace} /><ActionAttendanceRegistryEntryPoint actionId={actionId} mode="bilan" /><div role="tabpanel" aria-labelledby={actionId ? "action-creation-space-bilan" : "action-creation-tab-after"}><ActionFinalizationEntry actionId={actionId} formProps={formProps} onActionPersisted={onActionPersisted} onSelectSpace={onSelectSpace ? () => onSelectSpace("prepare") : undefined} /></div></div></div>;
 }
 
 export function ActionBilanView({
@@ -100,11 +104,13 @@ export function ActionBilanView({
   actionId,
   searchParams,
   fr,
+  onSelectSpace,
 }: {
   formProps: ActionCreationSectionFormProps;
   actionId: string;
   searchParams?: SearchParams;
   fr: boolean;
+  onSelectSpace?: (space: "prepare" | "day" | "bilan") => void;
 }) {
-  return <div data-testid="action-bilan-view" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><CmmCard tone="emerald" variant="glass" size="lg"><div className="space-y-2"><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700">Bilan</p><h1 className="text-[clamp(2rem,4vw,3.4rem)] font-black tracking-tight text-emerald-950">Finaliser la même action</h1><p className="cmm-text-body cmm-text-primary">Les photos, mesures, présences confirmées et règles de validation restent ceux du formulaire final existant.</p></div></CmmCard><ActionLifecycleNavigation actionId={actionId} activeSpace="bilan" fr={fr} searchParams={searchParams} /><ActionAttendanceRegistryPanel actionId={actionId} mode="bilan" /><div role="tabpanel" aria-labelledby="action-creation-space-bilan"><ActionFinalizationEntry actionId={actionId} formProps={formProps} /></div></div></div>;
+  return <div data-testid="action-bilan-view" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><CmmCard tone="emerald" variant="glass" size="lg"><div className="space-y-2"><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700">Bilan</p><h1 className="text-[clamp(2rem,4vw,3.4rem)] font-black tracking-tight text-emerald-950">Finaliser la même action</h1><p className="cmm-text-body cmm-text-primary">Les photos, mesures, présences confirmées et règles de validation restent ceux du formulaire final existant.</p></div></CmmCard><ActionLifecycleNavigation actionId={actionId} activeSpace="bilan" fr={fr} searchParams={searchParams} onSelectSpace={onSelectSpace} /><ActionAttendanceRegistryPanel actionId={actionId} mode="bilan" /><div role="tabpanel" aria-labelledby="action-creation-space-bilan"><ActionFinalizationEntry actionId={actionId} formProps={formProps} /></div></div></div>;
 }

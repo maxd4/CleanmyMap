@@ -27,6 +27,8 @@ export type ActionCreationShellProps = Omit<
   initialSubsection?: ActionCreationSubsectionId;
   initialTab?: ActionCreationTab;
   initialSpace?: ActionCreationSpace;
+  navigationMode?: "route" | "embedded";
+  onActionCreated?: (actionId: string) => void;
   tabSearchParams?: Record<string, string | string[] | undefined>;
   localDevAuth?: LocalDevAuthState;
   sectionsEnabled?: boolean;
@@ -82,4 +84,5 @@ export type ActionCreationSharedViewProps = ActionCreationCallbacks & {
   localDevAuth: LocalDevAuthState;
   preparationPersistenceStatus: ActionPreparationPersistenceStatus;
   territoryPreference?: TerritoryLocationPreference | null;
+  onSelectSpace?: (space: ActionCreationSpace) => void;
 };

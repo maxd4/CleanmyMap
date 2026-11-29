@@ -98,16 +98,19 @@ function configureJoinableActionQuery(
   now: Date,
   actionId?: string | null,
   actionIds?: string[] | null,
+  accessScope: "public" | "organization" = "public",
 ): ActionQuery {
   let nextQuery = query
     .select(ACTION_PREVIEW_COLUMNS)
     .eq("action_phase", "pre_action")
-    .eq("access_mode", "public")
     .eq("moderation_visibility", "visible")
     .in("status", ["approved", "pending"])
     .in("review_state", ["not_required", "approved"])
     .not("published_at", "is", null)
     .gte("event_start_at", now.toISOString());
+  nextQuery = accessScope === "organization"
+    ? nextQuery.in("access_mode", ["public", "internal"])
+    : nextQuery.eq("access_mode", "public");
 
   if (actionId) {
     nextQuery = nextQuery.eq("id", actionId);
@@ -122,12 +125,12 @@ function configureJoinableActionQuery(
 
 async function loadJoinableActionCandidates(
   supabase: SupabaseClient,
-  params: { limit: number; actionId?: string | null; actionIds?: string[] | null },
+  params: { limit: number; actionId?: string | null; actionIds?: string[] | null; accessScope?: "public" | "organization" },
   now: Date,
 ): Promise<Array<{ action: ActionPreviewRow; metadata: ReturnType<typeof extractActionMetadataFromNotes> }>> {
   const fetchLimit = Math.max(params.limit * 4, params.limit);
   const actions = await runActionQuery<ActionPreviewRow>(supabase, (query) =>
-    configureJoinableActionQuery(query, now, params.actionId, params.actionIds)
+    configureJoinableActionQuery(query, now, params.actionId, params.actionIds, params.accessScope)
       .order("action_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(fetchLimit),
@@ -136,7 +139,7 @@ async function loadJoinableActionCandidates(
   let orderedActions = actions;
   if (params.actionId) {
     const focusedAction = await runSingleActionQuery<ActionPreviewRow>(supabase, (query) =>
-      configureJoinableActionQuery(query, now, params.actionId).maybeSingle(),
+      configureJoinableActionQuery(query, now, params.actionId, null, params.accessScope).maybeSingle(),
     );
     if (focusedAction) orderedActions = [focusedAction, ...actions.filter((action) => action.id !== params.actionId)].slice(0, fetchLimit);
   }
@@ -166,6 +169,7 @@ export async function loadJoinableActions(
     userId: string | null;
     actionId?: string | null;
     actionIds?: string[] | null;
+    accessScope?: "public" | "organization";
     now?: Date;
   },
 ): Promise<JoinableActionItem[]> {
@@ -314,17 +318,24 @@ type ParticipationHistoryContext = {
 
 async function loadParticipationHistorySources(
   supabase: SupabaseClient,
-  params: { userId: string; limit: number },
+  params: { userId: string; limit: number; actionIds?: string[] | null },
 ) {
+  if (params.actionIds?.length === 0) return { registrationRows: [], participationRows: [] };
+  const registrations = supabase.from("action_registrations")
+    .select("action_id, created_at, registered_at, updated_at, registration_status, registration_source")
+    .eq("user_id", params.userId).order("updated_at", { ascending: false })
+    .order("registered_at", { ascending: false });
+  const participants = supabase.from("action_participants")
+    .select(`user_id, action_id, created_at, joined_at, updated_at, participation_status, participation_source, ${INDIVIDUAL_IMPACT_SELECT}`)
+    .eq("user_id", params.userId).order("updated_at", { ascending: false })
+    .order("joined_at", { ascending: false });
+  if (params.actionIds) {
+    registrations.in("action_id", params.actionIds);
+    participants.in("action_id", params.actionIds);
+  }
   const [registrationResult, participationResult] = await Promise.all([
-    supabase.from("action_registrations")
-      .select("action_id, created_at, registered_at, updated_at, registration_status, registration_source")
-      .eq("user_id", params.userId).order("updated_at", { ascending: false })
-      .order("registered_at", { ascending: false }).limit(params.limit),
-    supabase.from("action_participants")
-      .select(`user_id, action_id, created_at, joined_at, updated_at, participation_status, participation_source, ${INDIVIDUAL_IMPACT_SELECT}`)
-      .eq("user_id", params.userId).order("updated_at", { ascending: false })
-      .order("joined_at", { ascending: false }).limit(params.limit),
+    registrations.limit(params.limit),
+    participants.limit(params.limit),
   ]);
   if (registrationResult.error) throw new Error(registrationResult.error.message);
   if (participationResult.error) throw new Error(participationResult.error.message);
@@ -336,7 +347,7 @@ async function loadParticipationHistorySources(
 
 async function loadParticipationHistoryContext(
   supabase: SupabaseClient,
-  params: { userId: string; limit: number },
+  params: { userId: string; limit: number; actionIds?: string[] | null },
 ): Promise<ParticipationHistoryContext | null> {
   const sources = await loadParticipationHistorySources(supabase, params);
   if (sources.registrationRows.length === 0 && sources.participationRows.length === 0) return null;
@@ -417,7 +428,7 @@ function buildParticipationHistory(
 
 export async function loadUserParticipationHistory(
   supabase: SupabaseClient,
-  params: { userId: string; limit: number },
+  params: { userId: string; limit: number; actionIds?: string[] | null },
 ): Promise<JoinableActionHistoryItem[]> {
   try {
     if (params.limit <= 0) return [];

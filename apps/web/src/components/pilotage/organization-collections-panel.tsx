@@ -9,6 +9,7 @@ export function OrganizationCollectionsPanel({
   offset,
   onPage,
   onCreateAction,
+  onDuplicateAction,
   onManageAction,
   onDetachAction,
 }: {
@@ -18,6 +19,7 @@ export function OrganizationCollectionsPanel({
   offset: number;
   onPage: (direction: "previous" | "next") => void;
   onCreateAction?: () => void;
+  onDuplicateAction?: (actionId: string) => void;
   onManageAction?: (actionId: string) => void;
   onDetachAction?: (actionId: string, siteId: string | null) => void;
 }) {
@@ -49,7 +51,7 @@ export function OrganizationCollectionsPanel({
               <span> · {action.title} · {action.status}</span>
               {canManage && action.can_manage ? <div className="mt-2 flex flex-wrap gap-2">
                 {onManageAction ? <CmmButton onClick={() => onManageAction(action.id)} size="sm">{manageActionLabel}</CmmButton> : null}
-                <CmmButton href={`/actions/new?tab=before&duplicateFrom=${encodeURIComponent(action.id)}&organizationId=${encodeURIComponent(workspace.id)}${action.site_id ? `&siteId=${encodeURIComponent(action.site_id)}` : ""}`} size="sm">{duplicateLabel}</CmmButton>
+                <CmmButton onClick={() => onDuplicateAction?.(action.id)} size="sm">{duplicateLabel}</CmmButton>
                 {onDetachAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onDetachAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
               </div> : null}
             </li>

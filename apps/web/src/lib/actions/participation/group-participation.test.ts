@@ -563,3 +563,59 @@ describe("group participation fallback handling", () => {
     expect(history).toEqual([]);
   });
 });
+
+describe("organization-scoped participation history", () => {
+  it("filters linked action IDs before a 200-row history limit", async () => {
+    const targetId = "00000000-0000-4000-8000-000000000001";
+    const foreignRows = Array.from({ length: 201 }, (_, index) => ({
+      user_id: "user-1", action_id: `foreign-${index}`, registration_status: "confirmed",
+      registration_source: "group_form", registered_at: `2027-01-${String((index % 28) + 1).padStart(2, "0")}T00:00:00.000Z`,
+      updated_at: `2027-01-${String((index % 28) + 1).padStart(2, "0")}T00:00:00.000Z`,
+    }));
+    const targetRow = {
+      user_id: "user-1", action_id: targetId, registration_status: "pending", registration_source: "group_form",
+      registered_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:00:00.000Z",
+    };
+    const registrationCalls: string[] = [];
+    const registrations = createChain([...foreignRows, targetRow], registrationCalls);
+    const participants = createChain([], []);
+    const action = {
+      id: targetId, created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-12-01T00:00:00.000Z",
+      action_date: "2027-06-10", event_start_time: null, event_start_at: "2027-06-10T09:00:00.000Z",
+      location_label: "Parc lié", volunteers_count: 3, collectors_count: 3, duration_minutes: 30,
+      status: "approved", review_state: "approved", moderation_visibility: "visible", notes: null,
+      action_phase: "pre_action", published_at: "2026-01-01T00:00:00.000Z", access_mode: "public",
+    };
+    const actionChain = createChain([action], []);
+    const supabase = {
+      from: vi.fn((table: string) => table === "action_registrations" ? registrations : table === "action_participants" ? participants : actionChain),
+      rpc: vi.fn(async () => ({ data: [{
+        action_id: targetId, active_count: 0, total_count: 1, my_participation_status: "pending",
+        my_participation_source: "group_form", my_joined_at: targetRow.registered_at, my_updated_at: targetRow.updated_at,
+      }], error: null })),
+    } as unknown as SupabaseClient;
+
+    const history = await loadUserParticipationHistory(supabase, { userId: "user-1", limit: 200, actionIds: [targetId] });
+    expect(history.map(({ id }) => id)).toEqual([targetId]);
+    expect(registrationCalls.indexOf("in:action_id")).toBeLessThan(registrationCalls.indexOf("limit:200"));
+  });
+});
+
+function createChain<T extends { action_id?: string; id?: string }>(rows: T[], calls: string[]) {
+  let allowedIds: string[] | null = null;
+  const chain = {
+    select: vi.fn(() => chain),
+    eq: vi.fn(() => chain),
+    order: vi.fn(() => chain),
+    in: vi.fn((column: string, ids: string[]) => { calls.push(`in:${column}`); allowedIds = ids; return chain; }),
+    limit: vi.fn(async (limit: number) => {
+      calls.push(`limit:${limit}`);
+      const filtered = allowedIds ? rows.filter((row) => allowedIds?.includes(row.action_id ?? row.id ?? "")) : rows;
+      return { data: filtered.slice(0, limit), error: null };
+    }),
+    maybeSingle: vi.fn(async () => ({ data: rows[0] ?? null, error: null })),
+    then: (resolve: (value: { data: T[]; error: null }) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve({ data: allowedIds ? rows.filter((row) => allowedIds?.includes(row.id ?? row.action_id ?? "")) : rows, error: null }).then(resolve, reject),
+  };
+  return chain;
+}

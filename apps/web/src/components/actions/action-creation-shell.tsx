@@ -25,21 +25,26 @@ export function ActionCreationShell({
   localDevAuth = INACTIVE_LOCAL_DEV_AUTH,
   sectionsEnabled = true,
   territoryPreference,
+  navigationMode,
+  onActionCreated,
   ...formProps
 }: ActionCreationShellProps) {
   const { locale } = useSitePreferences();
   const fr = locale === "fr";
   const initialActionId = formProps.initialActionId ?? null;
+  const controllerInitialSpace = navigationMode === "embedded" && initialTab === "after" && initialActionId ? "bilan" : initialSpace;
   const controller = useActionCreationShellController({
     initialActionId,
     initialPanel,
     initialSection,
-    initialSpace,
+    initialSpace: controllerInitialSpace,
     tabSearchParams,
     defaultActorName: formProps.defaultActorName,
     sectionsEnabled,
+    navigationMode,
+    onActionCreated,
   });
-  return <ActionCreationShellView key={controller.draftResetVersion} controller={controller} fr={fr} formProps={formProps} initialPanel={initialPanel} initialSubsection={initialSubsection} initialTab={initialTab} initialSpace={initialSpace} localDevAuth={localDevAuth} sectionsEnabled={sectionsEnabled} territoryPreference={territoryPreference} />;
+  return <ActionCreationShellView key={controller.draftResetVersion} controller={controller} fr={fr} formProps={formProps} initialPanel={initialPanel} initialSubsection={initialSubsection} initialTab={initialTab} initialSpace={controller.initialSpace} navigationMode={navigationMode ?? "route"} localDevAuth={localDevAuth} sectionsEnabled={sectionsEnabled} territoryPreference={territoryPreference} />;
 }
 type ActionCreationShellController = ReturnType<typeof useActionCreationShellController>;
 
@@ -51,6 +56,7 @@ function ActionCreationShellView({
   initialSubsection,
   initialTab,
   initialSpace,
+  navigationMode,
   localDevAuth,
   sectionsEnabled,
   territoryPreference,
@@ -62,6 +68,7 @@ function ActionCreationShellView({
   initialSubsection?: ActionCreationShellProps["initialSubsection"];
   initialTab: NonNullable<ActionCreationShellProps["initialTab"]>;
   initialSpace: NonNullable<ActionCreationShellProps["initialSpace"]>;
+  navigationMode: NonNullable<ActionCreationShellProps["navigationMode"]>;
   localDevAuth: NonNullable<ActionCreationShellProps["localDevAuth"]>;
   sectionsEnabled: boolean;
   territoryPreference: ActionCreationShellProps["territoryPreference"];
@@ -87,6 +94,7 @@ function ActionCreationShellView({
     handleSectionFormChange,
     navigateToSection,
     navigateToStep,
+    navigateToSpace,
     preparationContext,
     preparationContextReady,
     preparationPersistenceStatus,
@@ -139,15 +147,16 @@ function ActionCreationShellView({
     onPreparationSelection: handlePreparationSelection,
     onPreparationContextChange: handlePreparationContextChange,
     territoryPreference,
+    onSelectSpace: navigationMode === "embedded" ? navigateToSpace : undefined,
   };
 
   if (initialSpace === "day" && actionIdForRender) {
-    return <div data-testid="action-day-shell" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><PageHeader tone="emerald" title="Jour J" subtitle="Retrouvez le rendez-vous et le briefing de la même action." /><ActionLifecycleNavigation actionId={actionIdForRender} activeSpace="day" fr={fr} searchParams={actionCreationSearchParams} /><ActionDayView actionId={actionIdForRender} /></div></div>;
+    return <div data-testid="action-day-shell" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6"><div className="cmm-page-width space-y-4"><PageHeader tone="emerald" title="Jour J" subtitle="Retrouvez le rendez-vous et le briefing de la même action." /><ActionLifecycleNavigation actionId={actionIdForRender} activeSpace="day" fr={fr} searchParams={actionCreationSearchParams} onSelectSpace={navigationMode === "embedded" ? navigateToSpace : undefined} /><ActionDayView actionId={actionIdForRender} /></div></div>;
   }
-  if (initialSpace === "bilan" && actionIdForRender) return <ActionBilanView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} />;
-  if (initialTab === "after") return <AfterActionCreationView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} onActionPersisted={handleBeforeActionPersisted} />;
+  if (initialSpace === "bilan" && actionIdForRender) return <ActionBilanView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} onSelectSpace={navigationMode === "embedded" ? navigateToSpace : undefined} />;
+  if (initialTab === "after" && (navigationMode === "route" || !actionIdForRender || initialSpace === "bilan")) return <AfterActionCreationView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} onActionPersisted={handleBeforeActionPersisted} onSelectSpace={navigationMode === "embedded" ? navigateToSpace : undefined} />;
   if (sectionsEnabled) {
-    return <ActionCreationSectionsView state={renderedSectionState} fr={fr} activeSpace={initialSpace} formSnapshot={formSnapshot} currentActionId={actionIdForRender} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToSection} content={<ActionCreationSectionContent {...sharedViewProps} onNavigateSection={navigateToSection} activeSection={renderedSectionState.activeSection} initialSubsection={initialSubsection} initialPanel={initialPanel} formSnapshot={formSnapshot} />} />;
+    return <ActionCreationSectionsView state={renderedSectionState} fr={fr} activeSpace={initialSpace} formSnapshot={formSnapshot} currentActionId={actionIdForRender} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToSection} onSelectSpace={sharedViewProps.onSelectSpace} content={<ActionCreationSectionContent {...sharedViewProps} onNavigateSection={navigateToSection} activeSection={renderedSectionState.activeSection} initialSubsection={initialSubsection} initialPanel={initialPanel} formSnapshot={formSnapshot} />} />;
   }
-  return <GuidedActionWorkflowView state={renderedWorkflow} fr={fr} currentActionId={actionIdForRender} activeSpace={initialSpace} stepContent={<ActionWorkflowStepContent {...sharedViewProps} onFormChange={handleBeforeFormChange} activeStep={activeStep} />} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToStep} actionBar={actionBar} />;
+  return <GuidedActionWorkflowView state={renderedWorkflow} fr={fr} currentActionId={actionIdForRender} activeSpace={initialSpace} stepContent={<ActionWorkflowStepContent {...sharedViewProps} onFormChange={handleBeforeFormChange} activeStep={activeStep} />} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToStep} onSelectSpace={sharedViewProps.onSelectSpace} actionBar={actionBar} />;
 }

@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import { PLANNER_WEATHER_SNAPSHOT_VERSION } from "@/lib/weather/planner-weather";
 
+const readOrganizationMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/organizations/service", () => ({
+  readOrganization: readOrganizationMock,
+  OrganizationServiceError: class OrganizationServiceError extends Error { constructor(public status = 403) { super("Organization operation unavailable"); } },
+}));
+
 import {
   createSupabaseMock,
   getCurrentUserIdentityMock,
@@ -18,6 +24,26 @@ describe("GET /api/actions/group-join", () => {
     vi.clearAllMocks();
     getCurrentUserIdentityMock.mockResolvedValue({ userId: "user-1" });
     refreshProgressionProfileMock.mockResolvedValue(undefined);
+  });
+
+  it("returns an empty authorized organization collection without issuing an unfiltered request", async () => {
+    getCurrentUserIdentityMock.mockResolvedValue({ userId: "member-1" });
+    readOrganizationMock.mockResolvedValue({ actions: [] });
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/actions/group-join?organizationId=00000000-0000-4000-8000-000000000071&limit=100"));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ count: 0, items: [], history: [] });
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps organization authorization isolated and rejects a revoked membership", async () => {
+    getCurrentUserIdentityMock.mockResolvedValue({ userId: "former-member" });
+    const { OrganizationServiceError } = await import("@/lib/organizations/service");
+    readOrganizationMock.mockRejectedValue(new OrganizationServiceError(403));
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/actions/group-join?organizationId=00000000-0000-4000-8000-000000000072&limit=100"));
+    expect(response.status).toBe(403);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
   it("returns approved actions with participation state", async () => {
@@ -382,6 +408,40 @@ describe("POST /api/actions/group-join", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+  });
+
+  it("refuses an action outside the active organization's authorized collection", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "member-1" });
+    readOrganizationMock.mockResolvedValue({ actions: [] });
+    const participation = await import("@/lib/actions/participation/group-participation");
+    const join = vi.spyOn(participation, "joinActionParticipation");
+    getSupabaseServerClientMock.mockReturnValue({} as never);
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/group-join", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actionId: "00000000-0000-4000-8000-000000000091", organizationId: "00000000-0000-4000-8000-000000000092" }),
+    }));
+    expect(response.status).toBe(404);
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it("refuses a private invitation action through the public API", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "user-1" });
+    const supabase = createSupabaseMock({
+      actions: [makeVisibleGroupAction({
+        id: "00000000-0000-4000-8000-000000000081",
+        created_at: "2026-05-01T10:00:00Z", action_date: "2026-05-10", location_label: "Private place",
+        volunteers_count: 2, duration_minutes: 30, status: "approved", access_mode: "invite_link",
+      })],
+      participants: [],
+    });
+    getSupabaseServerClientMock.mockReturnValue(supabase);
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/group-join", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actionId: "00000000-0000-4000-8000-000000000081" }),
+    }));
+    expect(response.status).toBe(404);
   });
 
   it("requires authentication before parsing or persisting a registration", async () => {

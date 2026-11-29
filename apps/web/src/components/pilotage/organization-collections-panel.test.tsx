@@ -61,7 +61,7 @@ describe("organization collection panel", () => {
     expect(html).toContain("Gérer la collecte");
     expect(html).not.toContain("/actions/new?tab=after");
     expect(html).not.toContain("/actions/history");
-    expect(html).toContain("/actions/new?tab=before&amp;duplicateFrom=00000000-0000-4000-8000-000000000051&amp;organizationId=00000000-0000-4000-8000-000000000001");
+    expect(html).not.toContain("/actions/new");
 
     const planned = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...manager, actions: [{ ...action, can_manage: true, action_date: "2026-04-04", action_phase: "pre_action", status: "planned" }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
     expect(planned).not.toContain("/actions/new?tab=before&amp;actionId");
@@ -72,6 +72,21 @@ describe("organization collection panel", () => {
     const member = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...base, actions: [{ ...action, can_manage: true }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDetachAction={() => undefined} />);
     expect(member).not.toContain("Retirer de l’organisation");
     expect(member).not.toContain("Gérer la collecte");
+  });
+
+  it("starts duplication through the enterprise workspace callback", async () => {
+    const onDuplicateAction = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<OrganizationCollectionsPanel workspace={{ ...base, role: "manager", actions: [{ ...action, can_manage: true }] }} locale="fr" busy={false} offset={0} onPage={() => undefined} onDuplicateAction={onDuplicateAction} />));
+      await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Dupliquer la collecte")?.click());
+      expect(onDuplicateAction).toHaveBeenCalledWith(action.id);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
   it("routes management to the workspace callback rather than leaving the enterprise space", async () => {

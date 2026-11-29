@@ -42,6 +42,7 @@ export function JoinActionTabs({
   searchParams,
   ariaLabel,
   idPrefix = "join-action-tab",
+  onSelect,
 }: {
   activeTab: string;
   focusActionId?: string | null;
@@ -51,14 +52,19 @@ export function JoinActionTabs({
   searchParams?: string | URLSearchParams;
   ariaLabel?: string;
   idPrefix?: string;
+  onSelect?: (tab: string) => void;
 }) {
   function moveWithKeyboard(currentTab: string, key: string) {
     const nextTab = getNextActionTabId(tabs, currentTab, key);
     if (!nextTab) return;
     const nextLink = document.getElementById(`${idPrefix}-${nextTab}`);
-    if (!(nextLink instanceof HTMLAnchorElement)) return;
+    if (!(nextLink instanceof HTMLElement)) return;
 
     nextLink.focus();
+    if (onSelect) {
+      onSelect(nextTab);
+      return;
+    }
     const href = nextLink.getAttribute("href");
     if (href) {
       window.setTimeout(() => window.location.assign(href), 0);
@@ -80,7 +86,25 @@ export function JoinActionTabs({
           ? buildHref(tab.id)
           : buildJoinActionTabHref(tab.id as JoinActionTab, focusActionId, searchParams);
 
-        return (
+        return onSelect ? (
+          <button
+            key={tab.id}
+            id={tabId}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-controls={panelId}
+            tabIndex={isActive ? 0 : -1}
+            onClick={() => onSelect(tab.id)}
+            onKeyDown={(event) => {
+              if (getNextActionTabId(tabs, tab.id, event.key)) {
+                event.preventDefault();
+                moveWithKeyboard(tab.id, event.key);
+              }
+            }}
+            className={tabItemClassName("emerald", isActive)}
+          >{label}</button>
+        ) : (
           <Link
             key={tab.id}
             id={tabId}

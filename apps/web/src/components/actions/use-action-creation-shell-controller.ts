@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { useActionPreparationContext } from "./action-preparation-context-hook";
 import { useActionCreationPreparationSync } from "./use-action-creation-preparation-sync";
@@ -79,6 +79,8 @@ export function useActionCreationShellController({
   tabSearchParams,
   defaultActorName,
   sectionsEnabled,
+  navigationMode = "route",
+  onActionCreated,
 }: {
   initialActionId: string | null;
   initialPanel: ActionCreationPanelId;
@@ -87,9 +89,16 @@ export function useActionCreationShellController({
   tabSearchParams?: SearchParams;
   defaultActorName: string;
   sectionsEnabled: boolean;
+  navigationMode?: "route" | "embedded";
+  onActionCreated?: (actionId: string) => void;
 }) {
   const router = useRouter();
   const [createdActionId, setCreatedActionId] = useState<string | null>(null);
+  const refreshedCreatedActionId = useRef<string | null>(null);
+  const [activeSpaceState, setActiveSpaceState] = useState({ source: initialSpace, value: initialSpace });
+  if (activeSpaceState.source !== initialSpace) setActiveSpaceState({ source: initialSpace, value: initialSpace });
+  const activeSpace = activeSpaceState.value;
+  const setActiveSpace = useCallback((space: ActionCreationSpace) => setActiveSpaceState({ source: initialSpace, value: space }), [initialSpace]);
   const currentActionId = initialActionId ?? createdActionId;
   const [workflow, setWorkflow] = useActionWorkflowState(initialActionId, initialPanel, tabSearchParams);
   const [sectionState, setSectionState] = useActionCreationSectionState(initialActionId, initialSection, tabSearchParams);
@@ -108,17 +117,21 @@ export function useActionCreationShellController({
 
   const navigateToStep = useCallback((step: ActionWorkflowStepId) => {
     setWorkflow((current) => ({ ...current, activeStep: step }));
-    router.replace(buildActionWorkflowStepHref(step, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
-  }, [actionIdForRender, router, setWorkflow, tabSearchParams]);
+    if (navigationMode === "route") router.replace(buildActionWorkflowStepHref(step, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
+  }, [actionIdForRender, navigationMode, router, setWorkflow, tabSearchParams]);
   const handleBeforeActionPersisted = useCallback((actionId: string) => {
     const searchParams = { ...(tabSearchParams ?? {}), actionId };
-    router.replace(sectionsEnabled ? buildActionCreationSectionHref(sectionState.activeSection, searchParams) : buildActionWorkflowStepHref(workflow.activeStep, searchParams));
+    if (navigationMode === "route") router.replace(sectionsEnabled ? buildActionCreationSectionHref(sectionState.activeSection, searchParams) : buildActionWorkflowStepHref(workflow.activeStep, searchParams));
+    if (!initialActionId && refreshedCreatedActionId.current !== actionId) {
+      refreshedCreatedActionId.current = actionId;
+      onActionCreated?.(actionId);
+    }
     setCreatedActionId(actionId);
     setPreparationContext((current) => ({ ...current, actionId }));
     setWorkflow((current) => ({ ...current, actionId, activeStep: "preformulaire", statuses: { ...current.statuses, preformulaire: "done" } }));
     setSectionState((current) => setActionCreationSectionStatus({ ...current, actionId }, "definir", "done"));
     markPreparationPersisted(actionId);
-  }, [markPreparationPersisted, router, sectionState.activeSection, sectionsEnabled, setPreparationContext, setSectionState, setWorkflow, tabSearchParams, workflow.activeStep]);
+  }, [initialActionId, markPreparationPersisted, navigationMode, onActionCreated, router, sectionState.activeSection, sectionsEnabled, setPreparationContext, setSectionState, setWorkflow, tabSearchParams, workflow.activeStep]);
   const handlePreparationValidated = useCallback((validated: boolean) => {
     setWorkflow((current) => setActionWorkflowStepStatus(current, "preparation", validated ? "done" : "review"));
     setSectionState((current) => setActionCreationSectionStatus(current, "preparer", validated ? "review" : "todo"));
@@ -135,24 +148,29 @@ export function useActionCreationShellController({
       if (action.id !== actionId) throw new Error("L’action chargée ne correspond pas à cette demande.");
       if (!action.finalizationEligible) throw new Error("Le bilan sera disponible après la fin de l’action.");
       await updateAction(actionId, { actionPhase: "post_action_draft" });
-      router.replace(buildActionCreationSpaceHref("bilan", { ...(tabSearchParams ?? {}), actionId }));
+      if (navigationMode === "route") router.replace(buildActionCreationSpaceHref("bilan", { ...(tabSearchParams ?? {}), actionId }));
+      setActiveSpace("bilan");
     } catch (error: unknown) {
       setTransitionState({ actionId: currentActionId, error: error instanceof Error && error.message ? error.message : "Impossible d’ouvrir le formulaire complet pour le moment." });
     }
-  }, [currentActionId, router, tabSearchParams]);
+  }, [currentActionId, navigationMode, router, setActiveSpace, tabSearchParams]);
   const actionCreationSearchParams = actionIdForRender ? { ...(tabSearchParams ?? {}), actionId: actionIdForRender } : tabSearchParams;
   useEffect(() => {
-    if (!sectionsEnabled || initialSpace !== "prepare" || tabSearchParams?.tab === "after" || !hasLegacySectionUrl(tabSearchParams)) return;
+    if (navigationMode === "embedded" || !sectionsEnabled || initialSpace !== "prepare" || tabSearchParams?.tab === "after" || !hasLegacySectionUrl(tabSearchParams)) return;
     router.replace(buildActionCreationSectionHref(initialSection, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
-  }, [actionIdForRender, initialSection, initialSpace, router, sectionsEnabled, tabSearchParams]);
+  }, [actionIdForRender, initialSection, initialSpace, navigationMode, router, sectionsEnabled, tabSearchParams]);
   const handleSectionFormChange = useCallback((form: FormState) => {
     setFormSnapshotState({ actionId: currentActionId, form });
     handleBeforeFormChange(form);
   }, [currentActionId, handleBeforeFormChange]);
   const navigateToSection = useCallback((section: ActionCreationSectionId) => {
     setSectionState((current) => ({ ...current, activeSection: section }));
-    router.replace(buildActionCreationSectionHref(section, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
-  }, [actionIdForRender, router, setSectionState, tabSearchParams]);
+    if (navigationMode === "route") router.replace(buildActionCreationSectionHref(section, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
+  }, [actionIdForRender, navigationMode, router, setSectionState, tabSearchParams]);
+  const navigateToSpace = useCallback((space: ActionCreationSpace) => {
+    setActiveSpace(space);
+    if (navigationMode === "route") router.replace(buildActionCreationSpaceHref(space, { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined }));
+  }, [actionIdForRender, navigationMode, router, setActiveSpace, tabSearchParams]);
   const activeStep = renderedWorkflow.activeStep;
   const stepIndex = ACTION_WORKFLOW_STEPS.indexOf(activeStep);
   const activeSectionIndex = ACTION_CREATION_SECTIONS.indexOf(renderedSectionState.activeSection);
@@ -197,11 +215,11 @@ export function useActionCreationShellController({
     setDraftResetVersion((version) => version + 1);
 
     const searchParams = { ...(tabSearchParams ?? {}), actionId: actionIdForRender ?? undefined };
-    router.replace(sectionsEnabled
+    if (navigationMode === "route") router.replace(sectionsEnabled
       ? buildActionCreationSectionHref("definir", searchParams)
       : buildActionWorkflowStepHref("itineraire", searchParams));
     return true;
-  }, [actionIdForRender, defaultActorName, resetPreparationContext, router, sectionsEnabled, setSectionState, setWorkflow, tabSearchParams]);
+  }, [actionIdForRender, defaultActorName, navigationMode, resetPreparationContext, router, sectionsEnabled, setSectionState, setWorkflow, tabSearchParams]);
 
   return {
     actionIdForRender,
@@ -224,6 +242,7 @@ export function useActionCreationShellController({
     handleSectionFormChange,
     navigateToSection,
     navigateToStep,
+    navigateToSpace,
     preparationContext,
     preparationContextReady,
     preparationPersistenceStatus,
@@ -231,6 +250,6 @@ export function useActionCreationShellController({
     renderedWorkflow,
     transitionError,
     draftResetVersion,
-    initialSpace,
+    initialSpace: activeSpace,
   };
 }

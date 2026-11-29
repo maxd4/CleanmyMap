@@ -40,10 +40,12 @@ export function useJoinFormSectionActions({
   fr,
   listUrl,
   onQueueMutation,
+  organizationId,
 }: {
   fr: boolean;
   listUrl: string;
   onQueueMutation?: (actionId: string) => void;
+  organizationId?: string;
 }) {
   const [items, setItems] = useState<JoinableActionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,7 +120,7 @@ export function useJoinFormSectionActions({
       const response = await fetch("/api/actions/group-join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionId }),
+        body: JSON.stringify({ actionId, ...(organizationId ? { organizationId } : {}) }),
       });
 
       const payload = (await response.json()) as

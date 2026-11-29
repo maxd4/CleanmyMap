@@ -23,11 +23,11 @@ const item = {
   groupJoinEnabled: true,
 } as unknown as JoinableActionItem;
 
-function renderHook(onQueueMutation = vi.fn()) {
+function renderHook(onQueueMutation = vi.fn(), organizationId?: string) {
   let state!: ReturnType<typeof useJoinFormSectionActions>;
   let renderer!: ReactTestRenderer;
   function Probe() {
-    state = useJoinFormSectionActions({ fr: true, listUrl: "/api/actions/group-join", onQueueMutation });
+    state = useJoinFormSectionActions({ fr: true, listUrl: "/api/actions/group-join", onQueueMutation, organizationId });
     return null;
   }
   act(() => { renderer = create(<Probe />); });
@@ -77,6 +77,23 @@ describe("useJoinFormSectionActions behavior", () => {
     act(() => { hook.state.requestLeave("action-1"); });
     await act(async () => { await hook.state.confirmPendingLeave(); });
     expect(hook.state.items[0]).toMatchObject({ joined: false, awaitingApproval: false, participationStatus: "cancelled" });
+    hook.renderer.unmount();
+  });
+
+  it("submits the organization scope with the canonical registration request", async () => {
+    const organizationId = "00000000-0000-4000-8000-000000000001";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ status: "ok", authenticated: true, count: 1, items: [item], history: [] }))
+      .mockResolvedValueOnce(json({ status: "ok", actionId: "action-1", alreadyJoined: false, joinedAt: "2098-12-01T10:00:00Z", participationStatus: "pending", participationSource: "group_form", participationUpdatedAt: null, participantsCount: 2 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const hook = renderHook(vi.fn(), organizationId);
+    await act(async () => { await flush(); });
+    act(() => { hook.state.requestJoin("action-1"); });
+    await act(async () => { await hook.state.confirmPendingJoin(); });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/actions/group-join", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ actionId: "action-1", organizationId }),
+    }));
     hook.renderer.unmount();
   });
 

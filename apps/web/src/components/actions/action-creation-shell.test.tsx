@@ -153,6 +153,41 @@ describe("ActionCreationShell", () => {
     );
   });
 
+  it("keeps the real controller embedded and refreshes the parent once after creation", async () => {
+    const onActionCreated = vi.fn();
+    fetchActionByIdMock.mockResolvedValue({ id: "action-enterprise", finalizationEligible: true });
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ActionCreationShell, {
+        actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
+        userMetadata: { userId: "test" }, initialPanel: "pre-formulaire",
+        navigationMode: "embedded", onActionCreated,
+      } as ComponentProps<typeof ActionCreationShell>));
+    });
+    const props = beforeFormPropsMock.mock.lastCall?.[0] as {
+      onActionPersisted: (actionId: string) => void;
+      actionBar: { onNext: () => void };
+      onPassToComplete: (actionId: string) => Promise<void>;
+    };
+    await act(async () => {
+      props.actionBar.onNext();
+    });
+    expect(renderer.root.findByProps({ "data-workflow-section": "preparer" })).toBeTruthy();
+    await act(async () => {
+      props.onActionPersisted("action-enterprise");
+      props.onActionPersisted("action-enterprise");
+    });
+    expect(routerReplaceMock).not.toHaveBeenCalled();
+    expect(onActionCreated).toHaveBeenCalledTimes(1);
+    expect(onActionCreated).toHaveBeenCalledWith("action-enterprise");
+    await act(async () => {
+      await props.onPassToComplete("action-enterprise");
+    });
+    expect(renderer.root.findByProps({ "data-testid": "action-bilan-view" })).toBeTruthy();
+    expect(routerReplaceMock).not.toHaveBeenCalled();
+    await act(async () => renderer.unmount());
+  });
+
   it("replaces historical stage links with the two-stage URL while preserving the action identity", async () => {
     await act(async () => {
       create(React.createElement(ActionCreationShell, {

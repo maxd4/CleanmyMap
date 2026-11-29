@@ -71,11 +71,22 @@ describe("organization collection participation", () => {
     const html = renderToStaticMarkup(<OrganizationCollectionParticipation workspace={workspace} locale="fr" />);
     expect(mocks.useActions).toHaveBeenCalledWith(expect.objectContaining({
       fr: true,
+      organizationId,
       listUrl: expect.stringContaining(`actionIds=${includedId}%2C${privateId}`),
     }));
     expect(html).toContain("Collecte publique");
     expect(html).not.toContain("Collecte sur invitation");
     expect(html).not.toContain(foreignId);
+  });
+
+  it("uses the authorized organization scope for an empty collection list", () => {
+    mocks.useActions.mockReturnValue(actionState({ items: [] }));
+    const emptyWorkspace = { ...workspace, actions: [] } as OrganizationWorkspace;
+    renderToStaticMarkup(<OrganizationCollectionParticipation workspace={emptyWorkspace} locale="fr" />);
+    expect(mocks.useActions).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId,
+      listUrl: expect.stringContaining(`organizationId=${organizationId}`),
+    }));
   });
 
   it("asks the canonical registration controller to join the selected collection", async () => {
