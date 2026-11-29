@@ -7,7 +7,7 @@ const request = "00000000-0000-4000-8000-000000000701";
 const entryId = "00000000-0000-4000-8000-000000000702";
 const siteId = "00000000-0000-4000-8000-000000000703";
 const actionId = "00000000-0000-4000-8000-000000000704";
-const organizationIdQuery = "select id from public.organizations where partner_entry_id='test-enterprise-internal-concurrency';";
+const organizationIdQuery = "select id from public.organizations where partner_entry_id='test-enterprise-internal-concurrency'";
 const joinWriter = "internal-action-join-writer";
 const revokeWriter = "internal-action-revoke-writer";
 const run = (sql, timeoutMs = 20_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
