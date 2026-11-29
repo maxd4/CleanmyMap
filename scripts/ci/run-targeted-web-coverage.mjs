@@ -49,7 +49,7 @@ function runVitest({ fullSuite, files }) {
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   const args = buildVitestArguments({ fullSuite, files });
   const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
-  const result = spawnSync(process.execPath, [vitestCli, ...args], {
+  const result = spawnSync(process.execPath, [vitestCli, ...args.slice(1)], {
     cwd: webRoot,
     encoding: "utf8",
     stdio: "inherit",
