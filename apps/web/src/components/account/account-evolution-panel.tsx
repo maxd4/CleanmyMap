@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { CheckCircle2, Clock3, FileClock, ShieldCheck, XCircle } from "lucide-react";
 import { CmmButton } from "@/components/ui/cmm-button";
@@ -81,7 +81,15 @@ export function AccountEvolutionPanel({
   const [isRefreshing, setIsRefreshing] = useState(!initialStatusAvailable);
   const requestVersion = useRef(0);
   const renderedUserId = useRef(userId);
-  useEffect(() => {
+  const isMounted = useRef(false);
+  useLayoutEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      requestVersion.current += 1;
+    };
+  }, []);
+  useLayoutEffect(() => {
     if (renderedUserId.current !== userId) {
       renderedUserId.current = userId;
       requestVersion.current += 1;
@@ -101,7 +109,7 @@ export function AccountEvolutionPanel({
       if (!response.ok) throw new Error("status_unavailable");
       const payload = (await response.json()) as StatusResponse;
       const latest = payload.items?.[0] ?? null;
-      if (version !== requestVersion.current || requestUserId !== renderedUserId.current) return;
+      if (!isMounted.current || version !== requestVersion.current || requestUserId !== renderedUserId.current) return;
       setLatestRequest(latest);
       setStatusAvailable(true);
       void mutate(
@@ -110,9 +118,9 @@ export function AccountEvolutionPanel({
         { revalidate: false },
       );
     } catch {
-      if (version === requestVersion.current && requestUserId === renderedUserId.current) setStatusAvailable(false);
+      if (isMounted.current && version === requestVersion.current && requestUserId === renderedUserId.current) setStatusAvailable(false);
     } finally {
-      if (version === requestVersion.current && requestUserId === renderedUserId.current) setIsRefreshing(false);
+      if (isMounted.current && version === requestVersion.current && requestUserId === renderedUserId.current) setIsRefreshing(false);
     }
   }, [mutate, userId]);
 
