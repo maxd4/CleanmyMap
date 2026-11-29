@@ -182,7 +182,7 @@ function IdentityFieldGrid({
           data-clerk-user-id={userMetadata.userId}
           className="w-full rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] px-4 py-3 text-sm font-medium text-emerald-950 outline-none transition focus:border-emerald-400 focus:bg-white"
         />
-        {creatorHandle ? <span className="mt-1 block text-xs text-emerald-900/60">@{creatorHandle}</span> : null}
+        {creatorHandle ? <span className="mt-1 block text-xs text-emerald-950">@{creatorHandle}</span> : null}
       </FieldShell>
 
       <div className="md:col-span-2 lg:col-span-3">
@@ -328,7 +328,7 @@ function VolunteerRegistrationSection({
           tone="emerald"
           size="sm"
         >
-          <p className="mb-3 text-xs leading-5 text-emerald-900/68">
+          <p className="mb-3 text-xs leading-5 text-emerald-950">
             Invitation après publication · présence non confirmée.
           </p>
           <ActionParticipantPicker

@@ -101,7 +101,7 @@ function HarvestEssentials({
         onChange={syncMegotsWeightFromCount}
       />
       <label className="space-y-1.5 rounded-2xl border border-emerald-200/70 bg-white p-4">
-        <span className="flex items-center gap-2 text-xs font-semibold text-emerald-900/75">
+        <span className="flex items-center gap-2 text-xs font-semibold text-emerald-950">
           <Cigarette size={14} className="text-amber-600" />
           Masse de mégots (kg)
         </span>

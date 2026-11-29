@@ -34,7 +34,7 @@ function MethodologyCard({ title, formula, description, source, color, icon }: M
         <h2 className="text-3xl font-black tracking-tight text-slate-950">{title}</h2>
       </div>
       <div className={cn("relative z-10 rounded-2xl border-l-4 bg-rose-50/70 p-6 font-mono text-sm shadow-inner", tone.border)}>
-        <div className="mb-3 cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700/70">Formule du proxy</div>
+        <div className="mb-3 cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-900">Formule du proxy</div>
         <div className="text-slate-800 leading-relaxed">{formula}</div>
       </div>
       <p className="cmm-text-body relative z-10 font-medium">{description}</p>

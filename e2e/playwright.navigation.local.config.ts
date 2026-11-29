@@ -26,7 +26,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "node scripts/dev/dev-with-fallback-port.mjs",
+    command: "node scripts/dev/playwright-next-validation.mjs --profile navigation-local",
     cwd: repositoryRoot,
     url: "http://localhost:3001",
     reuseExistingServer: false,

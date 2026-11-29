@@ -41,19 +41,7 @@
     "**/*.tsx",
     "**/*.mts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next/dev/types/**/*.ts",
-    "../../artifacts/validation/learn3-next/types/**/*.ts",
-    "../../artifacts/validation/learn3-next/dev/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next-i3/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next-i3/dev/types/**/*.ts",
-    "../../artifacts/validation/cross-platform-compat-next/types/**/*.ts",
-    "../../artifacts/validation/cross-platform-compat-next/dev/types/**/*.ts",
-    "../../artifacts/validation/cross-platform-compat-next-target/types/**/*.ts",
-    "../../artifacts/validation/cross-platform-compat-next-target/dev/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next-i3b/types/**/*.ts",
-    "../../artifacts/validation/visual-pilot-next-i3b/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

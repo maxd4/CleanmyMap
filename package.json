@@ -140,7 +140,7 @@
     "test:coverage:python": "node scripts/ci/run-python-coverage.mjs",
     "quality:coverage": "node scripts/checks/run-coverage-quality.mjs",
     "test:scripts": "node --experimental-strip-types scripts/ci/run-script-tests.mjs",
-    "test:portable:scripts": "node --test scripts/dev/dev-with-fallback-port.test.mjs scripts/dev/report-local-dev-processes.test.mjs scripts/ci/run-powershell.test.mjs scripts/ci/git-hook-owner.test.mjs scripts/ci/cross-platform-portability.test.mjs scripts/ci/select-e2e-sql-plan.test.mjs",
+    "test:portable:scripts": "node --test scripts/dev/dev-with-fallback-port.test.mjs scripts/dev/playwright-next-validation.test.mjs scripts/dev/report-local-dev-processes.test.mjs scripts/ci/run-powershell.test.mjs scripts/ci/git-hook-owner.test.mjs scripts/ci/cross-platform-portability.test.mjs scripts/ci/select-e2e-sql-plan.test.mjs",
     "test:security": "npm run test:security -w apps/web",
     "test:regression-gates": "npm run test:regression-gates -w apps/web",
     "test:e2e": "playwright test --project=\"local public\" --project=\"local authenticated\"",

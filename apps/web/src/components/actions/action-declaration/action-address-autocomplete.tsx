@@ -45,19 +45,19 @@ export function ActionAddressAutocomplete({
 
   return (
     <div className="block space-y-1.5">
-      <span className={hideLabel ? "sr-only" : "flex items-center gap-1.5 text-xs font-medium text-emerald-900/55"}>
+      <span className={hideLabel ? "sr-only" : "flex items-center gap-1.5 text-xs font-medium text-emerald-950"}>
         <label htmlFor={id}>{label}</label>
-        {optional ? <span className="rounded-full bg-[#ECF8EF] px-1.5 py-0.5 cmm-text-caption text-emerald-900/45">optionnel</span> : null}
+        {optional ? <span className="rounded-full bg-[#ECF8EF] px-1.5 py-0.5 cmm-text-caption text-emerald-950">optionnel</span> : null}
       </span>
       <div className="relative">
-        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-900/30"><Icon size={15} /></div>
+        <div className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-950"><Icon size={15} /></div>
         <input
           id={id}
           name={name}
           type="text"
           autoComplete="off"
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl border border-emerald-200/70 bg-[#F3FBF6] pl-9 pr-10 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-700/35 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15"
+          className="h-11 w-full rounded-xl border border-emerald-200/70 bg-[#F3FBF6] pl-9 pr-10 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-900 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15"
           value={value}
           required={required}
           role="combobox"
@@ -75,11 +75,11 @@ export function ActionAddressAutocomplete({
           onKeyDown={behavior.handleKeyDown}
         />
         {behavior.hasVisibleSuggestions && behavior.isLoading ? (
-          <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-700/45"><Loader2 size={14} className="animate-spin" /></div>
+          <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-900"><Loader2 size={14} className="animate-spin" /></div>
         ) : null}
         {behavior.hasVisibleSuggestions ? (
           <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-[1.35rem] border border-emerald-200/80 bg-white shadow-[0_22px_44px_-24px_rgba(16,24,40,0.35)]">
-            <div className="border-b border-emerald-100 bg-[#F7FCF9] px-4 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-900/45">{helperText}</div>
+            <div className="border-b border-emerald-100 bg-[#F7FCF9] px-4 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-950">{helperText}</div>
             <div id={behavior.listboxId} role="listbox" className="max-h-72 overflow-auto p-1.5">
               {behavior.trimmedValue ? <button
                 id={`${behavior.listboxId}-option-0`}
@@ -91,7 +91,7 @@ export function ActionAddressAutocomplete({
                 className={cn("block w-full rounded-[1rem] px-3 py-2.5 text-left text-sm font-semibold text-amber-900 transition-colors", behavior.highlightedIndex === 0 ? "bg-amber-50" : "hover:bg-amber-50/70")}
               >Utiliser « {behavior.trimmedValue} » · Adresse sans coordonnées</button> : null}
               {behavior.suggestions.length === 0 ? (
-                <div className="px-4 py-3 text-sm text-emerald-900/55">
+                <div className="px-4 py-3 text-sm text-emerald-950">
                   {behavior.trimmedValue.length < 3 ? "Tapez au moins 3 caractères pour obtenir des adresses exactes." : "Aucune adresse exacte trouvée pour cette saisie."}
                 </div>
               ) : behavior.suggestions.map((suggestion, index) => {
@@ -111,7 +111,7 @@ export function ActionAddressAutocomplete({
                     <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700"><MapPin size={14} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-emerald-950">{suggestion.label}</span>
-                      <span className="mt-0.5 block truncate text-xs text-emerald-700/55">{suggestion.subtitle}</span>
+                      <span className="mt-0.5 block truncate text-xs text-emerald-900">{suggestion.subtitle}</span>
                     </span>
                   </button>
                 );
@@ -120,7 +120,7 @@ export function ActionAddressAutocomplete({
           </div>
         ) : null}
       </div>
-      <p role="status" className="text-xs text-emerald-900/65">
+      <p role="status" className="text-xs text-emerald-950">
         {behavior.isReferenced ? "Référencé · adresse exacte et coordonnées issues d’une suggestion" : coordinates && Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude) ? "Coordonnées présentes" : value.trim() ? "Adresse sans coordonnées" : "Localisation à préciser"}
       </p>
     </div>

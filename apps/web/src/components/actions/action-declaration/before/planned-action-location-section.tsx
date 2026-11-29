@@ -52,7 +52,7 @@ export function PlannedActionLocationSection({
       />
       {form.operationalRoute ? (
         <CmmDisclosure summary={<ActionFormDisclosureSummary label="Parcours existant" detail="parcours calculé conservé" />} tone="emerald" size="sm">
-          <p className="mb-3 text-sm text-emerald-900/70">Parcours calculé conservé.</p>
+          <p className="mb-3 text-sm text-emerald-950">Parcours calculé conservé.</p>
           <OperationalRouteEditor operationalRoute={form.operationalRoute} onChange={(operationalRoute) => updateField("operationalRoute", operationalRoute)} />
         </CmmDisclosure>
       ) : null}

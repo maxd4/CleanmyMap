@@ -71,7 +71,7 @@ export function PreparationAccessibilityFields({
       </CmmField>
 
       {!hasAccessibilityDetail ? (
-        <p className="rounded-xl border border-emerald-100 bg-emerald-50/40 px-3 py-2 text-xs leading-5 text-emerald-900/70">
+        <p className="rounded-xl border border-emerald-100 bg-emerald-50/40 px-3 py-2 text-xs leading-5 text-emerald-950">
           Évaluation non demandée. Une description reprise reste affichée.
         </p>
       ) : null}

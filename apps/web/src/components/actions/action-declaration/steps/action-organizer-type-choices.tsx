@@ -56,7 +56,7 @@ export function ActionOrganizerTypeChoices({ value, required, invalid, described
       tabIndex={-1}
       className="min-w-0 space-y-2"
     >
-      <legend className="text-xs font-semibold text-emerald-900/75">
+      <legend className="text-xs font-semibold text-emerald-950">
         Type de structure{required ? <span aria-hidden="true"> *</span> : null}
         {required ? <span className="ml-2 text-xs font-semibold text-rose-700">Obligatoire</span> : null}
       </legend>

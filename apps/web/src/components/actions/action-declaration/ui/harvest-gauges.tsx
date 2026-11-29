@@ -117,7 +117,7 @@ function QuantityGaugeVisual({
         data-testid={`${testId}-icon`}
         data-fill-percent={Math.round(normalized * 100)}
       >
-        <GaugeIcon size={208} strokeWidth={1.35} className="absolute inset-0 h-full w-full text-slate-300/80" aria-hidden="true" />
+        <GaugeIcon size={208} strokeWidth={1.35} className="absolute inset-0 h-full w-full text-slate-600/80" aria-hidden="true" />
         <div
           className="absolute inset-0 overflow-hidden transition-[clip-path] duration-500 ease-out motion-reduce:transition-none"
           style={{ clipPath: `inset(${100 - normalized * 100}% 0 0 0)` }}
@@ -360,7 +360,7 @@ function getWasteComparisonColors(deltaPercent: number) {
   return {
     accent: "text-slate-600",
     soft: "bg-slate-100 text-slate-600",
-    fill: "text-slate-400",
+    fill: "text-slate-600",
     bar: "bg-slate-400",
   };
 }
@@ -442,7 +442,7 @@ function ComparisonVisual({
             style={{ left: benchmarkMarkerLeft }}
           />
         </div>
-        <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
+        <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
           <span>{currentLabel}</span>
           <span>{benchmarkLabel}</span>
         </div>

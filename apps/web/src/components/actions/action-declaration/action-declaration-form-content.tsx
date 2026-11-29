@@ -185,7 +185,7 @@ export function ActionDeclarationFormSurface({
               <History size={15} className="shrink-0 text-amber-300" />
               <div>
                 <p className="text-sm font-bold text-emerald-950">Reprendre votre déclaration{formattedPendingDraftSavedAt ? ` du ${formattedPendingDraftSavedAt}` : ""}</p>
-                <p className="mt-0.5 text-xs font-medium text-emerald-900/62">Brouillon local disponible.</p>
+                <p className="mt-0.5 text-xs font-medium text-emerald-950">Brouillon local disponible.</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 sm:justify-end">

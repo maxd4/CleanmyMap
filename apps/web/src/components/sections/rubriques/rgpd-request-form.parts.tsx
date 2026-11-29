@@ -112,7 +112,7 @@ function RgpdDeliveryMode({
           }`}
         >
           <span className="block text-sm font-black">Envoi automatique</span>
-          <span className="mt-1 block cmm-text-caption font-semibold leading-relaxed text-slate-500">
+          <span className="mt-1 block cmm-text-caption font-semibold leading-relaxed text-slate-600">
             Envoie la demande depuis le site et la suit dans CleanMyMap.
           </span>
         </button>

@@ -94,7 +94,7 @@ export function VolunteerForecast({
         className={hasValidationIssue(validationIssueFields, "volunteerParticipation") ? "ring-2 ring-rose-400/20" : undefined}
       >
         <div className="space-y-3">
-          <p className="text-sm text-emerald-900/70">La somme doit égaler le total.</p>
+          <p className="text-sm text-emerald-950">La somme doit égaler le total.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {([["Enfants", "childrenCount"], ["Adultes", "adultCount"], ["Retraités", "retiredCount"]] as const).map(([label, field]) => (
               <CmmField key={field} id={`before-${field}`} label={label}>

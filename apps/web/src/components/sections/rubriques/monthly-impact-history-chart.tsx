@@ -213,7 +213,7 @@ export function MonthlyImpactHistoryChart({
     >
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="space-y-2">
-<p className="cmm-text-caption font-black uppercase tracking-[0.28em] text-red-400/60">
+<p className="cmm-text-caption font-black uppercase tracking-[0.28em] text-red-900">
             Historique mensuel
           </p>
           <h2 className="text-3xl font-black tracking-tight text-slate-950 md:text-4xl">
@@ -405,7 +405,7 @@ className="fill-slate-500 cmm-text-caption font-black uppercase tracking-[0.18em
             </svg>
           ) : (
             <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-10 text-center">
-<div className="rounded-full border border-red-200 bg-red-50 px-4 py-1 cmm-text-caption font-black uppercase tracking-[0.22em] text-red-500">
+<div className="rounded-full border border-red-200 bg-red-50 px-4 py-1 cmm-text-caption font-black uppercase tracking-[0.22em] text-red-900">
                 NA
               </div>
               <p className="max-w-lg text-sm leading-relaxed text-slate-600">

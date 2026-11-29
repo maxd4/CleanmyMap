@@ -37,12 +37,12 @@ function RetentionLoopFeedback({
           </span>
         ) : null}
       </div>
-      <p className="text-xs text-emerald-900/80">{retentionLoop.thanksMessage}</p>
-      <p className="text-xs text-emerald-900/70">💡 {retentionLoop.nextActionSuggestion}</p>
+      <p className="text-xs text-emerald-950">{retentionLoop.thanksMessage}</p>
+      <p className="text-xs text-emerald-950">💡 {retentionLoop.nextActionSuggestion}</p>
       {retentionLoop.xpAwarded > 0 ? (
         <p className="text-xs font-bold text-emerald-800">+{retentionLoop.xpAwarded} XP attribué</p>
       ) : (
-        <p className="text-xs text-emerald-900/70">Aucun XP attribué à ce stade: il sera calculé après validation.</p>
+        <p className="text-xs text-emerald-950">Aucun XP attribué à ce stade: il sera calculé après validation.</p>
       )}
     </div>
   );
@@ -224,11 +224,11 @@ export function ActionDeclarationFormFeedbackSuccess({
         <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-semibold text-emerald-950">Action enregistrée</p>
-          <p className="text-xs text-emerald-900/70 mt-0.5">
+          <p className="text-xs text-emerald-950 mt-0.5">
             En attente de validation par un administrateur.
           </p>
           {createdId && (
-            <p className="cmm-text-caption text-emerald-800/80 font-mono mt-1">Réf : {createdId}</p>
+            <p className="cmm-text-caption text-emerald-950 font-mono mt-1">Réf : {createdId}</p>
           )}
         </div>
       </div>

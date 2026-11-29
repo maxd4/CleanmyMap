@@ -89,7 +89,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
       <div className="space-y-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-3">
-            <p className="text-[11px] font-black uppercase tracking-[0.28em] text-rose-500/75">
+            <p className="text-xs font-black uppercase tracking-[0.28em] text-rose-900">
               {isFrench ? "Pilotage des quotas" : "Quota pilot"}
             </p>
             <h3 className="max-w-4xl text-3xl font-black tracking-tight text-slate-950 md:text-5xl">
@@ -287,7 +287,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
         <section className="rounded-[1.75rem] border border-rose-200 bg-rose-50/60 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-rose-600/70">
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-rose-900">
                 {isFrench ? "Documentation consultable" : "Consultable documentation"}
               </p>
               <h4 className="mt-1 text-lg font-black tracking-tight text-slate-950">
@@ -314,7 +314,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
                   ? "Lecture des plans, des limites réelles et de la règle NA quand la donnée manque."
                   : "Reading of plans, real limits, and the NA rule when data is missing."}
               </p>
-              <p className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-rose-600/70">
+              <p className="mt-3 text-xs font-black uppercase tracking-[0.18em] text-rose-900">
                 quotas_plans_methodologie.md
               </p>
             </a>

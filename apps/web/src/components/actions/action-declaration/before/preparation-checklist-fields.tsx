@@ -51,7 +51,7 @@ export function PreparationChecklistFields({ form, updateField }: BaseSectionPro
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold text-emerald-950">Déroulement opérationnel</legend>
-      <p className="text-xs leading-5 text-emerald-900/75">Les suggestions restent à confirmer. Les horaires proviennent des champs canoniques du rendez-vous et du départ.</p>
+      <p className="text-xs leading-5 text-emerald-950">Les suggestions restent à confirmer. Les horaires proviennent des champs canoniques du rendez-vous et du départ.</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <p className="rounded-lg bg-white/70 px-3 py-2 text-xs font-semibold text-emerald-950">Confirmés : {summary.confirmed}</p>
         <p className="rounded-lg bg-white/70 px-3 py-2 text-xs font-semibold text-amber-950">À confirmer : {summary.unconfirmed}</p>
@@ -68,7 +68,7 @@ export function PreparationChecklistFields({ form, updateField }: BaseSectionPro
           return (
             <section key={moment.id} aria-labelledby={`before-checklist-${moment.id}`} className="rounded-xl border border-emerald-100 bg-white/40 p-3">
               <h4 id={`before-checklist-${moment.id}`} className="font-bold text-emerald-950">{moment.label}</h4>
-              <p className="text-xs text-emerald-900/70">{moment.description}</p>
+              <p className="text-xs text-emerald-950">{moment.description}</p>
               {momentContext[moment.id].length > 0 ? <ul className="mt-1 space-y-1 text-xs leading-5 text-emerald-950">{momentContext[moment.id].map((line) => <li key={line}>{line}</li>)}</ul> : null}
               <div className="mt-2 space-y-2">
                 {items.map(({ item, index }) => (
@@ -91,7 +91,7 @@ export function PreparationChecklistFields({ form, updateField }: BaseSectionPro
                           aria-invalid={Boolean(characterLimitError(item.label, "Le libellé", PREPARATION_FIELD_LIMITS.customChecklistLabel))}
                           aria-label={`Libellé de l'élément personnalisé ${index + 1}`}
                         />
-                        <span id={`before-checklist-item-${item.key}-hint`} className="mt-1 block text-xs font-normal text-emerald-900/65">
+                        <span id={`before-checklist-item-${item.key}-hint`} className="mt-1 block text-xs font-normal text-emerald-950">
                           {characterLimitHint(item.label, PREPARATION_FIELD_LIMITS.customChecklistLabel)}
                         </span>
                       </div>
@@ -122,7 +122,7 @@ export function PreparationChecklistFields({ form, updateField }: BaseSectionPro
                       {item.key.startsWith("custom_") ? (
                         <div>
                           <CmmInput id={`before-checklist-item-${item.key}`} value={item.label} onChange={(event) => updateChecklist(index, { label: event.target.value })} maxLength={PREPARATION_FIELD_LIMITS.customChecklistLabel} aria-label={`Libellé de l'élément personnalisé ${index + 1}`} />
-                          <span className="mt-1 block text-xs text-emerald-900/65">{characterLimitHint(item.label, PREPARATION_FIELD_LIMITS.customChecklistLabel)}</span>
+                          <span className="mt-1 block text-xs text-emerald-950">{characterLimitHint(item.label, PREPARATION_FIELD_LIMITS.customChecklistLabel)}</span>
                         </div>
                       ) : <span className="text-sm">{item.label}</span>}
                     </div>
@@ -135,7 +135,7 @@ export function PreparationChecklistFields({ form, updateField }: BaseSectionPro
       </div>
       <section aria-labelledby="before-checklist-suggestions" className="rounded-xl border border-dashed border-emerald-300 bg-white/50 p-3">
         <h4 id="before-checklist-suggestions" className="font-bold text-emerald-950">Suggestions selon le mode d’intervention</h4>
-        <p className="text-xs text-emerald-900/75">Ajouter une suggestion la crée comme contrôle non confirmé.</p>
+        <p className="text-xs text-emerald-950">Ajouter une suggestion la crée comme contrôle non confirmé.</p>
         {suggestions.length > 0 ? (
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {suggestions.map((suggestion) => (

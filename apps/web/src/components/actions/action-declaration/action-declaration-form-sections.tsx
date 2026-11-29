@@ -60,7 +60,7 @@ function ActionTitleField({ form, updateField }: Pick<IdentityProps, "form" | "u
         id="action-title"
         type="text"
         maxLength={160}
-        className="min-h-12 w-full rounded-xl border border-emerald-200/70 bg-[#EAF7F0] px-3.5 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-800/65 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/25"
+        className="min-h-12 w-full rounded-xl border border-emerald-200/70 bg-[#EAF7F0] px-3.5 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-950 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/25"
         value={form.actionTitle}
         onChange={(event) => updateField("actionTitle", event.target.value)}
         placeholder="TITRE DE L’ACTION · Ex. Nettoyage des quais"
@@ -134,22 +134,22 @@ function ActionDeclarationReviewSummary({
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">Action</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">Action</p>
           <p className="mt-1 text-sm font-bold text-emerald-950">{form.actionTitle.trim() || "Titre facultatif non renseigné"}</p>
-          <p className="mt-1 text-xs text-emerald-900/60">{form.actionDate || "Date à renseigner"}</p>
+          <p className="mt-1 text-xs text-emerald-950">{form.actionDate || "Date à renseigner"}</p>
         </div>
         <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">Lieu</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">Lieu</p>
           <p className="mt-1 text-sm font-bold text-emerald-950">{form.departureLocationLabel || "Adresse à renseigner"}</p>
-          <p className="mt-1 text-xs text-emerald-900/60">{form.routeTopology === "point_to_point" ? "Départ → arrivée" : "Boucle ou zone"}</p>
+          <p className="mt-1 text-xs text-emerald-950">{form.routeTopology === "point_to_point" ? "Départ → arrivée" : "Boucle ou zone"}</p>
         </div>
         <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">Participants</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">Participants</p>
           <p className="mt-1 text-sm font-bold text-emerald-950">{participantsSummary}</p>
-          <p className="mt-1 text-xs text-emerald-900/60">Présence terrain distincte.</p>
+          <p className="mt-1 text-xs text-emerald-950">Présence terrain distincte.</p>
         </div>
         <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">Résultat</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">Résultat</p>
           <p className="mt-1 text-sm font-bold text-emerald-950">{form.recordType === "clean_place" ? "Lieu propre" : form.wasteKg || "Mesure à renseigner"}</p>
         </div>
       </div>
@@ -434,7 +434,7 @@ export function ActionDeclarationFormSections({
         />
         <div className="sticky bottom-3 z-20 rounded-2xl border border-emerald-300/80 bg-[#F3FBF6]/95 p-4 shadow-[0_18px_36px_-20px_rgba(6,95,70,0.35)] backdrop-blur-xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-emerald-900/65">
+            <p className="text-sm text-emerald-950">
               {hasAttemptedSubmit && validationIssues.length > 0
                 ? "Corrigez les points signalés."
                 : "Données valides requises."}

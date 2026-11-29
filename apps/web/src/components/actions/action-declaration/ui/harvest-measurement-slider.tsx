@@ -63,7 +63,7 @@ export function HarvestMeasurementSlider({
   const accentClass = accent === "emerald" ? "accent-emerald-600" : "accent-blue-600";
   const borderClass = accent === "emerald" ? "border-emerald-200/70 bg-emerald-50/50" : "border-blue-200/70 bg-blue-50/50";
   const labelClass = accent === "emerald" ? "text-emerald-950" : "text-blue-950";
-  const hintClass = accent === "emerald" ? "text-emerald-900/65" : "text-blue-900/65";
+  const hintClass = accent === "emerald" ? "text-emerald-950" : "text-blue-900/65";
 
   function handleSliderChange(nextValue: string) {
     if (readOnly || !onChange) return;

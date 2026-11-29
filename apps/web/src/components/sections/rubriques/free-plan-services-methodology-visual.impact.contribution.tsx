@@ -29,7 +29,7 @@ export function ImpactContributionVisualization({
               : "Estimated contribution to the carbon footprint (LCA)"}
           </h4>
         </div>
-        <div className="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-rose-600">
+        <div className="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-rose-900">
           {formatPercent(100)}
         </div>
       </div>
@@ -71,18 +71,18 @@ export function ImpactContributionVisualization({
                   ) : null}
                   {isDevelopment ? (
                     <div className="mt-1 flex flex-wrap justify-center gap-1.5">
-                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-600">
+                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-900">
                         Inclus ACV
                       </span>
-                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-600">
+                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-900">
                         Hors production
                       </span>
-                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-600">
+                      <span className="rounded-full border border-rose-200 bg-white px-2 py-0.5 cmm-text-caption font-semibold text-rose-900">
                         Hors quotas web
                       </span>
                     </div>
                   ) : null}
-                  <p className={cn("text-sm font-black", isDevelopment ? "text-rose-600" : "text-slate-900")}>
+                  <p className={cn("text-sm font-black", isDevelopment ? "text-rose-900" : "text-slate-900")}>
                     {formatPercent(widthPercent)}
                   </p>
                 </div>
@@ -156,7 +156,7 @@ export function ImpactContributionVisualization({
         </div>
       ) : null}
 
-      <div className="mt-3 flex items-center justify-between cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-400">
+      <div className="mt-3 flex items-center justify-between cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-700">
         <span>0%</span>
         <span>{isFrench ? "Contribution relative au total ACV" : "Relative contribution to total LCA"}</span>
         <span>100%</span>

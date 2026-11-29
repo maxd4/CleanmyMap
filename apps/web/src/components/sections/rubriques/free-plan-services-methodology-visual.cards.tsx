@@ -117,7 +117,7 @@ export function ServiceIconCard({ service, selected, onSelect, onHover }: Servic
                   {service.planType}
                 </span>
                 {service.price !== "NA" ? (
-                  <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700">
+                  <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
                     {service.price}
                   </span>
                 ) : service.planType === "NA" ? (

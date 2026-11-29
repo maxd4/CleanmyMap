@@ -87,7 +87,7 @@ function DataRow({
       </div>
       <span className={cn(
         "text-sm font-semibold text-right truncate max-w-[55%]",
-        isEmpty ? "text-slate-300 italic" : (valueClass ?? "text-slate-900")
+        isEmpty ? "text-slate-600 italic" : (valueClass ?? "text-slate-900")
       )}>
         {value}
       </span>
@@ -110,7 +110,7 @@ function ReviewSubmit({ showSubmitButton, isSubmitting, onSubmit }: Pick<ActionS
   if (!showSubmitButton) return null;
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-      <div className="flex items-start gap-3"><div className="h-8 w-8 shrink-0 rounded-xl bg-emerald-100 flex items-center justify-center"><ShieldCheck size={15} className="text-emerald-600" /></div><div><p className="text-sm font-semibold text-slate-900">Dernière vérification</p><p className="text-xs text-slate-400 mt-0.5">Confirmation avant envoi.</p></div></div>
+      <div className="flex items-start gap-3"><div className="h-8 w-8 shrink-0 rounded-xl bg-emerald-100 flex items-center justify-center"><ShieldCheck size={15} className="text-emerald-600" /></div><div><p className="text-sm font-semibold text-slate-900">Dernière vérification</p><p className="text-xs text-slate-600 mt-0.5">Confirmation avant envoi.</p></div></div>
       <CmmButton tone="primary" variant="default" size="md" className="w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2" onClick={onSubmit} disabled={isSubmitting}>{isSubmitting ? <><Loader2 size={16} className="animate-spin" />Envoi en cours…</> : <><ClipboardCheck size={16} />Vérifier avant envoi</>}</CmmButton>
     </section>
   );

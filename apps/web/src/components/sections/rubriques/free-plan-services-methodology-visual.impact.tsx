@@ -246,7 +246,7 @@ export function FreePlanServicesMethodologyVisualImpact({
       <div className="space-y-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-3">
-            <p className="cmm-text-caption font-black uppercase tracking-[0.28em] text-rose-500/75">{isFrench ? "Pilotage de l'impact" : "Impact pilot"}</p>
+            <p className="cmm-text-caption font-black uppercase tracking-[0.28em] text-rose-900">{isFrench ? "Pilotage de l'impact" : "Impact pilot"}</p>
             <h3 className="max-w-4xl text-3xl font-black tracking-tight text-slate-950 md:text-5xl">{isFrench ? "Impact carbone des services suivis" : "Carbon impact of tracked services"}</h3>
             <p className="cmm-text-body max-w-3xl">{isFrench ? "Lecture linéaire de l'ACV numérique. L'onglet carbone répond à une question précise: quel poste contribue le plus à l'empreinte estimée ?" : "Linear reading of the digital LCA. The carbon tab answers one question: which post contributes the most to the estimated footprint?"}</p>
           </div>

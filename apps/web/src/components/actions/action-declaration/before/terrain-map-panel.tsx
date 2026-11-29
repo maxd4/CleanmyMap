@@ -43,7 +43,7 @@ export function TerrainMapPanel({ form, onEditDefinition }: { form: FormState; o
           </div>
         )}
       </div>
-      <p role="status" className="text-xs font-semibold text-emerald-900/65">
+      <p role="status" className="text-xs font-semibold text-emerald-950">
         {hasCoordinates ? plannedRoutePoints.length ? "Coordonnées confirmées · parcours GPX prévu affiché." : "Coordonnées confirmées." : plannedRoutePoints.length ? "Parcours GPX prévu · aucune géométrie observée." : "Adresse libre · aucune coordonnée."}
       </p>
     </CmmCard>

@@ -143,7 +143,7 @@ function CompactOrganizerSection({
       <div className="space-y-1.5">
         <label
           htmlFor="action-action-date"
-          className="text-xs font-semibold text-emerald-900/75"
+          className="text-xs font-semibold text-emerald-950"
         >
           Date de l’action <span aria-hidden="true">*</span>
           <span className="ml-2 text-xs font-semibold text-rose-700">
@@ -230,7 +230,7 @@ function FullOrganizerSection({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="action-action-date" className="pl-1 text-xs font-semibold text-emerald-900/70">
+          <label htmlFor="action-action-date" className="pl-1 text-xs font-semibold text-emerald-950">
             Date de l’action <span aria-hidden="true">{isActionMode ? "*" : ""}</span>
           </label>
           <Field icon={Calendar}>

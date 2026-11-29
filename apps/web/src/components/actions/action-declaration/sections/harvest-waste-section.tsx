@@ -49,7 +49,7 @@ type HarvestWasteSectionProps = {
   validationIssues: ValidationIssue[];
 };
 
-const triInputCls = "w-full h-10 appearance-none rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-300 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+const triInputCls = "w-full h-10 appearance-none rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 const useDisclosureLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function HarvestWasteHeader() {
@@ -234,7 +234,7 @@ export function HarvestWasteSection({
                 { key: "wasteOtherKg" as const,       id: "harvest-waste-other-kg", label: "Autres déchets (kg)", value: wasteOtherKg },
               ].map(({ key, id, label, value }) => (
                 <label key={key} className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-400">{label}</span>
+                  <span className="text-xs font-medium text-slate-600">{label}</span>
                   <input
                     id={id}
                     type="number"
@@ -251,24 +251,24 @@ export function HarvestWasteSection({
             </div>
 
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-400">Objets insolites (facultatif)</span>
+              <span className="text-xs font-medium text-slate-600">Objets insolites (facultatif)</span>
               <textarea
                 rows={2}
                 maxLength={2000}
                 placeholder="Ex. objet trouvé ou volume inhabituel"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-300 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
                 value={wasteUnusualObjects}
                 onChange={(e) => onTriChange("wasteUnusualObjects", e.target.value)}
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-400">Filière ou point spécialisé (facultatif)</span>
+              <span className="text-xs font-medium text-slate-600">Filière ou point spécialisé (facultatif)</span>
               <textarea
                 rows={2}
                 maxLength={2000}
                 placeholder="Ex. pile, seringue, DEEE ou objet à orienter"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-300 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
                 value={wasteSpecialHandlingWaste}
                 onChange={(e) => onTriChange("wasteSpecialHandlingWaste", e.target.value)}
               />
@@ -283,7 +283,7 @@ export function HarvestWasteSection({
         <textarea
           rows={3}
           placeholder="Observations, contexte particulier, difficultés rencontrées…"
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-300 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
           value={notes}
           onChange={(e) => onTriChange("notes", e.target.value)}
         />

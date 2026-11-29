@@ -279,7 +279,7 @@ export function LearnVisualCard({
             {card.title}
           </h3>
           <p className="line-clamp-3 text-sm leading-relaxed cmm-text-secondary sm:line-clamp-2">
-            {card.detail}
+            <span className="text-slate-900 dark:text-slate-100">{card.detail}</span>
           </p>
         </div>
 

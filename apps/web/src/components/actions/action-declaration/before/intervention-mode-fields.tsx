@@ -51,7 +51,7 @@ export function InterventionModeFields({
             <label key={option} className={cn("cursor-pointer rounded-2xl border p-4 transition", selected ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/15" : "border-emerald-100 bg-white hover:border-emerald-300")}>
               <input type="radio" name="intervention-mode" value={option} checked={selected} onChange={() => updateMode(option)} className="sr-only" />
               <span className="block text-sm font-black text-emerald-950">{copy.title}</span>
-              <span className="mt-1 block text-xs leading-5 text-emerald-900/70">{copy.description}</span>
+              <span className="mt-1 block text-xs leading-5 text-emerald-950">{copy.description}</span>
             </label>
           );
         })}

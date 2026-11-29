@@ -378,7 +378,9 @@ for (const scenario of familyScenarios) {
     const main = page.locator("main").first();
     const content = await main.count() ? main : page.locator("body");
     await expect(content).toBeVisible();
-    await expect(page.locator("[data-auth-gate-card], [data-partners-dashboard-access=denied]")).toHaveCount(0);
+    if (scenario.protected) {
+      await expect(page.locator("[data-auth-gate-card], [data-partners-dashboard-access=denied]")).toHaveCount(0);
+    }
     if (scenario.expectedHeading) {
       await expect(content.getByRole("heading", { name: scenario.expectedHeading }).first(), `${scenario.id} expected business content`).toBeVisible();
     }

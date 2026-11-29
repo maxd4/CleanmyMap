@@ -189,7 +189,7 @@ function FinalParticipantCountInputs({
             }
           }}
         />
-        <span id="action-volunteers-count-help" className="block text-xs text-emerald-900/60">Les catégories sont facultatives si vous ne connaissez pas la répartition.</span>
+        <span id="action-volunteers-count-help" className="block text-xs text-emerald-950">Les catégories sont facultatives si vous ne connaissez pas la répartition.</span>
       </label>
       <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2">
         {fields.map(([id, label, key]) => (
@@ -206,7 +206,7 @@ function FinalParticipantCountInputs({
                 placeholder={label}
                 aria-invalid={Boolean(compositionMessage)}
                 aria-describedby={compositionMessage ? "action-volunteer-composition-error" : undefined}
-                className={`${compactInputCls} min-w-0 bg-[#EAF7F0] placeholder:text-emerald-800/65`}
+                className={`${compactInputCls} min-w-0 bg-[#EAF7F0] placeholder:text-emerald-950`}
                 value={form[key]}
                 onChange={(event) => {
                   setInteractionState({ formIdentityKey, hasInteracted: true });
@@ -222,7 +222,7 @@ function FinalParticipantCountInputs({
           {compositionMessage}
         </p>
       ) : null}
-      <p className="text-xs text-emerald-900/70">
+      <p className="text-xs text-emerald-950">
         Adultes : {adultCount === null ? "non calculés (renseignez enfants et retraités)" : adultCount}
       </p>
       <label htmlFor="action-collectors-count" className="block space-y-1.5">
@@ -245,13 +245,13 @@ function FinalParticipantCountInputs({
           }}
         />
         {followsParticipantTotal ? (
-          <span className="block text-xs text-emerald-900/70" role="status">Proposition à vérifier : tous les présents ont ramassé.</span>
+          <span className="block text-xs text-emerald-950" role="status">Proposition à vérifier : tous les présents ont ramassé.</span>
         ) : null}
         {form.collectorsCountProvenance === "historical_default_accepted" ? (
-          <span className="block text-xs text-emerald-900/70" role="status">Total historique accepté comme nombre de ramasseurs.</span>
+          <span className="block text-xs text-emerald-950" role="status">Total historique accepté comme nombre de ramasseurs.</span>
         ) : null}
         {form.collectorsCountProvenance === "user_confirmed" ? (
-          <span className="block text-xs text-emerald-900/70" role="status">Valeur confirmée.</span>
+          <span className="block text-xs text-emerald-950" role="status">Valeur confirmée.</span>
         ) : null}
         {form.collectorsCountProvenance === "user_confirmed" || form.collectorsCountProvenance === "user_unknown" || form.collectorsCountProvenance === "historical_unknown" ? (
           <button
@@ -264,7 +264,7 @@ function FinalParticipantCountInputs({
             disabled={volunteersCount === null}
           >{form.collectorsCountProvenance === "historical_unknown" ? "Utiliser le total historique" : "Rétablir le total prérempli"}</button>
         ) : null}
-        <span id="action-collectors-count-help" className="block text-xs text-emerald-900/60">
+        <span id="action-collectors-count-help" className="block text-xs text-emerald-950">
           Comptez les personnes qui ont ramassé, quel que soit leur âge ou besoin d’accompagnement. Laissez vide si inconnu. Exemple : 20 personnes présentes, 12 ramasseurs.
         </span>
         {collectorMessage ? (
@@ -339,7 +339,7 @@ function ParticipantCountInputs({
         value={form.volunteersCount}
         onChange={(event) => updateField("volunteersCount", event.target.value)}
       />
-      <span className="block text-xs font-normal text-emerald-900/60">Personnes présentes sur le terrain.</span>
+      <span className="block text-xs font-normal text-emerald-950">Personnes présentes sur le terrain.</span>
     </label>
   );
   const categoryInputs = ([
@@ -347,7 +347,7 @@ function ParticipantCountInputs({
     ["action-retired-count", "Retraités", "retiredCount"],
   ] as const).map(([id, label, key]) => (
     <label key={id} htmlFor={id} className="space-y-1.5">
-      <span className="block text-xs font-semibold text-emerald-900/75">
+      <span className="block text-xs font-semibold text-emerald-950">
         {label}
       </span>
       <input
@@ -366,10 +366,10 @@ function ParticipantCountInputs({
   ));
   const feedback = (
     <>
-      <p className="text-xs text-emerald-900/55">
+      <p className="text-xs text-emerald-950">
         Adultes = total − enfants − retraités.
       </p>
-      <p className="text-xs font-semibold text-emerald-900/70">
+      <p className="text-xs font-semibold text-emerald-950">
         {adultCount !== null && adultCount >= 0
           ? `${adultCount} adulte${adultCount > 1 ? "s" : ""} calculé${
               adultCount > 1 ? "s" : ""
@@ -388,8 +388,8 @@ function ParticipantCountInputs({
       <legend
         className={
           compact
-            ? "text-xs font-semibold text-emerald-900/75"
-            : "pl-1 text-xs font-semibold text-emerald-900/75"
+            ? "text-xs font-semibold text-emerald-950"
+            : "pl-1 text-xs font-semibold text-emerald-950"
         }
       >
         Composition du groupe
@@ -417,7 +417,7 @@ function ParticipantCountInputs({
     <div className="space-y-4">
       <Field icon={Users}>{totalInput}</Field>
       {group}
-      <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-emerald-900/65">
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-emerald-950">
         <span>Total déclaré : {form.volunteersCount.trim() || "—"} participant(s)</span>
         <span>
           Unités opérationnelles : {participation.effectiveVolunteerUnits ?? "—"}

@@ -67,7 +67,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `node ../scripts/dev/dev-with-fallback-port.mjs --port ${new URL(baseURL).port || "80"}`,
+    command: `node ../scripts/dev/playwright-next-validation.mjs --profile visual-pilot --port ${new URL(baseURL).port || "80"}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
@@ -77,7 +77,6 @@ export default defineConfig({
       // silently inspect another app.
       DEV_STRICT_PORT: "1",
       NODE_ENV: "development",
-      NEXT_DIST_DIR: "../../artifacts/validation/visual-pilot-next-i3",
       DEV_CLEAR_TURBOPACK_CACHE: "1",
     },
   },

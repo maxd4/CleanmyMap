@@ -69,7 +69,7 @@ export function ActionOrganizationalRelationsSection({ form, updateField }: Prop
     <section aria-labelledby="organizational-relations-title" className="space-y-4 rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4">
       <div className="space-y-1">
         <h3 id="organizational-relations-title" className="font-semibold text-emerald-950">Initiative et partenaires déclarés</h3>
-        <p className="text-sm text-emerald-900/70">Ces déclarations décrivent l’organisation ; elles ne vérifient pas une collaboration et n’accordent aucun accès.</p>
+        <p className="text-sm text-emerald-950">Ces déclarations décrivent l’organisation ; elles ne vérifient pas une collaboration et n’accordent aucun accès.</p>
       </div>
 
       <fieldset className="space-y-2">
@@ -126,7 +126,7 @@ export function ActionOrganizationalRelationsSection({ form, updateField }: Prop
       </div>
 
       <label className="block text-sm font-medium text-emerald-950">Origines descriptives facultatives des participants
-        <span className="mt-1 block font-normal text-emerald-900/70">{copy.originHint}</span>
+        <span className="mt-1 block font-normal text-emerald-950">{copy.originHint}</span>
         <textarea className="mt-2 block w-full rounded-lg border border-emerald-200 bg-white p-3" rows={2} maxLength={1000} value={(relations.participantOrigins ?? []).map(({ category }) => category).join("\n")} onChange={(event) => update({ ...relations, participantOrigins: event.target.value.split(/\r?\n/).map((category) => ({ category })) })} />
       </label>
     </section>

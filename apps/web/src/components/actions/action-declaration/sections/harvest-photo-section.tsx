@@ -41,7 +41,7 @@ export function HarvestPhotoSection({
             </div>
             <div>
               <p className="text-sm font-semibold text-slate-900">Photos de bilan</p>
-              <p className="text-xs text-slate-400">Optionnelles — documentent la collecte</p>
+              <p className="text-xs text-slate-600">Optionnelles — documentent la collecte</p>
             </div>
           </div>
           {hasPhotos && (
@@ -66,7 +66,7 @@ export function HarvestPhotoSection({
                 <Camera size={18} />
               </div>
               <p className="text-xs font-semibold text-slate-700 text-center">Choisir un fichier</p>
-              <p className="text-xs text-slate-400 text-center">JPG, PNG, WebP · jusqu’à 3 photos · 5 Mo max chacune</p>
+              <p className="text-xs text-slate-600 text-center">JPG, PNG, WebP · jusqu’à 3 photos · 5 Mo max chacune</p>
               <input
                 id="harvest-photos"
                 type="file"
@@ -85,7 +85,7 @@ export function HarvestPhotoSection({
                 <Camera size={18} />
               </div>
               <p className="text-xs font-semibold text-slate-700 text-center">Prendre une photo</p>
-              <p className="text-xs text-slate-400 text-center">Caméra en direct</p>
+              <p className="text-xs text-slate-600 text-center">Caméra en direct</p>
               <input
                 id="harvest-photo-camera"
                 type="file"

@@ -216,7 +216,7 @@ export default defineConfig({
     process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1"
       ? undefined
       : {
-          command: "node scripts/dev/dev-with-fallback-port.mjs",
+          command: "node scripts/dev/playwright-next-validation.mjs --profile compatibility",
           url: baseURL,
           reuseExistingServer: false,
           timeout: 120_000,

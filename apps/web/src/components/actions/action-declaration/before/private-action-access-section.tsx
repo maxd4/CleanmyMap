@@ -111,15 +111,15 @@ function PrivateActionAccessSectionState({
         {showModeControl ? <FieldShell label={en ? "Access mode" : "Mode d’accès"}>
           <label className="flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
             <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={accessMode === "public"} onChange={() => onChange("public")} />
-            <span><strong className="block">{en ? "Public" : "Publique"}</strong><span className="text-xs text-emerald-900/65">{en ? "The current public flow remains available." : "Le parcours public actuel reste disponible."}</span></span>
+            <span><strong className="block">{en ? "Public" : "Publique"}</strong><span className="text-xs text-emerald-950">{en ? "The current public flow remains available." : "Le parcours public actuel reste disponible."}</span></span>
           </label>
           <label className="mt-2 flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
             <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => onChange("invite_link")} />
-            <span><strong className="block">{en ? "Private, by invitation" : "Privée, sur invitation"}</strong><span className="text-xs text-emerald-900/65">{en ? "Hidden from public cards, search, reports and exports." : "Invisible dans les cartes, recherches, rapports et exports publics."}</span></span>
+            <span><strong className="block">{en ? "Private, by invitation" : "Privée, sur invitation"}</strong><span className="text-xs text-emerald-950">{en ? "Hidden from public cards, search, reports and exports." : "Invisible dans les cartes, recherches, rapports et exports publics."}</span></span>
           </label>
           {organizationScoped ? <label className="mt-2 flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
             <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
-            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-900/65">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
+            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
           </label> : null}
         </FieldShell> : null}
         {accessMode === "invite_link" ? (

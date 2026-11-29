@@ -40,7 +40,7 @@ export function FieldShell({
     <label className="space-y-1.5 text-sm font-semibold text-emerald-950">
       <span className="flex items-center gap-2">{label}</span>
       {children}
-      {hint ? <span className="block text-xs font-normal leading-5 text-emerald-900/58">{hint}</span> : null}
+      {hint ? <span className="block text-xs font-normal leading-5 text-emerald-950">{hint}</span> : null}
     </label>
   );
 }
@@ -74,7 +74,7 @@ export function GroupJoinPublishCard({
           <label htmlFor={checkboxId} className="block cursor-pointer text-sm font-semibold text-emerald-950">
             Autoriser les demandes d&apos;inscription
           </label>
-          <p id={helpId} className="text-xs leading-5 text-emerald-900/66">
+          <p id={helpId} className="text-xs leading-5 text-emerald-950">
             Ouverture après publication.
           </p>
         </div>
@@ -90,7 +90,7 @@ export function GroupJoinPublishCard({
         </button>
       </div>
       {showHelp ? (
-        <p id="before-group-join-help-details" className="mt-3 rounded-lg border border-emerald-100/80 bg-emerald-50/70 px-3 py-2 text-xs leading-5 text-emerald-900/72">
+        <p id="before-group-join-help-details" className="mt-3 rounded-lg border border-emerald-100/80 bg-emerald-50/70 px-3 py-2 text-xs leading-5 text-emerald-950">
           Préparation visible ; récolte finale non publiée.
         </p>
       ) : null}

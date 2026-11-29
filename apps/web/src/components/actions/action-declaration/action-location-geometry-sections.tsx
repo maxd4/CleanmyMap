@@ -22,7 +22,7 @@ const ActionDrawingMap = dynamic(
 );
 
 function SectionTitle({ color, children }: { color: string; children: React.ReactNode }) {
-  return <div className="mb-3 flex items-center gap-2"><span className={cn("h-1 w-5 rounded-full", color)} /><h3 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-900/60">{children}</h3></div>;
+  return <div className="mb-3 flex items-center gap-2"><span className={cn("h-1 w-5 rounded-full", color)} /><h3 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-950">{children}</h3></div>;
 }
 
 type GpxImportProps = Pick<ActionLocationGeometryPanelProps, "form" | "gpxImport" | "gpxError" | "onImportGpx" | "onRemoveGpx" | "onSetGpxIntent"> & { compact?: boolean };
@@ -55,7 +55,7 @@ const statusStyles = {
   success: "border-emerald-200/70 bg-[#ECF8EF] text-emerald-700",
   warning: "border-amber-200 bg-[#FFF8E8] text-amber-700",
   error: "border-rose-200 bg-[#FFF7F8] text-rose-700",
-  neutral: "border-emerald-200/70 bg-[#F3FBF6] text-emerald-800/70",
+  neutral: "border-emerald-200/70 bg-[#F3FBF6] text-emerald-950",
 } as const;
 
 function ActionLocationMapCanvas({
@@ -83,10 +83,10 @@ function ActionLocationMapCanvas({
   return <>
       {isMapVisible ? <>
         <ActionDrawingMap drawing={viewModel.displayedDrawing} previewDrawings={previewDrawings} locationCoordinates={locationCoordinates} drawingSource={viewModel.activeGeometry?.source} onDrawingChange={setManualDrawing} onUndoAvailable={onUndoAvailable} readOnly={Boolean(gpxImport) || (viewModel.activeGeometry?.source != null && viewModel.activeGeometry.source !== "manual")} />
-        {!viewModel.hasDrawing ? <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F3FBF6]/72 backdrop-blur-[2px]"><div className="rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] px-5 py-4 text-center shadow-sm"><Pencil size={20} className="mx-auto mb-2 text-emerald-700/45" /><p className="text-sm font-semibold text-emerald-950">Aucun repère</p><p className="mt-1 text-xs text-emerald-900/45">Saisissez une adresse ou utilisez le GPS pour placer le lieu</p></div></div> : null}
+        {!viewModel.hasDrawing ? <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F3FBF6]/72 backdrop-blur-[2px]"><div className="rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] px-5 py-4 text-center shadow-sm"><Pencil size={20} className="mx-auto mb-2 text-emerald-900" /><p className="text-sm font-semibold text-emerald-950">Aucun repère</p><p className="mt-1 text-xs text-emerald-950">Saisissez une adresse ou utilisez le GPS pour placer le lieu</p></div></div> : null}
         {viewModel.isGpx && viewModel.hasDrawing ? <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded-lg border border-violet-200 bg-white/95 px-3 py-2 text-xs font-semibold text-violet-900 shadow-sm">Tracé GPX importé</div> : null}
         {viewModel.isTracking && viewModel.hasDrawing ? <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded-lg border border-emerald-200 bg-white/95 px-3 py-2 text-xs font-semibold text-emerald-900 shadow-sm">Trace GPS observée</div> : null}
-      </> : <div className="flex h-full items-center justify-center bg-[#F3FBF6]"><div className="space-y-3 text-center"><div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-emerald-500/20 border-t-emerald-500" /><p className="cmm-text-caption font-black uppercase tracking-[0.3em] text-emerald-900/45">Chargement de la carte...</p></div></div>}
+      </> : <div className="flex h-full items-center justify-center bg-[#F3FBF6]"><div className="space-y-3 text-center"><div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-emerald-500/20 border-t-emerald-500" /><p className="cmm-text-caption font-black uppercase tracking-[0.3em] text-emerald-950">Chargement de la carte...</p></div></div>}
       {undoState ? <ActionDrawingUndoToast state={undoState} onUndo={onUndo} onClose={onCloseUndo} /> : null}
     </>;
 }
@@ -107,9 +107,9 @@ function ActionLocationStatus({
           : "Aucun repère";
   return (
     <div className={cn("flex items-center justify-between gap-3 rounded-xl border border-emerald-200/60 bg-[#ECF8EF]", compact ? "px-3 py-2" : "px-4 py-3")}>
-      <div className="flex flex-wrap items-center gap-2"><span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 cmm-text-caption font-semibold", statusStyles[viewModel.statusTone])}>{label}</span>{viewModel.hasDrawing ? <span className="text-xs text-emerald-900/55">{formatGeometryPointCount(viewModel.activeSummary.pointCount)}</span> : null}</div>
+      <div className="flex flex-wrap items-center gap-2"><span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 cmm-text-caption font-semibold", statusStyles[viewModel.statusTone])}>{label}</span>{viewModel.hasDrawing ? <span className="text-xs text-emerald-950">{formatGeometryPointCount(viewModel.activeSummary.pointCount)}</span> : null}</div>
       {viewModel.isManual && !viewModel.isGpx && !viewModel.isTracking && onResetManualDrawing ? <button type="button" onClick={onResetManualDrawing} aria-label="Effacer le repère manuel" className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-[#FFF7F8] px-3 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-[#FFEFF2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/30"><X size={13} />Effacer</button> : null}
-      {!viewModel.hasDrawing ? <span className="text-xs text-emerald-900/45">Saisissez un lieu, utilisez le GPS ou placez un repère sur la carte</span> : null}
+      {!viewModel.hasDrawing ? <span className="text-xs text-emerald-950">Saisissez un lieu, utilisez le GPS ou placez un repère sur la carte</span> : null}
     </div>
   );
 }
@@ -150,7 +150,7 @@ export function ActionLocationMapPanel({ form, setManualDrawing, onResetManualDr
     : null;
   return (
     <div className={cn("block rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] shadow-[0_18px_36px_-28px_rgba(34,197,94,0.18)]", compact ? "space-y-2 p-3" : "space-y-3 p-5")}>
-      <div className="flex items-center justify-between gap-3"><SectionTitle color="bg-slate-700">{isCleanPlaceMode ? "Point géographique" : "Aperçu de localisation"}</SectionTitle><p className="cmm-text-small text-emerald-900/45">{isCleanPlaceMode ? "Situez le lieu sur la carte" : "Situez le lieu sur la carte ou renseignez une adresse"}</p></div>
+      <div className="flex items-center justify-between gap-3"><SectionTitle color="bg-slate-700">{isCleanPlaceMode ? "Point géographique" : "Aperçu de localisation"}</SectionTitle><p className="cmm-text-small text-emerald-950">{isCleanPlaceMode ? "Situez le lieu sur la carte" : "Situez le lieu sur la carte ou renseignez une adresse"}</p></div>
       <div ref={mapShellRef} className={cn("relative overflow-hidden rounded-xl border border-emerald-200/70 bg-[#EFFAF3]", compact ? "h-[300px] sm:h-[320px]" : "h-[420px]")}>
         <ActionLocationMapCanvas isMapVisible={isMapVisible} form={form} setManualDrawing={setManualDrawing} gpxImport={gpxImport} viewModel={viewModel} undoState={visibleUndoState} onUndoAvailable={onUndoAvailable} onUndo={onUndo} onCloseUndo={() => setUndoState(null)} />
       </div>
@@ -163,7 +163,7 @@ type AdjustmentProps = Pick<ActionLocationGeometryPanelProps, "form" | "updateFi
 
 export function ActionLocationAdjustmentNotes({ form, updateField, compact = false }: AdjustmentProps) {
   return <>
-    <div className={cn("rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] shadow-[0_18px_36px_-28px_rgba(34,197,94,0.18)] md:hidden", compact ? "space-y-2 p-3" : "space-y-3 p-5")}><div className="flex items-center gap-2"><MapPinOff size={15} className="text-emerald-700/45" /><SectionTitle color="bg-emerald-500">Précisions de localisation</SectionTitle></div><p className={cn("text-xs text-emerald-900/45", compact ? "-mt-1" : "-mt-2")}>Optionnel.</p><textarea rows={compact ? 3 : 5} placeholder="Ex : Départ rue de Rivoli, passage par les quais, retour par le boulevard Saint-Germain…" className={cn("w-full resize-none rounded-xl border border-emerald-200/70 bg-[#F3FBF6] text-sm text-emerald-950 outline-none transition placeholder:text-emerald-700/35 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15", compact ? "px-3 py-2" : "px-4 py-3")} value={form.routeAdjustmentMessage} onChange={(event) => updateField("routeAdjustmentMessage", event.target.value)} /></div>
-    <div className={cn("hidden rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] shadow-[0_18px_36px_-28px_rgba(34,197,94,0.18)] md:block", compact ? "space-y-2 p-3" : "space-y-3 p-5")}><SectionTitle color="bg-emerald-500">Précisions de localisation</SectionTitle><p className={cn("text-xs text-emerald-900/45", compact ? "-mt-1" : "-mt-2")}>Optionnel.</p><textarea rows={compact ? 2 : 3} placeholder="Ex : Départ rue de Rivoli, passage par les quais, retour par le boulevard Saint-Germain…" className={cn("w-full resize-none rounded-xl border border-emerald-200/70 bg-[#F3FBF6] text-sm text-emerald-950 outline-none transition placeholder:text-emerald-700/35 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15", compact ? "px-3 py-2" : "px-4 py-3")} value={form.routeAdjustmentMessage} onChange={(event) => updateField("routeAdjustmentMessage", event.target.value)} /></div>
+    <div className={cn("rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] shadow-[0_18px_36px_-28px_rgba(34,197,94,0.18)] md:hidden", compact ? "space-y-2 p-3" : "space-y-3 p-5")}><div className="flex items-center gap-2"><MapPinOff size={15} className="text-emerald-900" /><SectionTitle color="bg-emerald-500">Précisions de localisation</SectionTitle></div><p className={cn("text-xs text-emerald-950", compact ? "-mt-1" : "-mt-2")}>Optionnel.</p><textarea rows={compact ? 3 : 5} placeholder="Ex : Départ rue de Rivoli, passage par les quais, retour par le boulevard Saint-Germain…" className={cn("w-full resize-none rounded-xl border border-emerald-200/70 bg-[#F3FBF6] text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15", compact ? "px-3 py-2" : "px-4 py-3")} value={form.routeAdjustmentMessage} onChange={(event) => updateField("routeAdjustmentMessage", event.target.value)} /></div>
+    <div className={cn("hidden rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] shadow-[0_18px_36px_-28px_rgba(34,197,94,0.18)] md:block", compact ? "space-y-2 p-3" : "space-y-3 p-5")}><SectionTitle color="bg-emerald-500">Précisions de localisation</SectionTitle><p className={cn("text-xs text-emerald-950", compact ? "-mt-1" : "-mt-2")}>Optionnel.</p><textarea rows={compact ? 2 : 3} placeholder="Ex : Départ rue de Rivoli, passage par les quais, retour par le boulevard Saint-Germain…" className={cn("w-full resize-none rounded-xl border border-emerald-200/70 bg-[#F3FBF6] text-sm text-emerald-950 outline-none transition placeholder:text-emerald-900 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15", compact ? "px-3 py-2" : "px-4 py-3")} value={form.routeAdjustmentMessage} onChange={(event) => updateField("routeAdjustmentMessage", event.target.value)} /></div>
   </>;
 }

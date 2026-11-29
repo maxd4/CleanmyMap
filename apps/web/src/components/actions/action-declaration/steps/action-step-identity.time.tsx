@@ -38,7 +38,7 @@ export function ActionTimeSection({
       <div className="space-y-2">
         <div className="grid gap-2 md:grid-cols-2">
           <label htmlFor="action-event-start" className="space-y-1">
-            <span className="block text-xs font-semibold text-emerald-900/75">
+            <span className="block text-xs font-semibold text-emerald-950">
               Rendez-vous · début
             </span>
             <input
@@ -50,7 +50,7 @@ export function ActionTimeSection({
             />
           </label>
           <label htmlFor="action-event-end" className="space-y-1">
-            <span className="block text-xs font-semibold text-emerald-900/75">
+            <span className="block text-xs font-semibold text-emerald-950">
               Fin du créneau
             </span>
             <input
@@ -63,7 +63,7 @@ export function ActionTimeSection({
           </label>
         </div>
         <label htmlFor="action-timezone" className="block space-y-1">
-          <span className="block text-xs font-semibold text-emerald-900/75">Fuseau horaire (IANA)</span>
+          <span className="block text-xs font-semibold text-emerald-950">Fuseau horaire (IANA)</span>
           <input
             id="action-timezone"
             type="text"
@@ -105,7 +105,7 @@ export function ActionTimeSection({
         </Field>
       </div>
       <label htmlFor="action-timezone" className="mt-3 block max-w-xl space-y-1">
-        <span className="block text-xs font-semibold text-emerald-900/75">Fuseau horaire (IANA)</span>
+        <span className="block text-xs font-semibold text-emerald-950">Fuseau horaire (IANA)</span>
         <input
           id="action-timezone"
           type="text"
@@ -138,7 +138,7 @@ function TimeStatus({
   if (compact) {
     return (
       <p
-        className={`text-xs ${event.status === "inconsistent" || event.status === "invalid" ? "font-medium text-rose-700" : "text-emerald-900/65"}`}
+        className={`text-xs ${event.status === "inconsistent" || event.status === "invalid" ? "font-medium text-rose-700" : "text-emerald-950"}`}
       >
         {event.status === "available"
           ? `Créneau global : ${formatBusinessDurationMinutes(event.eventDurationMinutes)}${organization.status === "available" ? ` · Organisation : ${formatBusinessDurationMinutes(organization.organizationMinutes)}` : organization.status === "inconsistent" ? " · Incohérence avec la durée d’action." : ""}`
@@ -150,7 +150,7 @@ function TimeStatus({
   }
 
   return event.status === "available" ? (
-    <p className="mt-1 text-xs text-emerald-900/65">
+    <p className="mt-1 text-xs text-emerald-950">
       Total : {formatBusinessDurationMinutes(event.eventDurationMinutes)}
       {organization.status === "available"
         ? ` · Organisation : ${formatBusinessDurationMinutes(organization.organizationMinutes)}`

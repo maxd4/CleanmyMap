@@ -21,7 +21,7 @@ export function ActionRouteEntryPanel({
   const title = intent === "planned" ? "Parcours prévu" : "Parcours réellement effectué";
   return (
     <section className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5" aria-label={`Saisie du ${title.toLowerCase()}`}>
-      <div><h3 className="font-black text-emerald-950">{title}</h3><p className="mt-1 text-sm text-emerald-900/70">Le texte, le GPX et l’image restent des données distinctes.</p></div>
+      <div><h3 className="font-black text-emerald-950">{title}</h3><p className="mt-1 text-sm text-emerald-950">Le texte, le GPX et l’image restent des données distinctes.</p></div>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Méthode de saisie · ${title}`}>
         {(["describe", "gpx", "image"] as const).map((item) => {
           const label = item === "describe" ? "Décrire" : item === "gpx" ? "Importer GPX" : "Ajouter une image";

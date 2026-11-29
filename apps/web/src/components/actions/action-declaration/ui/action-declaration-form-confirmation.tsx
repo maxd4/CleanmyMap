@@ -29,7 +29,7 @@ type ActionDeclarationFormConfirmationProps = {
 function SummaryItem({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-      <dt className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">{label}</dt>
+      <dt className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">{label}</dt>
       <dd className="mt-1 text-sm font-semibold text-emerald-950">{children}</dd>
     </div>
   );
@@ -39,8 +39,8 @@ function ConfirmationOrganizer({ form, payload }: { form: FormState; payload: Cr
   return (
     <SummaryItem label="Organisateur">
       {payload.organizerName?.trim() || form.associationName || "Non renseigné"}
-      <span className="mt-1 block text-xs font-normal text-emerald-900/60">{getOrganizerTypeLabel(payload.organizerType)}</span>
-      <span className="mt-1 block text-xs font-normal text-emerald-900/60">{payload.organizerAccounts?.length ? `Coorganisateurs : ${payload.organizerAccounts.join(", ")}` : "Aucun coorganisateur n’est déclaré"}</span>
+      <span className="mt-1 block text-xs font-normal text-emerald-950">{getOrganizerTypeLabel(payload.organizerType)}</span>
+      <span className="mt-1 block text-xs font-normal text-emerald-950">{payload.organizerAccounts?.length ? `Coorganisateurs : ${payload.organizerAccounts.join(", ")}` : "Aucun coorganisateur n’est déclaré"}</span>
     </SummaryItem>
   );
 }
@@ -49,8 +49,8 @@ function ConfirmationParticipants({ isCleanPlaceMode, payload }: { isCleanPlaceM
   return (
     <SummaryItem label="Participants présents">
       {isCleanPlaceMode ? "Non applicable" : `${payload.volunteersCount ?? "Non renseigné"}`}
-      {payload.volunteerParticipation ? <span className="mt-1 block text-xs font-normal text-emerald-900/60">Enfants {payload.volunteerParticipation.childrenCount ?? "—"} · Retraités {payload.volunteerParticipation.retiredCount ?? "—"}</span> : null}
-      <span className="mt-1 block text-xs font-normal text-emerald-900/60">Le nombre de participants présents est déclaré séparément des comptes.</span>
+      {payload.volunteerParticipation ? <span className="mt-1 block text-xs font-normal text-emerald-950">Enfants {payload.volunteerParticipation.childrenCount ?? "—"} · Retraités {payload.volunteerParticipation.retiredCount ?? "—"}</span> : null}
+      <span className="mt-1 block text-xs font-normal text-emerald-950">Le nombre de participants présents est déclaré séparément des comptes.</span>
     </SummaryItem>
   );
 }
@@ -78,12 +78,12 @@ function ConfirmationDetails({
         <ConfirmationOrganizer form={form} payload={payload} />
         <SummaryItem label="Lieu de référence">
           {payload.locationLabel || "Non renseigné"}
-          <span className="mt-1 block text-xs font-normal text-emerald-900/60">{getPlaceTypeLabel(form.placeType) || "Environnement non renseigné"}</span>
+          <span className="mt-1 block text-xs font-normal text-emerald-950">{getPlaceTypeLabel(form.placeType) || "Environnement non renseigné"}</span>
         </SummaryItem>
         <ConfirmationParticipants isCleanPlaceMode={isCleanPlaceMode} payload={payload} />
         <SummaryItem label="Durée réelle">
           {formatBusinessDurationMinutes(payload.durationMinutes)}
-          {organization.status === "available" ? <span className="mt-1 block text-xs font-normal text-emerald-900/60">Organisation : {formatBusinessDurationMinutes(organization.organizationMinutes)}</span> : null}
+          {organization.status === "available" ? <span className="mt-1 block text-xs font-normal text-emerald-950">Organisation : {formatBusinessDurationMinutes(organization.organizationMinutes)}</span> : null}
         </SummaryItem>
         <SummaryItem label={isCleanPlaceMode ? "Signalement" : "Déchets hors mégots"}>
           {isCleanPlaceMode ? "Lieu propre" : payload.wasteKg == null ? "Non renseigné" : `${payload.wasteKg} kg`}
@@ -148,7 +148,7 @@ export function ActionDeclarationFormConfirmation({
 
         {form.notes.trim() ? (
           <div className="rounded-xl border border-emerald-200/70 bg-white px-4 py-3">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700/75">Observations</p>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">Observations</p>
             <p className="mt-1 whitespace-pre-wrap text-sm text-emerald-950">{form.notes}</p>
           </div>
         ) : null}

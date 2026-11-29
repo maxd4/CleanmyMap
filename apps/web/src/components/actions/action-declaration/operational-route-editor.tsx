@@ -35,13 +35,13 @@ export function OperationalRouteEditor({
   return (
     <section className={cn("rounded-2xl border border-emerald-200/70 bg-[#F3FBF6]", compact ? "space-y-3 p-3" : "space-y-4 p-5")}>
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700/60">
+<p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-900">
           Parcours opérationnel
         </p>
         <h3 className="mt-1 text-lg font-bold text-emerald-950">
           Ajuster le parcours prévu
         </h3>
-        <p className="mt-1 text-xs leading-5 text-emerald-900/60">
+        <p className="mt-1 text-xs leading-5 text-emerald-950">
           Parcours prévu · non observé.
         </p>
       </div>
@@ -72,7 +72,7 @@ export function OperationalRouteEditor({
           ["midpoint", "Mi-parcours", operationalRoute.zones.midpoint.label],
           ["arrival", "Arrivée", operationalRoute.zones.arrival.label],
         ] as const).map(([zone, label, value]) => (
-          <label key={zone} className="space-y-1 text-xs font-semibold text-emerald-900/70">
+          <label key={zone} className="space-y-1 text-xs font-semibold text-emerald-950">
             <span>{label}</span>
             <CmmInput
               value={value ?? ""}
@@ -84,7 +84,7 @@ export function OperationalRouteEditor({
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-emerald-900/65">
+        <p className="text-xs font-semibold text-emerald-950">
           {getOperationalRouteLoopCount(operationalRoute) ?? 0} boucle(s) opérationnelle(s) conservée(s).
         </p>
         {operationalRoute.guidedBudget ? (
@@ -101,7 +101,7 @@ export function OperationalRouteEditor({
           <div key={route.routeId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/60 bg-white px-3 py-2">
             <div className="text-sm text-emerald-950">
               <span className="font-bold">{route.label || `Groupe ${route.groupIndex}`} · boucle {route.groupIndex}</span>
-              <span className="ml-2 text-xs text-emerald-900/55">
+              <span className="ml-2 text-xs text-emerald-950">
                 {route.volunteerCount ? `${route.volunteerCount} bénévoles · ` : ""}{route.geometry.coordinates.length} points · {route.plannerTechnicalStops.length} arrêts planner · {route.plannedWaypoints?.length ?? 0} passages planifiés
               </span>
             </div>

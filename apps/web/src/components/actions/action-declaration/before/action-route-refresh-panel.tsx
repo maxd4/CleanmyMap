@@ -283,12 +283,12 @@ function RouteRefreshProposalDetails({
         <RouteRefreshMetricList title="Nouvelle proposition" rows={details.rows.map(([label, , next]) => [label, next])} />
       </div>
       {details.comparison.identical ? <p className="text-sm font-semibold text-emerald-800">Cette proposition est identique à la version active.</p> : null}
-      <div className="grid gap-3 text-sm text-emerald-900/75 sm:grid-cols-3">
+      <div className="grid gap-3 text-sm text-emerald-950 sm:grid-cols-3">
         <p><strong className="text-emerald-950">Stops conservés :</strong> {details.comparison.keptStopIds.length}</p>
         <p><strong className="text-emerald-950">Stops ajoutés :</strong> {details.comparison.addedStopIds.length}</p>
         <p><strong className="text-emerald-950">Stops retirés :</strong> {details.comparison.removedStopIds.length}</p>
       </div>
-      {details.comparison.priorityChanges.length > 0 ? <p className="text-sm text-emerald-900/75"><strong className="text-emerald-950">Évolution des priorités :</strong> {details.comparison.priorityChanges.length} stop(s) avec une justification différente.</p> : null}
+      {details.comparison.priorityChanges.length > 0 ? <p className="text-sm text-emerald-950"><strong className="text-emerald-950">Évolution des priorités :</strong> {details.comparison.priorityChanges.length} stop(s) avec une justification différente.</p> : null}
       {proposal.calculation.explanation ? <p className="text-sm leading-6 text-emerald-950"><strong className="text-emerald-950">Explication du moteur :</strong> {proposal.calculation.explanation}</p> : null}
       <div className="flex flex-wrap gap-2">
         <CmmButton tone="tertiary" variant="pill" size="sm" onClick={() => { setProposal(null); setState("kept"); setMessage("L'itinéraire actuel est conservé."); }}>
@@ -306,7 +306,7 @@ function RouteRefreshMetricList({ title, rows }: { title: string; rows: Array<[s
   return (
     <div>
       <h4 className="font-black text-emerald-950">{title}</h4>
-      <dl className="mt-2 space-y-1 text-sm text-emerald-900/75">
+      <dl className="mt-2 space-y-1 text-sm text-emerald-950">
         {rows.map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd className="font-semibold text-emerald-950">{value}</dd></div>)}
       </dl>
     </div>

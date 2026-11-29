@@ -187,7 +187,7 @@ export function ActionDurationSlider({
           disabled={hasHistoricalNonAlignedDuration}
           className="w-full accent-emerald-600"
         />
-        <div className="flex items-center justify-between gap-3 text-xs text-emerald-900/65">
+        <div className="flex items-center justify-between gap-3 text-xs text-emerald-950">
           <span>0 min</span>
           <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-emerald-200/70 bg-[#EAF7F0] px-2 py-1.5 text-sm font-black text-emerald-950">
             <label htmlFor={hoursId} className="sr-only">Heures</label>
@@ -230,7 +230,7 @@ export function ActionDurationSlider({
           <span>{maxMinutes} min</span>
         </div>
         {hasHistoricalNonAlignedDuration ? (
-          <p id={historicalDurationId} className="text-xs leading-5 text-emerald-900/75">
+          <p id={historicalDurationId} className="text-xs leading-5 text-emerald-950">
             {historicalDurationText} : valeur historique conservée. Choisissez un quart d’heure pour la modifier.
           </p>
         ) : null}
@@ -370,7 +370,7 @@ function ScheduleFeedback({
   organization: ReturnType<typeof deriveOrganizationMinutes>;
 }) {
   if (event.status === "available") {
-    return <p className="mt-4 text-xs leading-5 text-emerald-900/65">Créneau total : {formatBusinessDurationMinutes(event.eventDurationMinutes)}{organization.status === "available" ? ` · Organisation : ${formatBusinessDurationMinutes(organization.organizationMinutes)}` : organization.status === "inconsistent" ? " · Incohérence : le créneau est inférieur au temps d’action." : ""}</p>;
+    return <p className="mt-4 text-xs leading-5 text-emerald-950">Créneau total : {formatBusinessDurationMinutes(event.eventDurationMinutes)}{organization.status === "available" ? ` · Organisation : ${formatBusinessDurationMinutes(organization.organizationMinutes)}` : organization.status === "inconsistent" ? " · Incohérence : le créneau est inférieur au temps d’action." : ""}</p>;
   }
   if (event.status === "inconsistent") {
     return <p className="mt-4 text-xs font-medium leading-5 text-rose-700">Incohérence : la fin de l’événement est antérieure au début le même jour.</p>;

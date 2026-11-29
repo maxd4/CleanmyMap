@@ -16,7 +16,7 @@ function SectionTitle({ color, children, compact = false }: { color: string; chi
   return (
     <div className={cn(compact ? "mb-2" : "mb-3", "flex items-center gap-2")}>
       <span className={cn("h-1 w-5 rounded-full", color)} />
-      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-900/60">{children}</h3>
+      <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-950">{children}</h3>
     </div>
   );
 }
@@ -70,7 +70,7 @@ function GpsButton({
       </button>
 
       {message ? (
-        <p className={cn("px-1 text-xs", isError ? "text-rose-600" : "text-emerald-900/45")}>
+        <p className={cn("px-1 text-xs", isError ? "text-rose-600" : "text-emerald-950")}>
           {isError && "⚠ "}
           {message}
         </p>
@@ -146,8 +146,8 @@ function GeometryMethodFieldset({
 
   return (
     <fieldset className={cn("rounded-xl border border-emerald-200/80 bg-white", compact ? "mt-2 p-3" : "mt-4 p-4")}>
-      <legend className="px-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-900/65">Source du repère cartographique</legend>
-      <p className="mt-1 text-xs leading-5 text-emerald-900/60">Trace GPS/GPX observée prioritaire.</p>
+      <legend className="px-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-950">Source du repère cartographique</legend>
+      <p className="mt-1 text-xs leading-5 text-emerald-950">Trace GPS/GPX observée prioritaire.</p>
       <div className={cn(compact ? "mt-1.5 gap-1.5" : "mt-3 gap-2", "flex flex-wrap")}>
         {options.map((option) => {
           const isSelected = selected === option.value;
@@ -157,7 +157,7 @@ function GeometryMethodFieldset({
           return (
             <label htmlFor={`geometry-method-${option.value}`} key={option.value} className={cn("flex min-w-[min(100%,15rem)] flex-1 basis-[15rem] cursor-pointer items-start rounded-xl border transition focus-within:outline-none focus-within:ring-2 focus-within:ring-emerald-500/35", compact ? "gap-2 px-2.5 py-2" : "gap-2.5 px-3 py-2.5", isSelected ? "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-500/15" : "border-slate-200 bg-white hover:border-emerald-300")}>
               <input id={`geometry-method-${option.value}`} type="radio" name="geometry-method" value={option.value} aria-label={option.title} checked={isSelected} onChange={() => updateField("geometryMethod", option.value)} className="mt-1 accent-emerald-600" />
-              <span><span className="block text-sm font-semibold text-emerald-950">{option.title}</span><span className="mt-0.5 block text-xs text-emerald-900/60">{option.description}</span>{missingSource ? <span className="mt-1 block text-xs font-medium text-amber-700">Source à fournir dans le formulaire.</span> : null}</span>
+              <span><span className="block text-sm font-semibold text-emerald-950">{option.title}</span><span className="mt-0.5 block text-xs text-emerald-950">{option.description}</span>{missingSource ? <span className="mt-1 block text-xs font-medium text-amber-700">Source à fournir dans le formulaire.</span> : null}</span>
             </label>
           );
         })}
@@ -253,7 +253,7 @@ export function ActionLocationInputs({
         {isCleanPlaceMode ? "Géolocalisation du lieu" : "Localisation de collecte"}
       </SectionTitle>
 
-      <p className={cn("text-xs leading-5 text-emerald-900/50", compact ? "-mt-1" : "-mt-2")}>Adresse ou position GPS.</p>
+      <p className={cn("text-xs leading-5 text-emerald-950", compact ? "-mt-1" : "-mt-2")}>Adresse ou position GPS.</p>
 
       <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "mt-2 gap-2" : "mt-4 gap-3")}>
         {mode !== "details" ? departureInput : null}
