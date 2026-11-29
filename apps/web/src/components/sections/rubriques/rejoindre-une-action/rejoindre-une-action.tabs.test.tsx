@@ -1,8 +1,19 @@
+// @vitest-environment jsdom
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { getNextActionTabId, JoinActionTabs } from "./rejoindre-une-action.tabs";
 
 describe("JoinActionTabs", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+  });
   it("exposes URL-driven accessible tab semantics and preserves the target", () => {
     const markup = renderToStaticMarkup(
       <JoinActionTabs activeTab="past" focusActionId="a-target" fr />,
@@ -53,5 +64,25 @@ describe("JoinActionTabs", () => {
     expect(markup).toContain('aria-selected="true"');
     expect(markup).toContain('aria-controls="action-creation-tabpanel-after"');
     expect(markup).toContain("/actions/new?tab=before&amp;panel=meteo&amp;actionId=action-42");
+  });
+
+  it("moves focus and selects the next tab for keyboard and click interactions", async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const selected: string[] = [];
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root.render(<JoinActionTabs activeTab="before" idPrefix="flow" tabs={[
+      { id: "before", label: "Prepare" }, { id: "after", label: "Review" },
+    ]} onSelect={(tab) => selected.push(tab)} />));
+    const before = host.querySelector<HTMLButtonElement>("#flow-before")!;
+    const after = host.querySelector<HTMLButtonElement>("#flow-after")!;
+    const keyboardEvent = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+    await act(async () => before.dispatchEvent(keyboardEvent));
+    expect(keyboardEvent.defaultPrevented).toBe(true);
+    expect(selected).toEqual(["after"]);
+    expect(after.tabIndex).toBe(-1);
+    await act(async () => after.click());
+    expect(selected).toEqual(["after", "after"]);
   });
 });

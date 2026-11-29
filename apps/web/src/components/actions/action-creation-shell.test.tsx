@@ -192,6 +192,57 @@ describe("ActionCreationShell", () => {
     await act(async () => renderer.unmount());
   });
 
+  it("tracks preparation readiness and keeps rejected finalization transitions visible", async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(React.createElement(ActionCreationShell, {
+        actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
+        userMetadata: { userId: "user-1" }, initialActionId: "action-42", initialPanel: "pre-formulaire",
+        navigationMode: "embedded", sectionsEnabled: false, tabSearchParams: { step: "preparation" },
+      } as ComponentProps<typeof ActionCreationShell>));
+    });
+    const weatherProps = weatherSectionPropsMock.mock.lastCall?.[0] as {
+      onPreparationValidated: (value: boolean) => void;
+      onPreparationContextChange: (value: Record<string, unknown>) => void;
+      onPreparationSelection: (value: Record<string, unknown>) => void;
+    };
+    await act(async () => {
+      weatherProps.onPreparationValidated(true);
+      weatherProps.onPreparationValidated(false);
+      weatherProps.onPreparationContextChange({ actionDate: "2026-10-01", locationLabel: "Paris" });
+      weatherProps.onPreparationSelection({ selected: ["gloves"] });
+    });
+    await act(async () => renderer.unmount());
+
+    await act(async () => {
+      renderer = create(React.createElement(ActionCreationShell, {
+        actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
+        userMetadata: { userId: "user-1" }, initialActionId: "action-42", initialPanel: "pre-formulaire",
+        navigationMode: "embedded",
+      } as ComponentProps<typeof ActionCreationShell>));
+    });
+    const props = beforeFormPropsMock.mock.lastCall?.[0] as {
+      onFormalitiesReadiness: (value: { known: boolean; blocked: boolean }) => void;
+      onPassToComplete: (actionId: string) => Promise<void>;
+    };
+    await act(async () => {
+      props.onFormalitiesReadiness({ known: true, blocked: true });
+      props.onFormalitiesReadiness({ known: true, blocked: false });
+      props.onFormalitiesReadiness({ known: false, blocked: false });
+    });
+
+    fetchActionByIdMock.mockResolvedValueOnce({ id: "different-action", finalizationEligible: true });
+    await act(async () => props.onPassToComplete("action-42"));
+    expect(renderer.root.findAll((node) => node.props.role === "alert").map((node) => node.children.join("")))
+      .toContain("L’action chargée ne correspond pas à cette demande.");
+
+    fetchActionByIdMock.mockResolvedValueOnce({ id: "action-42", finalizationEligible: false });
+    await act(async () => props.onPassToComplete("action-42"));
+    expect(renderer.root.findAll((node) => node.props.role === "alert").map((node) => node.children.join("")))
+      .toContain("Le bilan sera disponible après la fin de l’action.");
+    await act(async () => renderer.unmount());
+  });
+
   it("navigates to the previous guided workflow step when sections are disabled", async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => {

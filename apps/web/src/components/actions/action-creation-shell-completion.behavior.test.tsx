@@ -108,6 +108,50 @@ describe("AfterActionCreationView attendance registry lifecycle", () => {
 });
 
 describe("action finalization access", () => {
+  it.each([
+    ["rejected", { actionPhase: "pre_action", status: "rejected", finalizationEligible: true }, "terminée administrativement"],
+    ["cancelled", { actionPhase: "pre_action", status: "cancelled", finalizationEligible: true }, "terminée administrativement"],
+    ["already complete", { actionPhase: "post_action_complete", status: "approved", finalizationEligible: true }, "declaration-form"],
+  ])("keeps %s finalization on its allowed path", async (_label, action, expected) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/attendance-registry")
+      ? response({ actionId: "action-state", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
+      : response({ status: "ok", action: { id: "action-state", ...action } })));
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root.render(<ActionBilanView formProps={formProps} actionId="action-state" fr />));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    if (expected === "declaration-form") expect(host.querySelector('[data-testid="declaration-form"]')).not.toBeNull();
+    else expect(host.textContent).toContain(expected);
+  });
+
+  it("surfaces access lookup and transition errors without opening the form", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/attendance-registry")
+      ? response({ actionId: "forbidden", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
+      : response({ status: "error", error: "Accès refusé" }, 403)));
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root.render(<ActionBilanView formProps={formProps} actionId="forbidden" fr />));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Accès refusé");
+    expect(host.querySelector('[data-testid="declaration-form"]')).toBeNull();
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => String(url).endsWith("/attendance-registry")
+      ? response({ actionId: "same-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
+      : init?.method === "PATCH"
+      ? response({ status: "error", error: "Écriture refusée" }, 500)
+      : response({ status: "ok", action: { id: "same-action", actionPhase: "pre_action", status: "approved", finalizationEligible: true } })));
+    await act(async () => root.render(<ActionBilanView formProps={formProps} actionId="same-action" fr />));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Compléter le bilan"))?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Écriture refusée");
+    expect(host.querySelector('[data-testid="declaration-form"]')).toBeNull();
+  });
+
   it("keeps a pre-action form out of a direct bilan URL before the event ends", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => String(url) === "/api/actions/same-action"
       ? response({ status: "ok", action: { id: "same-action", actionPhase: "pre_action", status: "approved", finalizationEligible: false } })

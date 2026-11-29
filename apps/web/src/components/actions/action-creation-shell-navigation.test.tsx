@@ -1,7 +1,12 @@
+// @vitest-environment jsdom
+
 import { renderToStaticMarkup } from "react-dom/server";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { WorkflowStepper } from "./action-creation-shell-navigation";
+import { ActionCreationSectionNavigation, ActionLifecycleNavigation, WorkflowStepper } from "./action-creation-shell-navigation";
 import { createActionWorkflowState, markActionWorkflowStep } from "@/lib/actions/action-workflow";
+import { createActionCreationSectionState } from "@/lib/actions/action-creation-sections";
 
 describe("WorkflowStepper", () => {
   it("announces progress, label, and status for all four French steps", () => {
@@ -24,5 +29,26 @@ describe("WorkflowStepper", () => {
     expect(markup).toContain('aria-label="Step 2 of 4 — Local formalities — In progress"');
     expect(markup).toContain('aria-label="Step 3 of 4 — Preparation — To do"');
     expect(markup).toContain('aria-label="Step 4 of 4 — Pre-form — To do"');
+  });
+});
+
+describe("action creation navigation interactions", () => {
+  it("selects a route-less action space and section through their accessible controls", async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const selectedSpaces: string[] = [];
+    const selectedSections: string[] = [];
+    await act(async () => root.render(<>
+      <ActionLifecycleNavigation actionId="action-1" activeSpace="prepare" fr={false} onSelectSpace={(space) => selectedSpaces.push(space)} />
+      <ActionCreationSectionNavigation state={createActionCreationSectionState("action-1", "definir")} fr={false} onSelect={(section) => selectedSections.push(section)} />
+    </>));
+    await act(async () => host.querySelector<HTMLButtonElement>("#action-creation-space-day")?.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[aria-describedby='action-creation-section-description-preparer']")?.click());
+    expect(selectedSpaces).toEqual(["day"]);
+    expect(selectedSections).toEqual(["preparer"]);
+    await act(async () => root.unmount());
+    host.remove();
   });
 });
