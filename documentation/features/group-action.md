@@ -11,10 +11,16 @@ rattachées au workspace autorisé. Si le workspace n’a aucune collecte, le
 contrôleur ne charge pas la liste globale. Les onglets suivent le modèle ARIA
 avec focus roving et navigation clavier `←`/`→`, `↑`/`↓`, `Home` et `End`.
 L’annulation reste une mutation de
-participation; elle ne supprime ni l’action ni une présence terrain. Le mode
-d’accès `internal` réservé aux membres n’est pas encore dans le contrat
-`ActionAccessMode`/la contrainte SQL : l’espace ne doit pas le simuler par un
-lien d’invitation.
+participation; elle ne supprime ni l’action ni une présence terrain. Les modes
+`public`, `invite_link` et `internal` sont distincts. Une collecte `internal`
+est liée à une organisation et n'est accessible qu'aux membres actifs de son
+périmètre; l'adhésion, le lien organisationnel et le scope site sont revérifiés
+dans la mutation atomique à chaque inscription ou annulation. La révocation et
+le détachement sont sérialisés avec ces mutations. Une modification explicite
+de visibilité ne supprime jamais les inscriptions historiques. Les collectes
+internes restent exclues des cartes, recherches, rapports et exports publics.
+Le mode `invite_link` conserve son contrat d'invitation et n'est jamais
+converti implicitement en mode interne.
 
 ## But
 

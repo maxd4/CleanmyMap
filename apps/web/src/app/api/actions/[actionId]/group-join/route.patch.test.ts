@@ -12,6 +12,7 @@ import {
 const {
   authMock,
   appendActionModerationAuditMock,
+  canAccessOrganizationActionMock,
   getCurrentUserIdentityMock,
   getSupabaseServerClientMock,
   loadActionOrganizerIdsForActionMock,
@@ -33,6 +34,15 @@ describe("PATCH /api/actions/:actionId/group-join", () => {
         }),
       }),
     );
+  });
+
+  it("hides internal group-form controls from an organizer without active organization access", async () => {
+    getSupabaseServerClientMock.mockReturnValueOnce(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "user-1", accessMode: "internal" }),
+    }));
+    const { response } = await invokeGroupJoinRouteJson("PATCH", { body: { groupJoinEnabled: false } });
+    expect(response.status).toBe(404);
+    expect(canAccessOrganizationActionMock).toHaveBeenCalledWith("user-1", "action-1");
   });
 
   it("lets the organizer close the group form after publication", async () => {

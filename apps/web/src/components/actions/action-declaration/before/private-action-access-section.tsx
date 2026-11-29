@@ -15,7 +15,7 @@ type InviteLinkState = {
   revokedAt?: string | null;
 };
 
-type AccessProps = { accessMode: ActionAccessMode; actionId?: string | null; onChange: (mode: ActionAccessMode) => void; locale?: "fr" | "en"; showModeControl?: boolean; onInvitationUrlChange?: (url: string) => void };
+type AccessProps = { accessMode: ActionAccessMode; actionId?: string | null; onChange: (mode: ActionAccessMode) => void; locale?: "fr" | "en"; showModeControl?: boolean; organizationScoped?: boolean; onInvitationUrlChange?: (url: string) => void };
 export function PrivateActionAccessSection(props: AccessProps) {
   return <PrivateActionAccessSectionState key={`${props.actionId ?? ""}:${props.accessMode}`} {...props} />;
 }
@@ -25,6 +25,7 @@ function PrivateActionAccessSectionState({
   onChange,
   locale = "fr",
   showModeControl = true,
+  organizationScoped = false,
   onInvitationUrlChange,
 }: {
   accessMode: ActionAccessMode;
@@ -32,6 +33,7 @@ function PrivateActionAccessSectionState({
   onChange: (mode: ActionAccessMode) => void;
   locale?: "fr" | "en";
   showModeControl?: boolean;
+  organizationScoped?: boolean;
   onInvitationUrlChange?: (url: string) => void;
 }) {
   const en = locale === "en";
@@ -115,6 +117,10 @@ function PrivateActionAccessSectionState({
             <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => onChange("invite_link")} />
             <span><strong className="block">{en ? "Private, by invitation" : "Privée, sur invitation"}</strong><span className="text-xs text-emerald-900/65">{en ? "Hidden from public cards, search, reports and exports." : "Invisible dans les cartes, recherches, rapports et exports publics."}</span></span>
           </label>
+          {organizationScoped ? <label className="mt-2 flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
+            <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
+            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-900/65">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
+          </label> : null}
         </FieldShell> : null}
         {accessMode === "invite_link" ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-950">
@@ -137,6 +143,7 @@ function PrivateActionAccessSectionState({
             {error ? <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p> : null}
           </div>
         ) : null}
+        {accessMode === "internal" ? <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{en ? "The collection is limited to active members of this organization. Membership is checked whenever the collection is read or joined." : "La collecte est réservée aux membres actifs de cette organisation. L’adhésion est vérifiée à chaque consultation et inscription."}</p> : null}
       </div>
     </section>
   );

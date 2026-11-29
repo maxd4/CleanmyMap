@@ -132,6 +132,10 @@ describe("loadActionBuddyState proposal privacy", () => {
       actions: [{ ...action, action_phase: "post_action_complete" }],
     }), { actionId, userId: "requester-1" })).rejects.toBeInstanceOf(ActionBuddyNotFoundError);
 
+    await expect(loadActionBuddyState(fakeSupabase({
+      actions: [{ ...action, access_mode: "internal" }],
+    }), { actionId, userId: "requester-1" })).rejects.toBeInstanceOf(ActionBuddyConflictError);
+
     const pending = baseRows("requester-1", "pending");
     await expect(loadActionBuddyState(fakeSupabase(pending), { actionId, userId: "requester-1" }))
       .rejects.toThrow("confirmed registration required");

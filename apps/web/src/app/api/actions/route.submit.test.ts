@@ -17,6 +17,7 @@ import {
   trackActionCreatedMock,
   trackServerEventMock,
   resetSubmitRouteMocks,
+  resolveOrganizationActionIdentityMock,
 } from "./route.submit.test.harness";
 import { SPONTANEOUS_PENDING_ORGANIZER_LABEL } from "@/lib/actions/organizer-type";
 
@@ -31,6 +32,7 @@ const completeParticipationInput = {
 describe("POST /api/actions — création standard et pré-action", () => {
   beforeEach(() => {
     resetSubmitRouteMocks();
+    resolveOrganizationActionIdentityMock.mockReset();
   });
 
   it("creates an action from the dashboard form payload", async () => {
@@ -258,7 +260,7 @@ describe("POST /api/actions — création standard et pré-action", () => {
       }),
     );
 
-    expect(response.status).toBe(201);
+    expect(response.status, JSON.stringify(await response.clone().json())).toBe(201);
     expect(createActionMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -360,6 +362,63 @@ describe("POST /api/actions — création standard et pré-action", () => {
         status: "pending",
       }),
     );
+  }, 15000);
+
+  it("rejects internal access unless creation comes from an organization scope", async () => {
+    const response = await postSubmitPayload(buildSubmitPayload({ accessMode: "internal" }));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ details: expect.objectContaining({ accessMode: expect.any(Array) }) });
+    expect(createActionMock).not.toHaveBeenCalled();
+  }, 15000);
+
+  it("accepts the internal-mode contract with an explicit organization link before authorization", async () => {
+    const response = await postSubmitPayload({
+      ...buildSubmitPayload({ accessMode: "internal" }),
+      organizationLink: { organizationId: "org-alpha", siteId: null },
+    });
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(body).toMatchObject({ details: expect.any(Object) });
+    expect((body as { details: Record<string, unknown> }).details).not.toHaveProperty("accessMode");
+    expect(createActionMock).not.toHaveBeenCalled();
+  }, 15000);
+
+  it("derives the linked organizer identity from the verified organization", async () => {
+    resolveOrganizationActionIdentityMock.mockResolvedValue({
+      organizerId: "verified-organizer-ref",
+      organizerName: "Entreprise Alpha",
+    });
+    const payload = buildQuickPreActionPayload();
+    const response = await postSubmitPayload({
+      ...payload,
+      organizationLink: {
+        organizationId: "00000000-0000-4000-8000-000000000401",
+        siteId: "00000000-0000-4000-8000-000000000402",
+      },
+      metadata: {
+        ...payload.metadata,
+        accessMode: "internal",
+        organizerType: "association",
+        organizerId: "forged-client-ref",
+        organizerName: "Entreprise falsifiée",
+        associationName: "Entreprise falsifiée",
+      },
+    });
+
+    expect(response.status, JSON.stringify(await response.clone().json())).toBe(201);
+    expect(resolveOrganizationActionIdentityMock).toHaveBeenCalledWith(
+      "user-test-1",
+      "00000000-0000-4000-8000-000000000401",
+      "00000000-0000-4000-8000-000000000402",
+    );
+    expect(createActionMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      payload: expect.objectContaining({
+        organizerType: "company",
+        organizerId: "verified-organizer-ref",
+        organizerName: "Entreprise Alpha",
+        associationName: "Entreprise Alpha",
+      }),
+    }));
   }, 15000);
 
   it("keeps an admin pre-action in the normal moderation flow", async () => {

@@ -27,6 +27,7 @@ vi.mock("@/lib/actions/permissions", () => ({ canManageAction: canManageActionMo
 vi.mock("@/lib/actions/field-roles", () => ({ loadActiveActionFieldRoleAssignments: loadActiveActionFieldRoleAssignmentsMock }));
 vi.mock("@/lib/actions/participation/group-participation.helpers", () => ({ loadParticipantProfilesForUserIds: loadParticipantProfilesForUserIdsMock }));
 vi.mock("@/lib/actions/action-buddy", () => ({ loadActionBuddyState: loadActionBuddyStateMock }));
+vi.mock("@/lib/organizations/service", () => ({ canAccessOrganizationAction: vi.fn(async () => false) }));
 
 const dayResponseSchema = z.object({
   access: z.enum(["organizer", "confirmed_volunteer"]),

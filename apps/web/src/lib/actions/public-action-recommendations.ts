@@ -190,7 +190,7 @@ export function derivePublicActionRecommendations(
     .filter((candidate) => {
       if (candidate.id === source.id || seen.has(candidate.id)) return false;
       seen.add(candidate.id);
-      return getPublicActionShareKind(candidate, now) === "invitation" && candidate.access_mode !== "invite_link";
+      return getPublicActionShareKind(candidate, now) === "invitation" && (candidate.access_mode === "public" || candidate.access_mode == null);
     })
     .map((row) => {
       const territory = territoryForRanking(row);

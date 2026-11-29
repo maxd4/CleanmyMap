@@ -38,6 +38,8 @@ type IdentityAndSharingSectionProps = BaseSectionProps & {
   invitationStatuses?: readonly InvitationStatus[];
   embedded?: boolean;
   actionId?: string | null;
+  organizationScoped?: boolean;
+  organizationName?: string;
   isExistingAction?: boolean;
 };
 
@@ -53,6 +55,8 @@ export function IdentityAndSharingSection({
   invitationStatuses,
   embedded = false,
   actionId,
+  organizationScoped = false,
+  organizationName,
   isExistingAction = false,
   hasAttemptedSubmit,
   validationIssueFields,
@@ -75,6 +79,8 @@ export function IdentityAndSharingSection({
           missingOrganizerType={missingOrganizerType}
           missingAssociation={missingAssociation}
           isExistingAction={isExistingAction}
+          organizationScoped={organizationScoped}
+          organizationName={organizationName}
         /> : null}
         {fieldMode !== "definition" && shouldShowActionOrganizationalRelations(form) ? <ActionOrganizationalRelationsSection form={form} updateField={updateField} /> : null}
 
@@ -87,6 +93,7 @@ export function IdentityAndSharingSection({
         {fieldMode !== "coordination" ? <PrivateActionAccessSection
           accessMode={form.accessMode}
           actionId={actionId}
+          organizationScoped={organizationScoped}
           onChange={(next) => updateField("accessMode", next)}
         /> : null}
 
@@ -116,10 +123,14 @@ function IdentityFieldGrid({
   missingOrganizerType,
   missingAssociation,
   isExistingAction,
+  organizationScoped,
+  organizationName,
 }: Pick<IdentityAndSharingSectionProps, "form" | "updateField" | "updateFields" | "userMetadata"> & {
   missingOrganizerType: boolean;
   missingAssociation: boolean;
   isExistingAction: boolean;
+  organizationScoped: boolean;
+  organizationName?: string;
 }) {
   const organizerName = form.organizerName;
   const creatorDisplayName = userMetadata.displayName?.trim()
@@ -175,18 +186,18 @@ function IdentityFieldGrid({
       </FieldShell>
 
       <div className="md:col-span-2 lg:col-span-3">
-        <ActionOrganizerTypeChoices
+        {organizationScoped ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950" aria-label="Type d’organisation vérifiée">Entreprise vérifiée</div> : <ActionOrganizerTypeChoices
           value={form.organizerType}
           onChange={(organizerType) => updateField("organizerType", organizerType)}
           required
           invalid={missingOrganizerType}
           describedBy={missingOrganizerType ? "before-organizer-type-error" : undefined}
-        />
+        />}
         {missingOrganizerType ? <span id="before-organizer-type-error" className="block text-xs font-medium text-rose-700">Sélectionnez un type de structure.</span> : null}
       </div>
 
       <FieldShell label={organizerPresentation.label}>
-        <OrganizerCombobox
+        {organizationScoped ? <input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="w-full rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-950" /> : <OrganizerCombobox
           id="before-organizer-structure"
           organizerType={form.organizerType}
           organizerId={form.organizerId}
@@ -201,7 +212,7 @@ function IdentityFieldGrid({
           required
           invalid={missingAssociation}
           describedBy={missingAssociation ? "before-organizer-structure-error" : undefined}
-        />
+        />}
         {missingAssociation ? <span id="before-organizer-structure-error" className="block text-xs font-medium text-rose-700">Renseignez un organisateur.</span> : null}
       </FieldShell>
 

@@ -72,6 +72,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/association-action-announcement-retry.pgtap.sql",
     "apps/web/supabase/tests/association-action-review-formalities.pgtap.sql",
     "apps/web/supabase/tests/brigade-verte-contract.pgtap.sql",
+    "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql",
     "apps/web/supabase/tests/chat-message-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/community-digest-runs-contract.pgtap.sql",
     "apps/web/supabase/tests/community-event-server-boundary.pgtap.sql",
@@ -112,9 +113,13 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/action-buddy-concurrency.mjs",
     "e2e/action-collection-concurrency.mjs",
+    "e2e/action-reconciliation-concurrency.mjs",
+    "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/action-media-route-reference-concurrency.mjs",
+    "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-role-attestation-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
+    "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/enterprise-organization-concurrency.mjs",
     "e2e/external-action-sync-concurrency.mjs",
     "e2e/gamification-reconciliation-concurrency.mjs",
@@ -131,6 +136,12 @@ test("personal AI declarations pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/personal-ai-declarations-rls.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "personal AI declarations");
+});
+
+test("Brigade Verte reconciliation pgTAP plan matches its assertion count", () => {
+  const path = new URL("../../apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql", import.meta.url);
+  const sql = readFileSync(path, "utf8");
+  assertPgTapPlanMatchesAssertions(sql, "Brigade Verte historical reconciliation");
 });
 
 test("action accessibility support pgTAP plan matches its assertion count", () => {
@@ -216,7 +227,10 @@ test("Knip declares the PostgreSQL multi-session scripts as explicit entrypoints
   const entries = new Set(knipConfig.workspaces["."].entry);
   for (const entrypoint of [
     "e2e/action-media-route-reference-concurrency.mjs",
+    "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-collection-concurrency.mjs",
+    "e2e/action-reconciliation-concurrency.mjs",
+    "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
     "e2e/gamification-reconciliation-concurrency.mjs",

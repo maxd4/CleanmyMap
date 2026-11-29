@@ -80,7 +80,7 @@ function HookHarness({
   onReady,
 }: {
   duplicateFromActionId?: string | null;
-  organizationLink?: { organizationId: string; siteId: string | null } | null;
+  organizationLink?: { organizationId: string; siteId: string | null; organizationName?: string } | null;
   isAuthenticated?: boolean;
   onPassToComplete?: (actionId: string) => void | Promise<void>;
   onFormChange: (form: FormState) => void;
@@ -104,7 +104,7 @@ function renderHarness(
   duplicateFromActionId: string | null,
   onFormChange: (form: FormState) => void,
   onReady: (result: HookResult) => void,
-  options: { organizationLink?: { organizationId: string; siteId: string | null } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
+  options: { organizationLink?: { organizationId: string; siteId: string | null; organizationName?: string } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
 ): ReactTestRenderer {
   return create(
     <StrictMode>
@@ -132,7 +132,7 @@ async function mountHarness(
   duplicateFromActionId: string | null,
   onFormChange: (form: FormState) => void,
   onReady: (result: HookResult) => void,
-  options: { organizationLink?: { organizationId: string; siteId: string | null } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
+  options: { organizationLink?: { organizationId: string; siteId: string | null; organizationName?: string } | null; isAuthenticated?: boolean; onPassToComplete?: (actionId: string) => void | Promise<void> } = {},
 ): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
   await act(async () => {
@@ -165,6 +165,19 @@ describe("useBeforeActionForm duplicate hydration", () => {
     expect(createActionMock).toHaveBeenCalledWith(expect.objectContaining({ organizationLink }), { idempotencyKey: expect.any(String) });
     await act(async () => { capture.latest.current?.onContinueComplete(); });
     expect(onPassToComplete).toHaveBeenCalledWith("enterprise-created");
+    await act(async () => renderer.unmount());
+  });
+
+  it("prefills the verified organization identity for an embedded collection", async () => {
+    const capture = createHookCapture();
+    const renderer = await mountHarness(null, vi.fn(), capture.onReady, {
+      organizationLink: { organizationId: "org-42", siteId: "site-7", organizationName: "Entreprise Alpha" },
+    });
+    expect(capture.latest.current?.form).toMatchObject({
+      organizerType: "company",
+      organizerName: "Entreprise Alpha",
+      associationName: "Entreprise Alpha",
+    });
     await act(async () => renderer.unmount());
   });
 

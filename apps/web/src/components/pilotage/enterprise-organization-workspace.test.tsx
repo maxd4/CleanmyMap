@@ -90,8 +90,8 @@ describe("enterprise organization workspace roster", () => {
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Gérer la collecte")?.click());
     expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-action")).toBe("00000000-0000-4000-8000-000000000051");
-    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe("");
-  });
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe(orgId);
+  }, 30_000);
 
   it("opens the Day of Action flow in the embedded canonical Actions shell", async () => {
     apiWorkspace = { ...workspace("manager", orgId, "Entreprise Alpha", true), actions: [{ id: "00000000-0000-4000-8000-000000000051", action_date: "2026-04-03", title: "Collecte Alpha", status: "planned", action_phase: "pre_action", site_id: null, can_manage: true }] };

@@ -11,6 +11,20 @@ beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("PrivateActionAccessSection embedded controls", () => {
+  it("offers internal access only in an organization scoped form and keeps it distinct from invitation links", async () => {
+    const onChange = vi.fn();
+    await act(async () => root.render(createElement(PrivateActionAccessSection, {
+      actionId, accessMode: "public", onChange, locale: "en", organizationScoped: true,
+    })));
+    const internal = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+      .find(input => input.getAttribute("aria-label") === "Internal, organization members only");
+    expect(internal).toBeDefined();
+    await act(async () => internal?.click());
+    expect(onChange).toHaveBeenCalledWith("internal");
+    expect(host.textContent).toContain("Only active members in this organization scope can view and register.");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("generates, exposes, and revokes a canonical invite URL without showing access-mode controls", async () => {
     await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: url => { inviteUrl = url; } })));
     expect(host.textContent).not.toContain("Access mode");

@@ -144,7 +144,7 @@ export async function POST(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   ctx: GroupJoinRouteContext,
 ) {
   const access = await requireAuthenticatedAccess();
@@ -163,9 +163,20 @@ export async function DELETE(
 
   try {
     const supabase = getSupabaseServerClient(true);
+    let organizationId: string | undefined;
+    const body = await request.json().catch(() => null) as { organizationId?: unknown } | null;
+    if (typeof body?.organizationId === "string") {
+      const organization = await import("@/lib/organizations/service");
+      const workspace = await organization.readOrganization(userId, body.organizationId, 0);
+      if (!workspace.actions.some(({ id }) => id === trimmedActionId)) {
+        return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+      }
+      organizationId = body.organizationId;
+    }
     const result = await cancelActionParticipation(supabase, {
       actionId: trimmedActionId,
       userId,
+      organizationId,
     });
 
     await refreshProgressionProfile(supabase, userId, {

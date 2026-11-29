@@ -197,7 +197,7 @@ export function planE2eAndSql({
 
   const hasSharedSchema = files.some(isSharedSupabaseSchemaFile);
   const enterpriseOrganizationMigrations = files.filter((file) =>
-    /^apps\/web\/supabase\/migrations\/\d+_enterprise_(?:organization|member)_[^/]+\.sql$/.test(file),
+    /^apps\/web\/supabase\/migrations\/\d+_(?:enterprise_(?:organization|member)_[^/]+|internal_organization_action_access|protect_linked_action_organizer_identity|reconcile_brigade_verte_historical_actions)\.sql$/.test(file),
   );
   const spogomiMigrations = files.filter((file) =>
     /^apps\/web\/supabase\/migrations\/\d+_[^/]*spogomi_[^/]+\.sql$/.test(file),
@@ -222,7 +222,17 @@ export function planE2eAndSql({
   }
 
   if (hasOnlyRecognizedDomainSchema && enterpriseOrganizationMigrations.length > 0 && spogomiMigrations.length === 0) {
-    sqlTargets.add("apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql");
+    if (enterpriseOrganizationMigrations.some((file) => /internal_organization_action_access|protect_linked_action_organizer_identity/.test(file))) {
+      sqlTargets.add("apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql");
+      sqlTargets.add("e2e/enterprise-internal-action-concurrency.mjs");
+    } else {
+      sqlTargets.add("apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql");
+    }
+    if (enterpriseOrganizationMigrations.some((file) => /reconcile_brigade_verte_historical_actions/.test(file))) {
+      sqlTargets.add("apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql");
+      sqlTargets.add("e2e/action-reconciliation-concurrency.mjs");
+    }
   } else if (
     hasOnlyRecognizedDomainSchema &&
     spogomiMigrations.length > 0 && enterpriseOrganizationMigrations.length === 0 &&

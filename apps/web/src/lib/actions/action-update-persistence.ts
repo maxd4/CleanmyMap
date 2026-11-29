@@ -236,7 +236,7 @@ function validateActionUpdateInput(params: {
   }
   validateEffectiveActionCoordinates(current, body);
   validateEffectiveWasteCharacterization({ current, body, currentMetadata });
-  if (body.accessMode === "invite_link" && nextActionPhase !== "pre_action") {
+  if ((body.accessMode === "invite_link" || body.accessMode === "internal") && nextActionPhase !== "pre_action") {
     throw new ActionUpdateValidationError("accessMode", "Le mode privé sur invitation est réservé aux pré-actions.");
   }
   if (nextActionPhase === "pre_action" && body.preparationData) {

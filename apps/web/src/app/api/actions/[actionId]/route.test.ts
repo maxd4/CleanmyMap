@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { patchAction } from "@/__tests__/support/action-route-helpers";
-import { appendActionModerationAuditMock, createPatchAction, emitActionUpdateNotificationsMock, extractActionMetadataFromNotesMock, getCurrentUserIdentityMock, loadActionByIdMock, loadActionFormEditorIdsMock, loadActionOrganizerIdsForActionMock, loadManualRegistrationIdsForActionMock, requireAuthenticatedAccessMock, resolveActionDepartmentForPersistenceMock, syncActionOrganizersMock, updateMock, resetPatchRouteMocks } from "./route.test.harness";
+import { appendActionModerationAuditMock, canAccessOrganizationActionMock, createPatchAction, emitActionUpdateNotificationsMock, extractActionMetadataFromNotesMock, getCurrentUserIdentityMock, loadActionByIdMock, loadActionFormEditorIdsMock, loadActionOrganizerIdsForActionMock, loadManualRegistrationIdsForActionMock, requireAuthenticatedAccessMock, resolveActionDepartmentForPersistenceMock, syncActionOrganizersMock, updateMock, resetPatchRouteMocks } from "./route.test.harness";
 
 describe("PATCH /api/actions/:actionId — lecture et édition normale", () => {
   beforeEach(() => {
@@ -773,6 +773,18 @@ describe("PATCH /api/actions/:actionId — lecture et édition normale", () => {
     });
 
     expect(response.status).toBe(403);
+    expect(loadManualRegistrationIdsForActionMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses direct editor access to an internal action outside its active organization", async () => {
+    canAccessOrganizationActionMock.mockResolvedValueOnce(false);
+    loadActionByIdMock.mockResolvedValueOnce(createPatchAction({ access_mode: "internal" }));
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/actions/action-test-1"), {
+      params: Promise.resolve({ actionId: "action-test-1" }),
+    });
+    expect(response.status).toBe(404);
+    expect(canAccessOrganizationActionMock).toHaveBeenCalledWith("user-test-1", "action-test-1");
     expect(loadManualRegistrationIdsForActionMock).not.toHaveBeenCalled();
   });
 

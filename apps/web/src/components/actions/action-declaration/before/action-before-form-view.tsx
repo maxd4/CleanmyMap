@@ -37,6 +37,8 @@ export function ActionBeforeFormView({
   guidedReadiness,
   persistenceStatus,
   actionId,
+  organizationScoped = false,
+  organizationName,
   isExistingAction = false,
   onFormalitiesReadiness,
   onRetryDraftLoad,
@@ -67,6 +69,8 @@ export function ActionBeforeFormView({
   guidedReadiness: "unknown" | "ready" | "blocked";
   persistenceStatus: BeforeActionPersistenceStatus;
   actionId: string | null;
+  organizationScoped?: boolean;
+  organizationName?: string;
   isExistingAction?: boolean;
   onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
   onRetryDraftLoad?: () => void;
@@ -106,7 +110,7 @@ export function ActionBeforeFormView({
           ) : (
             <>
               <div className="space-y-6">
-                <IdentityAndSharingSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} actionId={actionId} isExistingAction={isExistingAction} />
+                <IdentityAndSharingSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} actionId={actionId} organizationScoped={organizationScoped} organizationName={organizationName} isExistingAction={isExistingAction} />
                 <PlannedActionSection form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} />
                 <PreparationAndSafetySection form={form} updateField={updateField} updateFields={updateFields} />
               </div>

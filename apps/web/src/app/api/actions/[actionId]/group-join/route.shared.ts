@@ -93,6 +93,7 @@ export type GroupJoinAction = {
   status: "pending" | "approved" | "rejected" | "cancelled";
   action_phase: "pre_action" | "post_action_draft" | "post_action_complete";
   notes: string | null;
+  access_mode?: "public" | "invite_link" | "internal" | null;
 };
 
 export function loadGroupJoinAction(
@@ -101,7 +102,7 @@ export function loadGroupJoinAction(
 ) {
   return runSingleActionQuery<GroupJoinAction>(supabase, (query) =>
     query
-      .select("id, created_by_clerk_id, status, action_phase, review_state, notes")
+      .select("id, created_by_clerk_id, status, action_phase, review_state, notes, access_mode")
       .eq("id", actionId)
       .maybeSingle(),
   );

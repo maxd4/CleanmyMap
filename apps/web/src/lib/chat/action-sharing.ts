@@ -119,7 +119,7 @@ export function getPublicActionShareKind(
   >,
   now = new Date(),
 ): PublicActionShareKind | null {
-  if (action.access_mode === "invite_link") return null;
+  if (action.access_mode === "invite_link" || action.access_mode === "internal") return null;
   if (action.review_state && !["not_required", "approved"].includes(action.review_state)) return null;
   if (!action.published_at || action.moderation_visibility === "hidden") {
     return null;
@@ -144,6 +144,7 @@ export function isPublicActionReferenceAvailable(
     | "moderation_visibility"
     | "published_at"
     | "review_state"
+    | "access_mode"
   >,
   now = new Date(),
 ): boolean {

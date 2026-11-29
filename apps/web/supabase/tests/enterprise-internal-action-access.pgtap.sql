@@ -1,6 +1,6 @@
 -- PostgreSQL behavior for organization-only Actions, access isolation and retained registrations.
 begin;
-select plan(14);
+select plan(21);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
@@ -16,6 +16,13 @@ select public.bootstrap_organization('test-enterprise-internal-alpha','internal-
 select public.bootstrap_organization('test-enterprise-internal-beta','internal-beta-ref','clerk-internal-owner-b','00000000-0000-4000-8000-000000000612');
 insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
 select id,'clerk-internal-member-a','member','active' from public.organizations where partner_entry_id='test-enterprise-internal-alpha';
+insert into public.organization_sites(id,organization_id,name)
+select '00000000-0000-4000-8000-000000000615',id,'Alpha authorized site'
+from public.organizations where partner_entry_id='test-enterprise-internal-alpha';
+select set_config('test.internal_alpha_org_id',(select id::text from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),true);
+select set_config('test.internal_beta_org_id',(select id::text from public.organizations where partner_entry_id='test-enterprise-internal-beta'),true);
+select set_config('test.internal_member_id',(select id::text from public.organization_memberships where clerk_user_id='clerk-internal-member-a'),true);
+select set_config('test.internal_site_id','00000000-0000-4000-8000-000000000615',true);
 
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-action-proof"}',true);
@@ -32,60 +39,98 @@ select lives_ok($test$
       'volunteers_count',10,'duration_minutes',60,'status','approved','action_phase','pre_action',
       'published_at',now(),'access_mode','internal',
       '_enterprise_organization_link',jsonb_build_object(
-        'organization_id',(select id from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),
-        'site_id',null,'request_id','00000000-0000-4000-8000-000000000613'
+        'organization_id',current_setting('test.internal_alpha_org_id'),
+        'site_id','00000000-0000-4000-8000-000000000615','request_id','00000000-0000-4000-8000-000000000613'
       )
     ),
     jsonb_build_array(jsonb_build_object('organizer_clerk_id','clerk-internal-owner-a','organizer_label','Alpha owner','is_primary',true)),
     '[]'::jsonb,'clerk-internal-owner-a','internal-action-create','internal-action-fingerprint',true
   )
 $test$,'canonical Action creation attaches an internal collection to its verified organization');
+reset role;
+select set_config('test.internal_action_id',(select id::text from public.actions where client_request_id='internal-action-create'),true);
+select is((select site_id from public.action_organizations where action_id=current_setting('test.internal_action_id')::uuid),current_setting('test.internal_site_id')::uuid,'authorized establishment is attached during canonical creation');
+select throws_ok($test$
+  update public.actions set organizer_type='association',organizer_id='forged-organizer-ref'
+  where client_request_id='internal-action-create'
+$test$,'23514','linked action organizer identity is immutable','a linked collection cannot be reassigned to a forged organizer');
+select throws_ok($test$select * from public.create_action_with_relations(
+  jsonb_build_object('created_by_clerk_id','clerk-internal-owner-a','actor_name','Alpha owner',
+    'organizer_type','company','organizer_id','forged-organizer-ref','organizer_name','Forged company',
+    'client_request_id','forged-internal-action','action_date',current_date+12,'location_label','Forged collection',
+    'volunteers_count',2,'duration_minutes',30,'status','approved','action_phase','pre_action',
+    'published_at',now(),'access_mode','internal',
+    '_enterprise_organization_link',jsonb_build_object(
+      'organization_id',current_setting('test.internal_alpha_org_id'),
+      'site_id',current_setting('test.internal_site_id'),'request_id','00000000-0000-4000-8000-000000000616')),
+  jsonb_build_array(jsonb_build_object('organizer_clerk_id','clerk-internal-owner-a','organizer_label','Alpha owner','is_primary',true)),
+  '[]'::jsonb,'clerk-internal-owner-a','forged-internal-action','forged-internal-fingerprint',true
+)$test$,'42501','action unavailable','canonical creation rejects client-supplied organizer identity that differs from the verified organization');
+reset role;
 
 reset role;
 set local role anon;
 select is((select count(*)::integer from public.actions where client_request_id='internal-action-create'),0,'anonymous direct lookup cannot discover an internal collection');
 reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"role":"authenticated","sub":"clerk-internal-member-a"}',true);
+select is((select count(*)::integer from public.actions where client_request_id='internal-action-create'),0,'authenticated direct lookup cannot discover an internal collection');
+select ok(not has_function_privilege('authenticated','public.mutate_internal_action_registration(uuid,uuid,text,text,text,text)','EXECUTE'),'authenticated clients cannot invoke the internal registration RPC directly');
+reset role;
 set local role service_role;
-select ok(not exists(select 1 from public.actions_map_feed() feed where feed.id=(select id from public.actions where client_request_id='internal-action-create')),'public map projection excludes an internal collection');
+select ok(((public.read_organization_member_collections(
+  current_setting('test.internal_alpha_org_id')::uuid,
+  'clerk-internal-member-a',0)->'actions') @> jsonb_build_array(jsonb_build_object('id',current_setting('test.internal_action_id')::uuid))),
+  'authorized active member can discover the internal collection through the private organization projection');
+select throws_ok($test$select public.read_organization_member_collections(
+  current_setting('test.internal_beta_org_id')::uuid,
+  'clerk-internal-owner-b',0)$test$,'42501','scope unavailable','another organization cannot discover the internal collection through its private projection');
+select ok(not exists(select 1 from public.actions_map_feed() feed where feed.id=current_setting('test.internal_action_id')::uuid),'public map projection excludes an internal collection');
 
 select throws_ok($test$
   select * from public.mutate_internal_action_registration(
-    (select id from public.actions where client_request_id='internal-action-create'),
-    (select id from public.organizations where partner_entry_id='test-enterprise-internal-beta'),
+    current_setting('test.internal_action_id')::uuid,
+    current_setting('test.internal_beta_org_id')::uuid,
     'clerk-internal-owner-b','join','pending','group_form'
   )
 $test$,'42501','scope unavailable','another organization cannot join this internal collection');
 
 select is((select registration_status from public.mutate_internal_action_registration(
-  (select id from public.actions where client_request_id='internal-action-create'),
-  (select id from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),
+  current_setting('test.internal_action_id')::uuid,
+  current_setting('test.internal_alpha_org_id')::uuid,
   'clerk-internal-member-a','join','pending','group_form')),'pending','active member can register through the internal Actions owner');
-select is((select count(*)::integer from public.action_registrations where action_id=(select id from public.actions where client_request_id='internal-action-create') and user_id='clerk-internal-member-a'),1,'repeated member access retains one registration row');
+reset role;
+select is((select count(*)::integer from public.action_registrations where action_id=current_setting('test.internal_action_id')::uuid and user_id='clerk-internal-member-a'),1,'repeated member access retains one registration row');
 update public.actions set access_mode='invite_link'
  where client_request_id='internal-action-create';
+set local role service_role;
 select is((select registration_status from public.mutate_internal_action_registration(
-  (select id from public.actions where client_request_id='internal-action-create'),
-  (select id from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),
+  current_setting('test.internal_action_id')::uuid,
+  current_setting('test.internal_alpha_org_id')::uuid,
   'clerk-internal-member-a','cancel',null,null)),'cancelled','active member can cancel after the collection visibility changes');
 
+reset role;
 update public.actions set access_mode='internal'
  where client_request_id='internal-action-create';
+set local role service_role;
 select lives_ok($test$select public.mutate_organization_membership(
-  (select id from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),
+  current_setting('test.internal_alpha_org_id')::uuid,
   'clerk-internal-owner-a','revoke',
-  (select id from public.organization_memberships where clerk_user_id='clerk-internal-member-a'),
+  current_setting('test.internal_member_id')::uuid,
   null,null,null,'00000000-0000-4000-8000-000000000614')$test$,'revocation is serialized through the existing organization membership owner');
 select throws_ok($test$
   select * from public.mutate_internal_action_registration(
-    (select id from public.actions where client_request_id='internal-action-create'),
-    (select id from public.organizations where partner_entry_id='test-enterprise-internal-alpha'),
+    current_setting('test.internal_action_id')::uuid,
+    current_setting('test.internal_alpha_org_id')::uuid,
     'clerk-internal-member-a','join','pending','group_form'
   )
 $test$,'42501','scope unavailable','revoked membership cannot access or rejoin the internal collection');
 
+reset role;
 update public.actions set access_mode='invite_link'
  where client_request_id='internal-action-create';
-select is((select count(*)::integer from public.action_registrations where action_id=(select id from public.actions where client_request_id='internal-action-create') and user_id='clerk-internal-member-a' and registration_status='cancelled'),1,'the active member can cancel after visibility changes and the historical registration is retained');
+reset role;
+select is((select count(*)::integer from public.action_registrations where action_id=current_setting('test.internal_action_id')::uuid and user_id='clerk-internal-member-a' and registration_status='cancelled'),1,'the active member can cancel after visibility changes and the historical registration is retained');
 
 select lives_ok($test$select * from public.create_action_with_relations(
   jsonb_build_object('created_by_clerk_id','clerk-internal-owner-a','actor_name','Alpha owner',
@@ -96,6 +141,7 @@ select lives_ok($test$select * from public.create_action_with_relations(
   jsonb_build_array(jsonb_build_object('organizer_clerk_id','clerk-internal-owner-a','organizer_label','Alpha owner','is_primary',true)),
   '[]'::jsonb,'clerk-internal-owner-a','explicit-invite-action','explicit-invite-fingerprint',true
 )$test$,'existing invitation creation remains an explicit invite_link action');
+reset role;
 select is((select access_mode from public.actions where client_request_id='explicit-invite-action'),'invite_link','invite_link is never implicitly changed into internal');
 
 select * from finish();

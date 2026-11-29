@@ -75,6 +75,7 @@ test("two Clerk Development accounts share only their authorized organization wo
   const independentOrganizerRef = `e2e-company-${randomUUID()}`;
   const actionId = randomUUID();
   const otherActionId = randomUUID();
+  let internalActionId = "";
   let memberId = "";
   let foreignSiteId = "";
   let memberContext: BrowserContext | null = null;
@@ -142,17 +143,17 @@ test("two Clerk Development accounts share only their authorized organization wo
       values (${quote(independentOrgId)}::uuid,${quote(memberId)},'owner','active');
       insert into public.actions (
         id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
-        status,published_at,notes,type,action_phase,access_mode,moderation_visibility
+        status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
       ) values (
         ${quote(actionId)}::uuid,${quote(primary.userId)},'E2E enterprise collection',date '2030-06-10',time '10:00',
-        'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible'
+        'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible','company',${quote(organizerRef)}
       );
       insert into public.actions (
         id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
-        status,published_at,notes,type,action_phase,access_mode,moderation_visibility
+        status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
       ) values (
         ${quote(otherActionId)}::uuid,${quote(primary.userId)},'E2E other-site collection',date '2030-06-11',time '11:00',
-        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible'
+        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible','company',${quote(organizerRef)}
       );
       insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
       values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
@@ -192,6 +193,30 @@ test("two Clerk Development accounts share only their authorized organization wo
       const workspace = (await response.json()).workspace as { actions: Array<{ title: string; site_id: string | null }> };
       return Object.fromEntries(workspace.actions.map(action => [action.title, action.site_id]));
     }, orgId)).toMatchObject({ "E2E organization collection": localSiteId, "E2E other-site collection": foreignSiteId });
+
+    await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
+    await page.getByRole("button", { name: /Créer une collecte|Create a collection/ }).click();
+    const internalTitle = "E2E internal collection";
+    await page.getByLabel("Titre de l’action").fill(internalTitle);
+    await page.getByLabel("Date prévue").fill("2030-06-12");
+    await page.getByLabel("Point de rendez-vous précis").fill("E2E Internal authorized site");
+    await page.getByRole("option", { name: /Utiliser « E2E Internal authorized site »/ }).click();
+    await page.getByRole("radio", { name: /Interne, réservée aux membres|Internal, organization members only/ }).check();
+    const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
+    await page.getByRole("button", { name: "Enregistrer la préparation" }).click();
+    const createdInternalResponse = await internalCreationResponse;
+    expect(createdInternalResponse.status()).toBe(201);
+    const createdInternal = await createdInternalResponse.json() as { id?: string };
+    expect(createdInternal.id).toMatch(/^[0-9a-f-]{36}$/i);
+    internalActionId = createdInternal.id!;
+    queryEphemeralDatabase(`update public.actions set status='approved',published_at=now(),review_state='approved' where id=${quote(internalActionId)}::uuid;`);
+    await expect(page.getByText(internalTitle)).toBeVisible();
+    await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
+    await expect.poll(async () => page.evaluate(async ({ organizationId, actionId }) => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      const workspace = (await response.json()).workspace as { actions: Array<{ id: string; site_id: string | null }> };
+      return workspace.actions.find(action => action.id === actionId)?.site_id;
+    }, { organizationId: orgId, actionId: internalActionId })).toBe(localSiteId);
 
     await page.getByRole("tab", { name: /Campagnes|Campaigns/ }).click();
     await page.getByLabel(/Nom|Name/).fill("E2E campagne multisite");
@@ -246,6 +271,29 @@ test("two Clerk Development accounts share only their authorized organization wo
     const memberPage = await memberContext.newPage();
     await signIn(memberPage, memberEmail);
 
+    const foreignWorkspaceActions = await memberPage.evaluate(async ({ organizationId, actionId }) => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      const workspace = (await response.json()).workspace as { actions: Array<{ id: string }> };
+      return { status: response.status, containsInternal: workspace.actions.some(action => action.id === actionId) };
+    }, { organizationId: independentOrgId, actionId: internalActionId });
+    expect(foreignWorkspaceActions).toEqual({ status: 200, containsInternal: false });
+    const foreignJoinList = await memberPage.evaluate(async ({ organizationId, actionId }) => {
+      const response = await fetch(`/api/actions/group-join?organizationId=${organizationId}`);
+      const payload = await response.json() as { items: Array<{ id: string }> };
+      return { status: response.status, containsInternal: payload.items.some(action => action.id === actionId) };
+    }, { organizationId: independentOrgId, actionId: internalActionId });
+    expect(foreignJoinList).toEqual({ status: 200, containsInternal: false });
+    const internalPublicGet = await memberPage.evaluate(async actionId => (await fetch(`/api/actions/${actionId}/public`)).status, internalActionId);
+    expect(internalPublicGet).toBe(404);
+    const internalDirectJoin = await memberPage.evaluate(async actionId => {
+      const response = await fetch("/api/actions/group-join", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actionId, organizationId: independentOrgId }),
+      });
+      return response.status;
+    }, internalActionId);
+    expect([403, 404]).toContain(internalDirectJoin);
+
     await page.locator('input[type="email"]').fill(memberEmail);
     await page.getByLabel(/^Rôle$|^Role$/).selectOption("site_manager");
     await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
@@ -266,7 +314,24 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(memberPage.getByText(new RegExp(memberId, "i"))).toHaveCount(0);
     await memberPage.getByRole("tab", { name: /Collectes|Collections/ }).click();
     await expect(memberPage.getByText("E2E organization collection")).toBeVisible();
+    await expect(memberPage.getByText("E2E internal collection")).toBeVisible();
     await expect(memberPage.getByText("E2E other-site collection")).toHaveCount(0);
+    const internalJoinStatus = await memberPage.evaluate(async ({ actionId, organizationId }) => {
+      const response = await fetch("/api/actions/group-join", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actionId, operation: "join", organizationId }),
+      });
+      return response.status;
+    }, { actionId: internalActionId, organizationId: orgId });
+    expect([200, 201]).toContain(internalJoinStatus);
+    const internalCancelStatus = await memberPage.evaluate(async ({ actionId, organizationId }) => {
+      const response = await fetch(`/api/actions/${actionId}/group-join`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId }),
+      });
+      return response.status;
+    }, { actionId: internalActionId, organizationId: orgId });
+    expect([200, 204]).toContain(internalCancelStatus);
     const foreignSiteReportStatus = await memberPage.evaluate(async ({ organizationId, foreignSiteId }) => {
       const response = await fetch("/api/reports/organization", {
         method: "POST",
@@ -342,9 +407,9 @@ test("two Clerk Development accounts share only their authorized organization wo
       delete from public.organization_campaign_actions where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_campaigns where organization_id=${quote(orgId)}::uuid;
       delete from public.action_organizations where organization_id=${quote(orgId)}::uuid;
-      delete from public.action_registrations where action_id=${quote(actionId)}::uuid;
-      delete from public.action_participants where action_id=${quote(actionId)}::uuid;
-      delete from public.actions where id in (${quote(actionId)}::uuid,${quote(otherActionId)}::uuid);
+      delete from public.action_registrations where action_id in (${quote(actionId)}::uuid,${quote(internalActionId)}::uuid);
+      delete from public.action_participants where action_id in (${quote(actionId)}::uuid,${quote(internalActionId)}::uuid);
+      delete from public.actions where id in (${quote(actionId)}::uuid,${quote(otherActionId)}::uuid,${quote(internalActionId)}::uuid);
       delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
       delete from public.organizations where id=${quote(orgId)}::uuid;

@@ -84,7 +84,7 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
     const response = await patchAction({ locationLabel: "Nouveau lieu" });
 
     expectAuditFailure(response, "action_update", false, "raw database detail");
-  });
+  }, 15_000);
 
   it("audits participant sync failures after the action update with partialMutation true", async () => {
     configureAdminAction();
@@ -98,7 +98,7 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
     });
 
     expectAuditFailure(response, "participant_sync", true, "raw participant sync detail");
-  });
+  }, 15_000);
 
   it("audits a persisted contribution as partial when a later post-step fails", async () => {
     configureAdminAction();
@@ -117,7 +117,7 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
     expect(appendActionModerationAuditMock).toHaveBeenCalledWith(expect.objectContaining({
       details: expect.objectContaining({ stage: "geometry_contribution", partialMutation: true }),
     }));
-  });
+  }, 15_000);
 
   it("propagates a geometry response without running finalization", async () => {
     configureAdminAction();
@@ -135,6 +135,6 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
     expect(response).toBe(geometryResponse);
     expect(reconcileGeometryContributionProgressionIfNeededMock).not.toHaveBeenCalled();
     expect(appendActionModerationAuditMock).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
 });

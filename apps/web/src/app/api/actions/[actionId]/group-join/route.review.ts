@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import {
   hasPersistedAdministrativeParticipantRejection,
@@ -54,6 +55,9 @@ async function loadReviewableAction(
   appendError: ReviewAuditErrorAppender,
 ): Promise<{ action: GroupJoinAction } | { response: Response }> {
   const action = await loadGroupJoinAction(supabase, actionId);
+  if (action?.access_mode === "internal" && !(await canAccessOrganizationAction(userId, actionId))) {
+    return { response: NextResponse.json({ error: "Action introuvable." }, { status: 404 }) };
+  }
   if (
     action &&
     action.status === "approved" ||

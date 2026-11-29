@@ -12,6 +12,7 @@
         "e2e/global.teardown.ts",
         "e2e/run-*.mjs",
         "e2e/action-collection-concurrency.mjs",
+        "e2e/action-reconciliation-concurrency.mjs",
         "e2e/action-attendance-registry-concurrency.mjs",
       "e2e/action-attendance-teams-concurrency.mjs",
         "e2e/action-buddy-concurrency.mjs",

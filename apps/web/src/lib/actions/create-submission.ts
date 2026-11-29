@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trackActionCreated } from "@/lib/gamification/progression";
 import { trackNewPlaceVisited } from "@/lib/gamification/reconciliation/progression-tracking";
 import type { CreateActionPayload } from "@/lib/actions/types";
+import { resolveOrganizationActionIdentity } from "@/lib/organizations/service";
 import {
   resolveActionOrganizers,
   resolveActionParticipants,
@@ -317,7 +318,7 @@ async function resolveStandardActionContext(params: {
   participantResolution: ParticipantResolution;
 }> {
   let payload = params.payload;
-  if (!payload.organizerType) {
+  if (!payload.organizerType && !payload.organizationLink) {
     throw validationError(
       "organizerType",
       "Sélectionnez un type de structure.",
@@ -334,6 +335,21 @@ async function resolveStandardActionContext(params: {
       throw validationError("plannerSnapshotProof", message);
     }
     throw error;
+  }
+
+  if (payload.organizationLink) {
+    const identity = await resolveOrganizationActionIdentity(
+      params.userId,
+      payload.organizationLink.organizationId,
+      payload.organizationLink.siteId,
+    );
+    payload = {
+      ...payload,
+      organizerType: "company",
+      organizerId: identity.organizerId,
+      organizerName: identity.organizerName,
+      associationName: identity.organizerName,
+    };
   }
 
   const { payload: resolvedPayload, organizerResolution, participantResolution } =
@@ -388,12 +404,15 @@ async function createPersistedAction(params: {
 
 function validateSubmissionAccessMode(payload: CreateActionPayload): void {
   const isSignalement = payload.recordType === "clean_place" || payload.recordType === "spot";
-  const invalidInviteLink = payload.accessMode === "invite_link" &&
+  const invalidInviteLink = (payload.accessMode === "invite_link" || payload.accessMode === "internal") &&
     (isSignalement || payload.actionPhase !== "pre_action");
-  if (invalidInviteLink) {
+  const internalWithoutOrganization = payload.accessMode === "internal" && !payload.organizationLink;
+  if (invalidInviteLink || internalWithoutOrganization) {
     throw validationError(
       "accessMode",
-      "Le mode privé sur invitation est réservé aux pré-actions.",
+      internalWithoutOrganization
+        ? "Le mode interne exige une collecte créée depuis un espace entreprise autorisé."
+        : "Les modes privés sont réservés aux pré-actions.",
     );
   }
 }

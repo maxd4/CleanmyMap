@@ -11,6 +11,7 @@ type ActionFixture = {
   event_start_time: string | null;
   published_at: string | null;
   notes: string | null;
+  access_mode?: "public" | "invite_link" | "internal";
 };
 
 function createActionSupabase(action: ActionFixture) {
@@ -139,6 +140,76 @@ describe("joinActionParticipation membership transitions", () => {
     const result = await joinActionParticipation(supabase, { actionId: "action-1", userId: "user-1", isAdminLike: false });
     expect(inserted[0]).toMatchObject({ registration_status: "pending", registration_source: "group_form", user_id: "user-1" });
     expect(result).toMatchObject({ alreadyJoined: false, participationStatus: "pending", participantsCount: 0 });
+  });
+
+  it("routes internal registration through the organization-scoped atomic RPC", async () => {
+    const base = createMembershipSupabase({ ...openAction, access_mode: "internal" });
+    const rpc = vi.fn(async () => ({ data: [{
+      action_id: "action-1", created_at: "2026-09-14T09:00:00.000Z", registered_at: "2026-09-14T09:00:00.000Z",
+      updated_at: "2026-09-14T09:00:00.000Z", registration_status: "pending", registration_source: "group_form",
+      registration_cancellation_reason: null, manual_invitation_version: 0,
+      already_cancelled: false,
+    }], error: null }));
+    const supabase = { ...base.supabase, rpc } as unknown as SupabaseClient;
+    await expect(joinActionParticipation(supabase, {
+      actionId: "action-1", userId: "member-1", isAdminLike: false,
+      accessScope: "organization", organizationId: "org-alpha",
+    })).resolves.toMatchObject({ participationStatus: "pending", participationSource: "group_form" });
+    expect(rpc).toHaveBeenCalledWith("mutate_internal_action_registration", expect.objectContaining({
+      p_action_id: "action-1", p_organization_id: "org-alpha", p_actor_id: "member-1", p_operation: "join",
+    }));
+    expect(base.inserted).toHaveLength(0);
+  });
+
+  it("hides an internal action from an unscoped or foreign organization join", async () => {
+    const base = createMembershipSupabase({ ...openAction, access_mode: "internal" });
+    const rpc = vi.fn();
+    const supabase = { ...base.supabase, rpc } as unknown as SupabaseClient;
+    await expect(joinActionParticipation(supabase, {
+      actionId: "action-1", userId: "stranger", isAdminLike: false,
+    })).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("maps internal membership revocation and detachment to a hidden action", async () => {
+    const base = createMembershipSupabase({ ...openAction, access_mode: "internal" });
+    const rpc = vi.fn(async () => ({ data: null, error: { code: "42501", message: "membership is inactive" } }));
+    const supabase = { ...base.supabase, rpc } as unknown as SupabaseClient;
+    await expect(joinActionParticipation(supabase, {
+      actionId: "action-1", userId: "member-1", isAdminLike: false,
+      accessScope: "organization", organizationId: "org-alpha",
+    })).rejects.toMatchObject({ name: "NotFoundError" });
+  });
+
+  it("surfaces internal membership mutation failures and malformed responses", async () => {
+    const base = createMembershipSupabase({ ...openAction, access_mode: "internal" });
+    const failing = { ...base.supabase, rpc: vi.fn(async () => ({ data: null, error: { code: "XX000", message: "database unavailable" } })) } as unknown as SupabaseClient;
+    await expect(joinActionParticipation(failing, {
+      actionId: "action-1", userId: "member-1", isAdminLike: false,
+      accessScope: "organization", organizationId: "org-alpha",
+    })).rejects.toThrow("database unavailable");
+    const malformed = { ...base.supabase, rpc: vi.fn(async () => ({ data: null, error: null })) } as unknown as SupabaseClient;
+    await expect(joinActionParticipation(malformed, {
+      actionId: "action-1", userId: "member-1", isAdminLike: false,
+      accessScope: "organization", organizationId: "org-alpha",
+    })).rejects.toThrow("Internal registration mutation returned no row.");
+  });
+
+  it("routes internal cancellation through the same organization-scoped atomic RPC", async () => {
+    const base = createMembershipSupabase(openAction);
+    const rpc = vi.fn(async () => ({ data: [{
+      action_id: "action-1", created_at: "2026-09-14T09:00:00.000Z", registered_at: "2026-09-14T09:00:00.000Z",
+      updated_at: "2026-09-14T09:00:00.000Z", registration_status: "cancelled", registration_source: "group_form",
+      registration_cancellation_reason: null, manual_invitation_version: 0,
+      already_cancelled: false,
+    }], error: null }));
+    const supabase = { ...base.supabase, rpc } as unknown as SupabaseClient;
+    await expect(cancelActionParticipation(supabase, {
+      actionId: "action-1", userId: "member-1", organizationId: "org-alpha",
+    })).resolves.toMatchObject({ participationStatus: "cancelled", alreadyCancelled: false });
+    expect(rpc).toHaveBeenCalledWith("mutate_internal_action_registration", expect.objectContaining({
+      p_action_id: "action-1", p_organization_id: "org-alpha", p_actor_id: "member-1", p_operation: "cancel",
+    }));
   });
 
   it("confirms an admin registration and does not downgrade an existing confirmed participant", async () => {

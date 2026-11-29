@@ -87,6 +87,7 @@ describe("single-action report server boundary", () => {
     ["hidden", { ...row, moderation_visibility: "hidden" }],
     ["unpublished", { ...row, published_at: null }],
     ["private", { ...row, access_mode: "invite_link" }],
+    ["internal", { ...row, access_mode: "internal" }],
   ])("rejects %s targets", async (_label, value) => {
     loadActionByIdMock.mockResolvedValueOnce(value);
     await expect(resolveSingleActionReportContract(actionId)).rejects.toBeInstanceOf(

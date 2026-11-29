@@ -133,7 +133,11 @@ function useBeforeActionFormRuntime({
   const [creationRequestId, setCreationRequestId] = useState<string | null>(
     () => initialDraft?.creationRequestId ?? createActionCreationRequestId(),
   );
-  const [form, setForm] = useState<FormState>(() => fallbackForm);
+  const [storedForm, setForm] = useState<FormState>(() => fallbackForm);
+  const linkedOrganizationName = organizationLink?.organizationName?.trim();
+  const form = useMemo(() => linkedOrganizationName && !initialActionId
+    ? { ...storedForm, organizerType: "company" as const, associationName: linkedOrganizationName, organizerName: linkedOrganizationName }
+    : storedForm, [initialActionId, linkedOrganizationName, storedForm]);
   const { persistenceStatus, setPersistenceStatus, retryGeneration, retryDraftPersistence } = useBeforeActionPersistence({ fallbackForm, initialActionId });
   const [submissionState, setSubmissionState] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

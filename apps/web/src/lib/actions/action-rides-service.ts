@@ -114,7 +114,7 @@ function assertActionReadable(
     action.moderation_visibility === "hidden" ||
     action.status === "rejected" ||
     action.status === "cancelled" ||
-    action.access_mode === "invite_link" ||
+    (action.access_mode !== "public" && action.access_mode != null) ||
     Boolean(action.review_state && !["not_required", "approved"].includes(action.review_state))
   ) {
     throw new ActionRideServiceError("Le covoiturage n'est pas disponible pour cette action.", 403);

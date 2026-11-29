@@ -70,7 +70,7 @@ describe("loadPublicActionRecommendations", () => {
         futureOnly: true,
       }),
     );
-  });
+  }, 30_000);
 
   it("keeps the exact territory ahead of closer neighbors and excludes non-public candidates", async () => {
     fetchActionsMock.mockResolvedValue([

@@ -445,6 +445,7 @@ export function createSupabaseMock(params: {
 export function makeVisibleGroupAction(action: ActionRow): ActionRow {
   return {
     ...action,
+    access_mode: action.access_mode ?? "public",
     moderation_visibility: action.moderation_visibility ?? "visible",
     action_phase: "pre_action",
     notes: appendActionMetadataToNotes(action.notes ?? undefined, { groupJoinEnabled: true }),

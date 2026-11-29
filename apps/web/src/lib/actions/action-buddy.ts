@@ -89,7 +89,7 @@ async function loadAction(supabase: SupabaseClient, actionId: string): Promise<A
 
 function assertFutureBuddyAction(action: ActionRow): void {
   if (
-    action.access_mode === "invite_link" ||
+    (action.access_mode !== "public" && action.access_mode != null) ||
     !isPublishedFuturePreAction(action)
   ) {
     throw new ActionBuddyConflictError("Action buddy conflict: action is not eligible.");

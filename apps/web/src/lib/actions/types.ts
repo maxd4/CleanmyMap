@@ -165,7 +165,7 @@ export type ActionPhase =
   | "pre_action"
   | "post_action_draft"
   | "post_action_complete";
-export type ActionAccessMode = "public" | "invite_link";
+export type ActionAccessMode = "public" | "invite_link" | "internal";
 export type { ActionQualityGrade } from "./quality/quality-rules";
 export type ActionImpactLevel = "faible" | "moyen" | "fort" | "critique";
 export type ActionVisionSource = "heuristic" | "hybrid" | "vision";

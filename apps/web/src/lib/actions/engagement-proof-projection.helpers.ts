@@ -187,7 +187,7 @@ export function errorField<T>(reason: string): EngagementProofField<T> {
 export function isCommunicableFinalizedAction(action: RawActionRow): boolean {
   if (action.data_provenance === "test") return false;
   if (action.cancelled_at) return false;
-  if (action.access_mode === "invite_link" || action.access_mode === "private_link") return false;
+  if (action.access_mode === "invite_link" || action.access_mode === "internal" || action.access_mode === "private_link") return false;
   return isActionFinalizedForRoleAttestation({
     status: action.status,
     action_phase: action.action_phase,

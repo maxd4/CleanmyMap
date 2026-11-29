@@ -162,6 +162,7 @@ describe("action ride service business paths [EXECUTED_BEHAVIOR]", () => {
     ["rejected", { ...action, status: "rejected" }, 403],
     ["cancelled", { ...action, status: "cancelled" }, 403],
     ["invite link", { ...action, access_mode: "invite_link" }, 403],
+    ["internal", { ...action, access_mode: "internal" }, 403],
     ["pending review", { ...action, review_state: "pending" }, 403],
   ])("rejects a ride mutation for an action that is %s", async (_label, actionState, status) => {
     loadActionById.mockResolvedValue(actionState);

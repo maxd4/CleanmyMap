@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { organizationCommandSchema } from "./contracts";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), getUserList: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), getUserList: vi.fn(), from: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ clerkClient: async () => ({ users: { getUserList: mocks.getUserList } }) }));
-vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc, from: mocks.from }) }));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
@@ -27,6 +27,38 @@ beforeEach(() => {
     id: "user_internal_clerk_id",
     emailAddresses: [{ emailAddress: "member@example.test", verification: { status: "verified" } }],
   }] });
+  mocks.from.mockImplementation((table: string) => {
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: table === "organizations" ? { organizer_ref: "verified-alpha-ref" } : { organization_id: organizationId }, error: null })) };
+    return query;
+  });
+});
+
+describe("internal organization action access", () => {
+  it("resolves the verified organizer identity from the authorized organization and validates its site", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name === "read_organization_workspace"
+      ? { data: { ...workspace, sites: [{ id: requestId, name: "Local", archived_at: null }] }, error: null }
+      : name === "read_organization_team_members" ? { data: [], error: null }
+        : { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: requestId, member_role: "owner", state: "active" }], error: null });
+    const { resolveOrganizationActionIdentity } = await import("./service");
+    await expect(resolveOrganizationActionIdentity("owner-session-id", organizationId, requestId))
+      .resolves.toEqual({ organizerId: "verified-alpha-ref", organizerName: "Entreprise Alpha" });
+    await expect(resolveOrganizationActionIdentity("owner-session-id", organizationId, "00000000-0000-4000-8000-000000000099"))
+      .rejects.toMatchObject({ status: 403 });
+    expect(mocks.from).toHaveBeenCalledWith("organizations");
+  });
+
+  it("requires an active organization workspace and the action's current attachment", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name === "read_organization_workspace"
+      ? { data: { ...workspace, actions: [{ id: requestId, title: "Internal", action_date: "2026-12-01", action_phase: "pre_action", status: "approved", site_id: null, can_manage: true }] }, error: null }
+      : name === "read_organization_team_members" ? { data: [], error: null }
+        : { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: requestId, member_role: "owner", state: "active" }], error: null });
+    const { canAccessOrganizationAction } = await import("./service");
+    await expect(canAccessOrganizationAction("owner-session-id", requestId)).resolves.toBe(true);
+    expect(mocks.from).toHaveBeenCalledWith("action_organizations");
+
+    mocks.rpc.mockResolvedValueOnce({ data: [], error: null });
+    await expect(canAccessOrganizationAction("foreign-session-id", requestId)).resolves.toBe(false);
+  });
 });
 
 describe("organization invitation identity boundary", () => {

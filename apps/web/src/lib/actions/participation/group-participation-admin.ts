@@ -42,7 +42,7 @@ async function validateAdminParticipationAction(
       runSingleActionQuery<{
         status: "pending" | "approved" | "rejected" | "cancelled";
         moderation_visibility?: "visible" | "hidden" | null;
-        access_mode?: "public" | "invite_link" | null;
+        access_mode?: "public" | "invite_link" | "internal" | null;
         action_phase: ActionPhase;
         notes: string | null;
       }>(supabase, (query) =>
@@ -65,6 +65,11 @@ async function validateAdminParticipationAction(
   if (actionResult.action_phase !== "pre_action" && actionResult.status !== "approved") {
     const error = new Error("Le formulaire doit être ouvert en pré-action ou validée par un admin pour ajouter un participant.");
     error.name = "ValidationError";
+    throw error;
+  }
+  if (actionResult.access_mode === "internal") {
+    const error = new Error("Les inscriptions internes passent par le périmètre entreprise.");
+    error.name = "NotFoundError";
     throw error;
   }
   if (actionResult.access_mode !== "invite_link" && extractActionMetadataFromNotes(actionResult.notes).groupJoinEnabled === false) {

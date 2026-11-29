@@ -40,7 +40,7 @@ export type ActionBeforeDeclarationFormProps = {
   initialActionId?: string | null;
   duplicateFromActionId?: string | null;
   /** Verified organization context for atomic canonical creation; ignored on edits. */
-  organizationLink?: { organizationId: string; siteId: string | null } | null;
+  organizationLink?: { organizationId: string; siteId: string | null; organizationName?: string } | null;
   /** Keep the current host route when this canonical form is embedded in another workspace. */
   preserveCurrentRoute?: boolean;
   initialRecordType?: "action";
@@ -299,7 +299,7 @@ export function sanitizePreActionForm(form: FormState): FormState {
   next.safetyInstructions = next.safetyInstructions.trim();
   next.recommendedMaterials = next.recommendedMaterials.trim();
   next.groupJoinEnabled = Boolean(next.groupJoinEnabled);
-  next.accessMode = next.accessMode === "invite_link" ? "invite_link" : "public";
+  next.accessMode = next.accessMode === "invite_link" || next.accessMode === "internal" ? next.accessMode : "public";
   next.organizerAccounts = parseOrganizerAccounts(next.organizerAccounts).join(", ");
   next.participantAccounts = normalizeParticipantAccounts(next.participantAccounts);
   next.volunteersCount = next.volunteersCount.trim();

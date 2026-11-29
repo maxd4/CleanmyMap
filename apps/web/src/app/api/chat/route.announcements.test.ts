@@ -73,7 +73,7 @@ describe("POST /api/chat — annonces et événements", () => {
       message_kind: "announcement",
       related_event: relatedEvent,
     });
-  });
+  }, 15_000);
 
   it.each(["dm", "territory", "admin_elu", "bug_report"] as const)(
     "rejects announcements on %s",

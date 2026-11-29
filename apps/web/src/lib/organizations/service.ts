@@ -83,6 +83,50 @@ export async function readOrganization(actor: string, organizationId: string, of
   check(membersError);
   return organizationWorkspaceSchema.parse({ ...data, members: (members ?? []).map(mapTeamMember) });
 }
+
+export async function resolveOrganizationActionIdentity(
+  actor: string,
+  organizationId: string,
+  siteId: string | null,
+) {
+  const workspace = await readOrganization(actor, organizationId, 0);
+  if (!["owner", "manager", "site_manager"].includes(workspace.role)) {
+    throw new OrganizationServiceError(403);
+  }
+  if (workspace.role === "site_manager" && workspace.site_id !== siteId) {
+    throw new OrganizationServiceError(403);
+  }
+  if (siteId && !workspace.sites.some((site) => site.id === siteId && !site.archived_at)) {
+    throw new OrganizationServiceError(403);
+  }
+  const { data, error } = await getSupabaseServerClient(true)
+    .from("organizations")
+    .select("organizer_ref")
+    .eq("id", organizationId)
+    .maybeSingle();
+  check(error);
+  if (!data || typeof data.organizer_ref !== "string") throw new OrganizationServiceError(403);
+  return { organizerId: data.organizer_ref, organizerName: workspace.name };
+}
+
+export async function canAccessOrganizationAction(actor: string, actionId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseServerClient(true)
+    .from("action_organizations")
+    .select("organization_id")
+    .eq("action_id", actionId)
+    .maybeSingle();
+  check(error);
+  const organizationId = typeof data?.organization_id === "string" ? data.organization_id : null;
+  if (!organizationId) return false;
+  try {
+    const workspace = await readOrganization(actor, organizationId, 0);
+    return workspace.actions.some((action) => action.id === actionId);
+  } catch (error) {
+    if (error instanceof OrganizationServiceError && error.status === 403) return false;
+    throw error;
+  }
+}
+
 export async function readOrganizationCampaignCalendar(actor: string, organizationId: string) {
   const memberships = await listOrganizations(actor);
   const membership = memberships.find((entry) => entry.organization_id === organizationId && entry.state === "active");

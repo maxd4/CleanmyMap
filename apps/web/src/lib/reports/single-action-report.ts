@@ -29,7 +29,7 @@ function isEligibleSingleAction(row: {
     row.action_phase === "post_action_complete" &&
     Boolean(row.published_at) &&
     row.moderation_visibility === "visible" &&
-    row.access_mode !== "invite_link";
+    row.access_mode !== "invite_link" && row.access_mode !== "internal";
 }
 
 export async function resolveSingleActionReportContract(actionId: string): Promise<ActionDataContract> {

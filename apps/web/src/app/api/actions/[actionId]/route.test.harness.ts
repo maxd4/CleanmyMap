@@ -30,6 +30,7 @@ const recordGpxGeometryContributionIfPresentMock = vi.hoisted(() => vi.fn());
 const hasGpxGeometryContributionMock = vi.hoisted(() => vi.fn());
 const reconcileGeometryContributionProgressionIfNeededMock = vi.hoisted(() => vi.fn());
 const emitActionUpdateNotificationsMock = vi.hoisted(() => vi.fn());
+const canAccessOrganizationActionMock = vi.hoisted(() => vi.fn(async () => true));
 
 vi.mock("@/lib/authz", () => ({
   getCurrentUserIdentity: getCurrentUserIdentityMock,
@@ -42,6 +43,7 @@ vi.mock("@/lib/actions/store", () => ({
   recordRepollutionPredictionEvaluationForAction:
     recordRepollutionPredictionEvaluationForActionMock,
 }));
+vi.mock("@/lib/organizations/service", () => ({ canAccessOrganizationAction: canAccessOrganizationActionMock }));
 
 vi.mock("@/lib/actions/persistence/notes", () => ({
   buildPersistedNotes: vi.fn(),
@@ -145,6 +147,7 @@ const fromMock = vi.hoisted(() => vi.fn());
 
 export {
   appendActionModerationAuditMock,
+  canAccessOrganizationActionMock,
   emitActionUpdateNotificationsMock,
   extractActionMetadataFromNotesMock,
   getCurrentUserIdentityMock,
@@ -206,6 +209,7 @@ export function resetPatchRouteMocks() {
     ok: true,
     userId: "user-test-1",
   });
+  canAccessOrganizationActionMock.mockResolvedValue(true);
   getCurrentUserIdentityMock.mockResolvedValue({
     role: "benevole",
     activeRole: "benevole",

@@ -22,6 +22,7 @@ import type { ActionVolunteerParticipation } from "../volunteer-participation";
 import { normalizeActionPreparationContract } from "../preparation-contract";
 
 export type ActionContractCreatePayload = {
+  organizationLink?: CreateActionPayload["organizationLink"];
   type: ActionRecordType;
   source: string;
   createdByClerkId?: string | null;
@@ -180,6 +181,7 @@ export function toContractCreatePayload(
   payload: CreateActionPayload,
 ): ActionContractCreatePayload {
   return {
+    ...(payload.organizationLink ? { organizationLink: payload.organizationLink } : {}),
     type: payload.recordType ?? "action",
     source: "web_form",
     location: buildContractLocation(payload),
@@ -376,6 +378,7 @@ function buildNormalizedContractPayload(
   context: ContractNormalizationContext,
 ): CreateActionPayload {
   return {
+    ...(payload.organizationLink ? { organizationLink: payload.organizationLink } : {}),
     ...buildNormalizedIdentityFields(payload, context),
     ...buildNormalizedLocationFields(payload, context),
     ...buildNormalizedMeasurementFields(payload),

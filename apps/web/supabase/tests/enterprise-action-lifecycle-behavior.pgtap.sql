@@ -240,7 +240,7 @@ select lives_ok($test$
     (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
     'clerk-owner-lifecycle',
     (select id from public.actions where client_request_id='lifecycle-create-1'),
-    (select id from public.organization_sites where name='Lifecycle site'),
+    (select id from public.organization_sites where name='Lifecycle site B'),
     '00000000-0000-4000-8000-000000000207'
   )
 $test$,'authorized action creator detaches through the audited transaction');
@@ -253,7 +253,7 @@ select lives_ok($test$
     (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
     'clerk-owner-lifecycle',
     (select id from public.actions where client_request_id='lifecycle-create-1'),
-    (select id from public.organization_sites where name='Lifecycle site'),
+    (select id from public.organization_sites where name='Lifecycle site B'),
     '00000000-0000-4000-8000-000000000207'
   )
 $test$,'exact detach retry replays successfully');

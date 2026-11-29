@@ -12,6 +12,7 @@ import {
 
 const {
   authMock,
+  canAccessOrganizationActionMock,
   getCurrentUserIdentityMock,
   getSupabaseServerClientMock,
   loadActionOrganizerIdsForActionMock,
@@ -73,6 +74,16 @@ describe("GET /api/actions/:actionId/group-join", () => {
     getCurrentUserIdentityMock.mockResolvedValue(null);
     loadActionOrganizerIdsForActionMock.mockResolvedValue(["user-1"]);
     refreshProgressionProfileMock.mockResolvedValue(undefined);
+  });
+
+  it("hides the internal participant roster from an organizer without active organization access", async () => {
+    getCurrentUserIdentityMock.mockResolvedValueOnce({ userId: "user-1", role: "benevole", activeRole: "benevole" });
+    getSupabaseServerClientMock.mockReturnValue(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "user-1", accessMode: "internal" }),
+    }));
+    const response = await invokeGroupJoinRoute("GET");
+    expect(response.status).toBe(404);
+    expect(canAccessOrganizationActionMock).toHaveBeenCalledWith("user-1", "action-1");
   });
 
   it("returns pending and confirmed participants for admin moderators", async () => {

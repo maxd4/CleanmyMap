@@ -70,7 +70,7 @@ export function isVisibleInGroupForms(
   metadata: { groupJoinEnabled: boolean },
   now = new Date(),
 ): boolean {
-  return action.access_mode !== "invite_link" && isJoinableFuturePreAction(action, metadata, now);
+  return action.access_mode === "public" && isJoinableFuturePreAction(action, metadata, now);
 }
 
 /** The agenda lists eligible public actions even when their registration form is closed. */
@@ -90,7 +90,7 @@ function isVisibleInFutureActions(
   >,
   now = new Date(),
 ): boolean {
-  return action.access_mode !== "invite_link" && isPublishedFuturePreAction(action, now);
+  return action.access_mode === "public" && isPublishedFuturePreAction(action, now);
 }
 
 function configureJoinableActionQuery(
@@ -145,7 +145,9 @@ async function loadJoinableActionCandidates(
   }
   return orderedActions
     .map((action) => ({ action, metadata: extractActionMetadataFromNotes(action.notes) }))
-    .filter(({ action }) => isVisibleInFutureActions(action, now))
+    .filter(({ action }) => params.accessScope === "organization" && action.access_mode === "internal"
+      ? isPublishedFuturePreAction(action, now)
+      : isVisibleInFutureActions(action, now))
     .slice(0, params.limit);
 }
 

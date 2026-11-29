@@ -8,7 +8,7 @@ vi.mock("@/lib/actions/action-participant-impact-notifications", () => ({
   captureActionParticipantImpactSnapshot: captureActionParticipantImpactSnapshotMock,
   emitActionParticipantImpactNotifications: vi.fn(),
 }));
-const { authMock, getCurrentUserIdentityMock, getSupabaseServerClientMock, appendActionModerationAuditMock, hasPersistedAdministrativeParticipantRejectionMock, rebuildUserGamificationBadgesMock, refreshProgressionProfileMock } = groupJoinMocks;
+const { authMock, canAccessOrganizationActionMock, getCurrentUserIdentityMock, getSupabaseServerClientMock, appendActionModerationAuditMock, hasPersistedAdministrativeParticipantRejectionMock, rebuildUserGamificationBadgesMock, refreshProgressionProfileMock } = groupJoinMocks;
 
 function createPendingParticipant(
   id = "participant-1",
@@ -497,6 +497,15 @@ describe("POST /api/actions/:actionId/group-join", () => {
     getCurrentUserIdentityMock.mockResolvedValue({ role: "admin", activeRole: "admin" });
     refreshProgressionProfileMock.mockResolvedValue(undefined);
     appendActionModerationAuditMock.mockResolvedValue(undefined);
+  });
+
+  it("does not expose internal registrations to an organizer after organization access ends", async () => {
+    getSupabaseServerClientMock.mockReturnValueOnce(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "user-1", accessMode: "internal" }),
+    }));
+    const response = await postActionGroupJoin({ participantUserId: "user-2", reason: "requested" });
+    expect(response.status).toBe(404);
+    expect(canAccessOrganizationActionMock).toHaveBeenCalledWith("user-1", "action-1");
   });
 
   it("does not read the impact projection before a denied review", async () => {

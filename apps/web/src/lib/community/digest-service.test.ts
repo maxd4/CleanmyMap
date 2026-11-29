@@ -216,6 +216,67 @@ describe("community digest selection", () => {
     expect(references).toEqual([expect.objectContaining({ type: "needs", visibleAt: effectiveVisibleAt })]);
   });
 
+  it("excludes internal actions from community digests", async () => {
+    prepareActionMocks([action({ access_mode: "internal" })]);
+    isPublishedFuturePreActionMock.mockReturnValue(true);
+    const references = await loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription()], [period], new Date("2026-01-15T13:00:00.000Z"),
+    );
+    expect(references).toEqual([]);
+  });
+
+  it("excludes invitation-only actions from public digest references", async () => {
+    prepareActionMocks([action({ access_mode: "invite_link" })]);
+    isPublishedFuturePreActionMock.mockReturnValue(true);
+    await expect(loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription()], [period], new Date("2026-01-15T13:00:00.000Z"),
+    )).resolves.toEqual([]);
+  });
+
+  it("expands a territorial subscription across public actions, needs, and results", async () => {
+    const future = action({ id: "future-1", action_phase: "pre_action", published_at: "2026-01-15T12:00:00.000Z" });
+    const result = action({ id: "result-1", action_phase: "post_action_complete", published_at: "2026-01-15T12:00:00.000Z", results_published_at: "2026-01-15T12:30:00.000Z" });
+    prepareActionMocks([future, result]);
+    isPublishedFuturePreActionMock.mockImplementation((candidate: ActionRow) => candidate.action_phase === "pre_action");
+    const references = await loadPublicCommunityDigestReferences(
+      digestSupabase([{
+        id: "need-1", action_id: "future-1", title: "Gants", created_at: "2026-01-15T13:00:00.000Z",
+        status: "open", expires_at: "2026-02-01T00:00:00.000Z",
+      }]),
+      [subscription({ kind: "territory", topic_id: null, territory_zone_name: "1er arrondissement" })],
+      [period],
+      new Date("2026-01-15T14:00:00.000Z"),
+    );
+    expect(references.map(({ type }) => type).sort()).toEqual(["future_actions", "needs", "results"]);
+  });
+
+  it("omits references when public visibility or the requested period does not match", async () => {
+    prepareActionMocks([action()]);
+    isPublicActionReferenceAvailableMock.mockReturnValue(false);
+    await expect(loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription()], [period], new Date("2026-01-15T14:00:00.000Z"),
+    )).resolves.toEqual([]);
+    prepareActionMocks([action({ published_at: "2025-12-15T12:00:00.000Z" })]);
+    isPublishedFuturePreActionMock.mockReturnValue(true);
+    const outsidePeriod = { ...period, periodKey: "2026-02-01", start: new Date("2026-02-01T00:00:00.000Z"), end: new Date("2026-02-02T00:00:00.000Z") };
+    await expect(loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription()], [outsidePeriod], new Date("2026-01-15T14:00:00.000Z"),
+    )).resolves.toEqual([]);
+  });
+
+  it("does not query action sources when no enabled source or period was requested", async () => {
+    prepareActionMocks([action()]);
+    const noSubscriptions = await loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription({ enabled: false })], [period], new Date("2026-01-15T13:00:00.000Z"),
+    );
+    const noPeriod = await loadPublicCommunityDigestReferences(
+      digestSupabase(), [subscription()], [], new Date("2026-01-15T13:00:00.000Z"),
+    );
+    expect(noSubscriptions).toEqual([]);
+    expect(noPeriod).toEqual([]);
+    expect(fetchActionRowsMock).toHaveBeenCalled();
+  });
+
   it("does not use updated_at, duplicate a refresh, or reappear outside the period", async () => {
     const approvedAt = "2026-01-15T12:00:00.000Z";
     const result = action({

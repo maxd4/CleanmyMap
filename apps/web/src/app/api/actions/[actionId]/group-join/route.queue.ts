@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { handleApiError } from "@/lib/http/api-errors";
 import {
   loadActionParticipationReviews,
@@ -48,6 +49,9 @@ export async function handleGroupJoinQueue(
         { error: "Action introuvable." },
         { status: 404 },
       );
+    }
+    if (actionResult.access_mode === "internal" && (!userId || !(await canAccessOrganizationAction(userId, trimmedActionId)))) {
+      return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
     }
 
     const access = userId

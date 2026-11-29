@@ -77,7 +77,7 @@ function toActionSummary(action: ActionRow): ActionNeedActionSummary {
 }
 
 function isPublicNeedAction(action: ActionRow, now: Date): boolean {
-  return action.access_mode !== "invite_link" && isPublishedFuturePreAction(action, now);
+  return (action.access_mode === "public" || action.access_mode == null) && isPublishedFuturePreAction(action, now);
 }
 
 function toActionNeedItem(

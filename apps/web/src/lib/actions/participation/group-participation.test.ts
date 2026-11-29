@@ -24,6 +24,7 @@ type ActionRow = {
   action_phase?: "pre_action" | "post_action_draft" | "post_action_complete";
   notes?: string | null;
   published_at?: string | null;
+  access_mode?: "public" | "invite_link" | "internal" | null;
   preparation_data?: { actionTitle?: string };
 };
 
@@ -65,6 +66,7 @@ function createActionsChain(actions: ActionRow[]) {
         .filter((action) => action.moderation_visibility !== "hidden")
         .map((action) => ({
           ...action,
+          access_mode: action.access_mode ?? "public",
           moderation_visibility: action.moderation_visibility ?? "visible",
           published_at:
             action.published_at === undefined
@@ -80,6 +82,7 @@ function createActionsChain(actions: ActionRow[]) {
           return action
             ? {
                 ...action,
+                access_mode: action.access_mode ?? "public",
                 moderation_visibility: action.moderation_visibility ?? "visible",
                 published_at:
                   action.published_at === undefined
@@ -100,6 +103,7 @@ function createActionsChain(actions: ActionRow[]) {
           .filter((action) => action.moderation_visibility !== "hidden")
           .map((action) => ({
             ...action,
+            access_mode: action.access_mode ?? "public",
             moderation_visibility: action.moderation_visibility ?? "visible",
             published_at:
               action.published_at === undefined
@@ -187,6 +191,7 @@ describe("group participation fallback handling", () => {
           status: "pending",
           moderation_visibility: "visible",
           published_at: "2026-01-01T00:00:00.000Z",
+          access_mode: "public",
         },
         { groupJoinEnabled: true },
         TEST_NOW,

@@ -36,6 +36,7 @@ import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { isActionFinalizationEligible } from "@/lib/actions/finalization-eligibility";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import type { ActionRow } from "@/types/database";
+import { canAccessOrganizationAction } from "@/lib/organizations/service";
 
 export const runtime = "nodejs";
 // Vercel: force dynamic because this route serves authenticated action edits with fresh reads.
@@ -92,6 +93,9 @@ async function loadAuthorizedPatchAction({
 }> {
   const current = await loadActionById(supabase, actionId);
   if (!current) return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+  if (current.access_mode === "internal" && !(await canAccessOrganizationAction(userId, actionId))) {
+    return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+  }
 
   const { identity, permissionIdentity, organizerIds, editorIds } = await loadActionPermissionContext(
     supabase,
@@ -300,6 +304,9 @@ export async function GET(
     const supabase = getSupabaseServerClient(true);
     const row = await loadActionById(supabase, trimmedActionId);
     if (!row) return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+    if (row.access_mode === "internal" && !(await canAccessOrganizationAction(userId, trimmedActionId))) {
+      return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+    }
 
     const { permissionIdentity, organizerIds, editorIds } = await loadActionPermissionContext(
       supabase,

@@ -150,6 +150,7 @@ describe("public action recommendations", () => {
       futureCandidate("hidden", { moderation_visibility: "hidden" }),
       futureCandidate("draft", { review_state: "draft" }),
       futureCandidate("private", { access_mode: "invite_link" }),
+      futureCandidate("internal", { access_mode: "internal" }),
       futureCandidate("past", { action_date: "2026-10-01" }),
       futureCandidate("started", { action_date: "2026-10-31", event_start_time: "08:00" }),
       futureCandidate("completed", { action_phase: "post_action_complete" }),

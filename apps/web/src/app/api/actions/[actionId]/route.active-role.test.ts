@@ -19,6 +19,9 @@ vi.mock("@/lib/authz", () => ({
 vi.mock("@/lib/auth/action-request-access", () => ({
   requireActionRequestAccess: requireAuthenticatedAccessMock,
 }));
+vi.mock("@/lib/organizations/service", () => ({
+  canAccessOrganizationAction: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@/lib/actions/store", () => ({
   loadActionById: loadActionByIdMock,
   buildPersistedNotes: vi.fn(),

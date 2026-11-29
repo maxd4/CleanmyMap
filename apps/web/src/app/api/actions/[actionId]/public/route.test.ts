@@ -129,6 +129,19 @@ describe("GET /api/actions/[actionId]/public", () => {
     expect(loadRetrospectiveMock).not.toHaveBeenCalled();
   });
 
+  it("does not expose an internal action through the public reference route", async () => {
+    loadActionByIdMock.mockResolvedValue({ ...action, access_mode: "internal" });
+    const rpc = vi.fn();
+    getSupabaseServerClientMock.mockReturnValue({ rpc, from: vi.fn() });
+    const { GET } = await import("./route");
+    const response = await GET(new Request("https://example.test/api/actions/internal/public"), {
+      params: Promise.resolve({ actionId: action.id }),
+    });
+    expect(response.status).toBe(404);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(loadRetrospectiveMock).not.toHaveBeenCalled();
+  });
+
   it("exposes only editorial retrospective fields and keeps the public response uncached", async () => {
     loadActionByIdMock.mockResolvedValue({ ...action, action_phase: "post_action_complete" });
     loadRetrospectiveMock.mockResolvedValue({

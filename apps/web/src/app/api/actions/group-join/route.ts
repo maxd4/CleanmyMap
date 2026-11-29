@@ -140,6 +140,7 @@ export async function POST(request: Request) {
       userId,
       isAdminLike: false,
       accessScope,
+      organizationId: parsed.data.organizationId,
     });
 
     if (joined.participationStatus === "confirmed") {

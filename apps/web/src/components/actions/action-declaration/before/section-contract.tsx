@@ -10,6 +10,7 @@ export type BaseSectionProps = {
   validationIssueFields?: readonly string[];
   countryCode?: CountryCode;
   actionId?: string | null;
+  organizationScoped?: boolean;
 };
 
 export function hasValidationIssue(

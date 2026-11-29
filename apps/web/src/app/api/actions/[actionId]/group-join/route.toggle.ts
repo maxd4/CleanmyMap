@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import {
   extractActionMetadataFromNotes,
@@ -110,6 +111,9 @@ export async function handleGroupJoinToggle(
         { error: "Action introuvable." },
         { status: 404 },
       );
+    }
+    if (actionResult.access_mode === "internal" && !(await canAccessOrganizationAction(userId, trimmedActionId))) {
+      return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
     }
 
     toggleActionKnown = true;

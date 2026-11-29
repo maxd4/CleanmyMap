@@ -4,6 +4,7 @@ const authMock=vi.hoisted(()=>vi.fn());
 const requireAuthenticatedAccessMock=vi.hoisted(()=>vi.fn());
 const getCurrentUserIdentityMock=vi.hoisted(()=>vi.fn());
 const getSupabaseServerClientMock=vi.hoisted(()=>vi.fn());
+const canAccessOrganizationActionMock=vi.hoisted(()=>vi.fn(async()=>false));
 const loadActionOrganizerIdsForActionMock=vi.hoisted(()=>vi.fn());
 const rebuildUserGamificationBadgesMock = vi.hoisted(()=>vi.fn(async()=>({inserted:0})));
 const refreshProgressionProfileMock=vi.hoisted(()=>vi.fn());
@@ -37,6 +38,7 @@ vi.mock("@/lib/authz", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: getSupabaseServerClientMock,
 }));
+vi.mock("@/lib/organizations/service", () => ({ canAccessOrganizationAction: canAccessOrganizationActionMock }));
 vi.mock("@/lib/actions/participation/organizers", () => ({
   loadCanonicalActionOrganizerIdsForAction: loadActionOrganizerIdsForActionMock,
 }));
@@ -63,13 +65,13 @@ vi.mock("@/lib/actions/moderation-audit", () => ({
     return normalized;
   },
 }));
-export type GroupJoinActionRow = { id: string; created_by_clerk_id: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; notes: string | null; action_phase?: "pre_action" | "post_action_draft" | "post_action_complete"; published_at?: string | null; moderation_visibility?: "visible" | "hidden" | null; action_date?: string; event_start_time?: string | null };
+export type GroupJoinActionRow = { id: string; created_by_clerk_id: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; notes: string | null; access_mode?: "public" | "invite_link" | "internal" | null; action_phase?: "pre_action" | "post_action_draft" | "post_action_complete"; published_at?: string | null; moderation_visibility?: "visible" | "hidden" | null; action_date?: string; event_start_time?: string | null };
 export type GroupJoinParticipantRow = { id: string; created_at: string; updated_at?: string; action_id: string; user_id: string; joined_at?: string; participation_status?: "pending" | "confirmed" | "cancelled"; participation_source?: "group_form" | "admin" | "admin_override" | "import" | "post_action_claim"; registered_at?: string; registration_status?: "pending" | "confirmed" | "cancelled"; registration_source?: "group_form" | "admin" | "admin_override" | "import" };
 export type GroupJoinProfileRow = { id: string; display_name: string | null; handle: string | null };
 export type GroupJoinSupabaseErrors = { actionLookup?: string; actionUpdate?: string; participantLookup?: string; participantUpdate?: string; participantInsert?: string; participantCount?: string };
 type GroupJoinRegistrationSource = "group_form" | "admin" | "admin_override" | "import";
 function toRegistrationSource(source: GroupJoinParticipantRow["participation_source"] | GroupJoinRegistrationSource | undefined): GroupJoinRegistrationSource { return source === "post_action_claim" || !source ? "group_form" : source; }
-export const groupJoinMocks = { authMock,requireAuthenticatedAccessMock,getCurrentUserIdentityMock,getSupabaseServerClientMock,loadActionOrganizerIdsForActionMock,rebuildUserGamificationBadgesMock,refreshProgressionProfileMock,reconcileActionParticipantImpactProgressionMock,appendActionModerationAuditMock,hasPersistedAdministrativeParticipantRejectionMock,verifyRateLimitMock,createServerRateLimitResponseMock };
+export const groupJoinMocks = { authMock,requireAuthenticatedAccessMock,getCurrentUserIdentityMock,getSupabaseServerClientMock,loadActionOrganizerIdsForActionMock,canAccessOrganizationActionMock,rebuildUserGamificationBadgesMock,refreshProgressionProfileMock,reconcileActionParticipantImpactProgressionMock,appendActionModerationAuditMock,hasPersistedAdministrativeParticipantRejectionMock,verifyRateLimitMock,createServerRateLimitResponseMock };
 type GroupJoinRouteMethod = "DELETE" | "GET" | "PATCH" | "POST";
 type GroupJoinRouteCallOptions = {
   requestActionId?: string;
@@ -131,11 +133,12 @@ function callPost(route: typeof import("@/app/api/actions/[actionId]/group-join/
   return route.POST(request, context);
 }
 
-export function createGroupJoinAction(params: { id?: string; createdByClerkId?: string | null; status?: GroupJoinActionRow["status"]; notes?: string | null; groupJoinEnabled?: boolean; actionPhase?: GroupJoinActionRow["action_phase"]; actionDate?: string; eventStartTime?: string | null; moderationVisibility?: GroupJoinActionRow["moderation_visibility"] }): GroupJoinActionRow {
+export function createGroupJoinAction(params: { id?: string; createdByClerkId?: string | null; status?: GroupJoinActionRow["status"]; notes?: string | null; accessMode?: GroupJoinActionRow["access_mode"]; groupJoinEnabled?: boolean; actionPhase?: GroupJoinActionRow["action_phase"]; actionDate?: string; eventStartTime?: string | null; moderationVisibility?: GroupJoinActionRow["moderation_visibility"] }): GroupJoinActionRow {
   return {
     id: params.id ?? "action-1",
     created_by_clerk_id: params.createdByClerkId ?? "user-1",
     status: params.status ?? "approved",
+    access_mode: params.accessMode ?? "public",
     action_phase: params.actionPhase ?? "pre_action",
     published_at: "2026-01-01T00:00:00.000Z",
     moderation_visibility: params.moderationVisibility ?? "visible",
@@ -264,7 +267,9 @@ export function seedGroupJoinTestDefaults() {
     }
   });
   getCurrentUserIdentityMock.mockResolvedValue(null);
+  canAccessOrganizationActionMock.mockResolvedValue(false);
   loadActionOrganizerIdsForActionMock.mockResolvedValue(["user-1"]);
+  canAccessOrganizationActionMock.mockResolvedValue(false);
   refreshProgressionProfileMock.mockResolvedValue(undefined);
   reconcileActionParticipantImpactProgressionMock.mockResolvedValue(undefined);
   verifyRateLimitMock.mockResolvedValue({
@@ -327,6 +332,7 @@ function createActionsChain(
       created_by_clerk_id: string | null;
       status: "pending" | "approved" | "rejected" | "cancelled";
       notes: string | null;
+      access_mode?: GroupJoinActionRow["access_mode"];
       action_phase?: GroupJoinActionRow["action_phase"];
       published_at?: string | null;
       moderation_visibility?: GroupJoinActionRow["moderation_visibility"];
@@ -358,6 +364,7 @@ function createActionsChain(
               created_by_clerk_id: action.created_by_clerk_id,
               status: action.status,
               notes: state.notes,
+              access_mode: action.access_mode,
               action_phase: action.action_phase,
               published_at: action.published_at,
               moderation_visibility: action.moderation_visibility,

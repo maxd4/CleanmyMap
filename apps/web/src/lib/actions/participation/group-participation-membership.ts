@@ -99,6 +99,48 @@ async function cancelRegistrationRecord(
   }
 }
 
+async function mutateInternalActionParticipation(
+  supabase: SupabaseClient,
+  params: { actionId: string; userId: string; organizationId?: string; operation: "join" | "cancel"; isAdminLike?: boolean },
+): Promise<ActionParticipationMutationResult & { alreadyCancelled: boolean }> {
+  if (!params.organizationId) {
+    const notFoundError = new Error("Action not found.");
+    notFoundError.name = "NotFoundError";
+    throw notFoundError;
+  }
+  const result = await supabase.rpc("mutate_internal_action_registration", {
+    p_action_id: params.actionId,
+    p_organization_id: params.organizationId,
+    p_actor_id: params.userId,
+    p_operation: params.operation,
+    p_status: params.operation === "join" ? (params.isAdminLike ? "confirmed" : "pending") : null,
+    p_source: params.operation === "join" ? (params.isAdminLike ? ADMIN_PARTICIPATION_SOURCE : GROUP_PARTICIPATION_SOURCE) : null,
+  });
+  if (result.error) {
+    if (["P0002", "42501"].includes(result.error.code ?? "")) {
+      const notFoundError = new Error("Action not found.");
+      notFoundError.name = "NotFoundError";
+      throw notFoundError;
+    }
+    throw new Error(result.error.message);
+  }
+  const row = Array.isArray(result.data) ? result.data[0] : result.data;
+  if (!row || typeof row !== "object") throw new Error("Internal registration mutation returned no row.");
+  const record = row as ActionRegistrationStatusRow & { already_cancelled?: boolean };
+  const participantsCount = await countActiveRegistrationsForAction(supabase, params.actionId);
+  return {
+    ...buildMembershipResult({
+      alreadyJoined: params.operation === "join" && record.registration_status === ACTIVE_PARTICIPATION_STATUS,
+      joinedAt: resolveRegisteredAt(record),
+      participationStatus: record.registration_status,
+      participationSource: record.registration_source,
+      participationUpdatedAt: resolveRegistrationUpdatedAt(record),
+      participantsCount,
+    }),
+      alreadyCancelled: params.operation === "cancel" && record.already_cancelled === true,
+  };
+}
+
 class ParticipationStateConflictError extends Error {
   constructor() {
     super("Participation conflict: the registration changed concurrently.");
@@ -134,6 +176,7 @@ export async function cancelActionParticipation(
   params: {
     actionId: string;
     userId: string;
+    organizationId?: string;
   },
 ): Promise<{
   alreadyCancelled: boolean;
@@ -143,6 +186,18 @@ export async function cancelActionParticipation(
   participationUpdatedAt: string | null;
   participantsCount: number;
 }> {
+  const actionResult = await runSingleActionQuery<{ access_mode?: JoinableActionRow["access_mode"] }>(
+    supabase,
+    (query) => query.select("access_mode").eq("id", params.actionId).maybeSingle(),
+  );
+  if (actionResult?.access_mode === "internal" && !params.organizationId) {
+    const notFoundError = new Error("Action not found.");
+    notFoundError.name = "NotFoundError";
+    throw notFoundError;
+  }
+  if (actionResult?.access_mode === "internal" || params.organizationId) {
+    return mutateInternalActionParticipation(supabase, { ...params, operation: "cancel" });
+  }
   const existing = await readActionRegistrationRecord(supabase, params);
 
   if (!existing) {
@@ -206,6 +261,7 @@ async function loadJoinableFutureAction(
     ? extractActionMetadataFromNotes(actionResult.notes)
     : null;
   const accessMode = actionResult?.access_mode ?? "public";
+  const joinMetadata = accessMode === "internal" ? { groupJoinEnabled: true } : actionMetadata ?? { groupJoinEnabled: false };
   if (
     !actionResult ||
     actionResult.status === "cancelled" ||
@@ -213,7 +269,7 @@ async function loadJoinableFutureAction(
     (accessScope === "organization" && accessMode !== "public" && accessMode !== "internal") ||
     !isJoinableFuturePreAction(
       actionResult,
-      actionMetadata ?? { groupJoinEnabled: false },
+      joinMetadata,
     )
   ) {
     const notFoundError = new Error("Action not found.");
@@ -340,9 +396,17 @@ async function insertRegistrationWithRecovery(
 
 export async function joinActionParticipation(
   supabase: SupabaseClient,
-  params: { actionId: string; userId: string; isAdminLike: boolean; accessScope?: "public" | "organization" },
+  params: { actionId: string; userId: string; isAdminLike: boolean; accessScope?: "public" | "organization"; organizationId?: string },
 ): Promise<ActionParticipationMutationResult> {
-  await loadJoinableFutureAction(supabase, params.actionId, params.accessScope);
+  const action = await loadJoinableFutureAction(supabase, params.actionId, params.accessScope);
+  if (action.access_mode === "internal") {
+    if (params.accessScope !== "organization" || !params.organizationId) {
+      const notFoundError = new Error("Action not found.");
+      notFoundError.name = "NotFoundError";
+      throw notFoundError;
+    }
+    return mutateInternalActionParticipation(supabase, { ...params, operation: "join" });
+  }
   const desiredStatus = params.isAdminLike
     ? ACTIVE_PARTICIPATION_STATUS
     : PENDING_PARTICIPATION_STATUS;

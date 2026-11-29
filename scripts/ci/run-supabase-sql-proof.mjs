@@ -49,6 +49,7 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/action-attendance-teams-concurrency.mjs", /Action attendance team idempotency and two-session revision conflict passed\./],
   ["e2e/action-role-attestation-concurrency.mjs", /Role attestation concurrent correction contract passed\./],
   ["e2e/action-collection-concurrency.mjs", /Action collection count write serialization and concurrency contract passed\./],
+  ["e2e/action-reconciliation-concurrency.mjs", /Brigade Verte reconciliation two-session lock, idempotence and preservation contract passed\./],
   ["e2e/action-buddy-concurrency.mjs", /Action buddy two-session matching invariant passed\./],
   ["e2e/community-helper-skills-concurrency.mjs", /Community helper skills two-session exact replacement contract passed\./],
   ["e2e/external-action-sync-concurrency.mjs", /EXECUTED_DB_CONTRACT: External action sync two-session revocation serialization, out-of-order apply, idempotent retry, reservation, lock-order, expiration and suppression idempotency contract passed\./],
@@ -60,6 +61,7 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/reports-postgres-concurrency.mjs", /EXECUTED_DB_CONTRACT: Reports quota and PDF artifact two-session concurrency contract passed\./],
   ["e2e/action-media-route-reference-concurrency.mjs", /EXECUTED_DB_CONTRACT: Route-reference quota serialization and tombstone compare-and-set prevent late finalization from reactivating a removed intent\./],
   ["e2e/enterprise-organization-concurrency.mjs", /EXECUTED_DB_CONTRACT: Enterprise organization transfer and departure serialize across two PostgreSQL sessions without orphaning ownership\./],
+  ["e2e/enterprise-internal-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Internal Action join and organization membership revocation serialize across two PostgreSQL sessions\./],
   ["e2e/security-02-two-sessions.mjs", /SECURITY-02 two-session PostgreSQL contract passed\./],
   ["e2e/spogomi-concurrency.mjs", /EXECUTED_DB_CONTRACT: SPOGOMI composition, lock, GPX, certificate, consolidation and closure republication safety passed\./],
 ]);

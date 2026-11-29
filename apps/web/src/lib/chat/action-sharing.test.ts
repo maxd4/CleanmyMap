@@ -29,6 +29,8 @@ describe("action sharing contract", () => {
     expect(isPublicActionReferenceAvailable(completed)).toBe(true);
     expect(isPublicActionReferenceAvailable({ ...completed, status: "pending" })).toBe(false);
     expect(isPublicActionReferenceAvailable({ ...completed, action_phase: "post_action_draft" })).toBe(false);
+    expect(getPublicActionShareKind({ ...completed, access_mode: "internal" }, new Date("2026-09-15T09:00:00.000Z"))).toBeNull();
+    expect(isPublicActionReferenceAvailable({ ...completed, access_mode: "internal" })).toBe(false);
   });
 
   it("keeps the dynamic card projection free of the action model copy", () => {

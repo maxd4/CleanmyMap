@@ -3,6 +3,7 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
 import { readActionRegistrationRecord } from "@/lib/actions/participation/registration-records";
 import { isPublicActionReferenceAvailable } from "@/lib/chat/action-sharing";
+import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
@@ -64,8 +65,11 @@ async function resolveDayAccess({
     { createdByClerkId: action.created_by_clerk_id },
     organizerIds,
   );
+  if (action.access_mode === "internal" && !(await canAccessOrganizationAction(userId, actionId))) {
+    return NextResponse.json({ error: "Action indisponible." }, { status: 404 });
+  }
   if (isOrganizer) return true;
-  if (action.access_mode !== "invite_link" && !isPublicActionReferenceAvailable(action)) {
+  if (action.access_mode === "internal" || (action.access_mode !== "invite_link" && !isPublicActionReferenceAvailable(action))) {
     return NextResponse.json({ error: "Action indisponible." }, { status: 404 });
   }
   const registration = await readActionRegistrationRecord(supabase, { actionId, userId });

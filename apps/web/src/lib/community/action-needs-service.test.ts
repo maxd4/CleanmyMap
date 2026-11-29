@@ -129,4 +129,25 @@ describe("action needs service", () => {
     expect(result.items[0]?.canManage).toBe(true);
     expect(result.managerActions[0]?.id).toBe(actionId);
   });
+
+  it.each(["internal", "invite_link"] as const)("never publishes %s action needs", async (access_mode) => {
+    fetchActionRowsMock.mockResolvedValue([{ ...action, access_mode }]);
+    const client = { from: vi.fn((table: string) => table === "action_needs" ? needsQuery([openNeed]) : emptyLookupQuery()) };
+    const result = await listActionNeeds(client as never, null, { limit: 20, offset: 0 }, new Date("2026-10-30T10:00:00.000Z"));
+    expect(result.items).toEqual([]);
+  });
+
+  it("keeps a public action whose access mode is null in the legacy public projection", async () => {
+    fetchActionRowsMock.mockResolvedValue([{ ...action, access_mode: null }]);
+    const client = { from: vi.fn((table: string) => table === "action_needs" ? needsQuery([openNeed]) : emptyLookupQuery()) };
+    const result = await listActionNeeds(client as never, null, { limit: 20, offset: 0 }, new Date("2026-10-30T10:00:00.000Z"));
+    expect(result.items.map((item) => item.id)).toEqual([openNeed.id]);
+  });
+
+  it.each(["fulfilled", "cancelled"] as const)("applies persisted %s status filters", async (effectiveStatus) => {
+    const row = { ...openNeed, status: effectiveStatus };
+    const client = { from: vi.fn((table: string) => table === "action_needs" ? needsQuery([row]) : emptyLookupQuery()) };
+    const result = await listActionNeeds(client as never, "creator-1", { effectiveStatus, limit: 20, offset: 0 }, new Date("2026-10-30T10:00:00.000Z"));
+    expect(result.items.map((item) => item.status)).toEqual(effectiveStatus === "cancelled" ? [] : [effectiveStatus]);
+  });
 });

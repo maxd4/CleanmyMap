@@ -161,6 +161,29 @@ test("enterprise organization migrations select only their PostgreSQL contract i
   assert.equal(plan.validate_all_sql, false);
 });
 
+test("internal organization migrations select only scoped PostgreSQL proofs", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: [
+      "apps/web/supabase/migrations/20261129150000_internal_organization_action_access.sql",
+      "apps/web/supabase/migrations/20261129160000_reconcile_brigade_verte_historical_actions.sql",
+      "apps/web/supabase/migrations/20261129170000_protect_linked_action_organizer_identity.sql",
+    ],
+  });
+  assert.equal(plan.e2e_should_run, false);
+  assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.sql_should_run, true);
+  assert.equal(plan.validate_all_sql, false);
+  assert.deepEqual(plan.sql_proof_targets.split(",").sort(), [
+    "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql",
+    "e2e/action-reconciliation-concurrency.mjs",
+    "e2e/enterprise-internal-action-concurrency.mjs",
+  ].sort());
+});
+
 test("isolated SPOGOMI migration selects only domain SQL contracts", () => {
   const plan = planE2eAndSql({
     changedFiles: ["apps/web/supabase/migrations/20261128000001_spogomi_event_scoped_reviewer_grants.sql"],

@@ -64,7 +64,7 @@ function actionTerritory(action: ActionRow): string | null {
 }
 
 function isReferencePublicForDigest(action: ActionRow, now: Date): boolean {
-  return action.access_mode !== "invite_link" && isPublicActionReferenceAvailable(action, now);
+  return (action.access_mode === "public" || action.access_mode == null) && isPublicActionReferenceAvailable(action, now);
 }
 
 function isWithinAnyPeriod(value: string, periods: readonly CommunityDigestPeriod[]): boolean {

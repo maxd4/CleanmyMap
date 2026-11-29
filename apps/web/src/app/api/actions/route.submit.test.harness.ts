@@ -138,6 +138,7 @@ const resolveActionOrganizerMock = vi.hoisted(() => vi.fn());
 const resolveActionParticipantsMock = vi.hoisted(() => vi.fn());
 const resolveDefaultActionOrganizerIdsMock = vi.hoisted(() => vi.fn());
 const trackActionCreatedMock = vi.hoisted(() => vi.fn());
+const resolveOrganizationActionIdentityMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/authz", () => createAuthenticatedRouteAuthzModule());
 vi.mock("@/lib/auth/mobile-bearer", () => ({
@@ -173,8 +174,12 @@ vi.mock("@/lib/actions/organizer-directory-registry", async () => ({
   )),
   resolveActionOrganizer: resolveActionOrganizerMock,
 }));
+vi.mock("@/lib/organizations/service", () => ({
+  resolveOrganizationActionIdentity: resolveOrganizationActionIdentityMock,
+}));
 
 export {
+  resolveOrganizationActionIdentityMock,
   buildPostActionRetentionLoopMock,
   createActionMock,
   trackActionCreatedMock,
