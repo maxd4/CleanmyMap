@@ -55,6 +55,9 @@ N'activer un skill spécialisé que si son domaine est réellement concerné : s
 ## Validation
 
 Utiliser les commandes canoniques actuelles définies dans `scripts/AGENTS.md` et `documentation/development/TESTING.md`.
+Pour les corrections reproductibles et évolutions critiques couvertes par
+`TESTING.md`, définir les attentes métier avant le code et appliquer le cycle
+test-first qui y est décrit ; cette source reste l'unique owner de la méthode.
 
 Par défaut :
 

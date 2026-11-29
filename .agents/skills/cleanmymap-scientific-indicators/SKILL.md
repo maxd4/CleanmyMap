@@ -28,4 +28,11 @@ Activer pour score de pollution, masse, mégots, eau/CO2e/surface proxy, project
 
 ## Validation
 
+Pour une correction reproductible ou une évolution critique de formule/facteur,
+définir les résultats dimensionnels attendus depuis le protocole scientifique
+avant l'implémentation et appliquer RED/GREEN/REFACTOR selon
+[`TESTING.md`](../../../documentation/development/TESTING.md). RED doit
+démontrer l'écart de calcul ou de contrat ; ne pas fabriquer un échec pour une
+formule déjà conforme.
+
 Tests dimensionnels, bornes, zéro explicite, NA, ratios indéfinis, valeurs extrêmes, données historiques et cohérence UI/export. Le score de 0 à 100 se présente en pourcentage sans recalcul. Ne jamais affirmer une quantité d'eau réellement dépolluée à partir d'une équivalence pédagogique.

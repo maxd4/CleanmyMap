@@ -25,6 +25,12 @@ Activer pour `apps/mobile/`, Expo/React Native, tracking GPS, permissions, mode 
 4. La finalisation des métriques persistées relève du serveur/trigger `SECURITY INVOKER`; le client ne doit pas écrire `distance_m` ou `duration_s` arbitraires.
 5. Réutiliser les sources Actions, signalements et profils communes. Ne pas créer de seconde gamification, seconde identité ou couche métier concurrente.
 6. Pour une permission sensible, expliquer finalité/localisation/stockage aux utilisateurs et tester refus, révocation, retour d'arrière-plan et absence réseau.
+7. Pour un défaut reproductible ou une évolution critique d'état, persistance,
+   permission ou contrat API partagé Web/mobile, définir d'abord les résultats
+   attendus par version de consommateur et appliquer RED/GREEN/REFACTOR selon
+   [`TESTING.md`](../../../documentation/development/TESTING.md). Vérifier
+   RED sur le comportement manquant/cassé ; ne pas le fabriquer si l'invariant
+   est déjà correct.
 
 ## Preuves
 

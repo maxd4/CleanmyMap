@@ -28,4 +28,9 @@ Activer pour consommation Vercel/Supabase, API externes, caches, polling, factur
 
 ## Validation
 
-Évaluer chemin froid, chaud, non ouvert, erreur, quota atteint et changement d'identité ; mesurer avant/après à périmètre comparable. Ne jamais sacrifier sécurité, données ou obligations légales pour réduire la consommation.
+Pour une régression reproductible ou une évolution critique de quota/cadence,
+définir les attentes avant le code et appliquer RED/GREEN/REFACTOR selon
+[`TESTING.md`](../../../documentation/development/TESTING.md). Évaluer chemin
+froid, chaud, non ouvert, erreur, quota atteint, concurrence pertinente et
+changement d'identité ; mesurer avant/après à périmètre comparable. Ne jamais
+sacrifier sécurité, données ou obligations légales pour réduire la consommation.

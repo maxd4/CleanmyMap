@@ -28,6 +28,13 @@ Activer pour rôle attribué/actif, permissions, garde API, scope, ownership, pr
 5. Protéger les projections publiques minimales sans fermer arbitrairement des lectures communautaires déjà autorisées.
 6. Tester anonyme, acteur autorisé, rôle insuffisant, non-propriétaire, scope hors territoire/organisation, transition d'état et projection de données.
 
+Pour un défaut AuthZ reproductible ou une évolution critique de permissions,
+définir ces décisions attendues depuis le contrat avant le code et appliquer
+RED/GREEN/REFACTOR selon [`TESTING.md`](../../../documentation/development/TESTING.md).
+Le RED doit échouer sur la décision d'accès testée ; ne pas simuler un échec
+pour un invariant déjà correct. Distinguer test exécuté, contrat statique et
+preuve d'intégration réelle.
+
 ## Preuve et sortie
 
 Tableau ou diagnostic `acteur / capability / scope / ressource / décision / preuve`. Un test d'UI, un bypass local ou une assertion textuelle ne prouve pas une autorisation distante. Ne jamais promouvoir une capacité `TARGET` au rang de comportement livré.

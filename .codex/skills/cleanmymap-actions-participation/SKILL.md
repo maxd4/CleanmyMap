@@ -31,8 +31,9 @@ Activer pour créer/modifier une action, cycle de vie pré/post-action, organisa
 1. Cartographier toutes les écritures (formulaire, API, RPC, trigger, import, claim) et lectures (carte, historique, pilotage, rapports, progression).
 2. Définir acteur, capability, ownership, phase et transition autorisée ; examiner les migrations passées et historiques sans déduire de présence manquante.
 3. Spécifier idempotence, concurrence, reprise après échec et comportement des enregistrements existants.
-4. Couvrir la transition positive et le contournement négatif, notamment un ID de tiers ou une mutation alternative.
-5. Mettre à jour le code propriétaire, les consumers et la documentation canonique pertinente, sans nouveau calcul parallèle.
+4. Définir les scénarios et résultats depuis le contrat métier avant le code. Pour un défaut reproductible ou une évolution critique d'état, d'inscription ou de gamification, appliquer RED/GREEN/REFACTOR selon [`TESTING.md`](../../../documentation/development/TESTING.md) ; vérifier que RED échoue sur le comportement concerné, sans fabriquer un échec pour un invariant déjà correct.
+5. Couvrir la transition positive et le contournement négatif, notamment un ID de tiers ou une mutation alternative.
+6. Mettre à jour le code propriétaire, les consumers et la documentation canonique pertinente, sans nouveau calcul parallèle.
 
 ## Preuves
 

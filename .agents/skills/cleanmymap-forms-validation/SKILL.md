@@ -28,4 +28,4 @@ Rendre l'entrée utilisateur explicite, sûre et cohérente entre UI, serveur et
 
 ## Tests
 
-Couvrir au bon seam : cas valide, champs requis, limites, format invalide, valeur métier refusée, AuthZ insuffisante, double soumission/idempotence si pertinente et erreur backend. Éviter de tester uniquement l'implémentation interne du schéma.
+Couvrir au bon seam : cas valide, champs requis, limites, format invalide, valeur métier refusée, AuthZ insuffisante, double soumission/idempotence si pertinente et erreur backend. Pour une correction reproductible ou une évolution critique du contrat de soumission/API, définir les résultats attendus avant le code et suivre RED/GREEN/REFACTOR selon [`TESTING.md`](../../../documentation/development/TESTING.md) ; RED doit échouer sur le comportement ciblé. Éviter de tester uniquement l'implémentation interne du schéma.

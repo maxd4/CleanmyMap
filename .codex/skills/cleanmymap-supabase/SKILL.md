@@ -42,4 +42,11 @@ Les logs Supabase sont une ressource coûteuse : n'y recourir que si une autre p
 
 ## Validation
 
+Pour une correction reproductible ou une évolution critique de persistance,
+RLS, RPC, transaction ou migration, fixer les scénarios SQL attendus depuis le
+contrat avant l'implémentation et appliquer RED/GREEN/REFACTOR selon
+[`TESTING.md`](../../../documentation/development/TESTING.md). Utiliser les
+harness PostgreSQL existants pour démontrer la sémantique nécessaire ; ne pas
+fabriquer un RED quand l'invariant est déjà satisfait.
+
 Utiliser les checks Supabase/security/typecheck et tests de contrat directement concernés définis par le scoped `AGENTS.md`. Ne pas déclarer une migration appliquée sans preuve distante correspondante.

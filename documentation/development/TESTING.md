@@ -123,6 +123,51 @@ Les niveaux de preuve sont distincts et ne doivent pas être interchangeables :
 Un `EXECUTED_DB_CONTRACT` est une forme spécialisée d'`INTEGRATION_PROOF`.
 Ainsi, `STATIC_CONTRACT` ≠ `EXECUTED_BEHAVIOR` ≠ `INTEGRATION_PROOF`.
 
+## Développement test-first, BDD et contrats
+
+Pour une correction reproductible et toute évolution critique des calculs
+scientifiques, de la gamification, de l'AuthZ, des quotas, des transitions
+d'état, de la persistance ou des contrats API Web/mobile, partir du contrat
+métier canonique et écrire les résultats attendus avant l'implémentation. Le
+scénario décrit l'acteur, l'état et les entrées utiles, l'action, le résultat
+observable et les effets qui doivent rester absents. La formulation BDD
+« Étant donné / Quand / Alors » est une aide de lecture ; elle n'impose aucun
+outil ni langage de test supplémentaire.
+
+Appliquer RED/GREEN/REFACTOR lorsque le comportement est absent ou incorrect :
+
+1. **RED** — ajouter le test comportemental ou de contrat qui reproduit le
+   défaut et vérifier qu'il échoue pour l'assertion métier attendue. Un échec
+   de setup, de réseau ou de harness ne démontre pas le défaut.
+2. **GREEN** — corriger le comportement avec le changement minimal qui fait
+   passer le scénario et ses régressions pertinentes.
+3. **REFACTOR** — simplifier dans le même périmètre en conservant les tests
+   verts et le contrat inchangé.
+
+Ne pas fabriquer un échec RED pour un invariant déjà correctement implémenté.
+Pour une évolution, figer d'abord le contrat et les scénarios d'acceptation,
+puis ajouter les preuves avant la modification de comportement ; le test peut
+passer dès le départ si l'invariant existe déjà. Les changements purement
+visuels, éditoriaux ou documentaires ne requièrent pas un cycle TDD strict.
+
+Le BDD et le Contract Testing restent proportionnés au risque. Couvrir les
+consommateurs et producteurs concernés avec les harness existants : Vitest
+pour comportement applicatif et contrats Web, Playwright pour le parcours
+navigateur lorsque l'interaction réelle compte, et harness PostgreSQL/pgTAP ou
+multi-sessions existants pour persistance, RLS, transactions et concurrence.
+Pour une API Web/mobile, vérifier les formes de requête/réponse, erreurs,
+permissions et compatibilité des consommateurs affectés ; un type partagé ou
+un test mocké ne prouve pas à lui seul le contrat HTTP ou SQL exécuté.
+
+Sélectionner selon le risque les cas nominaux, refus, limites, valeurs absentes
+ou nulles, rôles et scopes, permissions, concurrence, reprise/idempotence et
+compatibilité. Ne pas imposer toute la matrice à chaque changement ni ajouter
+de tests artificiels. Une preuve statique peut protéger la structure, mais ne
+remplace pas le test comportemental ou d'intégration requis. Après les tests
+comportementaux, la boucle de couverture ciblée R09 ci-dessous reste
+obligatoire pour chaque fichier runtime Web instrumentable, aux seuils déjà
+définis ; le TDD ne la remplace ni ne l'affaiblit.
+
 Un `EXECUTED_DB_CONTRACT` exécute réellement le contrat dans l'environnement
 de validation supporté et doit être nommé comme tel dans le compte rendu. Si
 cette exécution n'est pas disponible dans le lot, rapporter
