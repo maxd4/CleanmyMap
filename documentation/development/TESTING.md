@@ -86,11 +86,16 @@ Les tests des invariants critiques restent obligatoires.
 
 La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
 sources et tests exécutés, arbre des dépendances, configuration, politique,
-rapport V8 et dénominateurs par fichier. Après le commit, le pre-push peut
-réutiliser cette preuve si parent et arbre restent identiques; une dépendance,
-source, test, configuration ou politique différente l'invalide. Il vérifie
-chaque commit de `PUSH_CANDIDATE`, remesure seulement ceux dont la preuve est
-absente ou invalide et préserve la validation exacte dans `DYNAMIC_CANDIDATE`.
+rapport V8 et dénominateurs par fichier. Une dépendance, source, test,
+configuration ou politique différente invalide toute preuve dont l'identité
+est affectée. Au pre-push, l'attribution, la sécurité et l'intégrité sont
+vérifiées séparément pour chaque commit de `PUSH_CANDIDATE`. La couverture V8
+est vérifiée sur le candidat final exact, pour le périmètre runtime
+instrumentable dérivé de l'union des chemins modifiés dans tous les commits
+envoyés ; une validation de couverture distincte de chaque commit intermédiaire
+n'est pas exigée. Toute preuve réutilisée doit correspondre à l'identité
+complète attendue par R09 ; si la preuve du candidat final manque ou est
+invalide, la mesure est faite sur ce candidat dans `DYNAMIC_CANDIDATE`.
 Ces preuves autorisent uniquement la publication : elles ne valent pas
 couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et
 `RELEASE` gardent les suites globales, ratchets et contrôles d'intégration. Un échec global
