@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnterpriseOrganizationWorkspace } from "./enterprise-organization-workspace";
+
+vi.mock("@/components/actions/action-creation-shell", () => ({
+  ActionCreationShell: ({ organizationLink }: { organizationLink: { organizationId: string; siteId: string | null } }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink.organizationId, "data-site": organizationLink.siteId ?? "central" }),
+}));
 
 const orgId = "00000000-0000-4000-8000-000000000001";
 const betaId = "00000000-0000-4000-8000-000000000002";
@@ -63,6 +67,17 @@ async function renderWorkspace() {
 }
 
 describe("enterprise organization workspace roster", () => {
+  it("opens the canonical form in the organization workspace with its selected scope", async () => {
+    await act(async () => {
+      root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: false, sectionsEnabled: true, initialPanel: "before", initialSection: "identity", initialSubsection: undefined, initialTab: "before", initialSpace: "actions", tabSearchParams: { tab: "before" } }} />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Préparer une collecte")?.click());
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe(orgId);
+    expect(host.textContent).toContain("Préparer une collecte de l’organisation");
+  });
+
   it("shows a minimized team and email invitation form to the owner", async () => {
     await renderWorkspace();
     expect(host.textContent).toContain("Mon équipe");

@@ -163,6 +163,17 @@ describe("buildPublicationSummary", () => {
     } as never)).toBe("Brouillon de pré-action");
   });
 
+  it.each([
+    [{ status: "cancelled", actionPhase: "pre_action" }, "Action annulée"],
+    [{ status: "rejected", actionPhase: "pre_action" }, "Pré-action rejetée"],
+    [{ status: "pending", actionPhase: "post_action_complete" }, "Action finalisée, validation en attente"],
+    [{ status: "approved", actionPhase: "post_action_draft" }, "Formulaire complet en brouillon"],
+    [{ status: "pending", actionPhase: "pre_action", publishedAt: "2026-11-01T09:00:00.000Z" }, "Pré-action publiée"],
+    [{ status: "pending", actionPhase: "pre_action", publishedAt: null }, "Brouillon de pré-action"],
+  ] as const)("renders the persisted workflow state %j", (source, expected) => {
+    expect(actionWorkflowStateLabel(source as never)).toBe(expected);
+  });
+
   it("maps the canonical published action to the final recap", () => {
     const summary = buildPublicationSummary({
       id: "action-42",
