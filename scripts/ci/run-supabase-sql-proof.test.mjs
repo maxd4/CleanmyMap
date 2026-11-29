@@ -24,7 +24,7 @@ import {
 import { classifyDbResetFailure } from "./supabase-sql-proof-lifecycle.mjs";
 import { parseTerritorialRevisionNotice } from "../../e2e/territorial-legend-revision-concurrency.mjs";
 
-const PG_TAP_ASSERTION = /^\s*select\s+(?:ok|is|isnt|throws_ok|lives_ok|has_table|has_index|has_column|col_not_null|has_function_privilege|has_table_privilege)\s*\(/gim;
+const PG_TAP_ASSERTION = /^\s*select\s+(?:ok|is|isnt|results_eq|throws_ok|lives_ok|has_table|has_index|has_column|col_not_null|has_function_privilege|has_table_privilege)\s*\(/gim;
 
 function assertPgTapPlanMatchesAssertions(sql, label) {
   const plans = [...sql.matchAll(/^\s*select\s+plan\s*\(([^)]*)\)\s*;\s*$/gim)];
@@ -77,6 +77,9 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/community-event-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/community-helper-skills-contract.pgtap.sql",
     "apps/web/supabase/tests/community-subscriptions-server-boundary.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-action-creation-atomic-link.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-action-detach-audit.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql",
     "apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql",
     "apps/web/supabase/tests/external-action-sync-engine-state.pgtap.sql",
     "apps/web/supabase/tests/external-action-sync-integrity.pgtap.sql",
