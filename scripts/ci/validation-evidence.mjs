@@ -113,6 +113,20 @@ function readGitLines(repositoryRoot, args, { allowFailure = true } = {}) {
 }
 
 export function getWorktreeCandidateFiles(repositoryRoot = process.cwd(), { strict = false, readGitLinesFn = readGitLines } = {}) {
+  const generatedDependencyLinks = new Set([
+    "node_modules",
+    "apps/web/node_modules",
+    "apps/mobile/node_modules",
+  ]);
+  const isGeneratedDependencyLink = (relativePath) => {
+    const normalized = normalizePath(relativePath);
+    if (!generatedDependencyLinks.has(normalized)) return false;
+    try {
+      return fs.lstatSync(path.resolve(repositoryRoot, ...normalized.split("/"))).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
   const readInventory = (args, label) => {
     try {
       return readGitLinesFn(repositoryRoot, args, { allowFailure: !strict });
@@ -127,7 +141,8 @@ export function getWorktreeCandidateFiles(repositoryRoot = process.cwd(), { stri
     ...readInventory(["diff", "--name-only", "HEAD", "--"], "unstaged tracked files"),
     ...readInventory(["diff", "--cached", "--name-only", "--"], "staged files"),
     ...readInventory(["ls-files", "--others", "--exclude-standard"], "untracked files"),
-  ].map(normalizePath))].sort((left, right) => left.localeCompare(right, "en"));
+  ].map(normalizePath))].filter((file) => !isGeneratedDependencyLink(file))
+    .sort((left, right) => left.localeCompare(right, "en"));
 }
 
 function getStagedCandidateFiles(repositoryRoot = process.cwd()) {

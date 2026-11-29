@@ -470,6 +470,24 @@ test("exact coverage identity ignores generated reports downloaded by a FULL gat
   }
 });
 
+test("worktree inventory excludes only the generated workspace dependency symlinks", () => {
+  const root = makeRoot();
+  try {
+    const dependencyRoot = path.join(root, ".generated-mobile-dependencies");
+    fs.mkdirSync(path.dirname(path.join(root, "apps", "mobile", "node_modules")), { recursive: true });
+    fs.mkdirSync(dependencyRoot);
+    fs.symlinkSync(dependencyRoot, path.join(root, "apps", "mobile", "node_modules"), "junction");
+    const files = getWorktreeCandidateFiles(root, {
+      readGitLinesFn: (_repositoryRoot, args) => args[0] === "ls-files"
+        ? ["apps/mobile/node_modules", "scripts/ci/validation-evidence.mjs"]
+        : [],
+    });
+    assert.deepEqual(files, ["scripts/ci/validation-evidence.mjs"]);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("exact coverage identity rejects a single failed Git inventory command", () => {
   const root = makeRoot();
   try {
