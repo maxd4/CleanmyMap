@@ -5,7 +5,7 @@
 - **Route** : `/profil`
 - **Fichier(s) source(s)** :
 - `apps/web/src/app/(app)/profil/page.tsx`
-- **Type fonctionnel** : page de bloc
+- **Type fonctionnel** : `COMPATIBILITY_RENDER` de `/dashboard` (pas de redirection HTTP)
 - **Famille / bloc fonctionnel** : Accueil & Pilotage (bloc)
 - **Statut** : protégé
 - **Contexte nécessaire** : Compte connecté, parfois rôle ou profil spécifique
@@ -34,7 +34,7 @@
 - CTA
 - nav secondaire
 - sidebar / ribbon
-- **Captures attendues** : desktop, mobile
+- **Captures attendues** : utiliser les captures du [Dashboard](../dashboard/dashboard-README.md) lorsque le rendu est identique ; capturer uniquement une différence réellement observée.
 - **Priorité de correction** : moyenne
 
 
@@ -55,5 +55,5 @@
 
 ## Notes d'audit
 
-- Cette fiche est la source de vérité canonique pour la page.
+- Cette fiche documente uniquement la compatibilité de l'URL `/profil`. Le fichier `profil/page.tsx` rend `DashboardPage` avec les mêmes `searchParams.tab` et déclare `/dashboard` comme canonical dans ses métadonnées. Le [Dashboard](../dashboard/dashboard-README.md) porte le contrat fonctionnel du rendu partagé ; les anciennes observations UI de cette fiche ne constituent pas une seconde évaluation actuelle.
 - Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.

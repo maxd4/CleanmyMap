@@ -27,7 +27,7 @@
 - **Doublons assistés** : avant l'envoi, le propriétaire peut voir des retours personnels potentiellement proches selon une recherche bornée de termes normalisés. Dans la boîte créateur, `max` dispose de la même aide sur les feedbacks visibles. Ces suggestions n'entraînent jamais de rejet ou de qualification automatique.
 - **Précisions demandées** : lorsque la qualification est `needs_info`, l'historique conserve le lien DM vers le compte décideur `max`. La réponse suit le DM standard, sans appel à la mutation administrative et sans créer de nouveau feedback.
 - **Reconnaissance produit** : les formulaires Bug, Idée et Amélioration informent qu'un retour utile et suffisamment précis peut contribuer à la progression `Amélioration du produit` après validation `accepted` par `max`. Les doublons et propositions non retenues ne comptent pas ; l'envoi seul ne garantit ni badge ni XP. La Collaboration n'affiche pas cette promesse.
-- **Point d'entrée** : carte du bloc Réseau & Discussions dans le sommaire, menu déroulant du bloc dans la navbar, raccourci feedback de la barre supérieure.
+- **Point d'entrée** : menu utilitaire Feedback du ruban : « Signaler un problème technique » (`#bug`), « Proposer une idée ou suggestion » (`#improvement`), « Nous contacter » (`#collaboration`), ainsi que les liens contextuels et l'URL directe. Le registre la rend disponible par catégorie, mais le bloc `network` et le Sommaire fondé sur les espaces de navigation ne l'incluent pas comme entrée primaire.
 - **Export administrateur** : depuis la boîte créateur, un administrateur peut copier un Markdown structuré ou un dossier d'analyse IA dans le presse-papiers local. L'export exclut les emails, identifiants de session, query strings privées, tokens et médias ; le contenu utilisateur y est cité comme donnée non fiable.
 - **Palette attendue** : pink
 - **Scope** : terminé
@@ -47,7 +47,7 @@
 - explications longues sur les contrôles déjà visibles
 - doublons entre questionnaires et aide générale
 - **Bulles / cartes / contextes trop nombreux** : La page combine plusieurs canaux de retour, des cartes de questionnaires et un contact direct. La hiérarchie doit rester très lisible.
-- **Accès bloc** : la page doit rester explicitement accessible comme rubrique du bloc Réseau & Discussions, pas comme page orpheline.
+- **Accès bloc** : la page appartient à la famille Réseau & Discussions sans devenir une cinquième entrée du bloc. Préserver le menu utilitaire et les liens contextuels.
 - **Composants UI concernés** :
 - hero de section
 - sélection de quatre questionnaires et formulaire canonique
@@ -55,7 +55,7 @@
 - CTA contact
 - barre de navigation
 - sommaire du site
-- **Captures attendues** : desktop
+- **Captures attendues** : desktop, mobile ; menu utilitaire et états des formulaires à distinguer.
 - **Priorité de correction** : moyenne
 
 ## Références legacy

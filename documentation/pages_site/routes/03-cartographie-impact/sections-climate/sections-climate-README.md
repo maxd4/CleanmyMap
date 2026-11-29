@@ -17,7 +17,7 @@ Comprendre les indicateurs environnementaux dérivés des actions approuvées et
 
 ## Points d'entrée et vues
 
-- URL directe publique ; provenance des liens entrants à compléter par audit de navigation.
+- URL directe publique ; aucune entrée primaire dans `COMMON_PROFILE_SPACE_PAGES` ni dans les espaces du Sommaire. L'inventaire des liens contextuels reste à compléter ; le statut URL_ONLY n'est pas établi.
 - Deux ensembles dans une même page : Impact Climat & Biodiversité et Benchmark Territorial intégré. Les sélecteurs de période ne sont pas des onglets de route.
 - CTA « En savoir plus sur l'impact hydrique » vers `/methodologie#impact-services`.
 

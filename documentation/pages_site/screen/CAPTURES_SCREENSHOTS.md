@@ -46,11 +46,11 @@ exemple `documentation/design-system/navigation-dropdowns-snapshots/`.
 - Les fiches route continuent de documenter la capture attendue, même lorsque
   le dossier `screenshots/` de la page est encore vide.
 
-### Consigne temporaire
+### Campagne documentaire explicitement demandée
 
-- Jusqu'à nouvel ordre, ne produire que les captures `desktop`.
-- Aucune nouvelle capture `mobile` ne doit être générée sans instruction explicite.
-- Les fiches peuvent continuer à documenter la capture mobile attendue, mais le flux opérationnel reste desktop-first tant que cette règle n'est pas levée.
+La demande du 29 novembre 2026 autorise desktop et mobile. La référence documentaire est une capture intégrale du runtime réel : GoFullPage sur Chrome desktop et Capture full size screenshot dans Chrome DevTools mobile. Viewports cibles 1440 × 960 et 390 × 844 CSS px, français, mode exhaustif, refus des cookies. Se référer à [README.md](../README.md) pour les paramètres, la confidentialité et la provenance.
+
+Les sorties Playwright de QA restent dans les artefacts et ne remplacent jamais ces références. Ne pas appliquer de CSS qui rend visible un contenu normalement caché, neutralise une transformation ou change le rendu pour embellir la capture. Le manifeste de chaque page doit distinguer les vues nominales, les états de gate et les captures manquantes.
 
 ### Structure des dossiers
 
@@ -82,9 +82,9 @@ documentation/liberte-UX-UI/
 
 ### Formats générés
 
-**Captures écran officielles** :
+**Sorties du pipeline QA historique (non documentaires)** :
 - `artifacts/screenshots/pages-site/<family>/<slug>/desktop.png` (1440x1200, PNG, full page)
-- les captures `mobile` sont suspendues jusqu'à nouvel ordre
+- ce pipeline reste desktop ; la campagne documentaire mobile utilise DevTools
 
 ## Utilisation
 
@@ -109,7 +109,7 @@ Les pages principales génèrent automatiquement des captures PNG dans
 - **Optimisation** : le rendu est généré en full page desktop pour réduire les captures manuelles
 
 ### Configuration des routes
-Les routes sont lues depuis `documentation/pages_site/screen/capture-routes.mjs`, qui s'appuie sur le registre canonique exporté par `documentation/pages_site/generate-canonical-pages.mjs`.
+Le script `capture-routes.mjs` référence encore l'ancien export `entries` de `generate-canonical-pages.mjs`, désormais supprimé. Le registre canonique est `INDEX.md`. La commande QA doit être réparée et validée avant réutilisation ; ne pas réintroduire la génération destructive. `capture-canonical-pages.mjs` n'est pas la voie de référence pour la campagne manuelle.
 
 ### Actions avant capture
 Le pipeline supporte des actions optionnelles avant capture :

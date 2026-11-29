@@ -55,13 +55,13 @@ Les cinq blocs visibles dépendent des profils et modes. Les IDs historiques imp
 | Agir | Rejoindre, créer une action, signalement (les trois entrées primaires) | Historique, invitation et mission = workflows ; SPOGOMI = famille d'événements avec découverte, fiche publiée, catalogue personnel, création et espaces autorisés. |
 | Cartographie & Impact | Carte, méthodologie, rapports, progression | Classement public distinct ; impact personnel et dossier d'engagement relèvent de la sémantique impact mais restent documentés dans Accueil & Pilotage. Export imprimable séparé. |
 | Réseau & Discussions | Messagerie, annuaire, open data, soutien (quatre entrées primaires) | Feedback via menu utilitaire, Réseau engagé, monitoring Trash Spotter, parcours partenaire. Ne pas recréer Communauté comme rubrique primaire. |
-| Apprendre | Ordres de grandeur, quiz, bonnes pratiques | Mode École via sélecteurs quiz ; empreinte IA via lien contextuel ; tri/compost/climat non classés définitivement. |
+| Apprendre | Ordres de grandeur, quiz, bonnes pratiques | Mode École via sélecteurs quiz ; empreinte IA via lien contextuel ; tri et compostage documentés sous Apprendre ; famille visuelle encore non arbitrée. |
 | Auth & Onboarding | Connexion, inscription, onboarding | Retour de connexion sûr, préférences et complétion ; aucun droit métier accordé par un simple parcours. |
 | Institutionnel & Légal | CGU, confidentialité, cookies, mentions, contact, notification illicite | Footer et liens inter-pages ; conserver l'accès public des contrats légaux. |
 | Système & Utilitaires | Réglages, erreur 429, preview QA | Réglages personnels ; erreur déclenchée par état ; QA hors navigation publique. |
-| Admin & Super-admin | Cockpit admin, formulaires, services, banque quiz, audit XP, godmode | Capabilities effectives, séparation admin/max, pas de liens publics vers ces outils. |
-| Print & Export | Rapport imprimable | Surface de restitution, pas une rubrique primaire ni une page de saisie. |
-| Sections non classées | `/sections/recycling`, `/sections/compost`, `/sections/climate` | CURRENT côté runtime ; décision de famille/fusion non livrée, voir PAGE_FAMILIES. |
+| Admin & Super-admin | Cockpit admin, formulaires, services, banque quiz, audit XP, godmode, mandats, relations institutionnelles et qualification Brigade Verte | Capabilities effectives, séparation admin/max, pas de liens publics vers ces outils. |
+| Print & Export | Rapport imprimable et relevé Brigade Verte | Surface de restitution, pas une rubrique primaire ni une page de saisie. |
+| Sections à famille visuelle non arbitrée | Tri, compostage et climat | Fiches canoniques présentes ; fallback runtime `secours`. Aucun regroupement ou changement de famille visuelle décidé, voir PAGE_FAMILIES. |
 
 ### 3.1 Parcours d'entrée et dépendances
 
@@ -158,6 +158,8 @@ Ces constats ne sont pas un backlog autorisé d'implémentation ; ils orientent 
 
 ## 7. Maintenance et condition de clôture
 
-Le contrat courant de ce guide est maintenu lorsque la méthode de lecture, les frontières d'owners ou les relations structurantes changent. Les détails route-first et le tableur sont mis à jour chez leurs owners, pas recopiés systématiquement. Les constats datés doivent être requalifiés, fermés ou retirés après preuve, jamais prolongés comme vérités CURRENT sans vérification. Pas de nouvelle source de permissions ou d'indexabilité.
+Le contrat courant de ce guide est maintenu lorsque la méthode de lecture, les frontières d'owners ou les relations structurantes changent. Les détails route-first et le tableur sont mis à jour chez leurs owners, pas recopiés systématiquement. Les constats datés doivent être requalifiés, fermés ou retirés après preuve, jamais prolongés comme vérités CURRENT sans vérification.
+
+Réception documentaire partielle du 29 novembre 2026 : le lot `55bc1f1c` couvre les cinq routes absentes et les trois sections sans famille visuelle arbitrée ; le lot suivant corrige les représentations A01 (fiches Feedback), A02 (alias de rendu Profil) et complète les entrées pédagogiques A08 à partir du code. Les constats initiaux de la section 6 restent des observations historiques, pas une certification du runtime actuel. L'audit des autres points et la campagne navigateur restent nécessaires. Pas de nouvelle source de permissions ou d'indexabilité.
 
 STOP CONDITION de la vue IA : un agent peut identifier l'owner de toute surface, suivre les parcours et relations, distinguer preuve/absence de preuve et CURRENT/PLAN, puis localiser les données éditoriales sans lire tout le code. Pour conclure à une exhaustivité de l'inventaire ou à une régression UI, les audits et observations correspondants restent nécessaires.

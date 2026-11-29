@@ -17,7 +17,7 @@ Guide public pour apprendre à composter, consulter des points sélectionnés et
 
 ## Points d'entrée et vues
 
-- URL directe publique ; provenance des liens entrants à compléter par audit de navigation.
+- CTA « Ouvrir le guide » de Bonnes pratiques, thème `compost` (configuration `learn-practice-theme-tabs.data.ts`). URL directe publique ; aucune entrée primaire dans `COMMON_PROFILE_SPACE_PAGES` ni dans les espaces du Sommaire. D'autres liens contextuels restent à inventorier.
 - Une vue composée de sections, sans onglet URL identifié.
 - CTA « Assistant Tri » vers [Guide du tri](../sections-recycling/sections-recycling-README.md) et « Signaler un bac plein » vers `/signalement` (sans présumer d'un formulaire spécialisé).
 

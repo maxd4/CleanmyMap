@@ -5,9 +5,9 @@
 > sorties produites sont des `SNAPSHOT` conservés dans le périmètre d'artefacts
 > prévu par le pipeline.
 
-Ce dossier contient les captures desktop PNG générées automatiquement pour les routes du site.
+Ce dossier contient des outils de QA automatisée, distincts de la campagne documentaire demandée. Les références documentaires sont décrites dans [le contrat de captures](./CAPTURES_SCREENSHOTS.md) et [les conventions pages_site](../README.md). GoFullPage (desktop) et Chrome DevTools (mobile) sont requis pour la campagne réelle ; une sortie Playwright ne peut pas s'y substituer.
 
-## Commande unique
+## Commande QA historique (à réparer avant exécution)
 
 ```bash
 npm run screenshots:screen
@@ -52,10 +52,9 @@ Si l'une de ces routes doit être validée pour merge, refaire ensuite l'export 
 
 ## Authentification
 
-Pour capturer des pages protégées en local, utilisez soit :
+Pour la photothèque documentaire, utiliser des comptes de test et données synthétiques autorisés dans Chrome ; aucun bypass de droits. Pour la QA automatisée locale, le paramètre `SCREENSHOT_STORAGE_STATE` désigne une session de test Playwright. Ne jamais versionner cet état ni le présenter comme une preuve de capture GoFullPage/DevTools.
 
-- le bypass de développement sur localhost avec le rôle créateur
-- un `storageState` Playwright via `SCREENSHOT_STORAGE_STATE`
+Le script historique `capture-routes.mjs` importe encore un export `entries` supprimé du générateur ; il doit être raccordé au parseur existant de INDEX avant de réutiliser la commande. L'ancien `capture-canonical-pages.mjs` lit un index obsolète et modifie des styles de visibilité : ne pas utiliser ses sorties comme preuve de rendu réel.
 
 ## Notes
 

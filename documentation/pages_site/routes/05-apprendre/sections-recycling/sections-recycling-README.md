@@ -17,8 +17,9 @@ Comprendre les flux de valorisation et utiliser l'assistant de tri. La section `
 
 ## Points d'entrée et vues
 
+- CTA « Ouvrir le guide » de Bonnes pratiques, thème `tri`, et « Voir le tri » du thème `compost` (configuration `learn-practice-theme-tabs.data.ts`).
 - CTA « Assistant Tri » depuis [Compostage](../sections-compost/sections-compost-README.md).
-- URL directe publique ; disponibilité dans le registre ne suffit pas à prouver une entrée du ruban.
+- URL directe publique ; aucune entrée primaire dans `COMMON_PROFILE_SPACE_PAGES` ni dans les espaces du Sommaire. D'autres liens contextuels restent à inventorier.
 - Une vue composée de sections ; aucun onglet URL identifié.
 
 ## Contenu et interactions
