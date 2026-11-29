@@ -1,5 +1,6 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 async function signIn(page: Page): Promise<void> {
   const email = process.env.E2E_CLERK_USER_EMAIL;
@@ -9,8 +10,7 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function rejectCookies(page: Page): Promise<void> {
-  const reject = page.getByRole("button", { name: "Tout refuser" });
-  if (await reject.isVisible().catch(() => false)) await reject.click();
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe.configure({ mode: "serial" });

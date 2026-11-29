@@ -1,6 +1,26 @@
 import { expect, test } from "@playwright/test";
+import { startWithoutCookieConsent } from "./browser-validation-consent.mjs";
 
 test.describe("public smoke", () => {
+  test("local browser starts with rejected consent and analytics disabled", async ({ page }) => {
+    await page.goto("/");
+    const consent = await page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem("cleanmymap_cookie_consent") ?? "null"),
+    );
+    expect(consent).toMatchObject({
+      choice: "rejected",
+      analytics: false,
+      ageBand: "unknown",
+    });
+    expect(consent.timestamp).toEqual(expect.any(Number));
+    await expect(page.getByText("Paramètres de confidentialité", { exact: true })).toHaveCount(0);
+    const cookies = await page.context().cookies(page.url());
+    expect(cookies).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "cleanmymap_analytics_consent", value: "0" }),
+      expect.objectContaining({ name: "cleanmymap_age_band", value: "unknown" }),
+    ]));
+  });
+
   test("homepage renders without a server error", async ({ page }) => {
     const response = await page.goto("/");
 
@@ -30,6 +50,7 @@ test.describe("public smoke", () => {
       }
     });
 
+    await startWithoutCookieConsent(page);
     await page.addInitScript(() => {
       let nextIdleId = 0;
       window.requestIdleCallback = (() => ++nextIdleId) as typeof window.requestIdleCallback;

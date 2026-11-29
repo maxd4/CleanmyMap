@@ -68,6 +68,18 @@ PERSISTENCE: NONE | REMOTE_READONLY | CI_EPHEMERAL
 
 ## Règles
 
+- Pour les tests/captures locaux, initialiser avant la première navigation le
+  contrat réel via `e2e/browser-validation-consent.mjs` et les fixtures/configs
+  Playwright existants : `choice: rejected`, `timestamp: Date.now()`,
+  `analytics: false`, `ageBand: unknown`, avec cookies synchronisés. Le helper
+  n'émet cet état que pour `localhost`/`127.0.0.1`. Les validations navigateur
+  interactives doivent créer un contexte local neuf et appliquer ce même état
+  avant `newPage()` ou toute navigation. Pour les tests dédiés au consentement
+  ou à la première visite, appeler `startWithoutCookieConsent(page)` avant le
+  premier `goto` et vérifier le parcours sans choix préenregistré. Ne jamais
+  masquer la bannière par CSS ni cliquer systématiquement dessus après le
+  chargement pour simuler cette initialisation.
+
 - Ne jamais injecter de clés Clerk Production dans localhost.
 - Pour la lane Clerk officielle, utiliser `CMM_DISABLE_DEV_AUTH_BYPASS=1`.
 - Le bypass ne doit modifier ni les permissions métier ni les contrôles centraux AuthN/AuthZ.

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import {
   assertGroupJoinFixtureIsPresent,
   cleanupGroupJoinFixtureParticipants,
@@ -53,26 +54,7 @@ function groupJoinCard(page: Page) {
 }
 
 async function dismissCookieConsent(page: Page): Promise<void> {
-  const reject = page.getByRole("button", { name: "Tout refuser" });
-  const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
-    if (await reject.isVisible().catch(() => false)) {
-      await reject.click({ force: true });
-      const decisionPersisted = await page.evaluate(() => {
-        try {
-          const raw = window.localStorage.getItem("cleanmymap_cookie_consent");
-          return raw ? JSON.parse(raw)?.choice === "rejected" : false;
-        } catch {
-          return false;
-        }
-      });
-      if (decisionPersisted) {
-        await expect(reject).toBeHidden();
-        return;
-      }
-    }
-    await page.waitForTimeout(250);
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe.configure({ mode: "serial" });

@@ -4,6 +4,10 @@ import type { Page } from "@playwright/test";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  createRejectedCookieConsentStorageState,
+  dismissRejectedCookieBanner,
+} from "./browser-validation-consent.mjs";
+import {
   cleanupSignalement,
   downloadSignalementObject,
   readSignalement,
@@ -30,16 +34,7 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function dismissCookieConsent(page: Page): Promise<void> {
-  const reject = page.getByRole("button", { name: "Tout refuser" });
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if (await reject.isVisible().catch(() => false)) {
-      await reject.click({ force: true });
-      await expect(reject).toBeHidden();
-      return;
-    }
-    await page.waitForTimeout(250);
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function preparePublicSignalement(page: Page): Promise<void> {
@@ -298,7 +293,9 @@ test("Gate B: signed upload, controlled failure, retry, Storage object and owner
   expect(finalizeAgain.status).toBe(200);
   expect(finalizeAgain.body.alreadyReady).toBe(true);
 
-  const anonymousContext = await browser.newContext();
+  const anonymousContext = await browser.newContext({
+    storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
+  });
   const anonymousPage = await anonymousContext.newPage();
   await anonymousPage.goto("/");
   const unauthorized = await anonymousPage.evaluate(async (id) => {

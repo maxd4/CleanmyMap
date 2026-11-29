@@ -1,6 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 function parseCsvRecords(csv: string): string[][] {
   const records: string[][] = [];
@@ -53,14 +54,7 @@ function parseCsvRecords(csv: string): string[][] {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 3_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The banner may already be persisted for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 type PublicMapItem = {

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:3000";
 const parsedBaseURL = new URL(baseURL);
@@ -32,6 +33,7 @@ export default defineConfig({
     : "line",
   use: {
     baseURL,
+    storageState: createRejectedCookieConsentStorageState(baseURL),
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",

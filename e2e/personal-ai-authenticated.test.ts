@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const openAiUsageFixture = {
   object: "page", data: [{ object: "bucket", start_time: 1730419200, end_time: 1730505600, results: [{
@@ -9,7 +10,7 @@ const openAiUsageFixture = {
 
 test("authenticated user saves and manages a private chatbot scenario without token values", async ({ page }) => {
   await page.goto("/learn/empreinte-ia");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await page.getByLabel("Chatbot").selectOption("CHATGPT");
   await page.getByLabel("Je ne sais pas la période").uncheck();
   await page.getByLabel("Période (début inclus, fin exclue)").fill("2026-11-01");
@@ -42,7 +43,7 @@ test("authenticated user saves and manages a private chatbot scenario without to
 
 test("authenticated user saves, edits, excludes, reactivates and deletes only personal declarations", async ({ page }) => {
   await page.goto("/learn/empreinte-ia");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Mes déclarations privées" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("42000");
   await page.getByLabel("Tokens de sortie visibles").fill("5000");
@@ -75,7 +76,7 @@ test("authenticated user explicitly confirms a normalized import batch", async (
     if (request.url().endsWith("/api/personal-ai/imports") && request.method() === "POST") postedBody = request.postData() ?? "";
   });
   await page.goto("/learn/empreinte-ia");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
     name: "organization-usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)),
   });

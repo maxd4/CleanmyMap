@@ -1,11 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  if (await refuse.isVisible().catch(() => false)) {
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function assertFocusedControlIsVisible(page: Page): Promise<void> {

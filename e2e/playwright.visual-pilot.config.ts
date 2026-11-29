@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 
 const baseURL = "http://localhost:3000";
 
@@ -16,6 +17,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL,
+    storageState: createRejectedCookieConsentStorageState(baseURL),
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",

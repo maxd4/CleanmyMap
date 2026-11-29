@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import {
+  createRejectedCookieConsentStorageState,
+  dismissRejectedCookieBanner,
+} from "./browser-validation-consent.mjs";
 
 const authFile = path.join(process.cwd(), "artifacts", "playwright", "clerk", "user.json");
 const displayModes = ["exhaustif", "minimaliste", "sobre"] as const;
@@ -38,11 +42,7 @@ async function waitForClerkSession(page: Page): Promise<void> {
 }
 
 async function dismissCookieConsentIfPresent(page: Page): Promise<void> {
-  const rejectButton = page.getByRole("button", { name: "Tout refuser" });
-  if (await rejectButton.isVisible({ timeout: 2_000 }).catch(() => false)) {
-    await rejectButton.click();
-    await expect(rejectButton).toBeHidden();
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function openProtectedRoute(page: Page, route: string): Promise<void> {
@@ -501,7 +501,9 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
 
   test("validates gamification privacy when anonymous and 5 tabs, keyboard, deep links, and responsive modes when authenticated", async ({ browser }) => {
     test.setTimeout(180_000);
-    const anonContext = await browser.newContext();
+    const anonContext = await browser.newContext({
+      storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
+    });
     const anonPage = await anonContext.newPage();
     const privateRequests: string[] = [];
     anonPage.on("request", (req) => {

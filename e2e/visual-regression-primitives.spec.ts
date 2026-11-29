@@ -20,14 +20,6 @@ async function settle(page: Page, mode: (typeof modes)[number]) {
   await expect(page.locator("body")).toBeVisible();
 }
 
-async function dismissConsent(page: Page) {
-  const rejectOptional = page.getByRole("button", { name: "Tout refuser" });
-  if (await rejectOptional.isVisible().catch(() => false)) {
-    await rejectOptional.click();
-    await expect(rejectOptional).toHaveCount(0);
-  }
-}
-
 async function assertNoHorizontalOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
@@ -60,7 +52,6 @@ for (const mode of modes) {
   test(`visual pilot contact form · ${mode}`, async ({ page }) => {
     await prepare(page, mode);
     await page.goto("/contact", { waitUntil: "networkidle" });
-    await dismissConsent(page);
     await settle(page, mode);
 
     const heading = page.getByRole("heading", { name: "Formulaire de contact" });
@@ -89,7 +80,6 @@ for (const mode of modes) {
   test(`visual pilot learning primitives · ${mode}`, async ({ page }) => {
     await prepare(page, mode);
     await page.goto("/learn/comprendre", { waitUntil: "networkidle" });
-    await dismissConsent(page);
     await settle(page, mode);
 
     const tablist = page.getByRole("tablist", { name: "Thèmes de vulgarisation" });
@@ -123,7 +113,6 @@ test("visual pilot detects an intentional isolated difference", async ({ page },
   test.skip(testInfo.project.name !== "desktop-chromium", "The isolated mismatch probe runs once on the pinned browser.");
   await prepare(page, "exhaustif");
   await page.goto("/contact", { waitUntil: "networkidle" });
-  await dismissConsent(page);
   await settle(page, "exhaustif");
   const formField = page.locator("form .cmm-field").filter({ hasText: /votre email de contact/i });
   await expect(formField).toBeVisible();

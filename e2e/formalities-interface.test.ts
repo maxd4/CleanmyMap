@@ -1,16 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const VIEWPORTS = [320, 390, 768, 1024, 1440, 1920];
 
 async function dismissCookies(page: import("@playwright/test").Page) {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 3_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The consent choice can already be stored for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe("formalités de préparation — surface publique", () => {

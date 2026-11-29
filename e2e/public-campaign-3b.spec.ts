@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const evidenceDirectory = path.join(process.cwd(), "artifacts", "playwright", "public-campaign-3b");
 const evidenceFile = path.join(evidenceDirectory, "evidence.json");
@@ -61,14 +62,7 @@ async function preparePage(page: Page): Promise<void> {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 3_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The banner may already be persisted for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test.beforeEach(async ({ page }) => {

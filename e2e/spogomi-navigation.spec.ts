@@ -1,11 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 async function dismissCookies(page: Page): Promise<void> {
-  const rejectCookies = page.getByRole("button", { name: "Tout refuser" });
-  if (await rejectCookies.isVisible().catch(() => false)) {
-    await rejectCookies.click({ force: true });
-    await expect(rejectCookies).toBeHidden();
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe("SPOGOMI public navigation", () => {

@@ -3,14 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 const PATH = "/learn/comprendre";
 
 async function open(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem("cleanmymap_cookie_consent", JSON.stringify({
-      choice: "rejected",
-      timestamp: Date.now(),
-      analytics: false,
-      ageBand: "unknown",
-    }));
-  });
   const response = await page.goto(PATH, { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("tablist", { name: "Thèmes de vulgarisation" })).toBeVisible();

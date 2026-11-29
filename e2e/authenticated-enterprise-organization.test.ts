@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import {
   buildTemporaryEmail,
   createTemporaryMetadata,
@@ -130,7 +131,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByText(/Mon équipe|My team/)).toBeVisible();
     await expect(page.getByText(/Rôle actif : Bénévole|Active role: Volunteer/i)).toBeVisible();
 
-    memberContext = await browser.newContext();
+    memberContext = await browser.newContext({
+      storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
+    });
     const memberPage = await memberContext.newPage();
     await signIn(memberPage, memberEmail);
 

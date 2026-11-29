@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
+import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import * as XLSX from "xlsx";
 import {
   classifyLocalAppHttpStatus,
@@ -556,14 +557,22 @@ async function main() {
 
     await runStep("rendu-navigateur-authentifié-local", async () => {
       const browser = await chromium.launch({ headless: true });
+      const storageState = createRejectedCookieConsentStorageState(appUrl);
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        ...(storageState ? { storageState } : {}),
+      });
       try {
-        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const page = await context.newPage();
         await page.goto(`${appUrl}/spogomi/${encodeURIComponent(slug)}/espace`, { waitUntil: "domcontentloaded" });
         await assert.rejects(async () => page.getByText("Édition introuvable").waitFor({ state: "visible", timeout: 500 }), /timeout/i);
         await page.goto(`${appUrl}/spogomi/${encodeURIComponent(slug)}`, { waitUntil: "domcontentloaded" });
         await assert.rejects(async () => page.getByText("Édition introuvable").waitFor({ state: "visible", timeout: 500 }), /timeout/i);
         assert((await page.locator("body").innerText()).includes("DEMONSTRATION / NON OFFICIEL"));
-      } finally { await browser.close(); }
+      } finally {
+        await context.close();
+        await browser.close();
+      }
     });
 
     console.log(`EXECUTED_SPOGOMI_INTEGRATION: Cachan mixed fixture completed with ${steps.filter((step) => step.status === "PASS").length} PASS steps.`);

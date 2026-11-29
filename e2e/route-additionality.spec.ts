@@ -119,17 +119,7 @@ test("Comprendre cet itinéraire affiche la justification d'additionnalité", as
     });
   });
 
-  await page.addInitScript(() => {
-    window.localStorage.setItem(
-      "cleanmymap_cookie_consent",
-      JSON.stringify({ choice: "rejected", timestamp: Date.now(), analytics: false }),
-    );
-  });
   await page.goto("/sections/route", { waitUntil: "domcontentloaded" });
-  const refuseCookies = page.getByRole("button", { name: "Tout refuser" });
-  if (await refuseCookies.isVisible().catch(() => false)) {
-    await refuseCookies.click();
-  }
   const calculate = page.getByRole("button", { name: /Calculer la recommandation/ });
   if (!(await calculate.isVisible().catch(() => false))) {
     const email = process.env.E2E_CLERK_USER_EMAIL?.trim();

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const evidenceDirectory = path.join(
   process.cwd(),
@@ -20,12 +21,7 @@ async function resetBrowserPersistence(page: Page): Promise<void> {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  await refuse.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
-  if (await refuse.isVisible().catch(() => false)) {
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function assertNoClerkRedirect(page: Page): Promise<void> {

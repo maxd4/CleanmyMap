@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 async function dismissCookies(page: import("@playwright/test").Page) {
-  const refuseCookies = page.getByRole("button", { name: "Tout refuser" });
-  await refuseCookies.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
-  if (await refuseCookies.isVisible().catch(() => false)) {
-    await refuseCookies.click();
-    await refuseCookies.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test("desktop: fits the complete institutional graph and switches to the geographic network", async ({ page }) => {

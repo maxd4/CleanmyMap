@@ -1,16 +1,12 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const SCREENSHOT_DIRECTORY = path.join(process.cwd(), "artifacts", "playwright", "navigation-ribbon-classic");
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  await refuse.waitFor({ state: "visible", timeout: 3_000 }).catch(() => undefined);
-  if (await refuse.isVisible().catch(() => false)) {
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function waitForRibbon(page: Page): Promise<Locator> {

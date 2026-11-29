@@ -1,19 +1,13 @@
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const gamificationRoute = "/sections/gamification";
 const gamificationSignInHref =
   "/sign-in?redirect_url=%2Fsections%2Fgamification";
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 5_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The banner may be absent or already persisted for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function openAnonymousGamification(page: Page): Promise<void> {

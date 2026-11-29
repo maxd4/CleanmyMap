@@ -1,5 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 
 const configDirectory = __dirname;
 const repositoryRoot = path.resolve(configDirectory, "..");
@@ -12,6 +13,7 @@ export default defineConfig({
   reporter: "line",
   use: {
     baseURL: "http://localhost:3001",
+    storageState: createRejectedCookieConsentStorageState("http://localhost:3001"),
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const requestedViewports = [320, 375, 390, 430, 640, 768, 1024, 1280, 1440, 1600, 1728, 1920, 2160] as const;
 const zoomLevels = [1, 1.1, 1.25, 1.5] as const;
@@ -11,14 +12,7 @@ function effectiveViewportWidth(width: number, zoom: number): number {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 3_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The banner may already be persisted for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function readFooterLayout(page: Page) {

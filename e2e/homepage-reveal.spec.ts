@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 
 async function waitForRenderCycles(page: Page, count = 2) {
   await page.evaluate(async (cycles) => {
@@ -44,6 +45,7 @@ test.describe("homepage community credibility reveal", () => {
       baseURL: "http://localhost:3000",
       javaScriptEnabled: false,
       viewport: { width: 1440, height: 900 },
+      storageState: createRejectedCookieConsentStorageState("http://localhost:3000"),
     });
     const page = await context.newPage();
 

@@ -5,6 +5,7 @@ import {
   assertGroupJoinFixtureIsPresent,
   GROUP_JOIN_FIXTURE_ID,
 } from "./fixtures/group-join-fixture";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const FIXTURE_LABEL = "E2E — Place de test locale";
 const SHARE_MESSAGE = "E2E_FIXTURE:action-sharing:manual";
@@ -17,11 +18,7 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function dismissCookieConsent(page: Page): Promise<void> {
-  const reject = page.getByRole("button", { name: "Tout refuser" });
-  if (await reject.isVisible().catch(() => false)) {
-    await reject.click({ force: true });
-    await expect(reject).toBeHidden();
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe("published future action manual sharing", () => {

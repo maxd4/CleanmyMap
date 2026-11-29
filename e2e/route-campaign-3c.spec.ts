@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import "./route-additionality.spec";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const baseUrl = "http://localhost:3000";
 const baseOrigin = new URL(baseUrl).origin;
@@ -128,14 +129,7 @@ async function assertNoPageErrors(page: Page): Promise<void> {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
-  const refuse = page.getByRole("button", { name: "Tout refuser" });
-  try {
-    await refuse.waitFor({ state: "visible", timeout: 5_000 });
-    await refuse.click();
-    await expect(refuse).toHaveCount(0);
-  } catch {
-    // The banner may already be absent or persisted for this browser context.
-  }
+  await dismissRejectedCookieBanner(page);
 }
 
 async function openRoute(page: Page): Promise<void> {

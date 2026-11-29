@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 const openAiUsageFixture = {
   object: "page", data: [{ object: "bucket", start_time: 1730419200, end_time: 1730505600, results: [{
@@ -30,7 +31,7 @@ test("anonymous user calculates a qualified AI footprint without private writes"
     if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1;
   });
   await page.goto("/methodologie");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await page.getByRole("button", { name: "Cartographie & Impact" }).click();
   await page.locator('[data-methodology-route-id="methodologie"] summary').click();
   await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/learn/empreinte-ia");
@@ -52,7 +53,7 @@ test("anonymous chatbot user gets a traceable quick scenario without tokens or p
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1; });
   await page.goto("/learn/empreinte-ia");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Estimation rapide" })).toBeVisible();
   await page.getByLabel("Chatbot").focus();
   await page.keyboard.press("Tab");
@@ -87,7 +88,7 @@ test("anonymous user previews a local provider export without sending the file",
     if (request.url().includes("/api/personal-ai/")) privateRequests.push(request.url());
   });
   await page.goto("/learn/empreinte-ia");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
     name: "organization-usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)),
   });
@@ -101,7 +102,7 @@ test("anonymous user extracts a textual invoice cost locally without inventing t
   let privateRequests = 0;
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/")) privateRequests += 1; });
   await page.goto("/learn/empreinte-ia");
-  await page.getByRole("button", { name: "Tout refuser" }).click();
+  await dismissRejectedCookieBanner(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: textualInvoicePdf() });
   await expect(page.getByRole("heading", { name: "Aperçu · 1 ligne(s)" })).toBeVisible();
   await expect(page.getByText(/Entrée NA · sortie NA · coût 34\.2 EUR/)).toBeVisible();

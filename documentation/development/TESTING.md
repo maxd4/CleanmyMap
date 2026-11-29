@@ -125,6 +125,25 @@ Ainsi, `STATIC_CONTRACT` ≠ `EXECUTED_BEHAVIOR` ≠ `INTEGRATION_PROOF`.
 
 ## Développement test-first, BDD et contrats
 
+### Consentement dans les harness navigateur locaux
+
+Les projets Playwright et scripts de capture locaux partagent
+`e2e/browser-validation-consent.mjs`. Avant toute première navigation sur
+`localhost` ou `127.0.0.1`, le contexte reçoit le contrat applicatif réel
+`cleanmymap_cookie_consent` (`choice: rejected`, `timestamp: Date.now()`,
+`analytics: false`, `ageBand: unknown`) ainsi que les cookies synchronisés
+`cleanmymap_analytics_consent=0` et `cleanmymap_age_band=unknown`. Le helper
+refuse de produire cet état pour une origine distante ou des URL avec
+identifiants. Les scénarios de première visite et de consentement explicite
+doivent appeler `startWithoutCookieConsent(page)` avant leur premier `goto`
+afin d'effacer cookies et décision locale. Ne pas masquer la bannière par CSS
+ni remplacer les tests de choix utilisateur par l'état préenregistré.
+
+Les validations interactives locales utilisent aussi un contexte Playwright
+neuf avec `createRejectedCookieConsentStorageState(baseURL)` avant
+`newPage()`/navigation. Les captures automatisées réutilisent le même helper ;
+les environnements distants ne reçoivent aucun état synthétique.
+
 Pour une correction reproductible et toute évolution critique des calculs
 scientifiques, de la gamification, de l'AuthZ, des quotas, des transitions
 d'état, de la persistance ou des contrats API Web/mobile, partir du contrat
