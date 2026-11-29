@@ -2,7 +2,11 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const visibility = vi.hoisted(() => ({ inView: false, loadingViews: [] as unknown[] }));
+const visibility = vi.hoisted(() => ({
+  inView: false,
+  componentLoaders: [] as Array<() => Promise<unknown>>,
+  loadingViews: [] as unknown[],
+}));
 
 vi.mock("@/components/ui/use-in-view-once", () => ({
   useInViewOnce: () => ({
@@ -11,7 +15,8 @@ vi.mock("@/components/ui/use-in-view-once", () => ({
   }),
 }));
 vi.mock("next/dynamic", () => ({
-  default: (_loader: unknown, options: { loading?: unknown }) => {
+  default: (loader: () => Promise<unknown>, options: { loading?: unknown }) => {
+    visibility.componentLoaders.push(loader);
     if (options.loading) visibility.loadingViews.push(options.loading);
     return (props: Record<string, unknown>) => React.createElement("div", {
       "data-testid": "loaded-deferred-panel",
@@ -71,7 +76,7 @@ describe("learn-deferred-panels", () => {
     expect(frenchMarkup).toContain("Le quiz s&#x27;active à l&#x27;approche de la section.");
   });
 
-  it("loads each deferred panel only after its viewport trigger and forwards quiz state", () => {
+  it("loads each deferred panel only after its viewport trigger and forwards quiz state", async () => {
     visibility.inView = true;
     const panels = [
       React.createElement(DeferredLearnArtworkAccordion, { key: "art", locale: "fr" }),
@@ -91,6 +96,8 @@ describe("learn-deferred-panels", () => {
     );
     expect(loadingMarkup).toHaveLength(7);
     expect(loadingMarkup.every((view) => view.includes('role="status"'))).toBe(true);
+    const loadedModules = await Promise.all(visibility.componentLoaders.map((load) => load()));
+    expect(loadedModules).toHaveLength(7);
     visibility.inView = false;
   });
 
