@@ -2,7 +2,10 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALL_CI_E2E_PROJECTS } from "../scripts/ci/e2e-project-catalog.mjs";
+import {
+  ALL_CI_E2E_PROJECTS,
+  FULL_COMPATIBILITY_PROJECTS,
+} from "../scripts/ci/e2e-project-catalog.mjs";
 
 export const CLERK_DEV_BACKEND_ENV = "CMM_E2E_CLERK_DEV_BACKEND_TOKEN";
 export const CLERK_DEV_PUBLISHABLE_ENV = "CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY";
@@ -115,9 +118,12 @@ async function writeWebEnvironment() {
   await writeFile(webEnvFile, content, { encoding: "utf8", flag: "wx" });
 }
 
-const ALLOWED_CI_PROJECTS = new Set(ALL_CI_E2E_PROJECTS);
+const ALLOWED_CI_PROJECTS = new Set([
+  ...ALL_CI_E2E_PROJECTS,
+  ...FULL_COMPATIBILITY_PROJECTS,
+]);
 
-function resolvePersistentProjects(raw = process.env.PLAYWRIGHT_PROJECTS) {
+export function resolvePersistentProjects(raw = process.env.PLAYWRIGHT_PROJECTS) {
   const requested = String(raw ?? "")
     .split(",")
     .map((value) => value.trim())

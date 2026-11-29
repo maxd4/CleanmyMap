@@ -109,6 +109,22 @@ export default defineConfig({
       testMatch: /pdf-export-browser-report\.(?:spec|test)\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
+    // Keep each project literal so CI catalog and test matching can inspect it.
+    {
+      name: "compat chromium",
+      testMatch: /(?:smoke-public|public-first-campaign|public-interactions-campaign-3a|reports-public|homepage-reveal|pdf-export-browser-report)\.(?:spec|test)\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "compat firefox",
+      testMatch: /(?:smoke-public|public-first-campaign|public-interactions-campaign-3a|reports-public|homepage-reveal|pdf-export-browser-report)\.(?:spec|test)\.ts/,
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "compat webkit",
+      testMatch: /(?:smoke-public|public-first-campaign|public-interactions-campaign-3a|reports-public|homepage-reveal|pdf-export-browser-report)\.(?:spec|test)\.ts/,
+      use: { ...devices["Desktop Safari"] },
+    },
     {
       name: "homepage chromium",
       testMatch: /homepage-reveal\.spec\.ts/,

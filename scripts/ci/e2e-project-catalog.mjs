@@ -171,6 +171,14 @@ export const ALL_CI_E2E_PROJECTS = Object.freeze(
   CI_EXECUTABLE_PROJECTS.map((project) => project.name),
 );
 
+// Full/release validation adds only the non-Chromium engines. The existing
+// CI project set already exercises Chromium, so including compat chromium here
+// would run the same curated public suites twice.
+export const FULL_COMPATIBILITY_PROJECTS = Object.freeze([
+  "compat firefox",
+  "compat webkit",
+]);
+
 export function matchCiProjectsForFile(filePath) {
   const isSourceTest = /\.(?:test|spec)\.[^/]+$/i.test(filePath);
   const matched = [];
