@@ -105,7 +105,7 @@
     {
       "file": "candidates/apps/mobile/features/account/account.tsx",
       "kind": "file",
-      "sha256": "db4ade2d9ee8e47f6f1491dd242f76373892a0d455e965e46337dbd5780b0eb5",
+      "sha256": "12cda5a355c6e1b3792a5cea0286e818836c49170fad65d59ad698816ada708a",
       "targetPaths": [
         "apps/mobile/features/account/account.tsx"
       ],
@@ -113,13 +113,13 @@
         "apps/mobile/features/account/account.tsx": "11233ac6976e52c2d2b5a1ff46f8ba301942ece63eb1356937e72a4d7b8986d2"
       },
       "targetFingerprints": {
-        "apps/mobile/features/account/account.tsx": "db4ade2d9ee8e47f6f1491dd242f76373892a0d455e965e46337dbd5780b0eb5"
+        "apps/mobile/features/account/account.tsx": "12cda5a355c6e1b3792a5cea0286e818836c49170fad65d59ad698816ada708a"
       }
     },
     {
       "file": "candidates/apps/mobile/navigation/planned-capabilities-contract.ts",
       "kind": "file",
-      "sha256": "e31af342341f1603580da5c1bab05e7587c3f6a5b2a25c21448820113400eb92",
+      "sha256": "7e72242a06e146cad8346d89d5f3e6bb96d5831eee3020f28908492c4484ff64",
       "targetPaths": [
         "apps/mobile/navigation/planned-capabilities-contract.ts"
       ],
@@ -127,7 +127,7 @@
         "apps/mobile/navigation/planned-capabilities-contract.ts": "9ee53533f7f01f199331030b218c17a6dc360259aed69ae0d6f8d199bf9ce1df"
       },
       "targetFingerprints": {
-        "apps/mobile/navigation/planned-capabilities-contract.ts": "e31af342341f1603580da5c1bab05e7587c3f6a5b2a25c21448820113400eb92"
+        "apps/mobile/navigation/planned-capabilities-contract.ts": "7e72242a06e146cad8346d89d5f3e6bb96d5831eee3020f28908492c4484ff64"
       }
     },
     {
@@ -366,6 +366,132 @@
       },
       "targetFingerprints": {
         "apps/mobile/tests/account-screen-runtime.test.tsx": "a5d98b988b5d1db791b8e566a20efd96ab97099cc88c2b83f1b27f03c0f41655"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/notifications/notification-inbox-contract.ts",
+      "kind": "file",
+      "sha256": "4bfee619d987c52b08026e3e36e9501afde36d9199567828927c1781e388c460",
+      "targetPaths": [
+        "apps/mobile/features/notifications/notification-inbox-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/notifications/notification-inbox-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/notifications/notification-inbox-contract.ts": "4bfee619d987c52b08026e3e36e9501afde36d9199567828927c1781e388c460"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/notifications/mobile-notification-service.ts",
+      "kind": "file",
+      "sha256": "5af52fa8e1d2ce120ceaa98c01cd0e5d58a83a7d586f67420d81c0250e0d4954",
+      "targetPaths": [
+        "apps/mobile/features/notifications/mobile-notification-service.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/notifications/mobile-notification-service.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/notifications/mobile-notification-service.ts": "5af52fa8e1d2ce120ceaa98c01cd0e5d58a83a7d586f67420d81c0250e0d4954"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/notifications/use-notification-inbox.ts",
+      "kind": "file",
+      "sha256": "1a2ae3cd5db32e6663e0f71fc67ec9961a923861a3fcf848b31ede305ceed83f",
+      "targetPaths": [
+        "apps/mobile/features/notifications/use-notification-inbox.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/notifications/use-notification-inbox.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/notifications/use-notification-inbox.ts": "1a2ae3cd5db32e6663e0f71fc67ec9961a923861a3fcf848b31ede305ceed83f"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/notifications/notification-inbox-screen.tsx",
+      "kind": "file",
+      "sha256": "10542a39ae25a9efa28d6e8d0d5b05f38c5988a836d37fb66fb12696258f4361",
+      "targetPaths": [
+        "apps/mobile/features/notifications/notification-inbox-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/notifications/notification-inbox-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/notifications/notification-inbox-screen.tsx": "10542a39ae25a9efa28d6e8d0d5b05f38c5988a836d37fb66fb12696258f4361"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/notification-inbox-contract.test.ts",
+      "kind": "file",
+      "sha256": "bfa3c3fe82047d5239679033bb6de067048466bae2c21d9ff12ef7e03348be2e",
+      "targetPaths": [
+        "apps/mobile/tests/notification-inbox-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/notification-inbox-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/notification-inbox-contract.test.ts": "bfa3c3fe82047d5239679033bb6de067048466bae2c21d9ff12ef7e03348be2e"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/mobile-notification-service.test.ts",
+      "kind": "file",
+      "sha256": "8d45b4e3bb2c127486dc2d2e7c9e9bb5c8da2b97a17fcb0dce1e8bc2d00d8f38",
+      "targetPaths": [
+        "apps/mobile/tests/mobile-notification-service.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/mobile-notification-service.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/mobile-notification-service.test.ts": "8d45b4e3bb2c127486dc2d2e7c9e9bb5c8da2b97a17fcb0dce1e8bc2d00d8f38"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/App.tsx",
+      "kind": "file",
+      "sha256": "93915ba522c57367a6248173938614cf2d04304f190ee222745b5a0effbd2057",
+      "targetPaths": [
+        "apps/mobile/App.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/App.tsx": "78e3dd5126f831a336b3eea0fc4b4f10e194ae32f0ec98e77d88b19d8c53a91f"
+      },
+      "targetFingerprints": {
+        "apps/mobile/App.tsx": "93915ba522c57367a6248173938614cf2d04304f190ee222745b5a0effbd2057"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/README.md",
+      "kind": "file",
+      "sha256": "82642f5f886fbd9adb15d0e850595807e598c03b42231f5a693baab007c2c4e0",
+      "targetPaths": [
+        "apps/mobile/README.md"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/README.md": "c901bb428aa80e9be98d3480a30c719e7d0c521c3aa65462149768c4bd01542b"
+      },
+      "targetFingerprints": {
+        "apps/mobile/README.md": "82642f5f886fbd9adb15d0e850595807e598c03b42231f5a693baab007c2c4e0"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/AGENTS.md",
+      "kind": "file",
+      "sha256": "50d070375c4e82f2f6737e2728ef99d9188ac26e72eec505db0c7a25b5c70fab",
+      "targetPaths": [
+        "apps/mobile/AGENTS.md"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/AGENTS.md": "7ee6bf8e6368f88a9e23fdcfd0713ff31deebe10454ad25fb5b42537e26fca08"
+      },
+      "targetFingerprints": {
+        "apps/mobile/AGENTS.md": "50d070375c4e82f2f6737e2728ef99d9188ac26e72eec505db0c7a25b5c70fab"
       }
     }
   ]
