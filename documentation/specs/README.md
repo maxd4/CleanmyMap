@@ -74,6 +74,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `gamification-expansion` | PLAN / CONDITIONAL | Après réception du moteur et décisions produit |
 | `github-release-proof` | Candidat actif | Défaut de preuve de release référencé par l'audit GitHub |
 | `messagerie-ui` | Candidat actif | UI et isolation SQL, séparément réceptionnées |
+| `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
 | `methodologie-ui` | Consommé ; aucun candidat restant | Owner canonique `/methodologie`; publication locale à reprendre selon ligne 19 |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
