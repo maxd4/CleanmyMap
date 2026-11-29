@@ -1,0 +1,159 @@
+diff --git a/playwright.config.ts b/playwright.config.ts
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -109,6 +109,16 @@
+       testMatch: /pdf-export-browser-report\.(?:spec|test)\.ts/,
+       use: { ...devices["Desktop Chrome"] },
+     },
++    // Explicit compatibility campaign, with the same public journeys on each engine.
++    ...([
++      ["compat chromium", "Desktop Chrome"],
++      ["compat firefox", "Desktop Firefox"],
++      ["compat webkit", "Desktop Safari"],
++    ] as const).map(([name, device]) => ({
++      name,
++      testMatch: /(?:smoke-public|public-first-campaign|public-interactions-campaign-3a|reports-public|homepage-reveal|pdf-export-browser-report)\.(?:spec|test)\.ts/,
++      use: { ...devices[device] },
++    })),
+     {
+       name: "homepage chromium",
+       testMatch: /homepage-reveal\.spec\.ts/,
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -20,7 +20,7 @@
+     "clean:workspace:safe:apply": "node scripts/dev/clean-workspace-safe.mjs --apply",
+     "dev:clean": "node scripts/dev/clean-dev-cache.mjs && node scripts/dev/clean-local-temp.mjs && npm run dev",
+     "report:local-dev-processes": "node scripts/dev/report-local-dev-processes.mjs",
+-    "dev:strict": "DEV_STRICT_PORT=1 node scripts/dev/dev-with-fallback-port.mjs",
++    "dev:strict": "node scripts/dev/dev-with-fallback-port.mjs --strict-port",
+     "build": "npm run build -w apps/web",
+     "lint": "npm run lint -w apps/web",
+     "lint:audit": "node scripts/checks/lint-audit-direct.js",
+@@ -143,6 +143,7 @@
+     "test:security": "npm run test:security -w apps/web",
+     "test:regression-gates": "npm run test:regression-gates -w apps/web",
+     "test:e2e": "playwright test --project=\"local public\" --project=\"local authenticated\"",
++    "test:e2e:compat": "playwright test --project=\"compat chromium\" --project=\"compat firefox\" --project=\"compat webkit\"",
+     "test:e2e:visual-pilot": "playwright test --config=e2e/playwright.visual-pilot.config.ts",
+     "test:e2e:list": "playwright test --list --project=\"local public\" --project=\"local authenticated\"",
+     "test:e2e:navigation:local": "playwright test --config=e2e/playwright.navigation.local.config.ts",
+diff --git a/scripts/dev/dev-with-fallback-port.mjs b/scripts/dev/dev-with-fallback-port.mjs
+--- a/scripts/dev/dev-with-fallback-port.mjs
++++ b/scripts/dev/dev-with-fallback-port.mjs
+@@ -33,10 +33,16 @@
+   const passthrough = [];
+   let preferredPort = Number(process.env.PORT ?? 3000);
+   let openBrowser = false;
++  let strictPort = false;
+ 
+   for (let index = 0; index < argv.length; index += 1) {
+     const arg = argv[index];
+ 
++    if (arg === "--strict-port") {
++      strictPort = true;
++      continue;
++    }
++
+     if (arg === "--open-browser") {
+       openBrowser = true;
+       continue;
+@@ -70,7 +76,7 @@
+     passthrough.push(arg);
+   }
+ 
+-  return { preferredPort, passthrough, openBrowser };
++  return { preferredPort, passthrough, openBrowser, strictPort };
+ }
+ 
+ export function isPortFree(port, host = defaultHost) {
+@@ -344,13 +350,14 @@
+   } = {},
+ ) {
+   const host = parseDevHost(env.DEV_HOST);
+-  const strictPort = env.DEV_STRICT_PORT === "1";
++  const strictPortFromEnv = env.DEV_STRICT_PORT === "1";
+   const requestedBundler = env.DEV_BUNDLER?.toLowerCase();
+   if (requestedBundler === "webpack") {
+     throw new Error("[dev] Webpack est désactivé dans ce dépôt. Utilise le flux Turbopack par défaut.");
+   }
+ 
+-  const { preferredPort, passthrough, openBrowser } = parsePortArgs(argv);
++  const { preferredPort, passthrough, openBrowser, strictPort: strictPortFromArgs } = parsePortArgs(argv);
++  const strictPort = strictPortFromEnv || strictPortFromArgs;
+   if (env.DEV_CLEAR_TURBOPACK_CACHE === "1") {
+     await clearTurbopackCache();
+   }
+diff --git a/scripts/dev/dev-with-fallback-port.test.mjs b/scripts/dev/dev-with-fallback-port.test.mjs
+--- a/scripts/dev/dev-with-fallback-port.test.mjs
++++ b/scripts/dev/dev-with-fallback-port.test.mjs
+@@ -28,8 +28,16 @@
+       preferredPort: 3010,
+       passthrough: ["--", "--verbose"],
+       openBrowser: true,
++      strictPort: false,
+     });
+     assert.equal(parsePortArgs([]).openBrowser, false);
++    assert.equal(parsePortArgs([]).strictPort, false);
++    assert.deepEqual(parsePortArgs(["--strict-port", "--port", "3010"]), {
++      preferredPort: 3010,
++      passthrough: [],
++      openBrowser: false,
++      strictPort: true,
++    });
+   });
+ 
+   it("keeps port 3000 when free and falls back when it is occupied", async () => {
+@@ -47,6 +55,52 @@
+     );
+   });
+ 
++  it("rejects an occupied strict port before spawning Next", async () => {
++    for (const [argv, env] of [
++      [["--strict-port", "--port", "3000"], {}],
++      [["--port", "3000"], { DEV_STRICT_PORT: "1" }],
++    ]) {
++      let spawned = false;
++      let observedStrictPort;
++      await assert.rejects(
++        runDevServer(argv, {
++          env,
++          choosePortImpl: (port, options) => {
++            observedStrictPort = options.strictPort;
++            return chooseAvailablePort(port, {
++              ...options,
++              isPortFreeImpl: async () => false,
++            });
++          },
++          spawnImpl: () => {
++            spawned = true;
++            throw new Error("Next must not be spawned");
++          },
++        }),
++        /Le port 3000 est déjà utilisé/,
++      );
++      assert.equal(observedStrictPort, true);
++      assert.equal(spawned, false);
++    }
++  });
++
++  it("opens the platform default browser on macOS and Linux", async () => {
++    for (const [platform, expected] of [["darwin", "open"], ["linux", "xdg-open"]]) {
++      const calls = [];
++      await openUrlInBrowser("http://localhost:3010", {
++        platform,
++        spawnImpl: (command, args) => {
++          calls.push({ command, args });
++          const child = new EventEmitter();
++          child.unref = () => {};
++          queueMicrotask(() => child.emit("spawn"));
++          return child;
++        },
++      });
++      assert.deepEqual(calls, [{ command: expected, args: ["http://localhost:3010"] }]);
++    }
++  });
++
+   it("passes the selected fallback port to Next and the browser", async () => {
+     let child;
+     let spawnCall;

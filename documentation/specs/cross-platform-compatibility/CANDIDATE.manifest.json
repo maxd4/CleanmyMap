@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "cross-platform-compatibility",
+  "baseSha": "534e530bfb893eccd29438c2b6353aa394e445b4",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "01-browser-and-dev-portability.patch",
+      "kind": "patch",
+      "sha256": "c0ae92a90aaa17bbd3748f2a91a5953c66b961c074707c0c723a2900cfc85c47",
+      "targetPaths": [
+        "playwright.config.ts",
+        "package.json",
+        "scripts/dev/dev-with-fallback-port.mjs",
+        "scripts/dev/dev-with-fallback-port.test.mjs"
+      ],
+      "sourceFingerprints": {
+        "playwright.config.ts": "aa3f6b89c1a91dd429210eb30acbc970faf7eedf34d01f44b2c1f8b40b7b050c",
+        "package.json": "8bf047027d67705a92b249ef85ca81dc8a665dbaaaae7daf93776fd64db5e86e",
+        "scripts/dev/dev-with-fallback-port.mjs": "56b228ef85f9a6310969568c5497315b12690bea6c69da4b86fb7bbdb2e9d03a",
+        "scripts/dev/dev-with-fallback-port.test.mjs": "10980c8ca16c4899203da415109798377f53c40c83abe5277cb09e683ac057ff"
+      },
+      "targetFingerprints": {
+        "playwright.config.ts": "347e2b37d9b1a8f8324eaf04859457f538ca0690d1be58d0590934546e07d986",
+        "package.json": "f960c3889a14df96c22ca45f298df2765e672694269c33fa6c8056f7b9c10712",
+        "scripts/dev/dev-with-fallback-port.mjs": "cd2d5e8987393763e6ac52fb794ad9068e1d6e808e50d1d5f1293a2ad755ed3e",
+        "scripts/dev/dev-with-fallback-port.test.mjs": "7baa1c032169320d0aeb5299584fed219edfca50483f1efabd61e61b96934fa2"
+      }
+    }
+  ]
+}
