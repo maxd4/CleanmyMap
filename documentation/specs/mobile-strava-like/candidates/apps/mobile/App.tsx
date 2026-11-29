@@ -46,7 +46,7 @@ function CompanionApp() {
   }
 
   if (completionSummary) {
-    return <MissionCompletionScreen mission={completionSummary} onReturnHome={handleReturnHome} />
+    return <MissionCompletionScreen mission={completionSummary} ownerId={userId ?? null} onReturnHome={handleReturnHome} />
   }
 
   if (phase === 'requesting') {

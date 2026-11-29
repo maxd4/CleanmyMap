@@ -1,3 +1,5 @@
+import { decodePublicGeometry, type PreviewGeometry } from '../../shared/lib/geometry-preview'
+
 export const PUBLIC_FEED_LIMIT = 24
 export const EVENT_PAGE_LIMIT = 20
 export type FeedTab = 'future' | 'past'
@@ -10,6 +12,7 @@ export type PublicActionDetail = {
   id: string; kind: 'invitation' | 'result'; title: string; date: string; location: string
   organizer: string; startTime: string | null; endTime: string | null
   objective: string | null; retrospective: Array<{ label: string; text: string }>
+  geometry: PreviewGeometry | null; geometryUnavailable: boolean
 }
 export type PublicEvent = { id: string; title: string; date: string; location: string; description: string | null }
 export type EventPage = { items: PublicEvent[]; nextCursor: string | null }
@@ -73,7 +76,10 @@ export function decodePublicActionDetail(value: unknown, expectedId: string): Pu
     || !title || !date || !location || !organizer) throw new Error('Référence d’action invalide.')
   const retrospective = record(ref.retrospective)
   const published = ref.shareKind === 'result' && Boolean(text(retrospective?.publishedAt))
-  return { id: expectedId, kind: ref.shareKind, title, date, location, organizer,
+  let geometry: PreviewGeometry | null = null
+  let geometryUnavailable = false
+  try { geometry = decodePublicGeometry(ref.route) } catch { geometryUnavailable = true }
+  return { id: expectedId, kind: ref.shareKind, title, date, location, organizer, geometry, geometryUnavailable,
     startTime: text(ref.eventStartTime), endTime: text(ref.eventEndTime), objective: text(ref.objective),
     retrospective: published ? RETROSPECTIVE_FIELDS.flatMap(([key, label]) => {
       const content = text(retrospective?.[key])
