@@ -26,4 +26,17 @@ describe("LearnGestesPropresCampaignSection", () => {
     expect(markup).toContain('href="https://quefairedemesdechets.ademe.fr/categories/meubles/"');
     expect(markup).not.toContain("/actions/map");
   });
+
+  it("renders source attribution and situation actions in English", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(LearnGestesPropresCampaignSection, { locale: "en" }),
+    );
+
+    expect(markup).toContain("Featured campaign");
+    expect(markup).toContain("Source and attribution");
+    expect(markup).toContain("Wrong reflex");
+    expect(markup).toContain("Right gesture");
+    expect(markup).toContain("Solution / stream");
+    expect(markup).toContain("Open campaign");
+  });
 });

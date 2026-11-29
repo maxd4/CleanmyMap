@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { LearnPracticeThemeTabs } from "./learn-practice-theme-tabs";
+import { ThemeVisualBlock } from "./learn-practice-theme-tabs.visuals";
 import { LEARN_PRACTICE_THEME_ORDER } from "@/lib/learning/practice/themes";
 
 describe("LearnPracticeThemeTabs", () => {
@@ -124,5 +125,25 @@ describe("LearnPracticeThemeTabs", () => {
     expect(numeriqueEnglishMarkup).toContain("Digital sobriety");
     expect(numeriqueEnglishMarkup).toContain("Manage subscriptions");
     expect(numeriqueEnglishMarkup).toContain("Empty Spam");
+
+    const sortingEnglishMarkup = renderToStaticMarkup(
+      React.createElement(ThemeVisualBlock, { locale: "en", theme: "tri" }),
+    );
+    const compostEnglishMarkup = renderToStaticMarkup(
+      React.createElement(ThemeVisualBlock, { locale: "en", theme: "compost" }),
+    );
+    const reductionMarkup = renderToStaticMarkup(
+      React.createElement(ThemeVisualBlock, { locale: "en", theme: "reduire" }),
+    );
+    const numericMarkup = renderToStaticMarkup(
+      React.createElement(ThemeVisualBlock, { locale: "en", theme: "numerique" }),
+    );
+
+    expect(sortingEnglishMarkup).toContain("Useful categories");
+    expect(sortingEnglishMarkup).toContain("Sorting guidance · ADEME");
+    expect(compostEnglishMarkup).toContain("Balance compost inputs");
+    expect(compostEnglishMarkup).toContain("Airflow and moisture: mix and monitor");
+    expect(reductionMarkup).toBe("");
+    expect(numericMarkup).toBe("");
   });
 });
