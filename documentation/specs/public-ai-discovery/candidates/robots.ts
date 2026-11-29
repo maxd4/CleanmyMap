@@ -11,6 +11,11 @@ const appUrl = env["NEXT_PUBLIC_APP_URL"] || "https://cleanmymap.fr";
 const PRIVATE_ROBOTS_PATHS = [
   ...PRIVATE_APP_ROUTE_PREFIXES,
   ...getPrivateSectionRoutes(),
+  // SPOGOMI public events remain crawlable; account and event management do not.
+  "/spogomi/nouveau",
+  "/spogomi/mes-evenements",
+  "/spogomi/*/gestion",
+  "/spogomi/*/espace",
   "/api/",
 ];
 
