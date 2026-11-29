@@ -8,6 +8,36 @@ Push-Location $RepoRoot
 
 try {
     $GitIndexFile = $env:GIT_INDEX_FILE
+    $finalizationGitPid = 0
+    $finalizationLockAcquired = $false
+    $finalizationLockNested = $false
+    $commitGuardSucceeded = $false
+
+    try {
+        $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+        $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
+        while ($parentPid -gt 0) {
+            $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
+            if (-not $parentProcess) { break }
+            if ($parentProcess.Name -match "^git(?:\.exe)?$") { $finalizationGitPid = $parentPid; break }
+            $parentPid = [int]$parentProcess.ParentProcessId
+        }
+    } catch {
+        # Direct validation commands do not belong to a Git commit phase.
+    }
+
+    if ($finalizationGitPid -le 0 -and -not [string]::IsNullOrWhiteSpace($env:GIT_PREFIX)) {
+        throw "Cannot resolve the Git process required to serialize this commit's final validation."
+    }
+
+    if ($finalizationGitPid -gt 0) {
+        $candidateSha = (& git rev-parse --verify HEAD^{commit}).Trim()
+        $lockOutput = @(& node scripts/ci/publication-finalization-lock.mjs acquire "--owner-pid=$finalizationGitPid" "--candidate-sha=$candidateSha" 2>&1)
+        if ($LASTEXITCODE -ne 0) { throw "Could not serialize finalization for Git commit: $($lockOutput -join ' ')" }
+        $lockRecord = ($lockOutput | Select-Object -Last 1) | ConvertFrom-Json
+        $finalizationLockAcquired = $true
+        $finalizationLockNested = [bool]$lockRecord.nested
+    }
 
     function Invoke-GuardStep {
         param(
@@ -67,6 +97,15 @@ try {
         Write-Host "[skip] staged-surface quick checks: no staged web JS/TS or Python files"
     }
 
+    $hasStagedWebRuntime = @($stagedFiles | Where-Object {
+            $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.d\.ts$"
+        }).Count -gt 0
+    if ($hasStagedWebRuntime) {
+        Invoke-GuardStep "STAGED Web behavioral tests and per-file V8 coverage" { node scripts/ci/run-staged-web-coverage.mjs }
+    } else {
+        Write-Host "[skip] staged Web coverage: no staged instrumentable Web runtime"
+    }
+
     if ($hasTypographyFiles) {
         Invoke-GuardStep "staged readable typography" { node scripts/checks/check-readable-typography.mjs --staged }
     } else {
@@ -91,7 +130,12 @@ try {
 
     Write-Host ""
     Write-Host "Pre-commit guardrail passed."
+    $commitGuardSucceeded = $true
 } finally {
+    if ($finalizationLockAcquired -and -not $finalizationLockNested -and -not ($commitGuardSucceeded -and $finalizationGitPid -gt 0)) {
+        & node scripts/ci/publication-finalization-lock.mjs release "--owner-pid=$finalizationGitPid"
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Could not release failed pre-commit finalization lock; stale-owner recovery will verify it." }
+    }
     if ($GitIndexFile) {
         $env:GIT_INDEX_FILE = $GitIndexFile
     }

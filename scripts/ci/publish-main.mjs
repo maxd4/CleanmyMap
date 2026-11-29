@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
+import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BACKOFF_MS = 1_000;
@@ -419,12 +420,33 @@ export async function publishMain({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  publishMain({
-    maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
-    backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
-    attributedCommits: JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]"),
-  }).catch((error) => {
+  let lock;
+  const previousToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+  try {
+    const candidateSha = runGit(["rev-parse", "HEAD"]).stdout.trim();
+    lock = acquirePublicationFinalizationLock({ candidateSha });
+    if (lock) process.env.CMM_FINALIZATION_LOCK_TOKEN = lock.token;
+  } catch (error) {
     console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
     process.exitCode = 1;
-  });
+  }
+  if (!process.exitCode) {
+    publishMain({
+      maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
+      backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
+      attributedCommits: JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]"),
+    }).catch((error) => {
+      console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
+      process.exitCode = 1;
+    }).finally(() => {
+      try {
+        if (lock && !lock.nested) lock.release();
+      } catch (error) {
+        console.error(`PUBLISH_MAIN_LOCK_RELEASE_FAILED: ${error.message}`);
+        process.exitCode = 1;
+      }
+      if (previousToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+      else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousToken;
+    });
+  }
 }

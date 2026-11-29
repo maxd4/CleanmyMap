@@ -13,14 +13,14 @@ function createValidFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-agent-governance-"));
   const rules = Array.from({ length: 12 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} — RULE`).join("\n");
   const content = {
-    "AGENTS.md": ["apps/web scripts documentation fichiers scoped MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE pre-commit pre-push `COMMIT_READY` INTEGRATION_VALIDATED Bypassed rule violations", rules.replace("R01 — RULE", "R01 — CONTINUITÉ").replace("R12 — RULE", "R12 — CLÔTURE CONTRÔLÉE"), "### LEGACY / COMPATIBILITY", "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire"].join("\n"),
+    "AGENTS.md": ["apps/web scripts documentation fichiers scoped MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE per-lot publication-finalization pre-commit pre-push `COMMIT_READY` INTEGRATION_VALIDATED Bypassed rule violations", rules.replace("R01 — RULE", "R01 — CONTINUITÉ").replace("R12 — RULE", "R12 — CLÔTURE CONTRÔLÉE"), "### LEGACY / COMPATIBILITY", "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire"].join("\n"),
     "CHATGPT.md": "AGENTS.md est l'autorité unique. Contribution directe et réception indépendante après publication.",
     "apps/web/AGENTS.md": "Next.js Server/Client Leaflet",
     "apps/web/src/app/api/AGENTS.md": "AuthN AuthZ contrat de réponse propre",
     "apps/web/supabase/AGENTS.md": "apps/web/supabase/migrations/ unique RLS",
     "apps/web/scripts/AGENTS.md": "dry-run --apply provenance",
     "apps/mobile/AGENTS.md": "ClerkProvider Third-Party Auth `sub` Clerk distance_m",
-    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE pre-commit pre-push. AGENTS.md` (R01–R12) refuse les chemins hors allowlist.",
+    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication-finalization empreintes pre-commit pre-push. AGENTS.md` (R01–R12) refuse les chemins hors allowlist.",
     ".github/AGENTS.md": "permissions CodeQL check:github-actions",
     "maintenance/python/AGENTS.md": "hors du requirements pytest",
     "documentation/AGENTS.md": "état actuel historique public",

@@ -348,6 +348,54 @@ function proofPath(repositoryRoot, candidateSha, scope, publicationRoot = null) 
   return path.join(proofRoot(repositoryRoot, candidateSha, scope, publicationRoot), "coverage-publication-proof.json");
 }
 
+function commitSnapshotIdentity(repositoryRoot, candidateSha) {
+  const parents = execFileSync(gitExecutable(), ["rev-list", "--parents", "-n", "1", candidateSha], {
+    cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim().split(/\s+/).slice(1);
+  if (parents.length !== 1 || !SHA_PATTERN.test(parents[0])) return null;
+  const treeSha = execFileSync(gitExecutable(), ["rev-parse", `${candidateSha}^{tree}`], {
+    cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  return { baseSha: parents[0], treeSha };
+}
+
+export function hasSameCoverageCandidateSnapshot(repositoryRoot, proofSha, candidateSha) {
+  if (!SHA_PATTERN.test(String(proofSha ?? "")) || !SHA_PATTERN.test(String(candidateSha ?? ""))) return false;
+  try {
+    const proofIdentity = commitSnapshotIdentity(repositoryRoot, proofSha);
+    const candidateIdentity = commitSnapshotIdentity(repositoryRoot, candidateSha);
+    return Boolean(proofIdentity && candidateIdentity
+      && proofIdentity.baseSha === candidateIdentity.baseSha
+      && proofIdentity.treeSha === candidateIdentity.treeSha);
+  } catch {
+    return false;
+  }
+}
+
+export function findReusableWebCoverageProof(repositoryRoot, candidateSha, publicationRoot = null) {
+  const configured = publicationRoot ?? process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  const root = configured
+    ? assertSafeExternalPath(configured, { label: "coverage publication root" })
+    : path.join(repositoryRoot, PUBLICATION_ROOT);
+  if (!fs.existsSync(root)) return null;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !SHA_PATTERN.test(entry.name) || entry.name === candidateSha) continue;
+    const candidatePath = path.join(root, entry.name, "web", "coverage-publication-proof.json");
+    if (!fs.existsSync(candidatePath)) continue;
+    try {
+      const proof = JSON.parse(fs.readFileSync(candidatePath, "utf8"));
+      if (proof.scope === "web" && proof.candidateSha === entry.name
+        && hasSameCoverageCandidateSnapshot(repositoryRoot, entry.name, candidateSha)) {
+        return { proof, root: path.dirname(candidatePath), attestedCandidateSha: entry.name };
+      }
+    } catch {
+      // An unrelated or malformed proof is not reusable. Continue looking for
+      // a complete proof bound to the exact same parent and Git tree.
+    }
+  }
+  return null;
+}
+
 function assertSafeRelativePath(value) {
   const normalized = normalizePath(value);
   if (!normalized || path.isAbsolute(normalized) || path.win32.isAbsolute(normalized) || normalized.split("/").includes("..")) {
@@ -359,15 +407,20 @@ function assertSafeRelativePath(value) {
 function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) {
   const file = proofPath(repositoryRoot, candidateSha, scope, publicationRoot);
   let proof;
+  let root = proofRoot(repositoryRoot, candidateSha, scope, publicationRoot);
+  let attestedCandidateSha = candidateSha;
   try {
     proof = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch (error) {
-    throw new Error(`Coverage proof is missing or unreadable for ${scope}/${candidateSha}: ${error instanceof Error ? error.message : String(error)}`);
+    const reusable = scope === "web" ? findReusableWebCoverageProof(repositoryRoot, candidateSha, publicationRoot) : null;
+    if (!reusable) throw new Error(`Coverage proof is missing or unreadable for ${scope}/${candidateSha}: ${error instanceof Error ? error.message : String(error)}`);
+    ({ proof, root, attestedCandidateSha } = reusable);
   }
   if (proof.schemaVersion !== PROOF_SCHEMA_VERSION || proof.kind !== "cleanmymap-coverage-publication-proof") {
     throw new Error(`Coverage proof is incompatible for ${scope}/${candidateSha}.`);
   }
-  if (proof.candidateSha !== candidateSha || proof.scope !== scope || !SHA_PATTERN.test(proof.candidateSha)) {
+  if (proof.candidateSha !== attestedCandidateSha || proof.scope !== scope || !SHA_PATTERN.test(proof.candidateSha)
+    || (attestedCandidateSha !== candidateSha && !hasSameCoverageCandidateSnapshot(repositoryRoot, attestedCandidateSha, candidateSha))) {
     throw new Error(`Coverage proof candidate mismatch for ${scope}: expected ${candidateSha}.`);
   }
   if (!Array.isArray(proof.reports) || proof.reports.length === 0) {
@@ -386,7 +439,7 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
   }
   if (scope === "web") {
     const targeted = proof.targetedScope;
-    if (!targeted || targeted.version !== 1 || targeted.candidateSha !== candidateSha
+    if (!targeted || targeted.version !== 1 || targeted.candidateSha !== attestedCandidateSha
       || targeted.scopeFingerprint !== COVERAGE_SCOPE_FINGERPRINT
       || targeted.policyFingerprint !== COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT
       || !SHA_PATTERN.test(String(targeted.baseSha ?? ""))
@@ -395,7 +448,7 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
       || !HASH_PATTERN.test(String(targeted.fingerprint ?? ""))) {
       throw new Error(`Web coverage proof has incomplete targeted provenance for ${candidateSha}.`);
     }
-    const manifestPath = resolvePathWithinRoot(proofRoot(repositoryRoot, candidateSha, scope, publicationRoot), "apps/web/coverage/coverage-targeted-tests.json", { label: "targeted coverage manifest" });
+    const manifestPath = resolvePathWithinRoot(root, "apps/web/coverage/coverage-targeted-tests.json", { label: "targeted coverage manifest" });
     if (sha256(manifestPath) !== targeted.testManifestSha256) throw new Error("Web targeted coverage test manifest was changed after proof generation.");
     const fingerprintPayload = { ...targeted };
     delete fingerprintPayload.fingerprint;
@@ -403,7 +456,7 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
       throw new Error("Web targeted coverage scope fingerprint is invalid.");
     }
   }
-  return { proof, root: proofRoot(repositoryRoot, candidateSha, scope, publicationRoot) };
+  return { proof, root, attestedCandidateSha };
 }
 
 function validateReportHashes(root, proof) {
@@ -474,9 +527,9 @@ export function validateCoveragePublicationProof({
     if (!fs.existsSync(evidencePath)) throw new Error("Web coverage evidence is missing from the publication proof.");
     validateCoverageEvidence({
       repositoryRoot,
-      expectedCandidateSha: candidateSha,
+      expectedCandidateSha: proof.candidateSha,
       reportRoot: root,
-      candidateRef: candidateSha,
+      candidateRef: proof.candidateSha,
       // A DYNAMIC_CANDIDATE is materialized elsewhere; its candidate
       // fingerprint cannot be recomputed from the publishing checkout.
       // The proof SHA, Git-bound evidence, configuration hash and report
@@ -607,10 +660,11 @@ export function runCoveragePublicationGate({
     if (requirement.scope === "web") {
       const expectedBaseSha = gitSha(repositoryRoot, baseRef);
       const expectedFiles = candidateFiles.map((file) => normalizePath(file).replace(/^apps\/web\//, "")).sort((left, right) => left.localeCompare(right, "en"));
+      const attestedCandidateSha = proof.proof.candidateSha;
       const expectedScope = buildTargetedWebScope({
         repositoryRoot,
         reportRoot: proof.root,
-        candidateSha,
+        candidateSha: attestedCandidateSha,
         baseSha: expectedBaseSha,
         exactChangedFiles,
         summary: JSON.parse(fs.readFileSync(reportPath(proof.proof, proof.root, "apps/web/coverage/coverage-summary.json"), "utf8")),
@@ -685,9 +739,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
       console.log(JSON.stringify(files));
       process.exit(0);
     }
+    if (process.argv.includes("--check-only")) {
+      runCoveragePublicationGate({ repositoryRoot: process.cwd(), candidateSha, baseRef, currentRef: candidateSha });
+      console.log(`COVERAGE_PROOF_REUSE: VALID candidate=${candidateSha}`);
+      process.exit(0);
+    }
     runCoveragePublicationGate({ repositoryRoot: process.cwd(), candidateSha, baseRef, currentRef: candidateSha });
   } catch (error) {
     console.error(`COVERAGE_PUBLICATION_GATE_BLOCKED: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    process.exitCode = process.argv.includes("--check-only") ? 3 : 1;
   }
 }

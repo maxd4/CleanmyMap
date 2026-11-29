@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+# A publisher owns the lock across commit and push; otherwise release the lock
+# acquired by pre-commit after this Git commit has completed.
+if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
+  exit 0
+fi
+
+exec powershell -ExecutionPolicy Bypass -File scripts/ci/release-finalization-lock.ps1

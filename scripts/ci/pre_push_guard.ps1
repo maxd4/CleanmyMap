@@ -628,6 +628,26 @@ function Invoke-GuardStep {
     Write-Host "Repository: $RepoRoot"
 
     $manualFallback = [string]::IsNullOrWhiteSpace($RemoteName) -and [string]::IsNullOrWhiteSpace($RemoteUrl)
+    if (-not $manualFallback) {
+        try {
+            $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+            $parentPid = [int](($processes | Where-Object { $_.ProcessId -eq $PID } | Select-Object -First 1).ParentProcessId)
+            $gitPid = 0
+            while ($parentPid -gt 0) {
+                $parentProcess = $processes | Where-Object { $_.ProcessId -eq $parentPid } | Select-Object -First 1
+                if (-not $parentProcess) { break }
+                if ($parentProcess.Name -match "^git(?:\.exe)?$") { $gitPid = $parentPid; break }
+                $parentPid = [int]$parentProcess.ParentProcessId
+            }
+        } catch {
+            throw "Cannot inspect the Git process required to serialize PUSH_CANDIDATE finalization."
+        }
+        if ($gitPid -le 0) { throw "Cannot resolve the Git process required to serialize PUSH_CANDIDATE finalization." }
+        $candidateSha = (& git rev-parse --verify HEAD^{commit}).Trim()
+        $lockOutput = @(& node scripts/ci/publication-finalization-lock.mjs acquire "--owner-pid=$gitPid" "--candidate-sha=$candidateSha" 2>&1)
+        if ($LASTEXITCODE -ne 0) { throw "Could not serialize PUSH_CANDIDATE finalization: $($lockOutput -join ' ')" }
+        Write-Host "PUSH_FINALIZATION_LOCK: acquired for Git PID $gitPid (held through push completion)."
+    }
     if ($manualFallback) {
         Write-Host "mode = manual-fallback"
         $scope = Get-ManualFallbackScope
@@ -697,7 +717,16 @@ function Invoke-GuardStep {
             if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
                 $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef))
                 if ($webCoverageFiles.Count -gt 0) {
-                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                    $reuseArguments = @("scripts/ci/coverage-publication.mjs", "--candidate-ref=$candidateRef", "--base-ref=$($candidateBaseRef)", "--check-only")
+                    $reuseOutput = @(& node @reuseArguments 2>&1)
+                    if ($LASTEXITCODE -eq 0) {
+                        $reuseOutput | ForEach-Object { Write-Host $_ }
+                        Write-Host "[reuse] per-commit Web coverage proof is valid for $candidateRef"
+                    } else {
+                        Write-Host "[measure] no reusable valid Web coverage proof for $candidateRef"
+                        $reuseOutput | ForEach-Object { Write-Host $_ }
+                        Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                    }
                 }
             }
             Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)

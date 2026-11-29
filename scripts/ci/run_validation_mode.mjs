@@ -18,6 +18,7 @@ import {
 } from "./validation-evidence.mjs";
 import { resolveDeployCandidate } from "./deploy-validation.mjs";
 import { runCoveragePublicationGate } from "./coverage-publication.mjs";
+import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import {
   assertWorktreeCandidateStable,
   captureWorktreeCandidate,
@@ -466,6 +467,8 @@ export async function runValidationMode(
   let previousIndexFile;
   let publicationIndexRestored = true;
   let releaseFullValidationLock = () => {};
+  let releaseFinalizationLock = () => {};
+  let previousFinalizationToken;
   const restorePublicationIndex = () => {
     if (publicationIndexRestored) return;
     if (previousIndexFile === undefined) delete process.env.GIT_INDEX_FILE;
@@ -773,6 +776,17 @@ export async function runValidationMode(
       log(`RELEASE_READY: ${verdict === "PASS" ? "PENDING_PUBLICATION" : "NO"}`);
       if (verdict !== "PASS") return verdict === "INCOMPLETE" ? 2 : 1;
 
+      previousFinalizationToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+      const finalizationLock = acquirePublicationFinalizationLock({ repositoryRoot, candidateSha });
+      process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+      releaseFinalizationLock = () => {
+        try {
+          if (!finalizationLock.nested) finalizationLock.release();
+        } finally {
+          if (previousFinalizationToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+          else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousFinalizationToken;
+        }
+      };
       restorePublicationIndex();
       try {
         const committed = await (runtime.commitCandidate ?? commitCandidate)({
@@ -915,6 +929,7 @@ export async function runValidationMode(
     }
     return verdict === "PASS" ? 0 : verdict === "INCOMPLETE" ? 2 : 1;
   } finally {
+    releaseFinalizationLock();
     releaseFullValidationLock();
     restorePublicationIndex();
     publicationCandidate?.cleanup?.();

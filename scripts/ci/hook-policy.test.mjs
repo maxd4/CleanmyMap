@@ -35,6 +35,7 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.match(packageJson.scripts["precommit:guard"], /pre_commit_guard\.ps1/);
   assert.match(packageJson.scripts["checks:staged:quick"], /check_changed_quick\.ps1 -StagedOnly/);
   assert.match(guard, /check_changed_quick\.ps1 -StagedOnly/);
+  assert.match(guard, /run-staged-web-coverage\.mjs/);
   for (const qualityGuard of ["check-complexity-policy", "check-top-heavy-files", "quality:complexity", "quality:top-heavy"]) {
     assert.doesNotMatch(guard, new RegExp(qualityGuard.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\$&")));
   }
@@ -288,16 +289,19 @@ test("pre-push leaves the complete release validation available separately", asy
 test("pre-commit and pre-push are blocking candidate guards", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const preCommitHook = await readRepoFile(".githooks/pre-commit");
+  const postCommitHook = await readRepoFile(".githooks/post-commit");
   const prePushHook = await readRepoFile(".githooks/pre-push");
   const prePushGuard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
 
   assert.match(preCommitHook, /npm run precommit:guard/);
+  assert.match(postCommitHook, /release-finalization-lock\.ps1/);
   assert.match(packageJson.scripts["prepush:guard"], /pre_push_guard\.ps1/);
   assert.match(prePushHook, /exec npm run prepush:guard/);
   assert.match(prePushHook, /"\$@"/);
   assert.match(prePushHook, /GIT_OPTIONAL_LOCKS=0\s+exec npm run prepush:guard/);
   assert.match(prePushGuard, /PUSH_CANDIDATE/);
   assert.match(prePushGuard, /--candidate-ref=/);
+  assert.match(prePushGuard, /--check-only/);
   assert.match(prePushGuard, /\$env:GIT_OPTIONAL_LOCKS\s*=\s*"0"/);
   assert.notEqual(preCommitHook, prePushHook);
 });

@@ -32,7 +32,9 @@ techniques de CI/release.
 3. Remonter au garde-fou et au scénario réel avant de changer un seuil, une baseline, un timeout ou une exclusion. Ne jamais rendre vert en affaiblissant le contrôle.
 4. Pour les intégrations externes, séparer Git publié, build terminé, déploiement actif et comportement de production observé.
 5. Tester les changements de garde-fou avec cas qui doit réussir et cas qui doit échouer, selon la gouvernance scoped.
-6. Pour toute publication Web runtime, exiger la preuve V8 liée au SHA et le gate ciblé par fichier dérivé du diff Git exact ; une couverture sous seuil ou `NOT_MEASURED` ne vaut jamais `PASS` et interdit la publication normale.
+6. Avant tout commit Web runtime, exiger le gate pre-commit sur `STAGED` isolé en `DYNAMIC_CANDIDATE`, les tests consommateurs et la couverture de chaque fichier attribué jusqu'aux seuils. Un commit sous seuil reste hors de la file de publication.
+7. Au pre-push, vérifier chaque commit envoyé; réutiliser uniquement une preuve de lot dont l'arbre, le parent, les sources/tests, dépendances, configuration et politique sont encore identiques. Remesurer les preuves absentes ou invalides. Ne jamais mesurer le worktree partagé comme scope d'un writer.
+8. Le verrou `publication-finalization` ne sérialise que la validation finale, le commit et le push. Le développement et les validations de candidats immuables restent parallèles.
 
 Si un test, lint, typecheck, seuil de couverture ou hook échoue dans le périmètre
 attribué, poursuivre le diagnostic et les corrections autorisées jusqu'à une

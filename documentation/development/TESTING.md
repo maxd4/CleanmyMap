@@ -74,14 +74,23 @@ contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 (R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
 `PASS`.
 
-Pour la publication Git, le contrôle Web utilise un run `vitest related` et V8
-sur le périmètre runtime instrumentable dérivé de tous les commits envoyés. Sa
-preuve ciblée est liée aux SHA de base et candidat, à la configuration, à la
-politique, aux hashes des sources et tests exécutés, et aux dénominateurs de
-chaque métrique par fichier. Les seuils sont vérifiés fichier par fichier. Une
-preuve ciblée autorise uniquement la publication : elle ne vaut pas couverture
-globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et `RELEASE` gardent
-les suites globales, ratchets et contrôles d'intégration. Un échec global
+Avant chaque commit Web runtime, le pre-commit matérialise l'index `STAGED` en
+`DYNAMIC_CANDIDATE`, sans lire les changements étrangers de `WORKTREE_LIVE`,
+puis lance `vitest related` et V8 pour les seuls fichiers runtime attribués et
+leurs tests consommateurs. Un résultat sous seuil bloque le commit et impose
+la boucle déficit → assertions comportementales utiles → nouvelle mesure,
+jusqu'à conformité de chaque fichier.
+
+La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
+sources et tests exécutés, arbre des dépendances, configuration, politique,
+rapport V8 et dénominateurs par fichier. Après le commit, le pre-push peut
+réutiliser cette preuve si parent et arbre restent identiques; une dépendance,
+source, test, configuration ou politique différente l'invalide. Il vérifie
+chaque commit de `PUSH_CANDIDATE`, remesure seulement ceux dont la preuve est
+absente ou invalide et préserve la validation exacte dans `DYNAMIC_CANDIDATE`.
+Ces preuves autorisent uniquement la publication : elles ne valent pas
+couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et
+`RELEASE` gardent les suites globales, ratchets et contrôles d'intégration. Un échec global
 préexistant hors périmètre ne bloque une publication incrémentale que si la base
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.

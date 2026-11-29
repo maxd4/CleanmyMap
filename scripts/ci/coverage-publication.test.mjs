@@ -21,6 +21,8 @@ import {
 import {
   getCoveragePublicationRequirements,
   getCandidateDiffFiles,
+  findReusableWebCoverageProof,
+  hasSameCoverageCandidateSnapshot,
   resolveCoverageCandidate,
   runCoveragePublicationGate as runCoveragePublicationGateImpl,
   validateCoveragePublicationProof,
@@ -84,6 +86,45 @@ test("le diff réel de publication est calculé depuis deux commits Git, sans al
     assert.deepEqual(getCandidateDiffFiles({ repositoryRoot: fixture.root, baseRef, candidateSha: candidateShaValue }), ["apps/web/src/lib/actions/action.ts", "README.md"]);
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("reuses per-lot coverage only for the same parent and exact Git tree", () => {
+  const fixture = createCoverageIdentityFixture();
+  const publicationRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-lot-proof-"));
+  try {
+    fs.mkdirSync(path.join(fixture.root, "apps", "web", "src", "lib"), { recursive: true });
+    fs.writeFileSync(path.join(fixture.root, "apps", "web", "src", "lib", "action.ts"), "export const action = 1;\n", "utf8");
+    gitAt(fixture.root, ["add", "."]);
+    const tree = gitAt(fixture.root, ["write-tree"]);
+    const commonEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Coverage fixture",
+      GIT_AUTHOR_EMAIL: "coverage@example.test",
+      GIT_COMMITTER_NAME: "Coverage fixture",
+      GIT_COMMITTER_EMAIL: "coverage@example.test",
+    };
+    const proofSha = execFileSync(gitExecutable(), ["commit-tree", tree, "-p", fixture.sha], {
+      cwd: fixture.root, encoding: "utf8", input: "staged candidate\n", env: { ...commonEnv, GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z" },
+    }).trim();
+    const actualSha = execFileSync(gitExecutable(), ["commit-tree", tree, "-p", fixture.sha], {
+      cwd: fixture.root, encoding: "utf8", input: "actual commit\n", env: { ...commonEnv, GIT_AUTHOR_DATE: "2001-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2001-01-01T00:00:00Z" },
+    }).trim();
+    assert.notEqual(proofSha, actualSha);
+    assert.equal(hasSameCoverageCandidateSnapshot(fixture.root, proofSha, actualSha), true);
+    const proofPath = path.join(publicationRoot, proofSha, "web", "coverage-publication-proof.json");
+    fs.mkdirSync(path.dirname(proofPath), { recursive: true });
+    fs.writeFileSync(proofPath, JSON.stringify({ scope: "web", candidateSha: proofSha }), "utf8");
+    assert.equal(findReusableWebCoverageProof(fixture.root, actualSha, publicationRoot)?.attestedCandidateSha, proofSha);
+
+    const changedParentSha = execFileSync(gitExecutable(), ["commit-tree", tree, "-p", actualSha], {
+      cwd: fixture.root, encoding: "utf8", input: "new lot based on prior commit\n", env: commonEnv,
+    }).trim();
+    assert.equal(hasSameCoverageCandidateSnapshot(fixture.root, proofSha, changedParentSha), false);
+    assert.equal(findReusableWebCoverageProof(fixture.root, changedParentSha, publicationRoot), null);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+    fs.rmSync(publicationRoot, { recursive: true, force: true });
   }
 });
 
@@ -566,7 +607,7 @@ test("an ENFORCE candidate with missing proof is rejected", () => {
       changedFiles: ["apps/web/src/lib/authz.ts"],
       policy: enforcedWebPolicy(),
     }),
-    /Web coverage proof has incomplete targeted provenance|Targeted Web coverage test manifest is stale/,
+    /Coverage proof is missing or unreadable|Web coverage proof has incomplete targeted provenance|Targeted Web coverage test manifest is stale/,
   );
 });
 
