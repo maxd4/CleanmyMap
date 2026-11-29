@@ -160,6 +160,8 @@ try {
   await runStage("action-fixture", `
     begin;
     set local role postgres;
+    select set_config('request.jwt.claims','{"role":"service_role","sub":"${successorId}"}',true);
+    select set_config('request.jwt.claim.role','service_role',true);
     insert into public.actions(id,created_by_clerk_id,actor_name,action_date,location_label,status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id,organizer_name)
     values ('${moveActionId}'::uuid,'${successorId}','Concurrency Owner',current_date+10,'Concurrent move fixture','approved',now(),'{}','action','pre_action','public','visible','company','enterprise-concurrency-ref','Concurrency Enterprise');
     insert into public.action_organizations(action_id,organization_id,linked_by_clerk_id)
