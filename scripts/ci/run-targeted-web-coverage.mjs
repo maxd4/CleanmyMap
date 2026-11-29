@@ -48,11 +48,12 @@ function runVitest({ fullSuite, files }) {
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   const args = buildVitestArguments({ fullSuite, files });
-  const result = spawnSync("npx", args, {
+  const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
+  const result = spawnSync(process.execPath, [vitestCli, ...args], {
     cwd: webRoot,
     encoding: "utf8",
     stdio: "inherit",
-    shell: process.platform === "win32",
+    shell: false,
     env: { ...process.env, CI: "true" },
   });
   if (result.error) throw result.error;
