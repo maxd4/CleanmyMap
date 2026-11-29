@@ -9,6 +9,8 @@ import {
   buildImpactDetailRows,
   FreePlanServicesMethodologyVisual,
 } from "./free-plan-services-methodology-visual";
+import { buildDisplayedServices } from "./free-plan-services-methodology-visual.logic";
+import { FreePlanServicesMethodologyVisualQuotas } from "./free-plan-services-methodology-visual.quotas";
 
 function metric(
   overrides: Partial<EnvironmentalImpactInfrastructureMetricEstimate> &
@@ -568,5 +570,45 @@ describe("FreePlanServicesMethodologyVisual", () => {
     expect(markup).toContain("Réinitialisation du cycle le 25 de chaque mois");
     expect(markup).toContain("Taille base de données: 0,5 GB");
     expect(markup).toContain("NA (aucune mesure connue");
+
+    const englishMarkup = renderToStaticMarkup(
+      React.createElement(FreePlanServicesMethodologyVisual, {
+        services: [],
+        githubStats: null,
+        isFrench: false,
+        initialTab: "quota",
+      }),
+    );
+    expect(englishMarkup).toContain("NA (no known measure across 6 services)");
+  });
+
+  it("labels complete service coverage in English when every service has a monthly proxy", () => {
+    const completeServices = services.map((entry) => ({
+      ...entry,
+      monthlyKgCo2eProxy: entry.monthlyKgCo2eProxy ?? 0.1,
+    }));
+    const displayedServices = buildDisplayedServices(completeServices, githubStats).map((entry) => ({
+      ...entry,
+      service: entry.service ?? completeServices.find((serviceEntry) => serviceEntry.key === entry.key) ?? null,
+    }));
+    const markup = renderToStaticMarkup(
+      React.createElement(FreePlanServicesMethodologyVisualQuotas, {
+        displayedServices,
+        githubStats,
+        isFrench: false,
+        sectionId: "quota-services",
+        activeTab: "quota",
+        onTabChange: vi.fn(),
+        selectedKey: "supabase",
+        onSelect: vi.fn(),
+        hoveredKey: null,
+        onHover: vi.fn(),
+      }),
+    );
+
+    expect(markup).toContain("complete coverage");
+    expect(markup).toContain("Web services quotas and plans");
+    expect(markup).toContain("Click keeps the last viewed service.");
+    expect(markup).toContain('id="quota-services"');
   });
 });
