@@ -251,7 +251,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   assert.match(guard, /if \(-not \$Full\)/);
   const quickChecks = guard.match(/if \(-not \$Full\) \{[\s\S]*?\n    \}\n\n    Write-Host ""\n    Write-Host "Full PUSH_CANDIDATE checks \(-Full\)"/)?.[0] ?? "";
   assert.notEqual(quickChecks, "", "quick PUSH_CANDIDATE block must remain discoverable");
-  assert.match(quickChecks, /Get-CandidateWebCoverageFiles -CandidateRef \$candidateRef -BaseRef/);
+  assert.doesNotMatch(quickChecks, /Get-CandidateWebCoverageFiles/);
   assert.match(quickChecks, /Invoke-DynamicCoverageCommand -CandidateRef \$candidateRef -BaseRef/);
   assert.match(quickChecks, /Invoke-CoveragePublicationGuard -CandidateRef \$candidateRef -BaseRef/);
   assert.doesNotMatch(quickChecks, /git rev-list --reverse --topo-order/);
@@ -331,7 +331,7 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
   assert.match(prePushHook, /GIT_OPTIONAL_LOCKS=0\s+exec npm run prepush:guard/);
   assert.match(prePushGuard, /PUSH_CANDIDATE/);
   assert.match(prePushGuard, /--candidate-ref=/);
-  assert.match(prePushGuard, /Get-CandidateWebCoverageFiles -CandidateRef \$candidateRef -BaseRef/);
+  assert.match(prePushGuard, /Get-CandidateWebCoverageFiles -CandidateRef \$plan\.CandidateRef -BaseRef/);
   assert.doesNotMatch(prePushGuard, /per-commit Web coverage proof/);
   assert.match(prePushGuard, /Invoke-CoveragePublicationGuard -CandidateRef \$candidateRef/);
   assert.match(prePushGuard, /\$env:GIT_OPTIONAL_LOCKS\s*=\s*"0"/);
