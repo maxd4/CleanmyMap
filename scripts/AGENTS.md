@@ -44,6 +44,22 @@ Les règles universelles d'exécution, d'attribution, de livraison et de clôtur
 
 Les scopes restent distincts : `WORKTREE_LIVE` est le checkout mutable, `STAGED` l'index exact, `COMMITTED_SNAPSHOT` un arbre immuable par SHA, `PUSH_CANDIDATE` les refs du protocole pre-push, et `DYNAMIC_CANDIDATE` un arbre matérialisé temporairement pour une validation. Une preuve d'un scope ne prouve pas un autre.
 
+Les nouveaux candidats durables utilisent un unique `CANDIDATE.manifest.json` de
+`schemaVersion: 2` (validé par `check-agent-governance.mjs`). Le manifeste porte
+`candidateId`, `baseSha` (SHA Git complet), `dependencies` (IDs), et `artifacts`.
+Chaque artefact déclare `file`, `kind`, `sha256`, `targetPaths` et
+`sourceFingerprints` (objet chemin source → SHA-256). Un patch doit énumérer
+exactement les chemins de ses en-têtes `diff --git`; `targetFingerprints`
+(chemin cible → SHA-256 résultant) est facultatif et permet d'identifier un
+candidat potentiellement consommé. Le contrôle compare aussi les sources et
+signale les recouvrements comme informatifs. `MANIFEST.json` et les autres
+formats historiques restent en lecture seule et ne sont pas convertis par le
+contrôle. Les changements de base, de source et les recouvrements ne bloquent
+pas seuls. Aucun contrôle n'applique, ne supprime ou ne réécrit de candidat.
+Ce contrôle porte sur le `repository-view` fourni (snapshot Git ou worktree),
+sans substituer l'état mutable au contenu immuable du patch. Il reste distinct
+de `check:candidate-lifecycle`, réservé aux artefacts temporaires de validation.
+
 Les contrôles de commit portent sur le staged attribué au lot courant ; les changements étrangers restent hors de ce commit. Les contrôles de push portent sur tous les commits locaux validés en avance sur `origin/main`. L'attribution du commit courant et celle de chaque commit publié sont distinctes : `publish-main.mjs` énumère tous les SHA de la plage et refuse les chemins hors allowlist des lots explicitement attribués à chaque commit. Il examine aussi les chemins ensuite annulés ; le diff net ne détermine jamais l'attribution. Les scripts qui matérialisent des candidats doivent garder leur mapping source/cible, l'empreinte et la preuve sur le SHA concerné. Les candidats durables décrits par R04 restent sous `documentation/specs/<chantier>/`; les sorties éphémères de validation restent exclusivement sous `artifacts/validation/prepush-candidate/<sha>/` et relèvent de `candidate-lifecycle.mjs`.
 
 Les hooks `.githooks/pre-commit` et `.githooks/pre-push` restent obligatoires et lisent leurs scopes exacts. Le pré-commit vérifie `STAGED`; le pré-push vérifie `PUSH_CANDIDATE` reçu par le protocole Git. `publish-main.mjs` valide l'attribution de chaque commit publié à partir de ses chemins réellement modifiés, même lorsqu'un commit ultérieur les annule. En DEPLOY, `--candidate-file` attribue uniquement le commit créé par ce run ; les commits antérieurs nécessitent des options `--publish-attribution=<sha>=<path>` explicites. Le scope calculé depuis Production Vercel sert aux validations et rapports, jamais à autoriser les chemins du push. Avant chaque décision de publication, fetcher et comparer les refs ; si aucun commit n'est en avance, constater la convergence sans push. Avant tout push effectif, le publisher exige exactement une destination via `git remote get-url --push --all origin`, vérifie l'identité liée au credential de cette URL, puis contrôle toutes les règles effectives et tous leurs rulesets sources. Seul le bypass `update` explicitement autorisé à l'identité courante est accepté ; tout bypass possible par un ruleset effectif supplémentaire, toute destination multiple ou incertaine bloque le push. Les protections `deletion`/`non_fast_forward`, hooks et contrôles restent intacts. Une réponse `Bypassed rule violations` est recevable uniquement lorsque la seule violation listée est l'update autorisé. Aucun helper ne modifie les rulesets.

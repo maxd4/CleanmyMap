@@ -2,7 +2,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createRepositoryView, parseRepositoryRef } from "./repository-view.mjs";
-import { validateCandidateArtifactManifests } from "./candidate-artifacts.mjs";
+import { inspectCandidateArtifactManifests, validateCandidateArtifactManifests } from "./candidate-artifacts.mjs";
 
 export const canonicalAgentFiles = Object.freeze([
   "AGENTS.md",
@@ -258,8 +258,8 @@ function validateMarkers(view, findings) {
 
 export function validateAgentGovernance(repoRoot = process.cwd(), { view = null } = {}) {
   const findings = [];
-  if (!view) findings.push(...validateCandidateArtifactManifests(repoRoot));
   const repositoryView = view ?? createRepositoryView({ root: repoRoot });
+  findings.push(...validateCandidateArtifactManifests(repoRoot, { view: repositoryView }));
   validateCanonicalFiles(repositoryView, findings);
   validateAgentLocations(repositoryView, findings);
   const { directories } = walk(repositoryView);
@@ -284,6 +284,11 @@ function main() {
   }
 
   console.log(`AGENTS governance check passed (${canonicalAgentFiles.length} canonical files${ref ? ` for ref ${ref}` : ""}; no concurrent boundaries or second migration tree).`);
+  const candidates = inspectCandidateArtifactManifests(process.cwd(), { view: createRepositoryView({ root: process.cwd(), ref }) }).candidates;
+  for (const candidate of candidates) {
+    const details = Array.isArray(candidate.details) ? candidate.details : [candidate.details];
+    console.log(`CANDIDATE ${candidate.status}: ${candidate.file}${details.filter(Boolean).length ? ` — ${details.filter(Boolean).join("; ")}` : ""}`);
+  }
 }
 
 const invokedFile = process.argv[1] ? path.resolve(process.argv[1]) : "";

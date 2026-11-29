@@ -75,7 +75,7 @@ function filterGitIgnoredPaths(root, paths) {
   }
 }
 
-function createView({ files, directories = [], readBinary, mode }) {
+function createView({ files, directories = [], readBinary, mode, ref = null }) {
   const fileList = [...new Set(files.map(normalizeRepositoryPath))].sort(compareRepositoryPaths);
   const fileSet = new Set(fileList);
   const directorySet = new Set(directories.map(normalizeRepositoryPath).filter(Boolean));
@@ -114,6 +114,7 @@ function createView({ files, directories = [], readBinary, mode }) {
 
   return Object.freeze({
     mode,
+    ref,
     exists,
     isFile: (relativePath) => fileSet.has(normalizeRepositoryPath(relativePath)),
     isDirectory: (relativePath) => directorySet.has(normalizeRepositoryPath(relativePath)),
@@ -294,6 +295,7 @@ export function createGitRepositoryView(
 
   return createView({
     mode: "git",
+    ref,
     files,
     readBinary(relativePath) {
       const normalizedPath = normalizeRepositoryPath(relativePath);
