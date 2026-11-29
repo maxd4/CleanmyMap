@@ -1,0 +1,32 @@
+# CleanMyMap
+
+> CleanMyMap est une plateforme citoyenne open source de coordination des actions de dépollution, de cartographie, de restitution des résultats et de sensibilisation à l'environnement en France.
+
+Le site relie les citoyens, bénévoles, organisateurs et autres acteurs de la propreté. Les fonctions de préparation accessibles publiquement ne donnent pas accès aux données privées ni aux mutations réservées aux comptes autorisés. Les indicateurs d'impact sont à interpréter selon leur méthodologie et leur provenance : des proxys et équivalences pédagogiques ne constituent pas des mesures physiques directes.
+
+## Découvrir et agir
+
+- [Accueil](https://cleanmymap.fr/): présentation du projet et accès aux parcours publics.
+- [Carte des actions](https://cleanmymap.fr/actions/map): cartographie des interventions, signalements et lieux déclarés propres selon les données disponibles.
+- [Organiser une action](https://cleanmymap.fr/actions/new): préparation d'une intervention, avec authentification pour les opérations protégées.
+- [Rejoindre une action](https://cleanmymap.fr/sections/rejoindre-une-action): découverte des actions et parcours de participation.
+- [Signalement](https://cleanmymap.fr/signalement): préparation d'un signalement de pollution ou de propreté selon les capacités disponibles.
+
+## Méthodologie et données
+
+- [Méthodologie](https://cleanmymap.fr/methodologie): méthodes de lecture et limites des indicateurs.
+- [Rapports](https://cleanmymap.fr/reports): consultation des surfaces publiques et accès aux fonctions de rapport selon les permissions.
+- [Open Data](https://cleanmymap.fr/sections/open-data): données et projections publiques disponibles.
+
+## Apprendre et coopérer
+
+- [Comprendre](https://cleanmymap.fr/learn/comprendre): ressources de sensibilisation environnementale.
+- [Bonnes pratiques](https://cleanmymap.fr/learn/bonnes-pratiques): ressources pratiques pour agir.
+- [École](https://cleanmymap.fr/learn/ecole): ressources pédagogiques.
+- [Annuaire](https://cleanmymap.fr/sections/annuaire): découverte des acteurs et structures référencés.
+
+## Optional
+
+- [Contact](https://cleanmymap.fr/contact): contacter le projet.
+- [Mentions légales](https://cleanmymap.fr/mentions-legales): informations relatives à l'édition du site.
+- [Politique de confidentialité](https://cleanmymap.fr/politique-confidentialite): informations sur le traitement des données.

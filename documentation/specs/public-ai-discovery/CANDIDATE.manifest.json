@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "public-ai-discovery",
+  "baseSha": "c14f2bd2f94544dfd5305ef9ee94a77a8ac541b7",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "candidates/llms.txt",
+      "kind": "file",
+      "sha256": "04d1e5f95a573fdbc035d3ec4c5fb9f6b942e5e632219e0b2e299d24f59625b8",
+      "targetPaths": [
+        "apps/web/public/llms.txt"
+      ],
+      "sourceFingerprints": {
+        "apps/web/public/llms.txt": null
+      },
+      "targetFingerprints": {
+        "apps/web/public/llms.txt": "04d1e5f95a573fdbc035d3ec4c5fb9f6b942e5e632219e0b2e299d24f59625b8"
+      }
+    },
+    {
+      "file": "candidates/llms-discovery.test.ts",
+      "kind": "test",
+      "sha256": "512aed4b25a15992ef867948b50f272a2f968a2cfa7271c858385635b6115886",
+      "targetPaths": [
+        "apps/web/src/app/llms-discovery.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/llms-discovery.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/llms-discovery.test.ts": "512aed4b25a15992ef867948b50f272a2f968a2cfa7271c858385635b6115886"
+      }
+    },
+    {
+      "file": "candidates/robots.ts",
+      "kind": "file",
+      "sha256": "a17a308f842a1b04feeafb3d397493682cd1ae230756f2a71a91c9f557a3acd0",
+      "targetPaths": [
+        "apps/web/src/app/robots.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/robots.ts": "b2230805c8b03c4e9da3d3ba3c0e9096759c5b9cc24937a6951030d48ec0e235"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/robots.ts": "a17a308f842a1b04feeafb3d397493682cd1ae230756f2a71a91c9f557a3acd0"
+      }
+    },
+    {
+      "file": "candidates/robots.test.ts",
+      "kind": "test",
+      "sha256": "1892fc02ff5557e8dae7c84578db0c9dfdcf35fc60459f78f25d6200f3d365fc",
+      "targetPaths": [
+        "apps/web/src/app/robots.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/robots.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/robots.test.ts": "1892fc02ff5557e8dae7c84578db0c9dfdcf35fc60459f78f25d6200f3d365fc"
+      }
+    }
+  ]
+}
