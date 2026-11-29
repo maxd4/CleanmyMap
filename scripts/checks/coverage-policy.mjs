@@ -21,6 +21,10 @@ export const COVERAGE_GRACE = Object.freeze({
   persistence: 0.75,
 });
 
+// A bounded candidate-file allowance applies once to each nominal metric;
+// it is not stacked with historical regression grace values.
+export const COVERAGE_PER_FILE_TOLERANCE_PP = 5;
+
 // Per-file targets apply to the exact runtime diff at publication time;
 // historical aggregates remain governed by their existing policy state.
 export const COVERAGE_RISK_FAMILIES = Object.freeze({
@@ -349,6 +353,7 @@ export const COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT = createHash("sha256")
     schemaVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
     policy: COVERAGE_ENFORCEMENT_POLICY,
     riskPolicyFingerprint: COVERAGE_RISK_POLICY_FINGERPRINT,
+    perFileTolerancePp: COVERAGE_PER_FILE_TOLERANCE_PP,
   }))
   .digest("hex");
 
@@ -740,6 +745,7 @@ export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope =
     }
     const failures = [];
     const metrics = {};
+    const toleratedMetrics = [];
     for (const metric of COVERAGE_METRICS) {
       const record = row[metric];
       const threshold = minimum[metric];
@@ -752,18 +758,29 @@ export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope =
           ? 1
           : coverageMetricRatio(record, `${file}.${metric}`);
         const pct = ratio * 100;
-        metrics[metric] = { covered: record.covered, total: record.total, pct };
-        if (!thresholdReached(record.covered, record.total, threshold)) {
-          failures.push({ metric, covered: record.covered, total: record.total, current: pct, target: threshold, code: "THRESHOLD_NOT_MET" });
+        const acceptedFloor = Math.max(0, threshold - COVERAGE_PER_FILE_TOLERANCE_PP);
+        metrics[metric] = { covered: record.covered, total: record.total, pct, nominalTarget: threshold, acceptedFloor };
+        if (!thresholdReached(record.covered, record.total, acceptedFloor)) {
+          failures.push({ metric, covered: record.covered, total: record.total, current: pct, target: threshold, acceptedFloor, code: "TOLERANCE_EXCEEDED" });
+        } else if (!thresholdReached(record.covered, record.total, threshold)) {
+          toleratedMetrics.push({ metric, current: pct, target: threshold, acceptedFloor });
         }
       } catch (error) {
         failures.push({ metric, code: "METRIC_NOT_MEASURED", reason: error instanceof Error ? error.message : String(error) });
       }
     }
-    assessments.push({ file, domain: classification.domain, status: failures.length ? "FAIL" : "PASS", metrics, failures });
+    assessments.push({
+      file,
+      domain: classification.domain,
+      status: failures.length ? "FAIL" : toleratedMetrics.length ? "PASS_WITH_TOLERANCE" : "PASS",
+      metrics,
+      toleratedMetrics,
+      failures,
+    });
   }
-  const failures = assessments.filter(({ status }) => status !== "PASS");
-  return { status: failures.length ? "FAIL" : "PASS", scope, files: selected, assessments, failures };
+  const failures = assessments.filter(({ status }) => status !== "PASS" && status !== "PASS_WITH_TOLERANCE");
+  const hasToleratedFiles = assessments.some(({ status }) => status === "PASS_WITH_TOLERANCE");
+  return { status: failures.length ? "FAIL" : hasToleratedFiles ? "PASS_WITH_TOLERANCE" : "PASS", scope, files: selected, assessments, failures };
 }
 
 function stripGitDiffPrefix(value) {

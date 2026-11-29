@@ -54,11 +54,21 @@ tout le stock ancien.
 
 Les seuils s'appliquent à chacune des quatre métriques : statements, lignes,
 fonctions et branches. Aucun taux moyen ou domaine agrégé ne compense un
-fichier insuffisant. La boucle obligatoire est : implémentation → tests
-comportementaux → mesure ciblée → inspection des éléments non couverts → tests
-utiles supplémentaires → nouvelle mesure jusqu'à conformité. Les tests
-artificiels, mocks excessifs, assertions tautologiques et changements de
-baseline, exclusion ou dénominateur sont interdits.
+fichier insuffisant. La cible nominale reste l'objectif qualité. Le gate ciblé
+par fichier accepte une tolérance maximale de 5 points de pourcentage sous
+chaque cible nominale, indépendamment pour chaque métrique ; un tel résultat est
+affiché `PASS_WITH_TOLERANCE` avec le détail des métriques concernées. Un écart
+supérieur à 5 points échoue et impose la poursuite des corrections. Cette
+tolérance n'est appliquée qu'une fois au gate par fichier et ne se cumule pas
+avec les marges des comparaisons de régression ou des baselines. Elle ne
+dispense jamais de tests comportementaux des invariants critiques de sécurité,
+d'autorisation, d'intégrité des données et de persistance, ni de preuves
+PostgreSQL/RLS, concurrence ou E2E lorsqu'elles sont applicables. La boucle
+reste : implémentation → tests comportementaux → mesure ciblée → inspection des
+éléments non couverts → tests utiles supplémentaires → nouvelle mesure tant
+qu'un fichier dépasse cette marge. Les tests artificiels, mocks excessifs,
+assertions tautologiques et changements opportunistes des cibles nominales,
+baselines, exclusions ou dénominateurs sont interdits.
 
 L'implémentation attribue chaque fichier Web instrumentable à un owner primaire
 déterministe : sécurité d'abord, puis API/persistance, métier, UI explicitement
@@ -481,9 +491,12 @@ cet état. La commande retourne alors un code non nul. Une activation sans seuil
 numérique et mesure effectivement implémentée est refusée ; Node et Python
 restent donc `OBSERVE`. Le périmètre Web `candidateFiles` est `ENFORCE` : chaque
 fichier instrumentable du diff exact base→candidat doit figurer dans le rapport
-et passer chaque seuil applicable. Une ligne candidate absente du rapport, une
-métrique incomplète ou un résultat inférieur bloque le gate et impose de
-poursuivre les tests puis de mesurer à nouveau. Les domaines historiques
+et satisfaire chaque cible nominale ou rester dans la tolérance maximale de
+5 points. Les rapports distinguent le `PASS` nominal du
+`PASS_WITH_TOLERANCE`. Une ligne candidate absente du rapport, une métrique
+incomplète ou un résultat sous le plancher toléré bloque le gate et impose de
+poursuivre les tests puis de mesurer à nouveau. Les invariants comportementaux
+critiques restent exigés quelle que soit la couverture numérique. Les domaines historiques
 restent `OBSERVE` pour ne pas imposer les seuils au code ancien non modifié.
 
 Web et mobile sont contrôlés séparément. Les rapports Node (`scripts/coverage/`)

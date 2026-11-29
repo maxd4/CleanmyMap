@@ -186,9 +186,11 @@ projection offline.
   V8 limitée aux fichiers runtime instrumentables dérivés de tous les commits
   envoyés. Les empreintes du manifeste lient SHA de base/candidat, hashes de sources et tests,
   configuration, politique et quatre dénominateurs par fichier. Le gate
-  recalcule le scope Git et exige chaque seuil ; aucune allowlist de l'appelant
-  ne peut le réduire. Une preuve absente, périmée, falsifiée, incomplète ou
-  sous seuil bloque. Cette preuve ciblée n'est pas globale. `-Full` conserve la
+  recalcule le scope Git et exige chaque cible nominale ou son plancher R09 à
+  cinq points ; aucune allowlist de l'appelant ne peut le réduire. Le gate
+  marque explicitement les métriques tolérées. Une preuve absente, périmée,
+  falsifiée, incomplète ou sous ce plancher bloque. Cette preuve ciblée n'est
+  pas globale. `-Full` conserve la
   suite V8 complète et les contrôles globaux ; les autres rapports restent
   dans un `DYNAMIC_CANDIDATE` avant vérification du SHA exact ;
 - `work/` est interdit à la racine du dépôt, y compris pour les fichiers

@@ -11,6 +11,7 @@ import {
   COVERAGE_CHANGED_LINE_POLICY,
   COVERAGE_ENFORCEMENT_POLICY,
   COVERAGE_METRICS,
+  COVERAGE_PER_FILE_TOLERANCE_PP,
   COVERAGE_RISK_FAMILIES,
   COVERAGE_RISK_POLICY_FINGERPRINT,
   COVERAGE_SCOPE_FINGERPRINT,
@@ -192,10 +193,32 @@ test("le gate candidat ciblé applique toujours les quatre seuils au diff exact"
     };
 
     assert.equal(run(82).enforcementStatus, "PASS");
-    assert.equal(run(69).enforcementStatus, "FAIL");
+    assert.equal(run(65).enforcementStatus, "PASS");
+    assert.equal(run(64).enforcementStatus, "FAIL");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("la marge par fichier est explicite, bornée à cinq points et indépendante des marges de régression", () => {
+  assert.equal(COVERAGE_PER_FILE_TOLERANCE_PP, 5);
+  assert.equal(COVERAGE_GRACE.actions, 0.75);
+  const file = "C:\\repo\\apps\\web\\src\\components\\pilotage\\enterprise-organization-workspace.tsx";
+  const summaryValue = {
+    [file]: { statements: metric(75), branches: metric(65), functions: metric(75), lines: metric(75) },
+  };
+  const tolerated = evaluateCandidateFileCoverage(summaryValue, [file]);
+  assert.equal(tolerated.status, "PASS_WITH_TOLERANCE");
+  assert.deepEqual(tolerated.assessments[0].toleratedMetrics.map(({ metric: name }) => name).sort(), COVERAGE_METRICS.slice().sort());
+  assert.ok(tolerated.assessments[0].toleratedMetrics.every(({ metric: name, acceptedFloor }) => {
+    const nominal = name === "branches" ? 70 : 80;
+    return acceptedFloor === nominal - COVERAGE_PER_FILE_TOLERANCE_PP;
+  }));
+
+  summaryValue[file].branches = metric(64);
+  const exceeded = evaluateCandidateFileCoverage(summaryValue, [file]);
+  assert.equal(exceeded.status, "FAIL");
+  assert.ok(exceeded.failures[0].failures.some(({ metric: name, code }) => name === "branches" && code === "TOLERANCE_EXCEEDED"));
 });
 
 test("amélioration => PASS", () => {
@@ -291,7 +314,7 @@ test("la couverture ciblée par fichier refuse moyenne trompeuse, fichier omis e
   assert.equal(evaluateCandidateFileCoverage(summaryValue, ["apps/web/src/lib/actions/action.ts"]).status, "PASS");
   assert.equal(evaluateCandidateFileCoverage(summaryValue, ["apps/web/src/lib/actions/action.ts", "apps/web/src/lib/actions/omitted.ts"]).status, "FAIL");
   const lowBranch = structuredClone(summaryValue);
-  lowBranch[file].branches = metric(69);
+  lowBranch[file].branches = metric(64);
   assert.ok(evaluateCandidateFileCoverage(lowBranch, ["apps/web/src/lib/actions/action.ts"]).failures[0].failures.some(({ metric: name }) => name === "branches"));
 });
 

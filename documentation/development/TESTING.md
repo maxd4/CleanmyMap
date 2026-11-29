@@ -77,9 +77,12 @@ contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 Avant chaque commit Web runtime, le pre-commit matérialise l'index `STAGED` en
 `DYNAMIC_CANDIDATE`, sans lire les changements étrangers de `WORKTREE_LIVE`,
 puis lance `vitest related` et V8 pour les seuls fichiers runtime attribués et
-leurs tests consommateurs. Un résultat sous seuil bloque le commit et impose
-la boucle déficit → assertions comportementales utiles → nouvelle mesure,
-jusqu'à conformité de chaque fichier.
+leurs tests consommateurs. Un résultat plus de 5 points sous sa cible
+nominale par métrique et fichier bloque le commit et impose la boucle déficit
+→ assertions comportementales utiles → nouvelle mesure, jusqu'à atteindre la
+cible ou rester dans cette tolérance. Le gate marque explicitement les métriques
+tolérées ; les marges de régression existantes ne se cumulent pas avec elle.
+Les tests des invariants critiques restent obligatoires.
 
 La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
 sources et tests exécutés, arbre des dépendances, configuration, politique,
@@ -351,11 +354,17 @@ terminé si un objectif important de cette matrice reste sans preuve.
 Pour chaque fichier runtime Web instrumentable créé ou modifié, le cycle requis
 est : implémentation → tests comportementaux → mesure ciblée V8 → inspection
 des éléments non couverts → ajout des tests utiles manquants → nouvelle mesure,
-répétée jusqu'à conformité par fichier. Les seuils de risque sont définis dans
+répétée jusqu'à ce que chaque fichier atteigne la cible nominale ou reste dans
+la tolérance maximale de 5 points de pourcentage sous chaque métrique nominale.
+Les cibles nominales restent les objectifs qualité ; un résultat sous celles-ci
+est affiché `PASS_WITH_TOLERANCE`. La tolérance s'applique une seule fois, sans
+cumul avec les marges de régression existantes, et ne dispense pas des tests
+comportementaux d'invariants critiques de sécurité, d'autorisation, d'intégrité
+des données et de persistance. Les seuils de risque sont définis dans
 [`testing-quality-coverage.md`](./testing-quality-coverage.md). Le périmètre est
 dérivé du diff Git exact base→candidat par `coverage-publication.mjs` ; aucun
 argument contenant une liste de fichiers ne peut l'autoriser ou le réduire.
-Un résultat global moyen ne compense pas un fichier sous seuil. `NOT_MEASURED`
+Un résultat global moyen ne compense pas un fichier sous le plancher toléré. `NOT_MEASURED`
 exige une impossibilité d'instrumentation démontrée, des tests comportementaux
 compensatoires et reste distinct d'un `PASS`. La preuve exacte et conforme est
 requise avant la publication normale du runtime concerné. Les preuves

@@ -38,6 +38,7 @@ function createMembershipSupabase(
   let record = initialRecord;
   let participants = initialRecord?.registration_status === "confirmed" ? 1 : 0;
   const inserted: Array<Record<string, unknown>> = [];
+  const updates: Array<Record<string, unknown>> = [];
   const from = vi.fn((table: string) => {
     let operation: "select" | "insert" | "update" = "select";
     let payload: Record<string, unknown> = {};
@@ -60,6 +61,7 @@ function createMembershipSupabase(
           record = recovery.conflictOnUpdate;
           return { data: null, error: { code: "PGRST116", message: "0 rows updated" } };
         }
+        updates.push(payload);
         record = { ...record, ...payload, updated_at: payload.registered_at };
       }
       participants = record?.registration_status === "confirmed" ? 1 : 0;
@@ -69,7 +71,7 @@ function createMembershipSupabase(
     if (table !== "actions" && table !== "action_registrations") throw new Error(`Unexpected table ${table}`);
     return query;
   });
-  return { supabase: { from } as unknown as SupabaseClient, from, inserted };
+  return { supabase: { from } as unknown as SupabaseClient, from, inserted, updates };
 }
 
 describe("joinActionParticipation eligibility boundary", () => {
@@ -195,5 +197,26 @@ describe("joinActionParticipation membership transitions", () => {
     await expect(cancelActionParticipation(manual.supabase, { actionId: "action-1", userId: "member-3" }))
       .resolves.toMatchObject({ alreadyCancelled: false, participationStatus: "cancelled", participationSource: "manual_add" });
     expect(manual.inserted).toHaveLength(0);
+    expect(manual.updates[0]).toMatchObject({ registration_cancellation_reason: "accepted_cancelled" });
+  });
+
+  it("uses the invitation rejection reason for pending manual registrations and no manual reason for group joins", async () => {
+    const pendingManual = createMembershipSupabase(openAction, {
+      id: "registration-pending-manual", action_id: "action-1", user_id: "invitee", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: "2026-09-11T00:00:00.000Z", updated_at: null, registration_status: "pending",
+      registration_source: "manual_add", registration_cancellation_reason: null,
+    });
+    await expect(cancelActionParticipation(pendingManual.supabase, { actionId: "action-1", userId: "invitee" }))
+      .resolves.toMatchObject({ alreadyCancelled: false, participationStatus: "cancelled" });
+    expect(pendingManual.updates[0]).toMatchObject({ registration_cancellation_reason: "recipient_rejected" });
+
+    const groupJoin = createMembershipSupabase(openAction, {
+      id: "registration-group", action_id: "action-1", user_id: "member-4", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: "2026-09-11T00:00:00.000Z", updated_at: null, registration_status: "confirmed",
+      registration_source: "group_form", registration_cancellation_reason: null,
+    });
+    await expect(cancelActionParticipation(groupJoin.supabase, { actionId: "action-1", userId: "member-4" }))
+      .resolves.toMatchObject({ alreadyCancelled: false, participationStatus: "cancelled" });
+    expect(groupJoin.updates[0]).toMatchObject({ registration_cancellation_reason: null });
   });
 });

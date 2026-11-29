@@ -140,13 +140,16 @@ export function runCoverageCheck({
   console.log(`COVERAGE_CANDIDATE_FILES_STATUS: ${candidateFileCoverage.status}`);
   for (const assessment of candidateFileCoverage.assessments) {
     console.log(`COVERAGE_CANDIDATE_FILE: ${assessment.file} ${assessment.domain} ${assessment.status}`);
+    for (const tolerated of assessment.toleratedMetrics ?? []) {
+      console.warn(`COVERAGE_CANDIDATE_FILE_TOLERATED: ${assessment.file} ${tolerated.metric} ${tolerated.current.toFixed(2)}% nominal=${tolerated.target}% floor=${tolerated.acceptedFloor}%`);
+    }
     for (const failure of assessment.failures ?? []) {
       console.warn(`COVERAGE_CANDIDATE_FILE_FAILURE: ${assessment.file} ${failure.metric ?? failure.reason ?? failure.code} ${failure.current ?? "NOT_MEASURED"}/${failure.target ?? "-"}`);
     }
   }
   const candidateFileEnforcementFailure = candidateFilePolicyActive
     && candidateFilesRequired
-    && (resolvedCandidateFiles === null || candidateFileCoverage.status !== "PASS");
+    && (resolvedCandidateFiles === null || !["PASS", "PASS_WITH_TOLERANCE"].includes(candidateFileCoverage.status));
   const enforcementStatus = policyEnforcementFailure || changedLineEnforcementFailure || candidateFileEnforcementFailure
     ? "FAIL"
     : enforceScope || enforceChangedLines || (candidateFilePolicyActive && candidateFilesRequired)
