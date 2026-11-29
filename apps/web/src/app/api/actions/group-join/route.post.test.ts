@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 
+vi.mock("@/lib/organizations/service", () => ({
+  readOrganization: vi.fn(),
+  OrganizationServiceError: class OrganizationServiceError extends Error {
+    status: number;
+    constructor(message: string, status = 403) { super(message); this.status = status; }
+  },
+}));
+
 import {
   createSupabaseMock,
   getCurrentUserIdentityMock,

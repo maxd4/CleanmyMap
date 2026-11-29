@@ -205,11 +205,12 @@ async function loadJoinableFutureAction(
   const actionMetadata = actionResult
     ? extractActionMetadataFromNotes(actionResult.notes)
     : null;
+  const accessMode = actionResult?.access_mode ?? "public";
   if (
     !actionResult ||
     actionResult.status === "cancelled" ||
-    (accessScope === "public" && actionResult.access_mode !== "public") ||
-    (accessScope === "organization" && actionResult.access_mode !== "public" && actionResult.access_mode !== "internal") ||
+    (accessScope === "public" && accessMode !== "public") ||
+    (accessScope === "organization" && accessMode !== "public" && accessMode !== "internal") ||
     !isJoinableFuturePreAction(
       actionResult,
       actionMetadata ?? { groupJoinEnabled: false },
