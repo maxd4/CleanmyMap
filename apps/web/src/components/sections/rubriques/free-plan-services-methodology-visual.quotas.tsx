@@ -44,6 +44,7 @@ type Props = {
   displayedServices: DisplayedService[];
   githubStats?: GitHubRepositoryStats | null;
   isFrench: boolean;
+  sectionId?: string;
   activeTab: MethodologyTabKey;
   onTabChange: (tab: MethodologyTabKey) => void;
   selectedKey: QuotaDisplayServiceKey;
@@ -56,6 +57,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
   displayedServices,
   githubStats,
   isFrench,
+  sectionId = "impact-services",
   activeTab,
   onTabChange,
   selectedKey,
@@ -79,7 +81,7 @@ export function FreePlanServicesMethodologyVisualQuotas({
 
   return (
     <section
-      id="impact-services"
+      id={sectionId}
       className="rounded-[2.75rem] border border-slate-200 bg-white p-6 text-slate-900 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.24)] md:p-8"
     >
       <div className="space-y-7">

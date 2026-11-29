@@ -97,6 +97,26 @@ test("LEARN runtime dependencies select only public and authenticated LEARN proj
   assert.equal(sourceTest.e2e_should_run, false, "a Web unit test change must not select browser E2E");
 });
 
+test("methodology runtime dependencies select the public methodology E2E without SQL", () => {
+  const cases = [
+    "apps/web/src/components/sections/rubriques/methodologie-page-navigation.tsx",
+    "apps/web/src/components/sections/rubriques/methodologie-page-composition.tsx",
+    "apps/web/src/components/sections/rubriques/methodologie-route-foundations.tsx",
+    "apps/web/src/components/ui/cookie-consent-banner.tsx",
+    "apps/web/src/styles/methodologie.css",
+  ];
+
+  for (const file of cases) {
+    for (const eventName of ["push", "pull_request"]) {
+      const plan = planE2eAndSql({ eventName, changedFiles: [file] });
+      assert.equal(plan.e2e_should_run, true, `${eventName} should select methodology E2E for ${file}`);
+      assert.equal(plan.run_persistent_e2e, true, `${eventName} should use the public E2E lane for ${file}`);
+      assert.equal(plan.playwright_projects, "local public");
+      assert.equal(plan.sql_should_run, false, `${eventName} must not select SQL for ${file}`);
+    }
+  }
+});
+
 test("local SQL contract change selects only that SQL proof without triggering E2E", () => {
   const plan = planE2eAndSql({
     eventName: "push",

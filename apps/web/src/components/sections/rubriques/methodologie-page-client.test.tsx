@@ -12,6 +12,7 @@ import {
   ActionMapMethodologySection,
 } from "./methodologie-page-client";
 import { MethodologiePageClient } from "./methodologie-page-composition";
+import { setMethodologySpaceOpen } from "./methodologie-page-navigation";
 
 import { RouteMethodologySection } from "./route-methodology-section";
 
@@ -23,9 +24,12 @@ vi.mock("@clerk/nextjs", () => ({
   useUser: () => ({ user: currentUser.value }),
 }));
 
-function renderMethodologyPage(currentProfile: "benevole" | "admin" = "benevole") {
+function renderMethodologyPage(
+  currentProfile: "benevole" | "admin" = "benevole",
+  locale: "fr" | "en" = "fr",
+) {
   return renderToStaticMarkup(
-    <SitePreferencesProvider initialLocale="fr">
+    <SitePreferencesProvider initialLocale={locale}>
       <MethodologiePageClient
         currentProfile={currentProfile}
         freePlanServices={[]}
@@ -217,11 +221,11 @@ describe("ActionMapMethodologySection", () => {
     const markup = renderMethodologyPage();
 
     expect(markup).toContain('class="methodology-page relative');
-    expect(markup).toContain('class="methodology-page__ambient');
-    expect(markup).toContain("Calcul de l&#x27;impact");
-    expect(markup).toContain(
-      "Des métriques courtes, lisibles et fondées sur des sources documentées.",
-    );
+    expect(markup).not.toContain('class="methodology-page__ambient');
+    expect(markup).toContain("Données, méthodes de calcul, sources et limites des rubriques CleanMyMap.");
+    expect(markup).toContain('role="tablist"');
+    expect(markup).toContain('role="tabpanel"');
+    for (const command of ["Tout ouvrir", "Tout fermer", "Aller en haut", "Aller en bas"]) expect(markup).toContain(command);
     expect(markup).toContain('class="cmm-disclosure methodology-page__disclosure"');
   });
 
@@ -266,12 +270,17 @@ describe("ActionMapMethodologySection", () => {
     expect(routeIds).not.toContain("reglages");
   });
 
-  it("rend un disclosure réellement vide pour une page sans méthodologie", () => {
+  it("documente chaque rubrique actuelle au lieu de rendre des disclosures vides", () => {
     const markup = renderMethodologyPage();
 
-    expect(markup).toContain(
-      'data-methodology-route-id="dashboard" data-methodology-content="empty"',
-    );
+    expect(markup).not.toContain('data-methodology-content="empty"');
+    for (const id of methodologyRouteIds(markup)) expect(methodologyDisclosureSegment(markup, id)).toContain('data-methodology-content="present"');
+    const dashboard = methodologyDisclosureSegment(markup, "dashboard");
+    expect(dashboard).toContain("Données utilisées");
+    expect(dashboard).toContain("Méthode de lecture");
+    expect(dashboard).toContain("Limites et précautions");
+    expect(dashboard).toContain("dashboard-README.md");
+    expect(markup.match(/id="ai-footprint-methodology-title"/g)).toHaveLength(1);
     expect(markup).toContain(
       'data-methodology-route-id="methodologie" data-methodology-content="present"',
     );
@@ -280,6 +289,54 @@ describe("ActionMapMethodologySection", () => {
     );
     expect(markup).not.toContain("À venir");
     expect(markup).not.toContain("Coming soon");
+  });
+
+  it("transfère les dix sujets explicatifs du formulaire vers leur accordéon avec les sources canoniques", () => {
+    const createAction = methodologyDisclosureSegment(renderMethodologyPage(), "new");
+    const transferIds = [
+      "butts-measures",
+      "butts-provenance",
+      "waste-sorting",
+      "gauges-comparisons",
+      "participants-presence",
+      "location-traces",
+      "duration-schedule",
+      "preparation-safety",
+      "identity-access",
+      "review-confirmation",
+    ];
+
+    expect(createAction.match(/id="methodology-transfer-[^"]+"/g)).toHaveLength(10);
+    for (const id of transferIds) {
+      expect(createAction).toContain(`id="methodology-transfer-${id}"`);
+    }
+    expect(createAction).toContain('href="/docs/product/SCIENTIFIC_PROTOCOL.md"');
+    expect(createAction).toContain('href="/docs/product/methodologie-carte-actions.md"');
+    expect(createAction).toContain("time-contract.ts");
+    expect(createAction).not.toContain("0,22 g/mégot");
+    expect(createAction).not.toContain("sacs_50L");
+  });
+
+  it("keeps transfer foundations and canonical links in English", () => {
+    const createAction = methodologyDisclosureSegment(renderMethodologyPage("benevole", "en"), "new");
+
+    expect(createAction).toContain("Action form explanations");
+    expect(createAction).toContain("Cigarette butts: measurements, moisture and batches");
+    expect(createAction).toContain("Safety alerts, missing or zero values");
+    expect(createAction).toContain('href="/docs/product/SCIENTIFIC_PROTOCOL.md"');
+  });
+
+  it("preserves independent open states across families", () => {
+    const spaces = getNavigationSpacesForProfile("benevole", "exhaustif", "fr");
+    const home = spaces.find((space) => space.id === "home")!;
+    const impact = spaces.find((space) => space.id === "visualize")!;
+    const openedHome = setMethodologySpaceOpen({}, home, true);
+    const openedBoth = setMethodologySpaceOpen(openedHome, impact, true);
+    const closedImpact = setMethodologySpaceOpen(openedBoth, impact, false);
+    for (const item of home.items) expect(closedImpact[item.routeId]).toBe(true);
+    for (const item of impact.items) expect(closedImpact[item.routeId]).toBe(false);
+    expect(openedHome.map).toBeUndefined();
+    expect(spaces).toHaveLength(5);
   });
 
   it("rattache les contenus existants au bon disclosure sans recopier les formules", () => {

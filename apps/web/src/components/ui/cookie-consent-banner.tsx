@@ -63,7 +63,7 @@ export function CookieConsentBanner() {
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 p-4">
+    <div data-cmm-cookie-consent-banner className="fixed bottom-0 left-0 right-0 z-50 p-4">
       <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-900/20 dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-start gap-4">
           <div className="shrink-0">

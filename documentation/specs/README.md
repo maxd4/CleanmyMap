@@ -24,7 +24,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
 | 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |
 | 18 LEARN-4 | Réceptionné ; candidat consommé | Fiches canoniques Mode École |
-| 19 METHOD | Actif | [methodologie-ui](./methodologie-ui/README_CODEX.md) et [transfert formulaire](./methodologie-formulaire-actions-transfert.md) |
+| 19 METHOD | Réceptionné ; candidats et plan de transfert consommés | Fiche canonique `/methodologie` ; tests ciblés et E2E publics réussis |
 | 20 REPORTS-HUB | Actif, séquencement multi-surfaces | Plan dans le document fourni du programme |
 | 21 CHAT | Actif ; preuve SQL distincte | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |

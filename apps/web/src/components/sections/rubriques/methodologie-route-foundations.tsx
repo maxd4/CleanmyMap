@@ -2,7 +2,19 @@ import type { NavigationItem } from "@/lib/navigation";
 import { CmmButton } from "@/components/ui/cmm-button";
 
 type Localized = { fr: string; en: string };
-type MethodologyFoundation = { data: Localized; method: Localized; limits: Localized; source: string };
+type ActionFormTransfer = {
+  id: string;
+  title: Localized;
+  explanation: Localized;
+  sources: readonly string[];
+};
+type MethodologyFoundation = {
+  data: Localized;
+  method: Localized;
+  limits: Localized;
+  source: string;
+  actionFormTransfers?: readonly ActionFormTransfer[];
+};
 
 /** Explanatory presentation of existing route contracts. Never a calculation owner. */
 const FOUNDATIONS: Partial<Record<string, MethodologyFoundation>> = {
@@ -47,6 +59,68 @@ const FOUNDATIONS: Partial<Record<string, MethodologyFoundation>> = {
     method: { fr: "La préparation et la récolte sont séparées. Les masses et mégots conservent leurs unités, leur provenance et leurs versions de conversion ; le bilan suit le circuit normal de validation.", en: "Preparation and collection are separate. Mass and cigarette-butt measurements retain units, provenance and conversion versions; the report follows normal validation." },
     limits: { fr: "Une action planifiée ou publiée n'est pas une action réalisée et admissible aux KPI. Une quantité non mesurée ne devient pas zéro ; une estimation ne remplace pas la mesure brute.", en: "A planned or published action is not a completed action eligible for KPIs. An unmeasured quantity is not zero; an estimate does not replace the raw measurement." },
     source: "02-agir/actions-new/actions-new-README.md",
+    actionFormTransfers: [
+      {
+        id: "butts-measures",
+        title: { fr: "Mégots : mesures, humidité et lots", en: "Cigarette butts: measurements, moisture and batches" },
+        explanation: { fr: "Nombre, masse et volume restent des mesures distinctes. L’état d’humidité et la mesure source unique de chaque lot déterminent ce qui peut être comparé.", en: "Count, mass and volume remain distinct measurements. Moisture state and each batch’s single source measurement determine what can be compared." },
+        sources: ["documentation/product/SCIENTIFIC_PROTOCOL.md", "documentation/product/methodologie-carte-actions.md"],
+      },
+      {
+        id: "butts-provenance",
+        title: { fr: "Mégots : provenance", en: "Cigarette butts: provenance" },
+        explanation: { fr: "Une mesure comptée, mesurée, convertie, estimée ou issue d’un historique non qualifié garde sa provenance ; ces statuts ne sont pas interchangeables.", en: "Counted, measured, converted, estimated and unqualified historical measurements retain their provenance; these statuses are not interchangeable." },
+        sources: ["documentation/product/SCIENTIFIC_PROTOCOL.md"],
+      },
+      {
+        id: "waste-sorting",
+        title: { fr: "Déchets et tri", en: "Waste and sorting" },
+        explanation: { fr: "La ventilation par catégorie sert à lire la composition déclarée et son niveau de cohérence. L’avertissement et les champs de saisie restent visibles dans le formulaire.", en: "Category breakdowns describe declared composition and its consistency. The warning and input fields remain visible in the form." },
+        sources: ["documentation/product/SCIENTIFIC_PROTOCOL.md", "documentation/product/methodologie-carte-actions.md"],
+      },
+      {
+        id: "gauges-comparisons",
+        title: { fr: "Jauges et comparaisons", en: "Gauges and comparisons" },
+        explanation: { fr: "Les repères visuels situent une valeur dans un contexte et gardent leur tolérance et leur incertitude. Une comparaison n’est pas une mesure supplémentaire.", en: "Visual benchmarks place a value in context and retain tolerance and uncertainty. A comparison is not an additional measurement." },
+        sources: ["documentation/product/SCIENTIFIC_PROTOCOL.md"],
+      },
+      {
+        id: "participants-presence",
+        title: { fr: "Participants, école et présence", en: "Participants, schools and attendance" },
+        explanation: { fr: "La composition d’un groupe, les comptes identifiés, les suggestions de classe et la présence observée décrivent des réalités distinctes.", en: "Group composition, identified accounts, school suggestions and observed attendance describe different realities." },
+        sources: ["documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md", "documentation/product/methodologie-carte-actions.md"],
+      },
+      {
+        id: "location-traces",
+        title: { fr: "Localisation, GPS et GPX", en: "Location, GPS and GPX" },
+        explanation: { fr: "Adresse déclarée, coordonnées validées et traces observées gardent leurs sources et provenances. Une trace ne se reconstruit pas à partir d’une simple localisation.", en: "Declared addresses, validated coordinates and observed tracks retain their sources and provenance. A track is not reconstructed from a location alone." },
+        sources: ["documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md", "documentation/product/methodologie-carte-actions.md"],
+      },
+      {
+        id: "duration-schedule",
+        title: { fr: "Durée et créneau", en: "Duration and time slot" },
+        explanation: { fr: "La durée déclarée, les horaires de l’activité et son créneau global restent distincts et cohérents ; les unités et erreurs utiles restent dans l’interface.", en: "Declared duration, activity times and the overall time slot remain distinct and consistent; useful units and errors stay in the interface." },
+        sources: ["documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md", "apps/web/src/lib/actions/time-contract.ts"],
+      },
+      {
+        id: "preparation-safety",
+        title: { fr: "Préparation, matériel et sécurité", en: "Preparation, equipment and safety" },
+        explanation: { fr: "Matériel projeté, checklist, météo et recommandations restent des aides de préparation. Les alertes de sécurité, valeurs absentes ou nulles et consignes éditables restent explicites.", en: "Equipment projections, checklists, weather and recommendations support preparation. Safety alerts, missing or zero values, and editable instructions remain explicit." },
+        sources: ["documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md", "documentation/product/SCIENTIFIC_PROTOCOL.md"],
+      },
+      {
+        id: "identity-access",
+        title: { fr: "Identité, accès et inscriptions", en: "Identity, access and registrations" },
+        explanation: { fr: "Organisateur, comptes associés, invitations, publication et présence non confirmée gardent leurs états propres. Voir une action ne donne aucun droit de modification.", en: "Organizer, linked accounts, invitations, publication and unconfirmed attendance retain distinct states. Viewing an action grants no editing rights." },
+        sources: ["documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md"],
+      },
+      {
+        id: "review-confirmation",
+        title: { fr: "Relecture et confirmation", en: "Review and confirmation" },
+        explanation: { fr: "Valeurs brutes, photos, validation et impact restent séparés. La relecture conserve les erreurs, statuts et confirmation avant envoi.", en: "Raw values, photos, validation and impact remain separate. Review retains errors, statuses and confirmation before submission." },
+        sources: ["documentation/product/SCIENTIFIC_PROTOCOL.md", "documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md"],
+      },
+    ],
   },
   signalement: {
     data: { fr: "Observation ponctuelle de type spot ou lieu propre, position, catégories et preuves photo facultatives.", en: "Point observation of a litter spot or clean place, location, categories and optional photo evidence." },
@@ -124,6 +198,34 @@ export function MethodologyRouteFoundation({ item, locale }: { item: NavigationI
         <CmmButton href={item.href} tone="secondary" size="sm">{fr ? "Consulter la rubrique" : "Open section"}</CmmButton>
         <a className="cmm-text-small font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`https://github.com/maxd4/CleanmyMap/blob/main/documentation/pages_site/routes/${entry.source}`}>{fr ? "Source documentaire canonique" : "Canonical documentation"}</a>
       </div>
+      {entry.actionFormTransfers ? (
+        <section aria-labelledby="methodology-action-form-transfer-title" className="space-y-3 border-t border-slate-200 pt-4">
+          <h3 id="methodology-action-form-transfer-title" className="font-bold cmm-text-primary">
+            {fr ? "Explications du formulaire d’action" : "Action form explanations"}
+          </h3>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {entry.actionFormTransfers.map((transfer) => (
+              <li key={transfer.id} id={`methodology-transfer-${transfer.id}`} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                <h4 className="font-semibold cmm-text-primary">{transfer.title[locale]}</h4>
+                <p className="mt-1 cmm-text-small cmm-text-secondary">{transfer.explanation[locale]}</p>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                  {transfer.sources.map((source) => {
+                    const isRepositorySource = source.startsWith("documentation/pages_site/") || source.startsWith("apps/");
+                    const href = isRepositorySource
+                      ? `https://github.com/maxd4/CleanmyMap/blob/main/${source}`
+                      : `/docs/${source.replace("documentation/", "")}`;
+                    return (
+                      <a key={source} href={href} className="cmm-text-caption font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                        {source.split("/").at(-1)}
+                      </a>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

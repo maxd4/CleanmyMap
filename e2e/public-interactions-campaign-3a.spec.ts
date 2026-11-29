@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { dismissRejectedCookieBanner, startWithoutCookieConsent } from "./browser-validation-consent.mjs";
 
 const evidenceDirectory = path.join(
   process.cwd(),
@@ -15,8 +15,11 @@ const evidence: Array<Record<string, unknown>> = [];
 async function resetBrowserPersistence(page: Page): Promise<void> {
   await page.context().clearCookies();
   await page.addInitScript(() => {
+    const marker = "__cmm_e2e_persistence_reset__";
+    if (window.sessionStorage.getItem(marker) === "1") return;
     window.localStorage.clear();
     window.sessionStorage.clear();
+    window.sessionStorage.setItem(marker, "1");
   });
 }
 
@@ -387,6 +390,121 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       selection,
       exports: "NOT_REPLAYED_CAMPAIGN_1B_PROOF_PRESERVED",
     });
+  });
+
+  test("methodology tabs, bulk controls and deep links remain usable", async ({ page }) => {
+    await resetBrowserPersistence(page);
+    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    const nav = page.getByTestId("methodology-navigation-documentation");
+    await expect(page.locator("[data-cmm-cookie-consent-banner]")).toBeHidden();
+    await expect(nav.getByRole("group", { name: "Commandes de l’onglet actif" })).toBeVisible();
+    const tabs = nav.getByRole("tab");
+    await expect(tabs).toHaveCount(5);
+    const ids = await nav.locator("[id]").evaluateAll((elements) => elements.map((element) => element.id));
+    const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+    expect(duplicateIds).toEqual([]);
+    const impact = nav.getByRole("tab", { name: "Cartographie & Impact" });
+    const home = nav.getByRole("tab", { name: "Accueil & Pilotage" });
+    await expect(impact).toHaveAttribute("aria-selected", "true");
+    const controls = nav.getByRole("group", { name: "Commandes de l’onglet actif" });
+    const activePanel = () => nav.getByRole("tabpanel");
+    const details = () => activePanel().locator("[data-methodology-route-id] > details");
+    await home.click();
+    await expect(home).toHaveAttribute("aria-selected", "true");
+    await controls.getByRole("button", { name: "Tout ouvrir" }).click();
+    const homeCount = await details().count();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(homeCount);
+    await expect(activePanel().getByText("Données utilisées").first()).toBeVisible();
+    await impact.click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
+    await controls.getByRole("button", { name: "Tout ouvrir" }).click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(await details().count());
+    await controls.getByRole("button", { name: "Aller en bas" }).click();
+    await expect(controls).toBeInViewport();
+    await controls.getByRole("button", { name: "Aller en haut" }).click();
+    await expect(impact).toBeInViewport();
+    await controls.getByRole("button", { name: "Tout fermer" }).click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
+    await home.click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(homeCount);
+    await home.focus();
+    await page.keyboard.press("ArrowRight");
+    const actionTab = nav.getByRole("tab", { name: "Agir", exact: true });
+    await expect(actionTab).toHaveAttribute("aria-selected", "true");
+    await expect(actionTab).toBeFocused();
+    await actionTab.focus();
+    await page.keyboard.press("End");
+    await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
+
+    for (const [anchor, tabName] of [
+      ["methodologie-carte-actions", "Cartographie & Impact"],
+      ["methodologie-itineraire", "Agir"],
+      ["indicateurs-impact-terrain", "Cartographie & Impact"],
+      ["modes-affichage", "Cartographie & Impact"],
+      ["methodologie-collecte", "Cartographie & Impact"],
+      ["impact-history", "Cartographie & Impact"],
+    ] as const) {
+      await page.goto(`/methodologie#${anchor}`, { waitUntil: "domcontentloaded" });
+      await expect(nav.getByRole("tab", { name: tabName, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(`#${anchor}`)).toBeVisible();
+    }
+
+    const preferences = await openPreferences(page);
+    for (const mode of ["exhaustif", "minimaliste", "sobre"] as const) {
+      await preferences.locator(`input[name="display-mode"][value="${mode}"]`).check();
+      await expect(page.locator("html")).toHaveAttribute("data-display-mode", mode);
+      await expect(tabs).toHaveCount(5);
+    }
+
+    await preferences.getByRole("combobox", { name: "Choisir la langue" }).selectOption("en");
+    await reloadAfterPossibleLocaleNavigation(page);
+    await expect(nav.getByRole("tablist", { name: "Methodology families" })).toBeVisible();
+    await expect(nav.getByRole("tab")).toHaveCount(5);
+    await expect(nav.getByRole("group", { name: "Active tab controls" })).toContainText("Open all");
+    await nav.getByRole("tab", { name: "Mapping & Impact" }).click();
+    await nav.getByRole("tab", { name: "Act", exact: true }).click();
+    await nav.locator("summary").filter({ hasText: "Create an action" }).click();
+    await expect(nav.getByText("Action form explanations")).toBeVisible();
+    await expect(nav.getByText("Cigarette butts: measurements, moisture and batches")).toBeVisible();
+  });
+
+  test("methodology sticky controls stay clear of cookies and the footer at mobile and desktop widths", async ({ page }) => {
+    await resetBrowserPersistence(page);
+    await startWithoutCookieConsent(page);
+    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    const nav = page.getByTestId("methodology-navigation-documentation");
+    const commands = nav.getByRole("group", { name: "Commandes de l’onglet actif" });
+    await expect(page.getByText("Paramètres de confidentialité")).toBeVisible();
+    await expect(commands).toBeHidden();
+    await page.getByRole("button", { name: "Tout refuser", exact: true }).click();
+    await expect(commands).toBeVisible();
+    await nav.getByRole("tab", { name: "Accueil & Pilotage" }).click();
+    await commands.getByRole("button", { name: "Tout ouvrir" }).click();
+
+    for (const width of [390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, Math.floor(document.documentElement.scrollHeight / 2)));
+      await expect(commands).toBeInViewport();
+      const overlap = await page.evaluate(() => {
+        const toolbar = document.querySelector<HTMLElement>(".methodology-page__commands")?.getBoundingClientRect();
+        const banner = document.querySelector<HTMLElement>("[data-cmm-cookie-consent-banner]")?.getBoundingClientRect();
+        return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, toolbarBottom: toolbar?.bottom ?? 0, bannerTop: banner?.height ? banner.top : window.innerHeight };
+      });
+      expect(overlap.scrollWidth).toBeLessThanOrEqual(overlap.innerWidth);
+      expect(overlap.bannerTop).toBe(844);
+      expect(overlap.toolbarBottom).toBeLessThanOrEqual(overlap.bannerTop + 1);
+      await page.screenshot({ path: path.join(evidenceDirectory, `methodologie-${width}.png`), fullPage: true });
+    }
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const footerOverlap = await page.evaluate(() => {
+      const toolbar = document.querySelector<HTMLElement>(".methodology-page__commands")?.getBoundingClientRect();
+      const footers = [...document.querySelectorAll<HTMLElement>("footer")].filter((footer) => footer.getBoundingClientRect().height > 0);
+      const footer = footers.at(-1)?.getBoundingClientRect();
+      return toolbar && footer ? toolbar.bottom > footer.top && toolbar.top < footer.bottom : false;
+    });
+    expect(footerOverlap).toBe(false);
   });
 
   test("methodology and open-data anchors and internal links reach their targets", async ({ page }) => {

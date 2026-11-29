@@ -30,27 +30,59 @@ les calculs, les sources, les limites et l’infrastructure effectivement suivis
 
 ## Structure runtime par navigation
 
-La page rend une bulle par bloc effectivement retourné par
-`getNavigationSpacesForProfile`, dans son ordre runtime, puis un disclosure par
-page dans l’ordre fourni par ce même contrat. La page demande explicitement le
-mode `exhaustif` afin que son corpus documentaire ne varie pas selon le mode
-d’affichage choisi par l’utilisateur ; le profil courant reste appliqué et le
-profil anonyme conserve le parcours `benevole`.
+La page rend un onglet par bloc effectivement retourné par
+`getNavigationSpacesForProfile`, dans l’ordre runtime (cinq familles courantes).
+Seul l’onglet actif est visible ; Cartographie & Impact est sélectionné par défaut.
+Le corpus reste exhaustif indépendamment du mode d’affichage et respecte le
+profil courant, avec fallback anonyme `benevole`. Aucun bloc ou route hors
+navigation primaire n’est ajouté artificiellement.
 
-Les contenus existants sont associés uniquement à leur `routeId` :
+Un accordéon par rubrique reste fermé par défaut. La barre de commandes
+persistante de l’onglet actif permet de tout ouvrir, tout fermer, revenir au
+début de l’onglet ou atteindre sa fin. Les opérations groupées ne changent
+que les accordéons principaux de la famille sélectionnée ; les divulgations
+internes conservent leur fonctionnement propre. Les ouvertures individuelles
+sont conservées au changement d’onglet. Les ancres historiques sélectionnent
+automatiquement la famille et ouvrent la rubrique cible, puis la font défiler
+à l’écran. Les onglets et commandes sont utilisables au clavier.
 
-- `map` porte la lecture de la carte d’actions, ses scores, couleurs,
-  géométries, sources et limites ;
-- `new` porte le parcours d’itinéraire, dont l’entrée de compatibilité
-  `/sections/route` ;
-- `reports` porte les KPI Impact terrain, les proxys et l’historique ;
-- `methodologie` porte les règles transversales, le versionnement, les modes
-  d’affichage et la transparence méthodologique.
+Les contenus existants restent associés à leur `routeId` :
 
-Les autres pages exposées par la navigation reçoivent leur disclosure sans
-contenu tant qu’aucune méthodologie existante ne leur est attribuée. Les routes
-d’authentification, légales, système, administratives et les routes hors
-navigation primaire ne sont pas ajoutées artificiellement à cette page.
+- `map` : lecture cartographique, scores, couleurs, géométries et limites ;
+- `new` : préparation, mesures et itinéraire, avec lien vers le contrat de création ;
+- `reports` : KPI Impact terrain, proxys et historique ;
+- `methodologie` : règles transversales, modes, versionnement, transparence
+  et scénarios Mon empreinte IA (une seule instance).
+
+Les rubriques qui n’avaient pas de contenu reçoivent une introduction
+documentaire localisée (FR/EN) distinguant données utilisées, méthode et
+limites, avec lien vers l’owner documentaire et la rubrique. Il ne s’agit pas
+de nouveaux calculateurs, coefficients ni d’une certification. Toute méthode
+spécifique non documentée est explicitement signalée. Les autorisations des
+rubriques restent contrôlées par leurs propres contrats.
+Le registre fournit 16 fondations FR/EN pour les rubriques ciblées, sans
+remplacer les quatre sections riches déjà portées par leurs owners existants.
+
+### Explications du formulaire d’action
+
+La rubrique `new` expose en FR/EN les dix sujets d’explication transférés du
+formulaire : mégots (mesures, lots, conversions et provenance), déchets et tri,
+jauges et comparaisons, participants/école/présence, localisation GPS/GPX,
+durée et créneau, préparation/matériel/sécurité, identité/accès/inscriptions,
+puis relecture et confirmation. Les règles détaillées restent dans le protocole
+scientifique, la méthodologie de la carte d’actions, le contrat d’action et la
+fiche canonique du formulaire ; cette page ne recopie pas les formules.
+
+Le transfert concerne uniquement les explications : labels, unités, valeurs,
+statuts, validations, avertissements, alertes de sécurité, contrôles d’accès et
+confirmations de saisie restent dans le formulaire. Aucun payload, calcul,
+permission ni contrat de persistance n’est modifié.
+
+La barre de quatre commandes reste limitée aux rubriques de l’onglet actif.
+Elle est masquée tant que le bandeau de consentement cookies est affiché, puis
+redevient disponible après le choix de consentement ; elle n’intercepte donc
+pas la bannière. Les commandes restent bornées au contenu de la page et ne
+recouvrent pas son pied de page.
 
 La documentation de la page doit également orienter vers la méthodologie spécifique de la carte d'actions :
 
@@ -58,7 +90,7 @@ La documentation de la page doit également orienter vers la méthodologie spéc
 
 ## Section canonique — Indicateurs Impact terrain 2026
 
-La page expose en tête l’ancre `/methodologie#indicateurs-impact-terrain`.
+La page conserve l’ancre `/methodologie#indicateurs-impact-terrain` dans l’accordéon Rapports d’impact.
 Cette section documente les six KPI présents sur la surface Impact terrain :
 
 - Déchets récoltés ;

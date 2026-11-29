@@ -513,9 +513,11 @@ describe("FreePlanServicesMethodologyVisual", () => {
         githubStats,
         isFrench: true,
         initialTab: "quota",
+        sectionId: "quota-services",
       }),
     );
 
+    expect(markup).toContain('id="quota-services"');
     expect(markup).toContain("Quotas &amp; plans des services web");
     expect(markup).toContain("Quotas &amp; plans");
     expect(markup).toContain("Impact carbone");

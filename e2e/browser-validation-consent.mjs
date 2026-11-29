@@ -68,8 +68,10 @@ export async function startWithoutCookieConsent(page) {
 
 /** Shared UI fallback for isolated browser contexts that cannot use storageState. */
 export async function dismissRejectedCookieBanner(page) {
+  const banner = page.locator("[data-cmm-cookie-consent-banner]");
+  const present = await banner.waitFor({ state: "visible", timeout: 5_000 }).then(() => true).catch(() => false);
+  if (!present) return;
   const reject = page.getByRole("button", { name: "Tout refuser", exact: true });
-  if (!(await reject.isVisible().catch(() => false))) return;
   await reject.click();
-  await reject.waitFor({ state: "hidden" });
+  await banner.waitFor({ state: "hidden" });
 }

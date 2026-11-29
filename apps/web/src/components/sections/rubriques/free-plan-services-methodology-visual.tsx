@@ -70,6 +70,7 @@ export function FreePlanServicesMethodologyVisual({
       displayedServices={displayedServices}
       githubStats={githubStats}
       isFrench={isFrench}
+      sectionId={sectionId}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       selectedKey={selectedKey}
