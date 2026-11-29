@@ -232,6 +232,20 @@ test("Web coverage evidence binds the real Vitest MTS config to an exact Git can
     cleanup(root);
   }
 });
+
+test("v3 fingerprints bind the canonical source-path normalizer while v2 remains historical", () => {
+  const root = fixture();
+  try {
+    const pathNormalizer = path.join(root, "scripts", "checks", "coverage-source-paths.mjs");
+    const v2Before = computeConfigurationFingerprint({ repositoryRoot: root, contractVersion: 2 });
+    const v3Before = computeConfigurationFingerprint({ repositoryRoot: root, contractVersion: 3 });
+    fs.appendFileSync(pathNormalizer, "\n// source identity behavior changed\n", "utf8");
+    assert.equal(computeConfigurationFingerprint({ repositoryRoot: root, contractVersion: 2 }), v2Before);
+    assert.notEqual(computeConfigurationFingerprint({ repositoryRoot: root, contractVersion: 3 }), v3Before);
+  } finally {
+    cleanup(root);
+  }
+});
 test("coverage evidence rejects a changed candidate, configuration, or summary", () => {
   const root = fixture();
   try {

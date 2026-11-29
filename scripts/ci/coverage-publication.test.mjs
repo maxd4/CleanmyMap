@@ -24,6 +24,7 @@ import {
   getCoveragePublicationRequirements,
   getCandidateDiffFiles,
   getCandidateInstrumentableWebFiles,
+  buildTargetedWebScope,
   findReusableWebCoverageProof,
   hasSameCoverageCandidateSnapshot,
   resolveCoverageCandidate,
@@ -70,6 +71,23 @@ function runCoveragePublicationGate(options) {
     candidateDiffResolver: options.candidateDiffResolver ?? (() => options.changedFiles ?? []),
   });
 }
+
+test("targeted Web scope rejects summary identities that collide after canonical normalization", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-targeted-summary-collision-"));
+  const metrics = { total: 1, covered: 1 };
+  try {
+    assert.throws(() => buildTargetedWebScope({
+      repositoryRoot: root,
+      exactChangedFiles: [],
+      summary: {
+        "src/feature.ts": { lines: metrics },
+        "apps/web/src/feature.ts": { lines: metrics },
+      },
+    }), /Coverage summary paths collide after normalization/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("le diff réel de publication est calculé depuis deux commits Git, sans allowlist manuelle", () => {
   const fixture = createCoverageIdentityFixture();

@@ -25,7 +25,7 @@ export const MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "mobile",
 export const MOBILE_COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "lcov.info");
 export const MOBILE_COVERAGE_EVIDENCE_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-evidence.json");
 
-const SCOPE_CONFIGURATION_FILES = Object.freeze({
+const LEGACY_SCOPE_CONFIGURATION_FILES = Object.freeze({
   web: Object.freeze([
     "apps/web/vitest.config.mts",
     "apps/web/package.json",
@@ -45,6 +45,11 @@ const SCOPE_CONFIGURATION_FILES = Object.freeze({
     "scripts/checks/coverage-evidence.mjs",
   ]),
 });
+
+const SCOPE_CONFIGURATION_FILES = Object.freeze(Object.fromEntries(Object.entries(LEGACY_SCOPE_CONFIGURATION_FILES).map(([scope, files]) => [
+  scope,
+  Object.freeze([...files, "scripts/checks/coverage-source-paths.mjs"]),
+])));
 
 const SCOPE_REPORTS = Object.freeze({
   web: Object.freeze({
@@ -123,7 +128,7 @@ function readCandidateFile(repositoryRoot, relativePath, candidateRef = null) {
 
 export function computeConfigurationFingerprint({ repositoryRoot = process.cwd(), candidateRef = null, scope = "web", contractVersion = COVERAGE_EVIDENCE_VERSION } = {}) {
   assertSafeDirectoryRoot(repositoryRoot, { label: "coverage repository root" });
-  const configurationFiles = SCOPE_CONFIGURATION_FILES[scope];
+  const configurationFiles = (contractVersion === 2 ? LEGACY_SCOPE_CONFIGURATION_FILES : SCOPE_CONFIGURATION_FILES)[scope];
   if (!configurationFiles) throw new Error(`Coverage evidence is not implemented for scope: ${scope}.`);
   const hash = createHash("sha256");
   for (const relativePath of configurationFiles) {

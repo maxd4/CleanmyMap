@@ -15,6 +15,7 @@ import {
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "./prepare-sonarqube-coverage.mjs";
 import { normalizeQualityScope } from "./quality-scope.mjs";
+import { normalizeCoverageSourcePath, normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 
 const COVERAGE_INSIGHTS_SCHEMA_VERSION = 1;
 export const COVERAGE_WARNING_THRESHOLD = 80;
@@ -30,17 +31,7 @@ function readJson(filePath, fsApi = fs) {
   return JSON.parse(fsApi.readFileSync(filePath, "utf8"));
 }
 function pathFromReport(raw, { root, sourceRoot }) {
-  const value = normalize(raw);
-  if (!value) throw new Error("coverage report contains an empty source path");
-  const isAbsolute = path.isAbsolute(value) || path.win32.isAbsolute(value);
-  const rootedValue = sourceRoot !== "." && !value.startsWith(`${normalize(sourceRoot)}/`)
-    ? path.join(normalize(sourceRoot), value)
-    : value;
-  const absolute = isAbsolute ? path.resolve(value) : path.resolve(root, ...rootedValue.split("/"));
-  const relative = normalize(path.relative(root, absolute));
-  if (relative.startsWith("../") || relative === ".." || path.isAbsolute(relative)) throw new Error(`coverage source escapes repository: ${raw}`);
-  if (sourceRoot !== "." && !relative.startsWith(`${normalize(sourceRoot)}/`)) throw new Error(`coverage source is outside ${sourceRoot}: ${raw}`);
-  return relative;
+  return normalizeCoverageSourcePath(raw, { repositoryRoot: root, sourceRoot });
 }
 
 function metric(covered, total, source, state) {
@@ -65,12 +56,15 @@ function stableId(scope, file, line, block, branch) {
 
 function parseLcov(content, definition, root) {
   const records = new Map();
+  const seenSources = new Set();
   let current = null;
   const finish = () => { if (current) { records.set(current.path, current); current = null; } };
   for (const rawLine of String(content).split(/\r?\n/)) {
     if (rawLine.startsWith("SF:")) {
       finish();
       const filePath = pathFromReport(rawLine.slice(3), { root, sourceRoot: definition.sourceRoot });
+      if (seenSources.has(filePath)) throw new Error(`${definition.scope} LCOV sources collide after normalization: ${filePath}.`);
+      seenSources.add(filePath);
       current = { path: filePath, lines: new Map(), branches: [], functions: new Map() };
       continue;
     }
@@ -223,8 +217,11 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
     const records = definition.format === "cobertura"
       ? parseCobertura(fsApi.readFileSync(repositoryPath(root, definition.coveragePath), "utf8"), definition, root)
       : parseLcov(fsApi.readFileSync(repositoryPath(root, definition.lcovPath), "utf8"), definition, root);
-    const summaryRows = summary
-      ? new Map(Object.entries(summary).filter(([key]) => key !== "total").map(([key, row]) => [pathFromReport(key, { root, sourceRoot: definition.sourceRoot }), row]))
+    const normalizedSummary = summary
+      ? normalizeCoverageSummarySources(summary, { repositoryRoot: root, sourceRoot: definition.sourceRoot })
+      : null;
+    const summaryRows = normalizedSummary
+      ? new Map(Object.entries(normalizedSummary).filter(([key]) => key !== "total"))
       : new Map();
     const state = evidenceState;
     const files = [];

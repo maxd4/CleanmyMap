@@ -194,12 +194,8 @@ function readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, base
   return { manifest, manifestPath };
 }
 
-function coverageRow(summary, repositoryRoot, relativePath) {
-  const normalized = normalizeCoverageSummarySources(summary, { repositoryRoot, sourceRoot: "apps/web" });
-  return normalized[`apps/web/${relativePath}`] ?? null;
-}
-
-function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {
+export function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, candidateSha, baseSha, exactChangedFiles, summary }) {
+  const normalizedSummary = normalizeCoverageSummarySources(summary, { repositoryRoot: reportRoot, sourceRoot: "apps/web" });
   const instrumentedFiles = exactChangedFiles
     .filter((file) => isWebFile(file))
     .map((file) => normalizePath(file).replace(/^apps\/web\//, ""))
@@ -208,7 +204,7 @@ function buildTargetedWebScope({ repositoryRoot, reportRoot = repositoryRoot, ca
     .sort((left, right) => left.localeCompare(right, "en"));
   const { manifest, manifestPath } = readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, baseSha);
   const files = instrumentedFiles.map((file) => {
-    const row = coverageRow(summary, reportRoot, file);
+    const row = normalizedSummary[`apps/web/${file}`] ?? null;
     if (!row) throw new Error(`Targeted V8 report omits a changed instrumentable file: ${file}.`);
     const metrics = {};
     for (const metric of ["statements", "branches", "functions", "lines"]) {

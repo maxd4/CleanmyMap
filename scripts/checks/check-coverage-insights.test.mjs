@@ -138,6 +138,24 @@ test("accepte la convention V8 BRDA -1 comme branche non exécutée", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("rejette les sources LCOV dupliquées après normalisation canonique", () => {
+  const root = tempRoot();
+  try {
+    fixture(root);
+    fs.writeFileSync(path.join(root, "apps", "web", "coverage", "lcov.info"), [
+      "TN:", "SF:src/fixture.ts", "DA:1,1", "end_of_record",
+      "SF:apps/web/src/fixture.ts", "DA:1,1", "end_of_record", "",
+    ].join("\n"));
+    const result = buildCoverageInsightsReport({
+      root, auditedSha: sha, reports: [definition],
+      validateSonar: () => [{ status: "VALID" }],
+      validateEvidence: () => ({ gitHead: sha }),
+    });
+    assert.equal(result.scopes[0].state, "MEASUREMENT_FAILED");
+    assert.match(result.scopes[0].diagnostics[0].message, /LCOV sources collide after normalization/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("une évidence absente est signalée sans fabriquer un warning de seuil", () => {
   const root = tempRoot();
   try {
