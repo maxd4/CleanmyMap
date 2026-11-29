@@ -4,6 +4,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { chromium } from "playwright";
+import { createRejectedCookieConsentStorageState } from "../../../e2e/browser-validation-consent.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
 const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
@@ -130,22 +131,18 @@ async function clickFirstVisible(page, selectors, label) {
   return false;
 }
 
-async function executeAction(page, action) {
+export async function executeAction(page, action) {
   switch (action.type) {
     case "close-cookie-banner":
-      return clickFirstVisible(
-        page,
-        [
-          page.getByRole("button", {
-            name: /tout accepter|accepter tout|accepter|accept all|accept/i,
-          }),
-          page.locator("button").filter({
-            hasText: /tout accepter|accepter tout|accepter|accept all|accept/i,
-          }),
-          page.locator('[data-testid*="cookie" i] button'),
-        ],
-        "close-cookie-banner",
-      );
+      {
+        const banner = page.locator("[data-cmm-cookie-consent-banner]");
+        const rejectionName = /^(?:tout refuser|refuser tout|refuser|reject all|reject)$/i;
+        return clickFirstVisible(
+          page,
+          [banner.getByRole("button", { name: rejectionName })],
+          "close-cookie-banner",
+        );
+      }
     case "open-block-menu":
       return clickFirstVisible(
         page,
@@ -196,6 +193,20 @@ async function executeAction(page, action) {
     default:
       return false;
   }
+}
+
+export async function installRejectedCookieConsent(context, targetBaseUrl = baseUrl) {
+  const rejectedState = createRejectedCookieConsentStorageState(targetBaseUrl);
+  if (!rejectedState) return false;
+
+  await context.addCookies(rejectedState.cookies);
+  for (const originState of rejectedState.origins) {
+    await context.addInitScript(({ origin, entries }) => {
+      if (window.location.origin !== origin) return;
+      for (const entry of entries) window.localStorage.setItem(entry.name, entry.value);
+    }, { origin: originState.origin, entries: originState.localStorage });
+  }
+  return true;
 }
 
 async function runActions(page, actions, phase) {
@@ -275,6 +286,7 @@ async function main() {
     hasTouch: false,
     reducedMotion: "reduce",
   });
+  await installRejectedCookieConsent(context, baseUrl);
 
   const page = await context.newPage();
   page.setDefaultTimeout(8000);

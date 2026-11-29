@@ -15,7 +15,8 @@ npm run screenshots:screen
 
 ## Ce que fait la commande
 
-- charge la liste canonique des routes depuis [`capture-routes.mjs`](./capture-routes.mjs)
+- charge les routes canoniques de `INDEX.md` via le parseur commun de dérive
+  depuis [`capture-routes.mjs`](./capture-routes.mjs)
 - ouvre chaque route dans Playwright
 - attend le chargement, fait un auto-scroll et laisse la page se stabiliser
 - exécute les actions de pré-capture déclarées dans la configuration
@@ -39,9 +40,13 @@ Ce contrôle sert à vérifier :
 
 ## Actions avant capture
 
+Les captures locales seedent le refus des cookies et la désactivation analytics
+avant la première navigation. Un `storageState` fourni reste chargé pour les
+sessions authentifiées ; seul le choix cookies est remplacé par le refus local.
+
 La configuration supporte des actions optionnelles avant capture :
 
-- fermer le bandeau cookies
+- refuser les cookies si le bandeau est présent
 - ouvrir un menu de bloc
 - ouvrir le menu de préférences
 - cliquer le menu profil

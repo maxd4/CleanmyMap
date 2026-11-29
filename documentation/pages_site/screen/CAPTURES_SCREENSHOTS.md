@@ -109,11 +109,13 @@ Les pages principales génèrent automatiquement des captures PNG dans
 - **Optimisation** : le rendu est généré en full page desktop pour réduire les captures manuelles
 
 ### Configuration des routes
-Les routes sont lues depuis `documentation/pages_site/screen/capture-routes.mjs`, qui s'appuie sur le registre canonique exporté par `documentation/pages_site/generate-canonical-pages.mjs`.
+Les routes sont lues depuis `documentation/pages_site/INDEX.md` par
+`capture-routes.mjs`, via le parseur commun utilisé par l'audit de dérive des
+pages. Les alias, redirections et patterns dynamiques ne sont pas capturés.
 
 ### Actions avant capture
 Le pipeline supporte des actions optionnelles avant capture :
-- fermer le bandeau cookies
+- refuser les cookies si le bandeau est présent
 - ouvrir un menu de bloc
 - ouvrir le menu de préférences
 - cliquer le menu profil

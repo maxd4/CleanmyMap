@@ -255,7 +255,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     ["reject", "Tout refuser", false],
   ] as const) {
     test(`cookie consent ${label} persists after reload`, async ({ page }) => {
-      await resetBrowserPersistence(page);
+      await startWithoutCookieConsent(page);
       await page.goto("/", { waitUntil: "domcontentloaded" });
       const banner = page.getByText("Paramètres de confidentialité", { exact: true });
       await expect(banner).toBeVisible();
@@ -277,8 +277,23 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
         choice: analytics ? "accepted" : "rejected",
         analytics,
       });
+      expect(persisted.analyticsCookie).toBe(`cleanmymap_analytics_consent=${analytics ? "1" : "0"}`);
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(banner).toBeHidden();
+      const reloaded = await page.evaluate(() => ({
+        consent: JSON.parse(localStorage.getItem("cleanmymap_cookie_consent") ?? "null") as {
+          choice?: string;
+          analytics?: boolean;
+        } | null,
+        analyticsCookie: document.cookie
+          .split("; ")
+          .find((value) => value.startsWith("cleanmymap_analytics_consent=")) ?? null,
+      }));
+      expect(reloaded.consent).toMatchObject({
+        choice: analytics ? "accepted" : "rejected",
+        analytics,
+      });
+      expect(reloaded.analyticsCookie).toBe(persisted.analyticsCookie);
       await assertNoConsoleErrors(page, `cookie-consent-${label}`);
       evidence.push({
         id: `E2E-3A-COOKIE-CONSENT-${label.toUpperCase()}`,
@@ -286,6 +301,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
         INTERACTION: "INTERACTION_OK",
         END_TO_END: "END_TO_END_OK",
         persisted,
+        reloaded,
         bannerAfterReload: false,
       });
     });

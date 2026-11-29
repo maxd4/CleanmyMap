@@ -1,8 +1,13 @@
+import fs from "node:fs";
 import path from "node:path";
-import { entries } from "../generate-canonical-pages.mjs";
+import { fileURLToPath } from "node:url";
+import { extractIndexEntries } from "../../../scripts/checks/pages-site-route-drift-routes.mjs";
 import { closeCookieBanner } from "./capture-actions.mjs";
 
+const pagesSiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const routesRoot = path.join(pagesSiteRoot, "routes");
 const screenRoot = path.resolve("artifacts/screenshots/pages-site");
+const indexEntries = extractIndexEntries(fs.readFileSync(path.join(pagesSiteRoot, "INDEX.md"), "utf8"));
 
 const DEFAULT_ACTIONS = [closeCookieBanner("pre")];
 
@@ -19,18 +24,18 @@ const routeOverrides = new Map([
   ["/onboarding/localisation", { actions: [closeCookieBanner("pre")] }],
 ]);
 
-export const screenCaptureRoutes = entries.map((entry) => {
-  const override = routeOverrides.get(entry.route);
+export const screenCaptureRoutes = indexEntries
+  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
+  .map((entry) => {
+    const ownerDirectory = path.dirname(path.resolve(pagesSiteRoot, entry.readmePath));
+    const [family, slug] = path.relative(routesRoot, ownerDirectory).split(path.sep);
+    const override = routeOverrides.get(entry.route);
 
-  return {
-    id: `${entry.family}:${entry.slug}`,
-    route: entry.route,
-    slug: entry.slug,
-    family: entry.family,
-    title: entry.title,
-    kind: entry.kind,
-    status: entry.status,
-    actions: override?.actions ?? DEFAULT_ACTIONS,
-    outputPath: path.join(screenRoot, entry.family, entry.slug, "desktop.png"),
-  };
-});
+    return {
+      route: entry.route,
+      slug,
+      family,
+      actions: override?.actions ?? DEFAULT_ACTIONS,
+      outputPath: path.join(screenRoot, family, slug, "desktop.png"),
+    };
+  });
