@@ -8,10 +8,15 @@ const inviteRequestId = "00000000-0000-4000-8000-000000000204";
 const acceptRequestId = "00000000-0000-4000-8000-000000000205";
 const transferRequestId = "00000000-0000-4000-8000-000000000206";
 const cleanupRequestId = "00000000-0000-4000-8000-000000000207";
+const moveSiteRequestId = "00000000-0000-4000-8000-000000000208";
+const moveActionId = "00000000-0000-4000-8000-000000000209";
+const moveRequestId = "00000000-0000-4000-8000-000000000210";
 const ownerId = "enterprise-concurrency-owner";
 const successorId = "enterprise-concurrency-successor";
 const writerAName = "enterprise-transfer-writer";
 const writerBName = "enterprise-leave-writer";
+const moveWriterAName = "enterprise-move-writer-a";
+const moveWriterBName = "enterprise-move-writer-b";
 const run = (sql, timeoutMs = 20_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,6 +49,7 @@ delete from public.organization_campaigns
 where organization_id = (select id from public.organizations where partner_entry_id = 'test-enterprise-concurrency');
 delete from public.action_organizations
 where organization_id = (select id from public.organizations where partner_entry_id = 'test-enterprise-concurrency');
+delete from public.actions where id = '00000000-0000-4000-8000-000000000209';
 delete from public.organization_sites
 where organization_id = (select id from public.organizations where partner_entry_id = 'test-enterprise-concurrency');
 delete from public.organization_memberships
@@ -129,6 +135,45 @@ try {
   const final = await run(`select count(*) filter(where member_role='owner' and state='active')::text || ':' || count(*) filter(where clerk_user_id='${ownerId}' and state='revoked')::text || ':' || count(*) filter(where clerk_user_id='${successorId}' and member_role='owner' and state='active')::text from public.organization_memberships where organization_id='${organizationId}'::uuid;`);
   assert.equal(final.stdout.trim(), "1:1:1", "transfer followed by a waiting departure must preserve one active owner and revoke only the departing owner");
   console.log("EXECUTED_DB_CONTRACT: Enterprise organization transfer and departure serialize across two PostgreSQL sessions without orphaning ownership.");
+
+  const siteResult = await run(`
+    begin;
+    ${serviceClaims(successorId)}
+    select public.mutate_organization_site('${organizationId}'::uuid,'${successorId}',null::uuid,'Concurrent move site',false,'${moveSiteRequestId}');
+    commit;
+  `);
+  const siteId = siteResult.stdout.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi)?.at(-1) ?? "";
+  assert.match(siteId, /^[0-9a-f-]{36}$/i, "move fixture must create a persisted site");
+  await run(`
+    begin;
+    set local role postgres;
+    insert into public.actions(id,created_by_clerk_id,actor_name,action_date,location_label,status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id,organizer_name)
+    values ('${moveActionId}'::uuid,'${successorId}','Concurrency Owner',current_date+10,'Concurrent move fixture','approved',now(),'{}','action','pre_action','public','visible','company','enterprise-concurrency-ref','Concurrency Enterprise');
+    insert into public.action_organizations(action_id,organization_id,linked_by_clerk_id)
+    values ('${moveActionId}'::uuid,'${organizationId}'::uuid,'${successorId}');
+    commit;
+  `);
+  const moveA = run(`
+    begin;
+    ${serviceClaims(successorId)}
+    select set_config('application_name','${moveWriterAName}',true);
+    select public.move_organization_action_site('${organizationId}'::uuid,'${successorId}','${moveActionId}'::uuid,'${siteId}'::uuid,'${moveRequestId}');
+    select pg_sleep(1.5);
+    commit;
+  `);
+  await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${moveWriterAName}' and wait_event='PgSleep') then 'MOVE_HOLDS_REQUEST_LOCK' else 'MOVE_NOT_READY' end;`, "MOVE_HOLDS_REQUEST_LOCK");
+  const moveB = run(`
+    begin;
+    ${serviceClaims(successorId)}
+    select set_config('application_name','${moveWriterBName}',true);
+    select public.move_organization_action_site('${organizationId}'::uuid,'${successorId}','${moveActionId}'::uuid,'${siteId}'::uuid,'${moveRequestId}');
+    commit;
+  `);
+  await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${moveWriterBName}' and wait_event_type='Lock') then 'MOVE_RETRY_WAITS_FOR_REPLAY' else 'MOVE_RETRY_NOT_WAITING' end;`, "MOVE_RETRY_WAITS_FOR_REPLAY");
+  await Promise.all([moveA, moveB]);
+  const moved = await run(`select (select site_id='${siteId}'::uuid from public.action_organizations where organization_id='${organizationId}'::uuid and action_id='${moveActionId}'::uuid)::text || ':' || (select count(*)::text from public.organization_audit where request_id='${moveRequestId}');`);
+  assert.equal(moved.stdout.trim(), "true:1", "concurrent exact move replay must persist one relation update and one audit row");
+  console.log("EXECUTED_DB_CONTRACT: Enterprise action move serializes concurrent retries by request ID and records one audited relation update.");
 } finally {
   await run(cleanup);
 }

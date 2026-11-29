@@ -28,6 +28,15 @@ describe("organization command boundary", () => {
     expect(organizationCommandSchema.safeParse({ ...base, operation: "detach_action", actionId: "bad", siteId: null }).success).toBe(false);
     expect(organizationCommandSchema.safeParse({ ...base, operation: "unlink_action", actionId: "00000000-0000-4000-8000-000000000003", siteId: null }).success).toBe(false);
   });
+  it("validates responsibility assignments and authorized action moves", () => {
+    const membershipId = "00000000-0000-4000-8000-000000000011";
+    const siteId = "00000000-0000-4000-8000-000000000012";
+    const actionId = "00000000-0000-4000-8000-000000000013";
+    expect(organizationCommandSchema.safeParse({ ...base, operation: "membership_assignment", membershipId, role: "site_manager", siteId }).success).toBe(true);
+    expect(organizationCommandSchema.safeParse({ ...base, operation: "membership_assignment", membershipId, role: "site_manager", siteId: null }).success).toBe(false);
+    expect(organizationCommandSchema.safeParse({ ...base, operation: "membership_assignment", membershipId, role: "manager", siteId }).success).toBe(false);
+    expect(organizationCommandSchema.safeParse({ ...base, operation: "move_action", actionId, siteId: null }).success).toBe(true);
+  });
   it("rejects impossible dates and inverted periods", () => {
     const scope = { organizationId, siteId: null, campaignId: null, from: "2026-02-30", to: "2026-03-05" };
     expect(organizationReportScopeSchema.safeParse(scope).success).toBe(false);

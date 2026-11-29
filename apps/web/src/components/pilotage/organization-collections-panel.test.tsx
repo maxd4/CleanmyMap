@@ -148,4 +148,23 @@ describe("organization collection panel", () => {
       window.confirm = previousConfirm;
     }
   });
+
+  it("lets organization managers move a linked action to the central scope and hides that control from local managers", async () => {
+    const onMove = vi.fn();
+    const site = "00000000-0000-4000-8000-000000000061";
+    const linked = { ...base, role: "manager" as const, sites: [{ id: site, name: "Nord", archived_at: null }], actions: [{ ...action, site_id: site }] };
+    const host = document.createElement("div"); document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<OrganizationCollectionsPanel workspace={linked} locale="fr" busy={false} offset={0} onPage={() => undefined} onMoveAction={onMove} />));
+      const select = host.querySelector('select[aria-label="Déplacer l’établissement: Collecte Alpha"]') as HTMLSelectElement;
+      const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+      setSelect?.call(select, "");
+      await act(async () => select.dispatchEvent(new Event("change", { bubbles: true })));
+      await act(async () => select.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+      expect(onMove).toHaveBeenCalledWith(action.id, null);
+    } finally { await act(async () => root.unmount()); host.remove(); }
+    const local = renderToStaticMarkup(<OrganizationCollectionsPanel workspace={{ ...linked, role: "site_manager" }} locale="fr" busy={false} offset={0} onPage={() => undefined} onMoveAction={onMove} />);
+    expect(local).not.toContain("Déplacer l’établissement");
+  });
 });

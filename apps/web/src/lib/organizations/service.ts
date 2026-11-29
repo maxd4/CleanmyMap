@@ -1,7 +1,7 @@
 import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { organizationMembershipListSchema, organizationWorkspaceSchema, type OrganizationCommand } from "./contracts";
+import { organizationCampaignCalendarSchema, organizationMembershipListSchema, organizationWorkspaceSchema, type OrganizationCommand } from "./contracts";
 
 export class OrganizationServiceError extends Error {
   constructor(public readonly status: number) { super("Organization operation unavailable"); }
@@ -83,6 +83,14 @@ export async function readOrganization(actor: string, organizationId: string, of
   check(membersError);
   return organizationWorkspaceSchema.parse({ ...data, members: (members ?? []).map(mapTeamMember) });
 }
+export async function readOrganizationCampaignCalendar(actor: string, organizationId: string) {
+  const memberships = await listOrganizations(actor);
+  const membership = memberships.find((entry) => entry.organization_id === organizationId && entry.state === "active");
+  if (!membership || (membership.member_role !== "owner" && membership.member_role !== "manager")) throw new OrganizationServiceError(403);
+  const { data, error } = await getSupabaseServerClient(true).rpc("read_organization_campaign_calendar", { p_org: organizationId, p_actor: actor });
+  check(error);
+  return organizationCampaignCalendarSchema.parse(data);
+}
 export async function mutateOrganization(actor: string, command: OrganizationCommand) {
   const client = getSupabaseServerClient(true);
   const common = { p_org: command.organizationId, p_actor: actor, p_request: command.requestId };
@@ -117,8 +125,18 @@ export async function mutateOrganization(actor: string, command: OrganizationCom
     check(error);
     return;
   }
+  if (command.operation === "membership_assignment") {
+    const { error } = await client.rpc("assign_organization_membership_site", { ...common, p_membership: command.membershipId, p_role: command.role, p_site: command.siteId });
+    check(error);
+    return;
+  }
   if (command.operation === "link_action") {
     const { error } = await client.rpc("link_organization_action", { ...common, p_action: command.actionId, p_site: command.siteId });
+    check(error);
+    return;
+  }
+  if (command.operation === "move_action") {
+    const { error } = await client.rpc("move_organization_action_site", { ...common, p_action: command.actionId, p_site: command.siteId });
     check(error);
     return;
   }

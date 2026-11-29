@@ -51,7 +51,7 @@ describe("organization team panel", () => {
     const revokedItem = [...host.querySelectorAll("li")].find((item) => item.textContent?.includes("Ancien"));
     expect(revokedItem?.querySelector("button")).toBeNull();
     const inviteItem = [...host.querySelectorAll("li")].find((item) => item.textContent?.includes("Invité"));
-    await act(async () => inviteItem?.querySelector("button")?.click());
+    await act(async () => [...(inviteItem?.querySelectorAll("button") ?? [])].find(button => button.textContent === "Révoquer")?.click());
     expect(onMutate).toHaveBeenCalledWith(orgId, { operation: "revoke", membershipId: membershipId(12) });
   });
 
@@ -77,5 +77,26 @@ describe("organization team panel", () => {
     expect(host.textContent).toContain("My team");
     expect(host.textContent).toContain("No active members.");
     expect(host.textContent).toContain("Leave organization");
+  });
+
+  it("lets only an owner change a local manager assignment within active sites", async () => {
+    const workspace = emptyWorkspace();
+    workspace.sites = [
+      { id: membershipId(31), name: "Nord", archived_at: null },
+      { id: membershipId(32), name: "Sud", archived_at: "2026-11-28T00:00:00.000Z" },
+    ];
+    workspace.members = [{ id: membershipId(12), member_role: "member", state: "active", site_id: null, label: "Sam", is_self: false, expires_at: null }];
+    const onMutate = await render(workspace);
+    const item = [...host.querySelectorAll("li")].find(row => row.textContent?.includes("Sam"));
+    const selects = item?.querySelectorAll("select");
+    const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+    setSelect?.call(selects?.[0], "site_manager");
+    await act(async () => selects?.[0]?.dispatchEvent(new Event("change", { bubbles: true })));
+    const localSiteSelect = item?.querySelectorAll("select")[1];
+    setSelect?.call(localSiteSelect, membershipId(31));
+    await act(async () => localSiteSelect?.dispatchEvent(new Event("change", { bubbles: true })));
+    await act(async () => item?.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect([...item?.querySelectorAll("option") ?? []].map(option => option.textContent)).not.toContain("Sud");
+    expect(onMutate).toHaveBeenCalledWith(orgId, { operation: "membership_assignment", membershipId: membershipId(12), role: "site_manager", siteId: membershipId(31) });
   });
 });

@@ -164,7 +164,9 @@ describe("organization mutation RPC routing", () => {
     { operation: "transfer_owner", membershipId: "00000000-0000-4000-8000-000000000010" },
     { operation: "leave" },
     { operation: "site", siteId: null, name: "Siège", archive: false },
+    { operation: "membership_assignment", membershipId: "00000000-0000-4000-8000-000000000041", role: "site_manager", siteId: "00000000-0000-4000-8000-000000000032" },
     { operation: "link_action", actionId: "00000000-0000-4000-8000-000000000030", siteId: null },
+    { operation: "move_action", actionId: "00000000-0000-4000-8000-000000000030", siteId: "00000000-0000-4000-8000-000000000032" },
     { operation: "detach_action", actionId: "00000000-0000-4000-8000-000000000031", siteId: "00000000-0000-4000-8000-000000000032" },
     { operation: "campaign", campaignId: null, title: "Campagne", startsOn: "2026-01-01", endsOn: "2026-12-31", targetActions: null, state: "draft" },
     { operation: "campaign_action", campaignId: "00000000-0000-4000-8000-000000000040", actionId: "00000000-0000-4000-8000-000000000030", remove: true },
@@ -175,12 +177,30 @@ describe("organization mutation RPC routing", () => {
     await mutateOrganization("owner-session-id", organizationCommandSchema.parse({ organizationId, requestId, ...specific }));
     const rpcName = specific.operation === "leave" ? "leave_organization"
       : specific.operation === "site" ? "mutate_organization_site"
+        : specific.operation === "membership_assignment" ? "assign_organization_membership_site"
         : specific.operation === "link_action" ? "link_organization_action"
+          : specific.operation === "move_action" ? "move_organization_action_site"
         : specific.operation === "detach_action" ? "unlink_organization_action"
           : specific.operation === "campaign" ? "mutate_organization_campaign"
             : specific.operation === "campaign_action" ? "link_organization_campaign_action"
               : "mutate_organization_membership";
     expect(mocks.rpc).toHaveBeenCalledWith(rpcName, expect.objectContaining({ p_org: organizationId, p_actor: "owner-session-id", p_request: requestId }));
+  });
+
+  it("loads campaign calendar only for active organization owners and managers", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name === "list_my_organizations"
+      ? { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: "00000000-0000-4000-8000-000000000010", member_role: "manager", state: "active" }], error: null }
+      : { data: [{ campaign_id: "00000000-0000-4000-8000-000000000040", actions: [], actions_has_more: false }], error: null });
+    const { readOrganizationCampaignCalendar } = await import("./service");
+    const result = await readOrganizationCampaignCalendar("manager-session-id", organizationId);
+    expect(result[0]?.campaign_id).toBe("00000000-0000-4000-8000-000000000040");
+    expect(mocks.rpc).toHaveBeenCalledWith("read_organization_campaign_calendar", { p_org: organizationId, p_actor: "manager-session-id" });
+
+    mocks.rpc.mockImplementation(async (name: string) => name === "list_my_organizations"
+      ? { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: "00000000-0000-4000-8000-000000000010", member_role: "site_manager", state: "active" }], error: null }
+      : { data: [], error: null });
+    await expect(readOrganizationCampaignCalendar("site-session-id", organizationId)).rejects.toMatchObject({ status: 403 });
+    expect(mocks.rpc).not.toHaveBeenCalledWith("read_organization_campaign_calendar", { p_org: organizationId, p_actor: "site-session-id" });
   });
 
   it("preserves authorization and conflict statuses for mutations", async () => {

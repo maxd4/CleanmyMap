@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   rateLimit: vi.fn(),
   listOrganizations: vi.fn(),
   readOrganization: vi.fn(),
+  readOrganizationCampaignCalendar: vi.fn(),
   mutateOrganization: vi.fn(),
 }));
 
@@ -13,6 +14,7 @@ vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticat
 vi.mock("@/lib/organizations/service", () => ({
   listOrganizations: mocks.listOrganizations,
   readOrganization: mocks.readOrganization,
+  readOrganizationCampaignCalendar: mocks.readOrganizationCampaignCalendar,
   mutateOrganization: mocks.mutateOrganization,
   OrganizationServiceError: class OrganizationServiceError extends Error { constructor(public status: number) { super(); } },
 }));
@@ -22,6 +24,7 @@ beforeEach(() => {
   mocks.rateLimit.mockResolvedValue(null);
   mocks.listOrganizations.mockResolvedValue([]);
   mocks.readOrganization.mockResolvedValue({ id: "00000000-0000-4000-8000-000000000001" });
+  mocks.readOrganizationCampaignCalendar.mockResolvedValue([]);
   mocks.mutateOrganization.mockResolvedValue(undefined);
 });
 
@@ -43,6 +46,15 @@ describe("/api/organizations", () => {
     const response = await GET(new Request(`https://example.test/api/organizations?organizationId=${id}`));
     expect(response.status).toBe(200);
     expect(mocks.readOrganization).toHaveBeenCalledWith("clerk-session-user", id, 0);
+  });
+
+  it("loads the campaign calendar through its active-view projection", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const { GET } = await import("./route");
+    const response = await GET(new Request(`https://example.test/api/organizations?organizationId=${id}&view=campaign_calendar`));
+    expect(response.status).toBe(200);
+    expect(mocks.readOrganizationCampaignCalendar).toHaveBeenCalledWith("clerk-session-user", id);
+    expect(mocks.readOrganization).not.toHaveBeenCalled();
   });
 
   it("lists memberships and rejects malformed workspace pagination", async () => {

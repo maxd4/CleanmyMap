@@ -1,6 +1,6 @@
 -- Executes the canonical creation and detach RPCs against real PostgreSQL state.
 begin;
-select plan(24);
+select plan(58);
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"enterprise-lifecycle-proof"}', true);
 
 insert into public.partner_onboarding_requests(
@@ -116,6 +116,126 @@ select lives_ok($test$
   where o.partner_entry_id='test-enterprise-lifecycle'
 $test$,'campaign relation is persisted before detach');
 select lives_ok($test$
+  select public.mutate_organization_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
+    'clerk-owner-lifecycle',null::uuid,'Lifecycle site B',false,
+    '00000000-0000-4000-8000-000000000210'
+  )
+$test$,'owner creates a second site for reassignment and movement');
+insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
+select id,'clerk-site-manager-lifecycle','member','active' from public.organizations where partner_entry_id='test-enterprise-lifecycle';
+select lives_ok($test$
+  select public.assign_organization_membership_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
+    'clerk-owner-lifecycle',(select id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),
+    'site_manager',(select id from public.organization_sites where name='Lifecycle site B'),
+    '00000000-0000-4000-8000-000000000211'
+  )
+$test$,'owner assigns an active collaborator to a local site responsibility');
+select is((select member_role from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),'site_manager','assignment updates the collaborator role');
+select is((select site_id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),(select id from public.organization_sites where name='Lifecycle site B'),'assignment updates the local scope');
+select lives_ok($test$
+  select public.assign_organization_membership_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
+    'clerk-owner-lifecycle',(select id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),
+    'site_manager',(select id from public.organization_sites where name='Lifecycle site B'),
+    '00000000-0000-4000-8000-000000000211'
+  )
+$test$,'exact assignment retry is idempotent');
+select is((select count(*)::integer from public.organization_audit where request_id='00000000-0000-4000-8000-000000000211' and operation='membership_assignment'),1,'assignment replay retains one audit record');
+select throws_ok($test$
+  select public.assign_organization_membership_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
+    'clerk-site-manager-lifecycle',(select id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),
+    'site_manager',(select id from public.organization_sites where name='Lifecycle site'),
+    '00000000-0000-4000-8000-000000000212'
+  )
+$test$,'42501','owner required','local manager cannot reassign its own membership');
+select is((select site_id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),(select id from public.organization_sites where name='Lifecycle site B'),'denied assignment leaves local scope unchanged');
+select lives_ok($test$
+  select public.move_organization_action_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',
+    (select id from public.actions where client_request_id='lifecycle-create-1'),
+    (select id from public.organization_sites where name='Lifecycle site B'),
+    '00000000-0000-4000-8000-000000000213'
+  )
+$test$,'owner moves the existing action relation to another active site');
+select is((select site_id from public.action_organizations where action_id=(select id from public.actions where client_request_id='lifecycle-create-1')),(select id from public.organization_sites where name='Lifecycle site B'),'move updates only the establishment scope');
+select is((select count(*)::integer from public.organization_campaign_actions where campaign_id='00000000-0000-4000-8000-000000000206'),1,'move preserves existing campaign membership');
+select lives_ok($test$
+  select public.move_organization_action_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',
+    (select id from public.actions where client_request_id='lifecycle-create-1'),
+    (select id from public.organization_sites where name='Lifecycle site B'),
+    '00000000-0000-4000-8000-000000000213'
+  )
+$test$,'exact move retry is idempotent');
+select is((select count(*)::integer from public.organization_audit where request_id='00000000-0000-4000-8000-000000000213' and operation='move_action'),1,'move replay retains one audit record');
+select lives_ok($test$
+  update public.actions set status='approved',action_phase='post_action_complete',published_at=now(),review_state='approved',access_mode='public'
+  where client_request_id='lifecycle-create-1'
+$test$,'fixture moves to a completed and published state for campaign progression proof');
+select lives_ok($test$
+  select public.mutate_organization_campaign(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',null::uuid,
+    'Lifecycle second campaign',current_date,current_date+30,2,'draft','00000000-0000-4000-8000-000000000216'
+  )
+$test$,'owner creates a second campaign for duplicate-free consolidation');
+select lives_ok($test$
+  select public.link_organization_campaign_action(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',
+    '00000000-0000-4000-8000-000000000216',(select id from public.actions where client_request_id='lifecycle-create-1'),false,
+    '00000000-0000-4000-8000-000000000217'
+  )
+$test$,'same canonical collection can be linked to another campaign');
+select is((select (campaign->>'completed_actions')::integer from jsonb_array_elements(public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',0)->'campaigns') campaign where campaign->>'id'='00000000-0000-4000-8000-000000000206'),1,'first campaign counts its eligible completed attached collection');
+select is((select (campaign->>'completed_actions')::integer from jsonb_array_elements(public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',0)->'campaigns') campaign where campaign->>'id'='00000000-0000-4000-8000-000000000216'),1,'second campaign independently counts its eligible completed attached collection');
+select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',null,null,current_date,current_date+30,10)),1,'organization consolidation counts a collection linked to multiple campaigns once');
+select is((select count(*)::integer from jsonb_array_elements(public.read_organization_campaign_calendar((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle')) campaign where campaign->>'campaign_id'='00000000-0000-4000-8000-000000000206' and jsonb_array_length(campaign->'actions')=1),'1'::integer,'active campaign calendar projects its attached canonical collection');
+select lives_ok($test$
+  select * from pg_temp.create_lifecycle_action(
+    'clerk-owner-lifecycle','lifecycle-site-a','fingerprint-lifecycle-site-a',
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
+    (select id from public.organization_sites where name='Lifecycle site'),
+    '00000000-0000-4000-8000-000000000218'
+  )
+$test$,'owner creates a second scoped action at another establishment');
+select is((select count(*)::integer from jsonb_array_elements(public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-site-manager-lifecycle',0)->'actions')),1,'site manager sees only actions from the assigned establishment');
+select ok(exists(select 1 from jsonb_array_elements(public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-site-manager-lifecycle',0)->'actions') action where action->>'id'=(select id::text from public.actions where client_request_id='lifecycle-create-1')),'site manager projection includes its assigned establishment action');
+select ok(not exists(select 1 from jsonb_array_elements(public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-site-manager-lifecycle',0)->'actions') action where action->>'id'=(select id::text from public.actions where client_request_id='lifecycle-site-a')),'site manager projection excludes another establishment action');
+select throws_ok($test$
+  select * from public.organization_report_action_ids(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-site-manager-lifecycle',
+    (select id from public.organization_sites where name='Lifecycle site'),null,current_date,current_date+30,10
+  )
+$test$,'42501','scope unavailable','site manager cannot request another establishment report');
+select throws_ok($test$
+  select public.move_organization_action_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-member-lifecycle',
+    (select id from public.actions where client_request_id='lifecycle-create-1'),
+    (select id from public.organization_sites where name='Lifecycle site'),
+    '00000000-0000-4000-8000-000000000214'
+  )
+$test$,'42501','manager required','ordinary member cannot move a collection');
+select is((select site_id from public.action_organizations where action_id=(select id from public.actions where client_request_id='lifecycle-create-1')),(select id from public.organization_sites where name='Lifecycle site B'),'denied move leaves establishment unchanged');
+select throws_ok($test$
+  select public.move_organization_action_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',
+    (select id from public.actions where client_request_id='lifecycle-create-1'),
+    '00000000-0000-4000-8000-000000000299','00000000-0000-4000-8000-000000000215'
+  )
+$test$,'42501','site unavailable','move rejects a site outside the active organization scope');
+select throws_ok($test$
+  select public.assign_organization_membership_site(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle',
+    (select id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),
+    'site_manager',(select id from public.organization_sites where name='Lifecycle site'),
+    '00000000-0000-4000-8000-000000000203'
+  )
+$test$,'22023','request conflict','reusing a different operation request is rejected');
+select is((select site_id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),(select id from public.organization_sites where name='Lifecycle site B'),'request conflict rolls back assignment changes');
+select is((select count(*)::integer from public.organization_audit where request_id='00000000-0000-4000-8000-000000000203' and operation='site'),1,'request conflict preserves the original site audit');
+select lives_ok($test$
   select public.unlink_organization_action(
     (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),
     'clerk-owner-lifecycle',
@@ -160,6 +280,17 @@ select throws_ok($test$
 $test$,'42501','manager required','ordinary organization member cannot detach a collection');
 select is((select count(*)::integer from public.action_organizations where action_id=(select id from public.actions where client_request_id='lifecycle-create-2')),1,'denied detach leaves the organization link unchanged');
 select is((select count(*)::integer from public.organization_audit where request_id='00000000-0000-4000-8000-000000000209'),0,'denied detach writes no audit record');
+select lives_ok($test$
+  select public.mutate_organization_membership(
+    (select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-owner-lifecycle','revoke',
+    (select id from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),null,null,null,
+    '00000000-0000-4000-8000-000000000219'
+  )
+$test$,'owner revokes the site manager membership');
+select is((select state from public.organization_memberships where clerk_user_id='clerk-site-manager-lifecycle'),'revoked','revocation is persisted for the local manager');
+select throws_ok($test$
+  select public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-lifecycle'),'clerk-site-manager-lifecycle',0)
+$test$,'42501','scope unavailable','revoked site manager cannot read organization workspace');
 
 select * from finish();
 rollback;

@@ -143,7 +143,8 @@
 
   .cmm-family-tab-item--active,
   .cmm-family-tab-item--active:hover {
-    background: linear-gradient(135deg, var(--cmm-family-primary, #475569), var(--cmm-family-deep, #334155));
+    background-color: var(--cmm-tab-primary, var(--cmm-family-primary, #475569)) !important;
+    background-image: linear-gradient(135deg, var(--cmm-tab-primary, var(--cmm-family-primary, #475569)), var(--cmm-tab-deep, var(--cmm-family-deep, #334155)));
     color: #ffffff !important;
   }
 
@@ -154,7 +155,8 @@
 
   [data-display-mode="minimaliste"] .cmm-family-tab-item--active,
   [data-display-mode="sobre"] .cmm-family-tab-item--active {
-    background: var(--cmm-family-deep, #334155);
+    background-color: var(--cmm-tab-deep, var(--cmm-family-deep, #334155)) !important;
+    background-image: none;
     color: #ffffff !important;
   }
 

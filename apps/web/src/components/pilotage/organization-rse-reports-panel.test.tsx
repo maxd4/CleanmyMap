@@ -11,7 +11,7 @@ const baseWorkspace = {
   id: orgId, name: "Entreprise", role: "owner" as const, site_id: null,
   members: [],
   sites: [{ id: siteA, name: "Nord", archived_at: null }, { id: siteB, name: "Sud", archived_at: null }],
-  campaigns: [{ id: "00000000-0000-4000-8000-000000000041", title: "Printemps", starts_on: "2026-01-01", ends_on: "2026-12-31", target_actions: null, state: "active" as const, completed_actions: 1 }],
+  campaigns: [{ id: "00000000-0000-4000-8000-000000000041", title: "Printemps", starts_on: "2026-01-01", ends_on: "2026-12-31", target_actions: null, state: "active" as const, completed_actions: 1, actions: [], actions_has_more: false }],
   actions: [], actions_has_more: false, collections_available: true, link_candidates: [], candidates_has_more: false,
 };
 const metric = (value: number | null, known: number, total: number) => ({ value, known, total, coverage: total ? known / total : null });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import type { OrganizationWorkspace } from "@/lib/organizations/contracts";
@@ -13,6 +14,7 @@ export function OrganizationCollectionsPanel({
   onManageAction,
   onDayAction,
   onDetachAction,
+  onMoveAction,
 }: {
   workspace: OrganizationWorkspace;
   locale: "fr" | "en";
@@ -24,7 +26,9 @@ export function OrganizationCollectionsPanel({
   onManageAction?: (actionId: string) => void;
   onDayAction?: (actionId: string) => void;
   onDetachAction?: (actionId: string, siteId: string | null) => void;
+  onMoveAction?: (actionId: string, siteId: string | null) => void;
 }) {
+  const [moveTargets, setMoveTargets] = useState<Record<string, string>>({});
   const en = locale === "en";
   const canManage = workspace.role !== "member";
   const title = en ? "Organization collections" : "Collectes de l’organisation";
@@ -39,6 +43,8 @@ export function OrganizationCollectionsPanel({
   const duplicateLabel = en ? "Duplicate collection" : "Dupliquer la collecte";
   const manageActionLabel = en ? "Manage collection" : "Gérer la collecte";
   const dayActionLabel = en ? "Day of action" : "Jour J";
+  const moveLabel = en ? "Move location" : "Déplacer l’établissement";
+  const centralLabel = en ? "Central" : "Siège";
 
   return (
     <CmmCard className="space-y-3">
@@ -58,6 +64,10 @@ export function OrganizationCollectionsPanel({
                 <CmmButton onClick={() => onDuplicateAction?.(action.id)} size="sm">{duplicateLabel}</CmmButton>
                 {onDetachAction ? <CmmButton tone="critical" size="sm" disabled={busy} onClick={() => { if (window.confirm(unlinkConfirmation)) onDetachAction(action.id, action.site_id); }}>{unlinkAction}</CmmButton> : null}
               </div> : null}
+              {(workspace.role === "owner" || workspace.role === "manager") && onMoveAction ? <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); const target = moveTargets[action.id] ?? action.site_id ?? ""; onMoveAction(action.id, target || null); }}>
+                <label>{moveLabel}<select aria-label={`${moveLabel}: ${action.title}`} value={moveTargets[action.id] ?? action.site_id ?? ""} onChange={event => setMoveTargets(current => ({ ...current, [action.id]: event.target.value }))}><option value="">{centralLabel}</option>{workspace.sites.filter(site => !site.archived_at).map(site => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label>
+                <CmmButton type="submit" size="sm" disabled={busy || (moveTargets[action.id] ?? action.site_id ?? "") === (action.site_id ?? "")}>{en ? "Move" : "Déplacer"}</CmmButton>
+              </form> : null}
             </li>
           ))}
         </ul>

@@ -55,6 +55,7 @@
 - Engagement : parrainages et classement global par consentement existant, accès au profil détaillé, erreurs de données indépendantes.
 - Compte : rôle attribué, rôle actif, changement de parcours autorisé, lien vers l'évolution du compte et réglages. Aucune nouvelle mutation.
 - Le raccourci « Mon organisation » est disponible dès qu'une adhésion organisationnelle active ou une invitation valide est liée au compte Clerk, quel que soit le rôle actif. Sa visibilité ne confère aucun droit : les données et mutations sont revalidées côté serveur par les API entreprise.
+- Depuis ce raccourci, le workspace entreprise ouvre ses collectes, établissements, campagnes, bilans RSE et Vue d’ensemble selon les autorisations d’adhésion; les détails canoniques sont décrits dans [Organisations entreprise — CURRENT](../../../../features/enterprise-organizations-CURRENT.md).
 - Les onglets sont des liens de navigation avec `aria-current`, historique navigateur et préchargement désactivé. Une valeur inconnue ou multiple revient à Aujourd'hui. Aucun accès privé sans session, rappel de complétion conservé. Les modes changent la présentation, jamais les accès prioritaires.
 - Les chargements collectif et engagement ne sont déclenchés que par la vue correspondante. Aucun polling ajouté.
 

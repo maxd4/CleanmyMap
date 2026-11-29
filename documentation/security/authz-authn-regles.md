@@ -211,6 +211,16 @@ Les membres actifs reçoivent uniquement la projection partagée en lecture seul
 des collectes visibles, des sites rattachés à leur adhésion, des campagnes
 actives/terminées et du bilan agrégé. Les exports CSV détaillés restent réservés
 aux rôles responsables et sont contrôlés de nouveau côté API.
+Dans le workspace, seuls les owners peuvent attribuer ou changer le rôle et
+l'établissement d'un membre; les rôles owner et manager peuvent déplacer une
+relation Action vers un site actif de la même organisation. Un
+`site_manager` reste limité au `site_id` de son adhésion pour la projection
+des collectes et des rapports, et ne peut ni déplacer une Action ni demander
+un autre site. Les commandes `assign_organization_membership_site` et
+`move_organization_action_site` sont exécutées par le service serveur,
+`service_role` uniquement, avec audit transactionnel et reprise idempotente.
+Le calendrier des campagnes est une lecture distincte et bornée, réservée aux
+owners et managers; il ne donne pas accès aux adhésions ou aux autres sites.
 La revue des demandes de mandat est réservée à l'administration via
 `/admin/organizations`; `GET /api/admin/organizations/bootstrap` passe par une
 RPC de file `service_role` seulement et retire l'identifiant Clerk avant de

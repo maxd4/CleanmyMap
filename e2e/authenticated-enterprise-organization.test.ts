@@ -70,7 +70,9 @@ test("two Clerk Development accounts share only their authorized organization wo
   const entryId = `e2e-org-${randomUUID()}`;
   const organizerRef = `e2e-company-${randomUUID()}`;
   const actionId = randomUUID();
+  const otherActionId = randomUUID();
   let memberId = "";
+  let foreignSiteId = "";
   let memberContext: BrowserContext | null = null;
 
   try {
@@ -127,8 +129,17 @@ test("two Clerk Development accounts share only their authorized organization wo
         ${quote(actionId)}::uuid,${quote(primary.userId)},'E2E enterprise collection',date '2030-06-10',time '10:00',
         'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible'
       );
+      insert into public.actions (
+        id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
+        status,published_at,notes,type,action_phase,access_mode,moderation_visibility
+      ) values (
+        ${quote(otherActionId)}::uuid,${quote(primary.userId)},'E2E other-site collection',date '2030-06-11',time '11:00',
+        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible'
+      );
       insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
       values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
+      insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
+      values (${quote(otherActionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
       commit;
     `;
     queryEphemeralDatabase(sql);
@@ -141,6 +152,44 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByText(/Mon équipe|My team/)).toBeVisible();
     await expect(page.getByText(/Rôle actif : Bénévole|Active role: Volunteer/i)).toBeVisible();
 
+    await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
+    await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");
+    await page.getByRole("button", { name: /^Ajouter$|^Add$/ }).click();
+    await expect(page.getByText("E2E Local")).toBeVisible();
+    await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Autre site");
+    await page.getByRole("button", { name: /^Ajouter$|^Add$/ }).click();
+    await expect(page.getByText("E2E Autre site")).toBeVisible();
+    await page.getByRole("tab", { name: /Collectes|Collections/ }).click();
+    const localMove = page.getByLabel(/Déplacer l’établissement.*E2E organization collection|Move location.*E2E organization collection/);
+    await localMove.selectOption({ label: "E2E Local" });
+    const localSiteId = await localMove.inputValue();
+    await page.getByRole("button", { name: /^Déplacer$|^Move$/ }).first().click();
+    const otherMove = page.getByLabel(/Déplacer l’établissement.*E2E other-site collection|Move location.*E2E other-site collection/);
+    await otherMove.selectOption({ label: "E2E Autre site" });
+    foreignSiteId = await otherMove.inputValue();
+    await page.getByRole("button", { name: /^Déplacer$|^Move$/ }).last().click();
+    await expect.poll(async () => page.evaluate(async organizationId => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      const workspace = (await response.json()).workspace as { actions: Array<{ title: string; site_id: string | null }> };
+      return Object.fromEntries(workspace.actions.map(action => [action.title, action.site_id]));
+    }, orgId)).toMatchObject({ "E2E organization collection": localSiteId, "E2E other-site collection": foreignSiteId });
+
+    await page.getByRole("tab", { name: /Campagnes|Campaigns/ }).click();
+    await page.getByLabel(/Nom|Name/).fill("E2E campagne multisite");
+    await page.getByLabel(/Objectif facultatif|Optional target/).fill("1");
+    await page.getByLabel(/Début|Starts/).fill("2026-01-01");
+    await page.getByLabel(/Fin|Ends/).fill("2030-12-31");
+    await page.getByRole("button", { name: /Créer un brouillon|Create draft/ }).click();
+    const campaign = page.locator("article").filter({ has: page.getByRole("heading", { name: "E2E campagne multisite" }) });
+    await campaign.getByRole("button", { name: /Activer|Activate/ }).click();
+    await page.getByLabel(/Campagnes|Campaigns/).selectOption({ label: "E2E campagne multisite" });
+    await page.getByLabel(/Collecte admissible|Eligible collection/).selectOption({ label: /E2E organization collection/ });
+    await page.getByRole("button", { name: /Ajouter à la campagne|Add to campaign/ }).click();
+    await page.getByRole("tab", { name: /Vue d’ensemble|Overview/ }).click();
+    await expect(page.getByText("E2E campagne multisite")).toBeVisible();
+    await expect(page.getByText("E2E organization collection")).toBeVisible();
+
+    await page.getByRole("tab", { name: /Équipe|Team/ }).click();
     memberContext = await browser.newContext({
       storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
     });
@@ -148,8 +197,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     await signIn(memberPage, memberEmail);
 
     await page.locator('input[type="email"]').fill(memberEmail);
+    await page.getByLabel(/^Rôle$|^Role$/).selectOption("site_manager");
+    await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
     await page.getByRole("button", { name: /Inviter|Invite/ }).click();
-    await expect(page.getByText(/Compte sans nom.*(Membre|Member).*pending/)).toBeVisible();
+    await expect(page.getByText(/Compte sans nom.*(Gestionnaire de site|Site manager).*pending/)).toBeVisible();
 
     await memberPage.goto("/dashboard");
     const memberWorkspaceLink = memberPage.getByRole("link", { name: /Espace entreprise|Organization workspace/ });
@@ -162,6 +213,22 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(memberPage.getByText(new RegExp(memberId, "i"))).toHaveCount(0);
     await memberPage.getByRole("tab", { name: /Collectes|Collections/ }).click();
     await expect(memberPage.getByText("E2E organization collection")).toBeVisible();
+    await expect(memberPage.getByText("E2E other-site collection")).toHaveCount(0);
+    const foreignSiteReportStatus = await memberPage.evaluate(async ({ organizationId, foreignSiteId }) => {
+      const response = await fetch("/api/reports/organization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope: { organizationId, siteId: foreignSiteId, campaignId: null, from: "2026-01-01", to: "2026-12-31" },
+          format: "summary",
+        }),
+      });
+      return response.status;
+    }, {
+      organizationId: orgId,
+      foreignSiteId,
+    });
+    expect(foreignSiteReportStatus).toBe(403);
     const upcomingTab = memberPage.getByRole("tab", { name: /À venir|Upcoming/ });
     await upcomingTab.focus();
     await upcomingTab.press("ArrowRight");
@@ -216,7 +283,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       delete from public.action_organizations where organization_id=${quote(orgId)}::uuid;
       delete from public.action_registrations where action_id=${quote(actionId)}::uuid;
       delete from public.action_participants where action_id=${quote(actionId)}::uuid;
-      delete from public.actions where id=${quote(actionId)}::uuid;
+      delete from public.actions where id in (${quote(actionId)}::uuid,${quote(otherActionId)}::uuid);
       delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
       delete from public.organizations where id=${quote(orgId)}::uuid;
