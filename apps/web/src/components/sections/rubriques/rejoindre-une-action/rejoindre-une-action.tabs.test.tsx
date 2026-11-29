@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getNextActionTabId, JoinActionTabs } from "./rejoindre-une-action.tabs";
 
 describe("JoinActionTabs", () => {
@@ -84,5 +84,23 @@ describe("JoinActionTabs", () => {
     expect(after.tabIndex).toBe(-1);
     await act(async () => after.click());
     expect(selected).toEqual(["after", "after"]);
+  });
+
+  it("schedules route navigation when keyboard focus moves between URL-driven tabs", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const timer = vi.spyOn(window, "setTimeout").mockImplementation(() => 1);
+    act(() => root.render(<JoinActionTabs activeTab="before" idPrefix="route-tab" tabs={[
+      { id: "before", label: "Prepare" }, { id: "after", label: "Review" },
+    ]} buildHref={(tab) => `/actions/new?tab=${tab}`} />));
+    const before = host.querySelector<HTMLAnchorElement>("#route-tab-before")!;
+    const after = host.querySelector<HTMLAnchorElement>("#route-tab-after")!;
+    const keyboardEvent = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+    await act(async () => before.dispatchEvent(keyboardEvent));
+    expect(keyboardEvent.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(after);
+    expect(timer.mock.calls.some(([handler, delay]) => typeof handler === "function" && delay === 0)).toBe(true);
+    timer.mockRestore();
   });
 });

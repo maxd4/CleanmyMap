@@ -30,7 +30,11 @@ function createActionSupabase(action: ActionFixture) {
   return { supabase: supabase as unknown as SupabaseClient, from: supabase.from };
 }
 
-function createMembershipSupabase(action: ActionFixture, initialRecord: Record<string, unknown> | null = null) {
+function createMembershipSupabase(
+  action: ActionFixture,
+  initialRecord: Record<string, unknown> | null = null,
+  recovery: { duplicateOnInsert?: Record<string, unknown>; conflictOnUpdate?: Record<string, unknown> } = {},
+) {
   let record = initialRecord;
   let participants = initialRecord?.registration_status === "confirmed" ? 1 : 0;
   const inserted: Array<Record<string, unknown>> = [];
@@ -45,9 +49,17 @@ function createMembershipSupabase(action: ActionFixture, initialRecord: Record<s
     query.maybeSingle = vi.fn(async () => ({ data: table === "actions" ? action : record, error: null }));
     query.single = vi.fn(async () => {
       if (operation === "insert") {
+        if (recovery.duplicateOnInsert) {
+          record = recovery.duplicateOnInsert;
+          return { data: null, error: { code: "23505", message: "duplicate registration" } };
+        }
         record = { id: "registration-1", action_id: "action-1", created_at: payload.registered_at, updated_at: payload.registered_at, registration_cancellation_reason: null, ...payload };
         inserted.push(record);
       } else if (operation === "update" && record) {
+        if (recovery.conflictOnUpdate) {
+          record = recovery.conflictOnUpdate;
+          return { data: null, error: { code: "PGRST116", message: "0 rows updated" } };
+        }
         record = { ...record, ...payload, updated_at: payload.registered_at };
       }
       participants = record?.registration_status === "confirmed" ? 1 : 0;
@@ -133,6 +145,34 @@ describe("joinActionParticipation membership transitions", () => {
     expect(existing.inserted).toHaveLength(0);
   });
 
+  it("keeps an existing pending request and recovers a concurrent duplicate insert", async () => {
+    const pending = {
+      id: "registration-pending", action_id: "action-1", user_id: "guest-1", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: "2026-09-11T00:00:00.000Z", updated_at: null, registration_status: "pending",
+      registration_source: "group_form", registration_cancellation_reason: null,
+    };
+    const existing = createMembershipSupabase(openAction, pending);
+    await expect(joinActionParticipation(existing.supabase, { actionId: "action-1", userId: "guest-1", isAdminLike: false }))
+      .resolves.toMatchObject({ alreadyJoined: false, participationStatus: "pending" });
+
+    const concurrent = createMembershipSupabase(openAction, null, { duplicateOnInsert: pending });
+    await expect(joinActionParticipation(concurrent.supabase, { actionId: "action-1", userId: "guest-1", isAdminLike: false }))
+      .resolves.toMatchObject({ alreadyJoined: false, participationStatus: "pending" });
+    expect(concurrent.inserted).toHaveLength(0);
+  });
+
+  it("reconciles a registration conflict when the concurrent state already satisfies the request", async () => {
+    const pending = {
+      id: "registration-concurrent", action_id: "action-1", user_id: "guest-2", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: "2026-09-11T00:00:00.000Z", updated_at: null, registration_status: "pending",
+      registration_source: "group_form", registration_cancellation_reason: null,
+    };
+    const stale = { ...pending, registration_status: "cancelled" };
+    const concurrent = createMembershipSupabase(openAction, stale, { conflictOnUpdate: pending });
+    await expect(joinActionParticipation(concurrent.supabase, { actionId: "action-1", userId: "guest-2", isAdminLike: false }))
+      .resolves.toMatchObject({ alreadyJoined: false, participationStatus: "pending" });
+  });
+
   it("rejects cancellation of a missing request and returns an idempotent cancelled result", async () => {
     const missing = createMembershipSupabase(openAction);
     await expect(cancelActionParticipation(missing.supabase, { actionId: "action-1", userId: "missing" }))
@@ -144,5 +184,16 @@ describe("joinActionParticipation membership transitions", () => {
     });
     await expect(cancelActionParticipation(cancelled.supabase, { actionId: "action-1", userId: "member-2" }))
       .resolves.toMatchObject({ alreadyCancelled: true, participationStatus: "cancelled", participantsCount: 0 });
+  });
+
+  it("cancels confirmed manual registrations with the corresponding audit reason", async () => {
+    const manual = createMembershipSupabase(openAction, {
+      id: "registration-manual", action_id: "action-1", user_id: "member-3", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: "2026-09-11T00:00:00.000Z", updated_at: null, registration_status: "confirmed",
+      registration_source: "manual_add", registration_cancellation_reason: null,
+    });
+    await expect(cancelActionParticipation(manual.supabase, { actionId: "action-1", userId: "member-3" }))
+      .resolves.toMatchObject({ alreadyCancelled: false, participationStatus: "cancelled", participationSource: "manual_add" });
+    expect(manual.inserted).toHaveLength(0);
   });
 });
