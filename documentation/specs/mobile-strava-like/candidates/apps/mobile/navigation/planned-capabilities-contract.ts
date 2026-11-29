@@ -13,9 +13,9 @@ export const PLANNED_CAPABILITIES = [
   },
   {
     id: 'notifications',
-    title: 'Notifications',
-    subtitle: 'Recevoir les alertes utiles au bon moment',
-    description: 'Une expérience de notifications native pourra compléter les préférences actuellement synchronisées avec le compte.',
+    title: 'Notifications push',
+    subtitle: 'Recevoir des alertes hors de l’application',
+    description: 'La boîte de réception native ne fournit pas de push. Leur activation attend le consentement, le cycle de vie des jetons appareil et une validation Android/iOS.',
   },
   {
     id: 'discussions',
