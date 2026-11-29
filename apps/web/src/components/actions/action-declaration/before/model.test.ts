@@ -108,6 +108,17 @@ describe("sanitizePreActionForm", () => {
 });
 
 describe("buildPublicationSummary", () => {
+  it("preserves optional planning context in the canonical pre-action payload summary", () => {
+    const form = createInitialFormState("Maxence", "action");
+    const summary = buildPublicationSummary({
+      ...form,
+      plannedObjective: "nettoyage",
+      placeType: "parc",
+      estimatedDifficulty: "facile",
+    });
+    expect(summary.find((item) => item.label === "Itinéraire")?.value).toContain("Boucle");
+  });
+
   it("keeps the structured checklist and renders canonical material labels", () => {
     const form = {
       ...createInitialFormState("Maxence", "action"),

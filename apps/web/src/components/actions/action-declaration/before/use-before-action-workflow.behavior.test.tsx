@@ -230,6 +230,26 @@ describe("before-action workflow behavior", () => {
     expect(trackFunnelMock).toHaveBeenCalledWith("submit_success", "quick", expect.objectContaining({ createdId: "action-created" }));
   });
 
+  it("keeps the organization and site context in the canonical action creation payload", async () => {
+    const setters = {
+      submission: stateSetter<"idle" | "pending" | "success" | "error">("idle"),
+      persistence: stateSetter<"clean" | "local" | "account" | "unsaved" | "read-error" | "error">("clean"),
+      error: stateSetter<string | null>(null), issues: stateSetter<string[]>([]), fields: stateSetter<BeforeValidationField[]>([]),
+      id: stateSetter<string | null>(null), published: stateSetter<ActionEditorRecord | null>(null), publishedAt: stateSetter<string | null>(null),
+    };
+    const organizationLink = { organizationId: "org-42", siteId: "site-7" };
+    const submit = useBeforeActionSubmission({
+      form: validForm(), submissionState: "idle", actionId: null, creationRequestId: "enterprise-create-1",
+      organizationLink, userMetadata: { userId: "user-1" }, isAuthenticated: true, persistenceStatus: "clean",
+      setSubmissionState: setters.submission.setter, setPersistenceStatus: setters.persistence.setter, setErrorMessage: setters.error.setter,
+      setValidationIssues: setters.issues.setter, setValidationIssueFields: setters.fields.setter, setCreatedId: setters.id.setter,
+      setPublishedAction: setters.published.setter, setPublishedAt: setters.publishedAt.setter,
+    });
+    await submit();
+    expect(createActionMock).toHaveBeenCalledWith(expect.objectContaining({ organizationLink }), { idempotencyKey: "enterprise-create-1" });
+    expect(setters.submission.get()).toBe("success");
+  });
+
   it("cancels the publication dialog without publishing", () => {
     const formState = stateSetter(validForm());
     const publishedState = stateSetter<ActionEditorRecord | null>(null);
