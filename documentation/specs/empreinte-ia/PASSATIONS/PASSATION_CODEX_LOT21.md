@@ -1,6 +1,10 @@
 # Pré-intégration du lot 21 : moteur de comparaison prêt à intégrer
 
-**Statut : CANDIDATE, non intégré. Révision 20 novembre 2026, qualité du code / raisonnement / abonnement.** Aucun commit, push, PR, migration ou test runtime CleanMyMap n'a été effectué. Les cinq fichiers du dossier `SPECIFICATIONS_PLAN/` restent des spécifications `PLAN` (pas des pages `CURRENT` du dépôt).
+**Statut : PLAN / CONDITIONAL, non intégré. Révision de réception 29 novembre 2026.** Le candidat lot 21 reste conditionnel ; aucun moteur ni capacité de ce lot n'est déclaré intégré. Les fichiers du dossier `SPECIFICATIONS_PLAN/` restent des spécifications `PLAN` (pas des pages `CURRENT` du dépôt). Les indications datées du 20 novembre ci-dessous décrivent l'état historique, pas le runtime actuel.
+
+La route personnelle actuelle est `/reports?tab=empreinte-ia` ; `/learn/empreinte-ia` redirige de façon permanente. Cette route cible est présente dans le checkout local REPORTS-HUB, dont le commit `7fdbc8840` est encore en avance sur `origin/main` à la réception. Les preuves E2E publiques et de persistance ne sont pas interchangeables : le run E2E `46223251754` a inclus quatre cas anonymes Personal AI, mais a échoué globalement sur d'autres scénarios et ne prouve pas le CRUD/import authentifié ; la preuve SQL `46211910662` ne ciblait que `enterprise-action-lifecycle-behavior.pgtap.sql`. PostgreSQL/RLS et le cycle E2E authentifié Personal AI restent `PENDING` (`DB_SEMANTICS_NOT_EXECUTED` pour le scope AI).
+
+La réception a exécuté les tests Vitest ciblés des owners actuels : **8 fichiers / 87 tests PASS** (API, écrans déclaration/import, normalisation et estimateur). La persistance y est simulée ; ce résultat ne démontre pas l'identité Clerk réelle ou les privilèges PostgreSQL. La mesure V8 exacte n'a pas été exécutée, aucun fichier runtime n'ayant été modifié.
 
 ## Ce qui est vérifié dans `main` (lecture seule)
 
@@ -8,7 +12,7 @@
 - `apps/web/src/lib/environmental-impact-estimator/scientific-registry.ts`, `personal-ai-estimator.ts` et `ecologits-adapter.ts` possèdent les contrats d'estimation. Le nouveau moteur n'est pas un second registre scientifique et ne transforme pas les tarifs en énergie.
 - `apps/web/src/components/environmental-impact-estimator/environmental-impact-curve-chart-view.tsx` utilise un SVG informatif et des boutons natifs accessibles. Le composant candidat reprend ce principe.
 - Les tests web existants utilisent Vitest et les tests de vue `renderToStaticMarkup`.
-- `/learn/empreinte-ia` n'existe **pas encore** dans `apps/web/src/app/learn/` sur le `main` examiné ; le solveur dédié des lots 0 + 08 non identifié à ce stade. L'interface ne doit pas être branchée prématurément à une autre page ou remplacer un solveur absent.
+- L'interface de comparaison du lot 21 ne doit pas être branchée prématurément : les lots 0+08 et la route personnelle existent désormais, mais les dépendances et preuves scientifiques prévues pour le lot 21 restent à satisfaire. Son point d'entrée futur est `/reports?tab=empreinte-ia`.
 
 ## Fichiers applicatifs produits, sans changement dans GitHub
 
@@ -34,14 +38,14 @@ Aucun fichier n'a été créé dans un nouveau catalogue parallèle et aucun cod
 
 ## Vérifications réellement exécutées ici
 
-1. `tsc` TypeScript strict sur les **4 candidats révisés** avec stubs de types `React`, `Vitest`, `model-catalog` et alias `@/` de même signature : **PASS**. Vérification isolée seulement, **pas** le `apps/web` réel.
-2. Transpilation TSX du composant via l'API TypeScript : **PASS**.
-3. Suite autonome Node v22 avec assertion native, exécutant le moteur sur **22 groupes synthétiques : 22/22 PASS**, et 19 cas de `offer-comparison.test.ts` exécutés avec un shim `vitest` minimal (sans exécuter Vitest officiel) : **19/19 PASS**. Contrôles des dégradations de code, modes de raisonnement, différents modes commerciaux et facture par période compris. Aucun fournisseur ou compte réel testé.
-4. Vitest réel, typecheck du workspace Next.js, ESLint, couverture, rendu navigateur, auth et build : **NOT_RUN**. Aucune base distante ni production sondée.
+1. `tsc` TypeScript strict sur les **4 candidats révisés** avec stubs de types `React`, `Vitest`, `model-catalog` et alias `@/` de même signature : **PASS historique**. Vérification isolée seulement, **pas** le `apps/web` réel.
+2. Transpilation TSX du composant via l'API TypeScript : **PASS historique**.
+3. Suite autonome Node v22 avec assertion native, exécutant le moteur sur **22 groupes synthétiques : 22/22 PASS**, et 19 cas de `offer-comparison.test.ts` exécutés avec un shim `vitest` minimal (sans exécuter Vitest officiel) : **19/19 PASS historiques**. Aucun fournisseur ou compte réel testé.
+4. Ces résultats du candidat ne valident pas le runtime courant. Vitest réel, typecheck du workspace Next.js, ESLint, couverture, rendu navigateur, auth et build du candidat : **NOT_RUN**. Aucune base distante ni production sondée par cette pré-intégration.
 
 ## Intégration restante, bornée
 
-Après livraison des lots préalables, réexaminer `main` et ses tests/consommateurs ; intégrer les fichiers ci-dessus à l'owner actuel ou les adapter sans créer de doublon. Construire les offres **réellement déployables**, preuves de qualité/coûts/régions et un raccordement au calcul physique existant ; réutiliser le solveur 0+08 pour recalculer les déchets et mégots **sans mutation**. La page personnelle doit rester protégée par AuthN/AuthZ. Conserver les validations de provenance et de comparabilité **sur serveur ou au niveau de l'owner de données**, et ne pas croire les simples indicateurs booléens provenant du client.
+Après livraison des lots préalables dans l'ordre `3 → 4+09 → 11 → 12 → 10 → 14 → 15 → 16 → 18 → 21`, réexaminer `main` et ses tests/consommateurs ; intégrer les fichiers ci-dessus à l'owner actuel ou les adapter sans créer de doublon. Construire les offres **réellement déployables**, preuves de qualité/coûts/régions et un raccordement au calcul physique existant ; réutiliser le solveur 0+08 pour recalculer les déchets et mégots **sans mutation**. La page personnelle doit rester protégée par AuthN/AuthZ. Conserver les validations de provenance et de comparabilité **sur serveur ou au niveau de l'owner de données**, et ne pas croire les simples indicateurs booléens provenant du client. Cet ordre est `PLAN / CONDITIONAL` ; aucun lot ultérieur n'est réputé intégré.
 
 Exécuter alors les vrais tests Vitest, le typecheck, la couverture pertinente, les tests UI clavier/responsive et les tests d'absence d'appels externes et d'écritures. Mettre à jour seulement les documents canoniques effectivement concernés. L'ordre et les critères de STOP du lot 21 dans les 5 spécifications restent prioritaires.
 
