@@ -19,6 +19,7 @@ import {
 import { resolveDeployCandidate } from "./deploy-validation.mjs";
 import { runCoveragePublicationGate } from "./coverage-publication.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
+import { gitExecutable } from "./git-executable.mjs";
 import {
   assertWorktreeCandidateStable,
   captureWorktreeCandidate,
@@ -460,6 +461,18 @@ export async function runValidationMode(
 ) {
   options = { ...options, publishAttributions: options.publishAttributions ?? [] };
   const repositoryRoot = runtime.repositoryRoot ?? process.cwd();
+  if (String(options.mode).toUpperCase() === "FULL") {
+    const requestedBase = options.baseRef || "origin/main";
+    try {
+      const baseSha = execFileSync(gitExecutable(), ["rev-parse", "--verify", `${requestedBase}^{commit}`], {
+        cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+      }).trim();
+      execFileSync(gitExecutable(), ["merge-base", "--is-ancestor", baseSha, "HEAD"], { cwd: repositoryRoot, stdio: "ignore" });
+      options = { ...options, baseRef: baseSha };
+    } catch {
+      throw new Error(`FULL validation requires a resolvable Git base reference: ${requestedBase}.`);
+    }
+  }
   if (options.autoPublish && options.mode !== "DEPLOY") {
     throw new Error("--auto-publish is only supported with --mode DEPLOY.");
   }
@@ -540,7 +553,7 @@ export async function runValidationMode(
       ...effectiveOptions,
       candidateSha,
       changedFiles,
-      baseRef: deployScope?.baseRef ?? options.baseRef,
+      baseRef: deployScope?.baseRef || options.baseRef || options.deploymentReferenceSha || "origin/main",
       publicationReference: deployScope?.publicationReference
         ?? (options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null),
       publicationProofPath: options.deploymentProofPath,
@@ -883,6 +896,7 @@ export async function runValidationMode(
         completionFingerprint,
         candidateFingerprint,
         plan,
+        baseSha: options.baseRef,
         passed,
         failed,
         blocked,

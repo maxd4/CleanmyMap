@@ -238,7 +238,7 @@ function addFullCheck(checks, check) {
   });
 }
 
-function addFullPlanChecks(checks) {
+function addFullPlanChecks(checks, { baseRef = "origin/main", candidateSha = "" } = {}) {
   const commands = [
     ["root-file-hygiene", "Hygiène des fichiers racine", npmCommand("check:root-files"), 5],
     ["file-naming", "Convention de nommage des fichiers", npmCommand("check:file-naming"), 2],
@@ -251,8 +251,8 @@ function addFullPlanChecks(checks) {
     ["security-deception", "Contrat de déception sécurité", npmCommand("check:security-deception"), 5],
     ["typecheck", "Typecheck web", npmCommand("typecheck"), 35],
     ["lint", "ESLint web", npmCommand("lint"), 45],
-    ["test:coverage", "Vitest Web complet + couverture", npmCommand("test:coverage"), 240],
-    ["quality:coverage", "Ratchet couverture Web", npmCommand("quality:coverage"), 45],
+    ["test:coverage", "Vitest Web complet + couverture globale", npmCommand("test:coverage", ["--", `--base-ref=${baseRef}`]), 240],
+    ["quality:coverage", "Ratchet couverture Web", npmCommand("quality:coverage", ["--", `--base-ref=${baseRef}`, ...(candidateSha ? [`--current-ref=${candidateSha}`] : [])]), 45],
     ["test:scripts", "Tests déterministes des scripts", npmCommand("test:scripts"), 60],
     ["python-tests", "Tests Python complets", { executable: process.execPath, args: ["scripts/ci/run-python-tests.mjs"] }, 60],
     ["quality:top-heavy", "Qualité des fichiers lourds", npmCommand("quality:top-heavy"), 10],
@@ -389,7 +389,7 @@ function addInitialChecks({ checks, normalizedScope }) {
   });
 }
 
-function addFullModeChecks({ checks, deduplicated, normalizedScope }) {
+function addFullModeChecks({ checks, deduplicated, normalizedScope, baseRef, candidateSha }) {
   if (normalizedScope === "WORKTREE") {
     addCheck(checks, {
       id: "diff-check-staged",
@@ -406,7 +406,7 @@ function addFullModeChecks({ checks, deduplicated, normalizedScope }) {
     estimatedSeconds: 5,
     command: npmCommand("security:secrets"),
   });
-  addFullPlanChecks(checks);
+  addFullPlanChecks(checks, { baseRef, candidateSha });
   deduplicated.push(
     { id: "test:security", status: "ALREADY_PROVEN", reason: "couvert par test:coverage + FULL_SUITE_INCLUDE_GLOBS" },
     { id: "test:regression-gates", status: "ALREADY_PROVEN", reason: "couvert par test:coverage + FULL_SUITE_INCLUDE_GLOBS" },
@@ -759,7 +759,7 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
       args: [
         "scripts/ci/check-deploy-candidate.mjs",
         `--sha=${candidateSha || "HEAD"}`,
-        ...(baseRef ? [`--base-ref=${baseRef}`] : []),
+        `--base-ref=${baseRef}`,
         ...(domains.publicationReferenceSha ? [`--deployment-ref=${domains.publicationReferenceSha}`] : []),
         ...(domains.publicationProofPath ? [`--deployment-proof=${domains.publicationProofPath}`] : []),
         ...(domains.candidateTreeSha ? [`--candidate-tree=${domains.candidateTreeSha}`] : []),
@@ -941,7 +941,7 @@ export function createModeValidationPlan({
   addInitialChecks({ checks, normalizedScope: input.normalizedScope });
 
   if (input.normalizedMode === "FULL") {
-    addFullModeChecks({ checks, deduplicated, normalizedScope: input.normalizedScope });
+    addFullModeChecks({ checks, deduplicated, normalizedScope: input.normalizedScope, baseRef, candidateSha });
     return finalizeModeValidationPlan({
       ...input,
       domains: createFullDomains(domains),

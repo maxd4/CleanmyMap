@@ -90,6 +90,7 @@
   "scopes": [
     {
       "scope": "web",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "LEGACY_CI_EXACT_SHA", "targetedFileCount": null},
       "state": "MEASURED",
       "proofState": "CI_EXACT_SHA",
       "metrics": {
@@ -199355,6 +199356,7 @@
     },
     {
       "scope": "node",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "LEGACY_CI_EXACT_SHA", "targetedFileCount": null},
       "state": "MEASURED",
       "proofState": "CI_EXACT_SHA",
       "metrics": {
@@ -222356,6 +222358,7 @@
     },
     {
       "scope": "mobile",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "NOT_ATTESTED", "targetedFileCount": null},
       "state": "MEASURED",
       "proofState": "WORKTREE_LIVE/PRESENT_NOT_ATTESTED",
       "metrics": {
@@ -225598,6 +225601,7 @@
     },
     {
       "scope": "python",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "NOT_ATTESTED", "targetedFileCount": null},
       "state": "MEASURED",
       "proofState": "WORKTREE_LIVE/PRESENT_NOT_ATTESTED",
       "metrics": {

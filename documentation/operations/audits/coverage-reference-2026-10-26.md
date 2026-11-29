@@ -1,8 +1,10 @@
-# Audit global de couverture — référence 2026-10-26
+# Audit des mesures de couverture — référence 2026-10-26
 
 **Nature :** `AUDIT / SNAPSHOT` — photographie descriptive, sans modification de politique.
 **SHA mesuré :** `6d838f8da241797fa842b2212b357c4410fac0ce`
 **SHA de publication :** le commit Git qui contient cette photographie est vérifié par le compte rendu final ; il est distinct du SHA mesuré lorsque le document est ajouté après la mesure.
+
+Type des mesures historiques : Web, Node, Mobile et Python = `GLOBAL`. Les anciens marqueurs CI sont conservés comme contexte historique et ne valent pas une nouvelle attestation au format courant. La portée de mesure et la portée de preuve sont indépendantes.
 
 ## Résumé exécutif
 
@@ -10,7 +12,7 @@ Cette photographie conserve les compteurs historiques produits au SHA mesuré. L
 
 Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines sans cible canonique restent `NO_TARGET_DEFINED` ou `RISK_CLASSIFICATION_REQUIRED`.
 
-## Tableau global
+## Mesures par scope
 
 | Scope | Provenance | Statements | Branches | Functions | Lines | Verdict de mesure |
 | --- | --- | ---: | ---: | ---: | ---: | --- |

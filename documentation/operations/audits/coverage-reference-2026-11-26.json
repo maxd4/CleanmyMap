@@ -98,6 +98,7 @@
   "scopes": [
     {
       "scope": "web",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "UNVERIFIED", "targetedFileCount": null},
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",
       "metrics": {
@@ -247871,6 +247872,7 @@
     },
     {
       "scope": "node",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "UNVERIFIED", "targetedFileCount": null},
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",
       "metrics": {
@@ -277211,6 +277213,7 @@
     },
     {
       "scope": "mobile",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "UNVERIFIED", "targetedFileCount": null},
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",
       "metrics": {
@@ -281034,6 +281037,7 @@
     },
     {
       "scope": "python",
+      "measurement": {"kind": "GLOBAL", "method": "historical-full-inventory", "publicationProofKind": "UNVERIFIED", "targetedFileCount": null},
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",
       "metrics": {

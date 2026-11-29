@@ -1,8 +1,10 @@
-# Audit global de couverture — référence 2026-11-27
+# Audit des mesures de couverture — référence 2026-11-27
 
 **Nature :** `AUDIT / SNAPSHOT` — photographie descriptive, sans modification de politique.
 **SHA mesuré :** `58d611bffbaa3c8692f6ffee331c20774779175a`
 **SHA de publication :** le commit Git qui contient cette photographie est vérifié par le compte rendu final ; il est distinct du SHA mesuré lorsque le document est ajouté après la mesure.
+
+Type des mesures historiques : Web = `TARGETED` (2 fichiers instrumentés dans ce snapshot) ; Node, Mobile et Python = `GLOBAL`. La preuve de publication ciblée Web reste `UNVERIFIED` dans cet audit. Les mesures globales et leur statut de preuve sont indépendants.
 
 ## Résumé exécutif
 
@@ -10,7 +12,7 @@
 
 Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines sans cible canonique restent `NO_TARGET_DEFINED` ou `RISK_CLASSIFICATION_REQUIRED`.
 
-## Tableau global
+## Mesures par scope
 
 | Scope | Provenance | Statut observation | Origine campagne | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |

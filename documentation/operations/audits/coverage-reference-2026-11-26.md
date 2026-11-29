@@ -1,8 +1,10 @@
-# Audit global de couverture — référence 2026-11-26
+# Audit des mesures de couverture — référence 2026-11-26
 
 **Nature :** `AUDIT / SNAPSHOT` — photographie descriptive, sans modification de politique, seuils, baselines ou exclusions.
 **SHA mesuré :** `54be42e7d5f365230fa74ccd9e05deeb413526e9`
 **SHA de publication :** le commit Git qui contient cette photographie est vérifié par le compte rendu final ; il est distinct du SHA mesuré lorsque le document est ajouté après la mesure.
+
+Type des mesures historiques : Web, Node, Mobile et Python = `GLOBAL`. Tous les statuts de preuve restent `EVIDENCE_UNVERIFIED`. La portée de mesure et la portée de preuve sont indépendantes.
 
 ## Résumé exécutif
 
@@ -16,7 +18,7 @@ Un scope n'est marqué `CI_EXACT_SHA` qu'après validation d'une preuve de publi
 
 Aucun seuil n'est activé sur Web/Node/Python : toutes les familles restent `OBSERVE` (seul le gate Mobile `quality:mobile-coverage` applique son seuil de `80 %`, satisfait sur les 4 métriques).
 
-## Tableau global (verdict générateur vs observation locale non attestée)
+## Mesures par scope
 
 | Scope | Provenance générateur | Statut observation | Statements | Branches | Functions | Lines |
 | --- | --- | --- | ---: | ---: | ---: | ---: |

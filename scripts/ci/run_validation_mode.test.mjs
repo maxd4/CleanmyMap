@@ -213,6 +213,7 @@ function initializeGitFixture(root) {
     env: fixtureGitEnv,
     stdio: "ignore",
   });
+  execFileSync("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], { cwd: root, env: fixtureGitEnv, stdio: "ignore" });
 }
 
 function readFixtureIdentity(root) {
@@ -405,6 +406,7 @@ test("stores mode evidence below the canonical artifacts root", () => {
 
 test("FULL reuses FAST evidence only for the exact unchanged candidate", async () => {
   const root = makeRepository();
+  initializeGitFixture(root);
   const options = {
     candidateScope: "WORKTREE",
     changedFiles: ["documentation/development/TESTING.md"],
@@ -464,6 +466,7 @@ test("FULL reuses FAST evidence only for the exact unchanged candidate", async (
 
 test("FULL keeps one active execution and rejects a concurrent second FULL", async () => {
   const root = makeRepository();
+  initializeGitFixture(root);
   let firstCheck = true;
   let startedResolve;
   const started = new Promise((resolve) => {
@@ -925,6 +928,7 @@ test("FULL keeps a PASS result with BLOCKED_ACCESS out of progress, evidence, an
       "utf8",
     ));
     assert.deepEqual(evidence.passed, []);
+    assert.equal(evidence.baseSha, execFileSync("git", ["rev-parse", "refs/remotes/origin/main"], { cwd: root, encoding: "utf8" }).trim());
     assert.ok(evidence.blocked.length > 0);
     assert.equal(evidence.verdict, "FAIL");
     assert.equal(evidence.releaseReady, false);

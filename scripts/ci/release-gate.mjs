@@ -125,6 +125,7 @@ export function evaluateReleaseGate({
   );
   const fullGreen = Boolean(evidence?.mode === "FULL" && evidence.verdict === "PASS" && evidence.releaseReady === true
     && evidence.version === 2
+    && validSha(evidence.baseSha)
     && (evidence.candidateScope === "WORKTREE" || evidence.candidateScope === "DYNAMIC_CANDIDATE")
     && evidence.checkoutStable === true
     && evidence.attestationStatus === "ATTESTED_CANDIDATE"
@@ -277,6 +278,13 @@ async function main() {
   }
   const evidencePath = path.join(repositoryRoot, "artifacts", "validation", profile === "deploy" ? "deploy" : "full", `${sha}.json`);
   const evidence = fs.existsSync(evidencePath) ? JSON.parse(fs.readFileSync(evidencePath, "utf8")) : null;
+  if (profile === "full" && evidence?.baseSha) {
+    try {
+      execFileSync(gitExecutable(), ["merge-base", "--is-ancestor", evidence.baseSha, sha], { cwd: repositoryRoot, stdio: "ignore" });
+    } catch {
+      evidence.baseSha = "";
+    }
+  }
   const current = currentSha();
   const vercelPolicy = readVercelPolicy(target);
   const deployCandidateScope = evidence?.candidateScope === "DYNAMIC_CANDIDATE"
@@ -317,6 +325,7 @@ async function main() {
 
   console.log(`RELEASE_PROFILE: ${profile}`);
   console.log(`CANDIDATE_SHA: ${sha}`);
+  console.log(`BASE_SHA: ${evidence?.baseSha || "MISSING"}`);
   console.log(`CURRENT_SHA: ${current}`);
   console.log(`${profile.toUpperCase()}_EVIDENCE: ${evidence ? "FOUND" : "MISSING"}`);
   console.log(`VERCEL_EXPECTED_TARGET: ${vercelPolicy.expectedTarget}`);

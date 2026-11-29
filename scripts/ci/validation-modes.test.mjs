@@ -139,10 +139,16 @@ test("FULL is global for mobile-only candidates and retains Web proof", () => {
 });
 
 test("FULL keeps canonical Web command and does not relaunch covered groups", () => {
-  const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["package.json"] });
+  const baseRef = "b".repeat(40);
+  const candidateSha = "a".repeat(40);
+  const plan = createModeValidationPlan({ mode: "FULL", baseRef, candidateSha, changedFiles: ["package.json"] });
   assert.deepEqual(plan.checks.find((check) => check.id === "test:coverage").command, {
     executable: "npm",
-    args: ["run", "test:coverage"],
+    args: ["run", "test:coverage", "--", `--base-ref=${baseRef}`],
+  });
+  assert.deepEqual(plan.checks.find((check) => check.id === "quality:coverage").command, {
+    executable: "npm",
+    args: ["run", "quality:coverage", "--", `--base-ref=${baseRef}`, `--current-ref=${candidateSha}`],
   });
   assert.equal(ids(plan).includes("test:security"), false);
   assert.equal(ids(plan).includes("test:regression-gates"), false);

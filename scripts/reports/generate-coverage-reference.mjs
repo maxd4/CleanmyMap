@@ -270,6 +270,20 @@ function fileRow(file, scope) {
   };
 }
 
+function coverageMeasurement(scope, provenance) {
+  if (scope !== "web") {
+    return { kind: "GLOBAL", method: "scope-wide report", publicationProofKind: "NOT_APPLICABLE", targetedFileCount: null };
+  }
+  const targeted = provenance.proof?.targetedScope;
+  const method = targeted?.method ?? null;
+  return {
+    kind: method === "vitest-full" ? "GLOBAL" : method === "vitest-related" ? "TARGETED" : "UNKNOWN",
+    method,
+    publicationProofKind: targeted ? "TARGETED" : "UNVERIFIED",
+    targetedFileCount: Array.isArray(targeted?.instrumentedFiles) ? targeted.instrumentedFiles.length : null,
+  };
+}
+
 function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, definition, auditedSha, proofState, publicationRoot = null, attest = false }) {
   assertSafeDirectoryRoot(root, { label: `${scope} coverage root` });
   if (!fs.existsSync(lcovFile) || (definition.format !== "cobertura" && !fs.existsSync(summaryFile))) {
@@ -286,6 +300,7 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, defini
       diagnostics: [{ code: "PRESENT_NOT_ATTESTED", message: `${scope} report is present but no exact candidate publication proof is claimed.` }],
       error: null,
     };
+  const measurement = coverageMeasurement(scope, provenance);
   const validationFsApi = reportFsApi(summaryFile, lcovFile);
   const report = buildCoverageInsightsReport({
     root,
@@ -346,6 +361,7 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, defini
   const cleanDiagnostics = sanitizeDiagnostics([...source.diagnostics, ...finalProvenance.diagnostics], [repositoryRoot, root, publicationRoot]);
   return {
     scope,
+    measurement,
     state: files.length > 0 ? finalState : (reportValidationFailed ? "EVIDENCE_UNVERIFIED" : finalState),
     proofState: finalState,
     metrics: aggregateFiles(files),
@@ -458,7 +474,7 @@ export function markdown(reference) {
     .map((scope) => `${scope.scope}=${scope.proofState}`)
     .join(", ");
   const lines = [
-    `# Audit global de couverture — référence ${reference.date}`,
+    `# Audit des mesures de couverture — référence ${reference.date}`,
     "",
     "**Nature :** `AUDIT / SNAPSHOT` — photographie descriptive, sans modification de politique.",
     `**SHA mesuré :** \`${reference.auditedSha}\``,
@@ -466,14 +482,14 @@ export function markdown(reference) {
     "",
     "## Résumé exécutif",
     "",
-    `États de provenance vérifiés par le générateur : ${provenanceSummary || "aucun scope"}. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve de publication CI, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques. Les observations instrumentées locales non attestées restent conservées séparément sous \`observed\` (\`OBSERVED_NOT_ATTESTED\`) sans promouvoir le statut d'attestation. Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.`,
+    `États de provenance vérifiés par le générateur : ${provenanceSummary || "aucun scope"}. Les compteurs décrivent la mesure fournie par le rapport de chaque scope ; pour Web, le type de mesure (globale ou ciblée) vient du manifeste de tests attesté. La preuve de publication Web reste ciblée sur les fichiers instrumentables du candidat, y compris lorsque le rapport source vient d'une campagne globale. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques. Les observations instrumentées locales non attestées restent sous \`observed\` (\`OBSERVED_NOT_ATTESTED\`). Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.`,
     "",
     "Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines sans cible canonique restent `NO_TARGET_DEFINED` ou `RISK_CLASSIFICATION_REQUIRED`.",
     "",
-    "## Tableau global",
+    "## Mesures par scope",
     "",
-    "| Scope | Provenance | Statut observation | Origine campagne | Statements | Branches | Functions | Lines |",
-    "| --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
+    "| Scope | Type de mesure | Preuve de publication | Provenance | Statut observation | Origine campagne | Statements | Branches | Functions | Lines |",
+    "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |",
   ];
   for (const scope of reference.scopes) {
     const obs = scope.observed ?? { status: scope.state, metrics: scope.metrics };
@@ -481,7 +497,7 @@ export function markdown(reference) {
     const prov = reference.provenance?.[scope.scope];
     const origin = prov?.campaignOrigin ?? "UNKNOWN";
     const fmt = (value) => !value || value.total === 0 ? "NOT_MEASURED" : `${value.covered}/${value.total} — ${value.pct.toFixed(2)} %`;
-    lines.push(`| ${scope.scope} | ${scope.proofState} | ${obs.status} | ${origin} | ${fmt(m.statements)} | ${fmt(m.branches)} | ${fmt(m.functions)} | ${fmt(m.lines)} |`);
+    lines.push(`| ${scope.scope} | ${scope.measurement?.kind ?? "UNKNOWN"} | ${scope.measurement?.publicationProofKind ?? "UNVERIFIED"} | ${scope.proofState} | ${obs.status} | ${origin} | ${fmt(m.statements)} | ${fmt(m.branches)} | ${fmt(m.functions)} | ${fmt(m.lines)} |`);
   }
   lines.push(
     "",
@@ -527,8 +543,8 @@ export function markdown(reference) {
     "",
     "## Provenance et divergences d'empreintes",
     "",
-    "| Scope | Origine campagne | SHA preuve | Divergences d'empreintes |",
-    "| --- | --- | --- | --- |",
+    "| Scope | Type de mesure | Méthode | Fichiers Web ciblés dans la preuve | Origine campagne | SHA preuve | Divergences d'empreintes |",
+    "| --- | --- | --- | ---: | --- | --- | --- |",
   );
   for (const scopeName of ["web", "node", "mobile", "python"]) {
     const prov = reference.provenance?.[scopeName];
@@ -536,7 +552,8 @@ export function markdown(reference) {
     const div = prov.hashDivergences?.length
       ? prov.hashDivergences.map((d) => `${d.artifact}: MISMATCH`).join(", ")
       : "Aucune divergence";
-    lines.push(`| ${scopeName} | ${prov.campaignOrigin ?? "UNKNOWN"} | \`${prov.evidenceSha ?? "N/A"}\` | ${div} |`);
+    const scope = scopeByName.get(scopeName);
+    lines.push(`| ${scopeName} | ${scope?.measurement?.kind ?? "UNKNOWN"} | ${scope?.measurement?.method ?? "N/A"} | ${scope?.measurement?.targetedFileCount ?? "N/A"} | ${prov.campaignOrigin ?? "UNKNOWN"} | \`${prov.evidenceSha ?? "N/A"}\` | ${div} |`);
   }
   lines.push(
     "",
@@ -561,7 +578,7 @@ export function markdown(reference) {
     "",
     "## Méthode, limites et verdict",
     "",
-    `Les compteurs par fichier sont conservés dans \`coverage-reference-${reference.date}.json\`, avec empreintes des rapports sources, classification primaire, déficits calculés et séparation stricte entre mesures attestées (\`metrics\` / \`CI_EXACT_SHA\`) et observations locales non attestées (\`observed\` / \`OBSERVED_NOT_ATTESTED\`).`,
+    `Les compteurs par fichier sont conservés dans \`coverage-reference-${reference.date}.json\`, avec le type de mesure (\`GLOBAL\`, \`TARGETED\` ou \`UNKNOWN\`), la méthode, les empreintes sources et les déficits. Pour Web, les métriques du rapport et le sous-ensemble ciblé utilisé pour la preuve de publication sont indiqués séparément. Les mesures attestées (\`metrics\` / \`CI_EXACT_SHA\`) restent distinctes des observations locales non attestées (\`observed\` / \`OBSERVED_NOT_ATTESTED\`).`,
     "",
     `**STOP CONDITION : ${reference.scopes.every((s) => s.proofState === "CI_EXACT_SHA") ? "COMPLÈTE" : "PARTIELLE (attestation CI absente)"}.** Les données JSON et les tableaux Markdown sont générés à partir de la même structure \`reference\`. Aucun faux PASS ni changement de baseline, seuil, exclusion ou politique n'a été introduit.`,
     "",

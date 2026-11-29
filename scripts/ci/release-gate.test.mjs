@@ -9,6 +9,7 @@ const otherSha = "b".repeat(40);
 const evidence = {
   version: 2,
   candidateSha: sha,
+  baseSha: sha,
   completionSha: sha,
   candidateFingerprint: "candidate-fingerprint",
   completionFingerprint: "candidate-fingerprint",
@@ -333,6 +334,19 @@ test("release gate rejects a FULL proof whose checkout changed before completion
 
   assert.equal(result.ready, false);
   assert.match(result.reasons.join("\n"), /FULL evidence does not match|FULL evidence is not green/);
+});
+
+test("FULL release refuses evidence without a resolved base SHA", () => {
+  const result = evaluateReleaseGate({
+    evidence: { ...evidence, baseSha: "" },
+    current: sha,
+    clean: true,
+    deploymentEnabled,
+    provenance,
+    requiredChecks,
+  });
+  assert.equal(result.ready, false);
+  assert.match(result.reasons.join("\n"), /FULL evidence is not green/);
 });
 
 test("release gate accepts a distinct DEPLOY attestation for the exact Web candidate", () => {

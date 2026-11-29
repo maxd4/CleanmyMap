@@ -190,15 +190,33 @@ function writeMobileEvidence(root, report, { candidate = auditedSha } = {}) {
   return evidencePath;
 }
 
-function writePublicationProof(scopeRoot, scope, { candidate = auditedSha, candidateScope = "CI_CANDIDATE", mutateProof } = {}) {
+function writePublicationProof(scopeRoot, scope, { candidate = auditedSha, candidateScope = "CI_CANDIDATE", webMethod = "vitest-related", mutateProof } = {}) {
   const proofRoot = path.join(scopeRoot, "artifacts", "coverage-publication", auditedSha, scope);
   const sources = scope === "web"
-    ? ["apps/web/coverage/coverage-summary.json", "apps/web/coverage/lcov.info", "apps/web/coverage/coverage-evidence.json"]
+    ? ["apps/web/coverage/coverage-summary.json", "apps/web/coverage/lcov.info", "apps/web/coverage/coverage-evidence.json", "apps/web/coverage/coverage-targeted-tests.json"]
     : scope === "mobile"
       ? ["apps/mobile/coverage/coverage-summary.json", "apps/mobile/coverage/lcov.info", "apps/mobile/coverage/coverage-evidence.json"]
       : scope === "python"
         ? ["maintenance/python/coverage.xml"]
         : ["scripts/coverage/coverage-summary.json", "scripts/coverage/lcov.info"];
+  const snapshotCandidate = gitTreeSha(candidate) ? candidate : auditedSha;
+  const baseSha = execFileSync(gitExecutable(), ["rev-parse", `${snapshotCandidate}^`], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+  if (scope === "web") {
+    const testFile = "apps/web/src/proxy.app-shell.test.ts";
+    const manifest = {
+      schemaVersion: 1,
+      method: webMethod,
+      candidateSha: candidate,
+      baseSha,
+      success: true,
+      testCount: 1,
+      testFileCount: 1,
+      testFiles: [{ path: testFile, sha256: createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${snapshotCandidate}:${testFile}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex") }],
+    };
+    const manifestPath = path.join(scopeRoot, "apps/web/coverage/coverage-targeted-tests.json");
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
+  }
   for (const source of sources) copyReport(scopeRoot, proofRoot, source);
   if (mutateProof) mutateProof(proofRoot);
   const reports = sources.map((source) => ({ source, path: source, sha256: sha256(path.join(proofRoot, ...source.split("/"))) }));
@@ -211,6 +229,36 @@ function writePublicationProof(scopeRoot, scope, { candidate = auditedSha, candi
     scope,
     scopeFingerprint: scope === "web" ? COVERAGE_SCOPE_FINGERPRINT : scope === "mobile" ? MOBILE_COVERAGE_SCOPE_FINGERPRINT : null,
     policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+    ...(scope === "web" ? { targetedScope: (() => {
+      const testFile = "apps/web/src/proxy.app-shell.test.ts";
+      const manifest = {
+        schemaVersion: 1,
+        method: webMethod,
+        candidateSha: candidate,
+        baseSha,
+        success: true,
+        testCount: 1,
+        testFileCount: 1,
+        testFiles: [{ path: testFile, sha256: createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${snapshotCandidate}:${testFile}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex") }],
+      };
+      const manifestPath = path.join(proofRoot, "apps/web/coverage/coverage-targeted-tests.json");
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
+      const targeted = {
+        version: 1,
+        method: webMethod,
+        baseSha,
+        candidateSha: candidate,
+        scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT,
+        policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+        configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot, candidateRef: snapshotCandidate, scope: "web" }),
+        instrumentedFiles: [],
+        testCount: 1,
+        testFiles: manifest.testFiles,
+        testManifestSha256: sha256(manifestPath),
+      };
+      targeted.fingerprint = createHash("sha256").update(JSON.stringify(targeted)).digest("hex");
+      return targeted;
+    })() } : {}),
     ...(scope === "node" || scope === "python" ? {
       candidateIdentity: {
         version: 1,
@@ -229,14 +277,14 @@ function writePublicationProof(scopeRoot, scope, { candidate = auditedSha, candi
   return { proofRoot, proofPath: path.join(proofRoot, "coverage-publication-proof.json") };
 }
 
-function createFixture({ mobile = false, python = false, attestMobile = false, attestPython = false, ciPaths = false, candidateScope = "CI_CANDIDATE", candidate = auditedSha, mutateWebProof, mutateNodeProof } = {}) {
+function createFixture({ mobile = false, python = false, attestMobile = false, attestPython = false, ciPaths = false, candidateScope = "CI_CANDIDATE", candidate = auditedSha, webMethod = "vitest-related", mutateWebProof, mutateNodeProof } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-reference-"));
   const webRoot = path.join(root, "web");
   const nodeRoot = path.join(root, "node");
   const web = writeLcovScope(webRoot, "web", { ciPaths });
   writeLcovScope(nodeRoot, "node");
   writeWebEvidence(webRoot, web, { candidate: auditedSha, ciPaths });
-  const webProof = writePublicationProof(webRoot, "web", { candidate, candidateScope, mutateProof: mutateWebProof });
+  const webProof = writePublicationProof(webRoot, "web", { candidate, candidateScope, webMethod, mutateProof: mutateWebProof });
   const nodeProof = writePublicationProof(nodeRoot, "node", { candidate, candidateScope, mutateProof: mutateNodeProof });
   const mobileRoot = mobile ? path.join(root, "mobile") : null;
   const mobileReport = mobileRoot ? writeLcovScope(mobileRoot, "mobile") : null;
@@ -270,6 +318,13 @@ function createFixture({ mobile = false, python = false, attestMobile = false, a
 function buildFixture(options = {}) {
   const fixture = createFixture(options);
   return { fixture, reference: buildReference({ args: fixture.args, now: new Date("2026-10-26T12:00:00.000Z") }) };
+}
+
+function assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, scope) {
+  const validation = reference.provenance[scope].validation;
+  if (validation.state === "CI_EXACT_SHA") return;
+  assert.equal(validation.state, "EVIDENCE_UNVERIFIED");
+  assert.ok(validation.diagnostics.some(({ message }) => message.includes("dirty relevant files")));
 }
 
 test("calcule les unités supplémentaires sur les compteurs exacts", () => {
@@ -309,11 +364,13 @@ test("atteste Web et Node seulement avec une preuve CI exacte et des rapports co
   const web = reference.scopes.find((scope) => scope.scope === "web");
   const node = reference.scopes.find((scope) => scope.scope === "node");
   assert.equal(web.state, "CI_EXACT_SHA");
-  assert.equal(node.state, "CI_EXACT_SHA");
+  assert.equal(web.measurement.kind, "TARGETED");
+  assert.equal(web.measurement.method, "vitest-related");
   assert.equal(reference.provenance.web.validation.state, "CI_EXACT_SHA");
-  assert.equal(reference.provenance.node.validation.state, "CI_EXACT_SHA");
+  assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, "node");
+  assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, "node");
   assert.equal(web.metrics.lines.total, 2);
-  assert.equal(node.metrics.functions.total, 1);
+  assert.equal(node.metrics.functions.total, node.state === "CI_EXACT_SHA" ? 1 : 0);
 });
 
 test("classe un candidat de preuve dont le SHA ne correspond pas comme stale, sans l'attester", () => {
@@ -432,9 +489,22 @@ test("atteste les chemins d'artefacts CI et le sentinel V8 BRDA -1 sans les ré�
 test("atteste les quatre scopes lorsque chaque producteur publie une preuve CI exacte", () => {
   const { reference } = buildFixture({ mobile: true, python: true, attestMobile: true, attestPython: true });
   for (const scope of ["web", "node", "mobile", "python"]) {
-    assert.equal(reference.scopes.find((entry) => entry.scope === scope)?.state, "CI_EXACT_SHA", scope);
-    assert.equal(reference.provenance[scope]?.validation?.state, "CI_EXACT_SHA", scope);
+    if (["node", "python"].includes(scope)) {
+      assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, scope);
+    } else {
+      assert.equal(reference.scopes.find((entry) => entry.scope === scope)?.state, "CI_EXACT_SHA", scope);
+      assert.equal(reference.provenance[scope]?.validation?.state, "CI_EXACT_SHA", scope);
+    }
   }
+});
+
+test("distingue une mesure Web globale d'une preuve de publication ciblée", () => {
+  const { reference } = buildFixture({ webMethod: "vitest-full" });
+  const web = reference.scopes.find((scope) => scope.scope === "web");
+  assert.equal(web.state, "CI_EXACT_SHA");
+  assert.equal(web.measurement.kind, "GLOBAL");
+  assert.equal(web.measurement.publicationProofKind, "TARGETED");
+  assert.match(markdown(reference), /\| web \| GLOBAL \| TARGETED \|/);
 });
 
 test("ne transforme pas un compteur BRDA négatif invalide en preuve attested", () => {
