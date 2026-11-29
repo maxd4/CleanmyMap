@@ -1,0 +1,40 @@
+import React, { useCallback } from 'react'
+import { Alert, Share, Text, View } from 'react-native'
+import { getMobileWebBaseUrl } from '../../shared/lib/mobile-environment'
+import { usePublicResource } from '../../shared/lib/use-public-resource'
+import { DiscoveryButton, DiscoveryState, discoveryStyles as styles } from './discovery-ui'
+import { publicActionWebPath } from './public-discovery-contract'
+import { loadPublicActionReference } from './public-discovery-service'
+
+export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin }: {
+  id: string; active: boolean; onBack: () => void; onOpenWeb: (path: string) => void; onJoin: () => void
+}) {
+  const load = useCallback((signal: AbortSignal) => loadPublicActionReference(id, signal), [id])
+  const { state, reload } = usePublicResource(id, active, load)
+  return <View style={styles.root}>
+    <DiscoveryButton label="Retour aux actions" onPress={onBack} />
+    {state.status !== 'ready' ? <DiscoveryState loading={state.status === 'loading'}
+      error={state.status === 'error' ? state.message : undefined} onRetry={() => void reload()} /> : <>
+      <Text style={styles.eyebrow}>{state.data.kind === 'invitation' ? 'ACTION À VENIR' : 'ACTION ACHEVÉE'}</Text>
+      <Text accessibilityRole="header" style={styles.header}>{state.data.title}</Text>
+      <View style={styles.card}>
+        <Text style={styles.title}>{state.data.organizer}</Text>
+        <Text style={styles.text}>{state.data.date} · {state.data.location}</Text>
+        {state.data.startTime ? <Text style={styles.text}>Horaire : {state.data.startTime}{state.data.endTime ? ' à ' + state.data.endTime : ''}</Text> : null}
+        {state.data.objective ? <Text style={styles.helper}>Objectif : {state.data.objective}</Text> : null}
+      </View>
+      {state.data.retrospective.length > 0 ? <View style={styles.card}>
+        <Text style={styles.title}>Retour d’expérience publié</Text>
+        {state.data.retrospective.map(entry => <View key={entry.label}><Text style={styles.eyebrow}>{entry.label}</Text><Text style={styles.text}>{entry.text}</Text></View>)}
+      </View> : null}
+      {state.data.kind === 'invitation' ? <DiscoveryButton label="Voir les inscriptions dans Agir" primary onPress={onJoin} /> : null}
+      <DiscoveryButton label={state.data.kind === 'invitation' ? 'Ouvrir cette inscription sur le Web' : 'Ouvrir le résultat sur le Web'}
+        onPress={() => onOpenWeb(publicActionWebPath(state.data))} />
+      <DiscoveryButton label="Partager le lien public" onPress={() => {
+        const path = publicActionWebPath(state.data)
+        void Share.share({ message: getMobileWebBaseUrl() + path }).catch(() => Alert.alert('Partage indisponible', 'Réessayez.'))
+      }} />
+      <Text style={styles.helper}>La visibilité et les droits restent vérifiés par le serveur lors de l’ouverture du lien.</Text>
+    </>}
+  </View>
+}

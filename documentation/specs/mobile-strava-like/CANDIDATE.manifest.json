@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "mobile-strava-like",
+  "baseSha": "95166fb7c2864ccf1b8fd56dd677731aa530ce1d",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "candidates/apps/mobile/features/discovery/map-discovery-contract.ts",
+      "kind": "file",
+      "sha256": "72a3463bb57ced5dbac67571e56d27ab956ebb2428def61bc2c634e95f4013c7",
+      "targetPaths": [
+        "apps/mobile/features/discovery/map-discovery-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-contract.ts": "72a3463bb57ced5dbac67571e56d27ab956ebb2428def61bc2c634e95f4013c7"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/map-discovery-service.ts",
+      "kind": "file",
+      "sha256": "7ddfd77083698b0eeed24c47c5c6560ba6a1ae89f52fc46fc801e836d6e14a33",
+      "targetPaths": [
+        "apps/mobile/features/discovery/map-discovery-service.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-service.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-service.ts": "7ddfd77083698b0eeed24c47c5c6560ba6a1ae89f52fc46fc801e836d6e14a33"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/use-map-discovery.ts",
+      "kind": "file",
+      "sha256": "9029c880639218877bb4854c1efdbab2d7cd50c30e711c7034489f631833b5c4",
+      "targetPaths": [
+        "apps/mobile/features/discovery/use-map-discovery.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/use-map-discovery.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/use-map-discovery.ts": "9029c880639218877bb4854c1efdbab2d7cd50c30e711c7034489f631833b5c4"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/map-discovery-screen.tsx",
+      "kind": "file",
+      "sha256": "2d0ca450b562b430a326699520e666cc2ddc6eb6982d970aa63a74d71c7c0baf",
+      "targetPaths": [
+        "apps/mobile/features/discovery/map-discovery-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/map-discovery-screen.tsx": "2d0ca450b562b430a326699520e666cc2ddc6eb6982d970aa63a74d71c7c0baf"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/account/activity-history.ts",
+      "kind": "file",
+      "sha256": "5ebdc11bc9400e1f4cbfe6459bb449a4a8aa9f6003412e8e74ab14ae448f59a9",
+      "targetPaths": [
+        "apps/mobile/features/account/activity-history.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/account/activity-history.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/account/activity-history.ts": "5ebdc11bc9400e1f4cbfe6459bb449a4a8aa9f6003412e8e74ab14ae448f59a9"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/account/activity-history-screen.tsx",
+      "kind": "file",
+      "sha256": "5ee1d74ef09c1aeec2208f7484b80ac947cce7ab8fd5f934c4ee8054564b1592",
+      "targetPaths": [
+        "apps/mobile/features/account/activity-history-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/account/activity-history-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/account/activity-history-screen.tsx": "5ee1d74ef09c1aeec2208f7484b80ac947cce7ab8fd5f934c4ee8054564b1592"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/navigation/mobile-shell.tsx",
+      "kind": "file",
+      "sha256": "48f3e5c68bc699035aade3e448d6aa2f82c785d5c42924bb1cac14aa3c9468df",
+      "targetPaths": [
+        "apps/mobile/navigation/mobile-shell.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/navigation/mobile-shell.tsx": "1d3067c84d1cc65a519ee6631c89c793df95a9fde79355c9ddc7a99350492fd4"
+      },
+      "targetFingerprints": {
+        "apps/mobile/navigation/mobile-shell.tsx": "48f3e5c68bc699035aade3e448d6aa2f82c785d5c42924bb1cac14aa3c9468df"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/account/account.tsx",
+      "kind": "file",
+      "sha256": "db4ade2d9ee8e47f6f1491dd242f76373892a0d455e965e46337dbd5780b0eb5",
+      "targetPaths": [
+        "apps/mobile/features/account/account.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/account/account.tsx": "11233ac6976e52c2d2b5a1ff46f8ba301942ece63eb1356937e72a4d7b8986d2"
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/account/account.tsx": "db4ade2d9ee8e47f6f1491dd242f76373892a0d455e965e46337dbd5780b0eb5"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/navigation/planned-capabilities-contract.ts",
+      "kind": "file",
+      "sha256": "e31af342341f1603580da5c1bab05e7587c3f6a5b2a25c21448820113400eb92",
+      "targetPaths": [
+        "apps/mobile/navigation/planned-capabilities-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/navigation/planned-capabilities-contract.ts": "9ee53533f7f01f199331030b218c17a6dc360259aed69ae0d6f8d199bf9ce1df"
+      },
+      "targetFingerprints": {
+        "apps/mobile/navigation/planned-capabilities-contract.ts": "e31af342341f1603580da5c1bab05e7587c3f6a5b2a25c21448820113400eb92"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/mobile-shell-contract.test.ts",
+      "kind": "test",
+      "sha256": "7569de34051068dc071eb42dd951333f32a1e0c961d295a19c95b5dd960c5a0e",
+      "targetPaths": [
+        "apps/mobile/tests/mobile-shell-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/mobile-shell-contract.test.ts": "15dbecd5e28428e88e075a8e0fee7b826d039ab24d5552e99e3580bd063fa981"
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/mobile-shell-contract.test.ts": "7569de34051068dc071eb42dd951333f32a1e0c961d295a19c95b5dd960c5a0e"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/mobile-screen-runtime.test.tsx",
+      "kind": "test",
+      "sha256": "e3febc08b640cef4cacd59fd1bdbf357a3f222d27dff6724248416154ef3a78f",
+      "targetPaths": [
+        "apps/mobile/tests/mobile-screen-runtime.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/mobile-screen-runtime.test.tsx": "f386d2f27cdd929d3f74b5e561fb2c1f521d8989ff95ecb92b7e73fc058c06b9"
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/mobile-screen-runtime.test.tsx": "e3febc08b640cef4cacd59fd1bdbf357a3f222d27dff6724248416154ef3a78f"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/map-discovery-contract.test.ts",
+      "kind": "test",
+      "sha256": "163e92dd37669b155121fd6a42e583f314efcd64d3324f97ce0692976b749663",
+      "targetPaths": [
+        "apps/mobile/tests/map-discovery-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/map-discovery-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/map-discovery-contract.test.ts": "163e92dd37669b155121fd6a42e583f314efcd64d3324f97ce0692976b749663"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/activity-history.test.ts",
+      "kind": "test",
+      "sha256": "399255ca01c1f5663a0f2e886eaefdc85d19b3fbd524a06cf74d0f5b6e2a1b4a",
+      "targetPaths": [
+        "apps/mobile/tests/activity-history.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/activity-history.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/activity-history.test.ts": "399255ca01c1f5663a0f2e886eaefdc85d19b3fbd524a06cf74d0f5b6e2a1b4a"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/shared/lib/mobile-public-api.ts",
+      "kind": "file",
+      "sha256": "6eb24468a1ee747bd3811604fa612354fce8afea436648f8bfe9a3f52baf4290",
+      "targetPaths": [
+        "apps/mobile/shared/lib/mobile-public-api.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/shared/lib/mobile-public-api.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/shared/lib/mobile-public-api.ts": "6eb24468a1ee747bd3811604fa612354fce8afea436648f8bfe9a3f52baf4290"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/shared/lib/use-public-resource.ts",
+      "kind": "file",
+      "sha256": "98bf77b70f7adebaf8ba24c055062f7ab64cf59641604cf2e61db2d957e9c05e",
+      "targetPaths": [
+        "apps/mobile/shared/lib/use-public-resource.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/shared/lib/use-public-resource.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/shared/lib/use-public-resource.ts": "98bf77b70f7adebaf8ba24c055062f7ab64cf59641604cf2e61db2d957e9c05e"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/public-discovery-contract.ts",
+      "kind": "file",
+      "sha256": "7cc7c6606614ecf08fa341c4b8819a84ef9cd15a9efed6bfdb25580aa1890799",
+      "targetPaths": [
+        "apps/mobile/features/discovery/public-discovery-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/public-discovery-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/public-discovery-contract.ts": "7cc7c6606614ecf08fa341c4b8819a84ef9cd15a9efed6bfdb25580aa1890799"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/public-discovery-service.ts",
+      "kind": "file",
+      "sha256": "6ddaf13eab493d2372cab9062ae46870f349ce9fd9f4bfda022aebf9bc656743",
+      "targetPaths": [
+        "apps/mobile/features/discovery/public-discovery-service.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/public-discovery-service.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/public-discovery-service.ts": "6ddaf13eab493d2372cab9062ae46870f349ce9fd9f4bfda022aebf9bc656743"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/discovery-ui.tsx",
+      "kind": "file",
+      "sha256": "b3cc6c8a3773b1482018cf20e427e3f1f85332d29b434b4f18a253026cfe5ead",
+      "targetPaths": [
+        "apps/mobile/features/discovery/discovery-ui.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/discovery-ui.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/discovery-ui.tsx": "b3cc6c8a3773b1482018cf20e427e3f1f85332d29b434b4f18a253026cfe5ead"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/public-action-detail.tsx",
+      "kind": "file",
+      "sha256": "5db781b4717d83ec2e66b9d3915225b4c8bdcf4325e64f4076ef40fbada9493b",
+      "targetPaths": [
+        "apps/mobile/features/discovery/public-action-detail.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/public-action-detail.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/public-action-detail.tsx": "5db781b4717d83ec2e66b9d3915225b4c8bdcf4325e64f4076ef40fbada9493b"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/home-screen.tsx",
+      "kind": "file",
+      "sha256": "67a9f79a0306eda5c978853b88a2c05a52444c2b176cd30246e2e20888a996e9",
+      "targetPaths": [
+        "apps/mobile/features/discovery/home-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/home-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/home-screen.tsx": "67a9f79a0306eda5c978853b88a2c05a52444c2b176cd30246e2e20888a996e9"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/use-public-events.ts",
+      "kind": "file",
+      "sha256": "a4ee41c809ebfed2cb6799be5b11c49fad6074b094c648bb811c74288ff2891d",
+      "targetPaths": [
+        "apps/mobile/features/discovery/use-public-events.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/use-public-events.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/use-public-events.ts": "a4ee41c809ebfed2cb6799be5b11c49fad6074b094c648bb811c74288ff2891d"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/discovery/network-screen.tsx",
+      "kind": "file",
+      "sha256": "501e0158f306be607d6b87c55ee99b2aea0666f1d75363dc43540a281544b506",
+      "targetPaths": [
+        "apps/mobile/features/discovery/network-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/discovery/network-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/discovery/network-screen.tsx": "501e0158f306be607d6b87c55ee99b2aea0666f1d75363dc43540a281544b506"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/public-discovery-contract.test.ts",
+      "kind": "test",
+      "sha256": "a73758501ff7138570e6a98e37ed3d4b80b6f67529fea75e423f65decc285ede",
+      "targetPaths": [
+        "apps/mobile/tests/public-discovery-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/public-discovery-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/public-discovery-contract.test.ts": "a73758501ff7138570e6a98e37ed3d4b80b6f67529fea75e423f65decc285ede"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/mobile-public-api.test.ts",
+      "kind": "test",
+      "sha256": "03523dab7cd0b8ec1314fa932224b92ac65ef5df5ae772e5f6f42820d34238d9",
+      "targetPaths": [
+        "apps/mobile/tests/mobile-public-api.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/mobile-public-api.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/mobile-public-api.test.ts": "03523dab7cd0b8ec1314fa932224b92ac65ef5df5ae772e5f6f42820d34238d9"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/navigation/mobile-shell-contract.ts",
+      "kind": "file",
+      "sha256": "c1ab96c8eeda320593c651eea56afee8802faebcbe8c7c5645b3132b3f490887",
+      "targetPaths": [
+        "apps/mobile/navigation/mobile-shell-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/navigation/mobile-shell-contract.ts": "db9b186932eb8abbc98c770fdbd406d8bc22c78f03d78a2b5d914d586c2c67a9"
+      },
+      "targetFingerprints": {
+        "apps/mobile/navigation/mobile-shell-contract.ts": "c1ab96c8eeda320593c651eea56afee8802faebcbe8c7c5645b3132b3f490887"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/account-screen-runtime.test.tsx",
+      "kind": "test",
+      "sha256": "a5d98b988b5d1db791b8e566a20efd96ab97099cc88c2b83f1b27f03c0f41655",
+      "targetPaths": [
+        "apps/mobile/tests/account-screen-runtime.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/account-screen-runtime.test.tsx": "05d326796cef40f9bfd0e4dac807ffbf5cfb417e49b31959e4459d8850fe4e55"
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/account-screen-runtime.test.tsx": "a5d98b988b5d1db791b8e566a20efd96ab97099cc88c2b83f1b27f03c0f41655"
+      }
+    }
+  ]
+}
