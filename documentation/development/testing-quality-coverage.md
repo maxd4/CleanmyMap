@@ -547,6 +547,16 @@ ambiguës sont rejetées. `summarySha256` couvre le résumé canonique ;
 Le lecteur accepte explicitement le schéma historique v2 avec son calcul
 historique ; les nouveaux producteurs n'émettent que le contrat v3.
 
+Le runner Web ciblé écrit aussi `coverage-diagnostics.json` dans le même dossier
+`artifacts/coverage-publication/<SHA>/web/`, rattaché au SHA candidat et à sa
+base exacte. Il réutilise le résultat de `runCoverageCheck` et les rapports
+LCOV déjà produits pour distinguer échec des tests, déficit mesuré et preuve
+invalide, puis liste les fichiers/familles/métriques bloquants, les éléments
+non exercés et les suites exécutées. Il écrit ce diagnostic même si le gate
+échoue et ne relance pas Vitest pour le construire. L'artefact reste compact et
+ne recopie ni LCOV, ni résumé V8, ni logs ; la CI le téléverse séparément lors
+d'un échec de gate.
+
 Dans GitHub Actions, `web-tests` téléverse les rapports Web et la preuve de
 publication dans une archive commune ; `web-coverage` la télécharge à la
 racine du checkout afin de restaurer simultanément

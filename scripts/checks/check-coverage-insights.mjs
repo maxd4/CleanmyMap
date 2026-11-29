@@ -175,7 +175,7 @@ function emptyScope(definition, state, diagnostics = []) {
   };
 }
 
-function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, validatePublicationProof, validateSonar }) {
+function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, validatePublicationProof, validateSonar, includeUncoveredElements }) {
   const diagnostics = [];
   let validation = null;
   try {
@@ -242,9 +242,11 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
         taken: branch.taken,
         covered: branch.covered,
       }));
-      const uncoveredLines = [...new Set(branchPoints.filter((branch) => !branch.covered).map((branch) => branch.line))].sort((a, b) => a - b);
+      const uncoveredLineNumbers = [...(record.lines ?? [])].filter(([, count]) => count === 0).map(([line]) => line).sort((left, right) => left - right);
+      const uncoveredFunctions = [...(record.functions ?? [])].filter(([, count]) => count === 0).map(([name]) => name).sort((left, right) => left.localeCompare(right, "en"));
+      const uncoveredBranchLines = [...new Set(branchPoints.filter((branch) => !branch.covered).map((branch) => branch.line))].sort((a, b) => a - b);
       const uncovered = branchPoints.filter((branch) => !branch.covered).length;
-      files.push({ scope: definition.scope, path: filePath, metrics, uncoveredBranchLines: uncoveredLines, uncoveredBranches: uncovered, branchCount: branchPoints.length, priority: priorityFor(uncovered, metrics.branches.pct), provenance: { state, source: definition.format === "cobertura" ? definition.coveragePath : definition.summaryPath }, decisionPoints: branchPoints });
+      files.push({ scope: definition.scope, path: filePath, metrics, uncoveredBranchLines, uncoveredBranches: uncovered, branchCount: branchPoints.length, priority: priorityFor(uncovered, metrics.branches.pct), provenance: { state, source: definition.format === "cobertura" ? definition.coveragePath : definition.summaryPath }, decisionPoints: branchPoints, ...(includeUncoveredElements ? { uncoveredLines: uncoveredLineNumbers, uncoveredFunctions } : {}) });
     }
     const scopeMetrics = definition.format === "cobertura"
       ? { statements: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), branches: mergeMetricRows(files.map((file) => file.metrics), "branches", state, "Cobertura"), functions: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), lines: mergeMetricRows(files.map((file) => file.metrics), "lines", state, "Cobertura") }
@@ -305,11 +307,11 @@ function buildDifferentialCoverage({ root, activeScope, baseRef, currentRef, mea
   return { ...result, files: enrichedFiles, byRiskFamily };
 }
 
-export function buildCoverageInsightsReport({ root = process.cwd(), auditedSha = null, fsApi = fs, reports = REPORT_DEFINITIONS, validateEvidence: validateEvidenceFn = validateCoverageEvidence, validatePublicationProof: validatePublicationProofFn = validateCoveragePublicationProof, validateSonar: validateSonarFn = validateSonarCoverageReports, duplicationReport = null, scope = "all", baseRef = null, currentRef = null, measureChangedLineCoverageFn = measureChangedLineCoverage } = {}) {
+export function buildCoverageInsightsReport({ root = process.cwd(), auditedSha = null, fsApi = fs, reports = REPORT_DEFINITIONS, validateEvidence: validateEvidenceFn = validateCoverageEvidence, validatePublicationProof: validatePublicationProofFn = validateCoveragePublicationProof, validateSonar: validateSonarFn = validateSonarCoverageReports, duplicationReport = null, scope = "all", baseRef = null, currentRef = null, includeUncoveredElements = false, measureChangedLineCoverageFn = measureChangedLineCoverage } = {}) {
   const activeScope = normalizeQualityScope(scope);
   const startedAt = Date.now();
   const selectedReports = activeScope === "all" ? reports : reports.filter((definition) => definition.scope === activeScope);
-  const scopes = selectedReports.map((definition) => buildScope({ root, auditedSha, definition, fsApi, validateEvidence: validateEvidenceFn, validatePublicationProof: validatePublicationProofFn, validateSonar: validateSonarFn }));
+  const scopes = selectedReports.map((definition) => buildScope({ root, auditedSha, definition, fsApi, validateEvidence: validateEvidenceFn, validatePublicationProof: validatePublicationProofFn, validateSonar: validateSonarFn, includeUncoveredElements }));
   const duplication = duplicationInsights(duplicationReport);
   const differentialCoverage = buildDifferentialCoverage({ root, activeScope, baseRef, currentRef: currentRef ?? auditedSha, measureChangedLineCoverageFn });
   const warnings = [...scopes.flatMap((scope) => scope.warnings), ...duplication.warnings];

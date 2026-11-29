@@ -634,6 +634,7 @@ export function runCoveragePublicationGate({
   policy = COVERAGE_ENFORCEMENT_POLICY,
   coverageCheck = runCoverageCheck,
   candidateDiffResolver = getCandidateDiffFiles,
+  onCoverageResult = null,
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
   const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha });
@@ -689,6 +690,7 @@ export function runCoveragePublicationGate({
         }),
         setProcessExitCode: false,
       });
+      if (typeof onCoverageResult === "function") onCoverageResult({ scope: "web", result });
       const enforcementStatus = result.enforcementStatus ?? result.policyStatus;
       if (enforcementStatus !== "PASS") throw new Error(`Coverage ENFORCE failed for web/${candidateSha}: ${enforcementStatus ?? "NOT_MEASURED"}.`);
       results.push({ scope: "web", status: enforcementStatus });
@@ -711,6 +713,7 @@ export function runCoveragePublicationGate({
           }),
           setProcessExitCode: false,
         });
+        if (typeof onCoverageResult === "function") onCoverageResult({ scope: "mobile", result });
         if (result.enforcementStatus !== "PASS") throw new Error(`Coverage ENFORCE failed for mobile/${candidateSha}: ${result.enforcementStatus}.`);
         results.push({ scope: "mobile", status: result.enforcementStatus, proof: proof.proof });
       } else {

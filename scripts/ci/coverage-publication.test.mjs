@@ -637,13 +637,19 @@ test("the real publication gate rejects an under-threshold file despite 100% agg
   process.env.CMM_COVERAGE_PUBLICATION_ROOT = temporaryRoot;
   try {
     writeWebProof(temporaryRoot, sha, { candidateBranchPct: 69 });
+    const observedCoverageResults = [];
     assert.throws(() => runCoveragePublicationGate({
       repositoryRoot,
       candidateSha: sha,
       baseRef: sha,
       changedFiles: ["apps/web/src/lib/authz.ts"],
       candidateDiffResolver: () => ["apps/web/src/lib/authz.ts"],
+      onCoverageResult: ({ scope, result }) => observedCoverageResults.push({ scope, result }),
     }), /Coverage ENFORCE failed for web/);
+    assert.equal(observedCoverageResults.length, 1);
+    assert.equal(observedCoverageResults[0].scope, "web");
+    assert.equal(observedCoverageResults[0].result.enforcementStatus, "FAIL");
+    assert.equal(observedCoverageResults[0].result.candidateFileCoverage.failures[0].failures[0].metric, "branches");
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
     else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;

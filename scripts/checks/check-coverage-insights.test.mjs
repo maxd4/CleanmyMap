@@ -94,6 +94,7 @@ test("mesure LCOV, conserve les quatre métriques, classe les branches et respec
     assert.equal(scope.state, "MEASURED");
     assert.deepEqual(scope.metrics.branches, { covered: 1, total: 2, uncovered: 1, pct: 50, source: "coverage-summary.json", state: "MEASURED" });
     assert.equal(scope.files[0].path, "apps/web/src/fixture.ts");
+    assert.equal(Object.hasOwn(scope.files[0], "uncoveredLines"), false);
     assert.deepEqual(scope.files[0].uncoveredBranchLines, [2]);
     assert.equal(scope.decisionPoints[1].covered, false);
     assert.ok(result.warnings.some((warning) => warning.code === "COVERAGE_BELOW_TARGET"));
@@ -153,6 +154,26 @@ test("rejette les sources LCOV dupliquées après normalisation canonique", () =
     });
     assert.equal(result.scopes[0].state, "MEASUREMENT_FAILED");
     assert.match(result.scopes[0].diagnostics[0].message, /LCOV sources collide after normalization/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("expose lignes et fonctions LCOV non exercées pour les diagnostics ciblés", () => {
+  const root = tempRoot();
+  try {
+    fixture(root);
+    fs.writeFileSync(path.join(root, "apps", "web", "coverage", "lcov.info"), [
+      "TN:", "SF:src/fixture.ts", "FN:1,notCalled", "FNDA:0,notCalled", "FNF:1", "FNH:0",
+      "DA:1,0", "DA:2,1", "BRDA:1,0,0,0", "BRF:1", "BRH:0", "end_of_record", "",
+    ].join("\n"));
+    const result = buildCoverageInsightsReport({
+      root, auditedSha: sha, reports: [definition],
+      includeUncoveredElements: true,
+      validateSonar: () => [{ status: "VALID" }],
+      validateEvidence: () => ({ gitHead: sha }),
+    });
+    assert.deepEqual(result.scopes[0].files[0].uncoveredLines, [1]);
+    assert.deepEqual(result.scopes[0].files[0].uncoveredFunctions, ["notCalled"]);
+    assert.deepEqual(result.scopes[0].files[0].decisionPoints.filter((entry) => !entry.covered).map(({ line }) => line), [1]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
