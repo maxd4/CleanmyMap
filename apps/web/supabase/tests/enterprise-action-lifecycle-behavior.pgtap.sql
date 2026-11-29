@@ -31,9 +31,16 @@ $test$,'organization owner creates a valid site for the atomic action');
 create function pg_temp.create_lifecycle_action(
   p_actor text,p_request text,p_fingerprint text,p_org uuid,p_site uuid,p_link_request uuid
 ) returns table(action_id uuid,replayed boolean)
-language sql as $$
-  select created.action_id,created.replayed
-  from public.create_action_with_relations(
+language plpgsql as $$
+declare
+  v_sqlstate text;
+  v_constraint_name text;
+  v_error_context text;
+  v_routine_name text;
+begin
+  return query
+    select created.action_id,created.replayed
+    from public.create_action_with_relations(
     jsonb_build_object(
       'created_by_clerk_id',p_actor,'actor_name','Lifecycle Owner',
       'organizer_type','company','organizer_id','lifecycle-ref',
@@ -49,7 +56,20 @@ language sql as $$
       'organizer_clerk_id',p_actor,'organizer_label','Lifecycle Owner','is_primary',true
     )),
     '[]'::jsonb,p_actor,p_request,p_fingerprint,true
-  ) created
+    ) created;
+exception when others then
+  get stacked diagnostics
+    v_sqlstate = returned_sqlstate,
+    v_constraint_name = constraint_name,
+    v_error_context = pg_exception_context;
+  v_routine_name := (regexp_match(v_error_context, 'PL/pgSQL function (?:public[.])?([a-z0-9_]+)[(]'))[1];
+  raise notice 'PROOF_PHASE=enterprise.action_creation SQLSTATE=% PROOF_CONSTRAINT=% PROOF_ERROR_CODE=% PROOF_ROUTINE=%',
+    v_sqlstate,
+    coalesce(v_constraint_name, 'none'),
+    'unclassified_postgres_error',
+    coalesce(v_routine_name, 'unknown');
+  raise;
+end
 $$;
 
 select lives_ok($test$
