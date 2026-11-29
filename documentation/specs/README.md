@@ -21,7 +21,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 13 MAP | Runtime intégré ; réception à établir | Source cartographique canonique |
 | 14 GAME | Intégré ; réception transversale incomplète | Sources canoniques Gamification |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
-| 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; alignement E2E publié (`72b3eaf2c`) ; validations ciblées PASS ; mesure V8 ciblée des 9 runtimes conforme par fichier, manifeste du gate exact non réexécuté | Tests et fiches canoniques Apprendre |
+| 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
 | 17 LEARN-3 | Actif | [bonnes-pratiques-ui](./bonnes-pratiques-ui/README_CODEX.md) |
 | 18 LEARN-4 | Actif, dépendance LEARN-2 | [ecole-ui](./ecole-ui/README_CODEX.md) |
 | 19 METHOD | Actif | [methodologie-ui](./methodologie-ui/README_CODEX.md) et [transfert formulaire](./methodologie-formulaire-actions-transfert.md) |

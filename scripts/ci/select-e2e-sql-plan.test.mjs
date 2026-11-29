@@ -69,6 +69,34 @@ test("local E2E spec change selects only the directly affected Playwright projec
   assert.equal(plan.sql_should_run, false);
 });
 
+test("LEARN runtime dependencies select only public and authenticated LEARN projects without SQL", () => {
+  const cases = [
+    ["apps/web/src/app/learn/sentrainer/page.tsx", ["local public", "authenticated campaign"]],
+    ["apps/web/src/app/learn/sentrainer/client.tsx", ["local public", "authenticated campaign"]],
+    ["apps/web/src/components/learn/quiz/quiz-access-picker.tsx", ["local public", "authenticated campaign"]],
+    ["apps/web/src/lib/learning/quiz/quiz-entry-state.ts", ["local public", "authenticated campaign"]],
+    ["apps/web/src/app/learn/comprendre/page.tsx", ["local public"]],
+    ["apps/web/src/components/learn/learn-practice-theme-tabs.tsx", ["local public"]],
+    ["apps/web/src/lib/learning/policies/environmental-policy-registry.ts", ["local public"]],
+    ["apps/web/src/data/content/giec-reports.ts", ["local public"]],
+    ["apps/web/src/lib/gamification/progression/impact-proxy-config.ts", ["local public"]],
+    ["apps/web/src/components/ui/site-preferences-provider.tsx", ["local public", "authenticated campaign"]],
+  ];
+
+  for (const [file, expectedProjects] of cases) {
+    for (const eventName of ["push", "pull_request"]) {
+      const plan = planE2eAndSql({ eventName, changedFiles: [file] });
+      assert.equal(plan.e2e_should_run, true, `${eventName} should select E2E for ${file}`);
+      assert.equal(plan.run_persistent_e2e, true, `${eventName} should use the persistent E2E lane for ${file}`);
+      assert.deepEqual(plan.playwright_projects.split(","), expectedProjects, `${eventName} projects for ${file}`);
+      assert.equal(plan.sql_should_run, false, `${eventName} must not select SQL for ${file}`);
+    }
+  }
+
+  const sourceTest = planE2eAndSql({ changedFiles: ["apps/web/src/app/learn/sentrainer/page.test.tsx"] });
+  assert.equal(sourceTest.e2e_should_run, false, "a Web unit test change must not select browser E2E");
+});
+
 test("local SQL contract change selects only that SQL proof without triggering E2E", () => {
   const plan = planE2eAndSql({
     eventName: "push",
@@ -250,6 +278,14 @@ test("every active E2E spec on disk is classified and mixed commits never skip u
     "apps/web/src/lib/profiles*",
     "apps/web/src/lib/partners/**",
     "apps/web/src/components/sections/rubriques/annuaire/**",
+    "apps/web/src/app/learn/comprendre/**",
+    "apps/web/src/app/learn/sentrainer/**",
+    "apps/web/src/components/learn/**",
+    "apps/web/src/lib/learning/**",
+    "apps/web/src/data/content/giec-reports*",
+    "apps/web/src/data/content/sustainable-goals*",
+    "apps/web/src/lib/gamification/progression/impact-proxy-config*",
+    "apps/web/src/components/ui/site-preferences-provider*",
   ]) {
     assert.ok(pushSection.includes(trigger), `e2e-supabase.yml push.paths missing trigger: ${trigger}`);
     assert.ok(prSection.includes(trigger), `e2e-supabase.yml pull_request.paths missing trigger: ${trigger}`);
