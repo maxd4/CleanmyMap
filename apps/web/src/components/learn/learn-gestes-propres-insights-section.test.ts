@@ -64,4 +64,18 @@ describe("LearnGestesPropresInsightsSection", () => {
     expect(markup).toContain("Découvrez « Que Faire de Mes Objets »");
     expect(markup).toContain("L’AMF et Gestes Propres s’associent");
   });
+
+  it("localizes the complementary insights accordion label and description in English", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(LearnGestesPropresInsightsSection, {
+        locale: "en",
+        scope: "overview",
+      }),
+    );
+
+    expect(markup).toContain("See other insights");
+    expect(markup).toContain("More articles and recommendations.");
+    expect(markup).not.toContain("Voir les autres éclairages");
+    expect(markup).not.toContain("Autres articles et recommandations.");
+  });
 });

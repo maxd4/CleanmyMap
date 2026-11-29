@@ -152,12 +152,14 @@ export function LearnGestesPropresInsightsSection({
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white">
             <div className="space-y-1 pr-4">
               <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">
-                Voir les autres éclairages
+                {locale === "fr" ? "Voir les autres éclairages" : "See other insights"}
               </p>
               <p className="cmm-text-small leading-relaxed cmm-text-secondary">
                 {scope === "overview"
-                  ? "Autres articles et recommandations."
-                  : "Les contenus complémentaires restent fermés par défaut pour garder le bloc lisible."}
+                  ? locale === "fr" ? "Autres articles et recommandations." : "More articles and recommendations."
+                  : locale === "fr"
+                    ? "Les contenus complémentaires restent fermés par défaut pour garder le bloc lisible."
+                    : "Complementary content stays closed by default to keep this section easy to scan."}
               </p>
             </div>
             <span className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700 transition group-open:rotate-180">

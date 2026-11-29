@@ -32,6 +32,7 @@
   - méthodologies et indicateurs détaillés conservés dans un accordéon replié, sans duplication des sources canoniques
   - bloc `Action collective` avec trois CTA vers les actions disponibles
   - accordéon unique pour les détails complémentaires
+  - libellé et description de l’accordéon Gestes Propres disponibles en français et en anglais
   - pour la sobriété numérique : tutoriel en premier ; faits et estimations/équivalences séparés, calculs dimensionnellement cohérents ; sources et méthode secondaires et repliées
   - contexte de tri uniquement dans `tri` ; ressources transversales repliées après le panneau actif, sans doublon des deux éclairages du tri
   - ancres `guides-courts` et `ressources-utiles` et paramètres `theme` conservés
