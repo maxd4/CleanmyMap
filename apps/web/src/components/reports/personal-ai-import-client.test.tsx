@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
-  delete (File.prototype as File & { text?: () => Promise<string> }).text;
+  Reflect.deleteProperty(File.prototype, "text");
   vi.unstubAllGlobals();
 });
 
@@ -85,7 +85,9 @@ describe("PersonalAiImportClient", () => {
 
   it("does not confirm a private import when duplicate verification fails", async () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
-    const fetchMock = vi.fn(async () => new Response("{}", { status: 503 }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/api/personal-ai/declarations?")
+      ? new Response("{}", { status: 503 })
+      : new Response("{}", { status: 400 }));
     vi.stubGlobal("fetch", fetchMock);
     await mount();
     await upload(new File(["fixture"], "usage.json", { type: "application/json" }));

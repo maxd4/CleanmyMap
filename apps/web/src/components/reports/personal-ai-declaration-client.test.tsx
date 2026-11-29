@@ -225,8 +225,8 @@ describe("personal AI declaration client", () => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
       element.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await set(container.querySelector("select")!, "OTHER");
-    const other = container.querySelector('input[maxlength="80"]')!;
+    await set(container.querySelector<HTMLSelectElement>("select")!, "OTHER");
+    const other = container.querySelector<HTMLInputElement>('input[maxlength="80"]')!;
     await set(other, "Local assistant");
     const unknown = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(unknown, false); unknown.dispatchEvent(new Event("change", { bubbles: true })); });

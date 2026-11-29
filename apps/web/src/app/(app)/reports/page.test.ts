@@ -289,11 +289,11 @@ describe("/reports page contract", () => {
     const anonymousAi = await renderReportsAnonymousTab("empreinte-ia", true);
     const anonymousQuotas = await renderReportsAnonymousTab("quotas", true);
     const authenticatedAi = await renderReportsAuthenticatedTab({
-      tab: "empreinte-ia", detail: false, userId: "user-1", accountCompletion: completeAccountState,
+      tab: "empreinte-ia", detail: false, userId: "user-1", accountCompletion: null,
       clerkReachable: true, locale: "fr", role: "benevole", identity: null,
     });
     const authenticatedQuotas = await renderReportsAuthenticatedTab({
-      tab: "quotas", detail: false, userId: "user-1", accountCompletion: completeAccountState,
+      tab: "quotas", detail: false, userId: "user-1", accountCompletion: null,
       clerkReachable: true, locale: "fr", role: "benevole", identity: null,
     });
 
