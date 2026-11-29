@@ -90,6 +90,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_CLERK_PROXY_URL: z.string().optional(),
   CLEANMYMAP_SHEET_URL: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  CMM_SUPABASE_TEST_ENVIRONMENT: z.string().optional(),
+  CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION: z.string().optional(),
   SENTRY_DSN: optionalUrl,
   SENTRY_ORG: z.string().optional(),
   SENTRY_PROJECT: z.string().optional(),

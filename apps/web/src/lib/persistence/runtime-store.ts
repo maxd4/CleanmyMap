@@ -7,8 +7,8 @@ export function canUseSupabaseServerPersistence(): boolean {
   let authorizedEphemeralLoopback = false;
 
   if (
-    process.env.CMM_SUPABASE_TEST_ENVIRONMENT === "ephemeral" &&
-    process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION === "I_UNDERSTAND_EPHEMERAL_ONLY" &&
+    env.CMM_SUPABASE_TEST_ENVIRONMENT === "ephemeral" &&
+    env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION === "I_UNDERSTAND_EPHEMERAL_ONLY" &&
     typeof url === "string"
   ) {
     try {

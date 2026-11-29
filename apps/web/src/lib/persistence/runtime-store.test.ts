@@ -17,6 +17,8 @@ import {
 const envMock = vi.hoisted(() => ({
   NEXT_PUBLIC_SUPABASE_URL: undefined as string | undefined,
   SUPABASE_SERVICE_ROLE_KEY: undefined as string | undefined,
+  CMM_SUPABASE_TEST_ENVIRONMENT: undefined as string | undefined,
+  CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION: undefined as string | undefined,
   ALLOW_LOCAL_FILE_STORE_FALLBACK: false,
   ALLOW_LOCAL_ACTION_STORE_IN_PROD: false,
 }));
@@ -31,6 +33,8 @@ describe("runtime persistence guard", () => {
     vi.stubEnv("NODE_ENV", "test");
     envMock.NEXT_PUBLIC_SUPABASE_URL = undefined;
     envMock.SUPABASE_SERVICE_ROLE_KEY = undefined;
+    envMock.CMM_SUPABASE_TEST_ENVIRONMENT = undefined;
+    envMock.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION = undefined;
     envMock.ALLOW_LOCAL_FILE_STORE_FALLBACK = false;
     envMock.ALLOW_LOCAL_ACTION_STORE_IN_PROD = false;
     vi.restoreAllMocks();
@@ -80,10 +84,10 @@ describe("runtime persistence guard", () => {
     envMock.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     envMock.SUPABASE_SERVICE_ROLE_KEY = "12345678901234567890";
 
-    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "ephemeral");
+    envMock.CMM_SUPABASE_TEST_ENVIRONMENT = "ephemeral";
     expect(canUseSupabaseServerPersistence()).toBe(false);
 
-    vi.stubEnv("CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION", "I_UNDERSTAND_EPHEMERAL_ONLY");
+    envMock.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION = "I_UNDERSTAND_EPHEMERAL_ONLY";
     expect(canUseSupabaseServerPersistence()).toBe(true);
 
     envMock.NEXT_PUBLIC_SUPABASE_URL = "not-a-url";
@@ -93,7 +97,7 @@ describe("runtime persistence guard", () => {
     expect(canUseSupabaseServerPersistence()).toBe(false);
 
     envMock.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
-    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "production");
+    envMock.CMM_SUPABASE_TEST_ENVIRONMENT = "production";
     expect(canUseSupabaseServerPersistence()).toBe(false);
   });
 

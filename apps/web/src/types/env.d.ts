@@ -71,6 +71,8 @@ declare namespace NodeJS {
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
+    CMM_SUPABASE_TEST_ENVIRONMENT?: string;
+    CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION?: string;
     UPTIMEROBOT_API_KEY?: string;
     UPSTASH_REDIS_REST_TOKEN?: string;
     UPSTASH_REDIS_REST_URL?: string;
