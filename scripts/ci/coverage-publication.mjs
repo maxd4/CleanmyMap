@@ -31,6 +31,12 @@ import {
 import { assertSafeGitRef, gitExecutable } from "./git-executable.mjs";
 import { assertSafeDirectoryRoot, assertSafeExternalPath, resolvePathWithinRoot } from "./safe-paths.mjs";
 import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths.mjs";
+import { normalizeCoverageSourcePath } from "../checks/coverage-source-paths.mjs";
+import {
+  evaluateSmallDiffExemption,
+  getCumulativeGitDiffStats,
+  hasPriorCoverageDeficit,
+} from "./incremental-web-coverage.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
@@ -206,6 +212,44 @@ function readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, base
       throw new Error(`Targeted Web coverage test source is missing or does not match the candidate: ${entry.path}.`);
     }
   }
+  if (manifest.fileMeasurements !== undefined || manifest.measurements !== undefined) {
+    if (!Array.isArray(manifest.fileMeasurements) || !Array.isArray(manifest.measurements)) {
+      throw new Error("Incremental Web coverage manifest is missing per-file or iteration provenance.");
+    }
+    const configurationFingerprint = computeConfigurationFingerprint({ repositoryRoot, candidateRef: candidateSha, scope: "web" });
+    const measuredPaths = new Set();
+    for (const measurement of manifest.measurements) {
+      if (measurement.candidateSha !== candidateSha || measurement.baseSha !== baseSha
+        || !HASH_PATTERN.test(String(measurement.summarySha256 ?? ""))
+        || !HASH_PATTERN.test(String(measurement.lcovSha256 ?? ""))
+        || measurement.configurationFingerprint !== configurationFingerprint
+        || measurement.policyFingerprint !== COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT
+        || !Array.isArray(measurement.files) || measurement.files.length === 0
+        || !Array.isArray(measurement.testFiles)) {
+        throw new Error("Incremental Web measurement has stale or incomplete candidate provenance.");
+      }
+      for (const file of measurement.files) {
+        if (!file?.path || !HASH_PATTERN.test(String(file.rowSha256 ?? ""))
+          || !HASH_PATTERN.test(String(file.lcovRecordSha256 ?? "")) || measuredPaths.has(file.path)) {
+          throw new Error("Incremental Web measurement contains a duplicate or invalid source.");
+        }
+        measuredPaths.add(file.path);
+      }
+      if (createHash("sha256").update(JSON.stringify(measurement.files.map(({ path: file, rowSha256 }) => ({ path: file, sha256: rowSha256 })))).digest("hex") !== measurement.summarySha256
+        || createHash("sha256").update(JSON.stringify(measurement.files.map(({ path: file, lcovRecordSha256 }) => ({ path: file, sha256: lcovRecordSha256 })))).digest("hex") !== measurement.lcovSha256) {
+        throw new Error("Incremental Web measurement report hashes do not match the per-file provenance.");
+      }
+      for (const test of measurement.testFiles) {
+        if (!HASH_PATTERN.test(String(test.sha256 ?? "")) || gitBlobHash(repositoryRoot, candidateSha, test.path) !== test.sha256) {
+          throw new Error(`Incremental Web test source is stale: ${test.path}.`);
+        }
+      }
+    }
+    const filePaths = manifest.fileMeasurements.map((entry) => entry?.path);
+    if (new Set(filePaths).size !== filePaths.length || filePaths.some((file) => !measuredPaths.has(file))) {
+      throw new Error("Incremental Web file provenance does not match its measurement iterations.");
+    }
+  }
   return { manifest, manifestPath };
 }
 
@@ -218,6 +262,26 @@ function buildTargetedWebScopeImpl({ repositoryRoot, reportRoot = repositoryRoot
     .filter((file) => gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`))
     .sort((left, right) => left.localeCompare(right, "en"));
   const { manifest, manifestPath } = readTargetedTestManifest(repositoryRoot, reportRoot, candidateSha, baseSha);
+  const lcovPath = path.join(reportRoot, "apps/web/coverage/lcov.info");
+  const lcovRecords = new Map();
+  let lcovLines = [];
+  let lcovSource = null;
+  for (const line of fs.readFileSync(lcovPath, "utf8").split(/\r?\n/)) {
+    if (line.startsWith("SF:")) {
+      if (lcovSource !== null) throw new Error("Targeted LCOV contains a record without end_of_record.");
+      lcovSource = normalizeCoverageSourcePath(line.slice(3), { repositoryRoot: reportRoot, sourceRoot: "apps/web" });
+      lcovLines = [line];
+    } else if (lcovSource !== null) {
+      lcovLines.push(line);
+      if (line === "end_of_record") {
+        if (lcovRecords.has(lcovSource)) throw new Error(`Targeted LCOV source collision: ${lcovSource}.`);
+        lcovRecords.set(lcovSource, createHash("sha256").update(lcovLines.join("\n")).digest("hex"));
+        lcovSource = null;
+        lcovLines = [];
+      }
+    }
+  }
+  if (lcovSource !== null) throw new Error("Targeted LCOV contains a record without end_of_record.");
   const files = instrumentedFiles.map((file) => {
     const row = normalizedSummary[`apps/web/${file}`] ?? null;
     if (!row) throw new Error(`Targeted V8 report omits a changed instrumentable file: ${file}.`);
@@ -234,11 +298,26 @@ function buildTargetedWebScopeImpl({ repositoryRoot, reportRoot = repositoryRoot
       path: `apps/web/${file}`,
       sourceSha256: gitBlobHash(repositoryRoot, candidateSha, `apps/web/${file}`),
       metrics,
+      ...(manifest.fileMeasurements ? {
+        measurement: manifest.fileMeasurements.find((entry) => entry.path === `apps/web/${file}`) ?? null,
+      } : {}),
     };
   });
+  if (manifest.fileMeasurements) {
+    const provenancePaths = manifest.fileMeasurements.map((entry) => entry?.path);
+    if (provenancePaths.length !== instrumentedFiles.length
+      || new Set(provenancePaths).size !== provenancePaths.length
+      || files.some((entry) => !entry.measurement
+        || entry.measurement.sourceSha256 !== entry.sourceSha256
+        || JSON.stringify(entry.measurement.metrics) !== JSON.stringify(entry.metrics)
+        || entry.measurement.rowSha256 !== createHash("sha256").update(JSON.stringify(normalizedSummary[entry.path])).digest("hex")
+        || entry.measurement.lcovRecordSha256 !== lcovRecords.get(entry.path))) {
+      throw new Error("Incremental per-file provenance is incomplete or inconsistent with the candidate and V8 summary.");
+    }
+  }
   const configurationFingerprint = computeConfigurationFingerprint({ repositoryRoot, candidateRef: candidateSha, scope: "web" });
   const scope = {
-    version: 1,
+    version: manifest.fileMeasurements ? 2 : 1,
     method: manifest.method,
     baseSha,
     candidateSha,
@@ -249,6 +328,7 @@ function buildTargetedWebScopeImpl({ repositoryRoot, reportRoot = repositoryRoot
     testCount: manifest.testCount,
     testFiles: manifest.testFiles,
     testManifestSha256: sha256(manifestPath),
+    ...(manifest.fileMeasurements ? { measurements: manifest.measurements } : {}),
   };
   scope.fingerprint = createHash("sha256").update(JSON.stringify(scope)).digest("hex");
   return scope;
@@ -272,6 +352,8 @@ function webRiskDomains(files) {
 export function getCoveragePublicationRequirements({
   changedFiles = [],
   policy = COVERAGE_ENFORCEMENT_POLICY,
+  diffStats = null,
+  existingDeficit = false,
 } = {}) {
   const files = normalizeFiles(changedFiles);
   if (files.length === 0 || files.every(isDocumentationFile)) {
@@ -309,6 +391,32 @@ export function getCoveragePublicationRequirements({
     requirements.push({ scope: "python", state: "ENFORCE", domains: [] });
   }
 
+  const hasRuntimeCoverageRequirement = files.some((file) => isWebRuntimeCoverageRelevantFile(file)
+    || isMobileFile(file) || isNodeFile(file) || isPythonFile(file));
+  const smallDiffExemption = hasRuntimeCoverageRequirement && requirements.length > 0
+    ? evaluateSmallDiffExemption({ diffStats, changedFiles: files, existingDeficit })
+    : { eligible: false, reason: "NO_ENFORCED_RUNTIME_SCOPE" };
+  if (smallDiffExemption.eligible) {
+    return Object.freeze({
+      files,
+      requirements: Object.freeze([]),
+      observeScopes: Object.freeze(["web", "mobile", "node", "python"].filter((scope) => files.some((file) => scope === "web"
+        ? isWebFile(file) : scope === "mobile" ? isMobileFile(file) : scope === "node" ? isNodeFile(file) : isPythonFile(file)))),
+      sqlRequiresPostgresProof: files.some(isSqlFile),
+      riskDomains: domains,
+      reason: "EXEMPT_SMALL_DIFF",
+      coverageStatus: "EXEMPT_SMALL_DIFF",
+      exemption: {
+        reason: smallDiffExemption.reason,
+        diffAddedLines: diffStats.added,
+        diffDeletedLines: diffStats.deleted,
+        diffTotalLines: diffStats.total,
+        binaryFiles: diffStats.binaryFiles,
+        generatedOrLockfiles: diffStats.generatedOrLockfiles,
+      },
+    });
+  }
+
   return Object.freeze({
     files,
     requirements: Object.freeze(requirements),
@@ -321,6 +429,16 @@ export function getCoveragePublicationRequirements({
     sqlRequiresPostgresProof: files.some(isSqlFile),
     riskDomains: domains,
     reason: requirements.length > 0 ? "ENFORCED_SCOPE" : "NO_ACTIVE_ENFORCEMENT",
+    ...(hasRuntimeCoverageRequirement ? {
+      coverageDiff: diffStats ? {
+        added: diffStats.added,
+        deleted: diffStats.deleted,
+        total: diffStats.total,
+        binaryFiles: diffStats.binaryFiles,
+        generatedOrLockfiles: diffStats.generatedOrLockfiles,
+      } : null,
+      coverageExemptionReason: smallDiffExemption.reason,
+    } : {}),
   });
 }
 
@@ -501,7 +619,7 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
   }
   if (scope === "web") {
     const targeted = proof.targetedScope;
-    if (!targeted || targeted.version !== 1 || targeted.candidateSha !== attestedCandidateSha
+    if (!targeted || ![1, 2].includes(targeted.version) || targeted.candidateSha !== attestedCandidateSha
       || targeted.scopeFingerprint !== COVERAGE_SCOPE_FINGERPRINT
       || targeted.policyFingerprint !== COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT
       || !SHA_PATTERN.test(String(targeted.baseSha ?? ""))
@@ -712,6 +830,8 @@ function runCoveragePublicationGateImpl({
   coverageCheck = runCoverageCheck,
   candidateDiffResolver = getCandidateDiffFiles,
   onCoverageResult = null,
+  diffStatsResolver = getCumulativeGitDiffStats,
+  priorDeficitResolver = hasPriorCoverageDeficit,
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
   if (policy.suspension?.active === true) {
@@ -720,9 +840,21 @@ function runCoveragePublicationGateImpl({
     return { status: "OBSERVE", selection, results: [] };
   }
   const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha });
+  const exactBaseSha = baseRef ? gitSha(repositoryRoot, baseRef) : null;
+  const diffStats = exactBaseSha ? diffStatsResolver({ repositoryRoot, baseRef: exactBaseSha, candidateSha }) : null;
+  const existingDeficit = exactBaseSha ? priorDeficitResolver({ repositoryRoot, baseSha: exactBaseSha, candidateSha }) : false;
   const candidateFiles = getCandidateInstrumentableWebFiles({ repositoryRoot, baseRef, candidateSha, changedFiles: exactChangedFiles })
     .map((file) => `apps/web/${file}`);
-  const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy });
+  const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy, diffStats, existingDeficit });
+  if (selection.reason === "EXEMPT_SMALL_DIFF") {
+    console.log(`COVERAGE_STATUS: EXEMPT_SMALL_DIFF`);
+    console.log(`DIFF_ADDED_LINES: ${selection.exemption.diffAddedLines}`);
+    console.log(`DIFF_DELETED_LINES: ${selection.exemption.diffDeletedLines}`);
+    console.log(`DIFF_TOTAL_LINES: ${selection.exemption.diffTotalLines}`);
+    console.log(`EXEMPTION_REASON: ${selection.exemption.reason}`);
+    if (selection.sqlRequiresPostgresProof) console.log("COVERAGE_SQL_STATUS: DEFERRED_TO_POSTGRESQL_PROOF");
+    return { status: "EXEMPT_SMALL_DIFF", selection, results: [] };
+  }
   if (selection.requirements.length === 0) {
     const status = selection.files.length === 0 || selection.files.every(isDocumentationFile) ? "NOT_REQUIRED" : "OBSERVE";
     console.log(`COVERAGE_PUBLICATION_GATE: ${status}`);

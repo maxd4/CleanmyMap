@@ -481,6 +481,21 @@ les contrôles de sécurité/intégrité et les preuves PostgreSQL/RLS, concurre
 et E2E ne sont pas suspendus. La reprise de l'enforcement exige une instruction
 explicite ultérieure ; aucun seuil, baseline, exclusion ou ratchet n'est modifié.
 
+Lorsque le switch est désactivé (`false`), seuls les scopes déjà configurés
+`ENFORCE` deviennent bloquants. La mesure Web ciblée travaille alors par
+fichier : première mesure de tout le périmètre cumulé, conservation des
+résultats conformes et tolérés, puis nouvelle mesure des seuls fichiers
+déficitaires. Le résumé composite sélectionne une ligne et un enregistrement
+LCOV complets par fichier, conserve les dénominateurs et l'origine de chaque
+mesure, et le gate final continue de vérifier le SHA candidat et la base exacts.
+Un lot inférieur à 100 lignes ajoutées et supprimées cumulées peut être marqué
+`EXEMPT_SMALL_DIFF` sans mesure V8 obligatoire, mais ce statut n'est ni une
+mesure ni un PASS. Les changements critiques, binaires, générés ou lockfiles
+restent mesurés ; tout déficit obligatoire déjà constaté empêche l'exemption.
+À partir de 100 lignes, la preuve par fichier est obligatoire. Cette voie ne
+modifie pas la suspension active, les seuils nominaux, la tolérance de cinq
+points ni les exigences globales `FULL`/`RELEASE`.
+
 - `OBSERVE` mesure les historiques et affiche leurs quatre ratios exacts
   `covered / total` sans activer de seuils sur tous les fichiers anciens ;
 - `ENFORCE` n'est applicable qu'après une modification explicite de la

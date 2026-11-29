@@ -89,6 +89,46 @@ test("targeted Web scope rejects summary identities that collide after canonical
   }
 });
 
+test("incremental composite scope binds per-file source, metrics, LCOV, tests and policy", () => {
+  const sha = candidateSha();
+  const baseSha = gitAt(repositoryRoot, ["rev-parse", `${sha}^`]);
+  const reportRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-incremental-proof-scope-"));
+  const source = "apps/web/src/lib/authz.ts";
+  const testFile = "apps/web/src/lib/authz.test.ts";
+  const sourceSha256 = createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${sha}:${source}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex");
+  const testSha256 = createHash("sha256").update(execFileSync(gitExecutable(), ["show", `${sha}:${testFile}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex");
+  const metric = { covered: 2, total: 2 };
+  const row = Object.fromEntries(["statements", "branches", "functions", "lines"].map((name) => [name, { ...metric, skipped: 0, pct: 100 }]));
+  const record = `SF:${source}\nDA:1,1\nLF:1\nLH:1\nend_of_record`;
+  const rowSha256 = createHash("sha256").update(JSON.stringify(row)).digest("hex");
+  const lcovRecordSha256 = createHash("sha256").update(record).digest("hex");
+  const fileMeasurement = { path: source, sourceSha256, metrics: Object.fromEntries(Object.keys(row).map((name) => [name, metric])), rowSha256, lcovRecordSha256 };
+  const iterationFile = { path: source, rowSha256, lcovRecordSha256 };
+  const measurements = [{
+    candidateSha: sha, baseSha, files: [iterationFile], testFiles: [{ path: testFile, sha256: testSha256 }],
+    summarySha256: createHash("sha256").update(JSON.stringify([{ path: source, sha256: rowSha256 }])).digest("hex"),
+    lcovSha256: createHash("sha256").update(JSON.stringify([{ path: source, sha256: lcovRecordSha256 }])).digest("hex"),
+    configurationFingerprint: computeConfigurationFingerprint({ repositoryRoot, candidateRef: sha, scope: "web" }),
+    policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+  }];
+  const manifestPath = path.join(reportRoot, "apps/web/coverage/coverage-targeted-tests.json");
+  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+  const manifest = { schemaVersion: 1, method: "vitest-related", candidateSha: sha, baseSha, success: true, testCount: 1, testFileCount: 1,
+    testFiles: [{ path: testFile, sha256: testSha256 }], fileMeasurements: [fileMeasurement], measurements };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+  fs.writeFileSync(path.join(path.dirname(manifestPath), "lcov.info"), `TN:\n${record}\n`);
+  try {
+    const scope = buildTargetedWebScope({
+      repositoryRoot, reportRoot, candidateSha: sha, baseSha, exactChangedFiles: [source],
+      summary: { [source]: row, total: row },
+    });
+    assert.equal(scope.version, 2);
+    assert.equal(scope.instrumentedFiles[0].measurement.sourceSha256, sourceSha256);
+    assert.equal(scope.measurements[0].files[0].lcovRecordSha256, lcovRecordSha256);
+    assert.equal(scope.policyFingerprint, COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT);
+  } finally { fs.rmSync(reportRoot, { recursive: true, force: true }); }
+});
+
 test("le diff réel de publication est calculé depuis deux commits Git, sans allowlist manuelle", () => {
   const fixture = createCoverageIdentityFixture();
   try {
@@ -605,6 +645,49 @@ test("publication-attribution controls do not require runtime coverage evidence"
     policy: enforcedWebPolicy(),
   });
   assert.deepEqual(result.requirements, []);
+});
+
+test("active coverage does not exempt a small lot containing a generated or lockfile change", () => {
+  const result = getCoveragePublicationRequirements({
+    changedFiles: ["apps/web/src/lib/formatters/value.ts"],
+    policy: enforcedWebPolicy(),
+    diffStats: { added: 50, deleted: 49, total: 99, binaryFiles: 0, generatedOrLockfiles: 1 },
+  });
+  assert.equal(result.reason, "ENFORCED_SCOPE");
+  assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+  assert.equal(result.coverageExemptionReason, "GENERATED_OR_LOCKFILE_CHANGE_NOT_EXEMPT");
+});
+
+test("active coverage requires V8 at 100 lines and for critical paths regardless of size", () => {
+  const policy = enforcedWebPolicy();
+  const atHundred = getCoveragePublicationRequirements({
+    changedFiles: ["apps/web/src/lib/formatters/value.ts"],
+    policy,
+    diffStats: { added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 },
+  });
+  assert.deepEqual(atHundred.requirements.map(({ scope }) => scope), ["web"]);
+  assert.equal(atHundred.coverageExemptionReason, "DIFF_AT_OR_ABOVE_100_LINES");
+
+  const critical = getCoveragePublicationRequirements({
+    changedFiles: ["apps/web/src/lib/auth/session.ts"],
+    policy,
+    diffStats: { added: 4, deleted: 1, total: 5, binaryFiles: 0, generatedOrLockfiles: 0 },
+  });
+  assert.deepEqual(critical.requirements.map(({ scope }) => scope), ["web"]);
+  assert.equal(critical.coverageExemptionReason, "CRITICAL_CHANGE_REQUIRES_COVERAGE");
+});
+
+test("an active deficit and binary diff cannot be cleared by small-lot exemption", () => {
+  const policy = enforcedWebPolicy();
+  for (const [diffStats, existingDeficit] of [
+    [{ added: 1, deleted: 1, total: 2, binaryFiles: 0, generatedOrLockfiles: 0 }, true],
+    [{ added: 1, deleted: 1, total: 2, binaryFiles: 1, generatedOrLockfiles: 0 }, false],
+  ]) {
+    const result = getCoveragePublicationRequirements({
+      changedFiles: ["apps/web/src/lib/formatters/value.ts"], policy, diffStats, existingDeficit,
+    });
+    assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+  }
 });
 
 test("a Vitest configuration change receives behavioral validation without a fabricated runtime scope", () => {

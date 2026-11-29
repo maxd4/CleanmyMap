@@ -57,6 +57,8 @@ function diagnosticWriter(root, seen) {
       testExecution: context.testExecution, testReport: context.testReport, testManifest: context.testManifest,
       coverageResult: context.coverageResult, insightScope: context.insightScope,
       proofStatus: context.proofStatus, gateStatus: context.gateStatus, failureCode: context.failureCode,
+      coverageMode: context.coverageMode, diffStats: context.diffStats,
+      coverageExemption: context.coverageExemption, incrementalCoverage: context.incrementalCoverage,
     });
     return writeCoverageDiagnostics({ repositoryRoot: root, publicationRoot: path.join(root, "diagnostics"), candidateSha, diagnostic });
   };
@@ -120,6 +122,117 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
     assert.equal(seen.length, 1);
     assert.equal(seen[0].candidateSha, candidateSha);
     assert.equal(seen[0].baseSha, baseSha);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("active mode skips V8 for a 99-line lot while preserving the behavioral test run and exemption diagnostics", () => {
+  const root = temporaryRepository();
+  let coverageEnabled = null;
+  const seen = [];
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: false } },
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
+      getCumulativeGitDiffStats: () => ({ added: 50, deleted: 49, total: 99, binaryFiles: 0, generatedOrLockfiles: 0 }),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: (options) => { coverageEnabled = options.coverageEnabled; return syntheticVitest(root); },
+      runCoveragePublicationGate: () => ({ status: "EXEMPT_SMALL_DIFF" }),
+      readCoverageInsights: () => null,
+      persistDiagnostic: diagnosticWriter(root, seen),
+    } });
+    const output = JSON.parse(fs.readFileSync(path.join(root, "diagnostics", candidateSha, "web/coverage-diagnostics.json"), "utf8"));
+    assert.equal(coverageEnabled, false);
+    assert.equal(context.testExecution.status, "PASS");
+    assert.equal(context.gateStatus, "EXEMPT_SMALL_DIFF");
+    assert.equal(context.proofStatus, "EXEMPT_SMALL_DIFF");
+    assert.equal(output.outcome.coverage, "EXEMPT_SMALL_DIFF");
+    assert.equal(output.diffStats.total, 99);
+    assert.equal(output.coverageExemption.reason, "CUMULATIVE_DIFF_BELOW_100_ADDED_AND_DELETED_LINES");
+    assert.deepEqual(seen.map((entry) => entry.candidateSha), [candidateSha]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("active mode includes V8 at 100 cumulative lines", () => {
+  const root = temporaryRepository();
+  let coverageEnabled = null;
+  let evidenceWrites = 0;
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: false } },
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
+      getCumulativeGitDiffStats: () => ({ added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 }),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: (options) => { coverageEnabled = options.coverageEnabled; return syntheticVitest(root); },
+      createTestManifest: () => ({ schemaVersion: 1, method: "vitest-related", candidateSha, baseSha, success: true, testCount: 2, testFileCount: 1, testFiles: [{ path: testPath, sha256: "c".repeat(64) }] }),
+      writeCoverageEvidence: () => { evidenceWrites += 1; },
+      writeCoveragePublicationProof: () => {},
+      runCoveragePublicationGate: () => ({ status: "PASS" }),
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(coverageEnabled, true);
+    assert.equal(context.coverageMode, "INCREMENTAL");
+    assert.equal(context.gateStatus, "PASS");
+    assert.equal(evidenceWrites, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("active V8 iteration retains a conforming file and reruns only the deficit", () => {
+  const root = temporaryRepository();
+  const calls = [];
+  let gateCalls = 0;
+  const writeReports = ({ first = 80, second = 30 } = {}) => {
+    const coverage = path.join(root, "apps/web/coverage");
+    const makeRow = (covered) => ({
+      statements: { covered, total: 100, skipped: 0, pct: covered },
+      branches: { covered, total: 100, skipped: 0, pct: covered },
+      functions: { covered, total: 100, skipped: 0, pct: covered },
+      lines: { covered, total: 100, skipped: 0, pct: covered },
+    });
+    fs.writeFileSync(path.join(coverage, "coverage-summary.json"), JSON.stringify({
+      "src/lib/sample.ts": makeRow(first), "src/lib/other.ts": makeRow(second), total: makeRow(first + second),
+    }));
+    fs.writeFileSync(path.join(coverage, "lcov.info"), ["src/lib/sample.ts", "src/lib/other.ts"].map((file) =>
+      `TN:\nSF:${file}\nDA:1,1\nLF:1\nLH:1\nend_of_record\n`).join(""));
+  };
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: false } },
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts", "apps/web/src/lib/other.ts"],
+      getCumulativeGitDiffStats: () => ({ added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 }),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts", "src/lib/other.ts"],
+      runVitest: (options) => {
+        calls.push({ files: [...options.files], coverageEnabled: options.coverageEnabled });
+        writeReports(calls.length === 1 ? { first: 80, second: 30 } : { first: 1, second: 80 });
+        return { ...syntheticVitest(root), coverageGenerated: true };
+      },
+      blobHash: () => "d".repeat(64),
+      computeConfigurationFingerprint: () => "e".repeat(64),
+      createTestManifest: () => ({ schemaVersion: 1, method: "vitest-related", candidateSha, baseSha, success: true, testCount: 2, testFileCount: 1, testFiles: [{ path: testPath, sha256: "c".repeat(64) }] }),
+      writeCoverageEvidence: () => {},
+      writeCoveragePublicationProof: () => {},
+      runCoveragePublicationGate: (input) => {
+        gateCalls += 1;
+        const deficient = gateCalls === 1;
+        input.onCoverageResult({ result: { candidateFileCoverage: { assessments: [
+          { file: "src/lib/sample.ts", status: "PASS", failures: [] },
+          { file: "src/lib/other.ts", status: deficient ? "FAIL" : "PASS", failures: deficient ? [{ metric: "lines" }] : [] },
+        ] } } });
+        return deficient ? null : { status: "PASS" };
+      },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.deepEqual(calls.map((entry) => entry.files), [["src/lib/sample.ts", "src/lib/other.ts"], ["src/lib/other.ts"]]);
+    assert.equal(calls.every((entry) => entry.coverageEnabled), true);
+    assert.equal(gateCalls, 2);
+    assert.deepEqual(context.incrementalCoverage.compliantFilesRetained, ["src/lib/sample.ts"]);
+    assert.deepEqual(context.incrementalCoverage.deficientFiles, []);
+    assert.equal(context.incrementalCoverage.measurementsAvoided, 1);
+    assert.equal(context.gateStatus, "PASS");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

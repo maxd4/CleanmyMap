@@ -117,6 +117,34 @@ test("records failed tests without promoting any previous report to proof", () =
   }
 });
 
+test("records incremental file classifications and per-iteration durations", () => {
+  const repositoryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-incremental-diagnostic-"));
+  try {
+    const diagnostic = buildCoverageDiagnostics({
+      repositoryRoot, candidateSha, baseSha,
+      affectedFiles: ["apps/web/src/lib/ready.ts", "apps/web/src/lib/missing.ts"],
+      coverageMode: "INCREMENTAL",
+      incrementalCoverage: {
+        totalFiles: 2,
+        compliantFilesRetained: ["src/lib/ready.ts"],
+        toleratedFiles: [],
+        deficientFiles: ["src/lib/missing.ts"],
+        invalidatedProofs: [{ path: "src/lib/missing.ts", reason: "SOURCE_CHANGED" }],
+        newlyMeasuredFiles: ["src/lib/ready.ts", "src/lib/missing.ts"],
+        measurementsAvoided: 1,
+        iterations: [{ iteration: 1, files: ["src/lib/ready.ts", "src/lib/missing.ts"], deficientFiles: ["src/lib/missing.ts"], durationSeconds: 2.5 }],
+        durationSeconds: 2.5,
+      },
+    });
+    assert.equal(diagnostic.incremental.totalFiles, 2);
+    assert.deepEqual(diagnostic.incremental.compliantFilesRetained, ["src/lib/ready.ts"]);
+    assert.deepEqual(diagnostic.incremental.invalidatedProofs, [{ path: "src/lib/missing.ts", reason: "SOURCE_CHANGED" }]);
+    assert.equal(diagnostic.incremental.measurementsAvoided, 1);
+    assert.equal(diagnostic.incremental.iterations[0].durationSeconds, 2.5);
+    assert.equal(diagnostic.incremental.durationSeconds, 2.5);
+  } finally { fs.rmSync(repositoryRoot, { recursive: true, force: true }); }
+});
+
 test("writes one compact diagnostic beneath the exact candidate publication directory", () => {
   const repositoryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-diagnostic-write-"));
   const publicationRoot = path.join(repositoryRoot, "artifacts", "coverage-publication");

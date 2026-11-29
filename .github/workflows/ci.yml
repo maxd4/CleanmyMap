@@ -646,7 +646,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Coverage reports and V8 proof are informational while enforcement is suspended."
+          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-policy.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
+          if [ "$suspended" = "true" ]; then
+            echo "Coverage reports and V8 proof are informational while enforcement is suspended."
+          else
+            echo "The canonical publication gate enforces active V8 evidence or reports EXEMPT_SMALL_DIFF."
+          fi
 
       - name: Web coverage comparison from existing evidence
         shell: bash

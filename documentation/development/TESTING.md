@@ -103,6 +103,17 @@ préexistant hors périmètre ne bloque une publication incrémentale que si la 
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.
 
+Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED` est basculé à `false`, la voie de
+publication ciblée applique l'incrémentalité Web : première mesure de tous les
+fichiers runtime instrumentables du lot, conservation des fichiers conformes ou
+tolérés, puis nouvelles mesures limitées aux déficits. Le rapport composite
+garde les dénominateurs et la provenance par fichier. Les lots de moins de 100
+lignes ajoutées et supprimées cumulées peuvent être `EXEMPT_SMALL_DIFF` sans
+être qualifiés de PASS V8 ; fichiers critiques, générés, lockfiles et binaires
+restent mesurés. À 100 lignes ou plus, V8 est obligatoire. Cette règle ne
+s'applique pas pendant la suspension actuellement active et ne remplace jamais
+les campagnes globales `FULL`/`RELEASE`.
+
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :

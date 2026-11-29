@@ -3,20 +3,23 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
-import { validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
+import { computeConfigurationFingerprint, validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
 import { runCoveragePublicationGate, writeCoveragePublicationProof, getCandidateDiffFiles, getCoveragePublicationRequirements } from "./coverage-publication.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { buildVitestArguments } from "./targeted-web-coverage-command.mjs";
-import { COVERAGE_ENFORCEMENT_POLICY, isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths.mjs";
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
+import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 function gitText(args) {
@@ -48,7 +51,7 @@ function resolveRuntimeFiles({ baseSha, candidateSha }) {
     .sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function runVitest({ fullSuite, files }) {
+function runVitest({ fullSuite, files, coverageEnabled = true }) {
   const webRoot = path.join(repositoryRoot, "apps/web");
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -66,7 +69,6 @@ function runVitest({ fullSuite, files }) {
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
   const selectionStartedAt = performance.now();
-  const coverageEnabled = COVERAGE_ENFORCEMENT_POLICY.suspension?.active !== true;
   const args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
   console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${((performance.now() - selectionStartedAt) / 1000).toFixed(3)} coverage=${coverageEnabled ? "enabled" : "suspended"}`);
   const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
@@ -88,6 +90,9 @@ function runVitest({ fullSuite, files }) {
     launchFailed: Boolean(result.error),
     args,
     priorReportStats,
+    coverageGenerated: coverageEnabled
+      && isFreshReport(path.join(webRoot, "coverage/coverage-summary.json"), { priorReportStats, startedAt })
+      && isFreshReport(path.join(webRoot, "coverage/lcov.info"), { priorReportStats, startedAt }),
   };
 }
 
@@ -179,6 +184,10 @@ function persistDiagnostic(context) {
     proofStatus: context.proofStatus,
     gateStatus: context.gateStatus,
     failureCode: context.failureCode,
+    coverageMode: context.coverageMode,
+    diffStats: context.diffStats,
+    coverageExemption: context.coverageExemption,
+    incrementalCoverage: context.incrementalCoverage,
   });
   return writeCoverageDiagnostics({
     repositoryRoot: root,
@@ -235,9 +244,20 @@ export function runTargetedWebCoverage({
   const writeCoverageEvidenceFn = dependencies.writeCoverageEvidence ?? writeCoverageEvidence;
   const writeCoveragePublicationProofFn = dependencies.writeCoveragePublicationProof ?? writeCoveragePublicationProof;
   const runCoveragePublicationGateFn = dependencies.runCoveragePublicationGate ?? runCoveragePublicationGate;
+  const blobHashFn = dependencies.blobHash ?? blobHash;
+  const computeConfigurationFingerprintFn = dependencies.computeConfigurationFingerprint ?? computeConfigurationFingerprint;
+  const coveragePolicy = dependencies.coveragePolicy ?? COVERAGE_ENFORCEMENT_POLICY;
   const persistDiagnosticFn = dependencies.persistDiagnostic ?? persistDiagnostic;
   const readCoverageInsightsFn = dependencies.readCoverageInsights ?? readCoverageInsights;
   const resolveRuntimeFilesFn = dependencies.resolveRuntimeFiles ?? resolveRuntimeFiles;
+  const getCandidateDiffFilesFn = dependencies.getCandidateDiffFiles
+    ?? (dependencies.resolveRuntimeFiles ? () => [] : getCandidateDiffFiles);
+  const getDiffStatsFn = dependencies.getCumulativeGitDiffStats
+    ?? (dependencies.resolveRuntimeFiles
+      ? () => ({ added: 0, deleted: 0, total: 0, binaryFiles: 0, generatedOrLockfiles: 0 })
+      : getCumulativeGitDiffStats);
+  const priorDeficitFn = dependencies.hasPriorCoverageDeficit
+    ?? (dependencies.resolveRuntimeFiles ? () => false : hasPriorCoverageDeficit);
   const gitTextFn = dependencies.gitText ?? gitText;
   const baseRef = argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length)
     ?? env.CMM_COVERAGE_BASE_SHA;
@@ -252,20 +272,45 @@ export function runTargetedWebCoverage({
     reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
     testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
     insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
+    diffStats: null, coverageExemption: null, coverageMode: "SUSPENDED",
   };
+  const exactChangedFiles = getCandidateDiffFilesFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
+  context.diffStats = getDiffStatsFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
+  const existingDeficit = !coveragePolicy.suspension?.active && priorDeficitFn({
+    repositoryRoot: root,
+    baseSha,
+    candidateSha,
+    publicationRoot: env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : undefined,
+  });
+  const smallDiffDecision = !coveragePolicy.suspension?.active
+    ? evaluateSmallDiffExemption({ diffStats: context.diffStats, changedFiles: exactChangedFiles, existingDeficit })
+    : { eligible: false, reason: "ENFORCEMENT_SUSPENDED" };
+  const coverageEnabled = !coveragePolicy.suspension?.active && !smallDiffDecision.eligible;
+  context.coverageExemption = smallDiffDecision.eligible ? {
+    status: "EXEMPT_SMALL_DIFF",
+    diffAddedLines: context.diffStats.added,
+    diffDeletedLines: context.diffStats.deleted,
+    diffTotalLines: context.diffStats.total,
+    reason: smallDiffDecision.reason,
+  } : null;
+  context.coverageMode = coveragePolicy.suspension?.active ? "SUSPENDED"
+    : smallDiffDecision.eligible ? "EXEMPT_SMALL_DIFF" : "INCREMENTAL";
   const runGate = () => {
     const gateStartedAt = performance.now();
     context.gateStatus = "RUNNING";
     try {
       const gateResult = runCoveragePublicationGateFn({
         repositoryRoot: root, candidateSha, baseRef: baseSha, currentRef: candidateSha,
+        policy: coveragePolicy,
+        priorDeficitResolver: () => existingDeficit,
         onCoverageResult: ({ result }) => { context.coverageResult = result; },
         coverageCheck: (options) => runCoverageCheck(options),
       });
-      context.proofStatus = ["NOT_REQUIRED", "OBSERVE"].includes(gateResult.status)
+      context.proofStatus = gateResult.status === "EXEMPT_SMALL_DIFF" ? "EXEMPT_SMALL_DIFF"
+        : ["NOT_REQUIRED", "OBSERVE"].includes(gateResult.status)
         ? (gateResult.status === "OBSERVE" ? "SUSPENDED" : "NOT_REQUIRED")
         : "VALID";
-      context.gateStatus = "PASS";
+      context.gateStatus = gateResult.status === "EXEMPT_SMALL_DIFF" ? "EXEMPT_SMALL_DIFF" : "PASS";
       return gateResult;
     } catch (error) {
       context.gateStatus = "FAIL";
@@ -278,13 +323,13 @@ export function runTargetedWebCoverage({
     }
   };
   const persistResult = () => {
-    const reportRoot = context.gateStatus === "PASS" ? context.reportRoot : root;
+    const reportRoot = ["PASS", "EXEMPT_SMALL_DIFF"].includes(context.gateStatus) ? context.reportRoot : root;
     try { context.insightScope = readCoverageInsightsFn(reportRoot, candidateSha, root); } catch { /* Keep the primary gate result. */ }
     const diagnosticPath = persistDiagnosticFn(context);
     if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
   };
   const proofPath = path.join(context.reportRoot, "coverage-publication-proof.json");
-  if (fs.existsSync(proofPath) && COVERAGE_ENFORCEMENT_POLICY.suspension?.active !== true) {
+  if (fs.existsSync(proofPath) && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible) {
     const reuseStartedAt = performance.now();
     if (runGate()) {
       context.files = (context.coverageResult?.candidateFileCoverage?.assessments ?? []).map((entry) => entry.file);
@@ -310,29 +355,150 @@ export function runTargetedWebCoverage({
     return context;
   }
   try {
-    const vitest = runVitestFn({ fullSuite, files: context.files });
+    const vitest = runVitestFn({ fullSuite, files: context.files, coverageEnabled });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
-    if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+    if (coveragePolicy.suspension?.active === true) {
       runGate();
       context.proofStatus = "SUSPENDED";
       persistResult();
       console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=SUSPENDED`);
       return context;
     }
+    if (smallDiffDecision.eligible) {
+      const gateResult = runGate();
+      context.proofStatus = "EXEMPT_SMALL_DIFF";
+      context.coverageResult = null;
+      persistResult();
+      console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=EXEMPT_SMALL_DIFF diff=${context.diffStats.added}+${context.diffStats.deleted}`);
+      if (gateResult?.status !== "EXEMPT_SMALL_DIFF") throw new Error("Small-diff exemption did not match the publication gate decision.");
+      return context;
+    }
     const evidenceStartedAt = performance.now();
     context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
     env.CMM_COVERAGE_BASE_SHA = baseSha;
-    writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
-    console.log(`COVERAGE_EVIDENCE_GENERATION_SECONDS: ${((performance.now() - evidenceStartedAt) / 1000).toFixed(3)}`);
-    const publicationProofStartedAt = performance.now();
-    writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
-    console.log(`COVERAGE_PUBLICATION_PROOF_GENERATION_SECONDS: ${((performance.now() - publicationProofStartedAt) / 1000).toFixed(3)}`);
-    runGate();
+    const initialSummaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
+    const initialLcovPath = path.join(root, "apps/web/coverage/lcov.info");
+    const hasV8Reports = vitest.coverageGenerated === true
+      && fs.existsSync(initialSummaryPath) && fs.existsSync(initialLcovPath);
+    if (!hasV8Reports) {
+      writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+      writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+      runGate();
+      console.log(`COVERAGE_EVIDENCE_GENERATION_SECONDS: ${((performance.now() - evidenceStartedAt) / 1000).toFixed(3)}`);
+    }
+    const measurementDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-v8-iterations-"));
+    const measurements = [];
+    const retainedFiles = new Set();
+    const initiallyCompliantFiles = new Set();
+    const iterationDiagnostics = [];
+    let iterationFiles = hasV8Reports ? [...context.files] : [];
+    let iteration = 1;
+    try {
+      while (iterationFiles.length > 0) {
+        const iterationStartedAt = performance.now();
+        if (iteration > 1) {
+          const retry = runVitestFn({ fullSuite: false, files: iterationFiles, coverageEnabled: true });
+          if (!captureVitestExecution(context, retry, { root, persist: persistDiagnosticFn })) return context;
+          context.testManifest = createTestManifestFn({ reportPath: retry.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+          const deficient = new Set(iterationFiles);
+          for (let index = measurements.length - 1; index >= 0; index -= 1) {
+            measurements[index].files = measurements[index].files.filter((entry) => !deficient.has(entry.path.replace(/^apps\/web\//, "")));
+            if (measurements[index].files.length === 0) measurements.splice(index, 1);
+          }
+        }
+        const summaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
+        const lcovPath = path.join(root, "apps/web/coverage/lcov.info");
+        const snapshotSummary = path.join(measurementDirectory, `iteration-${iteration}-summary.json`);
+        const snapshotLcov = path.join(measurementDirectory, `iteration-${iteration}-lcov.info`);
+        fs.copyFileSync(summaryPath, snapshotSummary);
+        fs.copyFileSync(lcovPath, snapshotLcov);
+        const measuredSummary = normalizeCoverageSummarySources(JSON.parse(fs.readFileSync(snapshotSummary, "utf8")), {
+          repositoryRoot: root,
+          sourceRoot: "apps/web",
+        });
+        const files = iterationFiles.map((file) => {
+          const relative = `apps/web/${file}`;
+          const row = measuredSummary[relative];
+          if (!row) throw new Error(`Incremental V8 iteration omitted ${relative}.`);
+          return {
+            path: relative,
+            sourceSha256: blobHashFn(candidateSha, relative),
+            metrics: Object.fromEntries(["statements", "branches", "functions", "lines"].map((name) => [name, {
+              covered: row[name].covered,
+              total: row[name].total,
+            }])),
+          };
+        });
+        measurements.push({
+          summaryPath: snapshotSummary, lcovPath: snapshotLcov,
+          summarySha256: createHash("sha256").update(fs.readFileSync(snapshotSummary)).digest("hex"),
+          lcovSha256: createHash("sha256").update(fs.readFileSync(snapshotLcov)).digest("hex"),
+          configurationFingerprint: computeConfigurationFingerprintFn({ repositoryRoot: root, candidateRef: candidateSha, scope: "web" }),
+          policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
+          candidateSha, baseSha, files, testFiles: context.testManifest?.testFiles ?? [], testCount: context.testManifest?.testCount ?? 0,
+        });
+        for (const file of iterationFiles) retainedFiles.add(file);
+        const composite = composeIncrementalCoverageReports({ repositoryRoot: root, measurements });
+        composite.candidateSha = candidateSha;
+        composite.baseSha = baseSha;
+        composite.method = method;
+        fs.writeFileSync(summaryPath, `${JSON.stringify(composite.summary, null, 2)}\n`, "utf8");
+        fs.writeFileSync(lcovPath, composite.lcov, "utf8");
+        const manifestPath = path.join(root, "apps/web/coverage/coverage-targeted-tests.json");
+        const manifest = {
+          schemaVersion: 1, method, candidateSha, baseSha, success: true,
+          testCount: composite.testCount, testFileCount: composite.testFiles.length,
+          testFiles: composite.testFiles,
+          fileMeasurements: composite.files,
+          measurements: composite.measurements,
+        };
+        fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+        context.testManifest = manifest;
+        const proofStartedAt = performance.now();
+        writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+        writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+        const gateResult = runGate();
+        const assessments = context.coverageResult?.candidateFileCoverage?.assessments ?? [];
+        const deficient = assessments.filter((entry) => entry.status === "FAIL" || (entry.failures?.length ?? 0) > 0)
+          .map((entry) => entry.file.replace(/^apps\/web\//, ""));
+        if (iteration === 1) {
+          for (const assessment of assessments) {
+            if (["PASS", "PASS_WITH_TOLERANCE"].includes(assessment.status)) {
+              initiallyCompliantFiles.add(assessment.file.replace(/^apps\/web\//, ""));
+            }
+          }
+        }
+        iterationDiagnostics.push({ iteration, files: [...iterationFiles], deficientFiles: deficient, durationSeconds: (performance.now() - iterationStartedAt) / 1000 });
+        if (gateResult && deficient.length === 0) break;
+        if (deficient.length === 0 || deficient.every((file) => iterationFiles.includes(file) && iteration > 1)) break;
+        iterationFiles = deficient.filter((file) => context.files.includes(file));
+        iteration += 1;
+        if (iteration > context.files.length + 1) throw new Error("Incremental V8 iteration did not converge.");
+        console.log(`COVERAGE_INCREMENTAL_ITERATION_SECONDS: ${(performance.now() - proofStartedAt) / 1000} files=${iterationFiles.length}`);
+      }
+      context.incrementalCoverage = {
+        totalFiles: context.files.length,
+        compliantFilesRetained: [...initiallyCompliantFiles].filter((file) => {
+          const assessment = (context.coverageResult?.candidateFileCoverage?.assessments ?? []).find((entry) => entry.file.endsWith(file));
+          return assessment && ["PASS", "PASS_WITH_TOLERANCE"].includes(assessment.status);
+        }).sort(),
+        toleratedFiles: (context.coverageResult?.candidateFileCoverage?.assessments ?? [])
+          .filter((entry) => entry.status === "PASS_WITH_TOLERANCE" || (entry.toleratedMetrics?.length ?? 0) > 0)
+          .map((entry) => entry.file).sort(),
+        deficientFiles: (context.coverageResult?.candidateFileCoverage?.assessments ?? []).filter((entry) => entry.status === "FAIL").map((entry) => entry.file),
+        newlyMeasuredFiles: [...retainedFiles].sort(),
+        measurementsAvoided: Math.max(0, retainedFiles.size - iterationDiagnostics.slice(1).reduce((count, entry) => count + entry.files.length, 0)),
+        iterations: iterationDiagnostics,
+        durationSeconds: iterationDiagnostics.reduce((sum, entry) => sum + entry.durationSeconds, 0),
+      };
+    } finally {
+      fs.rmSync(measurementDirectory, { recursive: true, force: true });
+    }
   } catch (error) {
-    const requirements = getCoveragePublicationRequirements({ changedFiles: context.files }).requirements;
+    const requirements = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy: coveragePolicy, diffStats: context.diffStats }).requirements;
     if (requirements.length === 0 && context.testExecution.status === "PASS") {
       context.failureCode = null;
-      context.proofStatus = "SUSPENDED";
+      context.proofStatus = coveragePolicy.suspension?.active ? "SUSPENDED" : "EXEMPT_SMALL_DIFF";
       context.gateStatus = "PASS";
       context.error = error;
       console.warn(`TARGETED_WEB_COVERAGE: OBSERVE_ONLY ${error instanceof Error ? error.message : String(error)}`);
@@ -356,7 +522,7 @@ export function runTargetedWebCoverage({
 
 function main() {
   const context = runTargetedWebCoverage();
-  if (context.gateStatus !== "PASS") process.exitCode = 1;
+  if (!["PASS", "EXEMPT_SMALL_DIFF"].includes(context.gateStatus)) process.exitCode = 1;
   else console.log(`TARGETED_WEB_COVERAGE: PASS candidate=${context.candidateSha} files=${context.files.length} method=${context.method}`);
 }
 

@@ -126,6 +126,10 @@ export function buildCoverageDiagnostics({
   proofStatus = "NOT_CREATED",
   gateStatus = "NOT_RUN",
   failureCode = null,
+  coverageMode = null,
+  diffStats = null,
+  coverageExemption = null,
+  incrementalCoverage = null,
 } = {}) {
   const files = summarizeFileBlockers(coverageResult, insightScope);
   const fileObservations = summarizeFileObservations(coverageResult, insightScope);
@@ -136,14 +140,16 @@ export function buildCoverageDiagnostics({
     : coverageResult ? "MEASURED"
       : proofStatus === "INVALID" || insightScope?.state === "EVIDENCE_UNVERIFIED" ? "UNVERIFIED"
         : insightScope?.state === "MEASURED" ? "OBSERVED_UNATTESTED" : "NOT_MEASURED";
+  const status = coverageMode === "EXEMPT_SMALL_DIFF" ? "EXEMPT_SMALL_DIFF" : measurementStatus;
+  const incremental = incrementalCoverage ?? {};
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: "cleanmymap-coverage-diagnostics",
     candidate: { sha: candidateSha, baseSha },
     method,
     outcome: {
       tests: testExecution.status,
-      coverage: measurementStatus,
+      coverage: status,
       proof: proofStatus,
       gate: gateStatus,
       failureCode,
@@ -154,6 +160,32 @@ export function buildCoverageDiagnostics({
     fileBlockers: files.filter((entry) => entry.blockers.length > 0 || entry.uncovered.lines.length || entry.uncovered.functions.length || entry.uncovered.branches.length),
     fileObservations,
     familyBlockers: summarizeFamilyBlockers(coverageResult, files),
+    incremental: {
+      totalFiles: incremental.totalFiles ?? affectedFiles.length,
+      compliantFilesRetained: incremental.compliantFilesRetained ?? [],
+      toleratedFiles: incremental.toleratedFiles ?? [],
+      deficientFiles: incremental.deficientFiles ?? [],
+      invalidatedProofs: incremental.invalidatedProofs ?? [],
+      newlyMeasuredFiles: incremental.newlyMeasuredFiles ?? [],
+      exemptedFiles: incremental.exemptedFiles ?? (coverageExemption ? affectedFiles : []),
+      measurementsAvoided: incremental.measurementsAvoided ?? 0,
+      iterations: incremental.iterations ?? [],
+      durationSeconds: incremental.durationSeconds ?? null,
+    },
+    diffStats: diffStats ? {
+      added: diffStats.added,
+      deleted: diffStats.deleted,
+      total: diffStats.total,
+      binaryFiles: diffStats.binaryFiles,
+      generatedOrLockfiles: diffStats.generatedOrLockfiles,
+    } : null,
+    coverageExemption: coverageExemption ? {
+      status: "EXEMPT_SMALL_DIFF",
+      diffAddedLines: coverageExemption.diffAddedLines,
+      diffDeletedLines: coverageExemption.diffDeletedLines,
+      diffTotalLines: coverageExemption.diffTotalLines,
+      reason: coverageExemption.reason,
+    } : null,
   };
 }
 
