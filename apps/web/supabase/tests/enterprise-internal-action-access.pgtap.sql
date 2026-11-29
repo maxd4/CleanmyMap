@@ -1,6 +1,6 @@
 -- PostgreSQL behavior for organization-only Actions, access isolation and retained registrations.
 begin;
-select plan(25);
+select plan(26);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
@@ -35,6 +35,8 @@ select is((select count(*)::integer from public.organization_memberships
   where id=current_setting('test.internal_member_id')::uuid and organization_id=current_setting('test.internal_alpha_org_id')::uuid
     and clerk_user_id='clerk-internal-member-a' and member_role='member' and state='active'),
   1,'internal fixture actor is an active Alpha member');
+select ok(not has_table_privilege('service_role','public.organizations','select'),
+  'fixture preparation does not require broad organization table reads for service_role');
 
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-action-proof"}',true);
