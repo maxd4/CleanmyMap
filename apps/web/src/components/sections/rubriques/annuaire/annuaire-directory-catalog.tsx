@@ -14,7 +14,7 @@ import { AnnuairePartnerList } from "./annuaire-partner-list";
 import { PUBLIC_WASTE_CHAIN_STAGES } from "./public-waste-chain.model";
 import type { AnnuaireLogic } from "./use-annuaire-logic";
 
-type Props={logic:AnnuaireLogic;fr:boolean;preferences:CatalogPreferences;onPreferences:(value:CatalogPreferences)=>void;onOpenProfile:(ref:CanonicalPublicEntityRef)=>void;onMap:(id:string)=>void;onInstitution:(id:string)=>void};
+type Props={logic:AnnuaireLogic;fr:boolean;preferences:CatalogPreferences;onPreferences:(value:CatalogPreferences)=>void;onOpenProfile:(ref:CanonicalPublicEntityRef)=>void;onMap?:(id:string)=>void;onInstitution?:(id:string)=>void};
 
 export function AnnuaireDirectoryCatalog({logic,fr,preferences:prefs,onPreferences,onOpenProfile,onMap,onInstitution}:Props){
   const {enrichedEntries,targetArrondissement,searchTerm,setSearchTerm,engagementDomain,setEngagementDomain,filterContribution,setFilterContribution,zoneFilter,setZoneFilter,actorCardsPage,setActorCardsPage,resetFilters}=logic;

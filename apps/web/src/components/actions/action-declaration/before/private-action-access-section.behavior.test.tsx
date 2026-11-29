@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PrivateActionAccessSection } from "./private-action-access-section";
+
+vi.mock("@/components/ui/qrcode-dialog", () => ({ QRCodeDialog: ({ isOpen, value, title, onClose }: { isOpen: boolean; value: string; title: string; onClose: () => void }) => isOpen ? createElement("output", { "data-testid": "qr" }, `${title}:${value}`, createElement("button", { onClick: onClose }, "Close QR")) : null }));
+const actionId = "00000000-0000-4000-8000-000000000001";
+let root: Root; let host: HTMLDivElement; let inviteUrl = "";
+beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; inviteUrl = ""; host = document.createElement("div"); document.body.append(host); root = createRoot(host); vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST" ? new Response(JSON.stringify({ active: true, url: "https://example.test/private", expiresAt: "2026-12-01T00:00:00Z" }), { status: 200 }) : init?.method === "DELETE" ? new Response("{}", { status: 200 }) : new Response(JSON.stringify({ active: false }), { status: 200 }))); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+describe("PrivateActionAccessSection embedded controls", () => {
+  it("generates, exposes, and revokes a canonical invite URL without showing access-mode controls", async () => {
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: url => { inviteUrl = url; } })));
+    expect(host.textContent).not.toContain("Access mode");
+    const generate = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Generate link"));
+    await act(async () => generate?.click());
+    expect(inviteUrl).toBe("https://example.test/private");
+    expect(host.textContent).toContain("https://example.test/private");
+    const revoke = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Revoke"));
+    await act(async () => revoke?.click());
+    expect(fetch).toHaveBeenCalledWith(`/api/actions/${actionId}/invite-link`, { method: "DELETE" });
+    expect(inviteUrl).toBe("");
+    expect(host.textContent).toContain("Generate link");
+  });
+
+  it("renders a localized safe error when invitation generation is refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST" ? new Response("{}", { status: 403 }) : new Response(JSON.stringify({ active: false }), { status: 200 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "fr", showModeControl: false })));
+    const generate = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Générer le lien"));
+    await act(async () => generate?.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Impossible de générer le lien d’invitation");
+  });
+
+  it("loads an existing active URL, exposes its QR code, copies it, and preserves the regular access selector", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ active: true, url: "https://example.test/current", expiresAt: "2026-12-01T00:00:00Z" }), { status: 200 })));
+    const onChange = vi.fn();
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange, locale: "fr" })));
+    expect(await host.querySelector('[aria-label="Privée, sur invitation"]')).not.toBeNull();
+    expect(host.textContent).toContain("https://example.test/current");
+    const qr = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("QR code"));
+    await act(async () => qr?.click());
+    expect(host.querySelector('[data-testid="qr"]')?.textContent).toContain("https://example.test/current");
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Close QR")?.click());
+    expect(host.querySelector('[data-testid="qr"]')).toBeNull();
+    const copy = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Copier"));
+    await act(async () => copy?.click());
+    expect(writeText).toHaveBeenCalledWith("https://example.test/current");
+    await act(async () => host.querySelector<HTMLInputElement>('[aria-label="Publique"]')?.click());
+    expect(onChange).toHaveBeenCalledWith("public");
+  });
+
+  it("keeps the invitation manager dormant until an action exists and renders the public mode without private controls", async () => {
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId: null, accessMode: "invite_link", onChange: vi.fn(), showModeControl: false })));
+    expect(host.textContent).toContain("Enregistrez pour générer le lien.");
+    expect(host.querySelectorAll("button")).toHaveLength(0);
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "public", onChange: vi.fn(), showModeControl: false })));
+    expect(host.textContent).not.toContain("QR code");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports unavailable invitation status without exposing a link", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 403 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false })));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Unable to read invitation link status.");
+    expect(host.textContent).not.toContain("example.test");
+  });
+
+  it("notifies the canonical form when public access changes to invitation-only", async () => {
+    const onChange = vi.fn();
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { accessMode: "public", onChange, locale: "en" })));
+    await act(async () => host.querySelector<HTMLInputElement>('[aria-label="Private, by invitation"]')?.click());
+    expect(onChange).toHaveBeenCalledWith("invite_link");
+  });
+
+  it("rejects a successful response that does not contain a generated URL", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST"
+      ? new Response(JSON.stringify({ active: true }), { status: 200 })
+      : new Response(JSON.stringify({ active: false }), { status: 200 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false })));
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Generate link"))?.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Unable to generate invitation link.");
+  });
+
+  it("keeps link controls available and reports clipboard and revoke failures safely", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("permission denied")) } });
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "DELETE"
+      ? new Response("{}", { status: 503 })
+      : new Response(JSON.stringify({ active: true, url: "https://example.test/private" }), { status: 200 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false })));
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Copy")?.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Clipboard access is unavailable.");
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Revoke"))?.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Unable to revoke invitation link.");
+    expect(host.textContent).toContain("https://example.test/private");
+  });
+});

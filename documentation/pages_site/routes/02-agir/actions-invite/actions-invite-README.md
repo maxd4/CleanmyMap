@@ -1,5 +1,12 @@
 # Accès privé à une action par invitation
 
+Le workspace entreprise n'ajoute pas de mécanisme d'invitation parallèle : son
+onglet Communication réutilise le panneau d'accès privé et les routes
+`/api/actions/[actionId]/invite-link` existants. Le QR code encode uniquement le
+lien à durée limitée, transmissible et révocable ; il n'accorde aucun droit
+supplémentaire et ne prouve pas l'appartenance à une organisation. La lecture des
+détails de la collecte reste protégée par la route Actions authentifiée.
+
 ## Fiche canonique
 
 - **Route** : `/actions/invite/[token]`

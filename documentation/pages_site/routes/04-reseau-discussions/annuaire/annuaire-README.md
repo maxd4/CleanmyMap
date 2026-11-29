@@ -43,6 +43,12 @@ peut apparaître dans une fiche publique. Une fiche sans URL autorisée conserve
 une erreur, et non comme un annuaire vide. Pendant cette indisponibilité, les ressources
 `editorial_seed` restent accessibles mais l'interface indique que les fiches partenaires,
 le compteur et les résultats visibles peuvent être partiels, avec une action de réessai.
+
+Le workspace entreprise réutilise `useAnnuaireLogic` et `AnnuaireDirectoryCatalog`
+dans son onglet Opportunités : il ne crée pas de catalogue partenaire distinct. Les
+collectes ouvertes de cet onglet proviennent séparément de `GET /api/actions?view=future`
+et conservent le lien canonique vers l'inscription publique. Aucun lien d'annuaire ou
+ressemblance de nom n'associe automatiquement une entreprise à un partenaire.
 Si des fiches précédemment chargées sont conservées par SWR après un échec, elles sont
 signalées comme potentiellement périmées et ne sont pas présentées comme fraîches.
 

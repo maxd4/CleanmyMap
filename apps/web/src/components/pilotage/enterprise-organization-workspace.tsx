@@ -10,6 +10,8 @@ import { OrganizationRseReportsPanel } from "@/components/pilotage/organization-
 import { OrganizationOverviewPanel } from "@/components/pilotage/organization-overview-panel";
 import { OrganizationCampaignsPanel } from "@/components/pilotage/organization-campaigns-panel";
 import { organizationMembershipListSchema, organizationWorkspaceSchema, type OrganizationMembership, type OrganizationWorkspace } from "@/lib/organizations/contracts";
+import { EnterpriseOpportunitiesPanel } from "@/components/pilotage/enterprise-opportunities-panel";
+import { EnterpriseCommunicationPanel } from "@/components/pilotage/enterprise-communication-panel";
 
 type ActionCreationContext = Pick<ActionCreationShellProps,
   "actorNameOptions" | "defaultActorName" | "isAuthenticated" | "userMetadata" | "countryCode" |
@@ -54,7 +56,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
   const [managingActionId,setManagingActionId]=useState("");
   const [dayActionId,setDayActionId]=useState("");
   const [actionId,setActionId]=useState("");
-  const [activeTab,setActiveTab]=useState<"overview"|"team"|"collections"|"sites"|"campaigns"|"reports">("team");
+  const [activeTab,setActiveTab]=useState<"overview"|"team"|"collections"|"sites"|"campaigns"|"reports"|"opportunities"|"communication">("team");
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -97,7 +99,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
     </CmmCard>
     {workspace&&workspace.id===selected&&workspaceScope.startsWith(`${selected}|${offset}|`)?<><CmmCard className="space-y-3"><h2 className="font-bold">{workspace.name}</h2><p>{roleLabels[workspace.role]}</p></CmmCard>
       <div role="tablist" aria-label={isEn?"Organization workspace":"Espace organisation"} className="flex flex-wrap gap-2">
-        {([["team",isEn?"Team":"Équipe"],["collections",isEn?"Collections":"Collectes"],["sites",isEn?"Locations":"Établissements"],["campaigns",isEn?"Campaigns":"Campagnes"],["reports",isEn?"Impact reports":"Bilans RSE"],["overview",isEn?"Overview":"Vue d’ensemble"]] as const).map(([id,label])=><button key={id} type="button" role="tab" id={`enterprise-tab-${id}`} aria-controls={`enterprise-panel-${id}`} aria-selected={activeTab===id} tabIndex={activeTab===id?0:-1} onClick={()=>setActiveTab(id)} onKeyDown={event=>{const ids=["team","collections","sites","campaigns","reports","overview"] as const;let index=ids.indexOf(id);if(event.key==="Home")index=0;else if(event.key==="End")index=ids.length-1;else if(event.key==="ArrowRight"||event.key==="ArrowDown")index=(index+1)%ids.length;else if(event.key==="ArrowLeft"||event.key==="ArrowUp")index=(index+ids.length-1)%ids.length;else return;event.preventDefault();const target=ids[index];setActiveTab(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#enterprise-tab-${target}`)?.focus();}}>{label}</button>)}
+        {([["team",isEn?"Team":"Équipe"],["collections",isEn?"Collections":"Collectes"],["sites",isEn?"Locations":"Établissements"],["campaigns",isEn?"Campaigns":"Campagnes"],["reports",isEn?"Impact reports":"Bilans RSE"],["opportunities",isEn?"Opportunities":"Opportunités"],["communication",isEn?"Communication":"Communication"],["overview",isEn?"Overview":"Vue d’ensemble"]] as const).map(([id,label])=><button key={id} type="button" role="tab" id={`enterprise-tab-${id}`} aria-controls={`enterprise-panel-${id}`} aria-selected={activeTab===id} tabIndex={activeTab===id?0:-1} onClick={()=>setActiveTab(id)} onKeyDown={event=>{const ids=["team","collections","sites","campaigns","reports","opportunities","communication","overview"] as const;let index=ids.indexOf(id);if(event.key==="Home")index=0;else if(event.key==="End")index=ids.length-1;else if(event.key==="ArrowRight"||event.key==="ArrowDown")index=(index+1)%ids.length;else if(event.key==="ArrowLeft"||event.key==="ArrowUp")index=(index+ids.length-1)%ids.length;else return;event.preventDefault();const target=ids[index];setActiveTab(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#enterprise-tab-${target}`)?.focus();}}>{label}</button>)}
       </div>
       <section role="tabpanel" id="enterprise-panel-overview" aria-labelledby="enterprise-tab-overview" hidden={activeTab!=="overview"}>
         {activeTab==="overview"?<OrganizationOverviewPanel active organizationId={selected} workspace={workspace} locale={locale} onOpen={setActiveTab} />:null}
@@ -132,6 +134,6 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
       </section>
       <section role="tabpanel" id="enterprise-panel-reports" aria-labelledby="enterprise-tab-reports" hidden={activeTab!=="reports"}>
         {activeTab === "reports" ? <OrganizationRseReportsPanel key={`${selected}|${workspace.site_id ?? ""}`} locale={locale} active organizationId={selected} workspace={workspace} siteId={siteId} onSiteChange={setSiteId} campaignId={campaignId} onCampaignChange={setCampaignId} from={from} onFromChange={setFrom} to={to} onToChange={setTo} /> : null}
-      </section></>:null}
+      </section><section role="tabpanel" id="enterprise-panel-opportunities" aria-labelledby="enterprise-tab-opportunities" hidden={activeTab!=="opportunities"}>{activeTab === "opportunities" ? <EnterpriseOpportunitiesPanel locale={locale} /> : null}</section><section role="tabpanel" id="enterprise-panel-communication" aria-labelledby="enterprise-tab-communication" hidden={activeTab!=="communication"}>{activeTab === "communication" ? <EnterpriseCommunicationPanel workspace={workspace} locale={locale} onOpenReports={() => setActiveTab("reports")} /> : null}</section></>:null}
   </div>;
 }

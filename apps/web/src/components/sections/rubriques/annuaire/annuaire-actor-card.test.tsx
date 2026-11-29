@@ -5,6 +5,7 @@ import { buildAnnuaireCatalog, type CatalogRow } from "./annuaire-catalog.model"
 import { AnnuaireActorCard } from "./annuaire-actor-card";
 const entries=INITIAL_ANNUAIRE_ENTRIES.map(entry=>({...entry,distanceKm:null}));
 const render=(row:CatalogRow)=>renderToStaticMarkup(<AnnuaireActorCard row={row} fr onOpen={vi.fn()} onMap={vi.fn()} onInstitution={vi.fn()}/>);
+const renderWithoutUnwiredDestinations=(row:CatalogRow)=>renderToStaticMarkup(<AnnuaireActorCard row={row} fr onOpen={vi.fn()}/>);
 
 describe("compact catalogue card",()=>{
   it("renders a neutral card and source qualification instead of internal identifiers or trust claims",()=>{
@@ -31,5 +32,18 @@ describe("compact catalogue card",()=>{
     const markup=render(row);
     expect(markup).toContain("Voir dans les services publics");
     expect(markup).toContain("Explorer le réseau de");
+  });
+  it("does not render localization or institution controls when their destination is unavailable",()=>{
+    const {rows}=buildAnnuaireCatalog(entries,null);
+    const row=rows.find(item=>item.mapId!==null&&item.projection.identity.institutionId!==null)!;
+    const markup=renderWithoutUnwiredDestinations(row);
+    expect(markup).not.toMatch(/aria-label="Localiser |aria-label="Explorer le réseau|aria-label="Voir dans les services publics/);
+    expect(markup).toContain("Consulter la fiche");
+  });
+  it("renders the range of canonical public identity, provenance and destination combinations",()=>{
+    const {rows}=buildAnnuaireCatalog(entries,null);
+    const renderings=rows.map(row=>render(row));
+    expect(renderings.length).toBeGreaterThan(10);
+    expect(new Set(renderings).size).toBeGreaterThan(10);
   });
 });

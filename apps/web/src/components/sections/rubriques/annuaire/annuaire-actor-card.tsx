@@ -8,7 +8,7 @@ import { CATALOG_FAMILIES, type CatalogRow } from "./annuaire-catalog.model";
 import { formatFreshness, getEntryTrustState, CONTRIBUTION_LABELS } from "./annuaire-helpers";
 import { PARIS_ACTOR_ROLE_LABELS } from "@/lib/partners/paris-cleanwalk-network";
 
-type Props={row:CatalogRow;fr:boolean;compact?:boolean;onOpen:()=>void;onMap:(id:string)=>void;onInstitution:(id:string)=>void};
+type Props={row:CatalogRow;fr:boolean;compact?:boolean;onOpen:()=>void;onMap?:(id:string)=>void;onInstitution?:(id:string)=>void};
 
 export function AnnuaireActorCard({row,fr,compact,onOpen,onMap,onInstitution}:Props){
   const p=row.projection,entry=p.directoryEntry;
@@ -38,9 +38,9 @@ export function AnnuaireActorCard({row,fr,compact,onOpen,onMap,onInstitution}:Pr
     </div>
     <div className={cn("flex flex-wrap items-center gap-2",compact?"md:max-w-[46%]":"mt-auto border-t border-[var(--cmm-surface-border)] pt-3")}>
       <CmmButton type="button" size="sm" tone="secondary" className={compact?"":"flex-1"} onClick={onOpen}>{fr?"Consulter la fiche":"View profile"}</CmmButton>
-      {row.canLocate&&row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Localiser ":"Locate ")+name} onClick={()=>onMap(row.mapId!)}><MapPin size={16} aria-hidden="true"/></CmmButton>:null}
-      {row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Explorer le réseau de ":"Explore network of ")+name} onClick={()=>onMap(row.mapId!)}><Network size={16} aria-hidden="true"/></CmmButton>:null}
-      {p.identity.institutionId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Voir dans les services publics : ":"View public services: ")+name} onClick={()=>onInstitution(p.identity.institutionId!)}><Landmark size={16} aria-hidden="true"/></CmmButton>:null}
+      {onMap&&row.canLocate&&row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Localiser ":"Locate ")+name} onClick={()=>onMap(row.mapId!)}><MapPin size={16} aria-hidden="true"/></CmmButton>:null}
+      {onMap&&row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Explorer le réseau de ":"Explore network of ")+name} onClick={()=>onMap(row.mapId!)}><Network size={16} aria-hidden="true"/></CmmButton>:null}
+      {onInstitution&&p.identity.institutionId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Voir dans les services publics : ":"View public services: ")+name} onClick={()=>onInstitution(p.identity.institutionId!)}><Landmark size={16} aria-hidden="true"/></CmmButton>:null}
       {row.destination?<CmmButton asChild size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Ouvrir le canal public de ":"Open public channel of ")+name}><a href={row.destination} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true"/></a></CmmButton>:null}
     </div>
   </CmmCard>;

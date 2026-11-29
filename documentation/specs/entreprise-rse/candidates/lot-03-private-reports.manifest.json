@@ -6,7 +6,7 @@
   "archivePath": "documentation/specs/entreprise-rse/candidates/lot-03-private-reports-candidate.zip",
   "archiveSha256": "a71985c497ee0a68e5a7734f38433da6b72225770ff4ab35d349bafee8b549e2",
   "migration": "20261128000008_organization_private_report_history.sql",
-  "migrationActivation": "NOT_APPLIED",
+  "migrationActivation": "APPLIED",
   "sourceTargetMapping": [
     {
       "source": "apps/web/src/__tests__/support/report-generation-export-route.ts",

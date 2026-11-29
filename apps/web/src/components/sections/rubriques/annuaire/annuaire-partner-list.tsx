@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 
 interface AnnuairePartnerListProps {
   fr:boolean; rows:CatalogRow[]; currentPage:number; totalPages:number;
-  onPageChange:(page:number)=>void; onFocusMap:(id:string)=>void;
-  onOpenProfile:(ref:CanonicalPublicEntityRef)=>void; onOpenInstitution:(id:string)=>void;
+  onPageChange:(page:number)=>void; onFocusMap?:(id:string)=>void;
+  onOpenProfile:(ref:CanonicalPublicEntityRef)=>void; onOpenInstitution?:(id:string)=>void;
   layout:"grid"|"list";
 }
 /** Pagination partagée par la liste en grille et par les résultats compacts de la carte. */

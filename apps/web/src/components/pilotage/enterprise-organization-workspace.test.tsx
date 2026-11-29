@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnterpriseOrganizationWorkspace } from "./enterprise-organization-workspace";
 
 vi.mock("@/components/actions/action-creation-shell", () => ({
-  ActionCreationShell: ({ organizationLink, initialActionId }: { organizationLink?: { organizationId: string; siteId: string | null }; initialActionId?: string }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink?.organizationId ?? "", "data-site": organizationLink?.siteId ?? "central", "data-action": initialActionId ?? "" }),
+  ActionCreationShell: ({ organizationLink, initialActionId, initialSpace }: { organizationLink?: { organizationId: string; siteId: string | null }; initialActionId?: string; initialSpace?: string }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink?.organizationId ?? "", "data-site": organizationLink?.siteId ?? "central", "data-action": initialActionId ?? "", "data-space": initialSpace ?? "" }),
 }));
+vi.mock("@/components/pilotage/enterprise-opportunities-panel", () => ({ EnterpriseOpportunitiesPanel: () => createElement("p", null, "Enterprise opportunities panel") }));
+vi.mock("@/components/pilotage/enterprise-communication-panel", () => ({ EnterpriseCommunicationPanel: () => createElement("p", null, "Enterprise communication panel") }));
 
 const orgId = "00000000-0000-4000-8000-000000000001";
 const betaId = "00000000-0000-4000-8000-000000000002";
@@ -60,9 +62,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function renderWorkspace() {
+async function renderWorkspace(locale: "fr" | "en" = "fr") {
   await act(async () => {
-    root.render(<EnterpriseOrganizationWorkspace />);
+    root.render(<EnterpriseOrganizationWorkspace locale={locale} />);
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
@@ -89,6 +91,18 @@ describe("enterprise organization workspace roster", () => {
     await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Gérer la collecte")?.click());
     expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-action")).toBe("00000000-0000-4000-8000-000000000051");
     expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-organization")).toBe("");
+  });
+
+  it("opens the Day of Action flow in the embedded canonical Actions shell", async () => {
+    apiWorkspace = { ...workspace("manager", orgId, "Entreprise Alpha", true), actions: [{ id: "00000000-0000-4000-8000-000000000051", action_date: "2026-04-03", title: "Collecte Alpha", status: "planned", action_phase: "pre_action", site_id: null, can_manage: true }] };
+    await act(async () => {
+      root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: { active: false, role: null }, sectionsEnabled: true, initialPanel: "pre-formulaire", initialSection: "definir", initialSubsection: undefined, initialTab: "before", initialSpace: "prepare", tabSearchParams: { tab: "before" } }} />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.id === "enterprise-tab-collections")?.click());
+    await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "Jour J")?.click());
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-action")).toBe("00000000-0000-4000-8000-000000000051");
+    expect(host.querySelector('[data-testid="action-creation-context"]')?.getAttribute("data-space")).toBe("day");
   });
 
   it("shows a minimized team and email invitation form to the owner", async () => {
@@ -128,7 +142,7 @@ describe("enterprise organization workspace roster", () => {
     apiWorkspace = workspace("owner", orgId, "Entreprise Alpha", true);
     await renderWorkspace();
     const tabs = [...host.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Équipe", "Collectes", "Établissements", "Campagnes", "Bilans RSE", "Vue d’ensemble"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Équipe", "Collectes", "Établissements", "Campagnes", "Bilans RSE", "Opportunités", "Communication", "Vue d’ensemble"]);
     await act(async () => {
       tabs[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
@@ -144,6 +158,29 @@ describe("enterprise organization workspace roster", () => {
     await act(async () => { organization.dispatchEvent(new Event("change", { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 15)); });
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.querySelector('input[type="date"]')).toBeNull();
+  });
+
+  it("opens the functional Opportunities and Communication panels through keyboard-accessible tabs", async () => {
+    apiWorkspace = workspace("owner");
+    await renderWorkspace();
+    const opportunities = host.querySelector<HTMLButtonElement>('#enterprise-tab-opportunities');
+    await act(async () => opportunities?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(host.querySelector('[role="tablist"] [aria-selected="true"]')?.id).toBe("enterprise-tab-communication");
+    expect(host.textContent).toContain("Enterprise communication panel");
+    await act(async () => host.querySelector<HTMLButtonElement>('#enterprise-tab-opportunities')?.click());
+    expect(host.querySelector('[role="tablist"] [aria-selected="true"]')?.id).toBe("enterprise-tab-opportunities");
+    expect(host.textContent).toContain("Enterprise opportunities panel");
+    await act(async () => host.querySelector<HTMLButtonElement>('#enterprise-tab-communication')?.click());
+    expect(host.textContent).toContain("Enterprise communication panel");
+  });
+
+  it("renders all workspace panels with the English labels", async () => {
+    await renderWorkspace("en");
+    expect(host.textContent).toContain("My organizations");
+    for (const tabId of ["team", "collections", "sites", "campaigns", "reports", "opportunities", "communication", "overview"]) {
+      await act(async () => host.querySelector<HTMLButtonElement>(`#enterprise-tab-${tabId}`)?.click());
+      expect(host.querySelector(`#enterprise-tab-${tabId}`)?.getAttribute("aria-selected")).toBe("true");
+    }
   });
 
   it("offers onboarding for an empty membership list and reports a safe membership lookup failure", async () => {

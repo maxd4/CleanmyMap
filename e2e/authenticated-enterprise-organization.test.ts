@@ -66,9 +66,13 @@ test("two Clerk Development accounts share only their authorized organization wo
   const memberEmail = buildTemporaryEmail(secondRunId);
   const primaryEmail = buildTemporaryEmail(primary.runId);
   const orgId = randomUUID();
+  const independentOrgId = randomUUID();
   const requestId = randomUUID();
+  const independentRequestId = randomUUID();
   const entryId = `e2e-org-${randomUUID()}`;
+  const independentEntryId = `e2e-org-${randomUUID()}`;
   const organizerRef = `e2e-company-${randomUUID()}`;
+  const independentOrganizerRef = `e2e-company-${randomUUID()}`;
   const actionId = randomUUID();
   const otherActionId = randomUUID();
   let memberId = "";
@@ -120,8 +124,22 @@ test("two Clerk Development accounts share only their authorized organization wo
       ) values (${quote(entryId)},${quote(requestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Synthetic Organization"}');
       insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
       values (${quote(orgId)}::uuid,${quote(entryId)},${quote(organizerRef)},${quote(primary.userId)});
+      insert into public.partner_onboarding_requests (
+        id,submitted_by_user_id,organization_name,organization_type,legal_identity,
+        contact_name,contact_channel,contact_details,motivation,status,creator_state
+      ) values (
+        ${quote(independentRequestId)},${quote(memberId)},'E2E Independent Organization','entreprise',${quote(independentOrganizerRef)},
+        'Synthetic contact','email','independent-e2e@example.invalid','Ephemeral isolation test','accepted','accepted'
+      );
+      insert into public.partner_annuaire_entries (
+        id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data
+      ) values (${quote(independentEntryId)},${quote(independentRequestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Independent Organization"}');
+      insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
+      values (${quote(independentOrgId)}::uuid,${quote(independentEntryId)},${quote(independentOrganizerRef)},${quote(memberId)});
       insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
       values (${quote(orgId)}::uuid,${quote(primary.userId)},'owner','active');
+      insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
+      values (${quote(independentOrgId)}::uuid,${quote(memberId)},'owner','active');
       insert into public.actions (
         id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
         status,published_at,notes,type,action_phase,access_mode,moderation_visibility
@@ -146,6 +164,7 @@ test("two Clerk Development accounts share only their authorized organization wo
 
     await signIn(page, primaryEmail);
     await page.goto("/dashboard");
+    expect(await page.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(403);
     const workspaceLink = page.getByRole("link", { name: /Espace entreprise|Organization workspace/ });
     await expect(workspaceLink).toBeVisible();
     await workspaceLink.click();
@@ -189,6 +208,37 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByText("E2E campagne multisite")).toBeVisible();
     await expect(page.getByText("E2E organization collection")).toBeVisible();
 
+    await page.getByRole("tab", { name: /Opportunités|Opportunities/ }).click();
+    await page.getByRole("button", { name: /Actualiser|Refresh/ }).click();
+    await expect(page.getByText("E2E organization collection")).toBeVisible();
+    await page.getByRole("tab", { name: /^Communication$/ }).click();
+    const communicationCollection = page.getByLabel(/^Collecte$|^Collection$/);
+    await communicationCollection.selectOption({ label: /E2E organization collection/ });
+    await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
+    await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
+    await page.getByRole("tab", { name: /Bilans RSE|Impact reports/ }).click();
+    await page.getByLabel(/^Du$|^From$/).fill("2026-01-01");
+    await page.getByLabel(/^Au$|^To$/).fill("2026-12-31");
+    await page.getByRole("button", { name: /Calculer le bilan|Calculate report/ }).click();
+    await expect(page.getByRole("region", { name: /Bilans RSE|RSE reports/ })).toContainText(/Collectes admissibles|Eligible collections/);
+    const csvDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Exporter le CSV détaillé|Export detailed CSV/ }).click();
+    expect((await csvDownload).suggestedFilename()).toBe("cleanmymap-bilan-entreprise.csv");
+
+    const workspaceTabs = [
+      /Équipe|Team/, /Collectes|Collections/, /Établissements|Locations/, /Campagnes|Campaigns/,
+      /Bilans RSE|Impact reports/, /Opportunités|Opportunities/, /^Communication$/, /Vue d’ensemble|Overview/,
+    ];
+    for (const width of [320, 390, 430, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const tabName of workspaceTabs) {
+        const tab = page.getByRole("tab", { name: tabName });
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+    }
+
     await page.getByRole("tab", { name: /Équipe|Team/ }).click();
     memberContext = await browser.newContext({
       storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
@@ -208,6 +258,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     await memberWorkspaceLink.click();
     await expect(memberPage.getByText(/invitation \(|invitation \(/i)).toBeVisible();
     await memberPage.getByRole("button", { name: /Accepter|Accept/ }).click();
+    await memberPage.getByLabel(/Organisation|Organization/).selectOption({ label: "E2E Synthetic Organization" });
+    expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(200);
+    expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, orgId)).toBe(200);
     await expect(memberPage.getByText(/Mon équipe|My team/)).toBeVisible();
     await expect(memberPage.locator('input[type="email"]')).toHaveCount(0);
     await expect(memberPage.getByText(new RegExp(memberId, "i"))).toHaveCount(0);
@@ -262,10 +315,18 @@ test("two Clerk Development accounts share only their authorized organization wo
     }, { organizationId: orgId, email: `unauthorized-${secondRunId}@example.invalid` });
     expect(forbiddenInviteStatus).toBe(403);
 
-    for (const width of [320, 390, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
+    await page.reload();
+    await page.getByRole("tab", { name: /Équipe|Team/ }).click();
+    await page.getByRole("button", { name: /Révoquer|Revoke/ }).click();
+    await expect.poll(() => memberPage.evaluate(async organizationId => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      return response.status;
+    }, orgId)).toBe(403);
+    expect(await page.evaluate(async organizationId => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      return response.status;
+    }, orgId)).toBe(200);
+    expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(200);
   } finally {
     await memberContext?.close().catch(() => undefined);
     if (memberId) {
@@ -287,6 +348,11 @@ test("two Clerk Development accounts share only their authorized organization wo
       delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
       delete from public.organizations where id=${quote(orgId)}::uuid;
+      delete from public.organization_audit where organization_id=${quote(independentOrgId)}::uuid;
+      delete from public.organization_memberships where organization_id=${quote(independentOrgId)}::uuid;
+      delete from public.organizations where id=${quote(independentOrgId)}::uuid;
+      delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};
+      delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};
       delete from public.partner_annuaire_entries where id=${quote(entryId)};
       delete from public.partner_onboarding_requests where id=${quote(requestId)};
       commit;
