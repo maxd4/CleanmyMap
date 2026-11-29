@@ -70,14 +70,41 @@ reset role;
 
 reset role;
 set local role anon;
-select is((select count(*)::integer from public.actions where client_request_id='internal-action-create'),0,'anonymous direct lookup cannot discover an internal collection');
+select set_config('request.jwt.claims','{"role":"anon"}',true);
+select set_config('request.jwt.claim.role','anon',true);
+do $test$
+declare v_count integer;
+begin
+  begin
+    select count(*)::integer into v_count from public.actions where client_request_id='internal-action-create';
+    perform set_config('test.internal_anon_direct_lookup',v_count::text,true);
+  exception when insufficient_privilege then
+    perform set_config('test.internal_anon_direct_lookup','DENIED',true);
+  end;
+end;
+$test$;
+select ok(current_setting('test.internal_anon_direct_lookup') in ('DENIED','0'),'anonymous direct lookup cannot discover an internal collection');
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"clerk-internal-member-a"}',true);
-select is((select count(*)::integer from public.actions where client_request_id='internal-action-create'),0,'authenticated direct lookup cannot discover an internal collection');
+select set_config('request.jwt.claim.role','authenticated',true);
+do $test$
+declare v_count integer;
+begin
+  begin
+    select count(*)::integer into v_count from public.actions where client_request_id='internal-action-create';
+    perform set_config('test.internal_authenticated_direct_lookup',v_count::text,true);
+  exception when insufficient_privilege then
+    perform set_config('test.internal_authenticated_direct_lookup','DENIED',true);
+  end;
+end;
+$test$;
+select ok(current_setting('test.internal_authenticated_direct_lookup') in ('DENIED','0'),'authenticated direct lookup cannot discover an internal collection');
 select ok(not has_function_privilege('authenticated','public.mutate_internal_action_registration(uuid,uuid,text,text,text,text)','EXECUTE'),'authenticated clients cannot invoke the internal registration RPC directly');
 reset role;
 set local role service_role;
+select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-action-proof"}',true);
+select set_config('request.jwt.claim.role','service_role',true);
 select ok(((public.read_organization_member_collections(
   current_setting('test.internal_alpha_org_id')::uuid,
   'clerk-internal-member-a',0)->'actions') @> jsonb_build_array(jsonb_build_object('id',current_setting('test.internal_action_id')::uuid))),

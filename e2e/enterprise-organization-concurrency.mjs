@@ -20,6 +20,19 @@ const moveWriterBName = "enterprise-move-writer-b";
 const run = (sql, timeoutMs = 20_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function runStage(stage, sql, timeoutMs = 20_000) {
+  console.log(`SQL_STAGE: ${stage}`);
+  try {
+    return await run(sql, timeoutMs);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const code = message.match(/(?:SQLSTATE|SQL state)\s*[:=]?\s*([0-9A-Z]{5})/i)?.[1]
+      ?? message.match(/ERROR:\s*([0-9A-Z]{5}):/i)?.[1]
+      ?? "unknown";
+    throw new Error(`Enterprise organization concurrency failed at stage=${stage}; SQLSTATE=${code}`);
+  }
+}
+
 async function waitForActivity(sql, marker, timeoutMs = 8_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -61,8 +74,8 @@ commit;
 `;
 
 try {
-  await run(cleanup);
-  await run(`
+  await runStage("fixture-cleanup", cleanup);
+  await runStage("fixture-onboarding", `
     begin;
     set local role postgres;
     select set_config('request.jwt.claims', '{"role":"postgres","sub":"enterprise-concurrency-fixture"}', true);
@@ -73,7 +86,7 @@ try {
     values ('test-enterprise-concurrency','${entryId}','accepted',now(),'enterprise-concurrency-admin','{"name":"Concurrency Enterprise"}');
     commit;
   `);
-  await run(`
+  await runStage("organization-bootstrap", `
     begin;
     ${serviceClaims("enterprise-concurrency-bootstrap")}
     select public.bootstrap_organization('test-enterprise-concurrency','enterprise-concurrency-ref','enterprise-concurrency-admin','${bootstrapRequestId}');
@@ -83,7 +96,7 @@ try {
   const organization = await run("select id from public.organizations where partner_entry_id='test-enterprise-concurrency';");
   const organizationId = organization.stdout.trim();
   assert.match(organizationId, /^[0-9a-f-]{36}$/i, "fixture must create a real organization");
-  await run(`
+  await runStage("membership-invite", `
     begin;
     ${serviceClaims(ownerId)}
     select public.mutate_organization_membership(
@@ -98,7 +111,7 @@ try {
   const invitedMembership = await run(`select id from public.organization_memberships where organization_id=(select id from public.organizations where partner_entry_id='test-enterprise-concurrency') and clerk_user_id='${successorId}';`);
   const successorMembershipId = invitedMembership.stdout.trim();
   assert.match(successorMembershipId, /^[0-9a-f-]{36}$/i, "invitation fixture must persist a membership");
-  await run(`
+  await runStage("membership-accept", `
     begin;
     ${serviceClaims(successorId)}
     select public.mutate_organization_membership(
@@ -112,7 +125,7 @@ try {
   const transferMembershipId = transferTarget.stdout.trim();
   assert.match(transferMembershipId, /^[0-9a-f-]{36}$/i, "successor must have a persisted membership before ownership transfer");
 
-  const transfer = run(`
+  const transfer = runStage("owner-transfer", `
     begin;
     ${serviceClaims(ownerId)}
     select set_config('application_name','${writerAName}',true);
@@ -122,7 +135,7 @@ try {
   `);
   await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${writerAName}' and wait_event='PgSleep') then 'TRANSFER_HOLDS_ORG_LOCK' else 'TRANSFER_NOT_READY' end;`, "TRANSFER_HOLDS_ORG_LOCK");
 
-  const leave = run(`
+  const leave = runStage("owner-departure", `
     begin;
     ${serviceClaims(ownerId)}
     select set_config('application_name','${writerBName}',true);
@@ -136,7 +149,7 @@ try {
   assert.equal(final.stdout.trim(), "1:1:1", "transfer followed by a waiting departure must preserve one active owner and revoke only the departing owner");
   console.log("EXECUTED_DB_CONTRACT: Enterprise organization transfer and departure serialize across two PostgreSQL sessions without orphaning ownership.");
 
-  const siteResult = await run(`
+  const siteResult = await runStage("site-create", `
     begin;
     ${serviceClaims(successorId)}
     select public.mutate_organization_site('${organizationId}'::uuid,'${successorId}',null::uuid,'Concurrent move site',false,'${moveSiteRequestId}');
@@ -144,7 +157,7 @@ try {
   `);
   const siteId = siteResult.stdout.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi)?.at(-1) ?? "";
   assert.match(siteId, /^[0-9a-f-]{36}$/i, "move fixture must create a persisted site");
-  await run(`
+  await runStage("action-fixture", `
     begin;
     set local role postgres;
     insert into public.actions(id,created_by_clerk_id,actor_name,action_date,location_label,status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id,organizer_name)
@@ -153,7 +166,7 @@ try {
     values ('${moveActionId}'::uuid,'${organizationId}'::uuid,'${successorId}');
     commit;
   `);
-  const moveA = run(`
+  const moveA = runStage("action-move", `
     begin;
     ${serviceClaims(successorId)}
     select set_config('application_name','${moveWriterAName}',true);
@@ -162,7 +175,7 @@ try {
     commit;
   `);
   await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${moveWriterAName}' and wait_event='PgSleep') then 'MOVE_HOLDS_REQUEST_LOCK' else 'MOVE_NOT_READY' end;`, "MOVE_HOLDS_REQUEST_LOCK");
-  const moveB = run(`
+  const moveB = runStage("action-move-replay", `
     begin;
     ${serviceClaims(successorId)}
     select set_config('application_name','${moveWriterBName}',true);
@@ -175,5 +188,5 @@ try {
   assert.equal(moved.stdout.trim(), "true:1", "concurrent exact move replay must persist one relation update and one audit row");
   console.log("EXECUTED_DB_CONTRACT: Enterprise action move serializes concurrent retries by request ID and records one audited relation update.");
 } finally {
-  await run(cleanup);
+  await runStage("fixture-cleanup", cleanup);
 }
