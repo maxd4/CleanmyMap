@@ -36,7 +36,11 @@ const requiredDependencyAdvisoryGovernanceMarkers = [
 
 function documentMetadata(content) {
   const header = content.split(/\r?\n/).slice(0, 40).join("\n");
-  const status = header.match(/(?:statut documentaire|document status|type)\s*:?[^\n]{0,80}\b(CURRENT|PLAN|AUDIT|HISTORY|SNAPSHOT|ADR|GENERATED)\b/i)?.[1]?.toUpperCase() ?? "UNSPECIFIED";
+  const statusLine = header.split(/\r?\n/).find((line) => /(?:statut documentaire|document status|type)\s*:/i.test(line));
+  const statusTail = statusLine?.replace(/^.*?(?:statut documentaire|document status|type)\s*:/i, "") ?? "";
+  const status = statusTail.match(/^\s*(?:\*\*)?\s*`?\s*(CURRENT|PLAN|AUDIT|HISTORY|SNAPSHOT|ADR|GENERATED)\b/i)?.[1]?.toUpperCase()
+    ?? (statusTail.match(/^\s*(?:\*\*)?\s*plan\b/i) ? "PLAN"
+      : statusTail.match(/^\s*(?:\*\*)?\s*archive\b/i) ? "HISTORY" : "UNSPECIFIED");
   return { status };
 }
 
@@ -103,8 +107,48 @@ export function validateDiscoveryIndexLinks(view) {
   return issues;
 }
 
+export function validateSpecsLifecycle(view) {
+  const findings = [];
+  const files = view.listFiles("documentation/specs");
+  for (const filePath of files) {
+    if (filePath.includes("/candidates/")) continue;
+    const extension = path.posix.extname(filePath).toLowerCase();
+    if ([".md", ".mdx", ".txt", ".yml", ".yaml", ".json"].includes(extension)) {
+      const content = view.readText(filePath);
+      const metadata = documentMetadata(content);
+      const jsonStatus = extension === ".json"
+        ? content.match(/(?:"(?:documentStatus|status|type)"\s*:\s*")\s*(CURRENT)\b/i)?.[1]
+        : null;
+      if (metadata.status === "CURRENT" || jsonStatus) {
+        findings.push({ file: filePath, line: 1, pattern: "temporary-spec-marked-current", severity: "BLOCKING", snippet: "documentation/specs is temporary and cannot contain a CURRENT source" });
+      }
+    }
+  }
+
+  for (const filePath of view.listFiles("documentation")) {
+    if (!scanExtensions.has(path.posix.extname(filePath).toLowerCase())) continue;
+    if (filePath.startsWith("documentation/specs/") && filePath !== "documentation/specs/README.md") continue;
+    const lines = view.readText(filePath).split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      for (const match of lines[index].matchAll(/\[[^\]]+\]\(([^)#?\s]+)\)/gi)) {
+        const rawTarget = match[1];
+        if (/^(?:https?:|mailto:|data:)/i.test(rawTarget)) continue;
+        const normalizedTarget = rawTarget.replaceAll("\\", "/");
+        const resolved = normalizedTarget.startsWith("documentation/")
+          ? normalizedTarget
+          : path.posix.normalize(path.posix.join(path.posix.dirname(filePath), normalizedTarget));
+        if (!resolved.startsWith("documentation/specs/")) continue;
+        if (!view.exists(resolved) && view.listFiles(resolved.replace(/\/$/, "")).length === 0) {
+          findings.push({ file: filePath, line: index + 1, pattern: "orphaned-spec-reference", severity: "BLOCKING", snippet: `${rawTarget} -> ${resolved} (missing target)` });
+        }
+      }
+    }
+  }
+  return findings;
+}
+
 export function validateDocumentationGovernance(view) {
-  const findings = [...findConcurrentActiveRoadmaps(view), ...validateDiscoveryIndexLinks(view)];
+  const findings = [...findConcurrentActiveRoadmaps(view), ...validateDiscoveryIndexLinks(view), ...validateSpecsLifecycle(view)];
   for (const filePath of view.listFiles("documentation")) {
     if (!scanExtensions.has(path.posix.extname(filePath).toLowerCase())) continue;
     const content = view.readText(filePath);

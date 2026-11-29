@@ -90,7 +90,7 @@ Les chemins suivants ne constituent pas des sources publiques `CURRENT` :
 
 - `documentation/sessions/` — mémoire et continuité de session ;
 - `documentation/plans/` — plans transverses ou projet ;
-- `documentation/specs/` — spécifications temporaires de chantier ;
+- `documentation/specs/` — zone strictement temporaire des chantiers actifs ;
 - `documentation/operations/agent-memory-governance.md` ;
 - `documentation/operations/session-standard-runbook.md`.
 
@@ -105,7 +105,35 @@ versionnés restent permis ; un défaut secondaire de découverte est signalé e
 `PASS_WITH_WARNINGS`, tandis qu'une contradiction canonique ou une exposition
 `BLOCKING` échoue.
 
-Règles :
+Règles de cycle de vie de `documentation/specs/` :
+
+- le dossier ne contient que les candidats non consommés, les instructions
+  nécessaires à l'intégration/réception, les décisions encore nécessaires et
+  les preuves manquantes des chantiers actifs ;
+- aucun `README_CODEX.md`, manifeste ou autre fichier de `specs/` n'est une
+  source `CURRENT` du produit, du runtime ou de la gouvernance. Les contrôles
+  documentaires doivent rejeter ce classement ;
+- toute connaissance durable est intégrée dans l'owner documentaire canonique
+  existant, dans le même lot que le code. Ne pas créer de fiche miroir ni
+  recopier une décision déjà présente ;
+- les décisions futures encore pertinentes rejoignent les plans existants avec
+  le statut `PLAN` ou `CONDITIONAL` ; ne pas créer un second plan ou registre ;
+- les preuves historiques restent accessibles dans Git et les artefacts de
+  validation. Ne pas garder de journal d'exécution permanent dans `specs/` ;
+- la réception complète impose de vérifier consommateurs et références, puis
+  d'absorber uniquement les connaissances durables absentes des owners et de
+  supprimer tout le sous-dossier candidat, README et manifestes compris ;
+- un candidat partiellement intégré conserve uniquement les éléments encore
+  nécessaires à sa réception ;
+- interdire la duplication documentaire et la réapplication de candidats déjà
+  consommés. Ne pas déplacer les candidats supprimés dans un dossier d'archives.
+
+Le registre `documentation/specs/README.md` reste un index temporaire tant que
+des chantiers suivis dans cette zone sont actifs. Une fois le programme clos,
+le remplacer par un README court décrivant uniquement le rôle temporaire et le
+cycle de vie de `specs/`.
+
+Règles générales :
 
 - une spec terminée doit céder sa connaissance durable au domaine canonique ;
 - un plan terminé ne reste pas présenté comme backlog actif ;

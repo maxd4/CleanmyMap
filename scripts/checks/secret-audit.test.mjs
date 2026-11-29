@@ -815,7 +815,7 @@ test("allows legitimate 40-char Git SHA/blob references in specs without masking
     "**Statut : PLAN / CANDIDATE.** Référence factuelle lue : `1888c67337762e067f371e3fd431e12b662745d1` (25 novembre 2026). Aucun changement authentification.";
 
   const passResult = runAudit({
-    candidatePath: "documentation/specs/annuaire-ui/README_CODEX.md",
+    candidatePath: "documentation/specs/active-candidate/README_CODEX.md",
     candidateContent: `${safeReadme}\n${safeBaseFiles}\n`,
     foreignContent: "clean\n",
   });

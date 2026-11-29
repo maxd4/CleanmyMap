@@ -56,9 +56,21 @@ Ces dossiers ne sont pas des domaines métier concurrents :
   un domaine peut vivre directement dans ce domaine ;
 - `sessions/` : contexte, mémoire et historique de sessions ; jamais source
   `CURRENT` du produit ou du runtime ;
-- `specs/` : spécifications temporaires de chantier ; lorsqu'une spec est
-  terminée, absorber la connaissance durable dans son domaine puis supprimer ou
-  historiser la spec si nécessaire ;
+- `specs/` : zone strictement temporaire de réception des chantiers actifs. Elle
+  ne contient que les candidats non consommés, instructions d'intégration,
+  décisions encore nécessaires et preuves manquantes. Aucun fichier de cette
+  zone (y compris README_CODEX et manifestes) n'est une source `CURRENT` du
+  produit, du runtime ou de la gouvernance. Toute connaissance durable rejoint
+  son owner canonique existant dans le même lot que le code ; les décisions
+  futures encore pertinentes rejoignent les plans existants avec statut `PLAN`
+  ou `CONDITIONAL`. Les preuves historiques restent dans Git et les artefacts
+  de validation : pas de journal d'exécution permanent dans `specs/`.
+  À réception complète, vérifier les consommateurs et références, absorber
+  uniquement les connaissances durables absentes des owners, puis supprimer le
+  sous-dossier entier, README et manifestes compris. Une réception partielle ne
+  conserve que les éléments nécessaires à sa clôture. Ne jamais dupliquer une
+  source documentaire ni réappliquer un candidat consommé ; aucun dossier
+  d'archives ne reçoit les candidats supprimés.
 - `quarto-templates/` et `_quarto*.yml` : outillage de publication documentaire,
   pas documentation métier.
 
