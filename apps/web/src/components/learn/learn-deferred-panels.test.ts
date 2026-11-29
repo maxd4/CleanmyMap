@@ -2,7 +2,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const visibility = vi.hoisted(() => ({ inView: false }));
+const visibility = vi.hoisted(() => ({ inView: false, loadingViews: [] as unknown[] }));
 
 vi.mock("@/components/ui/use-in-view-once", () => ({
   useInViewOnce: () => ({
@@ -11,10 +11,13 @@ vi.mock("@/components/ui/use-in-view-once", () => ({
   }),
 }));
 vi.mock("next/dynamic", () => ({
-  default: () => (props: Record<string, unknown>) => React.createElement("div", {
-    "data-testid": "loaded-deferred-panel",
-    "data-props": JSON.stringify(props),
-  }),
+  default: (_loader: unknown, options: { loading?: unknown }) => {
+    if (options.loading) visibility.loadingViews.push(options.loading);
+    return (props: Record<string, unknown>) => React.createElement("div", {
+      "data-testid": "loaded-deferred-panel",
+      "data-props": JSON.stringify(props),
+    });
+  },
 }));
 
 import {
@@ -61,6 +64,11 @@ describe("learn-deferred-panels", () => {
     expect(markup).not.toContain("h-[760px]");
     expect(markup).toContain("role=\"status\"");
     expect(markup).toContain("aria-busy=\"true\"");
+    const frenchMarkup = renderToStaticMarkup(React.createElement(DeferredEnvironmentalQuiz, {
+      locale: "fr", initialAccessType: null, initialCollectiveMode: false, initialDemoMode: false,
+      initialSchoolLevel: null, initialSchoolFormat: null, initialSchoolTrack: null,
+    }));
+    expect(frenchMarkup).toContain("Le quiz s&#x27;active à l&#x27;approche de la section.");
   });
 
   it("loads each deferred panel only after its viewport trigger and forwards quiz state", () => {
@@ -78,6 +86,11 @@ describe("learn-deferred-panels", () => {
     expect(markup.match(/data-testid="loaded-deferred-panel"/g)).toHaveLength(7);
     expect(markup).toContain("&quot;initialDemoMode&quot;:true");
     expect(markup).toContain("&quot;className&quot;:&quot;wide&quot;");
+    const loadingMarkup = visibility.loadingViews.map((component) =>
+      renderToStaticMarkup(React.createElement(component as React.ComponentType)),
+    );
+    expect(loadingMarkup).toHaveLength(7);
+    expect(loadingMarkup.every((view) => view.includes('role="status"'))).toBe(true);
     visibility.inView = false;
   });
 

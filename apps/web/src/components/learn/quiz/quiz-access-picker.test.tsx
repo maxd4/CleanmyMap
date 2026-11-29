@@ -102,6 +102,32 @@ describe("QuizAccessPicker", () => {
     expect(progress.props["data-density"]).toBe("full");
     act(() => renderer.unmount());
   });
+
+  it("supports every roving-tab key and forwards individual theme and trap choices", () => {
+    const actions = callbacks();
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<QuizAccessPicker locale="fr" selectedTrapLevel={null} {...actions} />); });
+    const focus = vi.fn();
+    vi.stubGlobal("document", { getElementById: vi.fn(() => ({ focus })) });
+    const handled = vi.fn();
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "End", "Home"]) {
+      act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key, preventDefault: handled }));
+    }
+    const ignored = vi.fn();
+    act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key: "Escape", preventDefault: ignored }));
+    expect(handled).toHaveBeenCalledTimes(6);
+    expect(ignored).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledTimes(6);
+
+    const high = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button) === "Fort");
+    act(() => high!.props.onClick());
+    expect(actions.onSelectTrapLevel).toHaveBeenCalledWith("high");
+    const mixed = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer le quiz mixte"));
+    act(() => mixed!.props.onClick());
+    expect(actions.onSelectAccessType).toHaveBeenCalledWith("mixte");
+    act(() => renderer.unmount());
+    vi.unstubAllGlobals();
+  });
 });
 
 function rendererTextFromButton(node: import("react-test-renderer").ReactTestInstance): string {
