@@ -6,6 +6,7 @@ import { DiscoveryButton, DiscoveryState, discoveryStyles as styles } from './di
 import { publicActionWebPath } from './public-discovery-contract'
 import { loadPublicActionReference } from './public-discovery-service'
 import { GeometryPreviewMap } from '../../shared/ui/geometry-preview-map'
+import { MobileChatScreen } from '../chat/mobile-chat-screen'
 
 export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin }: {
   id: string; active: boolean; onBack: () => void; onOpenWeb: (path: string) => void; onJoin: () => void
@@ -38,6 +39,7 @@ export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin
         const path = publicActionWebPath(state.data)
         void Share.share({ message: getMobileWebBaseUrl() + path }).catch(() => Alert.alert('Partage indisponible', 'Réessayez.'))
       }} />
+      {active ? <MobileChatScreen key={id} actionId={id} /> : null}
       <Text style={styles.helper}>La visibilité et les droits restent vérifiés par le serveur lors de l’ouverture du lien.</Text>
     </>}
   </View>

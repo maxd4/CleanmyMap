@@ -4,18 +4,20 @@ import { usePublicResource } from '../../shared/lib/use-public-resource'
 import { DiscoveryButton, DiscoveryState, discoveryStyles as styles } from './discovery-ui'
 import { loadPublicPartners } from './public-discovery-service'
 import { usePublicEvents } from './use-public-events'
+import { MobileChatScreen } from '../chat/mobile-chat-screen'
 
 const LIST_LIMIT = 20
 
 export function NetworkScreen({ active, onOpenWeb }: { active: boolean; onOpenWeb: (path: string) => void }) {
-  const [tab, setTab] = useState<'partners' | 'events'>('partners')
+  const [tab, setTab] = useState<'partners' | 'events' | 'chat'>('partners')
   return <View style={styles.root} testID="mobile-network-screen">
     <Text accessibilityRole="header" style={styles.header}>Réseau</Text>
     <View style={styles.row} accessibilityRole="tablist">
       <DiscoveryButton label="Partenaires" selected={tab === 'partners'} onPress={() => setTab('partners')} />
       <DiscoveryButton label="Événements" selected={tab === 'events'} onPress={() => setTab('events')} />
+      <DiscoveryButton label="Discussions" selected={tab === 'chat'} onPress={() => setTab('chat')} />
     </View>
-    {tab === 'partners' ? <PartnerDirectory active={active} /> : <EventDirectory active={active} />}
+    {tab === 'partners' ? <PartnerDirectory active={active} /> : tab === 'events' ? <EventDirectory active={active} /> : active ? <MobileChatScreen /> : null}
     <DiscoveryButton label="Annuaire complet sur le Web" onPress={() => onOpenWeb('/sections/annuaire')} />
     <DiscoveryButton label="Messagerie sur le Web" onPress={() => onOpenWeb('/sections/messagerie')} />
   </View>

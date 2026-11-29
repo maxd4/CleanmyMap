@@ -119,7 +119,7 @@
     {
       "file": "candidates/apps/mobile/navigation/planned-capabilities-contract.ts",
       "kind": "file",
-      "sha256": "7e72242a06e146cad8346d89d5f3e6bb96d5831eee3020f28908492c4484ff64",
+      "sha256": "3f60ad5002c83aa064bd4bccdc801cf1acfeffd75a5c4a351dc75117175b53a8",
       "targetPaths": [
         "apps/mobile/navigation/planned-capabilities-contract.ts"
       ],
@@ -127,7 +127,7 @@
         "apps/mobile/navigation/planned-capabilities-contract.ts": "9ee53533f7f01f199331030b218c17a6dc360259aed69ae0d6f8d199bf9ce1df"
       },
       "targetFingerprints": {
-        "apps/mobile/navigation/planned-capabilities-contract.ts": "7e72242a06e146cad8346d89d5f3e6bb96d5831eee3020f28908492c4484ff64"
+        "apps/mobile/navigation/planned-capabilities-contract.ts": "3f60ad5002c83aa064bd4bccdc801cf1acfeffd75a5c4a351dc75117175b53a8"
       }
     },
     {
@@ -259,7 +259,7 @@
     {
       "file": "candidates/apps/mobile/features/discovery/public-action-detail.tsx",
       "kind": "file",
-      "sha256": "e54fd7040616f54319e8689011d8172ed755bc294a116c7bf0e317a259a4911d",
+      "sha256": "3a0d30fd7630f0a8d336546ab06822bd4db078dc4402a0e9847b272a019ae8d5",
       "targetPaths": [
         "apps/mobile/features/discovery/public-action-detail.tsx"
       ],
@@ -267,7 +267,7 @@
         "apps/mobile/features/discovery/public-action-detail.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/discovery/public-action-detail.tsx": "e54fd7040616f54319e8689011d8172ed755bc294a116c7bf0e317a259a4911d"
+        "apps/mobile/features/discovery/public-action-detail.tsx": "3a0d30fd7630f0a8d336546ab06822bd4db078dc4402a0e9847b272a019ae8d5"
       }
     },
     {
@@ -301,7 +301,7 @@
     {
       "file": "candidates/apps/mobile/features/discovery/network-screen.tsx",
       "kind": "file",
-      "sha256": "501e0158f306be607d6b87c55ee99b2aea0666f1d75363dc43540a281544b506",
+      "sha256": "0fb66763146f1ba7ea1fff0aa8d89f5ba10ddd06e7b01c2752713c7715d38222",
       "targetPaths": [
         "apps/mobile/features/discovery/network-screen.tsx"
       ],
@@ -309,7 +309,7 @@
         "apps/mobile/features/discovery/network-screen.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/discovery/network-screen.tsx": "501e0158f306be607d6b87c55ee99b2aea0666f1d75363dc43540a281544b506"
+        "apps/mobile/features/discovery/network-screen.tsx": "0fb66763146f1ba7ea1fff0aa8d89f5ba10ddd06e7b01c2752713c7715d38222"
       }
     },
     {
@@ -730,6 +730,188 @@
       },
       "targetFingerprints": {
         "apps/mobile/tests/mobile-retrospective-service.test.ts": "4160691823ed696c347163011f06d69b85615b31344f3f2ac9ae5637c8515652"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/supabase/clerk-rls.ts",
+      "kind": "file",
+      "sha256": "f99c6c83727e7faaf3e39549d741c7be9d461e1f7f9a299cb5b7c51f6fe960b0",
+      "targetPaths": [
+        "apps/web/src/lib/supabase/clerk-rls.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/supabase/clerk-rls.ts": "e2a35bd163e7dbcee3470102b92c0651a0f57abcbb3b6155c1067d42f6d33e6d"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/supabase/clerk-rls.ts": "f99c6c83727e7faaf3e39549d741c7be9d461e1f7f9a299cb5b7c51f6fe960b0"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/native-chat-session.ts",
+      "kind": "file",
+      "sha256": "edfab28c80165c1bfc2f40564f37bf2e05d075e6530d1a8e7d18ba392d071d1e",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/native-chat-session.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/native-chat-session.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/native-chat-session.ts": "edfab28c80165c1bfc2f40564f37bf2e05d075e6530d1a8e7d18ba392d071d1e"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/route.get.ts",
+      "kind": "file",
+      "sha256": "8b23d6ea5cc524ff30e4030e3f44160fc1de02a14c3e999a350bb1eb74544834",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/route.get.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/route.get.ts": "52b1d3ed43073be70df55b384c6b15989ddca268e0925d8dd9135f34d85b2534"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/route.get.ts": "8b23d6ea5cc524ff30e4030e3f44160fc1de02a14c3e999a350bb1eb74544834"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/route.post.ts",
+      "kind": "file",
+      "sha256": "3f1b81cae24a0184fbf56f847e0b65f73de59b5dd19feefac81c27b145b5c38e",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/route.post.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/route.post.ts": "f51dc10ab1f7c5ccf0695f7c400c6aa85008ff13d675f6520374556c2c759d7a"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/route.post.ts": "3f1b81cae24a0184fbf56f847e0b65f73de59b5dd19feefac81c27b145b5c38e"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/inbox/route.ts",
+      "kind": "file",
+      "sha256": "f6bc2d824f71ad12fa4039e6c5d650819185098e737fa0fd6c5f5193836a7c2e",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/inbox/route.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/inbox/route.ts": "5b51076192b1c6832478e2cde8d824cf62ae321291c44509c4f2a5c7b5a0ef51"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/inbox/route.ts": "f6bc2d824f71ad12fa4039e6c5d650819185098e737fa0fd6c5f5193836a7c2e"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/inbox/route.test.ts",
+      "kind": "file",
+      "sha256": "fcd7f7589ce2dc906719201c83bb3b5bc0fb30ac79af9d6aca7e930bb9d4394d",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/inbox/route.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/inbox/route.test.ts": "529538e2290df1fb60468d133de557c900211738e0a3e3f20796e618e7011e8a"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/inbox/route.test.ts": "fcd7f7589ce2dc906719201c83bb3b5bc0fb30ac79af9d6aca7e930bb9d4394d"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/app/api/chat/native-chat-session.test.ts",
+      "kind": "file",
+      "sha256": "edbc712c8106e6669a7f63b684800ffb82c1ec72f378da2dd5c26e5bd21a0bad",
+      "targetPaths": [
+        "apps/web/src/app/api/chat/native-chat-session.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/api/chat/native-chat-session.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/api/chat/native-chat-session.test.ts": "edbc712c8106e6669a7f63b684800ffb82c1ec72f378da2dd5c26e5bd21a0bad"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/chat/chat-contract.ts",
+      "kind": "file",
+      "sha256": "d5296e72878d9ca421461371b15f7b70421344167ba1bd43c873d6e793ae4dbc",
+      "targetPaths": [
+        "apps/mobile/features/chat/chat-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/chat/chat-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/chat/chat-contract.ts": "d5296e72878d9ca421461371b15f7b70421344167ba1bd43c873d6e793ae4dbc"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/chat/mobile-chat-service.ts",
+      "kind": "file",
+      "sha256": "302ba6bf1d328d2339962b4206c79b520f210dc83226a7b6a87baafd31ce7dae",
+      "targetPaths": [
+        "apps/mobile/features/chat/mobile-chat-service.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/chat/mobile-chat-service.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/chat/mobile-chat-service.ts": "302ba6bf1d328d2339962b4206c79b520f210dc83226a7b6a87baafd31ce7dae"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/chat/use-mobile-chat-thread.ts",
+      "kind": "file",
+      "sha256": "126b31caac01b51eb96fd66439eec9239c188aad6b653a051a6a6aa5b1b65f66",
+      "targetPaths": [
+        "apps/mobile/features/chat/use-mobile-chat-thread.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/chat/use-mobile-chat-thread.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/chat/use-mobile-chat-thread.ts": "126b31caac01b51eb96fd66439eec9239c188aad6b653a051a6a6aa5b1b65f66"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/chat/chat-thread-screen.tsx",
+      "kind": "file",
+      "sha256": "0977bcace0200ec0d23bfbfb81d157b2e46350df857205ecadd86f09e2383f08",
+      "targetPaths": [
+        "apps/mobile/features/chat/chat-thread-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/chat/chat-thread-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/chat/chat-thread-screen.tsx": "0977bcace0200ec0d23bfbfb81d157b2e46350df857205ecadd86f09e2383f08"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/chat/mobile-chat-screen.tsx",
+      "kind": "file",
+      "sha256": "77908f5bb0fc025cec53606200146fac66f4d815c19b08459ec19952e098ecf6",
+      "targetPaths": [
+        "apps/mobile/features/chat/mobile-chat-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/chat/mobile-chat-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/chat/mobile-chat-screen.tsx": "77908f5bb0fc025cec53606200146fac66f4d815c19b08459ec19952e098ecf6"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/chat-contract.test.ts",
+      "kind": "file",
+      "sha256": "bcefb7b0a5a3ba83ab1220537991afa69a0cf3fe5d97f998e1238ee82315e300",
+      "targetPaths": [
+        "apps/mobile/tests/chat-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/chat-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/chat-contract.test.ts": "bcefb7b0a5a3ba83ab1220537991afa69a0cf3fe5d97f998e1238ee82315e300"
       }
     }
   ]

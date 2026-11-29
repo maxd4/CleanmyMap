@@ -19,9 +19,9 @@ export const PLANNED_CAPABILITIES = [
   },
   {
     id: 'discussions',
-    title: 'Discussions',
-    subtitle: 'Échanger avec la communauté',
-    description: 'Une discussion native sera étudiée après stabilisation de la surface web et de ses règles de confidentialité.',
+    title: 'Discussions avancées',
+    subtitle: 'Pièces jointes, sondages et espaces spécialisés',
+    description: 'Les discussions textuelles natives sont distinctes des sondages, médias et espaces événementiels privés. Ces extensions restent à recevoir.'
   },
   {
     id: 'route-planning',
