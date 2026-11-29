@@ -1,4 +1,6 @@
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
+import { SpogomiRoomPane, SpogomiRoomDirectory, useSpogomiRoomDirectory } from "./spogomi-chat";
+import type { SpogomiRoom } from "@/lib/chat/spogomi-chat-contract";
 import { ChatSidebar } from "./chat-sidebar";
 import { DmInbox } from "./dm-inbox";
 import { ChatContextSidebar } from "./chat-context-sidebar";
@@ -24,7 +26,7 @@ function getChatShellSurfaceClasses({
 }: Pick<ChatShellLayoutProps, "fullHeight" | "isLight" | "messagerieMode">) {
   return {
     tone: isLight ? "light" : "dark",
-    outer: `flex flex-col ${fullHeight ? "h-full min-h-0" : "h-[750px]"} overflow-hidden relative ${isLight ? "bg-rose-50/30" : "rounded-[3rem] shadow-2xl backdrop-blur-3xl border border-white/10 bg-slate-900/40"}`,
+    outer: `flex flex-col ${fullHeight ? "h-full min-h-0" : "h-[750px]"} overflow-hidden relative ${messagerieMode ? "rounded-2xl border border-[var(--border-default)]" : ""} ${isLight ? "bg-rose-50/30" : "rounded-[3rem] shadow-2xl backdrop-blur-3xl border border-white/10 bg-slate-900/40"}`,
     body: messagerieMode ? "flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row" : "flex min-h-0 flex-1 flex-row overflow-hidden",
   } as const;
 }
@@ -56,6 +58,12 @@ export function ChatShellLayout({
   sidebarProps,
   threadProps,
 }: ChatShellLayoutProps) {
+  const owner = threadProps.isAuthenticated ? threadProps.userId : undefined;
+  const directory = useSpogomiRoomDirectory(messagerieMode && !isDmSurface ? owner : undefined);
+  const [selection, setSelection] = useState<{ owner: string; eventId: string; room: SpogomiRoom } | null>(null);
+  const selectedEvent = directory.events.find(event => event.id === selection?.eventId);
+  const selected = owner && selection?.owner === owner && selectedEvent && !isDmSurface ? selection : null;
+  const clear = () => setSelection(null);
   const surfaceClasses = getChatShellSurfaceClasses({
     fullHeight,
     isLight,
@@ -79,18 +87,22 @@ export function ChatShellLayout({
         ) : (
           <ChatSidebar
             {...sidebarProps}
+            onSelectChannel={channel => { clear(); sidebarProps.onSelectChannel(channel); }}
+            onSelectTopic={topic => { clear(); sidebarProps.onSelectTopic(topic); }}
+            onSelectAction={action => { clear(); sidebarProps.onSelectAction?.(action); }}
+            additionalRooms={owner && messagerieMode ? <SpogomiRoomDirectory directory={directory} selected={selected} onSelect={(eventId, room) => setSelection({ owner, eventId, room })} /> : undefined}
             tone={surfaceClasses.tone}
             presentation={messagerieMode ? "messagerie" : "default"}
-            className={visibilityClasses.sidebar}
+            className={selected ? "hidden md:flex" : visibilityClasses.sidebar}
           />
         )}
-        <ChatThreadPane
+        {selected && selectedEvent && owner ? <SpogomiRoomPane key={`${owner}:${selected.eventId}:${selected.room}`} owner={owner} event={selectedEvent} room={selected.room} onBack={() => { clear(); threadProps.onBackToContextList?.(); }} /> : <ChatThreadPane
           {...threadProps}
           tone={surfaceClasses.tone}
           showThreadOnMobile={showThreadOnMobile}
           onBackToDmInbox={isDmSurface && showDmThreadOnMobile ? threadProps.onBackToDmInbox : undefined}
           onBackToContextList={messagerieMode && !isDmSurface && showPublicThreadOnMobile ? threadProps.onBackToContextList : undefined}
-        />
+        />}
         {visibilityClasses.showContextSidebar ? (
           <ChatContextSidebar tone={isLight ? "light" : "dark"} />
         ) : null}

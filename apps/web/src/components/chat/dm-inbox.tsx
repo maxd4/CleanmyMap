@@ -337,7 +337,7 @@ function ConversationState({
   if (conversations.length === 0) {
     return (
       <div
-        className={`rounded-2xl border border-dashed p-5 text-center ${isLight ? "border-rose-200 bg-white/70" : "border-slate-700 bg-white/5"}`}
+        className={`rounded-2xl border border-dashed p-5 text-center ${isLight ? "border-violet-200 bg-white/90" : "border-slate-700 bg-white/5"}`}
       >
         <p
           className={`text-sm font-bold ${isLight ? "text-slate-700" : "text-slate-200"}`}
@@ -411,9 +411,9 @@ export const DmInbox = memo(function DmInbox({
   return (
     <aside
       aria-label="Conversations privées"
-      className={`${className || "flex"} min-h-0 w-full shrink-0 flex-col border-b p-4 md:w-72 md:border-b-0 md:border-r ${isLight ? "border-rose-100/80 bg-rose-50/30" : "border-slate-800 bg-slate-900/60"}`}
+      className={`${className || "flex"} min-h-0 w-full shrink-0 flex-col border-b p-4 md:w-80 xl:w-96 md:border-b-0 md:border-r ${isLight ? "border-violet-100 bg-violet-50/40" : "border-slate-800 bg-slate-900/60"}`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="cmm-text-caption font-semibold text-slate-500">
             Messages privés

@@ -202,7 +202,7 @@ function renderStepBody(
           s.infoLink
         )}
         {s.beforeForum}
-        <StepLink href="/sections/messagerie?tab=discussions&channel=community&topicId=spogomi">
+        <StepLink href="/sections/messagerie?tab=discussions&channel=community">
           {s.forumLink}
         </StepLink>
         {s.after}

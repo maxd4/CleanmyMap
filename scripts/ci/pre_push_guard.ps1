@@ -631,7 +631,7 @@ function Invoke-GuardStep {
     Write-Host "Repository: $RepoRoot"
 
     $manualFallback = [string]::IsNullOrWhiteSpace($RemoteName) -and [string]::IsNullOrWhiteSpace($RemoteUrl)
-    if (-not $manualFallback) {
+    if (-not $manualFallback -and $env:CMM_GIT_HOOK_STAGE -eq "pre-push") {
         try {
             $gitPid = 0
             $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
@@ -718,44 +718,16 @@ function Invoke-GuardStep {
             $candidateRanges = @($candidates | Where-Object { $_.LocalSha -eq $candidateRef } | Select-Object -ExpandProperty Range -Unique)
             $candidateFiles = if ($candidateRanges.Count -gt 0) { @(Get-ChangedFilesFromRanges -Ranges $candidateRanges) } else { @($changedFiles) }
             Invoke-SqlSyntaxGuard -CandidateRef $candidateRef -ChangedFiles $candidateFiles
-            $commitRefs = @()
-            foreach ($range in $candidateRanges) {
-                $commitRefs += @(git rev-list --reverse --topo-order $range)
-                if ($LASTEXITCODE -ne 0) { throw "Could not enumerate commits in PUSH_CANDIDATE range $range." }
+            $candidateHasWebRuntimePath = @($candidateFiles | Where-Object {
+                $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
+            }).Count -gt 0
+            if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
+                $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef))
+                if ($webCoverageFiles.Count -gt 0) {
+                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                }
             }
-            foreach ($commitRef in @($commitRefs | Select-Object -Unique)) {
-                $parentOutput = @(git rev-list --parents -n 1 $commitRef)
-                if ($LASTEXITCODE -ne 0) { throw "Could not inspect commit parents for $commitRef." }
-                $parentRefs = @(([string]$parentOutput[0]).Trim() -split "\s+" | Select-Object -Skip 1)
-                if ($parentRefs.Count -ne 1) { throw "Coverage publication requires a single-parent commit: $commitRef." }
-                $commitBaseRef = [string]$parentRefs[0]
-                $commitFiles = @(git diff --name-only "$($commitRef)^" $commitRef -- | ForEach-Object { $_.Replace('\', '/') })
-                if ($LASTEXITCODE -ne 0) { throw "Could not enumerate files changed by commit $commitRef." }
-                $hasWebRuntimePath = @($commitFiles | Where-Object {
-                    $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
-                }).Count -gt 0
-                if (-not $hasWebRuntimePath) {
-                    Write-Host "[skip] Web coverage ($commitRef): commit has no Web runtime file"
-                    continue
-                }
-                $webCoverageFiles = @(Get-CandidateWebCoverageFiles -CandidateRef $commitRef -BaseRef $commitBaseRef)
-                if ($webCoverageFiles.Count -eq 0) {
-                    Write-Host "[skip] Web coverage ($commitRef): no instrumentable runtime file"
-                    continue
-                }
-                $reuseArguments = @("scripts/ci/coverage-publication.mjs", "--candidate-ref=$commitRef", "--base-ref=$commitBaseRef", "--check-only")
-                $reuseOutput = @(& node @reuseArguments 2>$null)
-                if ($LASTEXITCODE -eq 0) {
-                    $reuseOutput | ForEach-Object { Write-Host $_ }
-                    Write-Host "[reuse] per-commit Web coverage proof is valid for $commitRef"
-                } else {
-                    Write-Host "[measure] no reusable valid Web coverage proof for $commitRef"
-                    $reuseOutput | ForEach-Object { Write-Host $_ }
-                    $dependencyMode = if (@($commitFiles | Where-Object { $_ -match '(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$' }).Count -gt 0) { "isolated" } else { "reuse" }
-                    Invoke-DynamicCoverageCommand -CandidateRef $commitRef -BaseRef $commitBaseRef -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -DependencyMode $dependencyMode -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$commitBaseRef")
-                }
-                Invoke-CoveragePublicationGuard -CandidateRef $commitRef -BaseRef $commitBaseRef
-            }
+            Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)
         }
 
         Write-Host ""

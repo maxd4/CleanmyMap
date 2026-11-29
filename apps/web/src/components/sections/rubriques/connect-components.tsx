@@ -3,6 +3,8 @@
 import { memo, useRef, type KeyboardEvent } from "react";
 import { Hash, Mail } from "lucide-react";
 import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
+import { SURFACE_PALETTES } from "@/lib/ui/page-families/surface-palette";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import type { ConnectTab, ConnectTabItem } from "./connect-types";
 
@@ -79,6 +81,7 @@ export const ConnectTabs = memo(function ConnectTabs({
             }}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={handleTabKeyDown}
+            style={tab.id === "dm" ? ({ "--cmm-tab-primary": SURFACE_PALETTES.reseau.deep, "--cmm-tab-deep": SURFACE_PALETTES.auth.deep } as CSSProperties) : undefined}
             className={cn(tabItemClassName("family", isActive), "gap-2.5")}
           >
             <tab.icon size={18} aria-hidden="true" className="shrink-0" />

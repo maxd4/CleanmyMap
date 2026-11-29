@@ -1,5 +1,11 @@
 # Permissions événementielles SPOGOMI
 
+## Salons de discussion par événement — validation en cours
+
+La variante locale du lot CHAT ajoute trois salons textuels scoped par événement dans `app_messages`. L'accès API vérifie l'identité Clerk courante puis exige la ligne exacte de `spogomi_participants` avec `account_link_status=verified` et `registration_status=registered`; les rôles `admin`, `max`, organisateur ou arbitre ne contournent pas l'inscription. Les RPC invoker ne sont exécutables que par `service_role`, fourni uniquement côté serveur. Leur écriture verrouille l'événement puis la participation admissible et n'accepte que les états actifs, y compris `certified`; retrait, annulation et archivage empêchent les nouveaux envois. Le retrait retire aussi l'accès aux lectures suivantes. Une policy RLS restrictive refuse aux clients les messages événementiels et l'ancien topic communautaire SPOGOMI; un trigger bloque les nouvelles écritures dans cet ancien topic. Les anciens messages restent stockés sans réattribution.
+
+État de réception : migration et endpoint présents dans le checkout local; replay PostgreSQL éphémère, course retrait/envoi, preuve browser et publication ne sont pas encore établis. Ce contrat n'atteste donc pas l'activation sur une base.
+
 > Module associé à [authorization-capabilities.md](./authorization-capabilities.md). Statut : CURRENT lorsque précisé.
 
 ## 15 bis. SPOGOMI — capacités événementielles `CURRENT`

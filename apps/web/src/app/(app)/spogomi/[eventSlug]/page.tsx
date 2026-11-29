@@ -248,12 +248,12 @@ export default async function SpogomiPublicEventPage({
                   </p>
                 )}
                 <CmmButton
-                  href="/sections/messagerie?tab=discussions&channel=community&topicId=spogomi"
+                  href="/sections/messagerie?tab=discussions&channel=community"
                   tone="secondary"
                   size="sm"
                   variant="pill"
                 >
-                  Discuter avec la communauté
+                  Accéder aux discussions de l’événement
                 </CmmButton>
                 <p className="cmm-text-small text-slate-700">
                   Ce salon est une discussion communautaire. Le règlement et les

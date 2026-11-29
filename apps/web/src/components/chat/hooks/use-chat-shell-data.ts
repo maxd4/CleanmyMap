@@ -76,7 +76,7 @@ export function useChatShellData({
     canAccessProtectedChat: featureFlags.canAccessProtectedChat,
     supabase: runtime.supabase,
   });
-  const actionDiscussions = useChatActionDiscussions(featureFlags.actionDiscussionsEnabled);
+  const actionDiscussions = useChatActionDiscussions(featureFlags.actionDiscussionsEnabled, runtime.userId, runtime.currentRoleLabel, runtime.supabase);
   const chatSearch = useChatSearch({
     activeChannelType: state.activeChannelType,
     activeTopicId: state.activeTopicId,

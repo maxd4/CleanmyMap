@@ -61,7 +61,7 @@ describe("SpogomiOrientationTabs", () => {
     const primaryLink = links(renderer).find((link) => link.props.href === "#spogomi-events" && link.props["aria-label"] === "Voir les compétitions");
     expect(primaryLink).toBeTruthy();
     expect(primaryLink?.props["data-cmm-button-width"]).toBe("auto");
-    expect(links(renderer).some((link) => link.props.href === "/sections/messagerie?tab=discussions&channel=community&topicId=spogomi" && link.props["aria-label"] === "Discuter")).toBe(true);
+    expect(links(renderer).some((link) => link.props.href === "/sections/messagerie?tab=discussions&channel=community" && link.props["aria-label"] === "Discuter")).toBe(true);
     expect(infoButtons(volunteerPanel)).toHaveLength(10);
     expect(infoButtons(renderer)).toHaveLength(28);
     expect(infoButtons(renderer).map((button) => button.props["aria-label"])).toEqual([
@@ -262,5 +262,18 @@ describe("SpogomiOrientationTabs", () => {
       expect(renderer.root.findAllByProps({ id: tab.props["aria-controls"] })).toHaveLength(1);
     }
     vi.unstubAllGlobals();
+  });
+
+  it("gives unrecognized destinations the neutral server-checked explanation", () => {
+    expect(buildSpogomiActionInfo({
+      label: "Ouvrir le parcours",
+      description: "Consulter le parcours associé.",
+      accessCondition: "Selon les droits du compte.",
+      href: "/spogomi/parcours-inconnu",
+      requiresAuthentication: false,
+    })).toMatchObject({
+      where: "Le parcours SPOGOMI correspondant, après les contrôles serveur.",
+      limitation: "Cette action n’accorde aucun droit supplémentaire et reste soumise aux contrôles du parcours concerné.",
+    });
   });
 });

@@ -22,6 +22,14 @@ Statut : CANDIDATE. Base de lecture : a7fb3775a08fe853b6a77af1967c8af2d4e26e2e. 
 
 Les deux onglets restent fonctionnels, responsive et colorés; chaque famille de tabs utilise sa palette canonique, composer confortable et accessible. Les sept rôles sont couverts; toutes les données privées et tous les salons respectent les ACL; un membre inscrit à deux événements voit deux espaces distincts et le retrait coupe accès. Aucun canal SPOGOMI global ni fuite via anciennes voies. Tests et documentation cohérents, publication du runtime seulement après preuves requises; état distant et déploiement séparés.
 
-## État des preuves
+## État des preuves — 2026-11-29
 
-Code préparé depuis les sources GitHub et révisions structurelles. HOOK_NOT_AVAILABLE; NOT_RUN pour typecheck, lint, tests Vitest, navigateur, DB, CI runtime; NOT_MEASURED pour couverture; DB_SEMANTICS_NOT_EXECUTED. Compatibilité SQL et raccordement réel non prouvés. Le candidat n'est ni une migration appliquée ni une refonte déployée. Le checkout est nécessaire pour les vérifications et ajustements résiduels, pas pour reprendre les décisions ou recréer les fichiers.
+- `PASS` : suite ciblée combinée 96 tests/13 fichiers; régressions shell, DM, recherche, tabs et API génériques 72 tests/8 fichiers; hook pre-commit 54 tests/10 fichiers; nouveau test de rendu ChatSidebar 2 tests PASS.
+- `PASS` : parse SQL local avec `pg-query-emscripten` pour la migration et le contrat pgTAP.
+- `FAIL` : hook pre-commit, candidat staged `c215391c46806678ee4f5704d3b17ddf5085d80d`, couverture ciblée exacte sous seuil. Fichiers non conformes : `src/app/api/chat/spogomi/route.ts`, `src/components/chat/chat-composer-input.tsx`, `chat-shell.layout.tsx`, `chat-sidebar.tsx`, `dm-inbox.tsx`, `hooks/use-chat-action-discussions.ts`, `hooks/use-chat-shell-data.ts`, `hooks/use-chat-shell-runtime-context.ts`, `spogomi-chat.tsx`, `connect-components.tsx`, `connect-section-view.tsx` et `spogomi-orientation-tabs.tsx`. Le rapport détaillé a été affiché par le hook. Aucun seuil n'a été affaibli.
+- `FAIL` : typecheck Web; `next typegen` PASS puis TS2769 dans `src/components/learn/quiz/quiz-school-kit-page.test.ts:80` (fichier hors attribution CHAT).
+- `PASS` : ESLint ciblé sur les fichiers CHAT modifiés.
+- `DB_SEMANTICS_NOT_EXECUTED` : aucune preuve PostgreSQL éphémère obtenue; grants, RLS et atomicité ne sont donc pas déclarés validés.
+- `NOT_PUBLISHED` : hook pre-commit a rejeté le commit avant création de SHA; aucune migration distante appliquée. HEAD reste `06b9085bf` et le checkout est 19 commits en avance sur `origin/main` après fetch (`0` en retard).
+
+L'implémentation locale couvre les deux onglets conservés, la présentation par rôle actif sans élargissement ACL, le composer et les trois salons textuels par événement. La route dédiée et les RPC réservent l'accès à l'identité Clerk liée à une inscription vérifiée et active; l'écriture SQL verrouille l'événement et la participation. Ces contrats restent candidats jusqu'aux preuves PostgreSQL (dont la course retrait/envoi), browser et V8 conformes. Conserver ce dossier et ses SQL_CANDIDATE_NOT_APPLIED tant que réception et consommation vérifiées ne sont pas terminées.

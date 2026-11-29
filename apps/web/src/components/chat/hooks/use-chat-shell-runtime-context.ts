@@ -18,7 +18,6 @@ import { useChatSurfaceActivity } from "../chat-surface-activity-context";
 
 import {
   getClerkArrondissement,
-  getClerkRoleLabel,
   toMetadataRecord,
 } from "../chat-shell.utils";
 
@@ -53,7 +52,9 @@ export function useChatShellRuntimeContext({
     fetchCurrentAccountIdentity,
   );
 
-  const currentRoleLabel = useMemo(() => getClerkRoleLabel(user), [user]);
+  const currentRoleLabel = currentAccountIdentity?.userId === userId && isSignedIn === true
+    ? currentAccountIdentity?.activeRole ?? null
+    : null;
   const clerkArrondissement = useMemo(
     () => getClerkArrondissement(user),
     [user],

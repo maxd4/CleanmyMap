@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import useSWR from "swr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchActions } from "@/lib/actions/http";
 import { isActionStartInFuture } from "@/lib/actions/temporal";
 import type { ActionListItem } from "@/lib/actions/types";
@@ -33,9 +34,20 @@ export function mergePublishedActionItems(
   });
 }
 
-export function useChatActionDiscussions(enabled: boolean) {
+export function filterAccessibleActionDiscussionItems(
+  actions: readonly ActionListItem[],
+  conversations: readonly { action_id: string }[],
+): ActionListItem[] {
+  const visibleActionIds = new Set(conversations.map(({ action_id }) => action_id));
+  return actions.filter(({ id }) => visibleActionIds.has(id));
+}
+
+export function useChatActionDiscussions(enabled: boolean, userId: string | undefined, role: string | null, supabase: SupabaseClient | null) {
   const surfaceActive = useChatSurfaceActivity();
-  const key = enabled && surfaceActive ? ["chat-action-discussions"] : null;
+  const key = useMemo(
+    () => enabled && surfaceActive && userId && role && supabase ? ["chat-action-discussions", userId, role] as const : null,
+    [enabled, role, supabase, surfaceActive, userId],
+  );
   const { data, error, isLoading, mutate } = useSWR<ActionListItem[], unknown>(
     key,
     async () => {
@@ -43,10 +55,14 @@ export function useChatActionDiscussions(enabled: boolean) {
         fetchActions({ types: "action", limit: 100, days: 3650 }),
         fetchActions({ types: "action", limit: 100, days: 3650, futureOnly: true }),
       ]);
-      return mergePublishedActionItems([published.items, future.items]);
+      const actions = mergePublishedActionItems([published.items, future.items]);
+      if (!supabase || !actions.length) return [];
+      const { data: conversations, error } = await supabase.from("action_conversations").select("action_id").in("action_id", actions.map(action => action.id));
+      if (error) throw error;
+      return filterAccessibleActionDiscussionItems(actions, conversations ?? []);
     },
     {
-      revalidateOnFocus: false,
+      revalidateOnFocus: true,
       revalidateOnReconnect: false,
       refreshWhenHidden: false,
       refreshWhenOffline: false,
@@ -57,11 +73,11 @@ export function useChatActionDiscussions(enabled: boolean) {
 
   return useMemo(
     () => ({
-      items: data ?? [],
+      items: key && !error ? data ?? [] : [],
       error: error instanceof Error ? error.message : error ? "Impossible de charger les actions." : null,
       isLoading,
       refresh: mutate,
     }),
-    [data, error, isLoading, mutate],
+    [data, error, isLoading, mutate, key],
   );
 }

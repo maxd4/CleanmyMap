@@ -426,6 +426,9 @@ export async function GET(request: Request) {
     requestedActionId,
     beforeCursor,
   } = parsedRequest.data;
+  if (channelType === "community" && requestedTopicId === "spogomi") {
+    return NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 });
+  }
   const topicValidation = validateTopicRequestForChannel(channelType, requestedTopicId);
   const topicId = topicValidation.topicId;
   const topicIds = getChatTopicIdsFromValidation(topicValidation);

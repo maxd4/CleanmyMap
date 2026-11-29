@@ -206,6 +206,10 @@ function buildChatNotificationParams(
   normalized: NonNullable<ReturnType<typeof normalizeChatNotificationPayload>>,
 ): URLSearchParams | null {
   const params = new URLSearchParams([["channel", normalized.channelType!]]);
+  if (normalized.channelType === "community" && normalized.topicId === "spogomi") {
+    params.set("tab", "discussions");
+    return params;
+  }
   if (normalized.messageId) params.set("messageId", normalized.messageId);
   if (normalized.channelType === "action") {
     if (!normalized.actionId) return null;

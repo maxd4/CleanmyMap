@@ -300,7 +300,7 @@ describe("SpogomiPublicEvents", () => {
     expect(frAnonMarkup).toContain("modalités d’accompagnement arbitral et les éventuelles sanctions dépendent du règlement applicable à l’édition");
     expect(frAnonMarkup).toContain("numérique et/ou papier selon l’organisation de l’édition");
     expect(frAnonMarkup).toContain("consolider manuellement les résultats");
-    expect(frAnonMarkup).toContain('href="/sections/messagerie?tab=discussions&amp;channel=community&amp;topicId=spogomi"');
+    expect(frAnonMarkup).toContain('href="/sections/messagerie?tab=discussions&amp;channel=community"');
     expect(frAnonMarkup).toContain("underline decoration-2");
     expect(frAnonMarkup).toContain("focus-visible:ring-2");
     // No redundant description paragraphs under 01 and 02

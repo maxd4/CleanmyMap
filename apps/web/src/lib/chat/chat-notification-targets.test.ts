@@ -16,7 +16,7 @@ describe("chat notification targets", () => {
         channelType: "community",
         topicId: "spogomi",
       }),
-    ).toBe("/sections/messagerie?channel=community&topicId=spogomi");
+    ).toBe("/sections/messagerie?channel=community&tab=discussions");
 
     expect(
       buildChatNotificationHref({

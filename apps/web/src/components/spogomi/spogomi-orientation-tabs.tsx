@@ -56,7 +56,7 @@ type Orientation = {
   phases: OrientationPhase[];
 };
 
-const PUBLIC_DISCUSSIONS_HREF = "/sections/messagerie?tab=discussions&channel=community&topicId=spogomi";
+const PUBLIC_DISCUSSIONS_HREF = "/sections/messagerie?tab=discussions&channel=community";
 
 function privateAction(label: string, description: string, accessCondition: string, icon: typeof Users, href: string, ctaLabel = label, progressKey?: SpogomiOrientationProgressKey): OrientationAction {
   return { label, description, accessCondition, ctaLabel, icon, href, requiresAuthentication: true, progressKey };
@@ -75,7 +75,7 @@ function actionDestination(href: string): string {
   if (href.includes("#spogomi-results")) return "Le catalogue, puis la fiche publique de l’édition lorsque ses résultats sont publiés.";
   if (href.includes("#spogomi-contributions")) return "Le catalogue, puis la fiche publique de l’édition et sa surface de contributions.";
   if (href.includes("#spogomi-attestations")) return "Le catalogue, puis la fiche de l’édition et l’espace personnel après connexion.";
-  if (href.startsWith("/sections/messagerie")) return "Le salon communautaire SPOGOMI.";
+  if (href.startsWith("/sections/messagerie")) return "Les discussions autorisées de l’événement après connexion.";
   if (href === "/spogomi/nouveau") return "Le formulaire de création d’une édition SPOGOMI.";
   if (href.startsWith("/spogomi/mes-evenements")) return "Le catalogue privé SPOGOMI, puis la section autorisée de l’édition.";
   return "Le parcours SPOGOMI correspondant, après les contrôles serveur.";

@@ -360,6 +360,9 @@ export async function GET(request: Request) {
 
   const search = parseSearchRequest(request);
   if ("response" in search) return search.response;
+  if (search.channelType === "community" && search.topicId === "spogomi") {
+    return NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 });
+  }
 
   const supabase = await getSupabaseClerkRlsClient();
   if (!supabase) {

@@ -12,6 +12,7 @@ import {
   type ChatNotificationUnreadCounts,
 } from "@/lib/chat/chat-notification-unreads";
 import type { ChatTopicId } from "@/lib/chat/topics";
+import { prioritizeChatTopics } from "@/lib/chat/role-topic-priority";
 import type { ChatTopicPresentationGroup } from "@/lib/chat/topic-presentation";
 import { CHANNEL_VISUALS, getChannelTitle } from "../chat-shell.utils";
 
@@ -139,7 +140,7 @@ export function useChatShellSidebar({
 
   const sidebarTopics = useMemo(
     () =>
-      channelTopics.map((topic) => ({
+      prioritizeChatTopics(channelTopics, currentRoleLabel, activeChannelType).map((topic) => ({
         ...topic,
         label: locale === "en" ? topic.labelEn ?? topic.label : topic.label,
         description:
@@ -160,7 +161,7 @@ export function useChatShellSidebar({
                 ? sumChatTopicUnreadCounts(chatNotificationUnreadCounts.adminEluByTopic, topic.topicIds)
                 : undefined,
       })),
-    [activeChannelType, activeTopicId, channelTopics, chatNotificationUnreadCounts, locale],
+    [activeChannelType, activeTopicId, channelTopics, chatNotificationUnreadCounts, locale, currentRoleLabel],
   );
 
   const sidebarTopicSectionTitle = useMemo(() => {

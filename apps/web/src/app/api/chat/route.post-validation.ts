@@ -136,6 +136,10 @@ export async function validateChatPostRequest(
     };
   }
 
+  if (parsed.data.channelType === "community" && parsed.data.topicId === "spogomi") {
+    return { ok: false, response: NextResponse.json({ error: "Utilisez le salon de votre événement SPOGOMI." }, { status: 403 }) };
+  }
+
   const topicValidation = validateTopicForChannel(
     parsed.data.channelType,
     parsed.data.topicId,

@@ -26,7 +26,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 18 LEARN-4 | Réceptionné ; candidat consommé | Fiches canoniques Mode École |
 | 19 METHOD | Intégré localement ; validations ciblées et E2E PASS ; publication en attente de la plage partagée | Fiche canonique `/methodologie` ; candidat et plan de transfert consommés |
 | 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
-| 21 CHAT | Actif ; preuve SQL distincte | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
+| 21 CHAT | Implémentation locale et tests Vitest ciblés intégrés ; validation UI/DB, concurrence et couverture exacte restent à établir ; publication non faite | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
 | 23 DS-FINAL | I3 actif ; board régénéré ; contrôles et audit route exécutés, rendu multi-famille/AA incomplet | [design-system-premium](./design-system-premium/README_CODEX.md) |
 

@@ -44,6 +44,20 @@ export const chatAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "chat/spogomi": {
+    GET: {
+      expected: "Authenticated registered participant of the exact event; no global role bypass",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "auth + current identity + service-only event-scoped membership RPC and cursor-bound read",
+      evidence: ["auth()", "getCurrentUserIdentity", "list_spogomi_chat_events_for_server", "read_spogomi_chat_room_for_server", "userId"],
+    },
+    POST: {
+      expected: "Authenticated registered participant sends to an exact event and room; membership and state rechecked atomically",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "auth + current identity + verified membership RPC + discussion quota + locked insert RPC",
+      evidence: ["auth()", "getCurrentUserIdentity", "spogomi_chat_event_for_server", "send_spogomi_chat_message_for_server", "reserveDiscussionMessageSlot", "userId"],
+    },
+  },
   "chat/action-exclusions": {
     GET: {
       expected: "Action creator/organizer or active admin/max reads moderation exclusions for a published visible action",
