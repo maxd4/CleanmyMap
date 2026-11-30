@@ -103,7 +103,7 @@ select is(
 select is(
   (select count(*)::integer
    from public.actions as action
-   join cmm_brigade_verte_fixture_targets as fixture using (id)
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
    where action.organizer_type = 'association'
      and action.organizer_id = 'association-brigade-verte-paris'
      and action.organizer_name = 'Brigade Verte Paris'
@@ -115,7 +115,7 @@ select is(
 select results_eq(
   $$select action.id::text, action.collectors_count::text
     from public.actions as action
-    join cmm_brigade_verte_fixture_targets as fixture using (id)
+    join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
     order by action.id$$,
   $$select action_id::text, collectors_count::text
     from cmm_brigade_verte_fixture_targets
@@ -126,7 +126,7 @@ select results_eq(
 select is(
   (select count(*)::integer
    from public.actions as action
-   join cmm_brigade_verte_fixture_targets as fixture using (id)
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
    where (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'associationName' = 'Brigade Verte Paris'
      and (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'collectorsCountProvenance' = 'historical_default_accepted'
      and (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'fixtureMarker' = fixture.fixture_note
@@ -138,7 +138,7 @@ select is(
 select is(
   (select count(*)::integer
    from public.actions as action
-   join cmm_brigade_verte_fixture_targets as fixture using (id)
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
    where action.created_by_clerk_id = 'synthetic-reconciliation-fixture'
      and action.actor_name = 'Synthetic fixture actor'
      and action.action_date = fixture.action_date
@@ -272,7 +272,7 @@ select is(
 select is(
   (select count(*)::integer
    from public.actions as action
-   join cmm_brigade_verte_fixture_targets as fixture using (id)
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
    where action.organizer_id = 'association-brigade-verte-paris'
      and action.collectors_count = fixture.collectors_count),
   5,
