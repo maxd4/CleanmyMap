@@ -156,6 +156,68 @@ test("DEVELOPMENT selects tests through transitive static imports and falls back
   }
 });
 
+test("DEVELOPMENT keeps directly changed tests and falls back for configuration or infrastructure changes", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-direct-and-config-fixture-"));
+  try {
+    for (const [relative, content] of Object.entries({
+      "scripts/ci/changed.test.mjs": 'import "./shared.mjs";\n',
+      "scripts/ci/other.test.mjs": 'import "./other.mjs";\n',
+      "scripts/ci/shared.mjs": "export const value = true;\n",
+      "scripts/ci/other.mjs": "export const value = false;\n",
+      "scripts/ci/runner-bootstrap.mjs": "export const configured = true;\n",
+    })) {
+      const target = path.join(fixtureRoot, ...relative.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
+    const allFiles = ["scripts/ci/changed.test.mjs", "scripts/ci/other.test.mjs"];
+
+    assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/changed.test.mjs"], root: fixtureRoot }),
+      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive static imports" },
+    );
+    assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles, changedFiles: ["package.json"], root: fixtureRoot }),
+      { files: allFiles, reason: "non-source change requires full suite" },
+    );
+    assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/runner-bootstrap.mjs"], root: fixtureRoot }),
+      { files: allFiles, reason: "no affected test proven; full suite fallback" },
+    );
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("DEVELOPMENT falls back to the full suite for non-literal dynamic and unresolved local imports", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-unknown-import-fixture-"));
+  try {
+    const files = {
+      "scripts/ci/dynamic.test.mjs": 'import "./dynamic.mjs";\n',
+      "scripts/ci/unresolved.test.mjs": 'import "./unresolved.mjs";\n',
+      "scripts/ci/other.test.mjs": 'import "./other.mjs";\n',
+      "scripts/ci/dynamic.mjs": 'const target = "./shared.mjs"; await import(target);\n',
+      "scripts/ci/unresolved.mjs": 'import "./missing-local-module.mjs";\n',
+      "scripts/ci/other.mjs": "export const value = false;\n",
+      "scripts/ci/shared.mjs": "export const value = true;\n",
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const target = path.join(fixtureRoot, ...relative.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
+    const allFiles = ["scripts/ci/dynamic.test.mjs", "scripts/ci/unresolved.test.mjs", "scripts/ci/other.test.mjs"];
+
+    for (const changedFile of ["scripts/ci/shared.mjs", "scripts/ci/missing-local-module.mjs"]) {
+      const selected = selectDevelopmentScriptTests({ allFiles, changedFiles: [changedFile], root: fixtureRoot });
+      assert.deepEqual(selected.files, allFiles);
+      assert.match(selected.reason, /dependency graph incomplete; full suite fallback/);
+    }
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
 test("exclusive Git suites do not inherit DYNAMIC_CANDIDATE identity", () => {
   const environment = environmentForBatch("exclusive", {
     CMM_DYNAMIC_CANDIDATE_SHA: "candidate",
