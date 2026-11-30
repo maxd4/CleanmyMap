@@ -248,7 +248,12 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
   assert.deepEqual(verifiedRuns.map(({ runId }) => runId), ["45578866717", "45578866718"]);
 
   const missingProofs = validateEphemeralEvidence({
-    evidence: passingEvidence({ records: passingEvidence().records.filter((record) => record.path === "e2e/territorial-legend-revision-concurrency.mjs") }),
+    evidence: passingEvidence({
+      records: passingEvidence().records.filter((record) => ![
+        "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
+        "e2e/action-attendance-registry-concurrency.mjs",
+      ].includes(record.path)),
+    }),
     expectedDigests,
     verifyGitHubRun: verifyOk,
   });
