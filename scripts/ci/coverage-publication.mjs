@@ -674,7 +674,7 @@ function validateCoveragePublicationProofImpl({
       throw new Error("Coverage WORKTREE proof does not match a clean exact candidate tree.");
     }
   }
-  if (["node", "python"].includes(scope)) {
+  if (["node", "python", "mobile"].includes(scope)) {
     const identity = proof.candidateIdentity;
     if (
       !identity
@@ -782,7 +782,7 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
   const baseRef = process.env.CMM_COVERAGE_BASE_SHA ?? null;
   const baseSha = scope === "web" && baseRef ? gitSha(repositoryRoot, baseRef) : null;
   if (scope === "web" && !baseSha) throw new Error("Web coverage publication proof requires CMM_COVERAGE_BASE_SHA.");
-  const candidateIdentity = ["node", "python"].includes(scope)
+  const candidateIdentity = ["node", "python", "mobile"].includes(scope)
     ? assertCoverageCandidateIdentity({
       repositoryRoot,
       candidateSha,

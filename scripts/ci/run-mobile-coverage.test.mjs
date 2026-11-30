@@ -5,30 +5,32 @@ import { runMobileCoverage } from "./run-mobile-coverage.mjs";
 
 test("suspended Mobile mode keeps behavior tests and omits V8 proof production", () => {
   const calls = [];
+  const identity = { verified: true, scope: "mobile", candidateSha: "a".repeat(40) };
   const result = runMobileCoverage({
-    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
-    candidateIdentity: () => null,
+    spawn: (executable, args, options) => { calls.push({ executable, args, identity: options.env.CMM_COVERAGE_CANDIDATE_IDENTITY }); return { status: 0 }; },
+    candidateIdentity: () => identity,
     coveragePolicy: { suspension: { active: true } },
     npmExecutable: "npm-test",
     nodeExecutable: "node-test",
   });
   assert.equal(result, 0);
-  assert.deepEqual(calls, [{ executable: "npm-test", args: ["run", "test", "-w", "apps/mobile"] }]);
+  assert.deepEqual(calls, [{ executable: "npm-test", args: ["run", "test", "-w", "apps/mobile"], identity: JSON.stringify(identity) }]);
 });
 
 test("active Mobile mode produces coverage and exact candidate evidence", () => {
   const calls = [];
+  const identity = { verified: true, scope: "mobile", candidateSha: "b".repeat(40) };
   const result = runMobileCoverage({
-    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
-    candidateIdentity: () => null,
+    spawn: (executable, args, options) => { calls.push({ executable, args, identity: options.env.CMM_COVERAGE_CANDIDATE_IDENTITY }); return { status: 0 }; },
+    candidateIdentity: () => identity,
     coveragePolicy: { suspension: { active: false } },
     npmExecutable: "npm-test",
     nodeExecutable: "node-test",
   });
   assert.equal(result, 0);
   assert.deepEqual(calls, [
-    { executable: "npm-test", args: ["run", "test:coverage", "-w", "apps/mobile"] },
-    { executable: "node-test", args: ["scripts/checks/write-coverage-evidence.mjs", "--scope=mobile"] },
+    { executable: "npm-test", args: ["run", "test:coverage", "-w", "apps/mobile"], identity: JSON.stringify(identity) },
+    { executable: "node-test", args: ["scripts/checks/write-coverage-evidence.mjs", "--scope=mobile"], identity: JSON.stringify(identity) },
   ]);
 });
 

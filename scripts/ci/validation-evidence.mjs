@@ -181,6 +181,14 @@ const PYTHON_COVERAGE_PATHS = Object.freeze([
   "maintenance/python/requirements",
   ...COVERAGE_CONTROL_PATHS,
 ]);
+const MOBILE_COVERAGE_PATHS = Object.freeze([
+  "apps/mobile/",
+  "package.json",
+  "package-lock.json",
+  "apps/mobile/package.json",
+  "apps/mobile/package-lock.json",
+  ...COVERAGE_CONTROL_PATHS,
+]);
 
 function isCoveragePathForScope(file, scope) {
   const normalized = normalizePath(file);
@@ -190,7 +198,13 @@ function isCoveragePathForScope(file, scope) {
     || normalized.startsWith("scripts/coverage/")
     || normalized === "maintenance/python/coverage.xml"
   ) return false;
-  const prefixes = scope === "node" ? NODE_COVERAGE_PATHS : scope === "python" ? PYTHON_COVERAGE_PATHS : [];
+  const prefixes = scope === "node"
+    ? NODE_COVERAGE_PATHS
+    : scope === "python"
+      ? PYTHON_COVERAGE_PATHS
+      : scope === "mobile"
+        ? MOBILE_COVERAGE_PATHS
+        : [];
   return prefixes.some((prefix) => normalized === prefix || normalized.startsWith(prefix));
 }
 
@@ -264,7 +278,7 @@ export function assertCoverageCandidateIdentity({
   expectedIdentity = null,
 } = {}) {
   const normalizedScope = String(scope ?? "").toLowerCase();
-  if (!["node", "python"].includes(normalizedScope)) {
+  if (!["node", "python", "mobile"].includes(normalizedScope)) {
     throw new Error(`Coverage candidate identity is unsupported for scope: ${scope ?? "<missing>"}.`);
   }
   const normalizedCandidateScope = String(candidateScope ?? "").toUpperCase();

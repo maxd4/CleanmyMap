@@ -31,7 +31,7 @@ import {
   runCoveragePublicationGate as runCoveragePublicationGateImpl,
   validateCoveragePublicationProof,
 } from "./coverage-publication.mjs";
-import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
+import { assertCoverageCandidateIdentity, getCandidateTreeSha } from "./validation-evidence.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
@@ -50,6 +50,11 @@ function createCoverageIdentityFixture() {
   fs.mkdirSync(path.join(root, "scripts", "ci"), { recursive: true });
   fs.mkdirSync(path.join(root, "maintenance", "python", "src"), { recursive: true });
   fs.mkdirSync(path.join(root, "maintenance", "python", "tests"), { recursive: true });
+  fs.mkdirSync(path.join(root, "apps", "mobile", "src"), { recursive: true });
+  fs.writeFileSync(path.join(root, "package.json"), "{}\n", "utf8");
+  fs.writeFileSync(path.join(root, "package-lock.json"), "{}\n", "utf8");
+  fs.writeFileSync(path.join(root, "apps", "mobile", "package.json"), "{}\n", "utf8");
+  fs.writeFileSync(path.join(root, "apps", "mobile", "src", "feature.ts"), "export const feature = true;\n", "utf8");
   fs.writeFileSync(path.join(root, "scripts", "ci", "producer.mjs"), "export const producer = true;\n", "utf8");
   fs.writeFileSync(path.join(root, "maintenance", "python", "src", "module.py"), "VALUE = 1\n", "utf8");
   fs.writeFileSync(path.join(root, "maintenance", "python", "tests", "test_module.py"), "def test_module():\n    assert True\n", "utf8");
@@ -408,8 +413,18 @@ function writeMobileProof(root, sha, { candidate = sha, proofCandidate = sha, co
     schemaVersion: 1,
     kind: "cleanmymap-coverage-publication-proof",
     candidateSha: proofCandidate,
-    candidateScope: "CI_CANDIDATE",
+    candidateScope: "DYNAMIC_CANDIDATE",
     scope: "mobile",
+    candidateIdentity: {
+      version: 1,
+      method: "git-tree-v1",
+      candidateSha: proofCandidate,
+      candidateScope: "DYNAMIC_CANDIDATE",
+      scope: "mobile",
+      sourceTreeSha: getCandidateTreeSha(repositoryRoot, proofCandidate),
+      relevantDirtyFiles: [],
+      verified: true,
+    },
     scopeFingerprint: MOBILE_COVERAGE_SCOPE_FINGERPRINT,
     policyFingerprint: COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
     reports: proofReports,
@@ -419,7 +434,7 @@ function writeMobileProof(root, sha, { candidate = sha, proofCandidate = sha, co
 test("exact Node and Python candidates expose a verified Git-tree identity", () => {
   const fixture = createCoverageIdentityFixture();
   try {
-    for (const scope of ["node", "python"]) {
+    for (const scope of ["node", "python", "mobile"]) {
       const identity = assertCoverageCandidateIdentity({
         repositoryRoot: fixture.root,
         candidateSha: fixture.sha,
@@ -1162,6 +1177,28 @@ test("mobile publication rejects a proof presented for another candidate", () =>
   }
 });
 
+test("mobile publication requires a verified candidate identity", () => {
+  const sha = candidateSha();
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-mobile-missing-identity-"));
+  const previousRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  process.env.CMM_COVERAGE_PUBLICATION_ROOT = temporaryRoot;
+  try {
+    writeMobileProof(temporaryRoot, sha);
+    const proofPath = path.join(temporaryRoot, sha, "mobile", "coverage-publication-proof.json");
+    const proof = JSON.parse(fs.readFileSync(proofPath, "utf8"));
+    delete proof.candidateIdentity;
+    fs.writeFileSync(proofPath, JSON.stringify(proof), "utf8");
+    assert.throws(
+      () => validateCoveragePublicationProof({ repositoryRoot, candidateSha: sha, scope: "mobile" }),
+      /Coverage mobile proof has no verified candidate identity/,
+    );
+  } finally {
+    if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+    else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
 test("mobile ENFORCE refuse une preuve absente ou incomplète", () => {
   const sha = candidateSha();
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-mobile-missing-proof-"));
@@ -1194,7 +1231,7 @@ test("mobile publication rejects an old report when its manifest is recreated fo
     writeMobileProof(temporaryRoot, presentedSha, { candidate: measuredSha, proofCandidate: presentedSha });
     assert.throws(
       () => validateCoveragePublicationProof({ repositoryRoot, candidateSha: presentedSha, scope: "mobile" }),
-      /Coverage evidence mismatch: gitHead|candidate mismatch/,
+      /Coverage evidence mismatch: gitHead|candidate mismatch|not attached to the declared Git SHA/,
     );
   } finally {
     if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;

@@ -470,6 +470,65 @@ test("exact coverage identity ignores generated reports downloaded by a FULL gat
   }
 });
 
+test("exact Mobile coverage identity binds mobile sources, workspace dependencies, and shared controls", () => {
+  const root = makeRoot();
+  try {
+    git(root, ["init", "--quiet"]);
+    git(root, ["config", "user.email", "validation-test.local"]);
+    git(root, ["config", "user.name", "Validation Evidence Test"]);
+    fs.mkdirSync(path.join(root, "apps", "mobile", "src"), { recursive: true });
+    fs.mkdirSync(path.join(root, "apps", "web", "src"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts", "ci"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts", "checks"), { recursive: true });
+    fs.writeFileSync(path.join(root, "package.json"), "{}\n");
+    fs.writeFileSync(path.join(root, "package-lock.json"), "{}\n");
+    fs.writeFileSync(path.join(root, "apps", "mobile", "package.json"), "{}\n");
+    fs.writeFileSync(path.join(root, "apps", "mobile", "src", "feature.ts"), "export const feature = true;\n");
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "feature.ts"), "export const webFeature = true;\n");
+    fs.writeFileSync(path.join(root, "scripts", "ci", "runner.mjs"), "export const runner = true;\n");
+    fs.writeFileSync(path.join(root, "scripts", "checks", "coverage-policy.mjs"), "export const policy = true;\n");
+    git(root, ["add", "."]);
+    git(root, ["commit", "--quiet", "-m", "baseline"]);
+    const candidateSha = getCandidateSha(root);
+
+    const identity = assertCoverageCandidateIdentity({
+      repositoryRoot: root,
+      candidateSha,
+      candidateScope: "CI_CANDIDATE",
+      scope: "mobile",
+    });
+    assert.equal(identity.verified, true);
+    assert.equal(identity.scope, "mobile");
+    assert.match(identity.sourceTreeSha, /^[0-9a-f]{40}$/);
+
+    fs.appendFileSync(path.join(root, "apps", "mobile", "src", "feature.ts"), "export const changed = true;\n");
+    assert.throws(
+      () => assertCoverageCandidateIdentity({ repositoryRoot: root, candidateSha, candidateScope: "CI_CANDIDATE", scope: "mobile" }),
+      /dirty relevant files: apps\/mobile\/src\/feature\.ts/,
+    );
+    fs.writeFileSync(path.join(root, "apps", "mobile", "src", "feature.ts"), "export const feature = true;\n");
+
+    fs.appendFileSync(path.join(root, "package-lock.json"), " ");
+    assert.throws(
+      () => assertCoverageCandidateIdentity({ repositoryRoot: root, candidateSha, candidateScope: "CI_CANDIDATE", scope: "mobile" }),
+      /dirty relevant files: package-lock\.json/,
+    );
+    fs.writeFileSync(path.join(root, "package-lock.json"), "{}\n");
+
+    fs.appendFileSync(path.join(root, "scripts", "checks", "coverage-policy.mjs"), "export const changed = true;\n");
+    assert.throws(
+      () => assertCoverageCandidateIdentity({ repositoryRoot: root, candidateSha, candidateScope: "CI_CANDIDATE", scope: "mobile" }),
+      /dirty relevant files: scripts\/checks\/coverage-policy\.mjs/,
+    );
+    fs.writeFileSync(path.join(root, "scripts", "checks", "coverage-policy.mjs"), "export const policy = true;\n");
+
+    fs.appendFileSync(path.join(root, "apps", "web", "src", "feature.ts"), "export const changed = true;\n");
+    assert.equal(assertCoverageCandidateIdentity({ repositoryRoot: root, candidateSha, candidateScope: "CI_CANDIDATE", scope: "mobile" }).verified, true);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("worktree inventory excludes only the generated workspace dependency symlinks", () => {
   const root = makeRoot();
   try {
