@@ -14,7 +14,7 @@ import type {
 import {
   CURRENT_INFINITE_PROGRESSIONS,
   eventFamilyMap,
-} from "./progression-utils";
+} from "./gamification-registry";
 
 export type TerrainProgressionId =
   | "participation"

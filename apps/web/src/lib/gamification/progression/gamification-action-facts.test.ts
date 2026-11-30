@@ -40,7 +40,9 @@ function supabaseWithoutParticipants() {
       const chain = {
         select() { return chain; },
         in() { return chain; },
-        eq() { return Promise.resolve({ data: [], error: null }); },
+        eq() { return chain; },
+        order() { return chain; },
+        range() { return Promise.resolve({ data: [], error: null, count: 0 }); },
       };
       return chain;
     },
@@ -92,38 +94,41 @@ describe("canonical action source facts", () => {
     ]));
   });
 
-  it("keeps ownership fail-closed, deduplicates participant evidence and handles organizer read failures", async () => {
+  it("keeps ownership fail-closed and deduplicates participant evidence", async () => {
     mocks.loadCanonicalActionOrganizerIdsForAction.mockImplementation(async (_supabase: unknown, actionId: string) => {
-      if (actionId === "action-error") throw new Error("organizer unavailable");
       return actionId === "action-owned" ? ["user-1"] : [];
     });
     const participantQuery = {
       select: vi.fn(),
       in: vi.fn(),
       eq: vi.fn(),
+      order: vi.fn(),
+      range: vi.fn(),
     };
     participantQuery.select.mockReturnValue(participantQuery);
     participantQuery.in.mockReturnValue(participantQuery);
-    participantQuery.eq.mockResolvedValue({
+    participantQuery.eq.mockReturnValue(participantQuery);
+    participantQuery.order.mockReturnValue(participantQuery);
+    participantQuery.range.mockResolvedValue({
       data: [
-        { action_id: "action-owned", user_id: "user-2" },
-        { action_id: "action-owned", user_id: "user-2" },
-        { action_id: null, user_id: "ignored" },
+        { id: "p-1", action_id: "action-owned", user_id: "user-2" },
+        { id: "p-2", action_id: "action-owned", user_id: "user-2" },
+        { id: "p-3", action_id: null, user_id: "ignored" },
       ],
       error: null,
+      count: 3,
     });
     const supabase = { from: vi.fn(() => participantQuery) };
     const owned = action("action-owned", "2026-10-01");
     const unowned = action("action-unowned", "2026-10-02");
-    const failed = action("action-error", "2026-10-03");
 
     const result = await buildActionFacts(
       supabase as never,
       "user-1",
-      [owned, unowned, failed],
-      new Set([owned.id, unowned.id, failed.id]),
+      [owned, unowned],
+      new Set([owned.id, unowned.id]),
     );
-    expect(result.validatedActions.map((row) => row.id)).toEqual(["action-owned", "action-unowned", "action-error"]);
+    expect(result.validatedActions.map((row) => row.id)).toEqual(["action-owned", "action-unowned"]);
     expect(result.facts).toEqual(expect.arrayContaining([
       expect.objectContaining({ mechanicId: "organisation", sourceId: "action-owned" }),
       expect.objectContaining({ mechanicId: "premiere_trace_utile", sourceId: "action-owned" }),
@@ -131,6 +136,23 @@ describe("canonical action source facts", () => {
     expect(result.facts).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ sourceId: "action-unowned" }),
     ]));
+  });
+
+  it("rejects missing organizer and participant evidence instead of returning partial facts", async () => {
+    const row = action("action-1", "2026-10-01");
+    mocks.loadCanonicalActionOrganizerIdsForAction.mockRejectedValueOnce(new Error("organizer unavailable"));
+    await expect(buildActionFacts(supabaseWithoutParticipants() as never, "user-1", [row], new Set([row.id])))
+      .rejects.toThrow("organizer unavailable");
+    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1"]);
+    const chain = {
+      select: () => chain,
+      in: () => chain,
+      eq: () => chain,
+      order: () => chain,
+      range: () => Promise.resolve({ data: null, error: { message: "participants unavailable" }, count: null }),
+    };
+    await expect(buildActionFacts({ from: () => chain } as never, "user-1", [row], new Set([row.id])))
+      .rejects.toThrow("participants unavailable");
   });
 
   it("returns a zero-source result for an empty action inventory", async () => {

@@ -9,7 +9,7 @@ export async function loadCleanZoneFacts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<GamificationSourceFact[]> {
-  const cleanPlaces = await loadCleanZoneRowsForUser(supabase, userId);
+  const cleanPlaces = await loadCleanZoneRowsForUser(supabase, userId, { strict: true });
   const cleanPlacesById = new Map(cleanPlaces.map((row) => [row.id, row]));
   return collectEligibleCleanZoneSources({ cleanPlaces, progressionEvents: [] }).map((source) =>
     sourceFact({

@@ -1,7 +1,8 @@
 import { canViewActionModerationAudit } from "@/lib/actions/permissions";
 import type { UserIdentity } from "@/lib/authz";
-import { computeModerationProgress } from "./gem-progression";
-import { CURRENT_INFINITE_PROGRESSIONS, toIsoDate } from "./progression-utils";
+import { computeModerationProgress, moderationAwardThresholds } from "./gem-progression";
+import { CURRENT_INFINITE_PROGRESSIONS } from "./current-progressions";
+import { toIsoDate } from "./progression-utils";
 import type { GamificationProgressionState, ProgressionEventType } from "./progression-types";
 
 export type ModerationAuditRow = {
@@ -208,14 +209,6 @@ export function canViewModerationProgression(
   return identity?.userId === profileUserId && canViewActionModerationAudit(identity);
 }
 
-function countModerationThresholdAwards(current: number): number {
-  const safeCurrent = Math.max(0, Math.trunc(current));
-  const baseAwards = [1, 3, 5, 8, 10, 15, 20].filter(
-    (threshold) => safeCurrent >= threshold,
-  ).length;
-  return baseAwards + (safeCurrent >= 25 ? Math.floor((safeCurrent - 25) / 5) + 1 : 0);
-}
-
 export function buildModerationProgressionState(
   resolvedModerationCases: number,
 ): GamificationProgressionState {
@@ -233,6 +226,6 @@ export function buildModerationProgressionState(
       ? { id: progression.nextGrade.id, label: progression.nextLabel ?? progression.nextGrade.label }
       : null,
     progressPercent: progression.progressPercent,
-    xpContribution: countModerationThresholdAwards(resolvedModerationCases),
+    xpContribution: moderationAwardThresholds(resolvedModerationCases).length,
   };
 }

@@ -121,6 +121,14 @@ Mobile tout en transmettant l'identité owner-scoped au serveur.
 
 ## Frontières techniques
 
+Les responsabilités et chemins des modules internes sont indexés dans le
+[README runtime](../../../apps/web/src/lib/gamification/README.md).
+Le registre des mécaniques, la construction du reçu et le calcul des rangs
+ne dépendent pas des utilitaires Actions ou des lectures Supabase/Clerk
+pour produire leur décision. Les façades historiques conservent les
+signatures utilisées par les consommateurs. Les opérations SQL, le ledger
+et les identités de récompense restent inchangés.
+
 - `progression_events` est l'unique journal CURRENT de progression XP et
   `progression_profiles` sa projection persistante. L'XP est une unité de
   progression non dépensable : aucune fonctionnalité CURRENT ne doit lire ou
@@ -167,7 +175,7 @@ Mobile tout en transmettant l'identité owner-scoped au serveur.
   lecture publique ou un rendu de page.
 - les écritures d'audit et notifications sont des effets secondaires et ne doivent pas devenir la preuve métier.
 - Le registre CURRENT `GAMIFICATION_REGISTRY` de
-  `apps/web/src/lib/gamification/progression/progression-utils.ts` est l'unique catalogue
+  `apps/web/src/lib/gamification/progression/gamification-registry.ts` est l'unique catalogue
   de décision des mécaniques métier. Chaque entrée porte un `id`, une
   `category` parmi `XP_PROGRESSION`, `XP_MILESTONE`, `BADGE_ONLY` et
   `NON_GAMIFIED`, un `progressionId` éventuel, une `xpPolicy`, une source
@@ -279,6 +287,35 @@ Mobile tout en transmettant l'identité owner-scoped au serveur.
   mégots ne constituent pas une progression CURRENT et ne doivent jamais être
   convertis en XP proportionnel à la quantité;
 - les règles détaillées de seuils, familles, scopes et attribution restent dans la spec canonique, pas dans ce document.
+
+### Complétude des preuves et paliers de modération
+
+La reconstruction CURRENT doit échouer lorsqu'une lecture nécessaire signale une erreur. Les chemins stricts de chargement des organisateurs, participations confirmées, filiations, zones propres et dossiers de modération ne convertissent plus cette erreur en une liste de faits vide. Une absence vérifiée est distincte d'une lecture indisponible ; aucune réconciliation de ce ledger ne doit déduire des suppressions de cette dernière. La lecture d'affichage peut conserver ses fallbacks propres.
+
+La progression Modération réutilise l'échelle gem canonique : les paliers atteints après 20 dossiers continuent par pas de 5. Le calcul d'état, l'attribution incrémentale et la reconstruction utilisent `moderationAwardThresholds`. Pour les événements reconstruits, le palier est daté du dossier qui atteint effectivement le seuil. Aucun nouveau badge, seuil économique ni type d'événement n'est introduit.
+
+Le parrainage utilise `referral-contribution-proof.ts` pour sélectionner la première action CURRENT admissible selon l'ordre date civile puis identifiant. Le parcours incrémental préserve une preuve existante encore valide sans recréditer ; une reconstruction complète converge vers la première preuve. L'XP et l'identité de l'événement par filleul sont inchangées.
+
+### Inventaires paginés de réconciliation
+
+Les sources raccordées au lecteur strict sont le journal `progression_events`,
+les actions et relations d'organisation de l'utilisateur, les participants
+confirmés des actions, `user_visited_places`, `quiz_type_progress`,
+`action_geometry_contributions`, les profils filleuls, les retours produit
+acceptés, les dossiers de modération, les zones propres, les attestations
+terrain et leurs actions/présences liées, ainsi que les preuves territoriales
+actives utilisées pour la reconstruction. Le lecteur et ses budgets sont indexés dans le README
+runtime. Les filtres de propriétaire, états d'admissibilité et identités
+métier sont conservés ; aucun décompte exact ne remplace ces prédicats.
+
+Une page vide avant le décompte attendu, une identité manquante ou répétée,
+une cardinalité changeante, un échec de lecture ou un dépassement du budget
+interrompt le calcul avant le plan d'écriture du ledger. Ce contrôle
+ne détecte pas toutes les modifications concurrentes à cardinalité constante ;
+la RPC existante protège le snapshot du ledger et le profil, pas un snapshot
+transactionnel global des sources. Les chemins non migrés (notamment certaines
+lectures d'organisateurs par action, statistiques de niveaux,
+identité et écritures incrémentales) ne sont pas réputés exhaustifs.
 
 ## Audit XP administratif
 

@@ -1,11 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sourceFact, dateOf } from "./gamification-fact-builders";
+import { loadCompleteGamificationRows } from "./gamification-evidence-pagination";
+import { sourceFact } from "./gamification-fact-builders";
 import { occurredOnFrom } from "./gamification-fact-timestamps";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
-import {
-  loadActionRowsForUser,
-  loadCurrentValidatedActionIdsForUser,
-} from "../progression-data";
+import { loadCurrentReferralContribution } from "../referrals/referral-contribution-proof";
 
 type ParticipantFactRow = {
   action_id?: string;
@@ -38,36 +36,30 @@ export async function buildParticipationReferralFacts(
     }));
   }
 
-  const referralChildren = await supabase
+  const referralChildren = await loadCompleteGamificationRows<{ id?: string; referred_at?: string }>("referral profiles", (from, to) =>
+    supabase
     .from("profiles")
-    .select("id, referred_at")
+    .select("id, referred_at", { count: "exact" })
     .eq("referred_by_profile_id", userId)
-    .limit(10000);
-  if (referralChildren.error) return facts;
+    .order("id", { ascending: true })
+    .range(from, to),
+  );
 
-  for (const child of (referralChildren.data ?? []) as Array<{ id?: string; referred_at?: string }>) {
+  for (const child of referralChildren) {
     if (!child.id) continue;
-    const childActions = await loadActionRowsForUser(supabase, child.id);
-    const childValidated = await loadCurrentValidatedActionIdsForUser(supabase, child.id, {
-      actionRows: childActions,
-    });
-    const usefulContribution = childActions
-      .filter((action) => action.status === "approved" && childValidated.has(action.id))
-      .sort((left, right) => `${dateOf(left)}:${left.id}`.localeCompare(`${dateOf(right)}:${right.id}`))[0];
-    if (!usefulContribution) continue;
+    const contribution = await loadCurrentReferralContribution(supabase, child.id, child.referred_at);
+    if (!contribution) continue;
     facts.push(sourceFact({
       mechanicId: "parrainage_utile",
       eventType: "community_referral_invite",
       sourceTable: "referral_contributions",
       sourceId: `referral-contribution:${child.id}`,
-      occurredOn: occurredOnFrom(
-        usefulContribution.action_date ?? usefulContribution.created_at ?? child.referred_at,
-      ),
+      occurredOn: contribution.proof.occurredOn,
       xpAwarded: 2,
       metadata: {
         inviteeUserId: child.id,
         contributionSourceTable: "actions",
-        contributionSourceId: usefulContribution.id,
+        contributionSourceId: contribution.proof.sourceId,
       },
     }));
   }

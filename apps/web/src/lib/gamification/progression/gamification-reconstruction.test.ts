@@ -168,6 +168,28 @@ describe("computeExpectedGamificationState", () => {
     expect(first).toEqual(replayedInAnotherOrder);
   });
 
+  it("indexes facts without merging different event types of the same mechanic", () => {
+    const base = rules({ version: "v1", category: "XP_MILESTONE", amount: 1 });
+    const ruleset: GamificationRulesV1 = {
+      ...base,
+      mechanics: [...base.mechanics, { ...base.mechanics[0]!, eventType: "first_trace_utile" }],
+    };
+    const first = facts.sourceFacts[0]!;
+    const state = computeExpectedGamificationState("user-1", {
+      ...facts,
+      sourceFacts: [
+        { ...first, mechanicId: "unknown", sourceId: "ignored" },
+        { ...first, eventType: "first_trace_utile", sourceId: "second" },
+        first,
+        { ...first },
+        { ...first, sourceId: "pending", statusPhase: "pending" },
+      ],
+    }, ruleset);
+    expect(state.events.map((event) => [event.sourceId, event.eventType])).toEqual([
+      ["action-1", "action_declare_validation"], ["second", "first_trace_utile"],
+    ]);
+  });
+
   it("represents the first certified referee as one CURRENT +1 XP event", () => {
     const state = computeExpectedGamificationState("user-1", {
       userId: "user-1",

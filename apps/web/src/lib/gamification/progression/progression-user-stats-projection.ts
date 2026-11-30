@@ -4,7 +4,8 @@ import {
 } from "./progression-contributions";
 import type { GamificationUserCounters } from "./counters";
 import type { ActionRow, UserProgressionStats } from "./progression-types";
-import { eventFamilyMap, evaluateActionQualityScore, toFloat, toInt } from "./progression-utils";
+import { eventFamilyMap } from "./gamification-registry";
+import { evaluateActionQualityScore, toFloat, toInt } from "./progression-utils";
 
 type ProgressionStatsEvent = Pick<
   VerifiedContributionEvent,

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRows } from "./gamification-evidence-pagination";
 import { insertProgressionEvent } from "../progression-data";
 import {
   buildModerationProgressionState,
@@ -9,6 +10,7 @@ import {
   type ResolvedModerationCase,
 } from "./moderation-progression.model";
 import { toIsoDate } from "./progression-utils";
+import { moderationAwardThresholds } from "./gem-progression";
 import type { EventInsertParams, ProgressionEventType } from "./progression-types";
 
 export {
@@ -26,20 +28,18 @@ export async function loadResolvedModerationCasesForUser(
   supabase: SupabaseClient,
   actorUserId: string,
 ): Promise<ResolvedModerationCase[]> {
-  const result = await supabase
+  const rows = await loadCompleteGamificationRows<ModerationAuditRow & { id: string | number }>("admin_operations_audit", (from, to) =>
+    supabase
     .from("admin_operations_audit")
-    .select("operation_id, at, actor_user_id, operation_type, outcome, target_id, details")
+    .select("id, operation_id, at, actor_user_id, operation_type, outcome, target_id, details", { count: "exact" })
     .eq("actor_user_id", actorUserId)
     .eq("operation_type", "moderation")
     .eq("outcome", "success")
     .order("at", { ascending: true })
-    .limit(5000);
-
-  if (result.error) throw new Error(result.error.message);
-  return deriveResolvedModerationCases(
-    (result.data ?? []) as ModerationAuditRow[],
-    actorUserId,
+    .order("id", { ascending: true })
+    .range(from, to),
   );
+  return deriveResolvedModerationCases(rows, actorUserId);
 }
 
 function moderationEvent(
@@ -103,15 +103,10 @@ async function writeTierEvents(
   userId: string,
   cases: readonly ResolvedModerationCase[],
 ): Promise<void> {
-  const thresholds = [1, 3, 5, 8, 10, 15, 20].filter(
-    (threshold) => cases.length >= threshold,
-  );
-  const infiniteThresholds = cases.length >= 25
-    ? Array.from({ length: Math.floor((cases.length - 25) / 5) + 1 }, (_, index) => 25 + index * 5)
-    : [];
+  const thresholds = moderationAwardThresholds(cases.length);
   const occurredOn = cases[0]?.occurredOn ?? toIsoDate(null);
   const currentValue = buildModerationProgressionState(cases.length).currentValue;
-  await Promise.all([...thresholds, ...infiniteThresholds].map((threshold) =>
+  await Promise.all(thresholds.map((threshold) =>
     writeModerationEvent(supabase, userId, {
       eventType: "moderation_tier_unlock",
       sourceId: `${userId}:moderation-tier:${threshold}`,

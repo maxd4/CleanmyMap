@@ -4,9 +4,11 @@ import type { GamificationReconciliationPlan } from "./gamification-reconciliati
 import type { GamificationRulesV1 } from "../progression/gamification-rules";
 import {
   buildGamificationReconciliationReceipt,
+} from "./gamification-reconciliation-receipt";
+import {
   loadPendingScientificImpactReceipt,
   persistGamificationReconciliationReceipt,
-} from "./gamification-reconciliation-receipt";
+} from "./gamification-reconciliation-receipt-store";
 
 function event(
   logicalId: string,

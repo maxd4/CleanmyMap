@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRowsByIds } from "./gamification-evidence-pagination";
 import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
 import { assessActionMilestones } from "./action-milestones";
 import { computeActionBalanceSummary } from "./action-balance-calculation";
@@ -26,7 +27,7 @@ async function loadCanonicalOrganizerIds(
   for (const action of actions) {
     canonicalOrganizerIds.set(
       action.id,
-      await loadCanonicalActionOrganizerIdsForAction(supabase, action.id).catch(() => []),
+      await loadCanonicalActionOrganizerIdsForAction(supabase, action.id),
     );
   }
   return canonicalOrganizerIds;
@@ -76,18 +77,18 @@ async function loadConfirmedParticipantIds(
 ): Promise<Map<string, string[]>> {
   const confirmedParticipantIdsByAction = new Map<string, string[]>();
   if (validatedActions.length === 0) return confirmedParticipantIdsByAction;
-  const participantRows = await supabase
-    .from("action_participants")
-    .select("action_id, user_id")
-    .in("action_id", validatedActions.map((action) => action.id))
-    .eq("participation_status", "confirmed");
-  if (!participantRows.error) {
-    for (const row of (participantRows.data ?? []) as Array<{ action_id?: string; user_id?: string }>) {
-      if (!row.action_id || !row.user_id) continue;
-      const current = confirmedParticipantIdsByAction.get(row.action_id) ?? [];
-      if (!current.includes(row.user_id)) current.push(row.user_id);
-      confirmedParticipantIdsByAction.set(row.action_id, current);
-    }
+  const participantRows = await loadCompleteGamificationRowsByIds<{ id: string; action_id?: string; user_id?: string }>(
+    "confirmed action participants", validatedActions.map((action) => action.id), (batch, from, to) =>
+      supabase.from("action_participants")
+        .select("id, action_id, user_id", { count: "exact" })
+        .in("action_id", batch).eq("participation_status", "confirmed")
+        .order("id", { ascending: true }).range(from, to),
+  );
+  for (const row of participantRows) {
+    if (!row.action_id || !row.user_id) continue;
+    const current = confirmedParticipantIdsByAction.get(row.action_id) ?? [];
+    if (!current.includes(row.user_id)) current.push(row.user_id);
+    confirmedParticipantIdsByAction.set(row.action_id, current);
   }
   return confirmedParticipantIdsByAction;
 }
@@ -134,7 +135,7 @@ export async function buildActionFacts(
   validatedActionIds: Set<string>,
 ): Promise<ActionFactsResult> {
   const validatedActions = actions.filter((action) => validatedActionIds.has(action.id));
-  const canonicalOrganizerIds = await loadCanonicalOrganizerIds(supabase, actions);
+  const canonicalOrganizerIds = await loadCanonicalOrganizerIds(supabase, validatedActions);
   const facts = buildActionValidationFacts(userId, validatedActions, canonicalOrganizerIds);
   const confirmedParticipantIdsByAction = await loadConfirmedParticipantIds(supabase, validatedActions);
   facts.push(...buildActionMilestoneFacts(

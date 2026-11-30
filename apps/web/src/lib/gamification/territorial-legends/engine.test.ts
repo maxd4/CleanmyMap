@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildTerritorialLegendPage, buildTerritorialLegendWinnerSnapshots } from "./engine";
+import { buildTerritorialLegendPage, buildTerritorialLegendWinnerSnapshots } from "./territorial-ranking";
 import { campaignEndDate, campaignStartDate, campaignYearForCivilDate, isDateInCampaign } from "./campaign";
 import type {
   TerritorialActionFact,

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRows } from "../progression/gamification-evidence-pagination";
 import { computeCurrentLevel } from "../progression/progression-formulas";
 import { loadUserProgressionStats } from "../progression-data";
 import { loadCurrentGamificationFacts } from "../progression/gamification-facts-loader";
@@ -375,13 +376,14 @@ export async function loadPersistedGamificationEvents(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<PersistedGamificationEvent[]> {
-  const result = await supabase
-    .from("progression_events")
-    .select("id, event_type, source_table, source_id, status_phase, weight, xp_base, xp_awarded, occurred_on, metadata")
-    .eq("user_id", userId)
-    .limit(10000);
-  if (result.error) throw new Error(result.error.message);
-  return [...(result.data ?? [])] as PersistedGamificationEvent[];
+  return loadCompleteGamificationRows<PersistedGamificationEvent>("progression_events", (from, to) =>
+    supabase
+      .from("progression_events")
+      .select("id, event_type, source_table, source_id, status_phase, weight, xp_base, xp_awarded, occurred_on, metadata", { count: "exact" })
+      .eq("user_id", userId)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 async function loadProfile(

@@ -2,29 +2,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DETERMINISTIC_FALLBACK_OCCURRED_ON } from "./gamification-fact-timestamps";
 import { sourceFact } from "./gamification-fact-builders";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
+import { moderationAwardThresholds } from "./gem-progression";
 import { loadResolvedModerationCasesForUser } from "./moderation-progression";
 
 function buildModerationTierFacts(
   userId: string,
   cases: Awaited<ReturnType<typeof loadResolvedModerationCasesForUser>>,
 ): GamificationSourceFact[] {
-  const facts: GamificationSourceFact[] = [];
-  for (const [index, resolvedCase] of cases.entries()) {
-    for (const threshold of [1, 3, 5, 8, 10, 15, 20].filter((value) => cases.length >= value)) {
-      if (index === 0 && threshold === 1 || index === threshold - 1) {
-        facts.push(sourceFact({
-          mechanicId: "moderation",
-          eventType: "moderation_tier_unlock",
-          sourceTable: "admin_operations_audit",
-          sourceId: `${userId}:moderation-tier:${threshold}`,
-          occurredOn: resolvedCase.occurredOn,
-          xpAwarded: 1,
-          threshold,
-        }));
-      }
-    }
-  }
-  return facts;
+  return moderationAwardThresholds(cases.length).map((threshold) => sourceFact({
+    mechanicId: "moderation",
+    eventType: "moderation_tier_unlock",
+    sourceTable: "admin_operations_audit",
+    sourceId: `${userId}:moderation-tier:${threshold}`,
+    occurredOn: cases[threshold - 1]!.occurredOn,
+    xpAwarded: 1,
+    threshold,
+  }));
 }
 
 function buildModerationOneShotFacts(
@@ -97,10 +90,6 @@ export async function loadModerationFacts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<GamificationSourceFact[]> {
-  try {
-    const cases = await loadResolvedModerationCasesForUser(supabase, userId);
-    return buildModerationFacts(userId, cases);
-  } catch {
-    return [];
-  }
+  const cases = await loadResolvedModerationCasesForUser(supabase, userId);
+  return buildModerationFacts(userId, cases);
 }

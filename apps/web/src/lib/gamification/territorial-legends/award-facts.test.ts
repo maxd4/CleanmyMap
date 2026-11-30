@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  loadTerritorialLegendAwardFacts,
   loadTerritorialLegendAwardHistory,
   loadTerritorialLegendAwardProofs,
 } from "./award-facts";
@@ -102,5 +103,43 @@ describe("territorial legend award history", () => {
       ["user_id", "user-1"],
       ["campaign_year", 2025],
     ]);
+  });
+});
+
+describe("complete territorial legend reconstruction evidence", () => {
+  function strictSupabase(mode: "valid" | "truncated" | "malformed") {
+    return {
+      from: () => {
+        const conditions: Array<[string, unknown]> = [];
+        const builder = {
+          select: () => builder,
+          eq: (field: string, value: unknown) => { conditions.push([field, value]); return builder; },
+          order: () => builder,
+          range: async (from: number) => {
+            const active = rows.filter((row) =>
+              conditions.every(([field, value]) => row[field as keyof typeof row] === value));
+            const data = active.slice(from, from + 1).map((row) => ({
+              ...row,
+              id: row.proof_id,
+              source_fingerprint: mode === "malformed" ? null : row.source_fingerprint,
+            }));
+            return { data: mode === "truncated" && from > 0 ? [] : data, count: active.length, error: null };
+          },
+        };
+        return builder;
+      },
+    } as unknown as SupabaseClient;
+  }
+
+  it("reads all active proofs, excluding invalidated history, despite a one-row page cap", async () => {
+    const facts = await loadTerritorialLegendAwardFacts(strictSupabase("valid"), "user-1");
+    expect(facts.map((fact) => fact.sourceId)).toEqual([rows[0]!.proof_id, rows[2]!.proof_id]);
+  });
+
+  it("rejects an incomplete or malformed source instead of removing rewards", async () => {
+    await expect(loadTerritorialLegendAwardFacts(strictSupabase("truncated"), "user-1"))
+      .rejects.toThrow("truncated page");
+    await expect(loadTerritorialLegendAwardFacts(strictSupabase("malformed"), "user-1"))
+      .rejects.toThrow("invalid proof");
   });
 });

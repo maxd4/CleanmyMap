@@ -102,7 +102,7 @@ export async function awardReferralForUsefulContribution(
     inviterUserId,
     params.inviteeUserId,
     REFERRAL_RECONCILIATION_CONFIG,
-    params.occurredOn,
+    invitee?.referred_at,
   );
 
   if (inserted) {
@@ -157,6 +157,7 @@ export async function removeReferralAwardForRejectedContribution(
     inviterUserId,
     inviteeUserId,
     REFERRAL_RECONCILIATION_CONFIG,
+    invitee?.referred_at,
   );
   return inviterUserId;
 }

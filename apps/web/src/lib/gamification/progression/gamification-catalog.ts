@@ -1,7 +1,7 @@
 import {
   CURRENT_INFINITE_PROGRESSIONS,
   CURRENT_MILESTONES,
-} from "./progression-utils";
+} from "./gamification-registry";
 import type {
   CurrentInfiniteProgressionId,
   GamificationAwardCategory,

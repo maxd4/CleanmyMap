@@ -7,6 +7,7 @@ function createSupabase(options: {
   conflictCount?: number;
   blockFirstRpc?: boolean;
   rpcOutcome?: "error" | "invalid";
+  incompleteLedger?: boolean;
 } = {}) {
   const rows: Array<Record<string, unknown>> = [];
   const notifications: Array<Record<string, unknown>> = [];
@@ -97,9 +98,18 @@ function createSupabase(options: {
       if (table !== "progression_events") throw new Error(`Unexpected table ${table}`);
       return {
         select() {
+          let selectedUserId: unknown;
           const query = {
-            eq() { return query; },
-            limit: async () => ({ data: rows, error: null }),
+            eq(column: string, value: unknown) {
+              if (column === "user_id") selectedUserId = value;
+              return query;
+            },
+            order() { return query; },
+            range: async (from: number, to: number) => {
+              if (options.incompleteLedger) return { data: [], error: null, count: 1 };
+              const selected = rows.filter((row) => row.user_id === selectedUserId);
+              return { data: selected.slice(from, to + 1), error: null, count: selected.length };
+            },
           };
           return query;
         },
@@ -128,7 +138,7 @@ function createSupabase(options: {
       };
     },
   } as unknown as SupabaseClient;
-  return { supabase, rows, notifications, firstRpcReached, releaseFirstRpc };
+  return { supabase, rows, notifications, firstRpcReached, releaseFirstRpc, rpcCallCount: () => rpcCalls };
 }
 
 describe("reconcileUserGamification", () => {
@@ -254,6 +264,16 @@ describe("reconcileUserGamification", () => {
     expect(first.inserted).toBe(1);
     expect(second.inserted).toBe(1);
     expect(fixture.rows.map((row) => row.user_id).sort()).toEqual(["user-1", "user-2"]);
+  });
+
+  it("does not call the ledger RPC on an incomplete persisted snapshot", async () => {
+    const fixture = createSupabase({ incompleteLedger: true });
+    await expect(reconcileUserGamification(fixture.supabase, "user-1", {
+      facts, rules: rules("v1", "XP_MILESTONE", 1, "mechanic-a"), refreshProfile: false,
+    })).rejects.toThrow("truncated page");
+    expect(fixture.rpcCallCount()).toBe(0);
+    expect(fixture.rows).toEqual([]);
+    expect(fixture.notifications).toEqual([]);
   });
 
   it("fails closed on RPC transport errors and invalid producer responses", async () => {

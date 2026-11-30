@@ -185,21 +185,33 @@ describe("terrain specializations", () => {
       { id: "action-rejected", action_date: "2026-01-06", created_at: "2026-01-06T10:00:00Z", status: "rejected", action_phase: "post_action_complete", published_at: "2026-01-06T10:00:00Z", moderation_visibility: "visible" },
       { id: "action-hidden", action_date: "2026-01-07", created_at: "2026-01-07T10:00:00Z", status: "approved", action_phase: "post_action_complete", published_at: "2026-01-07T10:00:00Z", moderation_visibility: "hidden" },
     ];
+    let truncate = false;
     const supabase = {
       from(table: string) {
         const filters: Record<string, unknown> = {};
+        const queryRows = () => table === "action_role_attestations"
+          ? attestations.filter((row) => row.user_id === filters.user_id && row.verification_status === filters.verification_status)
+          : table === "actions"
+            ? actions.filter((row) => (filters.id as string[]).includes(row.id))
+            : ["action-good", "action-cancelled", "action-rejected", "action-hidden"]
+              .filter((id) => (filters.action_id as string[]).includes(id))
+              .map((id) => ({ id: `participant-${id}`, action_id: id }));
         const chain: Record<string, unknown> = {
           select: () => chain,
           eq: (column: string, value: unknown) => { filters[column] = value; return chain; },
           in: (column: string, value: unknown) => { filters[column] = value; return chain; },
-          limit: () => Promise.resolve({
-            data: table === "action_role_attestations" ? attestations.filter((row) => row.user_id === filters.user_id && row.verification_status === filters.verification_status) : [],
-            error: null,
-          }),
+          order: () => chain,
+          range: (from: number) => {
+            const rows = queryRows();
+            return Promise.resolve({
+              data: truncate && from > 0 ? [] : rows.slice(from, from + 1),
+              count: rows.length,
+              error: null,
+            });
+          },
+          limit: () => Promise.resolve({ data: queryRows(), error: null }),
           then: (resolve: (value: unknown) => unknown) => Promise.resolve({
-            data: table === "actions"
-              ? actions.filter((row) => (filters.id as string[]).includes(row.id))
-              : [{ action_id: "action-good" }, { action_id: "action-cancelled" }, { action_id: "action-rejected" }, { action_id: "action-hidden" }],
+            data: queryRows(),
             error: null,
           }).then(resolve),
         };
@@ -207,8 +219,15 @@ describe("terrain specializations", () => {
       },
     };
 
-    await expect(loadTerrainSpecializationEvidence(supabase as never, "user-1")).resolves.toEqual([
-      expect.objectContaining({ actionId: "action-good", specializationId: "group_lead" }),
-    ]);
+    const expected = [expect.objectContaining({ actionId: "action-good", specializationId: "group_lead" })];
+    await expect(loadTerrainSpecializationEvidence(supabase as never, "user-1")).resolves.toEqual(expected);
+    await expect(loadTerrainSpecializationEvidence(supabase as never, "user-1", { complete: true })).resolves.toEqual(expected);
+    truncate = true;
+    await expect(loadTerrainSpecializationEvidence(supabase as never, "user-1", { complete: true }))
+      .rejects.toThrow("truncated page");
+    truncate = false;
+    actions.splice(0, 1);
+    await expect(loadTerrainSpecializationEvidence(supabase as never, "user-1", { complete: true }))
+      .rejects.toThrow("missing related action");
   });
 });

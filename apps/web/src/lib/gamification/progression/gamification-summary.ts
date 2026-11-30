@@ -3,7 +3,7 @@ import {
   CURRENT_MILESTONES,
   eventFamilyMap,
   gamificationEventRegistry,
-} from "./progression-utils";
+} from "./gamification-registry";
 import type {
   CurrentInfiniteProgressionId,
   CurrentMilestoneId,

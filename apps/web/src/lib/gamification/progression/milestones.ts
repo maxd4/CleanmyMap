@@ -3,7 +3,7 @@ import type {
   ProgressionEventType,
   ProgressionStatusPhase,
 } from "./progression-types";
-import { CURRENT_MILESTONES } from "./progression-utils";
+import { CURRENT_MILESTONES } from "./gamification-registry";
 
 export type MilestoneEvent = {
   event_type: ProgressionEventType;

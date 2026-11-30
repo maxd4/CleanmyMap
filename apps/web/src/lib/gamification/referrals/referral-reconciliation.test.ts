@@ -98,3 +98,19 @@ it("reconstruit la preuve sur une autre contribution CURRENT validée après rej
   });
   expect(refreshProgressionProfileMock).toHaveBeenCalledWith(supabase, "inviter-1");
 });
+
+it("uses the same first eligible proof as full reconstruction after a rejection", async () => {
+  const events = [buildEvent("rejected")];
+  const supabase = createSupabase(events);
+  loadActionRowsForUserMock.mockResolvedValue([
+    { id: "later", status: "approved", action_date: "2026-09-28", created_at: "2026-09-28" },
+    { id: "earlier", status: "approved", action_date: "2026-09-26", created_at: "2026-09-26" },
+  ]);
+  loadCurrentValidatedActionIdsForUserMock.mockResolvedValue(new Set(["later", "earlier"]));
+  insertProgressionEventMock.mockResolvedValue(true);
+  await removeReferralAwardForRejectedContribution(supabase, "invitee-1");
+  expect(insertProgressionEventMock).toHaveBeenCalledWith(supabase, expect.objectContaining({
+    occurredOn: "2026-09-26",
+    metadata: expect.objectContaining({ contributionSourceId: "earlier" }),
+  }));
+});

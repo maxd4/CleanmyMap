@@ -10,7 +10,7 @@ import { QUIZ_BALANCE_MILESTONES, QUIZ_PROGRESS_MILESTONES } from "./quiz-milest
 import {
   GAMIFICATION_REGISTRY,
   gamificationEventRegistry,
-} from "./progression-utils";
+} from "./gamification-registry";
 import {
   CURRENT_GAMIFICATION_RULES_VERSION,
   CURRENT_GAMIFICATION_RULES_REVISION,
@@ -26,7 +26,7 @@ import {
   TERRAIN_SPECIALIZATION_RULES_VERSION,
   TERRAIN_SPECIALIZATION_INTRODUCED_REVISION,
 } from "./terrain-specializations";
-import { CURRENT_TERRITORIAL_LEGEND_MECHANICS } from "./progression-utils";
+import { CURRENT_TERRITORIAL_LEGEND_MECHANICS } from "./gamification-registry";
 
 type GamificationAwardPolicy =
   | { kind: "fixed"; amount: number }

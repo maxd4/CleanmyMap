@@ -10,7 +10,7 @@ recopie ni les seuils de progression ni les familles de badges.
 ## Contrats CURRENT
 
 - Le moteur de progression est détenu par `apps/web/src/lib/gamification/`.
-  `GAMIFICATION_REGISTRY` dans `progression-utils.ts` est le catalogue de
+  `GAMIFICATION_REGISTRY` dans `progression/gamification-registry.ts` est le catalogue de
   décision des mécaniques.
 - Les dix progressions infinies sont `participation`, `organisation`,
   `exploration`, `clean_zones`, `regularity`, `versatility`, `learning`,
@@ -30,10 +30,11 @@ recopie ni les seuils de progression ni les familles de badges.
   `badge-catalog.ts`. Les exemplaires répétables SPOGOMI sont une collection
   séparée et ne sont pas ajoutés à `badgeTotal`.
 
+Les frontières du code (catalogue, calcul, lecture des faits et persistance) sont indexées dans le [README du moteur](../../../apps/web/src/lib/gamification/README.md). La refonte de la page ne constitue pas une seconde source de règles.
+
 ## Réconciliation et surfaces
 
-`gamification-reconstruction.ts` calcule l’état attendu sans mutation et
-`gamification-reconciliation.ts` applique un plan idempotent aux événements
+`gamification-reconstruction.ts` calcule l’état attendu sans mutation, après chargement des preuves nécessaires. Les erreurs des sources strictes interrompent cette reconstruction. Le [moteur technique](./GAMIFICATION_ENGINE.md) décrit la complétude et les paliers. `gamification-reconciliation.ts` applique un plan idempotent aux événements
 CURRENT qu’il possède. Les réconciliations administratives passent par le
 script serveur dédié et produisent le reçu utilisateur existant lorsqu’un
 changement visible est réel.
@@ -42,6 +43,11 @@ La surface utilisateur est `/api/gamification/me` et les interfaces
 administratives sont protégées par leurs contrôles AuthN/AuthZ, notamment
 `/admin/gamification/xp-audit`. Les composants lisent les contrats exposés ;
 ils ne recalculent pas les niveaux, badges ou seuils.
+
+La reconstruction requiert des inventaires de preuves complets : les lecteurs
+stricts raccordés distinguent une absence de fait d'une lecture incomplète.
+Le détail des sources raccordées, des bornes et des limites de concurrence
+est détenu par le [contrat moteur](./GAMIFICATION_ENGINE.md).
 
 ### Réception navigateur et preuves
 

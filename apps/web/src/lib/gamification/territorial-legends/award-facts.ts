@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRows } from "../progression/gamification-evidence-pagination";
 import { territorialLegendProofToFact } from "./rewards";
 import {
   TERRITORIAL_LEGEND_LEVELS,
@@ -75,29 +76,43 @@ function parseProof(value: unknown): TerritorialLegendAwardProof | null {
     : null;
 }
 
-export async function loadTerritorialLegendAwardProofs(
+const AWARD_PROOF_COLUMNS = "proof_id, user_id, campaign_year, level, territory_code, award_kind, threshold_days, hold_started_on, held_through_on, awarded_on, valid_from, valid_until, validity_status, source_fingerprint";
+
+function awardProofQuery(
   supabase: SupabaseClient,
   userId: string,
-  query: TerritorialLegendAwardProofQuery = {},
-): Promise<TerritorialLegendAwardProof[]> {
+  query: TerritorialLegendAwardProofQuery,
+  complete = false,
+) {
   let request = supabase
     .from("territorial_legend_award_proofs")
-    .select("proof_id, user_id, campaign_year, level, territory_code, award_kind, threshold_days, hold_started_on, held_through_on, awarded_on, valid_from, valid_until, validity_status, source_fingerprint")
+    .select(complete ? `${AWARD_PROOF_COLUMNS},id:proof_id` : AWARD_PROOF_COLUMNS, complete ? { count: "exact" } : undefined)
     .eq("user_id", userId);
   if (query.campaignYear !== undefined) request = request.eq("campaign_year", query.campaignYear);
   if (query.level !== undefined) request = request.eq("level", query.level);
   if (query.territoryCode !== undefined) request = request.eq("territory_code", query.territoryCode);
   if (!query.includeInvalidated) request = request.eq("validity_status", "active");
-  const result = await request.limit(10000);
+  return request;
+}
+
+function sortAwardProofs(proofs: TerritorialLegendAwardProof[]): TerritorialLegendAwardProof[] {
+  return proofs.sort((left, right) =>
+    right.campaignYear - left.campaignYear ||
+    left.awardedOn.localeCompare(right.awardedOn) ||
+    left.proofId.localeCompare(right.proofId),
+  );
+}
+
+export async function loadTerritorialLegendAwardProofs(
+  supabase: SupabaseClient,
+  userId: string,
+  query: TerritorialLegendAwardProofQuery = {},
+): Promise<TerritorialLegendAwardProof[]> {
+  const result = await awardProofQuery(supabase, userId, query).limit(10000);
   if (result.error) throw new Error(result.error.message);
-  return (Array.isArray(result.data) ? result.data : [])
+  return sortAwardProofs((Array.isArray(result.data) ? result.data : [])
     .map(parseProof)
-    .filter((proof): proof is TerritorialLegendAwardProof => proof !== null)
-    .sort((left, right) =>
-      right.campaignYear - left.campaignYear ||
-      left.awardedOn.localeCompare(right.awardedOn) ||
-      left.proofId.localeCompare(right.proofId),
-    );
+    .filter((proof): proof is TerritorialLegendAwardProof => proof !== null));
 }
 
 export async function loadTerritorialLegendAwardHistory(
@@ -178,6 +193,14 @@ export async function loadTerritorialLegendAwardFacts(
   supabase: SupabaseClient,
   userId: string,
 ) {
-  const proofs = await loadTerritorialLegendAwardProofs(supabase, userId);
-  return proofs.map(territorialLegendProofToFact);
+  const rows = await loadCompleteGamificationRows("territorial_legend_award_proofs", (from, to) =>
+    awardProofQuery(supabase, userId, {}, true).order("proof_id", { ascending: true }).range(from, to));
+  const proofs = rows.map((row) => {
+    const proof = parseProof(row);
+    if (!proof || proof.userId !== userId || proof.validityStatus !== "active" || proof.proofId !== row.id) {
+      throw new Error("Incomplete gamification evidence (territorial_legend_award_proofs): invalid proof");
+    }
+    return proof;
+  });
+  return sortAwardProofs(proofs).map(territorialLegendProofToFact);
 }

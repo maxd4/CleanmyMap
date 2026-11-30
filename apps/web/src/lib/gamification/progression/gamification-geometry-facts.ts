@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRows } from "./gamification-evidence-pagination";
 import { occurredOnFrom } from "./gamification-fact-timestamps";
 import { sourceFact } from "./gamification-fact-builders";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
@@ -49,14 +50,15 @@ export async function loadGeometryContributionFacts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<GamificationSourceFact[]> {
-  const result = await supabase
+  const rows = await loadCompleteGamificationRows<GeometryContributionRow>("action_geometry_contributions", (from, to) =>
+    supabase
     .from("action_geometry_contributions")
-    .select("action_id, observed_at, id")
+    .select("action_id, observed_at, id", { count: "exact" })
     .eq("contributor_clerk_id", userId)
     .eq("validation_state", "accepted")
     .order("observed_at", { ascending: true })
     .order("id", { ascending: true })
-    .limit(10000);
-  if (result.error) throw new Error(result.error.message);
-  return buildGeometryContributionFacts((result.data ?? []) as GeometryContributionRow[]);
+    .range(from, to),
+  );
+  return buildGeometryContributionFacts(rows);
 }

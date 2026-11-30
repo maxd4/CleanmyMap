@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompleteGamificationRows, loadCompleteGamificationRowsByIds } from "./gamification-evidence-pagination";
 import { runActionQuery, runSingleActionQuery } from "@/lib/actions/query";
 import { logFailure } from "@/lib/logging/failure-log";
 import { isCurrentActionValidated } from "./action-milestones";
@@ -19,10 +20,61 @@ type LoadValidatedActionIdsOptions = {
   actionRows?: ActionRow[];
 };
 
+type OrganizerActionIdRow = { id?: string; action_id?: string | null };
+
+function organizerActionIds(rows: readonly OrganizerActionIdRow[]): string[] {
+  return [...new Set(rows.map((row) => row.action_id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0))];
+}
+
+function mergeUserActionRows(ownedActions: ActionRow[], organizedActions: ActionRow[]): ActionRow[] {
+  const rowsById = new Map<string, ActionRow>();
+  for (const row of organizedActions) {
+    if (!rowsById.has(row.id)) rowsById.set(row.id, row);
+  }
+  for (const row of ownedActions) {
+    if (isSpontaneousActionNotes(row.notes) && !rowsById.has(row.id)) {
+      rowsById.set(row.id, row);
+    }
+  }
+  return [...rowsById.values()];
+}
+
+async function loadCompleteUserActionRows(supabase: SupabaseClient, userId: string): Promise<ActionRow[]> {
+  const [ownedActions, organizerRows] = await Promise.all([
+    loadCompleteGamificationRows<ActionRow>("owned actions", (from, to) =>
+      supabase.from("actions").select(ACTION_FULL_COLUMNS, { count: "exact" })
+        .eq("created_by_clerk_id", userId).order("action_date", { ascending: false })
+        .order("id", { ascending: true }).range(from, to),
+    ),
+    loadCompleteGamificationRows<OrganizerActionIdRow>("organizer relations", (from, to) =>
+      supabase.from("action_organizers").select("id, action_id", { count: "exact" })
+        .eq("organizer_clerk_id", userId).order("id", { ascending: true }).range(from, to),
+    ),
+  ]);
+  const ids = organizerActionIds(organizerRows);
+  if (organizerRows.some((row) => !row.action_id)) {
+    throw new Error("Incomplete gamification evidence (organizer relations): missing action ID");
+  }
+  const organized = await loadCompleteGamificationRowsByIds<ActionRow>("organized actions", ids, (batch, from, to) =>
+    supabase.from("actions").select(ACTION_FULL_COLUMNS, { count: "exact" })
+      .in("id", batch).order("action_date", { ascending: false })
+      .order("id", { ascending: true }).range(from, to),
+  );
+  const loaded = new Set(organized.map((row) => row.id));
+  if (ids.some((id) => !loaded.has(id))) {
+    throw new Error("Incomplete gamification evidence (organized actions): missing related action");
+  }
+  organized.sort((left, right) => (right.action_date || "").localeCompare(left.action_date || "") || left.id.localeCompare(right.id));
+  return mergeUserActionRows(ownedActions, organized);
+}
+
 export async function loadActionRowsForUser(
   supabase: SupabaseClient,
   userId: string,
+  options: { complete?: boolean } = {},
 ): Promise<ActionRow[]> {
+  if (options.complete) return loadCompleteUserActionRows(supabase, userId);
   const [ownedActions, organizerResult] = await Promise.all([
     runActionQuery<ActionRow>(supabase, (query) =>
       query
@@ -40,11 +92,7 @@ export async function loadActionRowsForUser(
 
   if (organizerResult.error) throw new Error(organizerResult.error.message);
 
-  const organizedActionIds = [...new Set(
-    (organizerResult.data ?? [])
-      .map((row) => (row as { action_id?: string | null }).action_id)
-      .filter((actionId): actionId is string => typeof actionId === "string" && actionId.length > 0),
-  )];
+  const organizedActionIds = organizerActionIds((organizerResult.data ?? []) as OrganizerActionIdRow[]);
 
   let organizedActions: ActionRow[] = [];
   if (organizedActionIds.length > 0) {
@@ -57,16 +105,7 @@ export async function loadActionRowsForUser(
     );
   }
 
-  const rowsById = new Map<string, ActionRow>();
-  for (const row of organizedActions) {
-    if (!rowsById.has(row.id)) rowsById.set(row.id, row);
-  }
-  for (const row of ownedActions) {
-    if (isSpontaneousActionNotes(row.notes) && !rowsById.has(row.id)) {
-      rowsById.set(row.id, row);
-    }
-  }
-  return [...rowsById.values()];
+  return mergeUserActionRows(ownedActions, organizedActions);
 }
 
 /**

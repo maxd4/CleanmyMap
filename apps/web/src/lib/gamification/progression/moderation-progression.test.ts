@@ -8,6 +8,8 @@ import {
   type ModerationAuditRow,
 } from "./moderation-progression";
 
+import { loadModerationFacts } from "./gamification-moderation-facts";
+
 const actorUserId = "admin-1";
 
 function audit(
@@ -166,6 +168,25 @@ describe("moderation progression", () => {
     expect(buildModerationProgressionState(3).xpContribution).toBe(2);
   });
 
+  it("reconstruit les paliers infinis avec la date de leur preuve et refuse une lecture incomplète", async () => {
+    const rows = Array.from({ length: 30 }, (_, index) => ({
+      ...actionDecision(`action-${index + 1}`, `op-${index + 1}`),
+      at: `2026-09-${String(index + 1).padStart(2, "0")}T10:00:00.000Z`,
+    }));
+    const chain = (result: unknown) => {
+      const query = { select: () => query, eq: () => query, order: () => query,
+        range: () => Promise.resolve({ ...(result as { data: ModerationAuditRow[] | null; error: unknown }), data: (result as { data: ModerationAuditRow[] | null }).data?.map((row, index) => ({ ...row, id: index + 1 })) ?? null, count: (result as { data: ModerationAuditRow[] | null }).data?.length ?? null }) };
+      return { from: () => query };
+    };
+    const facts = await loadModerationFacts(chain({ data: rows, error: null }) as never, actorUserId);
+    const tierFacts = facts.filter((fact) => fact.eventType === "moderation_tier_unlock");
+    expect(tierFacts.map((fact) => fact.threshold)).toEqual([1, 3, 5, 8, 10, 15, 20, 25, 30]);
+    expect(tierFacts.at(-1)?.occurredOn).toBe("2026-09-30");
+    expect(buildModerationProgressionState(30).xpContribution).toBe(tierFacts.length);
+    await expect(loadModerationFacts(chain({ data: null, error: { message: "audit unavailable" } }) as never, actorUserId))
+      .rejects.toThrow("audit unavailable");
+  });
+
   it("reconstruit les événements depuis l’audit et retire les faits devenus invalides", async () => {
     let auditRows: ModerationAuditRow[] = [
       actionDecision(),
@@ -180,6 +201,7 @@ describe("moderation progression", () => {
         in: () => query,
         order: () => query,
         limit: () => query,
+        range: () => { const page = result as { data?: ModerationAuditRow[]; error: unknown }; return Promise.resolve({ ...page, data: page.data?.map((row, index) => ({ ...row, id: index + 1 })), count: page.data?.length ?? null }); },
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
       };
       return query;

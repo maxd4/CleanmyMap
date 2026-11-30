@@ -122,6 +122,16 @@ function resolveApplicableMechanicIds(
   )].sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
 }
 
+function indexFactsByMechanic(facts: readonly GamificationSourceFact[]): Map<string, GamificationSourceFact[]> {
+  const indexed = new Map<string, GamificationSourceFact[]>();
+  for (const fact of facts) {
+    const existing = indexed.get(fact.mechanicId);
+    if (existing) existing.push(fact);
+    else indexed.set(fact.mechanicId, [fact]);
+  }
+  return indexed;
+}
+
 /**
  * Pure reconstruction. It reads only the supplied canonical facts and never
  * consults or mutates progression_events.
@@ -143,9 +153,10 @@ export function computeExpectedGamificationState(
   const applicableMechanicIds = resolveApplicableMechanicIds(facts, rules);
   const applicableMechanicSet = new Set(applicableMechanicIds);
 
+  const factsByMechanic = indexFactsByMechanic(facts.sourceFacts);
   for (const rule of rules.mechanics) {
     if (rule.category === "NON_GAMIFIED" || !applicableMechanicSet.has(rule.mechanicId)) continue;
-    for (const fact of facts.sourceFacts) {
+    for (const fact of factsByMechanic.get(rule.mechanicId) ?? []) {
       if (!factMatchesRule(fact, rule)) continue;
       const logicalId = `${userId}:${sourceIdentity(fact, rule)}`;
       const xpAwarded = amountFor(rule, fact);

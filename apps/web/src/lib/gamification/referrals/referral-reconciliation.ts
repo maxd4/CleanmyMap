@@ -2,22 +2,12 @@ import { revalidateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   insertProgressionEvent,
-  loadActionRowsForUser,
-  loadCurrentValidatedActionIdsForUser,
 } from "../progression-data";
 import { CURRENT_GAMIFICATION_RULES_VERSION } from "../progression/progression-types";
 import type { ProgressionEventType } from "../progression/progression-types";
 
-export type ReferralContributionProof = {
-  sourceTable: "actions";
-  sourceId: string;
-  occurredOn: string;
-};
-
-type CurrentReferralContribution = {
-  proof: ReferralContributionProof;
-  eligibleSourceIds: Set<string>;
-};
+import { loadCurrentReferralContribution, type ReferralContributionProof } from "./referral-contribution-proof";
+export type { ReferralContributionProof } from "./referral-contribution-proof";
 
 type ReferralEventRow = {
   id?: string | null;
@@ -31,44 +21,6 @@ export type ReferralReconciliationConfig = {
   xp: number;
   cacheTag: string;
 };
-
-async function loadCurrentReferralContribution(
-  supabase: SupabaseClient,
-  inviteeUserId: string,
-  fallbackOccurredOn?: string,
-): Promise<CurrentReferralContribution | null> {
-  const actions = await loadActionRowsForUser(supabase, inviteeUserId);
-  const validatedActionIds = await loadCurrentValidatedActionIdsForUser(supabase, inviteeUserId, {
-    actionRows: actions,
-  });
-  const eligibleActions = actions
-    .filter((action) => action.status === "approved" && validatedActionIds.has(action.id))
-    .sort((left, right) => {
-      const dateOrder = (right.action_date || right.created_at || "").localeCompare(
-        left.action_date || left.created_at || "",
-      );
-      return dateOrder || left.id.localeCompare(right.id);
-    });
-  const eligibleAction = eligibleActions[0];
-
-  if (!eligibleAction) {
-    return null;
-  }
-
-  return {
-    proof: {
-      sourceTable: "actions",
-      sourceId: eligibleAction.id,
-      occurredOn: (
-        eligibleAction.action_date ||
-        eligibleAction.created_at ||
-        fallbackOccurredOn ||
-        new Date().toISOString()
-      ).slice(0, 10),
-    },
-    eligibleSourceIds: new Set(eligibleActions.map((action) => action.id)),
-  };
-}
 
 async function loadReferralEvents(
   supabase: SupabaseClient,
@@ -125,7 +77,7 @@ async function refreshInviterProgressionProfile(
 
 function hasCurrentReferralProof(
   existingEvent: ReferralEventRow | null,
-  currentContribution: CurrentReferralContribution | null,
+  currentContribution: Awaited<ReturnType<typeof loadCurrentReferralContribution>>,
   inviteeUserId: string,
 ): boolean {
   const existingProof = existingEvent?.metadata ?? null;
@@ -145,13 +97,13 @@ export async function reconcileReferralAward(
   inviterUserId: string,
   inviteeUserId: string,
   config: ReferralReconciliationConfig,
-  fallbackOccurredOn?: string,
+  referredAt?: string | null,
 ): Promise<{
   inserted: boolean;
   proof: ReferralContributionProof | null;
 }> {
   const [currentContribution, existingEvents] = await Promise.all([
-    loadCurrentReferralContribution(supabase, inviteeUserId, fallbackOccurredOn),
+    loadCurrentReferralContribution(supabase, inviteeUserId, referredAt),
     loadReferralEvents(supabase, inviterUserId, inviteeUserId, config),
   ]);
   const existingEvent = existingEvents.length === 1 ? existingEvents[0] : null;

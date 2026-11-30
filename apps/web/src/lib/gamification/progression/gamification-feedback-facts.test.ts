@@ -83,7 +83,7 @@ describe("product feedback gamification facts", () => {
     expect(revokedState.progressionCounters.product_feedback).toBe(4);
   });
 
-  it("reads every bounded page, keeps stable ordering, and deduplicates ids across a page boundary", async () => {
+  it("reads every bounded page, keeps stable ordering, and rejects duplicate ids across a page boundary", async () => {
     const rows = Array.from({ length: PRODUCT_FEEDBACK_QUERY_PAGE_SIZE + 1 }, (_, index) => {
       const date = new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString();
       return {
@@ -95,11 +95,6 @@ describe("product feedback gamification facts", () => {
         status: "treated",
       };
     });
-    rows[PRODUCT_FEEDBACK_QUERY_PAGE_SIZE] = {
-      ...rows[0],
-      created_at: rows.at(-1)?.created_at ?? rows[0].created_at,
-      qualification_decided_at: rows.at(-1)?.qualification_decided_at ?? rows[0].qualification_decided_at,
-    };
     const ranges: Array<[number, number]> = [];
     const query = {
       select: vi.fn(() => query),
@@ -107,7 +102,7 @@ describe("product feedback gamification facts", () => {
       order: vi.fn(() => query),
       range: vi.fn(async (from: number, to: number) => {
         ranges.push([from, to]);
-        return { data: rows.slice(from, to + 1), error: null };
+        return { data: rows.slice(from, to + 1), error: null, count: rows.length };
       }),
     };
 
@@ -124,7 +119,9 @@ describe("product feedback gamification facts", () => {
     );
     expect(query.order).toHaveBeenNthCalledWith(2, "created_at", { ascending: true });
     expect(query.order).toHaveBeenNthCalledWith(3, "id", { ascending: true });
-    expect(result.count).toBe(PRODUCT_FEEDBACK_QUERY_PAGE_SIZE);
+    expect(result.count).toBe(PRODUCT_FEEDBACK_QUERY_PAGE_SIZE + 1);
+    rows[PRODUCT_FEEDBACK_QUERY_PAGE_SIZE] = rows[0]!;
+    await expect(loadProductFeedbackFacts({ from: vi.fn(() => query) } as unknown as SupabaseClient, userId)).rejects.toThrow("duplicate row identity");
   });
 
   it("propagates an error from an intermediate page instead of treating it as the end", async () => {
@@ -137,8 +134,8 @@ describe("product feedback gamification facts", () => {
       range: vi.fn(async (from: number, to: number) => {
         ranges.push([from, to]);
         return from === 0
-          ? { data: firstPage, error: null }
-          : { data: null, error: { message: "page 2 unavailable" } };
+          ? { data: firstPage, error: null, count: PRODUCT_FEEDBACK_QUERY_PAGE_SIZE + 1 }
+          : { data: null, error: { message: "page 2 unavailable" }, count: null };
       }),
     };
 
@@ -160,7 +157,7 @@ describe("product feedback gamification facts", () => {
         return query;
       }),
       order: vi.fn(() => query),
-      range: vi.fn(async () => ({ data: [], error: null })),
+      range: vi.fn(async () => ({ data: [], error: null, count: 0 })),
     };
 
     const supabase = { from: vi.fn(() => query) } as unknown as SupabaseClient;

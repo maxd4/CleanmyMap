@@ -1,12 +1,12 @@
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import { describe, expect, it, vi } from "vitest";
-import { buildProgressionFacts } from "./gamification-catalog-loader";
+import { buildProgressionFacts } from "./gamification-catalog-progression-facts";
 import { loadActionRowsForUser } from "../progression-data";
 import { buildIndividualLeaderboardCandidates } from "./progression-ranking";
 import { loadLeaderboardBatchData } from "./progression-ranking-batch";
 
-vi.mock("./gamification-catalog-loader", async () => {
-  const actual = await vi.importActual<typeof import("./gamification-catalog-loader")>("./gamification-catalog-loader");
+vi.mock("./gamification-catalog-progression-facts", async () => {
+  const actual = await vi.importActual<typeof import("./gamification-catalog-progression-facts")>("./gamification-catalog-progression-facts");
   return {
     ...actual,
     buildProgressionFacts: vi.fn(actual.buildProgressionFacts),

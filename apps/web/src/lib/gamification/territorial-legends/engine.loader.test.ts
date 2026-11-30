@@ -17,7 +17,7 @@ vi.mock("@/lib/geo/action-territory-resolver", () => ({
   resolveActionTerritory: resolveActionTerritoryMock,
 }));
 
-import { loadTerritorialLegendFacts } from "./engine";
+import { loadTerritorialLegendFacts } from "./territorial-facts-loader";
 import { TERRITORIAL_LEGEND_PAGE_SIZE } from "./pagination";
 
 const attribution = (actionId: string, actionDate = "2026-11-03") => ({

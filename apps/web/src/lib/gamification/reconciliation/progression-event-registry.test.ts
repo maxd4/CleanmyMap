@@ -7,7 +7,7 @@ import {
   currentMilestones,
   eventFamilyMap,
   gamificationEventRegistry,
-} from "../progression/progression-utils";
+} from "../progression/gamification-registry";
 import { CURRENT_INFINITE_PROGRESSION_IDS } from "../progression/progression-types";
 import { ACTION_MILESTONE_EVENT_TYPES } from "../progression/action-milestones";
 

@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { GAMIFICATION_EVIDENCE_PAGE_SIZE, loadCompleteGamificationRows } from "./gamification-evidence-pagination";
 import { occurredOnFrom } from "./gamification-fact-timestamps";
 import { sourceFact } from "./gamification-fact-builders";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 
 const PRODUCT_FEEDBACK_THRESHOLDS = [1, 5, 10] as const;
 const PRODUCT_FEEDBACK_TYPES = new Set(["bug", "idea", "improvement"]);
-export const PRODUCT_FEEDBACK_QUERY_PAGE_SIZE = 1_000;
+export const PRODUCT_FEEDBACK_QUERY_PAGE_SIZE = GAMIFICATION_EVIDENCE_PAGE_SIZE;
 
 type ProductFeedbackRow = {
   id?: string | null;
@@ -85,28 +86,17 @@ async function loadProductFeedbackRows(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ProductFeedbackRow[]> {
-  const rows: ProductFeedbackRow[] = [];
-
-  for (let from = 0; ; from += PRODUCT_FEEDBACK_QUERY_PAGE_SIZE) {
-    const result = await supabase
+  return loadCompleteGamificationRows<ProductFeedbackRow>("product feedback", (from, to) =>
+    supabase
       .from("community_bug_reports")
-      .select("id, created_at, report_type, status, qualification_status, qualification_decided_at")
+      .select("id, created_at, report_type, status, qualification_status, qualification_decided_at", { count: "exact" })
       .eq("submitted_by_user_id", userId)
       .eq("qualification_status", "accepted")
       .order("qualification_decided_at", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .range(from, from + PRODUCT_FEEDBACK_QUERY_PAGE_SIZE - 1);
-    if (result.error) throw new Error(result.error.message);
-
-    const page = Array.isArray(result.data)
-      ? (result.data as ProductFeedbackRow[])
-      : [];
-    rows.push(...page);
-    if (page.length < PRODUCT_FEEDBACK_QUERY_PAGE_SIZE) break;
-  }
-
-  return rows;
+      .range(from, to),
+  );
 }
 
 export async function loadProductFeedbackFacts(

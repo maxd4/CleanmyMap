@@ -4,7 +4,9 @@ import {
   CURRENT_MILESTONES,
   GAMIFICATION_REGISTRY,
   NON_GAMIFIED_SIGNALS,
-} from "./progression-utils";
+} from "./gamification-registry";
+import { GAMIFICATION_REGISTRY as historicalRegistry, eventFamilyMap as historicalFamilyMap } from "./progression-utils";
+import { eventFamilyMap } from "./gamification-registry";
 import {
   CURRENT_BADGE_DEFINITIONS,
   BADGE_DEFINITIONS,
@@ -40,6 +42,11 @@ const REQUIRED_NON_GAMIFIED_SIGNAL_IDS = [
 ] as const;
 
 describe("CURRENT gamification registry", () => {
+  it("preserves historical imports as references to the canonical registry", () => {
+    expect(historicalRegistry).toBe(GAMIFICATION_REGISTRY);
+    expect(historicalFamilyMap).toBe(eventFamilyMap);
+  });
+
   it("uses one canonical identity per current badge family and scale", () => {
     const ids = CURRENT_BADGE_DEFINITIONS.map((definition) => definition.id);
     const families = CURRENT_BADGE_DEFINITIONS.map((definition) => definition.family);

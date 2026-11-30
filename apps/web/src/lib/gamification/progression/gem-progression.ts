@@ -63,6 +63,19 @@ export function computeOrganisationProgress(current: number): GemProgressionStat
   return computeGemProgression(current, ORGANISATION_GEM_CONFIG);
 }
 
+/** The same positive thresholds for catalog, direct writes and reconstruction. */
+export function moderationAwardThresholds(current: number): number[] {
+  const safeCurrent = Math.max(0, Math.trunc(current));
+  if (!Number.isFinite(safeCurrent)) return [];
+  const thresholds = CANONICAL_GEM_GRADE_DEFINITIONS
+    .map((grade) => grade.threshold)
+    .filter((threshold) => threshold > 0 && threshold <= safeCurrent);
+  for (let threshold = CANONICAL_GEM_GRADE_DEFINITIONS.at(-1)!.threshold + 5; threshold <= safeCurrent; threshold += 5) {
+    thresholds.push(threshold);
+  }
+  return thresholds;
+}
+
 export function computeModerationProgress(current: number): GemProgressionState {
   return computeGemProgression(current, MODERATION_GEM_CONFIG);
 }

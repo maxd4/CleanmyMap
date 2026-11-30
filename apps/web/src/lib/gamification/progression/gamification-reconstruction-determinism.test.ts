@@ -41,7 +41,7 @@ type QueryResult = { data: unknown[]; error: null; count: number };
 
 function createSupabaseMock(): { from: (table: string) => Record<string, (...args: unknown[]) => unknown> } {
   const rowsByTable: Record<string, unknown[]> = {
-    user_visited_places: [{ place_label: "Paris", created_at: "2026-01-10T09:00:00.000Z" }],
+    user_visited_places: [{ id: "place-1", place_label: "Paris", created_at: "2026-01-10T09:00:00.000Z" }],
     quiz_type_progress: [],
     action_participants: [],
     action_geometry_contributions: [],
@@ -58,8 +58,9 @@ function createSupabaseMock(): { from: (table: string) => Record<string, (...arg
         eq: () => chain,
         in: () => chain,
         not: () => chain,
+        or: () => chain,
         order: () => chain,
-        range: () => Promise.resolve(result),
+        range: (from, to) => Promise.resolve({ ...result, data: data.slice(Number(from), Number(to) + 1) }),
         limit: () => Promise.resolve(result),
       };
       return chain;
