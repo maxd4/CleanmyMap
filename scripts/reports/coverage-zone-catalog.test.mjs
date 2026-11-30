@@ -19,7 +19,7 @@ function indexFixture() {
   return {
     metadata: { auditedSha: "a".repeat(40) },
     files: [ui, service, unmeasured],
-    architecture: { domains: [
+    architecture: { state: "PRESENT", gitSha: "a".repeat(40), provenance: { gitRef: "a".repeat(40), verified: true }, graphSummary: { unresolvedInternalImports: 0 }, domains: [
       { domain: "components/actions", files: [ui.path] },
       { domain: "lib/actions", files: [service.path] },
       { domain: "screens/map", files: [unmeasured.path] },
@@ -46,6 +46,36 @@ test("catalogue par runtime et domaine, distingue Web et Mobile, et agrège les 
   const catalog = buildCoverageZoneCatalog(indexFixture());
   assert.equal(catalog.contractGroups.length, 1);
   assert.deepEqual(catalog.contractGroups[0].participants.map((entry) => entry.domain).sort(), ["components", "lib"]);
+});
+
+test("signale les zones partiellement instrumentables et qualifie l'attribution des consommateurs", () => {
+  const index = indexFixture();
+  const stylesheet = file("apps/web/src/components/actions/map.css", "NOT_MEASURED", 0, 0, "components/actions");
+  index.files.push(stylesheet);
+  index.architecture.domains.find((entry) => entry.domain === "components/actions").files.push(stylesheet.path);
+  const catalog = buildCoverageZoneCatalog(index, { runtime: "web", domain: "components" });
+  const zone = catalog.zones.find((entry) => entry.domain === "components");
+  assert.equal(zone.files.find((entry) => entry.path === stylesheet.path).state, "OUT_OF_INSTRUMENTATION");
+  assert.equal(catalog.summary.outOfInstrumentationFiles, 1);
+  assert.equal(zone.testAttribution.state, "COMPLETE");
+  assert.ok(zone.files.some((entry) => entry.tests.length > 0));
+});
+
+test("un graphe architectural incomplet ne transforme pas l'absence de tests référencés en preuve", () => {
+  const index = indexFixture();
+  index.architecture.graphSummary.unresolvedInternalImports = 7;
+  index.files.find((entry) => entry.path === "apps/web/src/lib/actions/map.ts").architecture.relations.dependents = [];
+  const catalog = buildCoverageZoneCatalog(index, { runtime: "web", domain: "lib" });
+  assert.equal(catalog.testAttribution.state, "INCOMPLETE");
+  assert.equal(catalog.zones[0].testAttribution.state, "INCOMPLETE");
+  assert.equal(catalog.zones[0].files[0].tests.length, 0);
+});
+
+test("un index sans provenance de graphe attestée est signalé UNVERIFIED", () => {
+  const index = indexFixture();
+  delete index.architecture.provenance;
+  const catalog = buildCoverageZoneCatalog(index, { runtime: "web" });
+  assert.equal(catalog.testAttribution.state, "UNVERIFIED");
 });
 
 test("unifie les sous-domaines uniquement dans le runtime concerné et expose le filtrage", () => {

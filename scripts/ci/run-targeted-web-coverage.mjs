@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -235,10 +235,54 @@ function persistDiagnostic(context) {
     repositoryRoot: root,
     publicationRoot: process.env.CMM_COVERAGE_PUBLICATION_ROOT
       ? path.resolve(process.env.CMM_COVERAGE_PUBLICATION_ROOT)
-      : path.join(root, "artifacts/coverage-publication"),
+      : path.join(process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : root, "artifacts/coverage-publication"),
     candidateSha: context.candidateSha,
     diagnostic,
   });
+}
+
+function archiveVoluntaryZoneObservation(context, root) {
+  const coverageRoot = path.join(root, "apps/web/coverage");
+  const names = ["coverage-final.json", "coverage-summary.json", "lcov.info", "coverage-evidence.json", "coverage-targeted-tests.json"];
+  const artifacts = [];
+  for (const name of names) {
+    const sourcePath = path.join(coverageRoot, name);
+    if (!fs.existsSync(sourcePath)) continue;
+    const content = fs.readFileSync(sourcePath);
+    const targetPath = path.join(context.reportRoot, name);
+    fs.writeFileSync(targetPath, content, { flag: "wx" });
+    artifacts.push({ file: name, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") });
+  }
+  if (!artifacts.some((artifact) => artifact.file === "coverage-targeted-tests.json") && context.testManifest) {
+    const name = "coverage-targeted-tests.json";
+    const content = Buffer.from(`${JSON.stringify(context.testManifest, null, 2)}\n`, "utf8");
+    fs.writeFileSync(path.join(context.reportRoot, name), content, { flag: "wx" });
+    artifacts.push({ file: name, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") });
+  }
+  if (!artifacts.some((artifact) => artifact.file === "coverage-final.json")
+    || !artifacts.some((artifact) => artifact.file === "coverage-targeted-tests.json")) {
+    throw new Error("Voluntary zone observation cannot be archived without its fresh V8 report and executed-test manifest.");
+  }
+  const reportPath = context.testReportPath;
+  const testReportSha256 = reportPath && fs.existsSync(reportPath)
+    ? createHash("sha256").update(fs.readFileSync(reportPath)).digest("hex") : null;
+  const observation = {
+    schemaVersion: 1,
+    kind: "voluntary-web-coverage-zone-observation",
+    status: "OBSERVED",
+    gateStatus: "NOT_APPLICABLE",
+    enforcement: "SUSPENDED",
+    candidateSha: context.candidateSha,
+    baseSha: context.baseSha,
+    candidateTreeSha: context.testManifest.execution?.candidateTreeSha ?? null,
+    runtimeFiles: context.files.map((file) => `apps/web/${file}`).sort(),
+    testFiles: context.testManifest.testFiles,
+    testReportSha256,
+    artifacts,
+  };
+  const manifestPath = path.join(context.reportRoot, "observation.json");
+  fs.writeFileSync(manifestPath, `${JSON.stringify(observation, null, 2)}\n`, { flag: "wx" });
+  return manifestPath;
 }
 
 function captureVitestExecution(context, vitest, { root = repositoryRoot, persist = persistDiagnostic } = {}) {
@@ -288,7 +332,9 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
   }
   if (context.testExecution.status === "PASS") return true;
 
-  context.failureCode = vitest.status === "TIMEOUT" ? "VITEST_TIMEOUT"
+  context.failureCode = context.method === "vitest-zone-observation" && suiteResults.length === 0
+    ? "VOLUNTARY_ZONE_HAS_NO_CONSUMER_TESTS"
+    : vitest.status === "TIMEOUT" ? "VITEST_TIMEOUT"
     : vitest.status === "INTERRUPTED" ? "VITEST_INTERRUPTED"
       : vitest.launchFailed ? "VITEST_LAUNCH_FAILED"
     : context.testExecution.status === "FAIL" ? "VITEST_TESTS_FAILED" : "VITEST_EXECUTION_FAILED";
@@ -346,9 +392,13 @@ export async function runTargetedWebCoverage({
   }
   const fullSuite = !measureOnly && argv.includes("--full-suite");
   const method = measureOnly ? "vitest-zone-observation" : fullSuite ? "vitest-full" : "vitest-related";
+  const publicationRoot = env.CMM_COVERAGE_PUBLICATION_ROOT
+    ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT)
+    : path.join(env.CMM_CANONICAL_REPO_ROOT ? path.resolve(env.CMM_CANONICAL_REPO_ROOT) : root, "artifacts/coverage-publication");
+  const observationId = measureOnly ? randomUUID() : null;
   const context = {
     repositoryRoot: root, candidateSha, baseSha, files: [], method,
-    reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
+    reportRoot: path.join(publicationRoot, candidateSha, "web", ...(observationId ? ["zone-observations", observationId] : [])),
     testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
     insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
     diffStats: null, coverageExemption: null, coverageMode: measureOnly ? "VOLUNTARY_OBSERVATION" : "SUSPENDED",
@@ -500,10 +550,11 @@ export async function runTargetedWebCoverage({
       }
       writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
       context.insightScope = readCoverageInsightsFn(root, candidateSha, root);
+      context.observationPath = archiveVoluntaryZoneObservation(context, root);
       context.measurementStatus = "OBSERVED";
       context.gateStatus = "NOT_APPLICABLE";
       context.proofStatus = "VOLUNTARY_OBSERVATION";
-      console.log(`TARGETED_WEB_ZONE_MEASUREMENT: PASS candidate=${candidateSha} files=${context.files.length} gate=NOT_APPLICABLE enforcement=SUSPENDED`);
+      console.log(`TARGETED_WEB_ZONE_MEASUREMENT: PASS candidate=${candidateSha} files=${context.files.length} gate=NOT_APPLICABLE enforcement=SUSPENDED observation=${context.observationPath}`);
       return context;
     }
     if (coveragePolicy.suspension?.active === true) {

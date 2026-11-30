@@ -123,6 +123,12 @@ Un test direct commun à plusieurs fichiers apparaît comme groupe de contrat
 avec ses participants. Une dépendance partagée reste une dépendance et ne
 devient pas membre de chaque zone. Les relations ambiguës demeurent des
 relations, sans fusion de domaine inférée.
+Le catalogue expose aussi `testAttribution` : `COMPLETE` exige un graphe
+architectural vérifié pour le SHA de l'index et sans import interne non résolu ;
+`INCOMPLETE` et `UNVERIFIED` signifient qu'une liste vide de consommateurs ne
+prouve pas l'absence de tests. La mesure volontaire exécute toujours le
+sélecteur Vitest réel et échoue explicitement si aucun test consommateur ne
+peut être exécuté.
 
 Après avoir produit un audit qualité qui inclut `coverage` et `architecture`,
 générer l'index offline puis consulter le catalogue sans lancer Vitest :
@@ -135,9 +141,13 @@ npm run report:quality-index -- --zones --index=<index.json> --runtime=web --dom
 
 Une mesure volontaire ciblée est explicite et uniquement disponible pour le
 runtime Web. Elle vérifie l'index exact par rapport à `HEAD`, exige un
-worktree propre, sélectionne les fichiers instrumentables de cette seule
-zone, exécute les tests consommateurs `vitest related`, et écrit l'attestation
-V8 sans exécuter le gate de publication :
+arbre candidat propre, sélectionne les fichiers instrumentables de cette seule
+zone et exécute les tests consommateurs `vitest related`. Pour préserver un
+checkout partagé, lancer la mesure dans la matérialisation `DYNAMIC_CANDIDATE`
+du SHA exact. Le rapport V8 frais, le manifeste des tests réellement exécutés
+et `observation.json` sont alors conservés sous
+`artifacts/coverage-publication/<SHA>/web/zone-observations/<id>/`. Cette
+observation reste informative et n'exécute pas le gate de publication :
 
 ```bash
 npm run report:quality-index -- --zones --index=<index.json> --zone=web:components:actions --measure --base-ref=<SHA-complet>

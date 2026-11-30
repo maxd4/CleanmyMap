@@ -165,14 +165,16 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
 test("voluntary zone measurement stays separate from FULL publication policy", async () => {
   const root = temporaryRepository();
   const coverageRoot = path.join(root, "apps/web/coverage");
+  const canonicalRoot = path.join(root, "canonical");
+  fs.mkdirSync(canonicalRoot, { recursive: true });
   let gateCalls = 0;
   let publicationProofWrites = 0;
   try {
     const result = await runTargetedWebCoverage({ root, argv: [
       `--base-ref=${baseSha}`, "--measure-only", "--zone-files=src/lib/sample.ts", "--full-suite",
-    ], env: {}, dependencies: {
+    ], env: { CMM_CANONICAL_REPO_ROOT: canonicalRoot }, dependencies: {
       coveragePolicy: { suspension: { active: false } },
-      gitText: (args) => args[0] === "status" ? "" : candidateSha,
+      gitText: (args) => args[0] === "status" ? "" : args[0] === "rev-parse" && args[1] === "--verify" ? baseSha : candidateSha,
       blobHash: () => "a".repeat(64),
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
@@ -200,6 +202,40 @@ test("voluntary zone measurement stays separate from FULL publication policy", a
     assert.equal(result.gateStatus, "NOT_APPLICABLE");
     assert.equal(gateCalls, 0);
     assert.equal(publicationProofWrites, 0);
+    assert.ok(result.observationPath.startsWith(path.join(canonicalRoot, "artifacts", "coverage-publication")));
+    const observation = JSON.parse(fs.readFileSync(result.observationPath, "utf8"));
+    assert.equal(observation.candidateSha, candidateSha);
+    assert.equal(observation.baseSha, baseSha);
+    assert.equal(observation.status, "OBSERVED");
+    assert.equal(observation.gateStatus, "NOT_APPLICABLE");
+    assert.equal(observation.enforcement, "SUSPENDED");
+    assert.ok(observation.artifacts.some((artifact) => artifact.file === "coverage-final.json"));
+    assert.ok(observation.artifacts.some((artifact) => artifact.file === "coverage-targeted-tests.json"));
+    assert.equal(fs.existsSync(path.join(root, "apps/web/coverage/coverage-publication-proof.json")), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a voluntary zone with no executable consumer tests fails with an explicit diagnostic", async () => {
+  const root = temporaryRepository();
+  const seen = [];
+  try {
+    const coveragePath = path.join(root, "apps/web/coverage/coverage-related-results.json");
+    const result = await runTargetedWebCoverage({ root, argv: [
+      `--base-ref=${baseSha}`, "--measure-only", "--zone-files=src/lib/sample.ts",
+    ], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: true } },
+      gitText: (args) => args[0] === "status" ? "" : candidateSha,
+      blobHash: () => "a".repeat(64),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: () => {
+        fs.writeFileSync(coveragePath, JSON.stringify({ success: false, numTotalTests: 0, numPassedTests: 0, numFailedTests: 0, testResults: [] }));
+        return { reportPath: coveragePath, startedAt: Date.now() - 1000, exitCode: 1, launchFailed: false, status: "FAIL", priorReportStats: new Map(), elapsedMs: 1 };
+      },
+      persistDiagnostic: diagnosticWriter(root, seen),
+    } });
+    assert.equal(result.failureCode, "VOLUNTARY_ZONE_HAS_NO_CONSUMER_TESTS");
+    assert.equal(result.testExecution.status, "RUNNER_FAILURE");
+    assert.equal(seen.at(-1).failureCode, "VOLUNTARY_ZONE_HAS_NO_CONSUMER_TESTS");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

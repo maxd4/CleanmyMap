@@ -38,6 +38,18 @@ function targetFor(filePath, runtime) {
   return { family, target: COVERAGE_RISK_FAMILIES[family]?.target ?? COVERAGE_RISK_FAMILIES.unclassified.target };
 }
 
+function testAttributionState(architecture, candidateSha) {
+  const provenance = architecture?.provenance;
+  const graphSha = architecture?.gitSha ?? provenance?.gitRef;
+  if (architecture?.state !== "PRESENT" || provenance?.verified !== true
+    || !candidateSha || graphSha !== candidateSha || provenance.gitRef !== candidateSha
+    || !Number.isInteger(architecture?.graphSummary?.unresolvedInternalImports)) {
+    return { state: "UNVERIFIED", unresolvedInternalImports: architecture?.graphSummary?.unresolvedInternalImports ?? null };
+  }
+  const unresolvedInternalImports = architecture.graphSummary.unresolvedInternalImports;
+  return { state: unresolvedInternalImports > 0 ? "INCOMPLETE" : "COMPLETE", unresolvedInternalImports };
+}
+
 function statusFor(file, candidateSha) {
   if (!file.instrumentable) return "OUT_OF_INSTRUMENTATION";
   const measurement = fileMeasurement(file);
@@ -50,7 +62,7 @@ function statusFor(file, candidateSha) {
   return values.every((metric) => metric.covered === 0) ? "ZERO" : values.some((metric) => metric.covered < metric.total) ? "PARTIAL" : "COMPLETE";
 }
 
-function zoneFor({ id, runtime, domain, subdomain, files, candidateSha, architecture }) {
+function zoneFor({ id, runtime, domain, subdomain, files, candidateSha, architecture, testAttribution }) {
   const members = files.map((file) => {
     const measurement = fileMeasurement(file);
     const runtimePath = file.path.replace(RUNTIME_PREFIXES[runtime], "");
@@ -78,7 +90,7 @@ function zoneFor({ id, runtime, domain, subdomain, files, candidateSha, architec
   }
   const evidenceStates = [...new Set(members.map((member) => member.state))];
   const zoneState = evidenceStates.includes("STALE_EVIDENCE") ? "STALE_EVIDENCE" : evidenceStates.includes("EVIDENCE_UNVERIFIED") ? "EVIDENCE_UNVERIFIED" : members.some((member) => member.state === "ZERO" || member.state === "PARTIAL") ? "DEFICIT" : members.every((member) => ["UNMEASURED", "NOT_IN_REPORT", "OUT_OF_INSTRUMENTATION"].includes(member.state)) ? "UNMEASURED" : members.every((member) => member.state === "METRIC_UNAVAILABLE") ? "METRIC_UNAVAILABLE" : "OBSERVED";
-  return { id, runtime, domain, subdomain, state: zoneState, metrics: aggregate(files), files: members, sharedDependencies: [...sharedDependencyPaths].sort(), criticalDeficits: members.flatMap((member) => Object.entries(member.deficits).filter(([, value]) => value.deficitPct !== null && value.deficitPct > 0).map(([metric, value]) => ({ path: member.path, metric, targetPct: value.targetPct, observedPct: value.pct, deficitPct: value.deficitPct }))).sort((a, b) => b.deficitPct - a.deficitPct || a.path.localeCompare(b.path)), provenance: { candidateSha, indexSha: candidateSha, evidence: evidenceStates } };
+  return { id, runtime, domain, subdomain, state: zoneState, testAttribution, metrics: aggregate(files), files: members, sharedDependencies: [...sharedDependencyPaths].sort(), criticalDeficits: members.flatMap((member) => Object.entries(member.deficits).filter(([, value]) => value.deficitPct !== null && value.deficitPct > 0).map(([metric, value]) => ({ path: member.path, metric, targetPct: value.targetPct, observedPct: value.pct, deficitPct: value.deficitPct }))).sort((a, b) => b.deficitPct - a.deficitPct || a.path.localeCompare(b.path)), provenance: { candidateSha, indexSha: candidateSha, evidence: evidenceStates } };
 }
 
 export function buildCoverageZoneCatalog(index, { runtime = null, domain = null, subdomain = null, zone = null } = {}) {
@@ -106,7 +118,8 @@ export function buildCoverageZoneCatalog(index, { runtime = null, domain = null,
     domains.get(key).files.push(file);
   }
   const candidateSha = index.auditedHead ?? index.metadata?.auditedSha ?? index.auditedSha ?? null;
-  const allZones = [...domains.entries()].map(([id, value]) => zoneFor({ id, ...value, candidateSha, architecture: index.architecture }));
+  const testAttribution = testAttributionState(index.architecture, candidateSha);
+  const allZones = [...domains.entries()].map(([id, value]) => zoneFor({ id, ...value, candidateSha, architecture: index.architecture, testAttribution }));
   const allContractGroups = buildContractGroups(allZones);
   let zones = allZones;
   if (runtime) zones = zones.filter((item) => item.runtime === runtime);
@@ -115,7 +128,7 @@ export function buildCoverageZoneCatalog(index, { runtime = null, domain = null,
   if (zone) zones = zones.filter((item) => item.id === zone);
   zones.sort((a, b) => severityRank(a) - severityRank(b) || b.criticalDeficits.length - a.criticalDeficits.length || a.id.localeCompare(b.id));
   const selectedPaths = new Set(zones.flatMap((entry) => entry.files.map((file) => file.path)));
-  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: { zones: zones.length, files: zones.reduce((sum, item) => sum + item.files.length, 0), measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0), unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0), outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0) } };
+  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, testAttribution, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: { zones: zones.length, files: zones.reduce((sum, item) => sum + item.files.length, 0), measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0), unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0), outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0) } };
 }
 
 function severityRank(zone) { return zone.state === "STALE_EVIDENCE" ? 0 : zone.state === "DEFICIT" ? 1 : zone.state === "UNMEASURED" ? 2 : 3; }
