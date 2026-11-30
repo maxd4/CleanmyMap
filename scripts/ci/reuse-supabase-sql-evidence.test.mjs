@@ -20,7 +20,7 @@ function evidence(overrides = {}) {
     provenance: "COMMITTED_SNAPSHOT",
     workflow: "supabase-sql-proof-ephemeral",
     githubActions: {
-      repository: "maxd4/CleanMyMap",
+      repository: "maxd4/CleanmyMap",
       workflow: "supabase-sql-proof-ephemeral",
       ref: "refs/heads/main",
       runId: "46521385903",
@@ -57,6 +57,7 @@ test("reuses only a completed exact-candidate artifact whose migration tree and 
 
 test("rejects evidence from another candidate, an unverified run, or an incomplete replay", () => {
   assert.equal(validateReusableSqlEvidence({ evidence: evidence({ candidateSha: "e".repeat(40) }), ...expected }).valid, false);
+  assert.equal(validateReusableSqlEvidence({ evidence: evidence({ githubActions: { ...evidence().githubActions, repository: "maxd4/CleanMyMap" } }), ...expected }).valid, false);
   assert.equal(validateReusableSqlEvidence({ evidence: evidence(), ...expected, verifyGitHubRun: () => ({ ok: false, reason: "run is not a success" }) }).valid, false);
   assert.equal(validateReusableSqlEvidence({ evidence: evidence({ workflowStages: evidence().workflowStages.filter((entry) => entry.stage !== "seed") }), ...expected }).valid, false);
 });
