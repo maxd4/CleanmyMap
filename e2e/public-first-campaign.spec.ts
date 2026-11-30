@@ -510,4 +510,78 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       .map((record) => record[0] ?? "");
     expect(csvIds).toEqual(["e2e-filtered-map-1"]);
   });
+
+  test("map controls, layers, attribution and scrollable panels fit representative widths", async ({ page }) => {
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    await expect(page.getByRole("heading", { name: "Cartographie des actions", exact: true })).toBeVisible();
+
+    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 480 });
+      const toolbar = page.getByRole("toolbar", { name: "Contrôles de la carte" });
+      const recenter = page.getByRole("button", { name: "Recentrer la carte" });
+      await expect(toolbar).toBeVisible();
+      await expect(recenter).toBeVisible();
+      const geometry = await page.evaluate(() => ({
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        map: document.querySelector(".leaflet-container")?.getBoundingClientRect().toJSON() ?? null,
+        mapAttribution: document.querySelector(".leaflet-control-attribution")?.getBoundingClientRect().toJSON() ?? null,
+        recenter: document.querySelector('button[aria-label="Recentrer la carte"]')?.getBoundingClientRect().toJSON() ?? null,
+      }));
+      expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+      expect(geometry.map).not.toBeNull();
+      expect(geometry.mapAttribution).not.toBeNull();
+      expect(geometry.recenter).not.toBeNull();
+      expect(geometry.recenter!.right).toBeLessThanOrEqual(width);
+      expect(geometry.recenter!.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.mapAttribution!.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.mapAttribution!.right).toBeLessThanOrEqual(width);
+      expect(geometry.mapAttribution!.top).toBeGreaterThanOrEqual(geometry.map!.top);
+      expect(geometry.mapAttribution!.bottom).toBeLessThanOrEqual(geometry.map!.bottom);
+      expect(geometry.recenter!.top).toBeGreaterThanOrEqual(geometry.map!.top);
+      expect(geometry.recenter!.bottom).toBeLessThanOrEqual(geometry.mapAttribution!.top);
+
+      await page.getByRole("button", { name: "Affichage", exact: true }).click();
+      const displayPanel = page.getByRole("region", { name: "Options d’affichage" });
+      await expect(displayPanel).toBeVisible();
+      const displayBounds = await displayPanel.boundingBox();
+      expect(displayBounds).not.toBeNull();
+      expect(displayBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(displayBounds!.x + displayBounds!.width).toBeLessThanOrEqual(width);
+      const layerGroup = displayPanel.getByRole("group", { name: "Calques visibles" });
+      for (const layerName of [
+        "Points",
+        "Parcours & zones",
+        "Infras",
+        "Trash Spotter",
+        "Plastic Origins | Observations historiques",
+        "Heatmap prédictive Paris 5e/6e",
+      ]) {
+        const layer = layerGroup.getByRole("button", { name: layerName, exact: true });
+        await expect(layer).toBeVisible();
+        const before = await layer.getAttribute("aria-pressed");
+        await layer.click();
+        await expect(layer).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+      }
+      const darkBasemap = displayPanel.getByRole("button", { name: "Fond contrasté", exact: true });
+      await darkBasemap.scrollIntoViewIfNeeded();
+      await expect(darkBasemap).toBeVisible();
+      await expect(displayPanel).toHaveCSS("overflow-y", "auto");
+      const panelScroll = await displayPanel.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }));
+      expect(panelScroll.scrollHeight).toBeGreaterThan(panelScroll.clientHeight, `display panel should scroll at ${width}px`);
+      await page.getByRole("button", { name: "Affichage", exact: true }).click();
+
+      await page.getByRole("button", { name: "Légende", exact: true }).click();
+      const legend = page.getByRole("region", { name: "Légende de la carte" });
+      await expect(legend).toBeVisible();
+      await expect(legend).toHaveCSS("overflow-y", "auto");
+      const legendBounds = await legend.boundingBox();
+      expect(legendBounds).not.toBeNull();
+      expect(legendBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(legendBounds!.x + legendBounds!.width).toBeLessThanOrEqual(width);
+      await page.getByRole("button", { name: "Légende", exact: true }).click();
+      await recenter.click();
+    }
+  });
 });

@@ -85,6 +85,12 @@ filtres et leurs proxys sont explicitement identifiés.
 Les panneaux Filtrer, Affichage et Légende utilisent un état actif bleu
 contrasté et un défilement interne borné. Les contrôles restent sur la carte,
 avec le même contrat de filtre de contexte, de période, de zone et de catégorie.
+La réception navigateur publique vérifie les largeurs 320, 390, 768, 1024,
+1440 et 1920 px : absence de débordement horizontal, attribution et recentrage
+dans la carte sans chevauchement, six bascules de calque observables, panneaux
+bornés et défilants. Une fixture de deux actions vérifie aussi qu'un filtre
+réduit les résultats visibles et l'export CSV à l'élément correspondant sans
+modifier les six KPI globaux.
 Le chargement initial ne constitue pas une vue vide; une source indisponible
 ne constitue pas une preuve d'absence. Le chargement de route reprend la
 composition réelle; les compteurs et le journal ne montrent pas un zéro
