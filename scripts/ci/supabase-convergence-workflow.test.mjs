@@ -226,6 +226,46 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
     verifyGitHubRun: verifyOk,
   }).valid, true);
 
+  const firstArtifact = passingEvidence({
+    githubActions: { ...passingEvidence().githubActions, runId: "45578866717" },
+    records: passingEvidence().records.filter((record) => record.path !== "e2e/action-attendance-registry-concurrency.mjs"),
+  });
+  const secondArtifact = passingEvidence({
+    candidateSha: "d".repeat(40),
+    headSha: "d".repeat(40),
+    githubActions: { ...passingEvidence().githubActions, runId: "45578866718" },
+    records: passingEvidence().records.filter((record) => record.path === "e2e/action-attendance-registry-concurrency.mjs"),
+  });
+  const verifiedRuns = [];
+  const combined = validateEphemeralEvidence({
+    evidence: [firstArtifact, secondArtifact],
+    expectedDigests,
+    pendingIds: ["20261122000014"],
+    verifyGitHubRun: (run) => { verifiedRuns.push(run); return { ok: true }; },
+  });
+  assert.equal(combined.valid, true, combined.reason);
+  assert.equal(combined.evidenceCount, 2);
+  assert.deepEqual(verifiedRuns.map(({ runId }) => runId), ["45578866717", "45578866718"]);
+
+  const missingProofs = validateEphemeralEvidence({
+    evidence: passingEvidence({ records: passingEvidence().records.filter((record) => record.path === "e2e/territorial-legend-revision-concurrency.mjs") }),
+    expectedDigests,
+    verifyGitHubRun: verifyOk,
+  });
+  assert.equal(missingProofs.valid, false);
+  assert.deepEqual(missingProofs.missingInputs.sort(), [
+    "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
+    "e2e/action-attendance-registry-concurrency.mjs",
+  ]);
+
+  const failedArtifactSet = validateEphemeralEvidence({
+    evidence: [firstArtifact, passingEvidence({ outcome: "FAIL" })],
+    expectedDigests,
+    verifyGitHubRun: verifyOk,
+  });
+  assert.equal(failedArtifactSet.valid, false);
+  assert.match(failedArtifactSet.reason, /not a passing committed-snapshot proof/);
+
   assert.equal(validateEphemeralEvidence({
     evidence: olderShaEvidence,
     expectedDigests: { ...expectedDigests, "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "0".repeat(64) },

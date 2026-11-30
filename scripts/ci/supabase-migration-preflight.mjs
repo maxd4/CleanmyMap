@@ -321,25 +321,23 @@ export function buildSensitiveExpectedDigests(
   };
 }
 
-function readEvidencePayload({ argv = [], env = {} } = {}, root = repoRoot) {
-  const argPath = argv.find((arg) => arg.startsWith("--evidence="))?.slice("--evidence=".length);
-  const candidates = [
-    argPath,
-    env.CMM_SUPABASE_EVIDENCE_PATH,
-    "artifacts/ci/supabase-sql-evidence.json",
-    "artifacts/ci-public-evidence/evidence/supabase-sql.json",
-  ].filter(Boolean);
+export function readEvidencePayload({ argv = [], env = {} } = {}, root = repoRoot) {
+  const explicitPaths = argv.filter((arg) => arg.startsWith("--evidence=")).map((arg) => arg.slice("--evidence=".length)).filter(Boolean);
+  const candidates = explicitPaths.length > 0
+    ? explicitPaths
+    : [env.CMM_SUPABASE_EVIDENCE_PATH, "artifacts/ci/supabase-sql-evidence.json", "artifacts/ci-public-evidence/evidence/supabase-sql.json"].filter(Boolean);
+  const payloads = [];
   for (const candidate of candidates) {
     const abs = path.isAbsolute(candidate) ? candidate : path.join(root, candidate);
-    if (fs.existsSync(abs)) {
-      try {
-        return JSON.parse(fs.readFileSync(abs, "utf8"));
-      } catch {
-        return null;
-      }
+    if (!fs.existsSync(abs)) return null;
+    try {
+      payloads.push(JSON.parse(fs.readFileSync(abs, "utf8")));
+    } catch {
+      return null;
     }
   }
-  return null;
+  if (payloads.length === 0) return null;
+  return payloads.length === 1 ? payloads[0] : payloads;
 }
 
 export function evaluatePreflight({

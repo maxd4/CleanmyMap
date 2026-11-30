@@ -1,17 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { tmpdir } from "node:os";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, evaluatePreflight, isSensitiveMigration, preflightExitCode } from "./supabase-migration-preflight.mjs";
+import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, evaluatePreflight, isSensitiveMigration, preflightExitCode, readEvidencePayload } from "./supabase-migration-preflight.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
 }
 
 const readyContext = { projectRef: "a".repeat(20), projectMatched: true, authSource: "NATIVE_CREDENTIAL_STORE" };
+
+test("reads multiple explicitly supplied SQL evidence artifacts without falling back when one is missing", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-supabase-evidence-"));
+  try {
+    const first = { githubActions: { runId: "1" } };
+    const second = { githubActions: { runId: "2" } };
+    const firstPath = resolve(directory, "first.json");
+    const secondPath = resolve(directory, "second.json");
+    writeFileSync(firstPath, JSON.stringify(first));
+    writeFileSync(secondPath, JSON.stringify(second));
+
+    assert.deepEqual(readEvidencePayload({ argv: [`--evidence=${firstPath}`, `--evidence=${secondPath}`] }), [first, second]);
+    assert.equal(readEvidencePayload({ argv: [`--evidence=${firstPath}`, `--evidence=${resolve(directory, "missing.json")}`] }), null);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("parses the single CLI JSON payload with human stdout and stderr diagnostics", () => {
   const payload = { migrations: [{ local: "20261114000001", remote: "" }] };
   assert.deepEqual(parseSupabaseJson({ status: 0, stdout: `Would push these migrations:\n${JSON.stringify(payload)}`, stderr: "Connecting to remote database..." }, "migration list"), payload);
