@@ -300,16 +300,36 @@ test("classifies effective migration changes instead of risk words in comments",
     writeFileSync(resolve(directory, "20261201000003_review.sql"), `
       alter table public.actions execute format('alter table %I add column x text', 'actions');
     `);
+    writeFileSync(resolve(directory, "20261201000004_definer.sql"), `
+      create function public.private_report() returns integer
+      language sql security definer as $$ select 1 $$;
+    `);
+    writeFileSync(resolve(directory, "20261201000005_integrity.sql"), `
+      alter table public.actions add constraint actions_note_check check (length(notes) < 5000);
+    `);
+    writeFileSync(resolve(directory, "20261201000006_lock.sql"), `
+      create function public.locked_action() returns void language plpgsql as $$
+      begin perform pg_advisory_xact_lock(42); end $$;
+    `);
     const analyses = readLocalMigrations(directory);
     const ordinary = analyses.find(({ id }) => id === "20261201000001");
     const sensitive = analyses.find(({ id }) => id === "20261201000002");
     const review = analyses.find(({ id }) => id === "20261201000003");
+    const definer = analyses.find(({ id }) => id === "20261201000004");
+    const integrity = analyses.find(({ id }) => id === "20261201000005");
+    const lock = analyses.find(({ id }) => id === "20261201000006");
 
     assert.equal(ordinary.riskClass, "ORDINARY");
     assert.equal(isSensitiveMigration(ordinary), false);
     assert.equal(sensitive.riskClass, "SENSITIVE");
     assert.equal(isSensitiveMigration(sensitive), true);
     assert.equal(review.riskClass, "REVIEW_REQUIRED");
+    assert.equal(definer.securityDefinerChanges, true);
+    assert.equal(definer.riskClass, "SENSITIVE");
+    assert.equal(integrity.integrityChanges, true);
+    assert.equal(integrity.riskClass, "SENSITIVE");
+    assert.equal(lock.transactionLockChanges, true);
+    assert.equal(lock.riskClass, "SENSITIVE");
     const sensitiveSummary = evaluatePreflight({
       ...readyContext,
       history: alignedHistory([sensitive.id], []),

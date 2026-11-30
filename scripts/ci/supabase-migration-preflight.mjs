@@ -136,7 +136,14 @@ function analyzeMigration(entry, creationIndex) {
   const securityDefinerChanges = functionAttributes.some((statement) => /\bsecurity\s+definer\b/i.test(statement));
   const transactionLockChanges = statements.some((statement) => /^\s*lock\s+table\b|^\s*set\s+(?:local\s+)?transaction\b/i.test(statement))
     || statements.some((statement) => /^\s*create\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement)
-      && /\bpg_advisory_(?:xact_)?lock\s*\(/i.test(statement.replace(/'(?:''|[^'])*'/g, " ")));
+      && /\b(?:pg_advisory_(?:xact_)?lock\s*\(|for\s+(?:no\s+key\s+)?(?:update|share|key\s+share)\b)/i.test(statement.replace(/'(?:''|[^'])*'/g, " ")))
+    || statements.some((statement) => /^\s*do\b/i.test(statement)
+      && /\b(?:pg_advisory_(?:xact_)?lock\s*\(|for\s+(?:no\s+key\s+)?(?:update|share|key\s+share)\b)/i.test(statement.replace(/'(?:''|[^'])*'/g, " ")));
+  const integrityChanges = statements.some((statement) =>
+    /^\s*(?:alter\s+table\b[\s\S]*\b(?:add|alter|drop)\s+(?:constraint|primary\s+key|foreign\s+key|unique|check)\b|create\s+unique\s+index\b)/i.test(statement)
+    || /^\s*alter\s+table\b[\s\S]*\balter\s+column\b[\s\S]*\bset\s+not\s+null\b/i.test(statement)
+    || /^\s*alter\s+table\b[\s\S]*\badd\s+column\b[\s\S]*\bnot\s+null\b/i.test(statement)
+    || /^\s*create\s+table\b[\s\S]*\b(?:primary\s+key|foreign\s+key|unique|check)\s*\(/i.test(statement));
   const rpcChanges = statements.some((statement) => /^\s*(?:create|drop)\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement));
   const createdObjects = extractCreatedObjects(executableSql);
   const modifiedObjects = extractModifiedObjects(executableSql);
@@ -157,6 +164,7 @@ function analyzeMigration(entry, creationIndex) {
     triggerChanges,
     securityDefinerChanges,
     transactionLockChanges,
+    integrityChanges,
     rpcChanges,
     createdObjects,
     modifiedObjects,
@@ -173,7 +181,8 @@ export function classifyMigrationRisk(analysis) {
     || analysis?.forwardDependencies?.length || analysis?.sqlContractIssues?.length) return "REVIEW_REQUIRED";
   if (analysis?.reviewedDataMutation || analysis?.approval?.proofs?.length
     || analysis?.rlsPolicyChanges || analysis?.grantChanges || analysis?.triggerChanges
-    || analysis?.securityDefinerChanges || analysis?.transactionLockChanges) return "SENSITIVE";
+    || analysis?.securityDefinerChanges || analysis?.transactionLockChanges
+    || analysis?.integrityChanges) return "SENSITIVE";
   return "ORDINARY";
 }
 
