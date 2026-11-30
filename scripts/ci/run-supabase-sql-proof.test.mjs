@@ -559,10 +559,10 @@ test("proof attestation maps verified and failed executions to explicit statuses
       code: 1,
       output: "NOTICE: PROOF_PHASE=personal_ai.incomplete_period SQLSTATE=23P01 PROOF_EXPECTED_ERROR_ASSERTION=1\nnot ok 61 - private test label\nResult: FAIL",
     }, () => ({ unreachable: true })),
-    /category=EXPECTED_REFUSAL_ASSERTION_MISMATCH; origin=PGTAP_EXPECTED_ERROR; sqlstate=23P01; phase=personal_ai\.incomplete_period/,
+    /category=EXPECTED_ERROR_ASSERTION_MISMATCH; origin=PGTAP_EXPECTED_ERROR; sqlstate=23P01; phase=personal_ai\.incomplete_period/,
   );
   assert.deepEqual(expectedErrorMismatch.failure, {
-    category: "EXPECTED_REFUSAL_ASSERTION_MISMATCH",
+    category: "EXPECTED_ERROR_ASSERTION_MISMATCH",
     origin: "PGTAP_EXPECTED_ERROR",
     sqlstate: "23P01",
     phase: "personal_ai.incomplete_period",
