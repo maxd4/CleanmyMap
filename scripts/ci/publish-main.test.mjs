@@ -14,7 +14,7 @@ import {
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { prepareCommitAttributionIntent, readExplicitCommitAttributions, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
+import { prepareCommitAttributionIntent, readExplicitCommitAttributions, readPublicationQueue, recoverPostCommitAttribution, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -567,6 +567,61 @@ test("fast-forward reconciliation moves only main ref, preserving shared index a
   assert.deepEqual(fake.state, { local: "remote", branch: "remote", remote: "remote" });
   assert.ok(fake.calls.some((args) => args[0] === "update-ref" && args[1] === "refs/heads/main"));
   assert.equal(fake.calls.some((args) => args[0] === "merge"), false);
+});
+
+test("publishes a clean two-parent merge without consuming staged, unstaged, or untracked work", async () => {
+  const root = fixtureRepository();
+  const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-origin-"));
+  const bare = path.join(remoteRoot, "origin.git");
+  const remoteClone = path.join(remoteRoot, "writer");
+  try {
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", bare]);
+    execFileSync("git", ["remote", "add", "origin", bare], { cwd: root });
+    execFileSync("git", ["push", "origin", "main"], { cwd: root });
+    execFileSync("git", ["clone", "--quiet", bare, remoteClone]);
+    execFileSync("git", ["config", "user.name", "Remote writer"], { cwd: remoteClone });
+    execFileSync("git", ["config", "user.email", "remote@example.invalid"], { cwd: remoteClone });
+    fs.writeFileSync(path.join(remoteClone, "remote.md"), "remote lot\n");
+    execFileSync("git", ["add", "remote.md"], { cwd: remoteClone });
+    execFileSync("git", ["commit", "--quiet", "-m", "remote lot"], { cwd: remoteClone });
+    execFileSync("git", ["push", "origin", "main"], { cwd: remoteClone });
+    fs.writeFileSync(path.join(root, "local.md"), "local lot\n");
+    execFileSync("git", ["add", "local.md"], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "local lot"], { cwd: root });
+    const localSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const remoteSha = execFileSync("git", ["rev-parse", "origin/main"], { cwd: remoteClone, encoding: "utf8" }).trim();
+    writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: localSha, files: ["local.md"], recordedBy: "fixture local writer" });
+    fs.writeFileSync(path.join(root, "staged.txt"), "staged foreign\n");
+    execFileSync("git", ["add", "staged.txt"], { cwd: root });
+    fs.writeFileSync(path.join(root, "README.md"), "unstaged foreign\n");
+    fs.writeFileSync(path.join(root, "untracked.txt"), "untracked foreign\n");
+    const indexPath = path.join(root, ".git", "index");
+    const indexBefore = fs.readFileSync(indexPath);
+    const runGitCommand = (args) => {
+      try { return { status: 0, stdout: execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
+      catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
+    };
+
+    const published = await publishMain({
+      repositoryRoot: root,
+      runGitCommand,
+      coverageGate: () => {},
+      verifyAuthorization: async () => ({ login: "fixture-publisher" }),
+      acquireFinalizationLock: () => ({ token: "fixture-lock", release() {} }),
+    });
+
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), published);
+    assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), published);
+    assert.deepEqual(execFileSync("git", ["rev-list", "--parents", "-n", "1", published], { cwd: root, encoding: "utf8" }).trim().split(/\s+/).slice(1), [localSha, remoteSha]);
+    assert.deepEqual(fs.readFileSync(indexPath), indexBefore);
+    assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), "unstaged foreign\n");
+    assert.equal(fs.readFileSync(path.join(root, "untracked.txt"), "utf8"), "untracked foreign\n");
+    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).includes("staged.txt"));
+    assert.equal(execFileSync("git", ["show", `${published}:remote.md`], { cwd: root, encoding: "utf8" }), "remote lot\n");
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+    removePathWithRetry(remoteRoot, { recursive: true });
+  }
 });
 
 test("does not retry a permission failure as a Git race", async () => {

@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -366,6 +366,44 @@ function reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha) {
   return reconciledSha;
 }
 
+function runMergePreCommitHook(repositoryRoot, treeSha) {
+  const configuredHook = path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "hooks/pre-commit"]));
+  if (!fs.existsSync(configuredHook)) return;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-merge-index-"));
+  const indexPath = path.join(directory, "index");
+  const env = { ...process.env, GIT_INDEX_FILE: indexPath, GIT_OPTIONAL_LOCKS: "0" };
+  try {
+    runGitAt(repositoryRoot, ["read-tree", treeSha], { env });
+    const result = spawnSync(gitExecutable(), ["hook", "run", "pre-commit"], { cwd: repositoryRoot, env, encoding: "utf8", windowsHide: true });
+    if ((result.status ?? 1) !== 0) throw new Error(`PUBLISH_MERGE_PRECOMMIT_FAILED: ${(result.stderr || result.stdout || "existing pre-commit hook failed").trim()}`);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function runMergePostCommitHook(repositoryRoot) {
+  const configuredHook = path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "hooks/post-commit"]));
+  if (!fs.existsSync(configuredHook)) return;
+  const result = spawnSync(gitExecutable(), ["hook", "run", "post-commit"], { cwd: repositoryRoot, env: process.env, encoding: "utf8", windowsHide: true });
+  if ((result.status ?? 1) !== 0) throw new Error(`PUBLISH_MERGE_POSTCOMMIT_FAILED: ${(result.stderr || result.stdout || "existing post-commit hook failed").trim()}`);
+}
+
+function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand }) {
+  const merged = runGitCommand(["merge-tree", "--write-tree", localSha, remoteSha]);
+  if (merged.status !== 0) {
+    const conflicts = (merged.stdout || merged.stderr).trim().slice(0, 2000);
+    throw new Error(`PUBLISH_CONTENT_CONFLICT: divergent main histories contain incompatible content; merge-tree reported: ${conflicts || "unknown conflict"}`);
+  }
+  const treeSha = merged.stdout.trim().split(/\s+/)[0];
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(treeSha)) throw new Error("PUBLISH_MERGE_TREE_UNVERIFIED: merge-tree did not return a full tree SHA.");
+  runMergePreCommitHook(repositoryRoot, treeSha);
+  const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", "Merge origin/main into main"]);
+  if (commit.status !== 0) throw new Error(`PUBLISH_MERGE_COMMIT_FAILED: ${(commit.stderr || commit.stdout).trim()}`);
+  const mergeSha = commit.stdout.trim();
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(mergeSha)) throw new Error("PUBLISH_MERGE_COMMIT_UNVERIFIED: commit-tree did not return a full SHA.");
+  return { mergeSha, treeSha };
+}
+
 export function validatePushBypassAcknowledgement(output) {
   const text = String(output ?? "");
   if (!/Bypassed rule violations/i.test(text)) return false;
@@ -437,12 +475,36 @@ export async function publishMain({
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha);
         continue;
       } else {
-        const merge = runGitCommand(["merge-tree", "--write-tree", candidateSha, remoteSha]);
-        if (merge.status !== 0) {
-          const conflicts = (merge.stdout || merge.stderr).trim().slice(0, 2000);
-          throw new Error(`PUBLISH_CONTENT_CONFLICT: divergent main histories contain incompatible content; merge-tree reported: ${conflicts || "unknown conflict"}`);
+        const localSha = candidateSha;
+        const { mergeSha, treeSha } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand });
+        if (!acquireFinalizationLock) throw new Error("PUBLISH_MERGE_FINALIZATION_LOCK_REQUIRED: cannot advance main to a merge candidate without the shared publication lock.");
+        const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+        const finalizationLock = acquireFinalizationLock({ candidateSha: mergeSha });
+        if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+        try {
+          const mergeFetch = runGitCommand(["fetch", "origin", "main"]);
+          if (mergeFetch.status !== 0) throw new Error(`Merge finalization fetch failed: ${(mergeFetch.stderr || mergeFetch.stdout).trim()}`);
+          const latestLocal = assertLocalMainMatchesCandidate(runGitCommand, "before merge candidate ref update");
+          const latestRemote = gitText(runGitCommand, ["rev-parse", "origin/main"]);
+          if (latestLocal !== localSha || latestRemote !== remoteSha) {
+            log("A writer advanced a parent during merge preparation; rebuilding the isolated merge candidate.");
+            continue;
+          }
+          const provenance = finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, files: [], owner: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
+          if (provenance.treeSha !== treeSha || JSON.stringify(provenance.parentShas) !== JSON.stringify([localSha, remoteSha])) throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
+          const update = runGitCommand(["update-ref", "refs/heads/main", mergeSha, localSha]);
+          if (update.status !== 0) {
+            log("Local main advanced during merge finalization; rebuilding from the current refs.");
+            continue;
+          }
+          runMergePostCommitHook(repositoryRoot);
+        } finally {
+          if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
+          if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+          else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousLockToken;
         }
-        throw new Error("PUBLISH_MERGE_ATTRIBUTION_REQUIRED: compatible histories produced an isolated merge tree, but an explicitly owned merge attribution and merge commit are required before publication.");
+        log(`Created attributed two-parent merge candidate ${mergeSha}; revalidating the exact candidate.`);
+        continue;
       }
     }
 
