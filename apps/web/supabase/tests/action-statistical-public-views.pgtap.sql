@@ -1,6 +1,6 @@
 begin;
 
-select plan(46);
+select plan(49);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -92,6 +92,25 @@ select lives_ok(
        where id = '00000000-0000-0000-0000-000000000705')
     )$$,
   'the SQL coverage projection handles malformed synthetic distance metadata'
+);
+select lives_ok(
+  $$select coalesce(sum(length(coalesce(public.public_action_map_notes(notes), ''))), 0)
+      from (
+        select notes from public.actions
+        union all
+        select notes from public.trash_spotter_spots
+      ) as map_notes$$,
+  'the SQL notes projection handles every seeded map row'
+);
+select lives_ok(
+  $$select coalesce(sum(length(coalesce(public.public_action_map_preparation(preparation_data)::text, ''))), 0)
+      from public.actions$$,
+  'the SQL preparation projection handles every seeded action row'
+);
+select lives_ok(
+  $$select coalesce(sum(length(coalesce(public.public_action_map_observed_coverage(preparation_data -> 'observedCoverage')::text, ''))), 0)
+      from public.actions$$,
+  'the SQL coverage projection handles every seeded action row'
 );
 set local role service_role;
 
