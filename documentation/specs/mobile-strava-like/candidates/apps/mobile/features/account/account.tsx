@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity
 import { Bell, CircleHelp, ExternalLink, Info, Search, Settings2, UserRound, type LucideIcon } from 'lucide-react-native'
 import { useAccountController, type AccountData, type AccountSection } from './use-account-controller'
 import { EmergencyContactPanel } from './emergency-contact'
+import { ProgressionScreen } from './progression-screen'
 import { ActivityHistoryScreen } from './activity-history-screen'
 import { NotificationInboxScreen } from '../notifications/notification-inbox-screen'
 import { PlannedCapabilityMenu, type PlannedCapabilityId } from '../../navigation/planned-capabilities'
@@ -71,7 +72,6 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
   if (loading) return <View style={styles.state}><ActivityIndicator color="#34d399" /><Text style={styles.helper}>Chargement de votre compte…</Text></View>
   if (!account) return <View style={styles.state}><Text style={styles.error}>{error ?? 'Compte indisponible.'}</Text><TouchableOpacity style={styles.primaryButton} onPress={() => void refresh()} accessibilityRole="button"><Text style={styles.primaryLabel}>Réessayer</Text></TouchableOpacity></View>
 
-  const progression = account.progression ?? {}
   return <View style={styles.root}>
     <Text style={styles.eyebrow}>IDENTITÉ ET DONNÉES</Text>
     <Text style={styles.title}>Votre compte</Text>
@@ -117,9 +117,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
 
     <Card title="Progression et indicateurs serveur">
       <View style={styles.stats}><Stat label="Niveau" value={String(account.identity.currentLevel)} /><Stat label="Inscriptions" value={String(account.counts.registrations)} /><Stat label="Participations confirmées" value={String(account.counts.confirmedParticipations)} /><Stat label="Missions GPS" value={String(account.counts.missions)} /></View>
-      <Text style={styles.metric}>Actions validées : {valueOrUnknown(progression.validatedActions)}</Text>
-      <Text style={styles.metric}>Contributions vérifiées : {valueOrUnknown(progression.verifiedContributions)}</Text>
-      <Text style={styles.metric}>Déchets pesés disponibles : {valueOrUnknown(progression.totalKg, 'kg')}</Text>
+      <ProgressionScreen account={account} />
       <Text style={styles.helper}>Ces valeurs sont calculées par le serveur. Le mobile ne les recalcule pas.</Text>
       <TouchableOpacity style={styles.outlineButton} onPress={() => setSection('territorialLegends')} accessibilityRole="button"><Text style={styles.secondaryLabel}>Voir la progression territoriale</Text></TouchableOpacity>
     </Card>
@@ -203,7 +201,6 @@ function Field({ label, value, onChangeText, placeholder, autoComplete }: { labe
 function SwitchRow({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (value: boolean) => void; disabled: boolean }) { return <View style={styles.switchRow}><Text style={styles.switchLabel}>{label}</Text><TouchableOpacity style={[styles.switch, value && styles.switchOn]} onPress={() => onChange(!value)} disabled={disabled} accessibilityRole="switch" accessibilityState={{ checked: value, disabled }}><Text style={styles.switchText}>{value ? 'Oui' : 'Non'}</Text></TouchableOpacity></View> }
 function Stat({ label, value }: { label: string; value: string }) { return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View> }
 function LinkButton({ label, onPress }: { label: string; onPress: () => void }) { return <TouchableOpacity style={styles.outlineButton} onPress={onPress} accessibilityRole="link"><ExternalLink size={18} color="#a7f3d0" /><Text style={styles.secondaryLabel}>{label}</Text></TouchableOpacity> }
-function valueOrUnknown(value: unknown, suffix = '') { return typeof value === 'number' && Number.isFinite(value) ? `${value}${suffix ? ` ${suffix}` : ''}` : 'Inconnu' }
 
 const styles = StyleSheet.create({
   visibleSection: { display: 'flex' }, hiddenSection: { display: 'none' },

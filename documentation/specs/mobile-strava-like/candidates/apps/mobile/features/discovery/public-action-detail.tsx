@@ -6,6 +6,7 @@ import { DiscoveryButton, DiscoveryState, discoveryStyles as styles } from './di
 import { publicActionWebPath } from './public-discovery-contract'
 import { loadPublicActionReference } from './public-discovery-service'
 import { GeometryPreviewMap } from '../../shared/ui/geometry-preview-map'
+import { PublicActionParticipationPanel } from '../actions/public-action-participation-panel'
 import { MobileChatScreen } from '../chat/mobile-chat-screen'
 
 export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin }: {
@@ -32,7 +33,8 @@ export function PublicActionDetailScreen({ id, active, onBack, onOpenWeb, onJoin
         <Text style={styles.title}>Retour d’expérience publié</Text>
         {state.data.retrospective.map(entry => <View key={entry.label}><Text style={styles.eyebrow}>{entry.label}</Text><Text style={styles.text}>{entry.text}</Text></View>)}
       </View> : null}
-      {state.data.kind === 'invitation' ? <DiscoveryButton label="Voir les inscriptions dans Agir" primary onPress={onJoin} /> : null}
+      {active ? <PublicActionParticipationPanel key={id} actionId={id} kind={state.data.kind} /> : null}
+      {state.data.kind === 'invitation' ? <DiscoveryButton label="Voir toutes les inscriptions dans Agir" onPress={onJoin} /> : null}
       <DiscoveryButton label={state.data.kind === 'invitation' ? 'Ouvrir cette inscription sur le Web' : 'Ouvrir le résultat sur le Web'}
         onPress={() => onOpenWeb(publicActionWebPath(state.data))} />
       <DiscoveryButton label="Partager le lien public" onPress={() => {
