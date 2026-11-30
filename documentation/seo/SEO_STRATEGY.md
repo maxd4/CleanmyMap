@@ -49,7 +49,14 @@ Ce document définit la stratégie de visibilité web pour CleanMyMap, la diffé
   défini dans l'index maître des pages ; les anciens repères de 16 ou 27 URLs
   ne sont pas un contrat durable et ne doivent plus être cités comme état
   cible.
-- `apps/web/src/app/robots.ts` - Directives crawl + AI bots
+- `apps/web/src/app/robots.ts` - Directives de crawl, découverte des moteurs de recherche et exclusions des chemins privés
+- `apps/web/public/llms.txt` - Sommaire éditorial public vérifié contre les routes canoniques du sitemap
+
+La découverte par `OAI-SearchBot`, `Claude-SearchBot` et `PerplexityBot` ne
+change pas les règles d'entraînement : les groupes `GPTBot`, `ClaudeBot` et
+`Google-Extended` conservent leur politique dédiée. Les routes privées, dont
+les espaces SPOGOMI à segments dynamiques, restent exclues du crawl ; ces
+directives ne sont pas un contrôle d'accès et ne remplacent pas AuthN/AuthZ.
 
 Le sitemap n'expose `lastModified` que lorsqu'une date réelle de modification
 par page est disponible ; aucune date de génération ne doit servir de date de

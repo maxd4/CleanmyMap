@@ -4,6 +4,7 @@ import { EXPLORER_ROUTE } from "@/lib/accueil-pilotage-routes";
 import {
   getPrivateSectionRoutes,
   PRIVATE_APP_ROUTE_PREFIXES,
+  PRIVATE_SPOGOMI_ROBOTS_PATHS,
 } from "@/lib/seo/indexability";
 
 const appUrl = env["NEXT_PUBLIC_APP_URL"] || "https://cleanmymap.fr";
@@ -11,6 +12,8 @@ const appUrl = env["NEXT_PUBLIC_APP_URL"] || "https://cleanmymap.fr";
 const PRIVATE_ROBOTS_PATHS = [
   ...PRIVATE_APP_ROUTE_PREFIXES,
   ...getPrivateSectionRoutes(),
+  // SPOGOMI public events remain crawlable; account and event management do not.
+  ...PRIVATE_SPOGOMI_ROBOTS_PATHS,
   "/api/",
 ];
 
@@ -19,6 +22,12 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
+        allow: "/",
+        disallow: PRIVATE_ROBOTS_PATHS,
+      },
+      {
+        // Search discovery is distinct from model training.
+        userAgent: ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"],
         allow: "/",
         disallow: PRIVATE_ROBOTS_PATHS,
       },

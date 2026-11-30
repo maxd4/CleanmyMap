@@ -45,6 +45,22 @@ export const PRIVATE_APP_ROUTE_PREFIXES = [
   SPONSOR_PORTAL_ROUTE,
 ] as const;
 
+const PRIVATE_SPOGOMI_STATIC_PATHS = [
+  "/spogomi/nouveau",
+  "/spogomi/mes-evenements",
+  "/spogomi/assistance",
+] as const;
+
+const PRIVATE_SPOGOMI_DYNAMIC_SUFFIXES = ["gestion", "espace", "equipe"] as const;
+const PRIVATE_SPOGOMI_DYNAMIC_PATH = new RegExp(
+  `^/spogomi/[^/]+/(?:${PRIVATE_SPOGOMI_DYNAMIC_SUFFIXES.join("|")})$`,
+);
+
+export const PRIVATE_SPOGOMI_ROBOTS_PATHS = [
+  ...PRIVATE_SPOGOMI_STATIC_PATHS,
+  ...PRIVATE_SPOGOMI_DYNAMIC_SUFFIXES.map((suffix) => `/spogomi/*/${suffix}`),
+] as const;
+
 const PUBLIC_NOINDEX_ROUTE_PREFIXES = [
   "/docs",
   "/error/429",
@@ -202,8 +218,8 @@ function matchesPathPrefix(pathname: string, prefix: string): boolean {
 }
 
 export function isPrivateAppPath(pathname: string): boolean {
-  const isPrivateSpogomiPath = pathname === "/spogomi/nouveau" || pathname === "/spogomi/mes-evenements" ||
-    /^\/spogomi\/[^/]+\/(?:gestion|espace)$/.test(pathname);
+  const isPrivateSpogomiPath = PRIVATE_SPOGOMI_STATIC_PATHS.includes(pathname as (typeof PRIVATE_SPOGOMI_STATIC_PATHS)[number]) ||
+    PRIVATE_SPOGOMI_DYNAMIC_PATH.test(pathname);
   return isPrivateSpogomiPath || PRIVATE_APP_ROUTE_PREFIXES.some((prefix) =>
     matchesPathPrefix(pathname, prefix),
   );
