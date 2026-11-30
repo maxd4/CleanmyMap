@@ -151,6 +151,33 @@ test("accepts only numeric I3 measurements from sensitive evidence inputs", (con
   assert.doesNotMatch(result.serialized, /viewport-secret|measurement-secret|ratio-secret|synthetic-header-token/);
 });
 
+test("keeps numerical I3 geometry and contrast under truncation and counts omitted scenarios", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-i3-truncated-evidence-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const candidateSha = "c".repeat(40);
+  const executionId = "run-i3-truncated";
+  const errors = Array.from({ length: 12 }, (_, index) => {
+    const scenario = `family-i3-${index}`;
+    writeFileSync(join(directory, `${candidateSha}-${executionId}-${scenario}.json`), JSON.stringify({
+      candidateSha, executionId, scenario: { id: scenario }, stage: "MEASUREMENTS_CAPTURED",
+      viewport: { viewport: 390, content: 402, main: 398, offenders: [{ tag: "main", right: 402, width: 402 }] },
+      contrast: { measured: 5, numericTextCandidates: 3, numericTextMeasured: 3, failures: [{ ratio: 2.4, target: "text" }] },
+    }));
+    return { scenario: `visual family evidence · ${scenario}`, message: `Timeout after measuring ${scenario}` };
+  });
+  const result = buildCompactPlaywrightDiagnostic(report(errors), {
+    maxBytes: 1024, i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+  });
+  const diagnostic = JSON.parse(result.serialized);
+  assert.ok(result.bytes <= 1024);
+  assert.equal(diagnostic.i3TotalScenarios, 12);
+  assert.ok(diagnostic.i3.length > 0);
+  assert.equal(diagnostic.i3OmittedScenarios, 12 - diagnostic.i3.length);
+  assert.equal(diagnostic.i3[0].viewport.content, 402);
+  assert.equal(diagnostic.i3[0].overflow[0].right, 402);
+  assert.equal(diagnostic.i3[0].contrast.measured, 5);
+});
+
 test("preserves causal signal and counters under the byte ceiling when the first error is huge", () => {
   const result = buildCompactPlaywrightDiagnostic({ status: "failed", stats: { expected: 3, unexpected: 1, skipped: 0, flaky: 1 } }, {
     maxBytes: 1024,

@@ -150,11 +150,13 @@ function readI3Evidence(directory, failures = [], { candidateSha, executionId } 
         if (!failures.some((failure) => failure.scenario?.includes(scenario))) return [];
         const viewport = item.viewport ?? {};
         const contrast = item.contrast ?? {};
+        const overflow = Array.isArray(viewport.offenders) ? viewport.offenders : [];
         return [{
           scenario,
           stage: clean(item.stage),
           viewport: { viewport: numeric(viewport.viewport), content: numeric(viewport.content), main: numeric(viewport.main) },
-          overflow: Array.isArray(viewport.offenders) ? viewport.offenders.slice(0, 8).map(({ tag, right, width }) => ({ tag: clean(tag, 40), right: numeric(right), width: numeric(width) })) : [],
+          overflow: overflow.slice(0, 8).map(({ tag, right, width }) => ({ tag: clean(tag, 40), right: numeric(right), width: numeric(width) })),
+          overflowCount: overflow.length,
           contrast: {
             inspectedTextNodes: numeric(contrast.inspectedTextNodes),
             measured: numeric(contrast.measured),
@@ -232,6 +234,7 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
   const { groups, sourceFiles, firstSignal } = compactGroups(records);
   const investigationFailures = groups.map(({ signatureId, ...signature }) => ({ signatureId, signature }));
   const stats = summaryStats(report, suite);
+  const i3 = i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity?.sha, executionId }) : [];
   const outcome = finalStatus !== undefined
     ? finalStatus === "passed" ? "PASS" : "FAIL"
     : records.length > 0 || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false
@@ -247,7 +250,9 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
     totalSignatures: groups.length,
     omittedSignatures: 0,
     firstSignal: firstSignal ? { ...firstSignal, detail: clean(records.find((record) => record.category === firstSignal.category && record.phase === firstSignal.phase && record.file === firstSignal.file)?.detail, 180) } : null,
-    i3: i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity?.sha, executionId }) : [],
+    i3,
+    i3TotalScenarios: i3.length,
+    i3OmittedScenarios: 0,
     truncated: false,
   };
   let current = fitsWithin(output, maxBytes);
@@ -262,6 +267,8 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       output.i3 = output.i3.map((entry) => ({
         scenario: clean(entry.scenario, 48), stage: clean(entry.stage, 24),
         viewport: entry.viewport,
+        overflowCount: entry.overflowCount,
+        overflow: entry.overflow.slice(0, 2),
         contrast: {
           measured: entry.contrast.measured,
           numericTextCandidates: entry.contrast.numericTextCandidates,
@@ -271,6 +278,11 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
         },
       }));
       current = fitsWithin(output, maxBytes);
+      while (!current.fits && output.i3.length) {
+        output.i3.pop();
+        output.i3OmittedScenarios = output.i3TotalScenarios - output.i3.length;
+        current = fitsWithin(output, maxBytes);
+      }
     }
     if (!current.fits && output.firstSignal) {
       output.firstSignal = {
@@ -284,7 +296,6 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       current = fitsWithin(output, maxBytes);
     }
     if (!current.fits) {
-      output.i3 = [];
       output.firstSignal = output.firstSignal ? {
         category: output.firstSignal.category,
         phase: clean(output.firstSignal.phase, 16),
