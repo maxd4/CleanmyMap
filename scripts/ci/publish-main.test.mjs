@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -108,6 +108,13 @@ function fakeGit({
       state.branch = state.remote;
       return { status: 0, stdout: "", stderr: "" };
     }
+    if (args[0] === "update-ref" && args[1] === "refs/heads/main") {
+      if (state.branch !== args[3]) return { status: 1, stdout: "", stderr: "reference changed" };
+      state.local = args[2];
+      state.branch = args[2];
+      return { status: 0, stdout: "", stderr: "" };
+    }
+    if (args[0] === "merge-tree" && args[1] === "--write-tree") return { status: 1, stdout: "CONFLICT (content): README.md", stderr: "" };
     if (args[0] === "push") {
       const result = pushResults[pushIndex] ?? pushResults.at(-1);
       pushIndex += 1;
@@ -453,7 +460,7 @@ test("reconciles a compatible remote fast-forward after the candidate push", asy
   assert.equal(fake.state.local, "remote2");
   assert.equal(fake.state.remote, "remote2");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
-  assert.ok(fake.calls.some((args) => args[0] === "merge" && args[1] === "--ff-only"));
+  assert.ok(fake.calls.some((args) => args[0] === "update-ref" && args[1] === "refs/heads/main"));
 });
 
 test("keeps bounded retries for a transient concurrent push rejection", async () => {
@@ -539,7 +546,7 @@ test("runs behavioral and authorization checks before acquiring the finalization
   assert.ok(callsUnderLock.includes("push"));
 });
 
-test("does not silently merge a divergent main or force-push it", async () => {
+test("reports content conflicts for divergent main without force-pushing", async () => {
   const fake = fakeGit({
     local: "candidate",
     remote: "diverged",
@@ -548,10 +555,18 @@ test("does not silently merge a divergent main or force-push it", async () => {
 
   await assert.rejects(
     publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {} }),
-    /diverged; resolve the non-destructive merge explicitly/,
+    /PUBLISH_CONTENT_CONFLICT/,
   );
   assert.equal(pushCalls(fake).length, 0);
   assert.equal(fake.calls.some((args) => args.includes("--force")), false);
+});
+
+test("fast-forward reconciliation moves only main ref, preserving shared index and worktree", async () => {
+  const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
+  await publishMain({ runGitCommand: fake.runGitCommand, attributedCommits: [{ commitSha: "remote", files: ["AGENTS.md"] }] });
+  assert.deepEqual(fake.state, { local: "remote", branch: "remote", remote: "remote" });
+  assert.ok(fake.calls.some((args) => args[0] === "update-ref" && args[1] === "refs/heads/main"));
+  assert.equal(fake.calls.some((args) => args[0] === "merge"), false);
 });
 
 test("does not retry a permission failure as a Git race", async () => {
@@ -732,6 +747,37 @@ test("does not overwrite another writer's staged version of an attributed path",
     assert.equal(stagedContent, otherWriterVersion);
     candidate.cleanup();
   } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("refuses caller-index synchronization while another process owns Git's index lock", async () => {
+  const root = fixtureRepository();
+  const lockPath = path.join(root, ".git", "index.lock");
+  let lockOwner;
+  try {
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    lockOwner = spawn(process.execPath, ["-e", `const fs=require('node:fs'); const fd=fs.openSync(process.argv[1],'wx',0o600); fs.writeSync(fd,'other-writer-lock\\n'); process.stdout.write('READY'); setInterval(()=>{},1000);`, lockPath], { stdio: ["ignore", "pipe", "ignore"] });
+    await new Promise((resolve, reject) => {
+      lockOwner.once("error", reject);
+      lockOwner.stdout.once("data", resolve);
+    });
+    assert.throws(
+      () => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false }),
+      /DEPLOY_PUBLICATION_CALLER_INDEX_BUSY/,
+    );
+    assert.equal(fs.readFileSync(lockPath, "utf8"), "other-writer-lock\n");
+    assert.equal(execFileSync("git", ["status", "--porcelain", "--", "apps/web/src/page.tsx"], { cwd: root, encoding: "utf8" }).trim(), "D  apps/web/src/page.tsx\n?? apps/web/src/page.tsx");
+    lockOwner.kill();
+    await new Promise((resolve) => lockOwner.once("close", resolve));
+    candidate.cleanup();
+  } finally {
+    if (lockOwner?.exitCode === null && lockOwner?.signalCode === null) {
+      lockOwner.kill();
+      await new Promise((resolve) => lockOwner.once("close", resolve));
+    }
+    try { fs.unlinkSync(lockPath); } catch { /* fixture cleanup below */ }
     removePathWithRetry(root, { recursive: true });
   }
 });

@@ -74,14 +74,50 @@ export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(),
   return intent;
 }
 
-export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, parentSha, treeSha, files, owner = "unknown", evidence = [], deliveryState = "PENDING_VALIDATION" } = {}) {
+export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, parentSha, parentShas, treeSha, files, owner = "unknown", evidence = [], provenance = null, deliveryState = "PENDING_VALIDATION" } = {}) {
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(commitSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(parentSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(treeSha ?? ""))) throw new Error("PUBLISH_ATTRIBUTION_INVALID: commit identity is incomplete.");
+  const normalizedParents = (parentShas ?? [parentSha]).map((sha) => String(sha).toLowerCase());
+  if (normalizedParents.length < 1 || normalizedParents.length > 2 || normalizedParents.some((sha) => !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha)) || normalizedParents[0] !== parentSha.toLowerCase()) {
+    throw new Error("PUBLISH_ATTRIBUTION_INVALID: parent list must match the verified commit identity.");
+  }
   const normalizedFiles = sortedUnique(files);
   writeExplicitCommitAttribution({ repositoryRoot, commitSha, files: normalizedFiles, recordedBy: String(owner || "unknown") });
   const root = attributionRegistry(repositoryRoot);
-  writeAtomicJson(root, `commit-${commitSha.toLowerCase()}.json`, { schemaVersion: 1, kind: "publication-queue-commit", commitSha: commitSha.toLowerCase(), parentSha: parentSha.toLowerCase(), treeSha: treeSha.toLowerCase(), files: normalizedFiles, owner: String(owner || "unknown"), evidence: Array.isArray(evidence) ? evidence : [], deliveryState, blockReason: null, recordedAt: new Date().toISOString() });
+  writeAtomicJson(root, `commit-${commitSha.toLowerCase()}.json`, { schemaVersion: 1, kind: "publication-queue-commit", commitSha: commitSha.toLowerCase(), parentSha: parentSha.toLowerCase(), parentShas: normalizedParents, treeSha: treeSha.toLowerCase(), files: normalizedFiles, owner: String(owner || "unknown"), evidence: Array.isArray(evidence) ? evidence : [], provenance: provenance && typeof provenance === "object" ? provenance : null, deliveryState, blockReason: null, recordedAt: new Date().toISOString() });
   try { fs.unlinkSync(path.join(root, `intent-${parentSha.toLowerCase()}.json`)); } catch (error) { if (error?.code !== "ENOENT") throw error; }
   return normalizedFiles;
+}
+
+export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, files, owner = "merge publisher", evidence = [] } = {}) {
+  const runRaw = (args) => execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const run = (args) => runRaw(args).trim();
+  const identity = run(["rev-list", "--parents", "-n", "1", commitSha]).split(/\s+/);
+  if (identity[0] !== commitSha || identity.length !== 3) throw new Error("PUBLISH_MERGE_ATTRIBUTION_INVALID: expected the exact merge SHA and two parents.");
+  const parentShas = identity.slice(1);
+  const treeSha = run(["rev-parse", `${commitSha}^{tree}`]);
+  const resolutionPaths = sortedUnique(runRaw(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha]).split("\0"));
+  const normalizedFiles = sortedUnique(files);
+  if (JSON.stringify(normalizedFiles) !== JSON.stringify(resolutionPaths)) throw new Error("PUBLISH_MERGE_ATTRIBUTION_INVALID: explicit paths must equal the merge resolution paths.");
+  const inheritedPaths = sortedUnique(runRaw(["diff-tree", "--no-commit-id", "--name-only", "-z", "-m", "-r", commitSha, "--"]).split("\0"))
+    .filter((file) => !resolutionPaths.includes(file));
+  if (resolutionPaths.length) writeExplicitCommitAttribution({ repositoryRoot, commitSha, files: resolutionPaths, recordedBy: owner });
+  const root = attributionRegistry(repositoryRoot);
+  writeAtomicJson(root, `commit-${commitSha.toLowerCase()}.json`, {
+    schemaVersion: 1,
+    kind: "publication-queue-commit",
+    commitSha: commitSha.toLowerCase(),
+    parentSha: parentShas[0],
+    parentShas,
+    treeSha,
+    files: resolutionPaths,
+    owner: String(owner || "merge publisher"),
+    evidence: Array.isArray(evidence) ? evidence : [],
+    provenance: { kind: "merge-resolution", inheritedPaths, resolutionPaths },
+    deliveryState: "PENDING_VALIDATION",
+    blockReason: null,
+    recordedAt: new Date().toISOString(),
+  });
+  return { commitSha, parentShas, treeSha, inheritedPaths, resolutionPaths };
 }
 
 export function recoverPostCommitAttribution({ repositoryRoot = process.cwd(), runGitCommand = (args) => {
@@ -179,17 +215,35 @@ export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, att
       for (const file of shared) existing.add(file);
       attributions.set(key, existing);
     }
+    const parentsResult = runGitCommand(["rev-list", "--parents", "-n", "1", commitSha]);
+    if (parentsResult.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect parents for ${commitSha}.`);
+    const parents = parentsResult.stdout.trim().split(/\s+/).slice(1);
+    const pathsResult = parents.length === 2
+      ? runGitCommand(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha])
+      : runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha, "--"]);
+    if (pathsResult.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect changed paths for ${commitSha}.`);
+    const changedFiles = sortedUnique(pathsResult.stdout.split("\0"));
+    seen.add(key);
+    if (parents.length === 2) {
+      const treeResult = runGitCommand(["rev-parse", `${commitSha}^{tree}`]);
+      if (treeResult.status !== 0) throw new Error(`PUBLISH_MERGE_PROVENANCE_UNVERIFIED: cannot inspect result tree for ${commitSha}.`);
+      const queueRecord = readPublicationQueue({ repositoryRoot }).find((entry) => entry.commitSha === key);
+      if (queueRecord && (JSON.stringify(queueRecord.parentShas) !== JSON.stringify(parents)
+        || queueRecord.treeSha !== treeResult.stdout.trim()
+        || queueRecord.provenance?.kind !== "merge-resolution"
+        || JSON.stringify(queueRecord.provenance.resolutionPaths) !== JSON.stringify(changedFiles))) {
+        throw new Error(`PUBLISH_MERGE_PROVENANCE_MISMATCH: recorded parents, tree, or resolution paths differ for ${commitSha}.`);
+      }
+      if (changedFiles.length > 0 && !queueRecord) throw new Error(`PUBLISH_MERGE_PROVENANCE_REQUIRED: merge ${commitSha} needs explicit parent, tree, and resolution provenance.`);
+    }
+    if (changedFiles.length === 0) continue;
     const allowed = attributions.get(key);
     if (!allowed) throw new Error(`PUBLISH_ATTRIBUTION_REQUIRED: commit ${commitSha} has no explicit lot attribution in the shared registry or publisher input.`);
-    seen.add(key);
-    const pathsResult = runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-m", "-r", "--root", commitSha, "--"]);
-    if (pathsResult.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect paths changed by ${commitSha}.`);
-    const changedFiles = sortedUnique(pathsResult.stdout.split("\0"));
     const foreignFiles = changedFiles.filter((file) => !allowed.has(file));
     if (foreignFiles.length > 0) {
       throw new Error(`PUBLISH_FOREIGN_COMMIT_PATHS: commit ${commitSha} contains paths outside its explicitly attributed lots: ${foreignFiles.join(", ")}.`);
     }
   }
-  const extra = [...attributions.keys()].filter((sha) => !seen.has(sha));
+  const extra = [...attributions.keys()].filter((sha) => !seen.has(sha) && runGitCommand(["merge-base", "--is-ancestor", sha, remoteSha]).status !== 0);
   if (extra.length > 0) throw new Error(`PUBLISH_ATTRIBUTION_OUTSIDE_RANGE: attribution references commits outside ${remoteSha}..${candidateSha}: ${extra.join(", ")}.`);
 }

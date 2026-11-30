@@ -108,6 +108,62 @@ function candidateFingerprint(repositoryRoot, candidateFiles) {
   return hash.digest("hex");
 }
 
+function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
+  const configuredIndex = candidate.callerIndexEnv.GIT_INDEX_FILE;
+  const indexPath = configuredIndex
+    ? path.resolve(repositoryRoot, configuredIndex)
+    : path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "index"], { env: candidate.callerIndexEnv }));
+  const lockPath = `${indexPath}.lock`;
+  let lockFd;
+  let ownsLock = false;
+  let temporaryDirectory;
+  try {
+    try { lockFd = fs.openSync(lockPath, "wx", 0o600); }
+    catch (error) {
+      if (error?.code === "EEXIST") throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_BUSY: another writer owns the shared index lock.");
+      throw error;
+    }
+    ownsLock = true;
+    temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-caller-index-"));
+    const temporaryIndexPath = path.join(temporaryDirectory, "index");
+    fs.copyFileSync(indexPath, temporaryIndexPath);
+    const isolatedIndexEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: temporaryIndexPath };
+    for (const file of candidate.candidateFiles) {
+      const stagedDelta = runGitAt(repositoryRoot, ["diff", "--cached", "--quiet", candidate.baseSha, "--", file], {
+        env: isolatedIndexEnv,
+        allowFailure: true,
+      });
+      if (stagedDelta.status === 1) continue;
+      if (stagedDelta.status !== 0) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_UNVERIFIED: ${file}`);
+      const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv });
+      const entry = committedEntry.stdout.split("\0").filter(Boolean)[0];
+      if (!entry) {
+        runGitAt(repositoryRoot, ["update-index", "--force-remove", "--", file], { env: isolatedIndexEnv });
+        continue;
+      }
+      const tab = entry.indexOf("\t");
+      const [mode, objectType, objectSha] = entry.slice(0, tab).split(" ");
+      if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
+      runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
+    }
+    const updatedIndex = fs.readFileSync(temporaryIndexPath);
+    fs.ftruncateSync(lockFd, 0);
+    let offset = 0;
+    while (offset < updatedIndex.length) offset += fs.writeSync(lockFd, updatedIndex, offset, updatedIndex.length - offset);
+    fs.fsyncSync(lockFd);
+    fs.closeSync(lockFd);
+    lockFd = undefined;
+    fs.renameSync(lockPath, indexPath);
+    ownsLock = false;
+  } finally {
+    if (lockFd !== undefined) fs.closeSync(lockFd);
+    if (ownsLock) {
+      try { fs.unlinkSync(lockPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    }
+    if (temporaryDirectory) fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+}
+
 export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candidateFiles = [] } = {}) {
   assertMain((args) => runGitAt(repositoryRoot, args));
   assertNoOperationInProgress((args) => runGitAt(repositoryRoot, args, { allowFailure: true }));
@@ -202,24 +258,7 @@ export function commitCandidate({
   const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
   if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
   finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
-  for (const file of candidate.candidateFiles) {
-    const stagedDelta = runGitAt(repositoryRoot, ["diff", "--cached", "--quiet", candidate.baseSha, "--", file], {
-      env: candidate.callerIndexEnv,
-      allowFailure: true,
-    });
-    if (stagedDelta.status === 1) continue;
-    if (stagedDelta.status !== 0) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_UNVERIFIED: ${file}`);
-    const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: candidate.callerIndexEnv });
-    const entry = committedEntry.stdout.split("\0").filter(Boolean)[0];
-    if (!entry) {
-      runGitAt(repositoryRoot, ["update-index", "--force-remove", "--", file], { env: candidate.callerIndexEnv });
-      continue;
-    }
-    const tab = entry.indexOf("\t");
-    const [mode, objectType, objectSha] = entry.slice(0, tab).split(" ");
-    if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
-    runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: candidate.callerIndexEnv });
-  }
+  synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
   return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
 }
 
@@ -313,15 +352,11 @@ function assertLocalMainMatchesCandidate(runGitCommand, phase) {
 
 function reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha) {
   assertCandidateIsCurrent(runGitCommand, candidateSha, "before remote fast-forward reconciliation");
-
-  const fastForward = runGitCommand(["merge", "--ff-only", "origin/main"]);
-  if (fastForward.status !== 0) {
-    throw new Error(
-      `Cannot fast-forward local main without overwriting local work: ${(fastForward.stderr || fastForward.stdout).trim()}`,
-    );
-  }
-
-  const reconciledSha = assertLocalMainMatchesCandidate(runGitCommand, "after remote fast-forward reconciliation");
+  // Move only the ref. `merge --ff-only` also rewrites the shared index and
+  // worktree, which may contain another writer's staged or unstaged changes.
+  const fastForward = runGitCommand(["update-ref", "refs/heads/main", remoteSha, candidateSha]);
+  if (fastForward.status !== 0) throw new Error(`Local main advanced during fast-forward reconciliation: ${(fastForward.stderr || fastForward.stdout).trim()}`);
+  const reconciledSha = gitText(runGitCommand, ["rev-parse", "refs/heads/main"]);
   if (!isAncestor(runGitCommand, candidateSha, reconciledSha) || !isAncestor(runGitCommand, remoteSha, reconciledSha)) {
     throw new Error(
       `Remote fast-forward reconciliation produced an unexpected local SHA ${reconciledSha}; `
@@ -402,7 +437,12 @@ export async function publishMain({
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha);
         continue;
       } else {
-        throw new Error("origin/main and local main diverged; resolve the non-destructive merge explicitly before publishing.");
+        const merge = runGitCommand(["merge-tree", "--write-tree", candidateSha, remoteSha]);
+        if (merge.status !== 0) {
+          const conflicts = (merge.stdout || merge.stderr).trim().slice(0, 2000);
+          throw new Error(`PUBLISH_CONTENT_CONFLICT: divergent main histories contain incompatible content; merge-tree reported: ${conflicts || "unknown conflict"}`);
+        }
+        throw new Error("PUBLISH_MERGE_ATTRIBUTION_REQUIRED: compatible histories produced an isolated merge tree, but an explicitly owned merge attribution and merge commit are required before publication.");
       }
     }
 
