@@ -86,7 +86,7 @@ function awardProofQuery(
 ) {
   let request = supabase
     .from("territorial_legend_award_proofs")
-    .select(complete ? `${AWARD_PROOF_COLUMNS},id:proof_id` : AWARD_PROOF_COLUMNS, complete ? { count: "exact" } : undefined)
+    .select(AWARD_PROOF_COLUMNS, complete ? { count: "exact" } : undefined)
     .eq("user_id", userId);
   if (query.campaignYear !== undefined) request = request.eq("campaign_year", query.campaignYear);
   if (query.level !== undefined) request = request.eq("level", query.level);
@@ -193,8 +193,17 @@ export async function loadTerritorialLegendAwardFacts(
   supabase: SupabaseClient,
   userId: string,
 ) {
-  const rows = await loadCompleteGamificationRows("territorial_legend_award_proofs", (from, to) =>
-    awardProofQuery(supabase, userId, {}, true).order("proof_id", { ascending: true }).range(from, to));
+  const rows = await loadCompleteGamificationRows("territorial_legend_award_proofs", (from, to) => {
+    const page = awardProofQuery(supabase, userId, {}, true)
+      .order("proof_id", { ascending: true })
+      .range(from, to);
+    return page.then((result) => ({
+      ...result,
+      data: Array.isArray(result.data)
+        ? result.data.map((proof) => ({ ...proof, id: proof.proof_id }))
+        : result.data,
+    }));
+  });
   const proofs = rows.map((row) => {
     const proof = parseProof(row);
     if (!proof || proof.userId !== userId || proof.validityStatus !== "active" || proof.proofId !== row.id) {

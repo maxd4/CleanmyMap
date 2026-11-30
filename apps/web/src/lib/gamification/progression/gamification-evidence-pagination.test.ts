@@ -42,7 +42,7 @@ describe("complete gamification evidence", () => {
     { data: [], error: null, count: 100_001 },
     { data: [], error: null, count: -1 },
   ])("rejects an invalid or incomplete inventory: %j", async (page) => {
-    await expect(loadCompleteGamificationRows("facts", async () => page)).rejects.toThrow("Incomplete gamification evidence");
+    await expect(loadCompleteGamificationRows<{ id: string | null }>("facts", async () => page)).rejects.toThrow("Incomplete gamification evidence");
   });
 
   it("rejects a changing count and an intermediate transport error", async () => {
