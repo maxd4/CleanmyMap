@@ -742,7 +742,12 @@ le même contexte. Pour `live-local`, « frais » et « rechargement même conte
 décrivent l'état du cache HTTP du navigateur ; le cache serveur, système de
 fichiers ou réseau n'est pas froid. Le profil par défaut est un
 viewport desktop 1440 × 900, sur l'hôte courant (virtualisation non vérifiée) ;
-il ne simule pas un téléphone et ne prouve pas Safari sur macOS/iOS réel. Une
+une réponse `304 Not Modified` n'est admise que pour ce rechargement chaud et
+si l'URL, le mode et le contenu métier restent présents dans le document.
+Pour `/reports`, le runner mesure l'interface identifiable (titre, onglets et
+panneau actif) et marque séparément l'absence éventuelle de synthèse publique ;
+une synthèse vide n'est pas fabriquée pour le benchmark.
+Il ne simule pas un téléphone et ne prouve pas Safari sur macOS/iOS réel. Une
 exécution sur Next.js en développement ne constitue pas un chiffre de
 production : comparer les
 mêmes versions, build, données, session, matériel, viewport, modes et état de

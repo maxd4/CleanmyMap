@@ -357,6 +357,7 @@ async function sample(browser, engineName, route, mode, iteration) {
       return { ...safeMetadata, overlapWithPreviousItemCount };
     });
     const metrics = await page.evaluate(() => {
+      const visible = (selector) => [...document.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
       const nav = performance.getEntriesByType("navigation")[0];
       const resources = performance.getEntriesByType("resource");
       const scripts = resources.filter((entry) => entry.initiatorType === "script" || /\.m?js(?:\?|$)/u.test(entry.name));
@@ -378,13 +379,19 @@ async function sample(browser, engineName, route, mode, iteration) {
         title: document.title,
         modeApplied: document.documentElement.getAttribute("data-display-mode"),
         characteristicContentPresent: (() => {
-          const visible = (selector) => [...document.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
           if (location.pathname === "/") return visible("main h1, main [data-testid]");
           if (location.pathname === "/actions/map") return visible('[aria-label="Carte des actions"]');
           if (location.pathname === "/actions/new") return visible("[data-rubrique-report-root], form");
-          if (location.pathname === "/reports") return visible('[data-testid="reports-public-summary"], [data-testid="reports-layout"]');
+          if (location.pathname === "/reports") return visible('main h1') && visible('[data-testid="reports-page-tabs"]') && visible('[data-testid="reports-tab-content"]');
           return false;
         })(),
+        reportsSurface: location.pathname === "/reports" ? {
+          headingVisible: [...document.querySelectorAll("main h1")].some((element) => element.getClientRects().length > 0
+            && /rapports d['’]impact/iu.test(element.textContent ?? "")),
+          tabsVisible: [...document.querySelectorAll('[data-testid="reports-page-tabs"]')].some((element) => element.getClientRects().length > 0),
+          tabContentVisible: visible('[data-testid="reports-tab-content"]'),
+        } : null,
+        reportsPublicSummaryPresent: location.pathname === "/reports" && visible('[data-testid="reports-public-summary"]'),
         authenticated: Boolean(window.Clerk?.user?.id && window.Clerk?.session?.status === "active"),
         authenticationEvidence: window.Clerk?.user?.id && window.Clerk?.session?.status === "active" ? "clerk-active-browser-session" : "not-authenticated",
         lcpMs: state?.lcp ?? null,
@@ -420,12 +427,13 @@ async function sample(browser, engineName, route, mode, iteration) {
     const interactionDurationMs = route === "/actions/map" ? Math.round((performance.now() - interactionStartedAt) * 10) / 10 : null;
     const sampleRecord = {
       cacheState,
+      httpStatus: navigationResponse?.status() ?? null,
       navigationDurationMs,
       stabilizationDurationMs,
       interactionDurationMs,
-      httpStatus: navigationResponse?.status() ?? null,
       navigationError,
       ...metrics,
+      reportsDataAvailability: metrics?.reportsPublicSummaryPresent === true ? "public-summary" : route === "/reports" ? "summary-unavailable-shell-measured" : "not-applicable",
       mapItemCount: latestMapItemCount,
       mapApiQuietPeriodReached,
       interaction,

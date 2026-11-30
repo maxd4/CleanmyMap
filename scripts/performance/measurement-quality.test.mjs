@@ -23,6 +23,22 @@ test("sample acceptance checks route, mode, métier content, map data and effect
   });
 });
 
+test("304 is accepted only for a hot same-context navigation", () => {
+  const sample = { httpStatus: 304, cacheState: "same-context-reload", finalPath: "/", modeApplied: "sobre", characteristicContentPresent: true };
+  assert.deepEqual(validateSample(sample, { route: "/", mode: "sobre" }), { valid: true, exclusionReasons: [] });
+  assert.deepEqual(validateSample({ ...sample, cacheState: "fresh-context" }, { route: "/", mode: "sobre" }), {
+    valid: false,
+    exclusionReasons: ["navigation-status-not-200-or-valid-cache-304"],
+  });
+});
+
+test("reports shell is measurable without inventing a public data summary", () => {
+  const sample = { httpStatus: 200, finalPath: "/reports", modeApplied: "sobre", characteristicContentPresent: true,
+    reportsSurface: { headingVisible: true, tabsVisible: true, tabContentVisible: true }, reportsPublicSummaryPresent: false };
+  assert.deepEqual(validateSample(sample, { route: "/reports", mode: "sobre" }), { valid: true, exclusionReasons: [] });
+  assert.equal(validateSample({ ...sample, reportsSurface: { ...sample.reportsSurface, headingVisible: false } }, { route: "/reports", mode: "sobre" }).valid, false);
+});
+
 test("map quiet period requires completed requests and elapsed inactivity", () => {
   assert.equal(didMapApiReachQuietPeriod({ sawActivity: false, pendingRequests: 0, lastActivityAt: 0, now: 1000 }), false);
   assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 1, lastActivityAt: 0, now: 2000 }), false);

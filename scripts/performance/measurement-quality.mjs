@@ -12,11 +12,15 @@ export function classifyResourceTransfer({ transferSize, encodedBodySize, decode
 
 export function validateSample(sample, { route, mode, requireAuth = false } = {}) {
   const reasons = [];
-  if (sample.httpStatus !== 200) reasons.push("navigation-status-not-200");
+  if (sample.httpStatus !== 200 && !(sample.httpStatus === 304 && sample.cacheState === "same-context-reload")) {
+    reasons.push("navigation-status-not-200-or-valid-cache-304");
+  }
   if (sample.navigationError) reasons.push("navigation-failed");
   if (sample.finalPath !== route) reasons.push("final-url-does-not-match-route");
   if (sample.modeApplied !== mode) reasons.push("display-mode-not-applied");
-  if (!sample.characteristicContentPresent) reasons.push("route-content-missing");
+  const reportsSurfacePresent = route !== "/reports" || (sample.reportsSurface?.headingVisible === true
+    && sample.reportsSurface?.tabsVisible === true && sample.reportsSurface?.tabContentVisible === true);
+  if (!sample.characteristicContentPresent || !reportsSurfacePresent) reasons.push("route-content-missing");
   if (requireAuth && sample.authenticated !== true) reasons.push("effective-authentication-missing");
   if (route === "/actions/map") {
     if (!(sample.mapItemCount > 0)) reasons.push("map-data-missing");
