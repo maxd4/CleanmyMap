@@ -59,4 +59,31 @@ describe("Playwright Next validation config", () => {
       assert.equal(existsSync(new URL(`../../artifacts/validation/playwright-next/${runId}`, import.meta.url)), false);
     }
   });
+
+  it("waits for the server to close and cleans its owned output after SIGTERM", async () => {
+    const runId = randomUUID();
+    let child;
+    let notifySpawned;
+    const spawned = new Promise((resolve) => { notifySpawned = resolve; });
+    const resultPromise = runPlaywrightNextValidation({
+      profile: "interrupt-cleanup-test",
+      runId,
+      spawnProcess: () => {
+        child = new EventEmitter();
+        child.pid = process.pid;
+        child.kill = (signal) => {
+          setImmediate(() => child.emit("close", null, signal));
+          return true;
+        };
+        setImmediate(() => { child.emit("spawn"); notifySpawned(); });
+        return child;
+      },
+    });
+
+    await spawned;
+    process.emit("SIGTERM");
+
+    assert.equal(await resultPromise, 1);
+    assert.equal(existsSync(new URL(`../../artifacts/validation/playwright-next/${runId}`, import.meta.url)), false);
+  });
 });
