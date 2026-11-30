@@ -120,7 +120,9 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(testsJob, /validation-policy\.mjs --assert-full-suite/);
   assert.match(testsJob, /github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
   assert.match(testsJob, /web_coverage_relevant/);
-  assert.match(testsJob, /npm run test -w apps\/web/);
+  assert.match(testsJob, /npm run test:coverage -- --base-ref=/);
+  assert.match(testsJob, /coverage_enforcement_suspended == 'false'/);
+  assert.match(extractJob(workflow, "web-coverage"), /coverage_enforcement_suspended == 'true'/);
   assert.match(testsJob, /run-targeted-web-coverage\.mjs --base-ref/);
   assert.match(testsJob, /CMM_COVERAGE_BASE_SHA/);
   assert.match(testsJob, /coverage-targeted-tests\.json/);
@@ -151,7 +153,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const mobileJob = extractJob(workflow, "mobile-validation");
   assert.match(mobileJob, /^    needs: scope$/m);
   assert.match(mobileJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'/);
-  for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run test -w apps/mobile", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
+  for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run mobile:coverage", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
     assert.match(mobileJob, new RegExp(command.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")), command);
   }
   assert.match(mobileJob, /name: mobile-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}[\s\S]*artifacts\/coverage-publication/);
@@ -162,6 +164,8 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(mobileJob, /web_code_relevant != 'true'/);
   assert.doesNotMatch(mobileJob, /Mobile Vitest tests \(FULL only\)/);
   assert.doesNotMatch(mobileJob, /Mobile Vitest coverage comparison \(FULL only\)/);
+  assert.match(mobileJob, /coverage_enforcement_suspended == 'false'/);
+  assert.match(mobileJob, /coverage_enforcement_suspended == 'true'/);
   assert.match(workflow, /build_relevant: \$\{\{ steps\.detect-scope\.outputs\.build_relevant \}\}/);
   assert.match(workflow, /web_coverage_relevant: \$\{\{ steps\.detect-scope\.outputs\.web_coverage_relevant \}\}/);
   const scopeJob = extractJob(workflow, "scope");

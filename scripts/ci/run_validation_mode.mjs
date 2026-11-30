@@ -19,6 +19,7 @@ import {
 import { resolveDeployCandidate } from "./deploy-validation.mjs";
 import { runCoveragePublicationGate } from "./coverage-publication.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
+import { writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import {
   assertWorktreeCandidateStable,
@@ -808,6 +809,24 @@ export async function runValidationMode(
           commitMessage: options.commitMessage,
           runPreCommit: runtime.runPreCommit ?? true,
         });
+        if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(committed.commitSha)) {
+          writeExplicitCommitAttribution({
+            repositoryRoot,
+            commitSha: committed.commitSha,
+            files: publicationCandidate.candidateFiles,
+            recordedBy: "run_validation_mode --candidate-file",
+          });
+        }
+        for (const attribution of options.publishAttributions) {
+          if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(attribution.commitSha)) {
+            writeExplicitCommitAttribution({
+              repositoryRoot,
+              commitSha: attribution.commitSha,
+              files: attribution.files,
+              recordedBy: "run_validation_mode --publish-attribution",
+            });
+          }
+        }
         const finalScope = await resolveDeployCandidate({
           repositoryRoot,
           candidateSha: committed.commitSha,

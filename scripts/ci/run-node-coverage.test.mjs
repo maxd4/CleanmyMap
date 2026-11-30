@@ -78,6 +78,22 @@ test("suspended Node coverage runs the behavioral suite with exact candidate ide
   assert.deepEqual(JSON.parse(calls[0].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY), identity);
 });
 
+test("active Node coverage instruments the behavioral suite and writes publication proof", () => {
+  const calls = [];
+  assert.equal(runNodeCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    candidateIdentity: () => null,
+    coveragePolicy: { suspension: { active: false } },
+    c8Executable: "c8-test",
+    npmExecutable: "npm-test",
+    nodeExecutable: "node-test",
+  }), 0);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].executable, "c8-test");
+  assert.ok(calls[0].args.includes("test:scripts"));
+  assert.deepEqual(calls[1], { executable: "node-test", args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=node"] });
+});
+
 test("Node WORKTREE_LIVE diagnostics run without being promoted to exact proof", () => {
   const calls = [];
   const identity = {

@@ -20,6 +20,7 @@ import { COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, i
 import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths.mjs";
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
+import { verifyBehavioralValidationProof, writeBehavioralValidationProof } from "./behavioral-validation-proof.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 function gitText(args) {
@@ -241,6 +242,8 @@ export function runTargetedWebCoverage({
 } = {}) {
   const runVitestFn = dependencies.runVitest ?? runVitest;
   const createTestManifestFn = dependencies.createTestManifest ?? createTestManifest;
+  const verifyBehavioralProofFn = dependencies.verifyBehavioralValidationProof ?? verifyBehavioralValidationProof;
+  const writeBehavioralProofFn = dependencies.writeBehavioralValidationProof ?? writeBehavioralValidationProof;
   const writeCoverageEvidenceFn = dependencies.writeCoverageEvidence ?? writeCoverageEvidence;
   const writeCoveragePublicationProofFn = dependencies.writeCoveragePublicationProof ?? writeCoveragePublicationProof;
   const runCoveragePublicationGateFn = dependencies.runCoveragePublicationGate ?? runCoveragePublicationGate;
@@ -329,6 +332,27 @@ export function runTargetedWebCoverage({
     const diagnosticPath = persistDiagnosticFn(context);
     if (diagnosticPath) console.log(`COVERAGE_DIAGNOSTICS_WRITTEN: ${diagnosticPath}`);
   };
+  const proofRepositoryRoot = env.CMM_CANONICAL_REPO_ROOT || root;
+  const reusableBehavior = verifyBehavioralProofFn({
+    repositoryRoot: proofRepositoryRoot,
+    candidateSha,
+    baseSha,
+  });
+  if (reusableBehavior.verified && (!fullSuite || reusableBehavior.proof.method === "vitest-full")) {
+    const gateResult = runGate();
+    if (gateResult) {
+      context.testExecution = { status: "PASS", reused: true };
+      context.testManifest = {
+        candidateSha,
+        baseSha,
+        testCount: reusableBehavior.proof.testCount,
+        testFiles: reusableBehavior.proof.testFiles,
+      };
+      persistResult();
+      console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} evidence=REUSED`);
+      return context;
+    }
+  }
   const proofPath = path.join(context.reportRoot, "coverage-publication-proof.json");
   const reusableProof = !fullSuite && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible && !fs.existsSync(proofPath)
     ? findReusableWebCoverageProofFn(root, candidateSha, env.CMM_COVERAGE_PUBLICATION_ROOT)
@@ -362,6 +386,24 @@ export function runTargetedWebCoverage({
   try {
     const vitest = runVitestFn({ fullSuite, files: context.files, coverageEnabled });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
+    try {
+      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+    } catch (error) {
+      console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (context.testManifest) {
+      try {
+      writeBehavioralProofFn({
+        repositoryRoot: proofRepositoryRoot,
+        candidateSha,
+        baseSha,
+        method,
+        testManifest: context.testManifest,
+      });
+      } catch (error) {
+        console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     if (coveragePolicy.suspension?.active === true) {
       runGate();
       context.proofStatus = "SUSPENDED";
@@ -378,8 +420,10 @@ export function runTargetedWebCoverage({
       if (gateResult?.status !== "EXEMPT_SMALL_DIFF") throw new Error("Small-diff exemption did not match the publication gate decision.");
       return context;
     }
+    if (!context.testManifest) {
+      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+    }
     const evidenceStartedAt = performance.now();
-    context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
     env.CMM_COVERAGE_BASE_SHA = baseSha;
     const initialSummaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
     const initialLcovPath = path.join(root, "apps/web/coverage/lcov.info");

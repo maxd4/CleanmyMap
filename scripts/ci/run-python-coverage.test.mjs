@@ -57,6 +57,21 @@ test("suspended Python coverage runs behavioral pytest without generating V8 rep
   ]);
 });
 
+test("active Python coverage measures behavioral pytest and writes publication proof", () => {
+  const calls = [];
+  assert.equal(runPythonCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    pythonExecutable: "python-test",
+    nodeExecutable: "node-test",
+    candidateIdentity: () => null,
+    coveragePolicy: { suspension: { active: false } },
+  }), 0);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0], pythonCoverageCommands({ pythonExecutable: "python-test" })[0]);
+  assert.deepEqual(calls[1], pythonCoverageCommands({ pythonExecutable: "python-test" })[1]);
+  assert.deepEqual(calls[2], { executable: "node-test", args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=python"] });
+});
+
 test("Python behavioral test failures remain blocking while coverage is suspended", () => {
   const calls = [];
   const spawn = (executable, args) => {

@@ -17,7 +17,9 @@ function readOwner(file) {
   try {
     const owner = JSON.parse(fs.readFileSync(file, "utf8"));
     if (owner.version !== 1 || !Number.isSafeInteger(owner.pid) || owner.pid < 1
-      || typeof owner.token !== "string" || typeof owner.host !== "string") return null;
+      || typeof owner.token !== "string" || owner.token.length < 16
+      || typeof owner.host !== "string" || owner.host.length === 0
+      || !Number.isFinite(Date.parse(owner.startedAt))) return null;
     return owner;
   } catch { return null; }
 }
@@ -31,17 +33,28 @@ function pause(ms) {
 }
 
 export function acquirePublicationFinalizationLock({ repositoryRoot = process.cwd(), candidateSha = "unknown", ownerPid = process.pid, timeoutMs = 120_000 } = {}) {
+  if (!Number.isSafeInteger(ownerPid) || ownerPid < 1) throw new Error("FINALIZATION_LOCK_OWNER_INVALID: owner PID must be a positive integer.");
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 300_000) {
+    throw new Error("FINALIZATION_LOCK_TIMEOUT_INVALID: timeout must be between 0 and 300000 ms.");
+  }
   const file = lockPath(repositoryRoot);
   const token = randomUUID();
   const owner = { version: 1, pid: ownerPid, host: os.hostname(), token, candidateSha, startedAt: new Date().toISOString() };
   const deadline = Date.now() + timeoutMs;
+  let waitMs = 40;
   while (true) {
+    const temporary = `${file}.${process.pid}-${token}.tmp`;
     try {
-      const descriptor = fs.openSync(file, "wx");
-      try { fs.writeFileSync(descriptor, `${JSON.stringify(owner, null, 2)}\n`, "utf8"); }
-      finally { fs.closeSync(descriptor); }
+      const descriptor = fs.openSync(temporary, "wx", 0o600);
+      try {
+        fs.writeFileSync(descriptor, `${JSON.stringify(owner, null, 2)}\n`, "utf8");
+        fs.fsyncSync(descriptor);
+      } finally { fs.closeSync(descriptor); }
+      fs.linkSync(temporary, file);
+      fs.unlinkSync(temporary);
       return { token, file, owner, release: () => releasePublicationFinalizationLock({ file, token }) };
     } catch (error) {
+      try { fs.unlinkSync(temporary); } catch { /* only this unique attempt's temp file */ }
       if (error?.code !== "EEXIST") throw error;
     }
 
@@ -53,7 +66,8 @@ export function acquirePublicationFinalizationLock({ repositoryRoot = process.cw
     }
     if (existing.host !== os.hostname() || processAlive(existing.pid)) {
       if (Date.now() >= deadline) throw new Error(`FINALIZATION_LOCK_BUSY: pid=${existing.pid} candidate=${existing.candidateSha}.`);
-      pause(100);
+      pause(Math.min(waitMs, Math.max(1, deadline - Date.now())));
+      waitMs = Math.min(500, Math.ceil(waitMs * 1.6));
       continue;
     }
 
@@ -73,9 +87,22 @@ export function acquirePublicationFinalizationLock({ repositoryRoot = process.cw
 }
 
 export function releasePublicationFinalizationLock({ file, token } = {}) {
-  const current = readOwner(file);
-  if (!current || current.token !== token) throw new Error("FINALIZATION_LOCK_RELEASE_REFUSED: owner token mismatch.");
-  fs.unlinkSync(file);
+  if (typeof file !== "string" || typeof token !== "string") throw new Error("FINALIZATION_LOCK_RELEASE_REFUSED: lock identity is incomplete.");
+  const claimed = `${file}.${process.pid}-${randomUUID()}.release`;
+  try { fs.renameSync(file, claimed); }
+  catch (error) {
+    if (error?.code === "ENOENT") throw new Error("FINALIZATION_LOCK_RELEASE_REFUSED: lock no longer exists.");
+    throw error;
+  }
+  const current = readOwner(claimed);
+  if (!current || current.token !== token) {
+    try { fs.linkSync(claimed, file); fs.unlinkSync(claimed); }
+    catch (restoreError) {
+      if (restoreError?.code !== "EEXIST") throw new Error("FINALIZATION_LOCK_RELEASE_UNCERTAIN: lock identity changed; recovery file preserved.");
+    }
+    throw new Error("FINALIZATION_LOCK_RELEASE_REFUSED: owner token mismatch.");
+  }
+  fs.unlinkSync(claimed);
   return true;
 }
 

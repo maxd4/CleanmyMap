@@ -248,7 +248,7 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
       attributedCommits: incomplete,
       verifyAuthorization: async () => ({ login: "publisher" }),
       sleep: async () => {},
-    }), new RegExp(`PUBLISH_COMMIT_ATTRIBUTION_REQUIRED.*${foreignAddSha}`));
+    }), new RegExp(`PUBLISH_ATTRIBUTION_REQUIRED.*${foreignAddSha}`));
     assert.equal(git(["rev-parse", "origin/main"]), remoteSha);
 
     const published = await publishMainImpl({
@@ -448,33 +448,79 @@ test("keeps bounded retries for a transient concurrent push rejection", async ()
     ],
   });
 
-  const published = await publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {}, backoffMs: 1 });
+  let locked = false;
+  const published = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    sleep: async () => { assert.equal(locked, false, "retry backoff must not hold finalization lock"); },
+    backoffMs: 1,
+    acquireFinalizationLock: () => {
+      locked = true;
+      return { token: "retry-lock-token", release: () => { locked = false; } };
+    },
+  });
 
   assert.equal(published, "candidate");
   assert.deepEqual(pushCalls(fake), [
     ["push", "origin", "candidate:refs/heads/main"],
     ["push", "origin", "candidate:refs/heads/main"],
   ]);
-  assert.equal(fake.calls.filter((args) => args[0] === "fetch").length, 3);
+  assert.equal(fake.calls.filter((args) => args[0] === "fetch").length, 5);
 });
 
-test("does not silently adopt a local commit during a bounded retry", async () => {
+test("revalidates a compatible local commit that arrives during publisher validation", async () => {
   const fake = fakeGit({
-    pushResults: [{ status: 1, stdout: "", stderr: "rejected non-fast-forward" }],
     parents: { candidate: "base", local2: "candidate" },
     onHeadRead: ({ headReads, state }) => {
-      if (headReads === 4) {
+      if (headReads === 3) {
         state.local = "local2";
         state.branch = "local2";
       }
     },
   });
 
-  await assert.rejects(
-    publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {}, backoffMs: 1 }),
-    /Local main changed after a concurrent push rejection.*candidate candidate.*Reconcile/,
-  );
-  assert.equal(pushCalls(fake).length, 1);
+  const validatedCandidates = [];
+  const attributedCommits = [{ commitSha: "candidate", files: ["AGENTS.md"] }];
+  const published = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    sleep: async () => {},
+    backoffMs: 1,
+    coverageGate: ({ candidateSha }) => {
+      validatedCandidates.push(candidateSha);
+      if (candidateSha === "candidate") attributedCommits.push({ commitSha: "local2", files: ["AGENTS.md"] });
+    },
+    attributedCommits,
+  });
+  assert.equal(published, "local2");
+  assert.deepEqual(validatedCandidates, ["candidate", "local2"]);
+  assert.deepEqual(pushCalls(fake), [["push", "origin", "local2:refs/heads/main"]]);
+});
+
+test("runs behavioral and authorization checks before acquiring the finalization lock", async () => {
+  const fake = fakeGit();
+  let locked = false;
+  const callsUnderLock = [];
+  const published = await publishMain({
+    runGitCommand: (args) => {
+      if (locked) callsUnderLock.push(args[0]);
+      return fake.runGitCommand(args);
+    },
+    attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }],
+    coverageGate: () => assert.equal(locked, false, "long validation must not hold finalization lock"),
+    verifyAuthorization: async () => {
+      assert.equal(locked, false, "remote authorization checks must not hold finalization lock");
+      return { login: "publisher" };
+    },
+    acquireFinalizationLock: () => {
+      assert.equal(locked, false);
+      locked = true;
+      return { token: "test-finalization-token", release: () => { locked = false; } };
+    },
+  });
+
+  assert.equal(published, "candidate");
+  assert.equal(locked, false, "finalization lock is released after push verification");
+  assert.ok(callsUnderLock.includes("fetch"));
+  assert.ok(callsUnderLock.includes("push"));
 });
 
 test("does not silently merge a divergent main or force-push it", async () => {
@@ -568,7 +614,7 @@ test("blocks generated candidate files without blocking unrelated dirty paths", 
   }
 });
 
-test("commits exactly the validated tree and leaves no attributed file uncommitted", () => {
+test("commits exactly the validated tree and synchronizes clean attributed paths", () => {
   const root = fixtureRepository();
   try {
     const file = path.join(root, "apps", "web", "src", "page.tsx");
@@ -624,6 +670,29 @@ test("commits attributed files without consuming another writer's staged changes
     assert.match(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }), /A  foreign-staged\.txt/);
     assert.match(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }), / M README\.md/);
     assert.match(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }), /\?\? foreign-untracked\.txt/);
+    candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("does not overwrite another writer's staged version of an attributed path", () => {
+  const root = fixtureRepository();
+  try {
+    const file = path.join(root, "apps", "web", "src", "shared.ts");
+    fs.writeFileSync(file, "export const owner = 'candidate';\n");
+    execFileSync("git", ["add", "--", "apps/web/src/shared.ts"], { cwd: root });
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/shared.ts"] });
+    const otherWriterVersion = "export const owner = 'other-writer';\n";
+    fs.writeFileSync(file, otherWriterVersion);
+    execFileSync("git", ["add", "--", "apps/web/src/shared.ts"], { cwd: root });
+    fs.writeFileSync(file, "export const owner = 'candidate';\n");
+
+    const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+    const committedContent = execFileSync("git", ["show", `${committed.commitSha}:apps/web/src/shared.ts`], { cwd: root, encoding: "utf8" });
+    const stagedContent = execFileSync("git", ["show", ":apps/web/src/shared.ts"], { cwd: root, encoding: "utf8" });
+    assert.equal(committedContent, "export const owner = 'candidate';\n");
+    assert.equal(stagedContent, otherWriterVersion);
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });

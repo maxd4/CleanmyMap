@@ -834,13 +834,18 @@ function runCoveragePublicationGateImpl({
   priorDeficitResolver = hasPriorCoverageDeficit,
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
+  const exactCandidateSha = gitSha(repositoryRoot, candidateSha);
+  if (exactCandidateSha.toLowerCase() !== String(candidateSha).toLowerCase()) {
+    throw new Error(`Coverage candidate identity mismatch: expected ${candidateSha}, resolved ${exactCandidateSha}.`);
+  }
+  const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha: exactCandidateSha });
+  const exactBaseSha = baseRef ? gitSha(repositoryRoot, baseRef) : null;
   if (policy.suspension?.active === true) {
-    const selection = getCoveragePublicationRequirements({ changedFiles: [], policy });
+    const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy });
     console.log("COVERAGE_PUBLICATION_GATE: OBSERVE (enforcement suspended)");
+    if (selection.sqlRequiresPostgresProof) console.log("COVERAGE_SQL_STATUS: DEFERRED_TO_POSTGRESQL_PROOF");
     return { status: "OBSERVE", selection, results: [] };
   }
-  const exactChangedFiles = candidateDiffResolver({ repositoryRoot, baseRef, candidateSha });
-  const exactBaseSha = baseRef ? gitSha(repositoryRoot, baseRef) : null;
   const diffStats = exactBaseSha ? diffStatsResolver({ repositoryRoot, baseRef: exactBaseSha, candidateSha }) : null;
   const existingDeficit = exactBaseSha ? priorDeficitResolver({ repositoryRoot, baseSha: exactBaseSha, candidateSha }) : false;
   const candidateFiles = getCandidateInstrumentableWebFiles({ repositoryRoot, baseRef, candidateSha, changedFiles: exactChangedFiles })

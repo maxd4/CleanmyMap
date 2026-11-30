@@ -158,7 +158,7 @@
     "mobile:metro-env": "npm run test:metro-env -w apps/mobile",
     "mobile:ui:preflight": "npm run ui:preflight -w apps/mobile",
     "mobile:ui:preflight:test": "npm run test:ui:preflight -w apps/mobile",
-    "mobile:coverage": "npm run test:coverage -w apps/mobile && node scripts/checks/write-coverage-evidence.mjs --scope=mobile",
+    "mobile:coverage": "node scripts/ci/run-mobile-coverage.mjs",
     "quality:mobile-coverage": "npm run mobile:coverage && node scripts/checks/check-coverage.mjs --scope=mobile",
     "precommit:guard": "node scripts/ci/run-powershell.mjs scripts/ci/pre_commit_guard.ps1",
     "prepush:guard": "node scripts/ci/run-powershell.mjs scripts/ci/pre_push_guard.ps1",

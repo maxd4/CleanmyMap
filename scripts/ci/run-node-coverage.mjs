@@ -55,6 +55,7 @@ export function runNodeCoverage({
       scope,
     });
   },
+  coveragePolicy = COVERAGE_ENFORCEMENT_POLICY,
 } = {}) {
   let identity;
   try {
@@ -72,7 +73,7 @@ export function runNodeCoverage({
   }
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (node)`);
 
-  if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+  if (coveragePolicy.suspension?.active === true) {
     const tests = spawn(npmExecutable, ["run", "test:scripts"], {
       cwd: repositoryRoot,
       stdio: "inherit",

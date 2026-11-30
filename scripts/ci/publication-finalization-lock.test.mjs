@@ -37,7 +37,7 @@ test("recovers only a lock whose same-host owner process is demonstrably absent"
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const gitDir = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   const lock = path.join(gitDir, "cleanmymap-finalization.lock");
-  fs.writeFileSync(lock, JSON.stringify({ version: 1, pid: Number.MAX_SAFE_INTEGER, host: os.hostname(), token: "stale", candidateSha: "c".repeat(40), startedAt: "2020-01-01T00:00:00.000Z" }));
+  fs.writeFileSync(lock, JSON.stringify({ version: 1, pid: Number.MAX_SAFE_INTEGER, host: os.hostname(), token: "stale-owner-token", candidateSha: "c".repeat(40), startedAt: "2020-01-01T00:00:00.000Z" }));
   const acquired = acquirePublicationFinalizationLock({ repositoryRoot: root, candidateSha: "d".repeat(40) });
   assert.equal(acquired.owner.candidateSha, "d".repeat(40));
   assert.equal(acquired.release(), true);

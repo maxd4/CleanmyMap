@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  assertFullCoverageCandidateIdentity,
   assertFullCoverageJobs,
   parseCoverageJobResults,
   validateFullCoverageArtifacts,
@@ -15,6 +16,12 @@ const successJobs = Object.fromEntries([
   ["node-coverage", "success"],
   ["python-validation", "success"],
 ].map(([id, result]) => [id, { result }]));
+
+test("FULL candidate identity remains fail-closed independently of coverage policy", () => {
+  const candidateSha = "a".repeat(40);
+  assert.equal(assertFullCoverageCandidateIdentity({ candidateSha, resolvedCandidateSha: candidateSha }), candidateSha);
+  assert.throws(() => assertFullCoverageCandidateIdentity({ candidateSha, resolvedCandidateSha: "b".repeat(40) }), /identity mismatch/);
+});
 
 test("FULL requires Web, mobile, Node and Python jobs to succeed", () => {
   assert.equal(assertFullCoverageJobs(successJobs).length, 5);

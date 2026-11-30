@@ -54,6 +54,7 @@ export function runPythonCoverage({
       scope,
     });
   },
+  coveragePolicy = COVERAGE_ENFORCEMENT_POLICY,
 } = {}) {
   let identity;
   try {
@@ -65,8 +66,10 @@ export function runPythonCoverage({
   const executionEnvironment = { ...process.env };
   if (identity?.verified) {
     executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY = JSON.stringify(identity);
+  } else {
+    delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
-  if (COVERAGE_ENFORCEMENT_POLICY.suspension?.active === true) {
+  if (coveragePolicy.suspension?.active === true) {
     const tests = spawn(pythonExecutable, ["-m", "pytest", "-q", "maintenance/python/tests"], {
       cwd: repositoryRoot,
       stdio: "inherit",

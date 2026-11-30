@@ -47,6 +47,7 @@ jobs:
       web_coverage_relevant: ${{ steps.detect-scope.outputs.web_coverage_relevant }}
       node_coverage_relevant: ${{ steps.detect-scope.outputs.node_coverage_relevant }}
       python_coverage_relevant: ${{ steps.detect-scope.outputs.python_coverage_relevant }}
+      coverage_enforcement_suspended: ${{ steps.coverage-policy.outputs.suspended }}
 
     steps:
       - name: Checkout
@@ -55,6 +56,14 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Read canonical coverage enforcement state
+        id: coverage-policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-policy.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
+          echo "suspended=$suspended" >> "$GITHUB_OUTPUT"
 
       - name: Detect scope
         id: detect-scope
@@ -390,7 +399,7 @@ jobs:
         run: npm run test:coverage:python
 
       - name: Upload Python coverage provenance
-        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false' && (needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: python-coverage-evidence-${{ env.CANDIDATE_SHA }}
@@ -538,7 +547,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Resolve exact coverage base
-        if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'true' || needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         env:
           COVERAGE_BASE_CANDIDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         shell: bash
@@ -558,13 +567,13 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.validation_mode }}" = "FULL" ]; then
             node scripts/checks/validation-policy.mjs --assert-full-suite
-            npm run test -w apps/web
+            npm run test:coverage -- --base-ref="$CMM_COVERAGE_BASE_SHA"
           else
             node scripts/ci/run-targeted-web-coverage.mjs --base-ref="$CMM_COVERAGE_BASE_SHA"
           fi
 
       - name: Upload Web coverage evidence (relevant candidate)
-        if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false' && (needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: web-coverage-evidence-${{ env.CANDIDATE_SHA }}
@@ -578,7 +587,7 @@ jobs:
           retention-days: 1
 
       - name: Upload targeted coverage diagnostics after a gate failure
-        if: failure() && (needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'))
+        if: failure() && needs.scope.outputs.coverage_enforcement_suspended == 'false' && (needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: coverage-diagnostics-${{ env.CANDIDATE_SHA }}
@@ -634,6 +643,7 @@ jobs:
           echo "CMM_COVERAGE_BASE_SHA=$base" >> "$GITHUB_ENV"
 
       - name: Download Web coverage evidence
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: web-coverage-evidence-${{ env.CANDIDATE_SHA }}
@@ -643,6 +653,7 @@ jobs:
           path: .
 
       - name: Verify Web coverage artifact layout
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -654,6 +665,7 @@ jobs:
           fi
 
       - name: Web coverage comparison from existing evidence
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -662,6 +674,10 @@ jobs:
           else
             node scripts/ci/coverage-publication.mjs --candidate-ref="$CANDIDATE_SHA" --base-ref="$CMM_COVERAGE_BASE_SHA"
           fi
+
+      - name: Web coverage observation while enforcement is suspended
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'true'
+        run: node scripts/ci/coverage-publication.mjs --candidate-ref="$CANDIDATE_SHA" --base-ref="$CMM_COVERAGE_BASE_SHA"
 
   node-coverage:
     needs: scope
@@ -699,6 +715,7 @@ jobs:
           npm run test:coverage:node
 
       - name: Upload Node coverage provenance
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: node-coverage-evidence-${{ env.CANDIDATE_SHA }}
@@ -826,14 +843,19 @@ jobs:
       - name: Mobile typecheck
         run: npm run mobile:typecheck
 
-      - name: Mobile behavioral tests
-        run: npm run test -w apps/mobile
+      - name: Mobile Vitest tests (behavioral and coverage observation)
+        run: npm run mobile:coverage
 
       - name: Mobile Vitest coverage comparison from existing evidence
-        if: needs.scope.outputs.mobile_code_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false' && (needs.scope.outputs.mobile_code_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'))
+        run: node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary
+
+      - name: Mobile Vitest coverage comparison observation while enforcement is suspended
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'true'
         run: node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary
 
       - name: Upload Mobile coverage provenance
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mobile-coverage-evidence-${{ env.CANDIDATE_SHA }}
@@ -863,7 +885,7 @@ jobs:
 
   full-coverage-gate:
     name: FULL coverage gate
-    needs: [web-tests, web-coverage, mobile-validation, node-coverage, python-validation]
+    needs: [scope, web-tests, web-coverage, mobile-validation, node-coverage, python-validation]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -893,6 +915,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Download all FULL coverage evidence
+        if: needs.scope.outputs.coverage_enforcement_suspended == 'false'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

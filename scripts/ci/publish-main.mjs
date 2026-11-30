@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
+import { verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -65,13 +65,6 @@ function inventoryWorktree(repositoryRoot) {
   const staged = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--"], { env });
   const untracked = gitTextAt(repositoryRoot, ["ls-files", "--others", "--exclude-standard"], { env });
   return sortedUnique(`${tracked}\n${staged}\n${untracked}`.split(/\r?\n/));
-}
-
-function inventoryIgnored(repositoryRoot) {
-  return sortedUnique(
-    gitTextAt(repositoryRoot, ["ls-files", "--others", "--ignored", "--exclude-standard"], { env: worktreeGitEnv() })
-      .split(/\r?\n/),
-  );
 }
 
 function hasGeneratedPath(file) {
@@ -134,13 +127,14 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
   }
 
   const index = createTemporaryIndex(repositoryRoot);
+  const callerIndexEnv = { ...process.env };
   try {
     const candidate = stageCandidateIntoIndex(repositoryRoot, index, attributedFiles);
     return {
       repositoryRoot,
       baseSha: gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]),
+      callerIndexEnv,
       candidateFiles: attributedFiles,
-      ignoredFiles: inventoryIgnored(repositoryRoot),
       candidateTreeSha: candidate.treeSha,
       worktreeFingerprint: candidateFingerprint(repositoryRoot, attributedFiles),
       indexPath: index.indexPath,
@@ -171,7 +165,15 @@ export function commitCandidate({
   runCommand = (executable, args, env = process.env) => spawnSync(
     process.platform === "win32" && executable === "npm" ? "npm.cmd" : executable,
     args,
-    { cwd: repositoryRoot, env, encoding: "utf8", stdio: "inherit" },
+    {
+      cwd: repositoryRoot,
+      env,
+      encoding: "utf8",
+      stdio: "inherit",
+      // Windows cannot spawn npm.cmd directly without a command shell. The
+      // caller uses fixed internal hook arguments, not user-provided input.
+      shell: process.platform === "win32" && executable === "npm",
+    },
   ),
 } = {}) {
   if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_CANDIDATE_EMPTY");
@@ -191,9 +193,24 @@ export function commitCandidate({
   if (committedTreeSha !== candidate.candidateTreeSha) {
     throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
   }
-  const callerIndexEnv = { ...process.env };
-  delete callerIndexEnv.GIT_INDEX_FILE;
-  runGitAt(repositoryRoot, ["add", "--", ...candidate.candidateFiles], { env: callerIndexEnv });
+  for (const file of candidate.candidateFiles) {
+    const stagedDelta = runGitAt(repositoryRoot, ["diff", "--cached", "--quiet", candidate.baseSha, "--", file], {
+      env: candidate.callerIndexEnv,
+      allowFailure: true,
+    });
+    if (stagedDelta.status === 1) continue;
+    if (stagedDelta.status !== 0) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_UNVERIFIED: ${file}`);
+    const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: candidate.callerIndexEnv });
+    const entry = committedEntry.stdout.split("\0").filter(Boolean)[0];
+    if (!entry) {
+      runGitAt(repositoryRoot, ["update-index", "--force-remove", "--", file], { env: candidate.callerIndexEnv });
+      continue;
+    }
+    const tab = entry.indexOf("\t");
+    const [mode, objectType, objectSha] = entry.slice(0, tab).split(" ");
+    if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
+    runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: candidate.callerIndexEnv });
+  }
   return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
 }
 
@@ -323,6 +340,7 @@ export function validatePushBypassAcknowledgement(output) {
 }
 
 export async function publishMain({
+  repositoryRoot = process.cwd(),
   runGitCommand = runGit,
   sleep = waitMs,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
@@ -332,9 +350,15 @@ export async function publishMain({
   verifyAuthorization = verifyGitHubPushAuthorization,
   expectedRemoteSha = "",
   attributedCommits: rawAttributedCommits = null,
+  acquireFinalizationLock = null,
 } = {}) {
   assertMain(runGitCommand);
   assertNoOperationInProgress(runGitCommand);
+  for (const attribution of rawAttributedCommits ?? []) {
+    if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(attribution?.commitSha ?? "")) {
+      writeExplicitCommitAttribution({ repositoryRoot, commitSha: attribution.commitSha, files: attribution.files, recordedBy: "publish-main explicit attribution" });
+    }
+  }
 
   let candidateSha = null;
 
@@ -346,10 +370,10 @@ export async function publishMain({
       throw new Error(`git fetch origin main failed: ${(fetch.stderr || fetch.stdout).trim()}`);
     }
 
-    if (candidateSha === null) {
-      candidateSha = assertLocalMainMatchesCandidate(runGitCommand, "when establishing the candidate");
-    } else {
-      assertCandidateIsCurrent(runGitCommand, candidateSha, "during a bounded retry");
+    const currentCandidateSha = assertLocalMainMatchesCandidate(runGitCommand, "when establishing or refreshing the candidate");
+    if (candidateSha !== currentCandidateSha) {
+      if (candidateSha !== null) log(`Local main advanced compatibly during validation; recalculating candidate ${currentCandidateSha}.`);
+      candidateSha = currentCandidateSha;
     }
 
     const remoteSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
@@ -375,7 +399,7 @@ export async function publishMain({
 
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
     const attributionStartedAt = performance.now();
-    verifyPublishedCommitAttributions({ remoteSha, candidateSha, attributedCommits: rawAttributedCommits, runGitCommand });
+    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha, attributedCommits: rawAttributedCommits, runGitCommand });
     logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
     if (coverageGate) {
       const coverageStartedAt = performance.now();
@@ -387,17 +411,39 @@ export async function publishMain({
     const authorizationStartedAt = performance.now();
     await verifyAuthorization({ pushUrl, candidateSha, remoteSha, targetRef: "refs/heads/main" });
     logElapsed("PUBLISH_AUTHORIZATION", authorizationStartedAt);
-    assertCandidateIsCurrent(runGitCommand, candidateSha, "after GitHub authorization verification");
-    if (resolveSinglePushDestination(runGitCommand) !== pushUrl) {
-      throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
-    }
-    const pushStartedAt = performance.now();
-    const push = runGitCommand(["push", "origin", `${candidateSha}:refs/heads/main`]);
-    logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
-    const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
-    const authorizedUpdateBypass = validatePushBypassAcknowledgement(pushOutput);
-    if (authorizedUpdateBypass) log("GitHub acknowledged the configured main update ruleset bypass; pre-push guards remain mandatory.");
-    if (push.status === 0) {
+    const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+    const finalizationLock = acquireFinalizationLock?.({ candidateSha });
+    if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+    let retryAfterFinalization = false;
+    try {
+      const finalFetch = runGitCommand(["fetch", "origin", "main"]);
+      if (finalFetch.status !== 0) throw new Error(`Finalization fetch failed: ${(finalFetch.stderr || finalFetch.stdout).trim()}`);
+      const lockedCandidateSha = assertLocalMainMatchesCandidate(runGitCommand, "after acquiring publication finalization");
+      if (lockedCandidateSha !== candidateSha) {
+        candidateSha = lockedCandidateSha;
+        log(`Local main advanced before finalization; retrying exact candidate ${candidateSha}.`);
+        continue;
+      }
+      const lockedRemoteSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
+      if (lockedRemoteSha !== remoteSha) {
+        if (expectedRemoteSha) throw new Error(`origin/main changed during DEPLOY publication: expected ${expectedRemoteSha}, found ${lockedRemoteSha}.`);
+        if (lockedRemoteSha === candidateSha) {
+          log(`main already converged at candidate ${candidateSha} during finalization.`);
+          return candidateSha;
+        }
+        log(`origin/main advanced during validation; recalculating candidate requirements from ${lockedRemoteSha}.`);
+        continue;
+      }
+      if (resolveSinglePushDestination(runGitCommand) !== pushUrl) {
+        throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
+      }
+      const pushStartedAt = performance.now();
+      const push = runGitCommand(["push", "origin", `${candidateSha}:refs/heads/main`]);
+      logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
+      const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
+      const authorizedUpdateBypass = validatePushBypassAcknowledgement(pushOutput);
+      if (authorizedUpdateBypass) log("GitHub acknowledged the configured main update ruleset bypass; pre-push guards remain mandatory.");
+      if (push.status === 0) {
       const verifyFetchStartedAt = performance.now();
       const verifyFetch = runGitCommand(["fetch", "origin", "main"]);
       logElapsed("PUBLISH_POST_PUSH_FETCH", verifyFetchStartedAt);
@@ -422,15 +468,22 @@ export async function publishMain({
       }
 
       throw new Error("origin/main advanced to an incompatible SHA after push; resolve the divergence explicitly before publishing.");
-    }
+      }
 
-    if (!isRetryablePushRace(push) || attempt === maxAttempts) {
-      throw new Error(`git push candidate ${candidateSha}:refs/heads/main failed: ${(push.stderr || push.stdout).trim()}`);
-    }
+      if (!isRetryablePushRace(push) || attempt === maxAttempts) {
+        throw new Error(`git push candidate ${candidateSha}:refs/heads/main failed: ${(push.stderr || push.stdout).trim()}`);
+      }
 
-    assertCandidateIsCurrent(runGitCommand, candidateSha, "after a concurrent push rejection");
-    log(`Concurrent push detected; waiting before retry ${attempt + 1}/${maxAttempts}.`);
-    await sleep(backoffMs * attempt);
+      retryAfterFinalization = true;
+    } finally {
+      if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
+      if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+      else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousLockToken;
+    }
+    if (retryAfterFinalization) {
+      log(`Concurrent push detected; waiting before retry ${attempt + 1}/${maxAttempts}.`);
+      await sleep(backoffMs * attempt);
+    }
   }
 
   throw new Error("Publication retries exhausted.");
@@ -483,34 +536,23 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let lock;
-  const previousToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
-  try {
-    const candidateSha = runGit(["rev-parse", "HEAD"]).stdout.trim();
-    lock = acquirePublicationFinalizationLock({ candidateSha });
-    if (lock) process.env.CMM_FINALIZATION_LOCK_TOKEN = lock.token;
-  } catch (error) {
+  const attributedCommits = JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]");
+  for (let index = 2; index < process.argv.length; index += 1) {
+    const argument = process.argv[index];
+    const value = argument === "--publish-attribution" ? process.argv[++index] : argument.startsWith("--publish-attribution=") ? argument.slice("--publish-attribution=".length) : null;
+    if (value === null) continue;
+    const separator = value.indexOf("=");
+    if (separator < 1 || separator === value.length - 1) throw new Error("--publish-attribution must be <commit-sha>=<path>.");
+    attributedCommits.push({ commitSha: value.slice(0, separator), files: [value.slice(separator + 1)] });
+  }
+  publishMain({
+    maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
+    backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
+    attributedCommits,
+    coverageGate: ({ candidateSha, baseRef }) => runCandidateCoverageGate({ candidateSha, baseRef }),
+    acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({ candidateSha }),
+  }).catch((error) => {
     console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
     process.exitCode = 1;
-  }
-  if (!process.exitCode) {
-    publishMain({
-      maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
-      backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
-      attributedCommits: JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]"),
-      coverageGate: ({ candidateSha, baseRef }) => runCandidateCoverageGate({ candidateSha, baseRef }),
-    }).catch((error) => {
-      console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
-      process.exitCode = 1;
-    }).finally(() => {
-      try {
-        if (lock && !lock.nested) lock.release();
-      } catch (error) {
-        console.error(`PUBLISH_MAIN_LOCK_RELEASE_FAILED: ${error.message}`);
-        process.exitCode = 1;
-      }
-      if (previousToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
-      else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousToken;
-    });
-  }
+  });
 }

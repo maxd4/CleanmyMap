@@ -631,7 +631,8 @@ function Invoke-GuardStep {
     Write-Host "Repository: $RepoRoot"
 
     $manualFallback = [string]::IsNullOrWhiteSpace($RemoteName) -and [string]::IsNullOrWhiteSpace($RemoteUrl)
-    if (-not $manualFallback -and $env:CMM_GIT_HOOK_STAGE -eq "pre-push") {
+    function Acquire-PushFinalizationLock {
+        if ($manualFallback -or $env:CMM_GIT_HOOK_STAGE -ne "pre-push") { return }
         try {
             $gitPid = 0
             $hookShellPid = 0
@@ -648,7 +649,7 @@ function Invoke-GuardStep {
         $candidateSha = (& git rev-parse --verify 'HEAD^{commit}').Trim()
         $lockOutput = @(& node scripts/ci/publication-finalization-lock.mjs acquire "--owner-pid=$gitPid" "--candidate-sha=$candidateSha" 2>&1)
         if ($LASTEXITCODE -ne 0) { throw "Could not serialize PUSH_CANDIDATE finalization: $($lockOutput -join ' ')" }
-        Write-Host "PUSH_FINALIZATION_LOCK: acquired for Git PID $gitPid (held through push completion)."
+        Write-Host "PUSH_FINALIZATION_LOCK: acquired after candidate validation for Git PID $gitPid (held through push completion)."
     }
     if ($manualFallback) {
         Write-Host "mode = manual-fallback"
@@ -674,6 +675,7 @@ function Invoke-GuardStep {
 
     if (-not $manualFallback -and $ranges.Count -eq 0) {
         Write-Host "PUSH_CANDIDATE contains ref deletions only; no repository tree validation is required."
+        Acquire-PushFinalizationLock
         return
     }
 
@@ -718,8 +720,22 @@ function Invoke-GuardStep {
             }).Count -gt 0
             $targetedWebCoverageHandledPublicationGate = $false
             if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
-                Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
-                $targetedWebCoverageHandledPublicationGate = $true
+                $behaviorProofOutput = @(& node scripts/ci/behavioral-validation-proof.mjs "--candidate-ref=$candidateRef" "--base-ref=$($candidateBaseRef)" 2>&1)
+                $behaviorProofExitCode = $LASTEXITCODE
+                $behaviorProofOutput | ForEach-Object { Write-Host $_ }
+                if ($behaviorProofExitCode -eq 0) {
+                    $coverageGateOutput = @(& node scripts/ci/coverage-publication.mjs "--candidate-ref=$candidateRef" "--base-ref=$($candidateBaseRef)" 2>&1)
+                    $coverageGateExitCode = $LASTEXITCODE
+                    $coverageGateOutput | ForEach-Object { Write-Host $_ }
+                    $targetedWebCoverageHandledPublicationGate = $coverageGateExitCode -eq 0
+                    if ($targetedWebCoverageHandledPublicationGate) {
+                        Write-SkippedGuardStep "targeted Web behavior and coverage ($candidateRef)" "exact behavioral proof and active V8 policy were verified for the same candidate/base"
+                    }
+                }
+                if (-not $targetedWebCoverageHandledPublicationGate) {
+                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                    $targetedWebCoverageHandledPublicationGate = $true
+                }
             }
             if ($targetedWebCoverageHandledPublicationGate) {
                 Write-SkippedGuardStep "coverage publication proof ($candidateRef)" "targeted Web runner validated the same exact candidate and full publication requirements"
@@ -730,6 +746,7 @@ function Invoke-GuardStep {
 
         Write-Host ""
         Write-Host "Pre-push quick guardrail passed. Heavy checks remain explicit."
+        Acquire-PushFinalizationLock
         return
     }
 
@@ -863,6 +880,7 @@ function Invoke-GuardStep {
     if ($SkipVercel) {
         Write-Host ""
         Write-Host "Vercel check skipped by flag."
+        Acquire-PushFinalizationLock
         return
     }
 
@@ -882,6 +900,7 @@ function Invoke-GuardStep {
 
     Write-Host ""
     Write-Host "Pre-push guardrail passed."
+    Acquire-PushFinalizationLock
 } finally {
     if ($null -ne $script:GuardStartedAt) {
         $script:GuardStartedAt.Stop()

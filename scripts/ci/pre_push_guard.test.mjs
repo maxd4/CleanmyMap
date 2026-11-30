@@ -47,6 +47,9 @@ if (command === "node" && args[0] === "scripts/ci/coverage-publication.mjs" && a
   process.stdout.write((process.env.GUARD_TEST_WEB_COVERAGE_FILES ?? "[]") + "\\n");
   process.exit(0);
 }
+if (command === "node" && args[0] === "scripts/ci/behavioral-validation-proof.mjs") {
+  process.exit(Number(process.env.GUARD_TEST_BEHAVIOR_PROOF_EXIT ?? 1));
+}
 if (command === "node" && (args[0]?.endsWith("scripts/checks/validation-policy.mjs") || args[0]?.endsWith("git-test.cjs"))) {
   const result = spawnSync(process.execPath, args, { stdio: "inherit", env: process.env });
   process.exit(result.status ?? 1);
@@ -119,6 +122,7 @@ function runGuard({
   secretAuditExit = 0,
   catFileExit = 0,
   full = false,
+  behaviorProofExit = 1,
 } = {}) {
   const testRoot = mkdtempSync(join(tmpdir(), "cleanmymap-pre-push-guard-"));
   const scriptsRoot = join(testRoot, "scripts", "ci");
@@ -146,10 +150,11 @@ function runGuard({
   ]);
   writeCommandStub(binRoot, "npx", ['>>"%GUARD_TEST_LOG%" echo npx %*']);
   writeCommandStub(binRoot, "node", [
+    'if /I "%~1"=="scripts/ci/behavioral-validation-proof.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_BEHAVIOR_PROOF_EXIT%)',
     ...(secretAuditExit === 0
       ? []
       : [`if /I "%~1"=="scripts/checks/secret-audit.mjs" exit /b ${secretAuditExit}`]),
-    'if /I "%~1"=="scripts/ci/coverage-publication.mjs" goto :runreal',
+    'if /I "%~1"=="scripts/ci/coverage-publication.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & goto :runreal)',
     'if /I "%~1"=="scripts/checks/validation-policy.mjs" goto :runreal',
     'if /I "%~nx1"=="git-test.cjs" goto :runreal',
     '>>"%GUARD_TEST_LOG%" echo node %*',
@@ -187,6 +192,7 @@ function runGuard({
             .map((file) => file.replace(/^apps\/web\//, "")))].sort()),
           PATH: `${binRoot}${delimiter}${process.env.PATH ?? ""}`,
           GUARD_TEST_SECRET_AUDIT_EXIT: String(secretAuditExit),
+          GUARD_TEST_BEHAVIOR_PROOF_EXIT: String(behaviorProofExit),
         }),
         windowsHide: true,
         maxBuffer: 2 * 1024 * 1024,
@@ -288,6 +294,8 @@ test("web push keeps only quick candidate gates by default", () => {
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));
   assertNoCommand(result.log, "npm run test:scripts");
   assertNoCommand(result.log, "scripts/checks/validation-policy.mjs");
+  assertCommandPrefix(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
     "scripts/ci/run-targeted-web-coverage.mjs",
     "--base-ref=refs/web-remote",
@@ -297,6 +305,23 @@ test("web push keeps only quick candidate gates by default", () => {
   assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertNoCommand(result.log, "vercel build");
   assert.doesNotMatch(result.log, /duplication-publication\.mjs/);
+});
+
+test("an exact behavioral proof plus the independent coverage gate skips duplicate Web validation", () => {
+  const result = runGuard({
+    behaviorProofExit: 0,
+    records: ["refs/heads/web refs/web-local refs/heads/main refs/web-remote"],
+    rangeFiles: { "refs/web-remote..refs/web-local": ["apps/web/src/lib/example.ts"] },
+  });
+
+  assert.equal(result.status, 0, result.output);
+  assertCommandPrefix(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertCommandPrefix(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
+    "scripts/ci/run-targeted-web-coverage.mjs",
+    "--base-ref=refs/web-remote",
+  ]));
+  assert.match(result.output, /targeted Web runner validated the same exact candidate and full publication requirements/);
 });
 
 test("web candidate ignores a foreign artifact lockfile during quick checks", () => {

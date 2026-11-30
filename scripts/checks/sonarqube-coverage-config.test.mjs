@@ -103,10 +103,11 @@ test("FULL CI runs and gates all four coverage domains independently of the diff
   assert.match(step(parsed.jobs["python-validation"].steps, "Upload Python coverage provenance").if, /validation_mode == 'FULL'/);
 
   const gate = parsed.jobs["full-coverage-gate"];
-  assert.deepEqual(gate.needs, ["web-tests", "web-coverage", "mobile-validation", "node-coverage", "python-validation"]);
+  assert.deepEqual(gate.needs, ["scope", "web-tests", "web-coverage", "mobile-validation", "node-coverage", "python-validation"]);
   assert.match(gate.if, /always\(\)/);
   assert.match(gate.if, /validation_mode == 'FULL'/);
   const download = step(gate.steps, "Download all FULL coverage evidence");
+  assert.match(download.if, /coverage_enforcement_suspended == 'false'/);
   assert.match(download.with.pattern, /coverage-evidence/);
   assert.equal(download["continue-on-error"], true);
   assert.match(step(gate.steps, "Validate four-domain FULL coverage gate").run, /full-coverage-gate\.mjs/);

@@ -10,6 +10,7 @@ import {
 } from "../checks/prepare-sonarqube-coverage.mjs";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 import { validateCoveragePublicationProof } from "./coverage-publication.mjs";
+import { resolveCoverageCandidate } from "./coverage-publication.mjs";
 
 const REQUIRED_JOBS = Object.freeze([
   "web-tests",
@@ -18,6 +19,14 @@ const REQUIRED_JOBS = Object.freeze([
   "node-coverage",
   "python-validation",
 ]);
+
+export function assertFullCoverageCandidateIdentity({ candidateSha, resolvedCandidateSha }) {
+  const expected = assertCandidateSha(candidateSha);
+  if (String(resolvedCandidateSha).toLowerCase() !== expected.toLowerCase()) {
+    throw new Error(`FULL coverage candidate identity mismatch: expected ${expected}, resolved ${resolvedCandidateSha}.`);
+  }
+  return expected;
+}
 
 function assertCandidateSha(candidateSha) {
   if (!/^[0-9a-f]{40}$/i.test(String(candidateSha ?? ""))) {
@@ -80,6 +89,8 @@ function main() {
   const candidateSha = process.env.CANDIDATE_SHA;
   const jobResults = process.env.FULL_COVERAGE_RESULTS;
   try {
+    const resolvedCandidate = resolveCoverageCandidate({ repositoryRoot: process.cwd() });
+    assertFullCoverageCandidateIdentity({ candidateSha, resolvedCandidateSha: resolvedCandidate.candidateSha });
     const result = validateFullCoverageArtifacts({
       repositoryRoot: process.cwd(),
       candidateSha,

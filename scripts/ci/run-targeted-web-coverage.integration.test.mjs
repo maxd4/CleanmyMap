@@ -296,6 +296,26 @@ test("an existing V8 proof does not suppress behavior tests during suspension", 
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("an exact behavioral proof plus the applicable coverage gate avoids duplicate tests", () => {
+  const root = temporaryRepository();
+  let testRuns = 0;
+  try {
+    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      verifyBehavioralValidationProof: () => ({ verified: true, proof: { testCount: 2, testFiles: [{ path: testPath, sha256: "f".repeat(64) }] } }),
+      runCoveragePublicationGate: () => ({ status: "OBSERVE" }),
+      runVitest: () => { testRuns += 1; throw new Error("exact behavior proof should be reused"); },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(context.testExecution.status, "PASS");
+    assert.equal(context.testExecution.reused, true);
+    assert.equal(context.proofStatus, "SUSPENDED");
+    assert.equal(testRuns, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("an empty instrumentable scope skips Vitest but still executes the publication gate", () => {
   const root = temporaryRepository();
   let gateCalls = 0;

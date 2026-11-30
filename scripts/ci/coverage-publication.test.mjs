@@ -603,16 +603,53 @@ test("documentation-only candidates do not request a coverage suite", () => {
 });
 
 test("la suspension rend informative la preuve V8 de publication pour un candidat Web runtime", () => {
-  const selection = getCoveragePublicationRequirements({
-    changedFiles: ["apps/web/src/lib/authz.ts"],
-  });
-  assert.equal(selection.reason, "ENFORCEMENT_SUSPENDED");
-  assert.deepEqual(selection.requirements, []);
-  const result = runCoveragePublicationGateImpl({
+  const fixture = createCoverageIdentityFixture();
+  try {
+    const baseSha = fixture.sha;
+    const source = path.join(fixture.root, "apps/web/src/lib/authz.ts");
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.writeFileSync(source, "export const allowed = true;\n", "utf8");
+    gitAt(fixture.root, ["add", "."]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "candidate source"]);
+    const sha = gitAt(fixture.root, ["rev-parse", "HEAD"]);
+    const result = runCoveragePublicationGateImpl({ repositoryRoot: fixture.root, candidateSha: sha, baseRef: baseSha });
+    assert.equal(result.status, "OBSERVE");
+    assert.equal(result.selection.reason, "ENFORCEMENT_SUSPENDED");
+    assert.deepEqual(result.selection.files, ["apps/web/src/lib/authz.ts"]);
+    assert.deepEqual(result.selection.requirements, []);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("la suspension conserve le diff Git exact et les obligations PostgreSQL", () => {
+  const fixture = createCoverageIdentityFixture();
+  try {
+    const baseSha = fixture.sha;
+    const migration = path.join(fixture.root, "apps/web/supabase/migrations/20261130120000_candidate.sql");
+    fs.mkdirSync(path.dirname(migration), { recursive: true });
+    fs.writeFileSync(migration, "select 1;\n", "utf8");
+    gitAt(fixture.root, ["add", "."]);
+    gitAt(fixture.root, ["commit", "--quiet", "-m", "candidate migration"]);
+    const sha = gitAt(fixture.root, ["rev-parse", "HEAD"]);
+    const result = runCoveragePublicationGateImpl({
+      repositoryRoot: fixture.root,
+      candidateSha: sha,
+      baseRef: baseSha,
+    });
+    assert.equal(result.status, "OBSERVE");
+    assert.deepEqual(result.selection.files, ["apps/web/supabase/migrations/20261130120000_candidate.sql"]);
+    assert.equal(result.selection.sqlRequiresPostgresProof, true);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("la suspension rejette une identité de candidat qui ne correspond pas au SHA résolu", () => {
+  assert.throws(() => runCoveragePublicationGateImpl({
     repositoryRoot,
-    candidateSha: candidateSha(),
-  });
-  assert.equal(result.status, "OBSERVE");
+    candidateSha: "0".repeat(40),
+  }), /Command failed|Coverage candidate identity mismatch/);
 });
 
 test("la suspension V8 ne retire pas le marqueur séparé de preuve PostgreSQL", () => {
