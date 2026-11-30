@@ -47,6 +47,9 @@ test("initial lifecycle evidence contains one NOT_RUN record per upstream stage"
     env: {},
   });
   assert.deepEqual(report.workflowStages.map(({ stage, status }) => [stage, status]), WORKFLOW_STAGES.map((stage) => [stage, "NOT_RUN"]));
+  assert.equal(report.proofMode, "PROOF");
+  assert.ok(report.canonicalInputs.some(({ path }) => path === "apps/web/supabase/seed.sql"));
+  assert.ok(report.canonicalInputs.some(({ path }) => path === "apps/web/supabase/config.toml"));
   assert.ok(report.records.some(({ category }) => category === "UNREGISTERED_SQL_PROOF"));
 });
 

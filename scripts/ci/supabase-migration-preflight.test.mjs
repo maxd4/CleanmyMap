@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations } from "./supabase-migration-preflight.mjs";
+import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
+import { canonicalProofInputEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
@@ -190,10 +191,11 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
   const file = "20261122000014_private_action_attendance_registry.sql";
   const sql = readFileSync(resolve("apps/web/supabase/migrations", file), "utf8");
   const sensitiveAnalysis = { id: "20261122000014", file, forwardDependencies: [], sqlContractIssues: [], ...classifyMigrationSql(sql, { id: "20261122000014", file }) };
-  const { digests, missingFiles, missingProofDeclarations } = buildSensitiveExpectedDigests([sensitiveAnalysis]);
+  const { digests, missingFiles, missingProofDeclarations, requiredProofTargets } = buildSensitiveExpectedDigests([sensitiveAnalysis]);
   assert.deepEqual(missingFiles, []);
   assert.deepEqual(missingProofDeclarations, []);
-  assert.equal(Object.keys(digests).length, 3);
+  assert.equal(Object.keys(digests).length, 10);
+  assert.deepEqual(requiredProofTargets, ["apps/web/supabase/tests/action-attendance-registry.pgtap.sql", "e2e/action-attendance-registry-concurrency.mjs"]);
 
   const base = {
     ...readyContext,
@@ -222,7 +224,9 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
     candidateSha: "1".repeat(40),
     headSha: "1".repeat(40),
     provenance: "COMMITTED_SNAPSHOT",
+    proofMode: "PROOF",
     outcome: "PASS",
+    canonicalInputs: canonicalProofInputEvidence(),
     workflowStages: [
       { stage: "bootstrap", status: "PASS" },
       { stage: "dbReset", status: "PASS" },
@@ -252,6 +256,19 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
   const wrongProvenance = evaluatePreflight({ ...base, evidence: { ...validEvidence, provenance: "WORKTREE_LIVE" } });
   assert.equal(wrongProvenance.status, "BLOCKED");
   assert.ok(wrongProvenance.causes.some((cause) => cause.code === "SENSITIVE_PROOF_INVALID"));
+});
+
+test("resolves all proof targets once with stable deduplication and complete missing-target output", () => {
+  const known = "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql";
+  const missing = "apps/web/supabase/tests/not-yet-created.pgtap.sql";
+  const analyses = [
+    { id: "20261201000001", approval: { proofs: [{ path: known }] } },
+    { id: "20261201000002", approval: { proofs: [{ path: known }, { path: missing }] } },
+  ];
+  const plan = resolveSqlProofPlan(analyses);
+  assert.deepEqual(plan.requiredTargets, [known, missing]);
+  assert.deepEqual(plan.missingTargets, [missing]);
+  assert.deepEqual(plan.requiredByMigration.map(({ proofPaths }) => proofPaths), [[known], [known, missing]]);
 });
 
 test("selects map projection proofs by modified contract, not shared table references", () => {

@@ -15,6 +15,7 @@ import { findRlsContractFindings } from "../../apps/web/scripts/supabase-securit
 import { classifyMigrationSql, findSqlContractCompatibilityIssues, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
+import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationsRoot = path.join(repoRoot, "apps", "web", "supabase", "migrations");
@@ -277,8 +278,8 @@ function normalizedFileSha256(filePath) {
   return createHash("sha256").update(normalized).digest("hex");
 }
 
-export function proofFilesForMigration(analysis, root = repoRoot) {
-  const inventory = inventorySqlProofs(root);
+export function proofFilesForMigration(analysis, root = repoRoot, providedInventory = null) {
+  const inventory = providedInventory ?? inventorySqlProofs(root);
   const canonicalProofs = [...inventory.pgtap, ...inventory.contracts, ...inventory.multisession];
   const modifiedObjects = new Set(analysis.modifiedObjects ?? analysis.createdObjects ?? []);
   if (modifiedObjects.size === 0) return canonicalProofs;
@@ -294,6 +295,19 @@ export function proofFilesForMigration(analysis, root = repoRoot) {
     .map(([proofPath]) => proofPath);
 }
 
+/** Resolve the proof inputs once for both the migration queue and CI target selection. */
+export function resolveSqlProofPlan(analyses = [], { root = repoRoot, extraProofPaths = [] } = {}) {
+  const inventory = inventorySqlProofs(root);
+  const requiredByMigration = analyses.map((analysis) => {
+    const declared = (analysis.approval?.proofs ?? []).map((proof) => proof.path);
+    const proofPaths = [...new Set([...(declared.length > 0 ? declared : proofFilesForMigration(analysis, root, inventory)), ...extraProofPaths])].sort();
+    return { migrationId: analysis.id ?? "UNKNOWN_MIGRATION", proofPaths };
+  });
+  const requiredTargets = [...new Set(requiredByMigration.flatMap(({ proofPaths }) => proofPaths))].sort();
+  const missingTargets = requiredTargets.filter((file) => !fs.existsSync(path.join(root, file)));
+  return { requiredByMigration, requiredTargets, missingTargets };
+}
+
 export function buildSensitiveExpectedDigests(
   sensitiveAnalyses = [],
   { allAnalyses = [], pendingIds = [], root = repoRoot, extraProofPaths = [] } = {},
@@ -302,6 +316,7 @@ export function buildSensitiveExpectedDigests(
   const missingFiles = [];
   const missingProofDeclarations = [];
   const byId = new Map(allAnalyses.map((entry) => [entry.id, entry]));
+  const proofPlan = resolveSqlProofPlan(sensitiveAnalyses, { root, extraProofPaths });
 
   const addFileDigest = (relPath) => {
     const abs = path.join(root, relPath);
@@ -326,15 +341,11 @@ export function buildSensitiveExpectedDigests(
       if (depPath) addFileDigest(depPath);
     }
     for (const pendingId of pendingIds) {
-      if (pendingId < analysis.id) {
-        const pendingDep = byId.get(pendingId);
-        const pendingPath = pendingDep?.approval?.path ?? (pendingDep?.file ? `apps/web/supabase/migrations/${pendingDep.file}` : "");
-        if (pendingPath) addFileDigest(pendingPath);
-      }
+      const pendingDep = byId.get(pendingId);
+      const pendingPath = pendingDep?.approval?.path ?? (pendingDep?.file ? `apps/web/supabase/migrations/${pendingDep.file}` : "");
+      if (pendingPath) addFileDigest(pendingPath);
     }
-    const approvalProofs = (analysis.approval?.proofs ?? []).map((proof) => proof.path);
-    const matchedProofs = approvalProofs.length > 0 ? [] : proofFilesForMigration(analysis, root);
-    const allProofPaths = [...new Set([...approvalProofs, ...matchedProofs, ...extraProofPaths])];
+    const allProofPaths = proofPlan.requiredByMigration.find(({ migrationId }) => migrationId === analysis.id)?.proofPaths ?? [];
     if (allProofPaths.length === 0) {
       missingProofDeclarations.push(analysis.id);
     }
@@ -342,10 +353,13 @@ export function buildSensitiveExpectedDigests(
       addFileDigest(proofPath);
     }
   }
+  for (const inputPath of CANONICAL_PROOF_INPUTS) addFileDigest(inputPath);
   return {
     digests,
     missingFiles: [...new Set(missingFiles)],
     missingProofDeclarations: [...new Set(missingProofDeclarations)],
+    requiredProofTargets: proofPlan.requiredTargets,
+    missingProofTargets: proofPlan.missingTargets,
   };
 }
 
@@ -411,10 +425,14 @@ export function evaluatePreflight({
   }
   const sensitiveAnalyses = pendingAnalyses.filter(isSensitiveMigration);
   let sensitiveProofStatus = "NOT_REQUIRED";
+  let requiredProofTargets = [];
+  let missingProofTargets = [];
   if (sensitiveAnalyses.length > 0) {
     const digestSource = expectedDigests
-      ? { digests: expectedDigests, missingFiles: [], missingProofDeclarations: [] }
+      ? { digests: expectedDigests, missingFiles: [], missingProofDeclarations: [], requiredProofTargets: [], missingProofTargets: [] }
       : buildSensitiveExpectedDigests(sensitiveAnalyses, { allAnalyses: analyses, pendingIds: pending, root, extraProofPaths });
+    requiredProofTargets = digestSource.requiredProofTargets ?? [];
+    missingProofTargets = digestSource.missingProofTargets ?? [];
     if (digestSource.missingProofDeclarations.length > 0) {
       sensitiveProofStatus = "BLOCKED";
       causes.push({
@@ -473,6 +491,8 @@ export function evaluatePreflight({
     pendingCount: pending.length,
     sensitivePendingCount: sensitiveAnalyses.length,
     sensitiveProofStatus,
+    requiredProofTargets,
+    missingProofTargets,
     migrationRiskCounts,
     firstBlockingMigration: firstBlockingMigration(pending, analyses, causes),
     actionRequired: actionRequiredForCauses(causes),
@@ -595,6 +615,8 @@ function printSummary(summary) {
   console.log(`SENSITIVE_PENDING_MIGRATIONS: ${summary.sensitivePendingCount ?? 0}`);
   console.log(`MIGRATION_RISK_CLASSES: ORDINARY=${summary.migrationRiskCounts?.ORDINARY ?? 0} SENSITIVE=${summary.migrationRiskCounts?.SENSITIVE ?? 0} REVIEW_REQUIRED=${summary.migrationRiskCounts?.REVIEW_REQUIRED ?? 0}`);
   console.log(`SENSITIVE_PROOF_STATUS: ${summary.sensitiveProofStatus ?? "NOT_REQUIRED"}`);
+  console.log(`REQUIRED_SQL_PROOF_TARGETS: ${summary.requiredProofTargets?.join(",") || "NONE"}`);
+  console.log(`MISSING_SQL_PROOF_TARGETS: ${summary.missingProofTargets?.join(",") || "NONE"}`);
   console.log(`SECURITY_ADVISOR_FINDINGS: ${summary.advisors.securityCount}`);
   console.log(`RLS_FINDINGS: ${summary.advisors.rlsCount}`);
   console.log(`PERFORMANCE_ADVISOR_FINDINGS: ${summary.advisors.performanceCount}`);

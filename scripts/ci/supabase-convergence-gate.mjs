@@ -82,45 +82,53 @@ export function validateEphemeralEvidence({
     return blocked("expected input digests are required for sensitive proof validation");
   }
   const sources = Array.isArray(evidence) ? evidence : [evidence];
-  if (sources.length === 0 || sources.some((source) => !source || typeof source !== "object" || Array.isArray(source))) {
-    return blocked("ephemeral SQL evidence is missing or malformed");
-  }
+  if (sources.length === 0) return blocked("ephemeral SQL evidence is missing or malformed");
   const requiredStages = ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"];
+  const sourceFailures = [];
   for (const [index, source] of sources.entries()) {
     const label = `ephemeral SQL evidence ${index + 1}`;
-    if (source.schemaVersion !== 2) return blocked(`${label} schema version is not current`);
-    if (source.kind !== EXPECTED_PROOF_KIND) return blocked(`${label} kind is invalid`);
-    if (String(source.workflow ?? "") !== EXPECTED_WORKFLOW) return blocked(`${label} workflow is invalid`);
-    if (source.provenance !== "COMMITTED_SNAPSHOT" || source.outcome !== "PASS") {
-      return blocked(`${label} is not a passing committed-snapshot proof`);
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      sourceFailures.push(`${label}: malformed artifact`);
+      continue;
     }
+    const failures = [];
+    if (source.schemaVersion !== 2) failures.push("schema version is not current");
+    if (source.kind !== EXPECTED_PROOF_KIND) failures.push("kind is invalid");
+    if (String(source.workflow ?? "") !== EXPECTED_WORKFLOW) failures.push("workflow is invalid");
+    if (source.provenance !== "COMMITTED_SNAPSHOT" || source.outcome !== "PASS") {
+      failures.push("not a passing committed-snapshot proof");
+    }
+    if (source.proofMode === "DIAGNOSTIC") failures.push("diagnostic-only; cannot attest convergence");
+    else if (source.proofMode && source.proofMode !== "PROOF") failures.push("proof mode is invalid");
     const gh = source.githubActions;
     if (!gh || typeof gh !== "object" || Array.isArray(gh)) {
-      return blocked(`${label} lacks GitHub Actions origin metadata`);
-    }
-    if (gh.repository !== EXPECTED_REPOSITORY || gh.workflow !== EXPECTED_WORKFLOW || gh.ref !== EXPECTED_REF || !DIGITS_PATTERN.test(String(gh.runId ?? ""))) {
-      return blocked(`${label} GitHub Actions origin metadata is invalid`);
-    }
-    const provenanceCheck = verifyGitHubRun({
-      repository: gh.repository,
-      workflow: gh.workflow,
-      ref: gh.ref,
-      runId: gh.runId,
-      runAttempt: gh.runAttempt,
-      candidateSha: source.candidateSha,
-    });
-    if (!provenanceCheck?.ok) {
-      return blocked(provenanceCheck?.reason || `${label} GitHub Actions provenance verification failed`);
+      failures.push("lacks GitHub Actions origin metadata");
+    } else {
+      if (gh.repository !== EXPECTED_REPOSITORY || gh.workflow !== EXPECTED_WORKFLOW || gh.ref !== EXPECTED_REF || !DIGITS_PATTERN.test(String(gh.runId ?? ""))) {
+        failures.push("GitHub Actions origin metadata is invalid");
+      } else {
+        const provenanceCheck = verifyGitHubRun({
+          repository: gh.repository,
+          workflow: gh.workflow,
+          ref: gh.ref,
+          runId: gh.runId,
+          runAttempt: gh.runAttempt,
+          candidateSha: source.candidateSha,
+        });
+        if (!provenanceCheck?.ok) failures.push(provenanceCheck?.reason || "GitHub Actions provenance verification failed");
+      }
     }
     if (!Array.isArray(source.workflowStages) || requiredStages.some((stage) => {
       const matching = source.workflowStages.filter((entry) => entry?.stage === stage);
       return matching.length !== 1 || matching[0].status !== "PASS";
-    })) return blocked(`${label} is missing a passing bootstrap, migration, seed, or schema-validation stage`);
-    if (!Array.isArray(source.records) || source.records.length === 0) return blocked(`${label} has no proof records`);
-    if (source.records.some((record) => record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS")) {
-      return blocked(`${label} contains a failed or missing proof`);
-    }
-    if (!Array.isArray(source.migrations)) return blocked(`${label} has no exact migration hashes`);
+    })) failures.push("missing a passing bootstrap, migration, seed, or schema-validation stage");
+    if (!Array.isArray(source.records) || source.records.length === 0) failures.push("has no proof records");
+    else if (source.records.some((record) => record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS")) failures.push("contains a failed or missing proof");
+    if (!Array.isArray(source.migrations)) failures.push("has no exact migration hashes");
+    if (failures.length > 0) sourceFailures.push(`${label}: ${failures.join("; ")}`);
+  }
+  if (sourceFailures.length > 0) {
+    return blocked(`ephemeral SQL evidence invalid: ${sourceFailures.join(" | ")}`);
   }
 
   const activeApprovals = Array.isArray(pendingIds)
@@ -128,6 +136,7 @@ export function validateEphemeralEvidence({
     : reviewedMigrationApprovals.filter((entry) => Object.prototype.hasOwnProperty.call(expectedDigests, entry.path));
   const migrations = sources.flatMap((source) => source.migrations);
   const records = sources.flatMap((source) => source.records);
+  const canonicalInputs = sources.flatMap((source) => Array.isArray(source.canonicalInputs) ? source.canonicalInputs : []);
   const missingInputs = [];
   for (const approval of activeApprovals) {
     const migration = migrations.find((entry) => entry?.id === approval.id && entry?.path === approval.path && entry?.contentSha256 === approval.sha256);
@@ -144,7 +153,8 @@ export function validateEphemeralEvidence({
     const normalizedExpected = String(expectedSha256).toLowerCase();
     const hasExactMigration = migrations.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected);
     const hasExactProof = records.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected && entry?.status === "INTEGRATION_PROOF" && entry?.outcome === "PASS");
-    if (!hasExactMigration && !hasExactProof) missingInputs.push(targetPath);
+    const hasExactCanonicalInput = canonicalInputs.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected);
+    if (!hasExactMigration && !hasExactProof && !hasExactCanonicalInput) missingInputs.push(targetPath);
   }
   const uniqueMissingInputs = [...new Set(missingInputs)].sort();
   if (uniqueMissingInputs.length > 0) {

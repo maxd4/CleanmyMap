@@ -1,6 +1,25 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const WORKFLOW_STAGES = ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"];
+export const CANONICAL_PROOF_INPUTS = [
+  "apps/web/supabase/seed.sql",
+  "apps/web/supabase/config.toml",
+  ".github/workflows/supabase-sql-proof.yml",
+  "package-lock.json",
+  "scripts/ci/start-supabase-ephemeral.sh",
+  "scripts/ci/run-supabase-sql-proof.mjs",
+  "scripts/ci/supabase-sql-proof-lifecycle.mjs",
+];
+
+export function canonicalProofInputEvidence(root = resolve(fileURLToPath(new URL("../..", import.meta.url)))) {
+  return CANONICAL_PROOF_INPUTS.map((file) => ({
+    path: file,
+    contentSha256: createHash("sha256").update(readFileSync(resolve(root, file), "utf8").replace(/\r\n/g, "\n")).digest("hex"),
+  }));
+}
 
 export function stageRecord(stage, status = "NOT_RUN", extra = {}) {
   return { stage, status, origin: "UNPROVEN", ...extra };
@@ -86,7 +105,7 @@ export function createEvidenceReport(candidate, { inventorySqlProofs, prioritize
         runAttempt: String(env.GITHUB_RUN_ATTEMPT ?? "").trim(),
       }
     : null;
-  return { schemaVersion: 2, kind: "cleanmymap-supabase-sql-evidence", candidateSha: candidate, headSha: candidate, provenance: "COMMITTED_SNAPSHOT", workflow: "supabase-sql-proof-ephemeral", ...(githubActions ? { githubActions } : {}), outcome: "NOT_RUN", migrations: migrationEvidence(), records, workflowStages: WORKFLOW_STAGES.map((stage) => stageRecord(stage)) };
+  return { schemaVersion: 2, kind: "cleanmymap-supabase-sql-evidence", proofMode: "PROOF", candidateSha: candidate, headSha: candidate, provenance: "COMMITTED_SNAPSHOT", workflow: "supabase-sql-proof-ephemeral", ...(githubActions ? { githubActions } : {}), outcome: "NOT_RUN", canonicalInputs: canonicalProofInputEvidence(), migrations: migrationEvidence(), records, workflowStages: WORKFLOW_STAGES.map((stage) => stageRecord(stage)) };
 }
 
 export function initializeWorkflowEvidence({ candidateSha, createEvidenceReport, writeReport }) {

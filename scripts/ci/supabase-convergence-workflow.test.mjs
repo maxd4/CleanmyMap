@@ -144,6 +144,8 @@ test("manual migration isolation is read-only and cannot attest convergence", ()
   assert.doesNotMatch(JSON.stringify(sqlWorkflow.jobs["isolate-replay"]), /SUPABASE_ACCESS_TOKEN|SUPABASE_DB_PASSWORD|service_role/i);
   assert.ok(sqlWorkflow.jobs["isolate-replay"].steps.some(({ name }) => name === "Verify manual run targets current main"));
   assert.ok(sqlWorkflow.jobs["isolate-replay"].steps.some(({ name }) => name === "Upload sanitized isolation evidence"));
+  assert.match(fs.readFileSync(path.join(repositoryRoot, "scripts", "ci", "isolate-supabase-migration-failure.mjs"), "utf8"), /proofMode:\s*"DIAGNOSTIC"/);
+  assert.match(fs.readFileSync(path.join(repositoryRoot, "scripts", "ci", "supabase-convergence-gate.mjs"), "utf8"), /proofMode === "DIAGNOSTIC"/);
 });
 
 test("production secrets are scoped to the protected non-PR read-only monitoring job", () => {
@@ -298,6 +300,50 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
       assert.equal(validateEphemeralEvidence({ evidence, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED", `${stage}=${status}`);
     }
   }
+});
+
+test("seed and runner fingerprints gate compatible reuse, and DIAGNOSTIC evidence never attests convergence", () => {
+  const seedPath = "apps/web/supabase/seed.sql";
+  const seedDigest = "e".repeat(64);
+  const compatible = passingEvidence({ canonicalInputs: [{ path: seedPath, contentSha256: seedDigest }] });
+  assert.equal(validateEphemeralEvidence({
+    evidence: compatible,
+    expectedDigests: { [seedPath]: seedDigest },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, true);
+  const staleSeed = validateEphemeralEvidence({
+    evidence: compatible,
+    expectedDigests: { [seedPath]: "f".repeat(64) },
+    verifyGitHubRun: () => ({ ok: true }),
+  });
+  assert.equal(staleSeed.valid, false);
+  assert.deepEqual(staleSeed.missingInputs, [seedPath]);
+
+  const diagnostic = validateEphemeralEvidence({
+    evidence: passingEvidence({ proofMode: "DIAGNOSTIC" }),
+    expectedDigests: { [seedPath]: seedDigest },
+    verifyGitHubRun: () => ({ ok: true }),
+  });
+  assert.equal(diagnostic.valid, false);
+  assert.match(diagnostic.reason, /diagnostic-only/);
+});
+
+test("preflight reports every incompatible evidence artifact in one pass", () => {
+  const first = passingEvidence({
+    githubActions: { ...passingEvidence().githubActions, runId: "45578866717" },
+  });
+  const second = passingEvidence({
+    githubActions: { ...passingEvidence().githubActions, runId: "45578866718" },
+    workflowStages: passingEvidence().workflowStages.map((stage) => stage.stage === "seed" ? { ...stage, status: "SKIPPED" } : stage),
+  });
+  const result = validateEphemeralEvidence({
+    evidence: [first, second],
+    expectedDigests: { "apps/web/supabase/seed.sql": "e".repeat(64) },
+    verifyGitHubRun: () => ({ ok: true }),
+  });
+  assert.equal(result.valid, false);
+  assert.match(result.reason, /ephemeral SQL evidence 2/);
+  assert.match(result.reason, /passing bootstrap, migration, seed, or schema-validation stage/);
 });
 
 test("approved concurrency proof digests match the normalized tracked file and all fixtures", () => {

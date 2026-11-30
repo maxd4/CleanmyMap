@@ -537,6 +537,7 @@ function main() {
   let currentStage = "EPHEMERAL_DOCKER_NETWORK";
   const outputPath = resolve(root, "artifacts/ci/supabase-isolation-diagnostic.json");
   const evidence = {
+    proofMode: "DIAGNOSTIC",
     candidateSha: process.env.GITHUB_SHA ?? run("git", ["rev-parse", "HEAD"], { cwd: root }).output.trim(),
     migrations: migrations.length,
     config: "minimal-no-app-migrations-no-seed",

@@ -193,6 +193,26 @@ function proofExpectedErrorAssertion(value) {
     : {};
 }
 
+function safeComparisonValue(value) {
+  const text = String(value ?? "").trim();
+  if (/^(?:null|true|false)$/i.test(text)) return text.toLowerCase();
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) && text.length <= 48) return text;
+  if (text.startsWith("'") || text.startsWith('"')) return "<redacted:string>";
+  if (text.startsWith("{") || text.startsWith("[")) return "<redacted:structured>";
+  return text === "" ? "<empty>" : "<redacted:value>";
+}
+
+export function proofComparisonValues(value) {
+  const text = String(value ?? "");
+  const actual = text.match(/^\s*#\s*have:\s*(.*?)\s*$/im)?.[1];
+  const expected = text.match(/^\s*#\s*want:\s*(.*?)\s*$/im)?.[1];
+  if (actual === undefined && expected === undefined) return {};
+  return {
+    ...(actual === undefined ? {} : { actual: safeComparisonValue(actual) }),
+    ...(expected === undefined ? {} : { expected: safeComparisonValue(expected) }),
+  };
+}
+
 export function sanitizeProofFailureExcerpt(output) {
   const lines = String(output ?? "")
     .split(/\r?\n/u)
@@ -465,8 +485,8 @@ export function classifyProofFailure({ output = "", code = null, signal = null, 
     category = "FIXTURE_INVALID";
     origin = "FIXTURE_DIAGNOSTIC";
   } else if (/\bPROOF_EXPECTED_ERROR_ASSERTION=1\b/i.test(text)) {
-    category = "ASSERTION_FAILED";
-    origin = "PGTAP_ASSERTION";
+    category = sqlstate === "42501" ? "EXPECTED_AUTHZ_REFUSAL_MISMATCH" : "EXPECTED_ERROR_ASSERTION_MISMATCH";
+    origin = "PGTAP_EXPECTED_ERROR";
   } else if (sqlstate === "42501" || /\bpermission denied\b/i.test(text)) {
     category = "PRIVILEGE_ERROR";
     origin = "POSTGRESQL";
@@ -638,7 +658,7 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
     const failure = classifyProofFailure({ ...result, diagnostic: sanitizeProofFailureExcerpt(result.output) });
-    record.failure = { ...failure, ...proofPhase(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? pgTapFailureAssertions(result.output) : {}) };
+    record.failure = { ...failure, ...proofPhase(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
     if (record.category === "PGTAP") record.counts = pgTapCounts(result.output, record.expectedAssertions ?? null);
     const phase = proofPhase(result.output).phase;
     record.reason = `step=${record.category ?? "SQL_PROOF"}; command exited with ${result.code}${result.signal ? ` (${result.signal})` : ""}${result.timedOut ? "; timeout=true" : ""}${result.outputTruncated ? "; output_truncated=true" : ""}; category=${failure.category}; origin=${failure.origin}${failure.sqlstate ? `; sqlstate=${failure.sqlstate}` : ""}${phase ? `; phase=${phase}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(result.output)}`;
@@ -660,7 +680,7 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
     const diagnostic = error instanceof Error ? error.message : String(error);
-    record.failure = { ...classifyProofFailure({ ...result, diagnostic }), ...proofPhase(`${result.output}\n${diagnostic}`), ...proofConstraint(`${result.output}\n${diagnostic}`), ...proofErrorCode(`${result.output}\n${diagnostic}`), ...proofRoutine(`${result.output}\n${diagnostic}`), ...proofExpectedErrorAssertion(`${result.output}\n${diagnostic}`), ...(record.category === "PGTAP" ? pgTapFailureAssertions(result.output) : {}) };
+    record.failure = { ...classifyProofFailure({ ...result, diagnostic }), ...proofPhase(`${result.output}\n${diagnostic}`), ...proofConstraint(`${result.output}\n${diagnostic}`), ...proofErrorCode(`${result.output}\n${diagnostic}`), ...proofRoutine(`${result.output}\n${diagnostic}`), ...proofExpectedErrorAssertion(`${result.output}\n${diagnostic}`), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
     if (record.category === "PGTAP") record.counts = pgTapCounts(result.output, record.expectedAssertions ?? null);
     record.reason = `step=${record.category ?? "SQL_PROOF"}; category=${record.failure.category}; origin=${record.failure.origin}${record.failure.sqlstate ? `; sqlstate=${record.failure.sqlstate}` : ""}${record.failure.phase ? `; phase=${record.failure.phase}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(`${result.output}\n${diagnostic}`)}`;
     throw new Error(record.reason);

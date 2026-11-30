@@ -48,6 +48,15 @@ CI. Étendre la campagne après réussite ciblée, puis valider les obligations
 finales sur le candidat exact. Maintenir la politique V8 canonique sans
 modifier assertions, seuils, AuthN/AuthZ ni codes de sortie.
 
+Avant toute relance PostgreSQL, examiner ensemble l'assertion et sa fixture,
+les callers, contraintes, triggers, grants/RLS et l'état attendu/interdit. Le
+diagnostic doit distinguer erreur de fixture, assertion métier erronée, refus
+AuthZ attendu ou inattendu et régression SQL. Après deux échecs identiques,
+aucune relance sans correction ou nouvel indice discriminant enregistré. Les
+artefacts `DIAGNOSTIC` peuvent localiser une migration ou une phase fautive,
+mais seul un replay `PROOF` complet sur candidat publié exact peut attester la
+convergence.
+
 ### Modularité préventive des scripts
 
 Avant d'ajouter un traitement substantiel à un script, décider

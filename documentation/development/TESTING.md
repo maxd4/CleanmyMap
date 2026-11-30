@@ -128,6 +128,10 @@ assertions apparentées, inspecter leurs fixtures, callers et contrats, puis
 exécuter le plus petit test discriminant. Une campagne inchangée n'est pas
 relancée sans nouvelle hypothèse et indice; après deux échecs de même signature,
 respecter strictement le protocole de `AGENTS.md` et `scripts/AGENTS.md`.
+Pour PostgreSQL, inclure dans la revue préalable les contraintes, triggers,
+grants/RLS, setup des rôles et données persistées. Distinguer une fixture
+invalide, une assertion métier fausse, un refus AuthZ attendu ou inattendu et
+une régression SQL avant toute relance.
 
 Planifier une campagne sensible à partir de toutes les preuves requises avant
 son lancement. Une campagne SQL `DEVELOPMENT` peut sélectionner ensemble les

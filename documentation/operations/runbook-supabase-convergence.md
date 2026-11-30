@@ -114,6 +114,29 @@ ainsi que son mode `workflow_dispatch` `isolate-replay` (read-only) pour
 isoler une migration défaillante par dichotomie sans exposer de journaux
 privés.
 
+Le plan des preuves est calculé une fois sur la file sensible complète par le
+préflight et réutilise le catalogue canonique des dépendances de contrats. Les
+cibles sont dédupliquées et le résumé expose toutes les entrées manquantes,
+afin de lancer une seule campagne `DEVELOPMENT` pour les besoins indépendants.
+Le préflight accepte plusieurs `--evidence=<fichier>` : chaque artefact doit
+avoir une provenance GitHub vérifiée, toutes ses étapes et preuves en `PASS`,
+et les empreintes exactes des migrations pendantes, tests, seed, configuration,
+workflow et runner. Une preuve compatible reste réutilisable malgré des
+commits indépendants ; une entrée différente, échouée ou ambiguë bloque.
+L'agrégat ne fabrique pas un PASS : les obligations doivent être couvertes par
+des entrées exactes d'artefacts authentifiés.
+
+Le mode `isolate-replay` produit uniquement `DIAGNOSTIC` : il peut localiser
+bootstrap et préfixe fautif mais n'est jamais une attestation de convergence.
+Seul le mode `PROOF`, reconstruit sur le SHA publié exact avec migrations,
+seed, validation schéma et toutes les cibles attendues, peut fournir cette
+attestation. Le job éphémère démarre une instance puis exécute toutes ses
+cibles indépendantes avant le nettoyage `always()`. Les timings GitHub
+distinguent les étapes de démarrage, reset canonique (migrations + seed),
+validation schéma, preuves et cleanup ; le reset CLI ne sépare pas encore les
+durées internes migration/seed. Aucun cache d'images ni snapshot n'est ajouté
+sans mesure reproductible d'un gain et vérification de l'identité des versions.
+
 Validations locales du contrat de convergence :
 
 ```text

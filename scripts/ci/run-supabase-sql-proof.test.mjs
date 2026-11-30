@@ -559,17 +559,36 @@ test("proof attestation maps verified and failed executions to explicit statuses
       code: 1,
       output: "NOTICE: PROOF_PHASE=personal_ai.incomplete_period SQLSTATE=23P01 PROOF_EXPECTED_ERROR_ASSERTION=1\nnot ok 61 - private test label\nResult: FAIL",
     }, () => ({ unreachable: true })),
-    /category=ASSERTION_FAILED; origin=PGTAP_ASSERTION; sqlstate=23P01; phase=personal_ai\.incomplete_period/,
+    /category=EXPECTED_REFUSAL_ASSERTION_MISMATCH; origin=PGTAP_EXPECTED_ERROR; sqlstate=23P01; phase=personal_ai\.incomplete_period/,
   );
   assert.deepEqual(expectedErrorMismatch.failure, {
-    category: "ASSERTION_FAILED",
-    origin: "PGTAP_ASSERTION",
+    category: "EXPECTED_REFUSAL_ASSERTION_MISMATCH",
+    origin: "PGTAP_EXPECTED_ERROR",
     sqlstate: "23P01",
     phase: "personal_ai.incomplete_period",
     expectedErrorAssertion: true,
     failedAssertions: [61],
   });
   assert.doesNotMatch(JSON.stringify(expectedErrorMismatch), /private test label/);
+});
+
+test("SQL comparison diagnostics keep assertion values only when scalar and redact fixture text", async () => {
+  const record = { path: "example.pgtap.sql", category: "PGTAP", expectedAssertions: 1, status: "NOT_RUN", outcome: "NOT_RUN" };
+  assert.throws(() => attestProofResult(record, {
+    code: 1,
+    signal: null,
+    timedOut: false,
+    output: 'not ok 1 - private name\n#         have: 2\n#         want: "private@example.test"',
+  }, () => ({ unreachable: true })));
+  assert.deepEqual(record.failure, {
+    category: "ASSERTION_FAILED",
+    origin: "PGTAP_ASSERTION",
+    sqlstate: null,
+    failedAssertions: [1],
+    actual: "2",
+    expected: "<redacted:string>",
+  });
+  assert.doesNotMatch(JSON.stringify(record), /private name|private@example\.test/);
 });
 
 test("proof diagnostics classify only observed causes and ignore ambiguous SQL line numbers", () => {
@@ -592,6 +611,11 @@ test("proof diagnostics classify only observed causes and ignore ambiguous SQL l
     category: "ASSERTION_FAILED",
     origin: "PGTAP_ASSERTION",
     sqlstate: null,
+  });
+  assert.deepEqual(classifyProofFailure({ output: "PROOF_EXPECTED_ERROR_ASSERTION=1 SQLSTATE=42501" }), {
+    category: "EXPECTED_AUTHZ_REFUSAL_MISMATCH",
+    origin: "PGTAP_EXPECTED_ERROR",
+    sqlstate: "42501",
   });
   assert.deepEqual(classifyProofFailure({ timedOut: true, signal: "SIGTERM" }), {
     category: "PROCESS_INTERRUPTED",

@@ -14,7 +14,7 @@ import {
   matchCiSpecsForFile,
 } from "./e2e-project-catalog.mjs";
 import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
-import { proofFilesForMigration, readLocalMigrations } from "./supabase-migration-preflight.mjs";
+import { readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
 const SHARED_BOOTSTRAP_INFRA_FILES = [
@@ -628,10 +628,13 @@ function main() {
     `apps/web/supabase/migrations/${analysis.file}`,
     analysis.riskClass,
   ]));
-  const migrationProofFilesByFile = Object.fromEntries(migrationAnalyses
+  const changedMigrationAnalyses = migrationAnalyses
     .map((analysis) => [`apps/web/supabase/migrations/${analysis.file}`, analysis])
-    .filter(([file]) => changedMigrationFiles.has(file))
-    .map(([file, analysis]) => [file, proofFilesForMigration(analysis)]));
+    .filter(([file]) => changedMigrationFiles.has(file));
+  const migrationProofPlan = resolveSqlProofPlan(changedMigrationAnalyses.map(([, analysis]) => analysis));
+  const proofTargetsByMigration = new Map(migrationProofPlan.requiredByMigration.map(({ migrationId, proofPaths }) => [migrationId, proofPaths]));
+  const migrationProofFilesByFile = Object.fromEntries(changedMigrationAnalyses
+    .map(([file, analysis]) => [file, proofTargetsByMigration.get(analysis.id) ?? []]));
   const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
