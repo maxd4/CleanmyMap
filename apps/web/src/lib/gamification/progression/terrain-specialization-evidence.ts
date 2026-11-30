@@ -48,25 +48,58 @@ function readEvidenceRows<T>(result: { data: unknown; error: { message: string }
   return (result.data ?? []) as T[];
 }
 
+async function loadAttestations(supabase: SupabaseClient, userId: string, complete: boolean): Promise<AttestationRow[]> {
+  const options = complete ? { count: "exact" as const } : undefined;
+  const query = () => supabase.from("action_role_attestations")
+    .select("id, action_id, user_id, role_code, verification_status, responsibility_provenance, provenance_snapshot, revision", options)
+    .eq("user_id", userId)
+    .eq("verification_status", "confirmed");
+  return complete
+    ? loadCompleteGamificationRows<AttestationRow>("action_role_attestations", (from, to) => query().order("id", { ascending: true }).range(from, to))
+    : readEvidenceRows<AttestationRow>(await query().limit(10000));
+}
+
+function filterEligibleAttestations(rows: AttestationRow[], userId: string): AttestationRow[] {
+  return rows.filter((row) => {
+    const definition = SPECIALIZATION_BY_ROLE_CODE.get(row.role_code);
+    return Boolean(definition) && organizerSnapshotMatches(row, definition!, userId);
+  });
+}
+
+function projectTerrainEvidence(
+  attestations: AttestationRow[],
+  actions: Map<string, ActionEvidenceRow>,
+  confirmedActionIds: Set<string>,
+): TerrainSpecializationEvidence[] {
+  return attestations.flatMap((attestation) => {
+    const action = actions.get(attestation.action_id);
+    const definition = SPECIALIZATION_BY_ROLE_CODE.get(attestation.role_code);
+    const finalized = action && isActionFinalizedForRoleAttestation({
+      ...action,
+      moderation_visibility: action.moderation_visibility ?? undefined,
+    });
+    if (!action || action.data_provenance === "test" || !definition || !confirmedActionIds.has(action.id) || !finalized) return [];
+    return [{
+      actionId: action.id,
+      actionDate: action.action_date,
+      actionCreatedAt: action.created_at,
+      specializationId: definition.id,
+      roleCode: definition.roleCode,
+      attestationId: attestation.id,
+      attestationRevision: Number(attestation.revision) || 1,
+      provenance: attestation.responsibility_provenance,
+    }];
+  });
+}
+
 export async function loadTerrainSpecializationEvidence(
   supabase: SupabaseClient,
   userId: string,
   options: { complete?: boolean } = {},
 ): Promise<TerrainSpecializationEvidence[]> {
-  const queryOptions = options.complete ? { count: "exact" as const } : undefined;
-  const attestationQuery = () => supabase
-    .from("action_role_attestations")
-    .select("id, action_id, user_id, role_code, verification_status, responsibility_provenance, provenance_snapshot, revision", queryOptions)
-    .eq("user_id", userId)
-    .eq("verification_status", "confirmed");
-  const attestations = options.complete
-    ? await loadCompleteGamificationRows<AttestationRow>("action_role_attestations", (from, to) =>
-      attestationQuery().order("id", { ascending: true }).range(from, to))
-    : readEvidenceRows<AttestationRow>(await attestationQuery().limit(10000));
-  const eligibleAttestations = attestations.filter((row) => {
-    const definition = SPECIALIZATION_BY_ROLE_CODE.get(row.role_code);
-    return Boolean(definition) && organizerSnapshotMatches(row, definition!, userId);
-  });
+  const complete = options.complete === true;
+  const queryOptions = complete ? { count: "exact" as const } : undefined;
+  const eligibleAttestations = filterEligibleAttestations(await loadAttestations(supabase, userId, complete), userId);
   const actionIds = [...new Set(eligibleAttestations.map((row) => row.action_id))];
   if (actionIds.length === 0) return [];
 
@@ -98,22 +131,5 @@ export async function loadTerrainSpecializationEvidence(
     throw new Error("Incomplete gamification evidence (terrain specialization): missing related action");
   }
   const confirmedActionIds = new Set(participantRows.map((row) => row.action_id).filter(Boolean));
-  return eligibleAttestations.flatMap((attestation) => {
-    const action = actions.get(attestation.action_id);
-    const definition = SPECIALIZATION_BY_ROLE_CODE.get(attestation.role_code);
-    if (!action || action.data_provenance === "test" || !definition || !confirmedActionIds.has(action.id) || !isActionFinalizedForRoleAttestation({
-      ...action,
-      moderation_visibility: action.moderation_visibility ?? undefined,
-    })) return [];
-    return [{
-      actionId: action.id,
-      actionDate: action.action_date,
-      actionCreatedAt: action.created_at,
-      specializationId: definition.id,
-      roleCode: definition.roleCode,
-      attestationId: attestation.id,
-      attestationRevision: Number(attestation.revision) || 1,
-      provenance: attestation.responsibility_provenance,
-    }];
-  });
+  return projectTerrainEvidence(eligibleAttestations, actions, confirmedActionIds);
 }
