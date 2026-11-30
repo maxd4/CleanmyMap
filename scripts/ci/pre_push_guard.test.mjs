@@ -48,6 +48,7 @@ if (command === "node" && args[0] === "scripts/ci/coverage-publication.mjs" && a
   process.exit(0);
 }
 if (command === "node" && args[0] === "scripts/ci/behavioral-validation-proof.mjs") {
+  if (logPath) appendFileSync(logPath, command + " " + args.join(" ") + "\\n");
   process.exit(Number(process.env.GUARD_TEST_BEHAVIOR_PROOF_EXIT ?? 1));
 }
 if (command === "node" && (args[0]?.endsWith("scripts/checks/validation-policy.mjs") || args[0]?.endsWith("git-test.cjs"))) {

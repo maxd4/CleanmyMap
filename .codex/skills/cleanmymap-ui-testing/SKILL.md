@@ -93,6 +93,7 @@ PERSISTENCE: NONE | REMOTE_READONLY | CI_EPHEMERAL
   Les changements purement visuels ne requièrent pas un TDD strict ; leur
   preuve reste visuelle lorsque c'est ce que le contrat demande.
 - Pour un runtime UI instrumentable créé ou modifié, écrire des tests comportementaux utiles. Tant que `COVERAGE_ENFORCEMENT_SUSPENDED` vaut `true`, la mesure V8 ciblée reste informative et le minimum nominal de 70 % par métrique et fichier n'est pas bloquant. Si le switch est passé à `false`, appliquer l'incrémentalité du gate ciblé et l'exemption des petits lots selon `documentation/development/testing-quality-coverage.md` ; ne jamais qualifier `EXEMPT_SMALL_DIFF` de PASS V8. La suspension ne dispense pas des invariants critiques.
+- Pour un chantier consacré aux tests, commencer par sélectionner une zone du quality index (`npm run report:quality-index -- --zones --index=<index.json> --runtime=web|mobile --domain=<domaine> --json`), lire ses contrats, déficits, localisations et tests consommateurs, puis ajouter les scénarios métier manquants et comparer une mesure volontaire avant/après. La consultation du catalogue est offline ; une mesure Web demande `--measure --base-ref=<SHA>` sur une zone unique. Ne jamais grouper des fichiers sans responsabilité commune pour augmenter un taux.
 - Pour une cible UI fournie, comparer réellement le rendu aux largeurs pertinentes ; ne pas substituer une interprétation libre à la référence visuelle.
 - Une capture est une preuve visuelle, pas une preuve d'AuthZ ou de persistence.
 

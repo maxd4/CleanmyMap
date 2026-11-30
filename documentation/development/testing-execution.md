@@ -169,11 +169,16 @@ La boucle normale sélectionne selon le blast radius du `WORKTREE` :
 npm run checks:fast
 ```
 
-Le mode `DEVELOPMENT` est borné à 180 secondes. Il sélectionne les contrôles
+Le mode `DEVELOPMENT` est borné à 360 secondes. Il sélectionne les contrôles
 selon les fichiers modifiés, leurs consommateurs et le risque réel :
 
-- **Documentation pure** : contrôles documentaires pertinents, diff, secrets et
-  intégrité Git uniquement.
+- **Documentation pure** : diff et intégrité Git ciblés en DEVELOPMENT. La
+  gouvernance documentaire complète est appliquée avant publication par le
+  pre-push et reste incluse dans FULL ; elle n'est pas relancée à chaque boucle
+  FAST.
+- **Secrets** : l'audit reste obligatoire sur les fichiers staged au pre-commit
+  et sur le candidat exact au pre-push. FAST ne le duplique pas ; FULL et DEPLOY
+  conservent leurs contrôles canoniques.
 - **Correctif local non sensible** : tests de régression ciblés et contrôles
   techniques nécessaires, sans campagne massive ni mesure systématique de
   couverture avant/après.
@@ -386,7 +391,11 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
   rejouer les tests métier Vitest déjà couverts par `ci.yml`.
 - **Contrat partagé ou sensible** (migrations, `seed.sql`, `config.toml`, AuthZ,
   `proxy.ts`, infra E2E/SQL) : les intégrations et suites concernées sont
-  sélectionnées automatiquement.
+  sélectionnées automatiquement. Une modification du sélecteur/catalogue/runner
+  E2E utilise ses tests de contrat sous `test:scripts` et des smokes public et
+  authentifié représentatifs. Les changements de configuration Playwright,
+  setup/teardown, fixtures, bootstrap ou dépendances transversales gardent la
+  campagne projet complète. Une sélection incertaine reste conservatrice.
 - **Campagne complète** : planification hebdomadaire (`schedule`) ou
   `workflow_dispatch` avec `validation_mode=FULL`/`RELEASE`. Cette voie ajoute
   les projets publics `compat firefox` et `compat webkit` à la sélection
@@ -787,11 +796,8 @@ une preuve requise pour satisfaire un budget de temps ou de contexte.
 
 Le runner canonique `scripts/ci/run-targeted-web-coverage.mjs` conserve sa
 sélection `vitest related` complète pour les preuves de commit/publication. Il
-utilise par défaut 4 workers pour le flux ciblé (`vitest related`) : sur le même
-candidat historique, 4 workers ont mesuré 216 s et 1,86 Go RSS, contre 187 s et
-2,95 Go à 11 workers ; 6 workers n’ont pas amélioré la durée (216 s) et ont
-consommé 2,24 Go. Les campagnes `FULL` gardent le défaut Vitest. Un override
-ponctuel `--maxWorkers=2|4|6|11` reste disponible. Il journalise les suites sélectionnées, les phases réellement
+accepte un override ponctuel `--maxWorkers=2|4|6|11`; le défaut Vitest reste
+inchangé. Il journalise les suites sélectionnées, les phases réellement
 horodatées, la durée totale, le temps CPU, le RSS maximal échantillonné et le
 plafond de workers. Les rapports JSON Vitest sont archivés sous le dossier de
 publication du SHA avec un fichier d'identité contenant SHA, base et empreinte

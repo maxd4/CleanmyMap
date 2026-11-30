@@ -201,10 +201,12 @@ export function composeIncrementalCoverageReports({ repositoryRoot = process.cwd
       if (!lcovRecord) throw new Error(`Incremental LCOV omits ${entry.path}.`);
       const rowHash = sha256(JSON.stringify(sourceRow));
       if (entry.rowSha256 && entry.rowSha256 !== rowHash) throw new Error(`Incremental summary row changed for ${entry.path}.`);
-      const recordHash = sha256(lcovRecord);
-      if (entry.lcovRecordSha256 && entry.lcovRecordSha256 !== recordHash) throw new Error(`Incremental LCOV record changed for ${entry.path}.`);
+      const sourceRecordHash = sha256(lcovRecord);
+      if (entry.lcovRecordSha256 && entry.lcovRecordSha256 !== sourceRecordHash) throw new Error(`Incremental LCOV record changed for ${entry.path}.`);
+      const canonicalRecord = lcovRecord.replace(/^SF:.+$/m, `SF:${entry.path}`);
+      const recordHash = sha256(canonicalRecord);
       rowsByPath.set(entry.path, sourceRow);
-      recordsByPath.set(entry.path, lcovRecord.replace(/^SF:.+$/m, `SF:${entry.path}`));
+      recordsByPath.set(entry.path, canonicalRecord);
       fileProvenance.push({ ...entry, rowSha256: rowHash, lcovRecordSha256: recordHash });
     }
   }
@@ -248,9 +250,7 @@ export function writeIncrementalCoverageReports({ repositoryRoot = process.cwd()
   const uniqueTests = new Map(composite.testFiles.map((entry) => [entry.path, entry]));
   const manifest = {
     schemaVersion: 1,
-    method: "vitest-related",
-    candidateSha: composite.candidateSha,
-    baseSha: composite.baseSha,
+    method: composite.method ?? "vitest-related",
     candidateSha: composite.candidateSha,
     baseSha: composite.baseSha,
     success: true,
@@ -259,18 +259,6 @@ export function writeIncrementalCoverageReports({ repositoryRoot = process.cwd()
     testFiles: [...uniqueTests.values()],
     fileMeasurements: composite.files,
     measurements: composite.measurements,
-    method: composite.method ?? "vitest-related",
-    measurements: composite.measurements.map((entry) => ({
-      candidateSha: entry.candidateSha,
-      baseSha: entry.baseSha,
-      files: entry.files.map((file) => file.path),
-      testFiles: entry.testFiles.map((file) => file.path),
-      summarySha256: entry.summarySha256,
-      lcovSha256: entry.lcovSha256,
-      configurationFingerprint: entry.configurationFingerprint,
-      policyFingerprint: entry.policyFingerprint,
-    })),
-    fileMeasurements: composite.files,
   };
   fs.writeFileSync(testManifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return { summaryPath, lcovPath, testManifestPath, manifest };

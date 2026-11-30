@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveMaxWorkers, resolveTargetedWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
+import { resolveMaxWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
 
 test("worker override is optional, bounded, and accepts one value only", () => {
   assert.equal(resolveMaxWorkers([]), null);
@@ -9,12 +9,6 @@ test("worker override is optional, bounded, and accepts one value only", () => {
   assert.equal(resolveMaxWorkers(["--maxWorkers=6"]), 6);
   assert.throws(() => resolveMaxWorkers(["--maxWorkers=0"]), /INVALID/);
   assert.throws(() => resolveMaxWorkers(["--maxWorkers=2", "--maxWorkers=4"]), /INVALID/);
-});
-
-test("targeted related runs default to four workers while full runs retain Vitest defaults", () => {
-  assert.equal(resolveTargetedWorkers([], false), 4);
-  assert.equal(resolveTargetedWorkers([], true), null);
-  assert.equal(resolveTargetedWorkers(["--maxWorkers=2"], false), 2);
 });
 
 test("progress keeps the JSON result reporter and its path", () => {

@@ -17,12 +17,14 @@ import { assertSafeGitRef, gitExecutable } from "../ci/git-executable.mjs";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 
-const COVERAGE_EVIDENCE_VERSION = 3;
+const COVERAGE_EVIDENCE_VERSION = 4;
 const COVERAGE_SOURCE_PATH_CONTRACT = "repository-relative-v1";
 export const COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "web", "coverage", "coverage-summary.json");
 export const COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "web", "coverage", "lcov.info");
+export const COVERAGE_FINAL_RELATIVE_PATH = path.join("apps", "web", "coverage", "coverage-final.json");
 export const MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-summary.json");
 export const MOBILE_COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "lcov.info");
+export const MOBILE_COVERAGE_FINAL_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-final.json");
 export const MOBILE_COVERAGE_EVIDENCE_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-evidence.json");
 
 const LEGACY_SCOPE_CONFIGURATION_FILES = Object.freeze({
@@ -57,6 +59,7 @@ const SCOPE_REPORTS = Object.freeze({
     scopeFingerprint: COVERAGE_SCOPE_FINGERPRINT,
     summaryPath: COVERAGE_SUMMARY_RELATIVE_PATH,
     lcovPath: COVERAGE_LCOV_RELATIVE_PATH,
+    coverageFinalPath: COVERAGE_FINAL_RELATIVE_PATH,
     evidencePath: path.join("apps", "web", "coverage", "coverage-evidence.json"),
   }),
   mobile: Object.freeze({
@@ -64,6 +67,7 @@ const SCOPE_REPORTS = Object.freeze({
     scopeFingerprint: MOBILE_COVERAGE_SCOPE_FINGERPRINT,
     summaryPath: MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH,
     lcovPath: MOBILE_COVERAGE_LCOV_RELATIVE_PATH,
+    coverageFinalPath: MOBILE_COVERAGE_FINAL_RELATIVE_PATH,
     evidencePath: MOBILE_COVERAGE_EVIDENCE_RELATIVE_PATH,
   }),
 });
@@ -200,7 +204,7 @@ export function computeCoverageSummaryHash(summary, repositoryRoot, scope = "web
     normalizeCoverageSummarySources(summary, { repositoryRoot, sourceRoot });
     return computeLegacyCoverageSummaryHash(summary, repositoryRoot);
   }
-  if (contractVersion !== COVERAGE_EVIDENCE_VERSION) throw new Error(`Coverage summary hash contract is unsupported: ${contractVersion}.`);
+  if (![3, COVERAGE_EVIDENCE_VERSION].includes(contractVersion)) throw new Error(`Coverage summary hash contract is unsupported: ${contractVersion}.`);
   return hashJson(canonicalSummary(summary, repositoryRoot, scope));
 }
 
@@ -231,6 +235,7 @@ function expectedEvidence(
   });
   const environment = environmentDescriptor();
   const lcovPath = repositoryPath(reportRoot, report.lcovPath.replaceAll("\\", "/"));
+  const coverageFinalPath = repositoryPath(reportRoot, report.coverageFinalPath.replaceAll("\\", "/"));
   return {
     schemaVersion: contractVersion,
     kind: report.kind,
@@ -248,6 +253,10 @@ function expectedEvidence(
     summaryPath: report.summaryPath.replaceAll("\\", "/"),
     lcovSha256: computeCoverageFileHash(lcovPath),
     lcovPath: report.lcovPath.replaceAll("\\", "/"),
+    ...(contractVersion >= 4 ? {
+      coverageFinalSha256: fs.existsSync(coverageFinalPath) ? computeCoverageFileHash(coverageFinalPath) : null,
+      coverageFinalPath: report.coverageFinalPath.replaceAll("\\", "/"),
+    } : {}),
   };
 }
 
@@ -289,7 +298,7 @@ export function validateCoverageEvidence({
     throw new Error(`Coverage evidence incomplete or unreadable: ${error instanceof Error ? error.message : String(error)}`);
   }
   const evidenceVersion = evidence?.schemaVersion;
-  if (![2, COVERAGE_EVIDENCE_VERSION].includes(evidenceVersion)) {
+  if (![2, 3, COVERAGE_EVIDENCE_VERSION].includes(evidenceVersion)) {
     throw new Error(`Coverage evidence schema is unsupported: ${evidenceVersion ?? "missing"}.`);
   }
   const sourceRoot = path.posix.dirname(path.posix.dirname(report.summaryPath.replaceAll("\\", "/")));
@@ -314,6 +323,7 @@ export function validateCoverageEvidence({
     "summaryPath",
     "lcovSha256",
     "lcovPath",
+    ...(evidenceVersion >= 4 ? ["coverageFinalSha256", "coverageFinalPath"] : []),
     ...(validateCandidateFingerprint ? ["candidateFingerprint"] : []),
   ]) {
     if (evidence[field] !== expected[field]) {

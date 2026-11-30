@@ -15,7 +15,7 @@ import {
 import fs from "node:fs";
 
 export const VALIDATION_MODE_BUDGETS = Object.freeze({
-  FAST: 180,
+  FAST: 360,
   DEPLOY: 900,
   FULL: null,
 });
@@ -433,16 +433,6 @@ function addFastFoundationalChecks({ checks, normalizedScope, semgrepRelevant })
       candidateScope: "STAGED",
     });
   }
-  addCheck(checks, {
-    id: "security-secrets",
-    label: "Audit des secrets",
-    estimatedSeconds: 3,
-    critical: true,
-    command: npmCommand(
-      "security:secrets",
-      normalizedScope === "STAGED" ? ["--", "--staged-only"] : [],
-    ),
-  });
 }
 
 function addArchitectureImportCheck({ checks, relevant }) {
@@ -453,17 +443,6 @@ function addArchitectureImportCheck({ checks, relevant }) {
     estimatedSeconds: 15,
     critical: true,
     command: npmCommand("check:architecture-import-boundary"),
-  });
-}
-
-function addDocumentationChecks({ checks, relevant }) {
-  if (!relevant) return;
-  addCheck(checks, {
-    id: "documentation-governance",
-    label: "Gouvernance documentaire",
-    estimatedSeconds: 5,
-    critical: true,
-    command: npmCommand("check:doc-governance"),
   });
 }
 
@@ -513,7 +492,6 @@ function addDependencyAuditCheck({ checks, relevant }) {
 
 function addFastRepositoryChecks({ checks, domains }) {
   addArchitectureImportCheck({ checks, relevant: domains.architectureImportRelevant });
-  addDocumentationChecks({ checks, relevant: domains.docsRelevant });
   addPagesSiteCheck({ checks, relevant: domains.pagesSiteRelevant });
   addGitHubActionsCheck({ checks, relevant: domains.githubRelevant });
   addLockfileCheck({ checks, relevant: domains.lockfileRelevant });

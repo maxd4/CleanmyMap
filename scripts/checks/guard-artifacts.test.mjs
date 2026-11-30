@@ -4,11 +4,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const WEB_SOURCE = join(ROOT, "apps", "web", "src");
-const STRESS_DIR = join(WEB_SOURCE, "..", ".next-codex-guard-stress");
 const QUICK_SENTINEL = join(WEB_SOURCE, "components", "cmm-quick-guard-sentinel.ts");
 const QUICK_TEST_SENTINEL = join(WEB_SOURCE, "components", "cmm-quick-guard-sentinel.test.ts");
 const SECRET_SENTINEL = join(WEB_SOURCE, "__codex-secret-audit-sentinel.ts");
@@ -18,6 +17,8 @@ const DIRTY_ROUTE_SENTINEL = join(WEB_SOURCE, "app", "api", "route", "recommend"
 const STAGED_SECRET_SENTINEL = join(WEB_SOURCE, "components", "ui", "__codex-staged-secret.ts");
 const DIRTY_SECRET_SENTINEL = join(WEB_SOURCE, "app", "api", "route", "recommend", "__codex-dirty-secret.ts");
 const POWER_SHELL_COMMAND = process.platform === "win32" ? "powershell.exe" : "pwsh";
+let stressFixtureCreated = false;
+let stressFixtureRoot;
 
 function runPowerShell(scriptPath, args = [], envOverrides = {}, cwd = ROOT) {
   return spawnSync(
@@ -169,10 +170,12 @@ function extractEslintFiles(args) {
 }
 
 function createStressFixture() {
-  mkdirSync(STRESS_DIR, { recursive: true });
+  if (stressFixtureCreated) return;
+  stressFixtureRoot = mkdtempSync(join(WEB_SOURCE, "..", ".next-codex-guard-stress-"));
   for (let index = 0; index < 1500; index += 1) {
-    writeFileSync(join(STRESS_DIR, `chunk-${index}.js`), "export const generated = true;\n");
+    writeFileSync(join(stressFixtureRoot, `chunk-${index}.js`), "export const generated = true;\n");
   }
+  stressFixtureCreated = true;
 }
 
 function createQuickCheckFixture() {
@@ -206,10 +209,12 @@ function cleanupFixtures() {
   ]) {
     if (existsSync(file)) rmSync(file, { force: true });
   }
-  if (existsSync(STRESS_DIR)) rmSync(STRESS_DIR, { recursive: true, force: true });
 }
 
 afterEach(cleanupFixtures);
+after(() => {
+  if (stressFixtureRoot && existsSync(stressFixtureRoot)) rmSync(stressFixtureRoot, { recursive: true, force: true });
+});
 
 describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
   it("ignores a large generated tree while retaining an untracked source and test", () => {

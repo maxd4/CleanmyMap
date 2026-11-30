@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 
 import {
+  COVERAGE_FINAL_RELATIVE_PATH,
   COVERAGE_LCOV_RELATIVE_PATH,
   COVERAGE_SUMMARY_RELATIVE_PATH,
   MOBILE_COVERAGE_EVIDENCE_RELATIVE_PATH,
@@ -141,17 +142,22 @@ test("summary source keys that collide after normalization are rejected", () => 
   assert.throws(() => computeCoverageSummaryHash(collision, "C:\\agent\\_work\\project", "web", 2), /collide after normalization/);
 });
 
-test("version 3 evidence remains valid after its report directory is moved", () => {
+test("version 4 evidence binds coverage-final and remains valid after its report directory is moved", () => {
   const root = fixture();
   const movedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-coverage-report-moved-"));
   try {
+    const coverageFinalPath = path.join(root, ...COVERAGE_FINAL_RELATIVE_PATH.split("/"));
+    fs.writeFileSync(coverageFinalPath, JSON.stringify({ "src/feature.ts": { s: { 0: 0 } } }), "utf8");
     const evidence = writeCoverageEvidence({ repositoryRoot: root });
-    assert.equal(evidence.schemaVersion, 3);
+    assert.equal(evidence.schemaVersion, 4);
     assert.equal(evidence.sourcePathContract, "repository-relative-v1");
     assert.match(evidence.summaryRawSha256, /^[0-9a-f]{64}$/);
+    assert.match(evidence.coverageFinalSha256, /^[0-9a-f]{64}$/);
     fs.mkdirSync(path.join(movedRoot, "apps", "web"), { recursive: true });
     fs.cpSync(path.join(root, "apps", "web", "coverage"), path.join(movedRoot, "apps", "web", "coverage"), { recursive: true });
     assert.doesNotThrow(() => validateCoverageEvidence({ repositoryRoot: root, reportRoot: movedRoot }));
+    fs.writeFileSync(path.join(movedRoot, ...COVERAGE_FINAL_RELATIVE_PATH.split("/")), JSON.stringify({ altered: true }), "utf8");
+    assert.throws(() => validateCoverageEvidence({ repositoryRoot: root, reportRoot: movedRoot }), /coverageFinalSha256/);
   } finally {
     cleanup(movedRoot);
     cleanup(root);

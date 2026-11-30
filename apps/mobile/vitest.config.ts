@@ -8,7 +8,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      reporter: ['text-summary', 'json-summary', 'lcovonly'],
+      reporter: ['text-summary', 'json-summary', 'lcovonly', 'json'],
       reportsDirectory: './coverage',
       include: ['**/*.{js,jsx,ts,tsx}'],
       exclude: [

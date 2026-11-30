@@ -688,6 +688,8 @@ jobs:
       contents: read
     env:
       CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      CMM_NODE_TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode || 'DEVELOPMENT' }}
+      CMM_NODE_TEST_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
     steps:
       - name: Checkout candidate tree

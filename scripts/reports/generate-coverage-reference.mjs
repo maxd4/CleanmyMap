@@ -77,8 +77,13 @@ function normalizeCiReport(value) {
   return value.replaceAll(CI_SOURCE_PREFIX, "");
 }
 
-function reportFsApi(summaryFile, lcovFile) {
+function reportFsApi(summaryFile, lcovFile, coverageFinalFile = null) {
   return {
+    existsSync(file) {
+      const normalized = String(file).replaceAll("\\", "/");
+      if (normalized.endsWith("coverage-final.json")) return Boolean(coverageFinalFile && fs.existsSync(coverageFinalFile));
+      return fs.existsSync(file);
+    },
     readFileSync(file, encoding) {
       const normalized = String(file).replaceAll("\\", "/");
       if (summaryFile && normalized.endsWith("coverage-summary.json")) {
@@ -92,6 +97,10 @@ function reportFsApi(summaryFile, lcovFile) {
       if (lcovFile && normalized.endsWith("lcov.info")) {
         let content = fs.readFileSync(lcovFile, "utf8");
         content = content.replaceAll(CI_SOURCE_PREFIX, "");
+        return encoding === "utf8" ? content : Buffer.from(content);
+      }
+      if (coverageFinalFile && normalized.endsWith("coverage-final.json")) {
+        const content = fs.readFileSync(coverageFinalFile, "utf8");
         return encoding === "utf8" ? content : Buffer.from(content);
       }
       return fs.readFileSync(file, encoding);
@@ -284,7 +293,7 @@ function coverageMeasurement(scope, provenance) {
   };
 }
 
-function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, definition, auditedSha, proofState, publicationRoot = null, attest = false }) {
+function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, coverageFinalFile = null, definition, auditedSha, proofState, publicationRoot = null, attest = false }) {
   assertSafeDirectoryRoot(root, { label: `${scope} coverage root` });
   if (!fs.existsSync(lcovFile) || (definition.format !== "cobertura" && !fs.existsSync(summaryFile))) {
     throw new Error(`${scope} coverage input is missing; refusing to emit a partial reference.`);
@@ -301,7 +310,7 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, defini
       error: null,
     };
   const measurement = coverageMeasurement(scope, provenance);
-  const validationFsApi = reportFsApi(summaryFile, lcovFile);
+  const validationFsApi = reportFsApi(summaryFile, lcovFile, coverageFinalFile);
   const report = buildCoverageInsightsReport({
     root,
     auditedSha,
@@ -437,7 +446,7 @@ function readProvenance(file, scope, reportFiles, validation = null, auditedSha 
     if (["web", "mobile"].includes(scope) && data.scope === scope && data.kind === `cleanmymap-${scope === "web" ? "web" : "mobile"}-coverage`) {
       try {
         const summary = JSON.parse(fs.readFileSync(reportFiles.summary, "utf8"));
-        actualSummaryHash = computeCoverageSummaryHash(summary, repositoryRoot, scope, data.schemaVersion === 2 ? 2 : 3);
+        actualSummaryHash = computeCoverageSummaryHash(summary, repositoryRoot, scope, data.schemaVersion);
       } catch {
         actualSummaryHash = null;
       }
@@ -452,6 +461,9 @@ function readProvenance(file, scope, reportFiles, validation = null, auditedSha 
   }
   if (data?.lcovSha256 && reportHashes.lcov && data.lcovSha256 !== reportHashes.lcov) {
     divergences.push({ artifact: "lcov", expected: data.lcovSha256, actual: reportHashes.lcov, status: "MISMATCH" });
+  }
+  if (data?.schemaVersion >= 4 && reportHashes.coverageFinal && data.coverageFinalSha256 !== reportHashes.coverageFinal) {
+    divergences.push({ artifact: "coverageFinal", expected: data.coverageFinalSha256, actual: reportHashes.coverageFinal, status: "MISMATCH" });
   }
   if (Array.isArray(data?.reports)) {
     for (const r of data.reports) {
@@ -631,14 +643,15 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
   const pythonProofFile = optionalProofFile(args, "python-proof", pythonRoot, auditedSha, "python");
   const webSummary = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-summary.json", { label: "web coverage summary" });
   const webLcov = resolvePathWithinRoot(webRoot, "apps/web/coverage/lcov.info", { label: "web LCOV" });
+  const webCoverageFinal = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-final.json", { label: "web Istanbul coverage" });
   const nodeSummary = resolvePathWithinRoot(nodeRoot, "scripts/coverage/coverage-summary.json", { label: "Node coverage summary" });
   const nodeLcov = resolvePathWithinRoot(nodeRoot, "scripts/coverage/lcov.info", { label: "Node LCOV" });
   const scopes = [buildScope({
-    scope: "web", root: webRoot, repositoryRoot, summaryFile: webSummary, lcovFile: webLcov, auditedSha,
+    scope: "web", root: webRoot, repositoryRoot, summaryFile: webSummary, lcovFile: webLcov, coverageFinalFile: fs.existsSync(webCoverageFinal) ? webCoverageFinal : null, auditedSha,
     proofState: "CI_EXACT_SHA",
     publicationRoot: publicationRootFor(webRoot),
     attest: true,
-    definition: { scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", sourceRoot: "apps/web" },
+    definition: { scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", coverageFinalPath: "apps/web/coverage/coverage-final.json", sourceRoot: "apps/web" },
   }), buildScope({
     scope: "node", root: nodeRoot, repositoryRoot, summaryFile: nodeSummary, lcovFile: nodeLcov, auditedSha,
     proofState: "CI_EXACT_SHA",
@@ -647,11 +660,11 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
     definition: { scope: "node", lcovPath: "scripts/coverage/lcov.info", summaryPath: "scripts/coverage/coverage-summary.json", sourceRoot: "." },
   })];
   if (mobileRoot) scopes.push(buildScope({
-    scope: "mobile", root: mobileRoot, repositoryRoot, summaryFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }), lcovFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }), auditedSha,
+    scope: "mobile", root: mobileRoot, repositoryRoot, summaryFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }), lcovFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }), coverageFinalFile: fs.existsSync(path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json")) ? path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json") : null, auditedSha,
     proofState: "EVIDENCE_UNVERIFIED",
     publicationRoot: publicationRootFor(mobileRoot, mobileProofFile),
     attest: Boolean(mobileProofFile),
-    definition: { scope: "mobile", lcovPath: "apps/mobile/coverage/lcov.info", summaryPath: "apps/mobile/coverage/coverage-summary.json", sourceRoot: "apps/mobile" },
+    definition: { scope: "mobile", lcovPath: "apps/mobile/coverage/lcov.info", summaryPath: "apps/mobile/coverage/coverage-summary.json", coverageFinalPath: "apps/mobile/coverage/coverage-final.json", sourceRoot: "apps/mobile" },
   }));
   if (pythonRoot) scopes.push(buildScope({
     scope: "python", root: pythonRoot, repositoryRoot, summaryFile: null, lcovFile: resolvePathWithinRoot(pythonRoot, "maintenance/python/coverage.xml", { label: "Python coverage" }), auditedSha,
@@ -681,9 +694,9 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
     rankings: { topDelta: topDelta(scopes.flatMap((scope) => scope.files)), topAbsoluteDeficit: topAbsoluteDeficit(scopes.find((scope) => scope.scope === "web")?.files ?? []) },
     observedRankings: { topDelta: topDelta(allObservedFiles), topAbsoluteDeficit: topAbsoluteDeficit(webObservedFiles) },
     provenance: {
-      web: readProvenance(webEvidenceFile, "web", { summary: webSummary, lcov: webLcov }, scopeByName.get("web")?.provenance, auditedSha, repositoryRoot),
+      web: readProvenance(webEvidenceFile, "web", { summary: webSummary, lcov: webLcov, coverageFinal: fs.existsSync(webCoverageFinal) ? webCoverageFinal : null }, scopeByName.get("web")?.provenance, auditedSha, repositoryRoot),
       node: readProvenance(nodeProofFile, "node", { summary: nodeSummary, lcov: nodeLcov }, scopeByName.get("node")?.provenance, auditedSha, repositoryRoot),
-      mobile: readProvenance(args["mobile-evidence"] ? resolveCliPath(args["mobile-evidence"], "mobile-evidence") : null, "mobile", { summary: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }) : null, lcov: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }) : null }, scopeByName.get("mobile")?.provenance, auditedSha, repositoryRoot),
+      mobile: readProvenance(args["mobile-evidence"] ? resolveCliPath(args["mobile-evidence"], "mobile-evidence") : null, "mobile", { summary: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }) : null, lcov: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }) : null, coverageFinal: mobileRoot && fs.existsSync(path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json")) ? path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json") : null }, scopeByName.get("mobile")?.provenance, auditedSha, repositoryRoot),
       python: readProvenance(pythonProofFile, "python", { report: pythonRoot ? resolvePathWithinRoot(pythonRoot, "maintenance/python/coverage.xml", { label: "Python coverage" }) : null }, scopeByName.get("python")?.provenance, auditedSha, repositoryRoot),
     },
     limits: ["DB_SEMANTICS_NOT_EXECUTED", "NO_TARGET_DEFINED for mobile/node/python", "RISK_CLASSIFICATION_REQUIRED for Web unclassified", "no Web new-code-non-critical prefix is currently qualified"],

@@ -5,13 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
+import { computeConfigurationFingerprint } from "../checks/coverage-evidence.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT } from "../checks/coverage-policy.mjs";
 
 import {
   composeIncrementalCoverageReports,
   evaluateSmallDiffExemption,
   getCumulativeGitDiffStats,
   hasPriorCoverageDeficit,
+  writeIncrementalCoverageReports,
 } from "./incremental-web-coverage.mjs";
+import { buildTargetedWebScope } from "./coverage-publication.mjs";
 
 function tempGitRepo() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "incremental-coverage-git-"));
@@ -124,4 +128,61 @@ test("composite coverage rejects duplicate files and altered source reports", ()
     fs.appendFileSync(first.summaryPath, " ");
     assert.throws(() => composeIncrementalCoverageReports({ repositoryRoot: root, measurements: [first] }), /report changed after measurement/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("serialized incremental manifest preserves one compatible candidate and per-file provenance contract", () => {
+  const repositoryRoot = process.cwd();
+  const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+  const baseSha = execFileSync("git", ["rev-parse", `${candidateSha}^`], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+  const source = "apps/web/src/lib/authz.ts";
+  const testPath = "apps/web/src/lib/authz.test.ts";
+  const blobHash = (file) => createHash("sha256").update(execFileSync("git", ["show", `${candidateSha}:${file}`], { cwd: repositoryRoot, encoding: "buffer" })).digest("hex");
+  const sourceSha256 = blobHash(source);
+  const testSha256 = blobHash(testPath);
+  const coverageRow = row({ statements: 1, lines: 1, branches: 0, functions: 0 });
+  const sourceRecord = `SF:src/lib/authz.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record`;
+  const reportRoot = fs.mkdtempSync(path.join(os.tmpdir(), "incremental-coverage-manifest-contract-"));
+  const input = writeMeasurement(reportRoot, "candidate", source, coverageRow, testPath);
+  fs.writeFileSync(input.summaryPath, JSON.stringify({ [source]: coverageRow, total: coverageRow }));
+  fs.writeFileSync(input.lcovPath, `TN:\n${sourceRecord}\n`);
+  const updateHashes = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  input.candidateSha = candidateSha;
+  input.baseSha = baseSha;
+  input.summarySha256 = updateHashes(input.summaryPath);
+  input.lcovSha256 = updateHashes(input.lcovPath);
+  input.configurationFingerprint = computeConfigurationFingerprint({ repositoryRoot, candidateRef: candidateSha, scope: "web" });
+  input.policyFingerprint = COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT;
+  input.testFiles = [{ path: testPath, sha256: testSha256 }];
+  input.files[0].sourceSha256 = sourceSha256;
+
+  try {
+    const composite = composeIncrementalCoverageReports({ repositoryRoot, measurements: [input] });
+    composite.candidateSha = candidateSha;
+    composite.baseSha = baseSha;
+    composite.method = "vitest-related";
+    const written = writeIncrementalCoverageReports({ repositoryRoot: reportRoot, composite });
+    const manifest = JSON.parse(fs.readFileSync(written.testManifestPath, "utf8"));
+    assert.equal(manifest.candidateSha, candidateSha);
+    assert.equal(manifest.baseSha, baseSha);
+    assert.equal(manifest.method, "vitest-related");
+    assert.deepEqual(manifest.fileMeasurements, composite.files);
+    assert.deepEqual(manifest.measurements, composite.measurements);
+    assert.equal(typeof manifest.measurements[0].files[0], "object");
+    assert.equal(manifest.measurements[0].files[0].path, source);
+    assert.equal(manifest.measurements[0].testFiles[0].sha256, testSha256);
+
+    const scope = buildTargetedWebScope({
+      repositoryRoot,
+      reportRoot,
+      candidateSha,
+      baseSha,
+      exactChangedFiles: [source],
+      summary: composite.summary,
+    });
+    assert.equal(scope.candidateSha, candidateSha);
+    assert.equal(scope.instrumentedFiles[0].measurement.sourceSha256, sourceSha256);
+    assert.deepEqual(scope.measurements[0].files, composite.measurements[0].files);
+  } finally {
+    fs.rmSync(reportRoot, { recursive: true, force: true });
+  }
 });

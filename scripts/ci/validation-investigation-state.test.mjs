@@ -160,6 +160,25 @@ test("incomplete diagnostics record an unknown signature and redact credentials 
   assert.doesNotMatch(stateText, /raw-cookie|user@example\.com|raw-token-value|raw-bearer-value/);
 });
 
+test("registry redaction removes quoted JSON and whitespace-bearing synthetic secrets", (t) => {
+  const root = fixture(t);
+  recordInvestigationAttempts({
+    repositoryRoot: root,
+    candidateIdentity: { sha: "e".repeat(40), treeSha: "f".repeat(40), scope: "WORKTREE_LIVE" },
+    failures: [{ signature: {
+      category: "assertion",
+      detail: 'response body: {"password": "synthetic json phrase", "client_secret":"synthetic-json-secret"}',
+      actual: "password=synthetic multi word password, code=E_TEST",
+      authorization: "Bearer synthetic.bearer.token",
+    } }],
+    relevantFiles: ["e2e/route.spec.ts"],
+    nextAction: 'Inspect payload {"api_key": "synthetic api key phrase"}',
+  });
+  const text = readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8");
+  assert.doesNotMatch(text, /synthetic json phrase|synthetic-json-secret|synthetic multi word password|synthetic\.bearer\.token|synthetic api key phrase/);
+  assert.match(text, /E_TEST/);
+});
+
 test("rejects traversal paths and deterministic IDs ignore object insertion order", (t) => {
   const root = fixture(t);
   assert.throws(() => recordInvestigationAttempts({ repositoryRoot: root, relevantFiles: ["../outside.txt"] }), /repository-relative/);

@@ -4,12 +4,15 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   discoverScriptTestFiles,
   EXCLUSIVE_SCRIPT_TEST_FILES,
+  environmentForBatch,
   parseJUnitTimingSummary,
   partitionScriptTestFiles,
+  selectDevelopmentScriptTests,
   SCRIPT_TEST_ROOTS,
 } from "./run-script-tests.mjs";
 
@@ -84,6 +87,86 @@ test("JUnit timing telemetry groups tests by suite without treating skipped test
   ]);
   assert.equal(timing.suites[1].testCaseSeconds, 0.25);
   assert.equal(timing.suites[1].skipped, 1);
+});
+
+test("JUnit telemetry counts cases without file/time attributes and normalizes Windows paths on POSIX", () => {
+  const report = [
+    '<testcase name="windows" time="0.5" file="C:\\repo\\scripts\\one.test.mjs"></testcase>',
+    '<testcase name="unattributed"></testcase>',
+  ].join("");
+  const timing = parseJUnitTimingSummary(report, "C:\\repo");
+
+  assert.equal(timing.tests, 2);
+  assert.equal(timing.suites.find(({ path: suitePath }) => suitePath.includes("one.test.mjs")).path, "scripts/one.test.mjs");
+  assert.ok(timing.suites.some(({ path: suitePath, tests }) => suitePath === "(unknown suite)" && tests === 1));
+});
+
+test("the installed Node JUnit reporter emits one counted case for every executed test", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-junit-fixture-"));
+  try {
+    const fixturePath = path.join(fixtureRoot, "report.test.mjs");
+    fs.writeFileSync(fixturePath, [
+      'import test from "node:test";',
+      'test("first", () => {});',
+      'test("skipped", { skip: true }, () => {});',
+      'test("third", () => {});',
+    ].join("\n"));
+    const childEnvironment = { ...process.env };
+    delete childEnvironment.NODE_TEST_CONTEXT;
+    const report = spawnSync(process.execPath, ["--test", "--test-reporter=junit", "--test-reporter-destination=stdout", fixturePath], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 30000,
+      env: childEnvironment,
+    });
+    assert.equal(report.status, 0, report.stderr);
+    const timing = parseJUnitTimingSummary(`${report.stdout ?? ""}${report.stderr ?? ""}`);
+    assert.equal(timing.tests, 3, `${report.stdout ?? ""}\n${report.stderr ?? ""}`);
+    assert.equal(timing.skipped, 1);
+    assert.equal(timing.failed, 0);
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("DEVELOPMENT selects tests through transitive static imports and falls back on incomplete graphs", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-dependency-fixture-"));
+  try {
+    const files = {
+      "scripts/ci/a.test.mjs": 'import "./helper.mjs";\n',
+      "scripts/ci/b.test.mjs": 'import "./unrelated.mjs";\n',
+      "scripts/ci/helper.mjs": 'import "../checks/shared.mjs";\n',
+      "scripts/checks/shared.mjs": "export const shared = true;\n",
+      "scripts/ci/unrelated.mjs": "export const other = true;\n",
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const target = path.join(fixtureRoot, ...relative.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
+
+    assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs", "scripts/ci/b.test.mjs"], changedFiles: ["scripts/checks/shared.mjs"], root: fixtureRoot }),
+      { files: ["scripts/ci/a.test.mjs"], reason: "transitive static imports" },
+    );
+    assert.equal(selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs"], changedFiles: ["package-lock.json"], root: fixtureRoot }).files.length, 1);
+    assert.equal(selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs"], changedFiles: [], root: fixtureRoot }).reason, "no changed-file proof; full suite fallback");
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("exclusive Git suites do not inherit DYNAMIC_CANDIDATE identity", () => {
+  const environment = environmentForBatch("exclusive", {
+    CMM_DYNAMIC_CANDIDATE_SHA: "candidate",
+    CMM_DYNAMIC_CANDIDATE_ROOT: "tree",
+    CMM_CANONICAL_REPO_ROOT: "repository",
+    CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
+    CMM_NODE_TEST_BASE_SHA: "base",
+    KEEP_ME: "yes",
+  });
+  assert.deepEqual(environment, { KEEP_ME: "yes" });
+  assert.equal(environmentForBatch("parallel", { CMM_DYNAMIC_CANDIDATE_SHA: "candidate" }).CMM_DYNAMIC_CANDIDATE_SHA, "candidate");
 });
 
 test("discoverScriptTestFiles matches an independent inventory of the four historical globs without duplicates", () => {

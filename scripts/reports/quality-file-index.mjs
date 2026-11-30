@@ -44,11 +44,13 @@ import { writeQualityIndexOutputs } from "./quality-index-output.mjs";
 import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 import { complexityFindingCategory, finalizeFiles } from "./quality-index-file-finalization.mjs";
 import { buildQualityAuditHistoryComparison } from "./quality-index-history-comparison.mjs";
+import { buildCoverageZoneCatalog } from "./coverage-zone-catalog.mjs";
 
 export {
   readOfflineQualityRun,
   buildQualityFileIndexMarkdown,
   buildQualityFileIndexTriage,
+  buildCoverageZoneCatalog,
 };
 
 const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
@@ -513,8 +515,13 @@ function addCoverage(report, files, domains) {
         metrics: item.metrics,
         uncoveredBranches: item.uncoveredBranches,
         uncoveredBranchLines: item.uncoveredBranchLines,
+        uncoveredLines: item.uncoveredLines ?? null,
+        uncoveredStatements: item.uncoveredStatements ?? null,
+        uncoveredFunctions: item.uncoveredDetailedFunctions ?? item.uncoveredFunctions ?? null,
+        uncoveredBranchesDetailed: item.uncoveredDetailedBranches ?? null,
+        decisionPoints: item.decisionPoints ?? [],
         priority: item.priority,
-        provenance: item.provenance,
+        provenance: { ...item.provenance, auditedSha: scope.provenance?.auditedSha ?? null, evidenceState: scope.provenance?.evidenceState ?? scope.state },
       };
       coverageFiles.push(item);
       if (item.uncoveredBranches > 0) {
@@ -1143,14 +1150,14 @@ export async function generateQualityFileIndex({ root = REPOSITORY_ROOT, audited
       previousRunError = error;
     }
   }
-  const index = buildQualityFileIndex({ run, mode, generatedAt, architecture, previousRun, previousRunError, comparisonRequested });
+  const index = buildQualityFileIndex({ run, mode, generatedAt, architecture: architecture ?? run.aggregateReport.architecture ?? null, previousRun, previousRunError, comparisonRequested });
   const markdown = buildQualityFileIndexMarkdown(index);
   const output = writeQualityIndexOutputs({ run, index, markdown, root, auditedSha, runId, includeBundle, fsApi });
   return { run, index, markdown, ...output };
 }
 
 export async function main(args = process.argv.slice(2)) {
-  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex });
+  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex, buildZones: buildCoverageZoneCatalog });
 }
 
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/scripts/reports/quality-file-index.mjs")) await main();

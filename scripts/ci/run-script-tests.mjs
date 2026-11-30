@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 
-import { readdirSync } from "node:fs";
+import fs, { readdirSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { execFileSync } from "node:child_process";
 import { spawnSync } from "node:child_process";
+import ts from "typescript";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { COVERAGE_ENFORCEMENT_SUSPENDED } from "../checks/coverage-policy.mjs";
+import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -18,6 +22,8 @@ export const EXCLUSIVE_SCRIPT_TEST_FILES = new Set([
   "scripts/ci/pre_push_guard.test.mjs",
   "scripts/reports/generate-coverage-reference.test.mjs",
 ]);
+
+const SCRIPT_TEST_EXTENSIONS = Object.freeze([".mjs", ".js", ".cjs", ".mts", ".ts", ".cts", ".tsx", ".json"]);
 
 function normalizePath(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -58,6 +64,135 @@ export function partitionScriptTestFiles(allFiles) {
   return { parallelFiles, exclusiveFiles };
 }
 
+function resolveLocalImport(importer, specifier, root) {
+  if (!specifier.startsWith(".")) {
+    if (specifier.startsWith("@/")) {
+      const aliasBase = path.resolve(root, "apps/web/src", specifier.slice(2));
+      const candidates = [aliasBase, ...SCRIPT_TEST_EXTENSIONS.map((extension) => `${aliasBase}${extension}`), ...SCRIPT_TEST_EXTENSIONS.map((extension) => path.join(aliasBase, `index${extension}`))];
+      const resolved = candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+      if (!resolved) throw new Error(`Cannot resolve Web path alias '${specifier}' from ${importer}.`);
+      const relative = path.relative(root, resolved).replaceAll("\\", "/");
+      if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+        throw new Error(`Web path alias escapes repository from ${importer}: ${specifier}.`);
+      }
+      return relative;
+    }
+    if (specifier.startsWith("node:") || (/^[A-Za-z0-9@][A-Za-z0-9@._/-]*$/.test(specifier) && !specifier.startsWith("@/") && !specifier.startsWith("~/"))) return null;
+    throw new Error(`Unclassified import '${specifier}' in ${importer}.`);
+  }
+  const basePath = path.resolve(root, path.dirname(importer), specifier);
+  const candidates = [basePath, ...SCRIPT_TEST_EXTENSIONS.map((extension) => `${basePath}${extension}`), ...SCRIPT_TEST_EXTENSIONS.map((extension) => path.join(basePath, `index${extension}`))];
+  const resolved = candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+  if (!resolved) throw new Error(`Cannot resolve local import '${specifier}' from ${importer}.`);
+  const relative = path.relative(root, resolved).replaceAll("\\", "/");
+  if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+    throw new Error(`Local import escapes repository from ${importer}: ${specifier}.`);
+  }
+  return relative;
+}
+
+function staticLocalDependencies(file, root) {
+  if (file.endsWith(".json")) return [];
+  const sourceText = fs.readFileSync(path.join(root, ...file.split("/")), "utf8");
+  const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, scriptKind);
+  if (source.parseDiagnostics.length) throw new Error(`Cannot parse dependency source ${file}.`);
+  const dependencies = new Set();
+  const externalRequireAliases = new Set();
+  const findExternalRequireAliases = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isCallExpression(node.initializer)
+      && ts.isPropertyAccessExpression(node.initializer.expression) && ts.isIdentifier(node.initializer.expression.expression)
+      && node.initializer.expression.expression.text === "require" && node.initializer.expression.name.text === "resolve"
+      && ts.isStringLiteral(node.initializer.arguments[0]) && !node.initializer.arguments[0].text.startsWith(".")) {
+      externalRequireAliases.add(node.name.text);
+    }
+    ts.forEachChild(node, findExternalRequireAliases);
+  };
+  findExternalRequireAliases(source);
+  const visit = (node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      const resolved = resolveLocalImport(file, node.moduleSpecifier.text, root);
+      if (resolved) dependencies.add(resolved);
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)
+      && ts.isStringLiteral(node.moduleReference.expression)) {
+      const resolved = resolveLocalImport(file, node.moduleReference.expression.text, root);
+      if (resolved) dependencies.add(resolved);
+    } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+      const argument = node.arguments[0];
+      if (ts.isIdentifier(node.expression) && argument && ts.isIdentifier(argument) && externalRequireAliases.has(argument.text)) return ts.forEachChild(node, visit);
+      if (!argument || !ts.isStringLiteral(argument)) throw new Error(`Dynamic import cannot be classified in ${file}.`);
+      const resolved = resolveLocalImport(file, argument.text, root);
+      if (resolved) dependencies.add(resolved);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...dependencies];
+}
+
+export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = REPO_ROOT }) {
+  const normalizedChangedFiles = [...new Set(changedFiles.map(normalizePath))];
+  if (!normalizedChangedFiles.length) return { files: [...allFiles], reason: "no changed-file proof; full suite fallback" };
+  if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file))) {
+    return { files: [...allFiles], reason: "non-source change requires full suite" };
+  }
+  try {
+    const changed = new Set(normalizedChangedFiles);
+    const affected = [];
+    for (const testFile of allFiles) {
+      const visited = new Set();
+      const pending = [testFile];
+      while (pending.length) {
+        const file = pending.pop();
+        if (visited.has(file)) continue;
+        visited.add(file);
+        if (changed.has(file)) {
+          affected.push(testFile);
+          break;
+        }
+        pending.push(...staticLocalDependencies(file, root));
+      }
+    }
+    if (!affected.length) return { files: [...allFiles], reason: "no affected test proven; full suite fallback" };
+    return { files: [...new Set(affected)].sort((a, b) => a.localeCompare(b, "en")), reason: "transitive static imports" };
+  } catch (error) {
+    return { files: [...allFiles], reason: `dependency graph incomplete; full suite fallback: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+function changedFilesForCandidate(root = REPO_ROOT) {
+  const baseSha = String(process.env.CMM_NODE_TEST_BASE_SHA ?? "").trim();
+  const candidateSha = String(process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CANDIDATE_SHA ?? process.env.GITHUB_SHA ?? "").trim();
+  if (!/^[0-9a-f]{40}$/i.test(baseSha) || !/^[0-9a-f]{40}$/i.test(candidateSha)) {
+    throw new Error("Candidate base/candidate SHA is unavailable or invalid.");
+  }
+  const environment = { ...process.env };
+  delete environment.GIT_DIR;
+  delete environment.GIT_WORK_TREE;
+  delete environment.GIT_INDEX_FILE;
+  const output = execFileSync(gitExecutable(), ["diff", "--name-only", "--diff-filter=ACDMRTUXB", `${baseSha}..${candidateSha}`, "--"], {
+    cwd: process.env.CMM_CANONICAL_REPO_ROOT || root,
+    encoding: "utf8",
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: trustedCommandEnvironment(environment),
+  });
+  return output.split(/\r?\n/).map(normalizePath).filter(Boolean);
+}
+
+export function environmentForBatch(family, source = process.env) {
+  const env = { ...source };
+  if (family === "exclusive") {
+    for (const key of Object.keys(env)) {
+      if (key.startsWith("CMM_DYNAMIC_CANDIDATE_")) delete env[key];
+    }
+    delete env.CMM_CANONICAL_REPO_ROOT;
+    delete env.CMM_VALIDATION_SCOPE;
+    delete env.CMM_NODE_TEST_BASE_SHA;
+  }
+  return env;
+}
+
 function decodeXmlAttribute(value) {
   return value
     .replaceAll("&quot;", '"')
@@ -72,18 +207,20 @@ export function parseJUnitTimingSummary(xml, root = REPO_ROOT) {
   let tests = 0;
   let failed = 0;
   let skipped = 0;
-  const testcasePattern = /<testcase\b([^>]*)>([\s\S]*?)<\/testcase>|<testcase\b([^>]*)\s*\/>/g;
+  const testcasePattern = /<testcase\b([^>]*?)\/>|<testcase\b([^>]*)>([\s\S]*?)<\/testcase>/g;
   for (const match of String(xml ?? "").matchAll(testcasePattern)) {
     const attributes = Object.fromEntries(
-      [...(match[1] ?? match[3] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)]
+      [...(match[1] ?? match[2] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)]
         .map((attribute) => [attribute[1], decodeXmlAttribute(attribute[2])]),
     );
-    if (!attributes.file || !Number.isFinite(Number(attributes.time))) continue;
-    const suitePath = path.isAbsolute(attributes.file)
-      ? path.relative(root, attributes.file).split(path.sep).join("/")
-      : attributes.file.replaceAll("\\", "/");
-    const testcaseBody = match[2] ?? "";
-    const durationSeconds = Number(attributes.time);
+    const junitFile = attributes.file ?? "(unknown suite)";
+    const suitePath = path.win32.isAbsolute(junitFile)
+      ? path.win32.relative(root, junitFile).replaceAll("\\", "/")
+      : path.isAbsolute(junitFile)
+        ? path.relative(root, junitFile).split(path.sep).join("/")
+        : junitFile.replaceAll("\\", "/");
+    const testcaseBody = match[3] ?? "";
+    const durationSeconds = Number.isFinite(Number(attributes.time)) ? Number(attributes.time) : 0;
     const isSkipped = /<skipped(?:\s|\/|>)/.test(testcaseBody);
     const isFailed = /<(?:failure|error)(?:\s|\/|>)/.test(testcaseBody);
     const suite = suites.get(suitePath) ?? { path: suitePath, tests: 0, failed: 0, skipped: 0, testCaseSeconds: 0 };
@@ -125,6 +262,7 @@ function runNodeTestBatch(files, concurrency, family) {
     stdio: ["ignore", "inherit", "pipe"],
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
+    env: environmentForBatch(family),
   });
   if (result.error) {
     throw result.error;
@@ -153,7 +291,23 @@ const isDirectExecution =
 if (isDirectExecution) {
   const startedAt = performance.now();
   const allFiles = discoverScriptTestFiles();
-  const { parallelFiles, exclusiveFiles } = partitionScriptTestFiles(allFiles);
+  const mode = String(process.env.CMM_NODE_TEST_MODE ?? "FULL").toUpperCase();
+  let selectedFiles = allFiles;
+  if (mode === "DEVELOPMENT" && COVERAGE_ENFORCEMENT_SUSPENDED) {
+    try {
+      const selected = selectDevelopmentScriptTests({
+        allFiles,
+        changedFiles: changedFilesForCandidate(),
+      });
+      selectedFiles = selected.files;
+      console.log(`[test:scripts] development_selection=${selected.reason} selected=${selectedFiles.length}/${allFiles.length}`);
+    } catch (error) {
+      console.log(`[test:scripts] development_selection=full-suite fallback: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else if (mode !== "FULL" && mode !== "DEVELOPMENT") {
+    console.log(`[test:scripts] unknown mode '${mode}'; full-suite fallback`);
+  }
+  const { parallelFiles, exclusiveFiles } = partitionScriptTestFiles(selectedFiles);
   console.log(
     `[test:scripts] parallel=${parallelFiles.length} (concurrency=6) exclusive=${exclusiveFiles.length} (concurrency=1) total=${allFiles.length}`,
   );

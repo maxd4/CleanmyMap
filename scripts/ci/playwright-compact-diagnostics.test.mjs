@@ -48,13 +48,13 @@ test("keeps incomplete JSON reports usable and classifies authentication errors"
 
 test("redacts synthetic passwords, JSON secrets, and Authorization bearer tokens", () => {
   const secrets = [
-    'password=hunter2',
-    '"client_secret":"synthetic-secret-value"',
+    'password=synthetic multi word password',
+    '"client_secret": "synthetic json secret phrase"',
     'Authorization: Bearer synthetic.bearer.token',
-    'api_key: synthetic-api-key',
+    'api_key: synthetic api key phrase',
   ].join(" | ");
   const result = buildCompactPlaywrightDiagnostic(report([{ message: `Request failed: ${secrets}` }]));
-  assert.doesNotMatch(result.serialized, /hunter2|synthetic-secret-value|synthetic\.bearer\.token|synthetic-api-key/);
+  assert.doesNotMatch(result.serialized, /synthetic multi word password|synthetic json secret phrase|synthetic\.bearer\.token|synthetic api key phrase/);
   assert.match(result.serialized, /\[REDACTED\]/);
 });
 

@@ -580,7 +580,7 @@ function createAuditExecutors({
     hotspots: () => ({ result: hotspotsRunner({ root, auditedSha: auditedHead, reports: previousResults, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isHotspotsResult }),
     testability: () => ({ result: testabilityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "MIXED", validate: isTestabilityResult }),
     structure: () => ({ result: structureRunner({ root, auditedSha: auditedHead, runId, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isStructureResult }),
-    coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
+    coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null, includeUncoveredElements: true }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
     "ui-density": () => ({ result: uiDensityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isUiDensityResult, format: formatUiDensityReport }),
     cycles: async () => {
       const result = await cycleRunner({ scope: activeScope });
@@ -818,7 +818,7 @@ async function buildAggregateInputs({ root, auditedHead, runId, documentationRun
   };
 }
 
-function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manifests, overallStatus, overallAttention, documentation, fsApi, scope = "all" }) {
+function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manifests, overallStatus, overallAttention, documentation, architecture = null, fsApi, scope = "all" }) {
   const paths = createAuditPaths({ root, auditedHead, audit: "all", runId });
   const aggregateEvidence = {
     readProvenance: manifests.every((entry) => entry.readProvenance === "COMMITTED_SNAPSHOT") ? "COMMITTED_SNAPSHOT" : "MIXED",
@@ -849,6 +849,7 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
         resultClass,
         ...(applicationStatus ? { applicationStatus, applicationAttentionRequired, applicationMeasurementStatus, applicationDiagnostics, transverseStatus, transverseAttentionRequired, transverseDiagnostics } : {}),
       })),
+      architecture,
       documentation,
     }),
     manifest: serialize(manifest),
@@ -934,6 +935,7 @@ export async function runQualityAudit(mode, {
         overallStatus,
         overallAttention,
         documentation,
+        architecture: aggregate.architecture,
         fsApi,
         scope: activeScope,
       });

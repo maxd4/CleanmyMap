@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "./git-executable.mjs";
 import { resolvePathWithinRoot } from "./safe-paths.mjs";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 
 export const VALIDATION_INVESTIGATION_RELATIVE_PATH = "artifacts/validation/investigation-state.json";
 const MAX_EVENTS = 200;
@@ -13,14 +14,8 @@ const MAX_STATE_BYTES = 256 * 1024;
 const STATE_LOCK_TIMEOUT_MS = 10_000;
 const STALE_LOCK_AGE_MS = 60_000;
 const CANDIDATE_SCOPES = new Set(["WORKTREE_LIVE", "STAGED", "COMMITTED_SNAPSHOT", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE"]);
-const SECRET = /\b((?:authorization|cookie|set-cookie|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role|password|secret))\s*[:=]\s*[^\s,;]+/gi;
-const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
-
 function sanitizedText(value, limit = 500) {
-  return String(value ?? "")
-    .replace(/\bbearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(SECRET, "$1=[REDACTED]")
-    .replace(JWT, "[REDACTED_JWT]")
+  return redactDiagnosticSecrets(value)
     .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[REDACTED_ID]")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
     .replace(/[\r\n\t]+/g, " ")

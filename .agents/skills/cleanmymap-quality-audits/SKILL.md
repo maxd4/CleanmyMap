@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-quality-audits
-description: "Utiliser pour les audits CleanMyMap dead-code, duplication, top-heavy, complexity ou cycles. Lance le runner canonique audit:quality et n'analyse en profondeur que les deltas signalés par attentionRequired."
+description: "Utiliser pour les audits qualité CleanMyMap et la cartographie des déficits de tests. Lance les runners canoniques et sélectionne les lots par zone fonctionnelle."
 category: repository
 risk: safe
 source: local
@@ -22,6 +22,7 @@ npm run audit:quality -- top-heavy
 npm run audit:quality -- complexity
 npm run audit:quality -- cycles
 npm run audit:quality -- all
+npm run audit:quality -- coverage --scope=web
 ```
 
 Les artefacts régénérables sont produits sous :
@@ -41,6 +42,29 @@ runner déterministe
 ```
 
 `attentionRequired: false` ne signifie pas « aucune dette historique » ; il signifie qu'aucun nouveau delta nécessitant une revue n'a été détecté selon le contrat de l'audit.
+
+## Déficits de tests par zone
+
+Après un audit coverage/architecture, générer l'index offline et consulter
+seulement les rapports déjà présents :
+
+```bash
+npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
+npm run report:quality-index -- --zones --index=<quality-index.json> --json
+```
+
+Filtrer par runtime/domaine/sous-domaine ou demander une seule zone avec
+`--zone=<id>`. Cette consultation ne lance aucun test et aucune mesure. Un
+chantier de tests doit traiter une zone fonctionnelle cohérente, lire les
+contrats et déficits, identifier les scénarios métier absents, ajouter des
+tests comportementaux, mesurer volontairement cette zone, comparer avant/après
+et publier le lot attribué. Une mesure Web explicite utilise
+`--measure --base-ref=<SHA>` avec une zone unique ; le runner lié au candidat
+sélectionne ses tests consommateurs et garde le gate désactivé pendant la
+suspension V8. Les groupes multi-couches ne sont formés que par un test direct
+commun dans le graphe. Les dépendances partagées sont rapportées séparément.
+Ne pas grouper des fichiers sans responsabilité commune pour augmenter un
+pourcentage.
 
 ## Dead-code
 

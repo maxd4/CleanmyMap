@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,7 +12,7 @@ import {
 } from "./check-coverage-insights.mjs";
 
 const sha = "a".repeat(40);
-const definition = { scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", sourceRoot: "apps/web" };
+const definition = { scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", coverageFinalPath: "apps/web/coverage/coverage-final.json", sourceRoot: "apps/web" };
 const mobileDefinition = { scope: "mobile", lcovPath: "apps/mobile/coverage/lcov.info", summaryPath: "apps/mobile/coverage/coverage-summary.json", sourceRoot: "apps/mobile" };
 
 function tempRoot() {
@@ -22,7 +23,7 @@ function tempRoot() {
   return root;
 }
 
-function fixture(root, { branchCovered = 1, branchTotal = 2, pct = 80 } = {}) {
+function fixture(root, { branchCovered = 1, branchTotal = 2, pct = 80, uncoveredFunctions = 0 } = {}) {
   const summary = {
     total: {
       statements: { total: 10, covered: 8, pct: 80 },
@@ -48,6 +49,14 @@ function fixture(root, { branchCovered = 1, branchTotal = 2, pct = 80 } = {}) {
     "end_of_record",
     "",
   ].join("\n"));
+  const statementMap = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [String(index), { start: { line: index + 1, column: 0 }, end: { line: index + 1, column: 5 } }]));
+  const coverageFinal = { [path.join(root, "apps", "web", "src", "fixture.ts")]: {
+    path: path.join(root, "apps", "web", "src", "fixture.ts"),
+    statementMap, s: Object.fromEntries(Array.from({ length: 10 }, (_, index) => [String(index), index < 8 ? 1 : 0])),
+    fnMap: { 0: { name: "fixture", loc: { start: { line: 1, column: 0 }, end: { line: 1, column: 30 } }, decl: { start: { line: 1, column: 0 }, end: { line: 1, column: 8 } } }, 1: { name: "unused", loc: { start: { line: 2, column: 0 }, end: { line: 2, column: 10 } } } }, f: { 0: 1, 1: uncoveredFunctions ? 0 : 1 },
+    branchMap: { 0: { type: "if", loc: { start: { line: 2, column: 0 }, end: { line: 2, column: 10 } }, locations: Array.from({ length: branchTotal }, (_, index) => ({ start: { line: 2, column: index + 2 }, end: { line: 2, column: index + 3 } })) } }, b: { 0: Array.from({ length: branchTotal }, (_, index) => index < branchCovered ? 1 : 0) },
+  } };
+  fs.writeFileSync(path.join(root, "apps", "web", "coverage", "coverage-final.json"), JSON.stringify(coverageFinal));
 }
 
 function mobileFixture(root) {
@@ -70,12 +79,14 @@ function mobileFixture(root) {
 
 function report(root, options = {}) {
   fixture(root, options);
+  const coverageFinalSha256 = (awaitlessHash(path.join(root, "apps", "web", "coverage", "coverage-final.json")));
   return buildCoverageInsightsReport({
     root,
     auditedSha: sha,
     reports: [definition],
+    includeUncoveredElements: options.includeUncoveredElements ?? false,
     validateSonar: () => [{ status: "VALID" }],
-    validateEvidence: () => ({ gitHead: sha }),
+    validateEvidence: () => ({ gitHead: sha, coverageFinalSha256 }),
     duplicationReport: {
       results: [
         { scopeName: "runtime", metrics: { percentage: options.duplication ?? 3, duplicatedLines: 3, lines: 100, clones: 1 } },
@@ -86,14 +97,17 @@ function report(root, options = {}) {
   });
 }
 
+function awaitlessHash(filePath) { return createHash("sha256").update(fs.readFileSync(filePath)).digest("hex"); }
+
 test("mesure LCOV, conserve les quatre métriques, classe les branches et respecte les seuils exacts", () => {
   const root = tempRoot();
   try {
     const result = report(root, { branchCovered: 1, branchTotal: 2, pct: 50, duplication: 3 });
     const scope = result.scopes[0];
     assert.equal(scope.state, "MEASURED");
-    assert.deepEqual(scope.metrics.branches, { covered: 1, total: 2, uncovered: 1, pct: 50, source: "coverage-summary.json", state: "MEASURED" });
+    assert.deepEqual(scope.metrics.branches, { covered: 1, total: 2, uncovered: 1, pct: 50, source: "coverage-final.json", state: "MEASURED" });
     assert.equal(scope.files[0].path, "apps/web/src/fixture.ts");
+    assert.equal(scope.files[0].metrics.statements.source, "coverage-final.json");
     assert.equal(Object.hasOwn(scope.files[0], "uncoveredLines"), false);
     assert.deepEqual(scope.files[0].uncoveredBranchLines, [2]);
     assert.equal(scope.decisionPoints[1].covered, false);
@@ -101,6 +115,45 @@ test("mesure LCOV, conserve les quatre métriques, classe les branches et respec
     assert.equal(result.warnings.some((warning) => warning.code === "DUPLICATION_ABOVE_TARGET"), false);
     assert.equal(COVERAGE_WARNING_THRESHOLD, 80);
     assert.equal(DUPLICATION_WARNING_THRESHOLD, 3);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("utilise les compteurs Istanbul attestés et localise statements, fonctions et branches non couverts", () => {
+  const root = tempRoot();
+  try {
+    const result = report(root, { branchCovered: 1, branchTotal: 2, pct: 50, uncoveredFunctions: 1, includeUncoveredElements: true });
+    const file = result.scopes[0].files[0];
+    assert.deepEqual(file.metrics.statements, { covered: 8, total: 10, uncovered: 2, pct: 80, source: "coverage-final.json", state: "MEASURED" });
+    assert.deepEqual(file.uncoveredStatements.map(({ startLine }) => startLine), [9, 10]);
+    assert.deepEqual(file.uncoveredDetailedFunctions.map(({ name, startLine }) => ({ name, startLine })), [{ name: "unused", startLine: 2 }]);
+    assert.equal(file.uncoveredDetailedBranches.length, 1);
+    assert.equal(file.uncoveredDetailedBranches[0].startLine, 2);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("n'expose pas les positions Istanbul quand le fichier brut n'est pas attesté", () => {
+  const root = tempRoot();
+  try {
+    fixture(root);
+    const result = buildCoverageInsightsReport({ root, auditedSha: sha, reports: [definition], validateSonar: () => [{ status: "VALID" }], validateEvidence: () => ({ gitHead: sha, coverageFinalSha256: "0".repeat(64) }), includeUncoveredElements: true });
+    const file = result.scopes[0].files[0];
+    assert.notEqual(file.metrics.statements.source, "coverage-final.json");
+    assert.equal(file.uncoveredStatements, null);
+    assert.ok(result.scopes[0].diagnostics.some(({ code }) => code === "STALE_COVERAGE_FINAL"));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("rejette les sources coverage-final qui collisionnent après normalisation", () => {
+  const root = tempRoot();
+  try {
+    fixture(root);
+    const reportPath = path.join(root, "apps", "web", "coverage", "coverage-final.json");
+    const raw = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+    raw["src/fixture.ts"] = raw[Object.keys(raw)[0]];
+    fs.writeFileSync(reportPath, JSON.stringify(raw));
+    const result = buildCoverageInsightsReport({ root, auditedSha: sha, reports: [definition], validateSonar: () => [{ status: "VALID" }], validateEvidence: () => ({ gitHead: sha }) });
+    assert.equal(result.scopes[0].state, "MEASUREMENT_FAILED");
+    assert.ok(result.scopes[0].diagnostics.some(({ message }) => /coverage-final sources collide/.test(message)));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

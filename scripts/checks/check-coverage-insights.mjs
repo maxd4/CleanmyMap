@@ -124,6 +124,46 @@ function parseCobertura(content, definition, root) {
   return records;
 }
 
+function parseIstanbulCoverage(content, definition, root) {
+  const report = JSON.parse(content);
+  const records = new Map();
+  for (const [rawPath, data] of Object.entries(report)) {
+    if (!data || typeof data !== "object") continue;
+    const filePath = pathFromReport(rawPath, { root, sourceRoot: definition.sourceRoot });
+    if (records.has(filePath)) throw new Error(`${definition.scope} coverage-final sources collide after normalization: ${filePath}`);
+    const statements = Object.entries(data.s ?? {}).map(([id, count]) => ({ id, count: Number(count), ...(data.statementMap?.[id] ?? {}) }));
+    const functions = Object.entries(data.f ?? {}).map(([id, count]) => ({ id, count: Number(count), ...(data.fnMap?.[id] ?? {}) }));
+    const branches = Object.entries(data.b ?? {}).flatMap(([id, counts]) => (Array.isArray(counts) ? counts : []).map((count, index) => ({
+      id, index, count: Number(count), ...(data.branchMap?.[id] ?? {}),
+      location: data.branchMap?.[id]?.locations?.[index] ?? data.branchMap?.[id]?.loc ?? null,
+    })));
+    const valid = (item) => Number.isInteger(item.count) && item.count >= 0;
+    if ([...statements, ...functions, ...branches].some((item) => !valid(item))) throw new Error(`${definition.scope} coverage-final counters are invalid for ${filePath}`);
+    records.set(filePath, { path: filePath, statements, functions, branches });
+  }
+  return records;
+}
+
+function sourceLocation(location) {
+  const start = location?.start;
+  const end = location?.end;
+  return start && Number.isInteger(start.line) ? {
+    startLine: start.line, startColumn: Number.isInteger(start.column) ? start.column : null,
+    endLine: Number.isInteger(end?.line) ? end.line : start.line,
+    endColumn: Number.isInteger(end?.column) ? end.column : null,
+  } : null;
+}
+
+function detailedMetrics(record, state, source) {
+  const entries = {
+    statements: record?.statements ?? [], functions: record?.functions ?? [], branches: record?.branches ?? [],
+  };
+  return Object.fromEntries(Object.entries(entries).map(([name, items]) => {
+    const covered = items.filter((item) => item.count > 0).length;
+    return [name, metric(covered, items.length, source, state)];
+  }));
+}
+
 function fileMetrics(record, state, source) {
   const lineTotal = record?.lines?.size ?? 0;
   const lineCovered = [...(record?.lines?.values() ?? [])].filter((value) => value > 0).length;
@@ -156,6 +196,7 @@ function scopeDefinition(definition) {
     scope: definition.scope,
     summaryPath: definition.summaryPath ?? null,
     lcovPath: definition.lcovPath ?? null,
+    coverageFinalPath: definition.coverageFinalPath ?? null,
     coveragePath: definition.coveragePath ?? null,
     sourceRoot: definition.sourceRoot,
   };
@@ -178,6 +219,7 @@ function emptyScope(definition, state, diagnostics = []) {
 function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, validatePublicationProof, validateSonar, includeUncoveredElements }) {
   const diagnostics = [];
   let validation = null;
+  let coverageEvidence = null;
   try {
     validation = validateSonar({ root, reports: [definition], write: false, mode: "SONAR_PARTIAL" })[0];
   } catch (error) {
@@ -193,6 +235,7 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
   if (definition.scope === "web") {
     try {
       const evidence = validateEvidence({ repositoryRoot: root });
+      coverageEvidence = evidence;
       if (auditedSha && evidence.gitHead && evidence.gitHead !== auditedSha) {
         evidenceState = "STALE_EVIDENCE";
         diagnostics.push({ code: "STALE_COVERAGE_EVIDENCE", message: `coverage evidence belongs to ${evidence.gitHead}, audited SHA is ${auditedSha}` });
@@ -205,6 +248,9 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
     try {
       if (!auditedSha) throw new Error("coverage publication proof requires an audited candidate SHA");
       validatePublicationProof({ repositoryRoot: root, candidateSha: auditedSha, scope: definition.scope });
+      if (definition.scope === "mobile" && fsApi.existsSync(repositoryPath(root, "apps/mobile/coverage/coverage-evidence.json"))) {
+        coverageEvidence = readJson(repositoryPath(root, "apps/mobile/coverage/coverage-evidence.json"), fsApi);
+      }
       evidenceState = "MEASURED";
     } catch (error) {
       evidenceState = "EVIDENCE_UNVERIFIED";
@@ -217,6 +263,16 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
     const records = definition.format === "cobertura"
       ? parseCobertura(fsApi.readFileSync(repositoryPath(root, definition.coveragePath), "utf8"), definition, root)
       : parseLcov(fsApi.readFileSync(repositoryPath(root, definition.lcovPath), "utf8"), definition, root);
+    let preciseRecords = new Map();
+    const precisePath = definition.coverageFinalPath;
+    if (precisePath && fsApi.existsSync(repositoryPath(root, precisePath))) {
+      preciseRecords = parseIstanbulCoverage(fsApi.readFileSync(repositoryPath(root, precisePath), "utf8"), definition, root);
+    }
+    const coverageFinalFile = precisePath ? repositoryPath(root, precisePath) : null;
+    const coverageFinalHash = coverageFinalFile && fsApi.existsSync(coverageFinalFile)
+      ? createHash("sha256").update(fsApi.readFileSync(coverageFinalFile)).digest("hex") : null;
+    const preciseAttested = Boolean(coverageFinalHash && coverageEvidence?.coverageFinalSha256 === coverageFinalHash);
+    if (coverageFinalHash && !preciseAttested) diagnostics.push({ code: coverageEvidence?.coverageFinalSha256 ? "STALE_COVERAGE_FINAL" : "COVERAGE_FINAL_UNATTESTED", message: "coverage-final.json is not bound to the validated evidence; exact element locations are withheld" });
     const normalizedSummary = summary
       ? normalizeCoverageSummarySources(summary, { repositoryRoot: root, sourceRoot: definition.sourceRoot })
       : null;
@@ -227,10 +283,13 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
     const files = [];
     for (const [filePath, record] of records) {
       const row = summaryRows.get(filePath) ?? null;
+      const precise = preciseAttested ? preciseRecords.get(filePath) : null;
       const recordMetrics = fileMetrics(record, state, definition.format === "cobertura" ? "Cobertura" : "LCOV");
       const metrics = definition.format === "cobertura"
         ? { statements: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), branches: recordMetrics.branches, functions: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), lines: recordMetrics.lines }
-        : Object.fromEntries(COVERAGE_METRICS.map((name) => [name, row ? summaryMetric(row, name, state, "coverage-summary.json") : recordMetrics[name]]));
+        : Object.fromEntries(COVERAGE_METRICS.map((name) => [name, precise && ["statements", "functions", "branches"].includes(name)
+          ? detailedMetrics(precise, state, "coverage-final.json")[name]
+          : row ? summaryMetric(row, name, state, "coverage-summary.json") : recordMetrics[name]]));
       const branchPoints = (record.branches ?? []).map((branch) => ({
         id: stableId(definition.scope, filePath, branch.line, branch.block, branch.branch),
         scope: definition.scope,
@@ -246,11 +305,17 @@ function buildScope({ root, auditedSha, definition, fsApi, validateEvidence, val
       const uncoveredFunctions = [...(record.functions ?? [])].filter(([, count]) => count === 0).map(([name]) => name).sort((left, right) => left.localeCompare(right, "en"));
       const uncoveredBranchLines = [...new Set(branchPoints.filter((branch) => !branch.covered).map((branch) => branch.line))].sort((a, b) => a - b);
       const uncovered = branchPoints.filter((branch) => !branch.covered).length;
-      files.push({ scope: definition.scope, path: filePath, metrics, uncoveredBranchLines, uncoveredBranches: uncovered, branchCount: branchPoints.length, priority: priorityFor(uncovered, metrics.branches.pct), provenance: { state, source: definition.format === "cobertura" ? definition.coveragePath : definition.summaryPath }, decisionPoints: branchPoints, ...(includeUncoveredElements ? { uncoveredLines: uncoveredLineNumbers, uncoveredFunctions } : {}) });
+      const uncoveredStatements = precise?.statements.filter((item) => item.count === 0).map((item) => ({ ...sourceLocation(item), id: item.id })) ?? null;
+      const uncoveredDetailedFunctions = precise?.functions.filter((item) => item.count === 0).map((item) => ({ name: item.name ?? item.id, ...sourceLocation(item.loc) })) ?? null;
+      const uncoveredDetailedBranches = precise?.branches.filter((item) => item.count === 0).map((item) => ({ id: item.id, branch: item.index, type: item.type ?? null, ...sourceLocation(item.location) })) ?? null;
+      const coverageFinalState = precise ? "ATTESTED" : coverageFinalHash && preciseRecords.has(filePath) ? "UNATTESTED" : coverageFinalHash ? "FILE_NOT_IN_REPORT" : "UNAVAILABLE";
+      files.push({ scope: definition.scope, path: filePath, metrics, uncoveredBranchLines, uncoveredBranches: uncovered, branchCount: branchPoints.length, priority: priorityFor(uncovered, metrics.branches.pct), provenance: { state, source: precise ? "coverage-final.json" : definition.format === "cobertura" ? definition.coveragePath : definition.summaryPath, auditedSha, coverageFinalState, coverageFinalSha256: precise ? coverageFinalHash : null }, decisionPoints: branchPoints, ...(includeUncoveredElements ? { uncoveredLines: uncoveredLineNumbers, uncoveredFunctions, uncoveredStatements, uncoveredDetailedFunctions, uncoveredDetailedBranches } : {}) });
     }
     const scopeMetrics = definition.format === "cobertura"
       ? { statements: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), branches: mergeMetricRows(files.map((file) => file.metrics), "branches", state, "Cobertura"), functions: metric(null, null, "Cobertura: unavailable", "NOT_MEASURED"), lines: mergeMetricRows(files.map((file) => file.metrics), "lines", state, "Cobertura") }
-      : Object.fromEntries(COVERAGE_METRICS.map((name) => [name, summaryMetric(readJson(repositoryPath(root, definition.summaryPath), fsApi).total, name, state, "coverage-summary.json")]));
+      : Object.fromEntries(COVERAGE_METRICS.map((name) => [name, preciseAttested && ["statements", "functions", "branches"].includes(name)
+        ? mergeMetricRows(files.map((file) => file.metrics), name, state, "coverage-final.json")
+        : summaryMetric(readJson(repositoryPath(root, definition.summaryPath), fsApi).total, name, state, "coverage-summary.json")]));
     const warnings = [];
     if (state === "MEASURED") {
       for (const [name, value] of Object.entries(scopeMetrics)) if (value.state === "MEASURED" && value.pct < COVERAGE_WARNING_THRESHOLD) warnings.push({ code: "COVERAGE_BELOW_TARGET", scope: definition.scope, metric: name, value: value.pct, threshold: COVERAGE_WARNING_THRESHOLD, severity: "WARNING", relation: "informational only; no ratchet change" });

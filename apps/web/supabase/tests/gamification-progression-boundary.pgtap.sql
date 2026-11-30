@@ -282,7 +282,7 @@ select is((public.apply_gamification_reconciliation(
 ) ->> 'status'), 'applied', 'the trusted expansion projection is applied through the existing ledger RPC');
 select is((select count(*)::integer from public.progression_events where user_id = 'm7c-expansion-owner' and event_type = 'engagement_milestone_unlock' and source_table = 'engagement_composite' and source_id = 'engagement_milestone:terrain_cartographie:once' and status_phase = 'validated'), 1, 'composite expansion identity persists exactly once for its owner');
 select is((select xp_validated::numeric from public.progression_profiles where user_id = 'm7c-expansion-owner'), 0.5::numeric, 'expansion XP is reflected once in the profile projection');
-select is((select current_applied_rules_revision from public.progression_profiles where user_id = 'm7c-expansion-owner'), 18::bigint, 'expansion projection records the current rules revision');
+select is((select current_applied_rules_revision from public.progression_profiles where user_id = 'm7c-expansion-owner'), 18::integer, 'expansion projection records the current rules revision');
 select is((select count(*)::integer from public.app_notifications where user_id = 'm7c-expansion-owner' and type = 'gamification_reconciliation' and payload ->> 'reconciliationId' = 'm7c-expansion-receipt'), 1, 'expansion application stores its deterministic reconciliation receipt');
 select is((public.apply_gamification_reconciliation(
   'm7c-expansion-owner',

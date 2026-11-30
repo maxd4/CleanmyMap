@@ -456,6 +456,22 @@ observation ciblée est exécutée. Un résultat global moyen ne masque pas un
 fichier observé sous cible dans le rapport. Les preuves PostgreSQL/RLS,
 concurrence et E2E restent indépendantes de V8.
 
+Pour choisir un lot de tests, consulter le catalogue fonctionnel généré depuis
+les rapports d'audit et le graphe architectural existants :
+`npm run report:quality-index -- --zones --index=<index.json> --json` ne lance
+ni Vitest ni V8. Filtrer avec `--runtime`, `--domain`, `--subdomain` ou
+`--zone`. Une mesure Web volontaire exige `--measure --base-ref=<SHA>` et une
+zone unique ; elle vérifie l'index et le worktree exacts, puis mesure seulement
+les fichiers runtime et les tests consommateurs liés. Elle atteste
+`coverage-final.json` sans appeler le gate ni lever la suspension. Un chantier
+d'amélioration des tests suit la boucle : zone cohérente → contrats et
+déficits → scénarios métier manquants → tests comportementaux → mesure ciblée
+→ comparaison avant/après → publication du lot attribué. Ne pas grouper des
+fichiers sans responsabilité commune pour augmenter un taux agrégé. Les
+compteurs sont agrégés depuis les numérateurs et dénominateurs ; les éléments
+non couverts gardent leurs localisations Istanbul lorsque leur hash est
+attesté. Voir [`testing-quality-coverage.md`](./testing-quality-coverage.md).
+
 ### Reprise autonome des rejets et des commits locaux en attente
 
 Application opérationnelle de R05, R06, R07, R08, R09 et R12 :

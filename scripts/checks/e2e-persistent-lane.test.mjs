@@ -161,8 +161,8 @@ test("missing or production Clerk credentials fail closed without logging values
 
 test("global teardown retains cleanup of temporary Clerk state", () => {
   const teardown = read("e2e/global.teardown.ts");
-  assert.match(teardown, /deleteManagedTemporaryUserIfOwned/);
-  assert.match(teardown, /identity\.lifecycle === "TEMPORARY"/);
+  assert.match(teardown, /deleteManagedTemporaryCampaignUsers/);
+  assert.match(teardown, /identity\.lifecycle !== "TEMPORARY"/);
   assert.match(teardown, /expectedCampaignId: identity\.campaignId/);
   assert.match(teardown, /unlink\(clerkArtifacts\.runtimeUser\)/);
   assert.match(teardown, /unlink\(clerkArtifacts\.authState\)/);

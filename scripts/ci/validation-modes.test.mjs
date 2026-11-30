@@ -21,10 +21,15 @@ function ids(plan) {
 test("DEVELOPMENT docs-only keeps the fast plan targeted", () => {
   const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["documentation/development/TESTING.md"] });
   assert.ok(ids(plan).includes("file-naming"));
-  assert.ok(ids(plan).includes("documentation-governance"));
+  assert.equal(ids(plan).includes("documentation-governance"), false);
+  assert.equal(ids(plan).includes("security-secrets"), false);
   assert.ok(!ids(plan).some((id) => ["test:coverage", "quality:duplication", "quality:cycles", "quality:dead-code", "test:e2e"].includes(id)));
   assert.ok(!ids(plan).includes("build"));
-  assert.ok(plan.plannedSeconds <= VALIDATION_MODE_BUDGETS.FAST);
+  assert.equal(VALIDATION_MODE_BUDGETS.FAST, 360);
+  assert.ok(plan.plannedSeconds <= 360);
+  const full = createModeValidationPlan({ mode: "FULL", changedFiles: ["documentation/development/TESTING.md"] });
+  assert.ok(ids(full).includes("documentation-governance"));
+  assert.ok(ids(full).includes("security-secrets"));
 });
 
 test("DEVELOPMENT Web changes stay targeted without automatic quality ratchets", () => {
@@ -84,7 +89,6 @@ test("nested lockfiles preserve dead-code domain without changing FAST/FULL cont
     "file-naming",
     "path-integrity",
     "diff-check-staged",
-    "security-secrets",
     "lockfile-policy",
     "dependency-audit",
   ]);
@@ -348,11 +352,13 @@ test("candidate scopes select the matching diff and secret boundaries", () => {
   assert.ok(ids(worktreePlan).includes("diff-check-staged"));
   assert.equal(ids(stagedPlan).includes("diff-check-staged"), false);
   assert.deepEqual(stagedPlan.checks[0].command.args, ["diff", "--cached", "--check"]);
-  assert.deepEqual(stagedPlan.checks.find((check) => check.id === "security-secrets").command.args, ["run", "security:secrets", "--", "--staged-only"]);
+  assert.equal(ids(worktreePlan).includes("security-secrets"), false);
+  assert.equal(ids(stagedPlan).includes("security-secrets"), false);
 });
 
 test("budget decision is deterministic and FULL has no global budget", () => {
-  assert.equal(getBudgetDecision({ elapsedSeconds: 179, estimatedSeconds: 2, budgetSeconds: 180 }).status, "NOT_RUN_TIME_BUDGET");
+  assert.equal(getBudgetDecision({ elapsedSeconds: 359, estimatedSeconds: 2, budgetSeconds: 360 }).status, "NOT_RUN_TIME_BUDGET");
+  assert.equal(getBudgetDecision({ elapsedSeconds: 350, estimatedSeconds: 2, budgetSeconds: 360 }).decision, "execute");
   assert.equal(getBudgetDecision({ elapsedSeconds: 10, estimatedSeconds: 2, budgetSeconds: null }).decision, "execute");
   assert.equal(VALIDATION_MODE_BUDGETS.FULL, null);
 });

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildVitestArguments } from "./targeted-web-coverage-command.mjs";
+import { buildVitestArguments, escapeCoverageGlobPath } from "./targeted-web-coverage-command.mjs";
+import { resolveVoluntaryZoneFiles } from "./run-targeted-web-coverage.mjs";
 
 test("targeted Vitest paths and V8 includes use the derived src-relative file once", () => {
   const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/lib/reports/report.ts"] });
 
   assert.deepEqual(arguments_.slice(0, 3), ["vitest", "related", "src/lib/reports/report.ts"]);
-  assert.ok(arguments_.includes("--coverage.include=src/lib/reports/report.ts"));
+  assert.ok(arguments_.includes(`--coverage.include=${escapeCoverageGlobPath("src/lib/reports/report.ts")}`));
   assert.ok(!arguments_.some((argument) => argument.includes("src/src/")));
 });
 
@@ -15,7 +16,7 @@ test("targeted V8 escapes literal route-group parentheses", () => {
   const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/app/(app)/reports/page-orchestration.tsx"] });
 
   assert.deepEqual(arguments_.slice(1, 3), ["related", "src/app/(app)/reports/page-orchestration.tsx"]);
-  assert.ok(arguments_.includes("--coverage.include=src/app/\\(app\\)/reports/page-orchestration.tsx"));
+  assert.ok(arguments_.includes(`--coverage.include=${escapeCoverageGlobPath("src/app/(app)/reports/page-orchestration.tsx")}`));
 });
 
 test("FULL uses the global Vitest run and does not invent a changed-file allowlist", () => {
@@ -30,4 +31,17 @@ test("suspended V8 still runs targeted behavioral tests without a coverage provi
   assert.deepEqual(arguments_.slice(0, 3), ["vitest", "related", "src/lib/reports/report.ts"]);
   assert.ok(!arguments_.includes("--coverage"));
   assert.ok(arguments_.includes("--reporter=json"));
+});
+
+test("la mesure volontaire accepte uniquement des fichiers runtime Web présents au candidat", () => {
+  const calls = [];
+  const files = resolveVoluntaryZoneFiles({
+    requestedFiles: "apps/web/src/lib/actions/map.ts,src/components/actions/map.tsx",
+    candidateSha: "a".repeat(40),
+    blobHash: (sha, file) => { calls.push([sha, file]); return "hash"; },
+  });
+  assert.deepEqual(files, ["src/components/actions/map.tsx", "src/lib/actions/map.ts"]);
+  assert.equal(calls.length, 2);
+  assert.throws(() => resolveVoluntaryZoneFiles({ requestedFiles: "apps/web/src/lib/actions/map.test.ts", candidateSha: "a".repeat(40), blobHash: () => "hash" }), /outside instrumentable Web runtime/);
+  assert.throws(() => resolveVoluntaryZoneFiles({ requestedFiles: "apps/web/src/lib/actions/missing.ts", candidateSha: "a".repeat(40), blobHash: () => { throw new Error("missing"); } }), /absent from candidate/);
 });

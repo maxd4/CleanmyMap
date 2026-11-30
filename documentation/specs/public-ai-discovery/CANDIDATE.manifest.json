@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "public-ai-discovery",
+  "baseSha": "c14f2bd2f94544dfd5305ef9ee94a77a8ac541b7",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "candidates/llms.txt",
+      "kind": "file",
+      "sha256": "89c9be1255cdc23cffc3d7333ad224d5ea6256482d4028110c1c68231906cff5",
+      "targetPaths": [
+        "apps/web/public/llms.txt"
+      ],
+      "sourceFingerprints": {
+        "apps/web/public/llms.txt": null
+      },
+      "targetFingerprints": {
+        "apps/web/public/llms.txt": "89c9be1255cdc23cffc3d7333ad224d5ea6256482d4028110c1c68231906cff5"
+      }
+    },
+    {
+      "file": "candidates/llms-discovery.test.ts",
+      "kind": "test",
+      "sha256": "512aed4b25a15992ef867948b50f272a2f968a2cfa7271c858385635b6115886",
+      "targetPaths": [
+        "apps/web/src/app/llms-discovery.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/llms-discovery.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/llms-discovery.test.ts": "512aed4b25a15992ef867948b50f272a2f968a2cfa7271c858385635b6115886"
+      }
+    },
+    {
+      "file": "candidates/robots.ts",
+      "kind": "file",
+      "sha256": "5a4121475326ce16a48a846e68880b17b99787e1319cfa82e04ff3d61835b982",
+      "targetPaths": [
+        "apps/web/src/app/robots.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/robots.ts": "b2230805c8b03c4e9da3d3ba3c0e9096759c5b9cc24937a6951030d48ec0e235"
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/robots.ts": "5a4121475326ce16a48a846e68880b17b99787e1319cfa82e04ff3d61835b982"
+      }
+    },
+    {
+      "file": "candidates/robots.test.ts",
+      "kind": "test",
+      "sha256": "48a4f25c8ff5ee8b305249de376c101297ffae60a60bd93c2b120822d3c91aac",
+      "targetPaths": [
+        "apps/web/src/app/robots.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/app/robots.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/web/src/app/robots.test.ts": "48a4f25c8ff5ee8b305249de376c101297ffae60a60bd93c2b120822d3c91aac"
+      }
+    },
+    {
+      "file": "candidates/metadata.ts",
+      "kind": "file",
+      "sha256": "dce50d38d2171852d42fb862a476f64b9690619d2d9a2b46de1681e95fc53bf1",
+      "targetPaths": [
+        "apps/web/src/lib/metadata.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/metadata.ts": "82545b5c83217b3cc17532d6c2f85e2b1903422022fdc87a3d5a245f308dc3f1"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/metadata.ts": "dce50d38d2171852d42fb862a476f64b9690619d2d9a2b46de1681e95fc53bf1"
+      }
+    },
+    {
+      "file": "candidates/metadata-brand.test.tsx",
+      "kind": "test",
+      "sha256": "5a58ba32b3d2c4da0112ed0ea124a513c2edafc0f0ab048f1c6cefc0ddd1c290",
+      "targetPaths": [
+        "apps/web/src/lib/metadata-brand.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/metadata-brand.test.tsx": "44dbee6251f9afcd20be6a0b5259bac615b7c4744934bb38b72a48feeea4e982"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/metadata-brand.test.tsx": "5a58ba32b3d2c4da0112ed0ea124a513c2edafc0f0ab048f1c6cefc0ddd1c290"
+      }
+    },
+    {
+      "file": "candidates/smoke-public.spec.ts",
+      "kind": "test",
+      "sha256": "45503184217e569ead9999d037ae2d84f27c1fc965b0a5ee25a054588c2cc66f",
+      "targetPaths": [
+        "e2e/smoke-public.spec.ts"
+      ],
+      "sourceFingerprints": {
+        "e2e/smoke-public.spec.ts": "2aa04c786f84d6933106856733ef2fe38e0617d18890b2751f96e697a9c2e0c2"
+      },
+      "targetFingerprints": {
+        "e2e/smoke-public.spec.ts": "45503184217e569ead9999d037ae2d84f27c1fc965b0a5ee25a054588c2cc66f"
+      }
+    },
+    {
+      "file": "candidates/SEO_README.md",
+      "kind": "file",
+      "sha256": "d187d306ff96e16f7bb8ac1fad229e75f5ebdbc5bd2ac5eb119b125b1923fe82",
+      "targetPaths": [
+        "documentation/seo/README.md"
+      ],
+      "sourceFingerprints": {
+        "documentation/seo/README.md": "5aa99366d8b3dc83988df9480268b42df10c13c9369c74f7afb3de42fe8deb27"
+      },
+      "targetFingerprints": {
+        "documentation/seo/README.md": "d187d306ff96e16f7bb8ac1fad229e75f5ebdbc5bd2ac5eb119b125b1923fe82"
+      }
+    },
+    {
+      "file": "candidates/SEO_STRATEGY.md",
+      "kind": "file",
+      "sha256": "691adde26e52604a31b00ea567dfdbc0bb5b805bcdd73d7de28c3b7d2853bd2f",
+      "targetPaths": [
+        "documentation/seo/SEO_STRATEGY.md"
+      ],
+      "sourceFingerprints": {
+        "documentation/seo/SEO_STRATEGY.md": "dda1b21cc3ae3895074a948d04cd97fa0626e33b44f6ddda7181ad38b532345c"
+      },
+      "targetFingerprints": {
+        "documentation/seo/SEO_STRATEGY.md": "691adde26e52604a31b00ea567dfdbc0bb5b805bcdd73d7de28c3b7d2853bd2f"
+      }
+    }
+  ]
+}

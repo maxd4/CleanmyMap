@@ -21,7 +21,7 @@ import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
 import { verifyBehavioralValidationProof, writeBehavioralValidationProof } from "./behavioral-validation-proof.mjs";
-import { resolveTargetedWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
+import { resolveMaxWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const runAbortController = new AbortController();
@@ -56,8 +56,18 @@ function resolveRuntimeFiles({ baseSha, candidateSha }) {
     .sort((left, right) => left.localeCompare(right, "en"));
 }
 
+export function resolveVoluntaryZoneFiles({ requestedFiles, candidateSha, blobHash: blobHashFn = blobHash } = {}) {
+  const values = Array.isArray(requestedFiles) ? requestedFiles : String(requestedFiles ?? "").split(",");
+  const files = [...new Set(values.map((value) => String(value).trim()).filter(Boolean).map((value) => value.replace(/^apps\/web\//, "")))].sort((a, b) => a.localeCompare(b, "en"));
+  if (files.length === 0) throw new Error("Voluntary zone coverage requires at least one runtime file.");
+  for (const file of files) {
+    if (!isInstrumentableCoveragePath(file, { scope: "web" })) throw new Error(`Zone file is outside instrumentable Web runtime: ${file}`);
+    try { blobHashFn(candidateSha, `apps/web/${file}`); } catch { throw new Error(`Zone file is absent from candidate ${candidateSha}: ${file}`); }
+  }
+  return files;
+}
 
-async function runVitest({ fullSuite, files, coverageEnabled = true, argv = process.argv }) {
+async function runVitest({ fullSuite, files, candidateSha, coverageEnabled = true, argv = process.argv }) {
   const webRoot = path.join(repositoryRoot, "apps/web");
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -65,6 +75,7 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
     reportPath,
     path.join(webRoot, "coverage/coverage-summary.json"),
     path.join(webRoot, "coverage/lcov.info"),
+    path.join(webRoot, "coverage/coverage-final.json"),
   ];
   const priorReportStats = new Map(coveragePaths.map((filePath) => {
     try {
@@ -75,7 +86,7 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
   const selectionStartedAt = performance.now();
-  const requestedWorkers = resolveTargetedWorkers(argv, fullSuite);
+  const requestedWorkers = resolveMaxWorkers(argv);
   let args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
   if (requestedWorkers !== null) args.push(`--maxWorkers=${requestedWorkers}`);
   ({ args } = withProgressAndJsonReporters(args));
@@ -103,9 +114,9 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
     telemetry: result.metrics,
     args,
     execution: {
-      status: result.status === "PASS" && result.exitCode === 0 ? "PASS" : result.status,
+      status: result.status,
       exitCode: result.exitCode,
-      elapsedMs,
+      elapsedMs: result.elapsedMs,
       command: "node",
       args: [vitestCli, ...args.slice(1)],
       cwd: "apps/web",
@@ -117,6 +128,7 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
     coverageGenerated: coverageEnabled
       && isFreshReport(path.join(webRoot, "coverage/coverage-summary.json"), { priorReportStats, startedAt })
       && isFreshReport(path.join(webRoot, "coverage/lcov.info"), { priorReportStats, startedAt })
+      && isFreshReport(path.join(webRoot, "coverage/coverage-final.json"), { priorReportStats, startedAt }),
   };
 }
 
@@ -325,13 +337,20 @@ export async function runTargetedWebCoverage({
   const baseSha = gitTextFn(["rev-parse", "--verify", `${baseRef}^{commit}`]);
   const candidateSha = gitTextFn(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Targeted Web coverage requires an exact committed candidate.");
+  const zoneArgument = argv.find((argument) => argument.startsWith("--zone-files="))?.slice("--zone-files=".length) ?? null;
+  const measureOnly = argv.includes("--measure-only") && Boolean(zoneArgument);
+  const zoneFiles = measureOnly ? resolveVoluntaryZoneFiles({ requestedFiles: zoneArgument, candidateSha, blobHash: blobHashFn }) : null;
+  if (measureOnly && gitTextFn(["status", "--porcelain", "--untracked-files=all"]).length > 0) {
+    throw new Error("Voluntary zone measurement requires a clean worktree so the built runtime matches the candidate SHA.");
+  }
   const fullSuite = argv.includes("--full-suite");
-  const method = fullSuite ? "vitest-full" : "vitest-related";
+  const method = measureOnly ? "vitest-zone-observation" : fullSuite ? "vitest-full" : "vitest-related";
   const context = {
     repositoryRoot: root, candidateSha, baseSha, files: [], method,
     reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
     testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
     insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
+    diffStats: null, coverageExemption: null, coverageMode: measureOnly ? "VOLUNTARY_OBSERVATION" : "SUSPENDED",
   };
   const exactChangedFiles = getCandidateDiffFilesFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
   context.diffStats = getDiffStatsFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
@@ -344,6 +363,7 @@ export async function runTargetedWebCoverage({
   const smallDiffDecision = !coveragePolicy.suspension?.active
     ? evaluateSmallDiffExemption({ diffStats: context.diffStats, changedFiles: exactChangedFiles, existingDeficit })
     : { eligible: false, reason: "ENFORCEMENT_SUSPENDED" };
+  const coverageEnabled = measureOnly || (!coveragePolicy.suspension?.active && !smallDiffDecision.eligible);
   context.coverageExemption = smallDiffDecision.eligible ? {
     status: "EXEMPT_SMALL_DIFF",
     diffAddedLines: context.diffStats.added,
@@ -353,7 +373,6 @@ export async function runTargetedWebCoverage({
   } : null;
   context.coverageMode = coveragePolicy.suspension?.active ? "SUSPENDED"
     : smallDiffDecision.eligible ? "EXEMPT_SMALL_DIFF" : "INCREMENTAL";
-  const coverageEnabled = !coveragePolicy.suspension?.active && !smallDiffDecision.eligible;
   const runGate = () => {
     const gateStartedAt = performance.now();
     context.gateStatus = "RUNNING";
@@ -393,7 +412,7 @@ export async function runTargetedWebCoverage({
     candidateSha,
     baseSha,
   });
-  if (reusableBehavior.verified && (!fullSuite || reusableBehavior.proof.method === "vitest-full")) {
+  if (!measureOnly && reusableBehavior.verified && (!fullSuite || reusableBehavior.proof.method === "vitest-full")) {
     const gateResult = runGate();
     if (gateResult) {
       context.testExecution = { status: "PASS", reused: true };
@@ -430,7 +449,7 @@ export async function runTargetedWebCoverage({
     console.log(`COVERAGE_PROOF_REUSE_SECONDS: ${((performance.now() - reuseStartedAt) / 1000).toFixed(3)} status=INVALID`);
   }
   const scopeStartedAt = performance.now();
-  context.files = resolveRuntimeFilesFn({ baseSha, candidateSha });
+  context.files = zoneFiles ?? resolveRuntimeFilesFn({ baseSha, candidateSha });
   console.log(`TARGETED_RUNTIME_SCOPE_SELECTION_SECONDS: ${((performance.now() - scopeStartedAt) / 1000).toFixed(3)} files=${context.files.length} source=runner`);
   if (context.files.length === 0 && !fullSuite) {
     context.testExecution = { status: "NOT_RUN" };
@@ -458,6 +477,29 @@ export async function runTargetedWebCoverage({
       } catch (error) {
         console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
       }
+    }
+    if (measureOnly) {
+      if (!context.testManifest || !Number.isInteger(context.testManifest.testCount) || context.testManifest.testCount < 1) {
+        context.gateStatus = "FAIL";
+        context.failureCode = "VOLUNTARY_ZONE_HAS_NO_CONSUMER_TESTS";
+        context.error = new Error("Voluntary zone measurement found no executable consumer tests for the selected runtime files.");
+        persistDiagnosticFn(context);
+        return context;
+      }
+      if (vitest.coverageGenerated !== true || !fs.existsSync(path.join(root, "apps/web/coverage/coverage-final.json"))) {
+        context.gateStatus = "FAIL";
+        context.failureCode = "VOLUNTARY_COVERAGE_REPORT_MISSING";
+        context.error = new Error("Voluntary zone observation did not produce a fresh coverage-final.json.");
+        persistDiagnosticFn(context);
+        return context;
+      }
+      writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+      context.insightScope = readCoverageInsightsFn(root, candidateSha, root);
+      context.measurementStatus = "OBSERVED";
+      context.gateStatus = "NOT_APPLICABLE";
+      context.proofStatus = "VOLUNTARY_OBSERVATION";
+      console.log(`TARGETED_WEB_ZONE_MEASUREMENT: PASS candidate=${candidateSha} files=${context.files.length} gate=NOT_APPLICABLE enforcement=SUSPENDED`);
+      return context;
     }
     if (coveragePolicy.suspension?.active === true) {
       runGate();

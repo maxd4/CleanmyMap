@@ -424,7 +424,8 @@ test("FULL reuses FAST evidence only for the exact unchanged candidate", async (
       }),
       0,
     );
-    assert.ok(fastCalls.includes("documentation-governance"));
+    assert.equal(fastCalls.includes("documentation-governance"), false);
+    assert.equal(fastCalls.includes("security-secrets"), false);
 
     assert.equal(
       await runValidationMode({ ...options, mode: "FULL" }, {
@@ -437,8 +438,8 @@ test("FULL reuses FAST evidence only for the exact unchanged candidate", async (
       0,
     );
     assert.equal(fullCalls.includes("diff-check"), false);
-    assert.equal(fullCalls.includes("security-secrets"), false);
-    assert.equal(fullCalls.includes("documentation-governance"), false);
+    assert.ok(fullCalls.includes("security-secrets"));
+    assert.ok(fullCalls.includes("documentation-governance"));
     assert.ok(fullCalls.includes("root-file-hygiene"));
     assert.equal(
       fs.existsSync(path.join(root, VALIDATION_EVIDENCE_RELATIVE_ROOT)),

@@ -102,6 +102,54 @@ responsabilités exécutées.
 Les fichiers instrumentables non reconnus par une règle explicite restent
 dans `unclassified` et reçoivent le seuil générique de 70 % sur les quatre
 métriques. Ils ne sont ni omis ni traités comme non concernés.
+
+## Cartographie fonctionnelle des déficits
+
+Le rapport `coverage-final.json` (Istanbul, produit par V8/Vitest) complète le
+résumé et LCOV avec les compteurs et positions exacts des statements,
+fonctions et branches. Le rapport brut est lié par SHA-256 à
+`coverage-evidence.json` (schema 4) ; un rapport non attesté ou périmé ne
+fournit pas de localisations exploitables. Les statements ne sont jamais
+déduits des lignes. La valeur `0 %` reste distincte d'une métrique
+indisponible, d'un fichier absent du rapport, d'une preuve non vérifiée ou
+d'une preuve périmée.
+
+Le quality index réutilise le graphe d'import architectural pour l'inventaire
+`runtime > domaine > sous-domaine > fichier > symbole/bloc`. Les compteurs
+agrégés sont additionnés avant le calcul du pourcentage. Les responsabilités
+Web et Mobile restent séparées ; les cibles Web proviennent de
+`coverage-policy.mjs`, et Mobile conserve sa politique globale indépendante.
+Un test direct commun à plusieurs fichiers apparaît comme groupe de contrat
+avec ses participants. Une dépendance partagée reste une dépendance et ne
+devient pas membre de chaque zone. Les relations ambiguës demeurent des
+relations, sans fusion de domaine inférée.
+
+Après avoir produit un audit qualité qui inclut `coverage` et `architecture`,
+générer l'index offline puis consulter le catalogue sans lancer Vitest :
+
+```bash
+npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
+npm run report:quality-index -- --zones --index=artifacts/quality-audits/<SHA>/quality-index--<runId>--index.json --json
+npm run report:quality-index -- --zones --index=<index.json> --runtime=web --domain=components --subdomain=actions --zone=web:components:actions
+```
+
+Une mesure volontaire ciblée est explicite et uniquement disponible pour le
+runtime Web. Elle vérifie l'index exact par rapport à `HEAD`, exige un
+worktree propre, sélectionne les fichiers instrumentables de cette seule
+zone, exécute les tests consommateurs `vitest related`, et écrit l'attestation
+V8 sans exécuter le gate de publication :
+
+```bash
+npm run report:quality-index -- --zones --index=<index.json> --zone=web:components:actions --measure --base-ref=<SHA-complet>
+```
+
+Cette observation volontaire ne change pas `COVERAGE_ENFORCEMENT_SUSPENDED`.
+La consultation ne déclenche aucune mesure ; après une mesure, relancer
+l'audit `coverage` et générer un nouvel index pour comparer les compteurs au
+même SHA et aux mêmes fichiers. Les domaines du graphe décrivent une
+classification architecturale existante, pas une preuve autonome de contrat
+métier ; les groupes de contrat ne sont fusionnés que lorsque le graphe
+montre un consommateur de test direct commun.
 Les fichiers non instrumentables restent documentés par le périmètre technique
 existant : tests et `__tests__`, déclarations `.d.ts`, fichiers générés, points
 d'entrée App Router (`page`, `layout`, `loading`, `error`, `not-found`,

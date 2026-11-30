@@ -11,12 +11,14 @@ export const REPORT_DEFINITIONS = Object.freeze([
     scope: "web",
     lcovPath: "apps/web/coverage/lcov.info",
     summaryPath: "apps/web/coverage/coverage-summary.json",
+    coverageFinalPath: "apps/web/coverage/coverage-final.json",
     sourceRoot: "apps/web",
   }),
   Object.freeze({
     scope: "mobile",
     lcovPath: "apps/mobile/coverage/lcov.info",
     summaryPath: "apps/mobile/coverage/coverage-summary.json",
+    coverageFinalPath: "apps/mobile/coverage/coverage-final.json",
     sourceRoot: "apps/mobile",
   }),
   Object.freeze({

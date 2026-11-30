@@ -87,7 +87,7 @@ test("setup and teardown keep persistent accounts outside deletion paths", () =>
   assert.match(setup, /resolveClerkLifecycle/);
   assert.match(setup, /buildE2EPublicMetadata/);
   assert.match(setup, /isOwnedTemporaryUser/);
-  assert.match(teardown, /deleteManagedTemporaryUserIfOwned/);
+  assert.match(teardown, /deleteManagedTemporaryCampaignUsers/);
   assert.match(setup, /resolveClerkRunArtifacts/);
   assert.match(teardown, /resolveClerkRunArtifacts/);
   assert.deepEqual(

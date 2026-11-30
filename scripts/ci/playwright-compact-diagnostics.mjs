@@ -7,20 +7,15 @@ import {
   recordInvestigationAttempts,
   resolveInvestigationCandidateIdentity,
 } from "./validation-investigation-state.mjs";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
-const SENSITIVE_PAIR = /(["']?\b(?:authorization|cookie|set-cookie|password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role)\b["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}&\]]+)/gi;
-const BEARER = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
-const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 const UUID = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi;
 
 function clean(value, max = 500) {
   if (value === undefined || value === null) return null;
-  return String(value)
-    .replace(BEARER, "Bearer [REDACTED]")
-    .replace(SENSITIVE_PAIR, "$1\"[REDACTED]\"")
-    .replace(JWT, "[REDACTED_JWT]")
+  return redactDiagnosticSecrets(value)
     .replace(UUID, "[REDACTED_ID]")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
     .replace(/https?:\/\/[^\s)]+/g, (url) => {

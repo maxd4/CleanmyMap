@@ -106,7 +106,27 @@ murale par suite) ; `wall_seconds` mesure le temps du batch, et `total_wall_seco
 inclut découverte et lots parallèle/exclusif. Les métriques de
 `run-node-coverage.mjs` distinguent préflight, pipeline c8 et publication de
 preuve ; le pipeline c8 réunit encore l'exécution et la génération de rapports.
-Ne pas présenter son résidu comme la durée isolée de génération V8.
+Ne pas présenter son résidu comme la durée isolée de génération V8. En
+`DEVELOPMENT`, la sélection Node compare les SHA exacts fournis et suit les
+imports locaux statiques transitifs jusqu'aux tests ; un graphe incomplet,
+une base absente ou un type de changement non démontré rétablit la suite
+complète. `FULL` conserve toujours l'inventaire intégral. La sélection partielle
+reste désactivée si le gate V8 Node est réactivé. Les cinq suites exclusives
+restent séparées des suites parallèles et s'exécutent séquentiellement ; leur
+batch autonome retire les variables `CMM_DYNAMIC_CANDIDATE_*` qui contaminent
+les dépôts Git temporaires. Le cache npm de `actions/setup-node` est une
+réutilisation du cache, pas une installation supprimée ; comparer les étapes
+`npm ci`, restauration cache, lots et job complet séparément sur des campagnes
+de même SHA/protocole avant d'annoncer un gain.
+
+Référence avant correction : le run CI 46407394560 sur
+`5b6c4b6052d7821827f4c933b71cde6e618a7fac` a restauré le cache npm, installé
+1 432 paquets en 30 s, puis passé 254,7 s dans Node : 52,5 s pour les 204
+fichiers parallèles et 202,1 s pour les cinq exclusifs. Le run a échoué et son
+ancien parseur JUnit sous-comptait les cas ; ces chiffres sont un repère de
+durée, pas une preuve verte ni un décompte valide. Aucun gain après correction
+n'est revendiqué avant une campagne verte dans le même environnement et avec
+le même protocole.
 
 Les scripts de validation et de publication préservent les changements étrangers et ne les incluent jamais par simple présence au démarrage. Les décisions d'attribution sont injectées explicitement par l'appelant ; les scripts ne les infèrent pas à partir du seul état dirty.
 Les empreintes structurelles par fichier et par itération restent liées au candidat, à la base, aux sources, aux tests exécutés, à la configuration et à la politique exacts ; les dénominateurs V8 sont conservés dans la preuve composite. Le booléen canonique `COVERAGE_ENFORCEMENT_SUSPENDED` gouverne tous les producteurs, vérificateurs et exigences d'artefacts : `true` suspend uniquement les obligations V8, `false` les rétablit sans changer seuils ni ratchets. Les tests comportementaux, l'identité exacte du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes de V8 restent obligatoires dans les deux états.
@@ -305,7 +325,7 @@ projection offline.
 
 Le workflow CURRENT destiné à Codex possède trois modes clairement séparés :
 
-- `DEVELOPMENT` via `npm run checks:fast`, budget dur de 180 secondes, ciblé et
+- `DEVELOPMENT` via `npm run checks:fast`, budget dur de 360 secondes, ciblé et
   préventif par défaut ;
 - `FULL` via la voie de validation globale sur candidat immuable, sans budget
   global, uniquement sur demande explicite ou préparation Vercel ; il couvre
@@ -343,6 +363,11 @@ le rapport porte `ALREADY_PROVEN`. `WORKTREE`, `STAGED`, `PUSH_CANDIDATE` et
 `DYNAMIC_CANDIDATE` restent des scopes de contenu et d'exécution, pas des
 modes de validation. Les anciens alias (`checks:changed`, `checks`,
 `checks:global`) restent des compatibilités bornées vers les deux modes.
+
+En `DEVELOPMENT`, FAST ne répète pas l'audit des secrets ni la gouvernance
+documentaire : le pre-commit audite les fichiers staged et le pre-push vérifie
+les secrets et la gouvernance sur le candidat exact. FULL et DEPLOY gardent
+leurs contrôles canoniques.
 
 Les quality checks applicatifs partagent aussi le sélecteur produit
 `--scope=web|mobile|all`, défini par `scripts/checks/quality-scope.mjs`.

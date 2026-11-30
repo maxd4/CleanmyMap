@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { computeCoverageEnvironmentFingerprint } from "../checks/coverage-evidence.mjs";
 
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 import { createTestManifest, readCoverageInsights, runTargetedWebCoverage } from "./run-targeted-web-coverage.mjs";
@@ -69,7 +70,16 @@ test("createTestManifest returns the same manifest it writes", async () => {
   try {
     const reportPath = path.join(root, "report.json");
     fs.writeFileSync(reportPath, JSON.stringify({ success: true, numPassedTests: 2, numTotalTests: 2, testResults: [{ name: path.join(root, testPath), status: "passed" }] }));
-    const manifest = createTestManifest({ reportPath, candidateSha, baseSha, method: "vitest-related", repositoryRoot: root, blobHashFn: () => "f".repeat(64) });
+    const manifest = createTestManifest({
+      reportPath, candidateSha, baseSha, method: "vitest-related", repositoryRoot: root, blobHashFn: () => "f".repeat(64),
+      execution: {
+        status: "PASS", exitCode: 0, elapsedMs: 25, command: "node",
+        args: ["node_modules/vitest/vitest.mjs", "related", "src/lib/sample.ts", "--run"],
+        cwd: "apps/web", candidateTreeSha: "c".repeat(40),
+        selectedRuntimeFiles: ["apps/web/src/lib/sample.ts"],
+        environmentFingerprint: computeCoverageEnvironmentFingerprint({ environment: { ...process.env, CI: "true" } }),
+      },
+    });
     assert.equal(manifest.testCount, 2);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "apps/web/coverage/coverage-targeted-tests.json"), "utf8")), manifest);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
