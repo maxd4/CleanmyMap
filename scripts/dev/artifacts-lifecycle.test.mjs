@@ -33,6 +33,12 @@ function writeCandidate(root, { ageMs = 25 * 60 * 60 * 1000, ownerPid = absentPi
   return target;
 }
 
+function writeArtifactReference(root, value) {
+  const directory = path.join(root, "artifacts", "ci");
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "validation-evidence.json"), JSON.stringify({ evidencePath: value }));
+}
+
 test("inventory skips symlinks and preserves candidates containing links", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");
@@ -84,6 +90,67 @@ test("dry-run preserves data; apply revalidates ownership and removes only the g
     assert.equal(fs.existsSync(target), false);
     assert.equal(fs.readFileSync(external, "utf8"), "must survive");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("referenced inactive candidates are excluded from planning and deletion", () => {
+  const root = fixture();
+  try {
+    const target = writeCandidate(root);
+    const relative = path.relative(root, target).replaceAll("/", "\\");
+    writeArtifactReference(root, `.${path.sep}${relative}\\payload.bin`);
+
+    const planned = inventoryArtifacts(root);
+    assert.equal(planned.candidates.some((entry) => entry.absolutePath === target), false);
+    assert.equal(planned.protectedProofBytes >= Buffer.byteLength("generated"), true);
+    assert.equal(planned.diagnostics.some((entry) => entry.startsWith("REFERENCED_CANDIDATE_PRESERVED:")), true);
+
+    const applied = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(applied.deleted.some((entry) => entry.absolutePath === target), false);
+    assert.equal(fs.existsSync(target), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("candidate references are resolved again under lock immediately before deletion", () => {
+  const root = fixture();
+  try {
+    const target = writeCandidate(root);
+    let processChecks = 0;
+    const result = runArtifactsLifecycle({
+      root,
+      apply: true,
+      logger: () => {},
+      getProcessState: () => {
+        processChecks += 1;
+        if (processChecks === 3) {
+          const relative = path.relative(root, target).replaceAll("/", "\\");
+          writeArtifactReference(root, `${relative}\\payload.bin`);
+        }
+        return { known: true, active: false };
+      },
+    });
+    assert.equal(result.deleted.some((entry) => entry.absolutePath === target), false);
+    assert.equal(fs.existsSync(target), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("ambiguous reference resolution excludes candidates from planning and deletion", (t) => {
+  const root = fixture();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-reference-outside-"));
+  try {
+    const target = writeCandidate(root);
+    fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
+    try { fs.symlinkSync(outside, path.join(root, "artifacts", "ci"), "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+
+    const planned = inventoryArtifacts(root);
+    assert.equal(planned.referenceScanKnown, false);
+    assert.equal(planned.candidates.some((entry) => entry.absolutePath === target), false);
+    assert.equal(planned.diagnostics.some((entry) => entry.startsWith("REFERENCE_SCAN_AMBIGUOUS:")), true);
+
+    const applied = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(applied.deleted.some((entry) => entry.absolutePath === target), false);
+    assert.equal(fs.existsSync(target), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
 });
 
 test("cleans exited candidates immediately but keeps active, child-owned and tracked candidates", () => {

@@ -248,6 +248,15 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
   let references;
   try { references = resolveReferencedArtifacts(root); }
   catch (error) { references = null; diagnostics.push(`REFERENCE_SCAN_AMBIGUOUS:${error.message}`); }
+  if (!references || references.ambiguous || typeof references.includes !== "function") {
+    candidates = [];
+  } else {
+    candidates = candidates.filter((candidate) => {
+      if (!references.includes(candidate.path)) return true;
+      diagnostics.push(`REFERENCED_CANDIDATE_PRESERVED:${candidate.path}`);
+      return false;
+    });
+  }
   const candidatePaths = candidates.map((candidate) => `${candidate.path.replaceAll("\\", "/")}/`);
   const activeRunPaths = new Set();
   const checkedRunPaths = new Set();
@@ -365,6 +374,17 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
       assertSafeDirectoryRoot(candidate.absolutePath, { label: "artifact deletion target" });
       const currentTree = metadataTree(candidate.absolutePath);
       if (currentTree.errors || currentTree.symlinks || fingerprint(currentTree) !== expected.fingerprint) continue;
+      let latestReferences;
+      try { latestReferences = resolveReferencedArtifacts(root); }
+      catch (error) {
+        logger(`[artifacts] preserve ${candidate.path}: reference scan ambiguous (${error.message})`);
+        continue;
+      }
+      if (latestReferences.ambiguous || typeof latestReferences.includes !== "function"
+        || latestReferences.includes(candidate.path)) {
+        logger(`[artifacts] preserve ${candidate.path}: referenced or reference scan ambiguous`);
+        continue;
+      }
       fs.rmSync(candidate.absolutePath, { recursive: true, force: false });
       if (fs.existsSync(candidate.absolutePath)) throw new Error(`ARTIFACT_DELETE_FAILED:${candidate.path}`);
       removed.push(candidate);
