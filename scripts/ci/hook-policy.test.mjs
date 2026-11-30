@@ -398,8 +398,8 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
   assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
   assert.match(r09, /Chaque rapport est rattaché au SHA exact/);
-  assert.match(r12, /manque de temps.*validation échoue/);
-  assert.match(r12, /solutions autorisées ont été épuisées.*writers concernés ont été coordonnés/s);
+  assert.match(r12, /Ne jamais clore `PARTIEL` au seul motif d'un échec de validation/);
+  assert.match(r12, /solutions autorisées épuisées.*owners coordonnés/s);
   assert.match(r12, /commit attribué.*push normal.*convergence `HEAD = origin\/main`, ahead\/behind `0\/0`/);
   assert.match(scriptsAgents, /WORKTREE_LIVE.*STAGED.*COMMITTED_SNAPSHOT.*PUSH_CANDIDATE/);
   assert.match(rootAgents, /Chaque writer peut travailler simultanément sur `main`/);
