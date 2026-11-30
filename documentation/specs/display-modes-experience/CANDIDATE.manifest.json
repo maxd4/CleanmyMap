@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "display-modes-experience",
+  "baseSha": "155b51fde20ce89eec99de2c23fdd4aa8fc39b43",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "candidates/apps/web/src/components/gamification/GamificationCelebrationHost.behavior.test.tsx",
+      "kind": "test",
+      "sha256": "52d79e688d363187bc3ff0404727035146cb6d8e8548b9394d083623b85e9cbc",
+      "targetPaths": [
+        "apps/web/src/components/gamification/GamificationCelebrationHost.behavior.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/gamification/GamificationCelebrationHost.behavior.test.tsx": "4597b946f542d55cedf5664c91a8e2f3f0fec43c27ce4fc2d8f2a40a107f195d"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/gamification/GamificationCelebrationHost.behavior.test.tsx": "52d79e688d363187bc3ff0404727035146cb6d8e8548b9394d083623b85e9cbc"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/gamification/GamificationCelebrationHost.tsx",
+      "kind": "file",
+      "sha256": "1e1e9d569575d9a9e5e874051031deb02f23590489ca4397ef4b52c8898acc20",
+      "targetPaths": [
+        "apps/web/src/components/gamification/GamificationCelebrationHost.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/gamification/GamificationCelebrationHost.tsx": "d0289e73c79c16b4fd995d432f8e374d6f3c9a6b01a9e28bb1c8dd0782afa59e"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/gamification/GamificationCelebrationHost.tsx": "1e1e9d569575d9a9e5e874051031deb02f23590489ca4397ef4b52c8898acc20"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/navigation/global-search-matching.test.ts",
+      "kind": "test",
+      "sha256": "af68f6b32b9193de801649c5468e6d28e325e8b6de773f78d9f8d8e09b48e359",
+      "targetPaths": [
+        "apps/web/src/components/navigation/global-search-matching.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/navigation/global-search-matching.test.ts": "f0500827d0cc07265106511428164573dda93066e4fa26150ecb74b4c23fab87"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/navigation/global-search-matching.test.ts": "af68f6b32b9193de801649c5468e6d28e325e8b6de773f78d9f8d8e09b48e359"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/navigation/role-primary-actions.behavior.test.tsx",
+      "kind": "test",
+      "sha256": "6e9214507b076990aaad99f32134ded2c100c5fdb2496d46cfdba15425b46d34",
+      "targetPaths": [
+        "apps/web/src/components/navigation/role-primary-actions.behavior.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/navigation/role-primary-actions.behavior.test.tsx": "8a1ceff850e2b571852159e37fe5f829b1449fea13cdddb3fc7590885cf94e98"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/navigation/role-primary-actions.behavior.test.tsx": "6e9214507b076990aaad99f32134ded2c100c5fdb2496d46cfdba15425b46d34"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/navigation/role-primary-actions.tsx",
+      "kind": "file",
+      "sha256": "7d5bf3b086f1b6d2e27a13c31c0f339338a2435fbb99fd3eecd11124b080d19c",
+      "targetPaths": [
+        "apps/web/src/components/navigation/role-primary-actions.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/navigation/role-primary-actions.tsx": "a5a3cfeb82d80b8a6746609a7b18f379033f17fbc293d3ca193b3cd0d8158e58"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/navigation/role-primary-actions.tsx": "7d5bf3b086f1b6d2e27a13c31c0f339338a2435fbb99fd3eecd11124b080d19c"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/ui/site-preferences-provider.tsx",
+      "kind": "file",
+      "sha256": "114b778c3ed30e5adb98c163553f573b30509cba50b07a43dccb5954e7f8bc28",
+      "targetPaths": [
+        "apps/web/src/components/ui/site-preferences-provider.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/ui/site-preferences-provider.tsx": "7337f2aec3bf7bea3d8a38ed598adc61d384e628d9661419ec243bef9203c0c3"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/ui/site-preferences-provider.tsx": "114b778c3ed30e5adb98c163553f573b30509cba50b07a43dccb5954e7f8bc28"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/animations/use-gsap-reveal.test.ts",
+      "kind": "test",
+      "sha256": "0049aa93fe22cd6d9ac09d4e63882b1f0725d02c09900f977085c56ccd508086",
+      "targetPaths": [
+        "apps/web/src/lib/animations/use-gsap-reveal.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/animations/use-gsap-reveal.test.ts": "f57cb79f1c91e6ed171fb5deb180c0c52e25d82996e7d45dc52a40d6e15d5139"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/animations/use-gsap-reveal.test.ts": "0049aa93fe22cd6d9ac09d4e63882b1f0725d02c09900f977085c56ccd508086"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/animations/use-gsap-reveal.ts",
+      "kind": "file",
+      "sha256": "159da12157778d1ced8dabc02fc6385ca47c273c0893d9e9e90cd753758f3fce",
+      "targetPaths": [
+        "apps/web/src/lib/animations/use-gsap-reveal.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/animations/use-gsap-reveal.ts": "b96d6b12044d7119de544819312a8dc5850f60411769c030db28d83bea7f4565"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/animations/use-gsap-reveal.ts": "159da12157778d1ced8dabc02fc6385ca47c273c0893d9e9e90cd753758f3fce"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/navigation.display-mode.test.ts",
+      "kind": "test",
+      "sha256": "cc71b622c3d662cfa3cd1eaa5203acbfbaf50dde8e83649ad1ef4bd230a21f38",
+      "targetPaths": [
+        "apps/web/src/lib/navigation.display-mode.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/navigation.display-mode.test.ts": "b0f3e402cf0d86da78ab9e4e0da3cd70baf9d512a01a0523c211e73c95f5d156"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/navigation.display-mode.test.ts": "cc71b622c3d662cfa3cd1eaa5203acbfbaf50dde8e83649ad1ef4bd230a21f38"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/navigation.ts",
+      "kind": "file",
+      "sha256": "5ebe65bb73207b9ecf96b3456c44966d79250346a808591d6b3d9ec22a4fe736",
+      "targetPaths": [
+        "apps/web/src/lib/navigation.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/navigation.ts": "07c3017b566cdc81939061692fb3f7bb4ab3a4b77db4c73d21e83164335da512"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/navigation.ts": "5ebe65bb73207b9ecf96b3456c44966d79250346a808591d6b3d9ec22a4fe736"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/lib/ui/preferences.ts",
+      "kind": "file",
+      "sha256": "fcd384ab44e8d81b3b47ba9bdb5058df1cccc40f5a4a42d293c867c87918f9f8",
+      "targetPaths": [
+        "apps/web/src/lib/ui/preferences.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/lib/ui/preferences.ts": "b7cf39519e0bead1d52dc70a0d9e9b714403aa01c89a298ca7c2381d5ace48bf"
+      },
+      "targetFingerprints": {
+        "apps/web/src/lib/ui/preferences.ts": "fcd384ab44e8d81b3b47ba9bdb5058df1cccc40f5a4a42d293c867c87918f9f8"
+      }
+    }
+  ]
+}
