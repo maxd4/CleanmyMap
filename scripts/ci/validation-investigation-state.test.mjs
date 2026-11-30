@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
+import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   assessInvestigationRetry,
@@ -101,6 +103,40 @@ test("relevant edits change the fingerprint but do not waive the two-failure dia
   assert.equal(changed.outcome, "DIAGNOSIS_REQUIRED");
   assert.equal(changed.identicalRelaunch, false);
   assert.equal(changed.sameInputFailures, 0);
+  const withNewEvidence = assessInvestigationRetry({ repositoryRoot: root, signatureId, relevantFiles: ["e2e/route.spec.ts", "apps/web/src/page.tsx"],
+    hypothesis: "The updated implementation now returns the expected status.", evidence: "The relevant implementation hash changed and the compact diagnostic still reports the same signature." });
+  assert.equal(withNewEvidence.outcome, "RETRY_ALLOWED");
+  assert.equal(withNewEvidence.diagnosisRecorded, true);
+  const state = JSON.parse(readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8"));
+  assert.notEqual(state.diagnoses.at(-1).relevantFingerprint, state.attempts[0].relevantFingerprint);
+  assert.equal(state.attempts.every((attempt) => attempt.hypothesisVerified.length === 0), true);
+});
+
+test("serializes concurrent writers and leaves a complete atomically replaced registry", async (t) => {
+  const root = fixture(t);
+  const modulePath = fileURLToPath(new URL("./validation-investigation-state.mjs", import.meta.url));
+  const workers = Array.from({ length: 10 }, (_, index) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", `
+    import { recordInvestigationAttempts, createInvestigationSignatureId } from ${JSON.stringify(pathToFileURL(modulePath).href)};
+    const n = ${index};
+    const signature = { category: "assertion", code: "WORKER_" + n };
+    recordInvestigationAttempts({ repositoryRoot: process.env.CMM_TEST_ROOT, candidateIdentity: { sha: "a".repeat(40), treeSha: "b".repeat(40), scope: "WORKTREE_LIVE" },
+      failures: [{ signature, signatureId: createInvestigationSignatureId(signature) }], relevantFiles: ["e2e/route.spec.ts"] });
+  `], { env: { ...process.env, CMM_TEST_ROOT: root } });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    const timeout = setTimeout(() => child.kill(), 15000);
+    child.on("error", reject);
+    child.on("close", (code) => { clearTimeout(timeout); resolve({ code, stderr }); });
+  }));
+  const results = await Promise.all(workers);
+  for (const [index, worker] of results.entries()) assert.equal(worker.code, 0, `writer ${index}: ${worker.stderr}`);
+  const statePath = path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH);
+  const state = JSON.parse(readFileSync(statePath, "utf8"));
+  assert.equal(state.attempts.length, 10);
+  assert.equal(new Set(state.attempts.map((attempt) => attempt.signature.code)).size, 10);
+  assert.equal(existsSync(`${statePath}.lock`), false);
+  assert.equal(readdirSync(path.dirname(statePath)).some((name) => name.endsWith(".tmp")), false);
 });
 
 test("incomplete diagnostics record an unknown signature and redact credentials and personal data", (t) => {

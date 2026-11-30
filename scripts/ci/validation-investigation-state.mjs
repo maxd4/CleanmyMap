@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,9 @@ export const VALIDATION_INVESTIGATION_RELATIVE_PATH = "artifacts/validation/inve
 const MAX_EVENTS = 200;
 const MAX_FILES = 100;
 const MAX_STATE_BYTES = 256 * 1024;
+const STATE_LOCK_TIMEOUT_MS = 10_000;
+const STALE_LOCK_AGE_MS = 60_000;
+const CANDIDATE_SCOPES = new Set(["WORKTREE_LIVE", "STAGED", "COMMITTED_SNAPSHOT", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE"]);
 const SECRET = /\b((?:authorization|cookie|set-cookie|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role|password|secret))\s*[:=]\s*[^\s,;]+/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 
@@ -48,8 +51,7 @@ function readState(repositoryRoot, requestedPath) {
   return state;
 }
 
-function writeState(repositoryRoot, state, requestedPath) {
-  const file = statePath(repositoryRoot, requestedPath);
+function writeStateFile(file, state) {
   mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
   const bounded = { ...state, attempts: state.attempts.slice(-MAX_EVENTS), diagnoses: state.diagnoses.slice(-MAX_EVENTS) };
@@ -57,13 +59,78 @@ function writeState(repositoryRoot, state, requestedPath) {
   while (Buffer.byteLength(serialized) > MAX_STATE_BYTES && (bounded.attempts.length || bounded.diagnoses.length)) {
     const oldestAttempt = bounded.attempts[0]?.timestamp ?? "9999";
     const oldestDiagnosis = bounded.diagnoses[0]?.timestamp ?? "9999";
-    if (oldestAttempt <= oldestDiagnosis) bounded.attempts.shift();
-    else bounded.diagnoses.shift();
+    if (oldestAttempt <= oldestDiagnosis) bounded.attempts.shift(); else bounded.diagnoses.shift();
     serialized = `${JSON.stringify(bounded, null, 2)}\n`;
   }
   if (Buffer.byteLength(serialized) > MAX_STATE_BYTES) throw new Error("Validation investigation state exceeds its local size limit.");
-  writeFileSync(temporary, serialized, { encoding: "utf8", mode: 0o600 });
-  renameSync(temporary, file);
+  let fd;
+  try {
+    fd = openSync(temporary, "wx", 0o600);
+    writeFileSync(fd, serialized, "utf8");
+    fsyncSync(fd);
+    closeSync(fd);
+    fd = undefined;
+    renameSync(temporary, file);
+    try { const dirFd = openSync(path.dirname(file), "r"); try { fsyncSync(dirFd); } finally { closeSync(dirFd); } } catch { /* directory fsync is not available on every platform */ }
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    try { unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+  }
+}
+
+function lockOwnerAlive(lockFile) {
+  try {
+    const owner = JSON.parse(readFileSync(lockFile, "utf8"));
+    if (!Number.isInteger(owner.pid) || owner.pid <= 0) return false;
+    try { process.kill(owner.pid, 0); return true; }
+    catch (error) { return error?.code === "EPERM"; }
+  } catch { return false; }
+}
+
+function acquireStateLock(lockFile) {
+  const deadline = Date.now() + STATE_LOCK_TIMEOUT_MS;
+  const token = randomUUID();
+  while (Date.now() < deadline) {
+    let fd;
+    let created = false;
+    try {
+      fd = openSync(lockFile, "wx", 0o600);
+      created = true;
+      writeFileSync(fd, JSON.stringify({ pid: process.pid, token, createdAt: new Date().toISOString() }), "utf8");
+      fsyncSync(fd);
+      return () => {
+        closeSync(fd);
+        try {
+          const current = JSON.parse(readFileSync(lockFile, "utf8"));
+          if (current.token === token) unlinkSync(lockFile);
+        } catch (error) { if (error?.code !== "ENOENT") throw error; }
+      };
+    } catch (error) {
+      if (fd !== undefined) closeSync(fd);
+      if (created) { try { unlinkSync(lockFile); } catch { /* best effort cleanup of our incomplete lock */ } }
+      if (error?.code !== "EEXIST") throw error;
+      try {
+        if (Date.now() - statSync(lockFile).mtimeMs > STALE_LOCK_AGE_MS && !lockOwnerAlive(lockFile)) {
+          const stale = `${lockFile}.${randomUUID()}.stale`;
+          try { renameSync(lockFile, stale); unlinkSync(stale); } catch { /* another writer may have recovered it */ }
+        }
+      } catch { /* the lock changed while it was inspected */ }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  throw new Error("Timed out waiting for the validation investigation registry lock.");
+}
+
+function mutateState(repositoryRoot, requestedPath, mutate) {
+  const file = statePath(repositoryRoot, requestedPath);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const release = acquireStateLock(`${file}.lock`);
+  try {
+    const state = readState(repositoryRoot, requestedPath);
+    const result = mutate(state);
+    if (result?.write) writeStateFile(file, state);
+    return result?.value;
+  } finally { release(); }
 }
 
 export function resolveInvestigationCandidateIdentity({ repositoryRoot = process.cwd(), candidateSha, candidateScope } = {}) {
@@ -78,7 +145,7 @@ export function resolveInvestigationCandidateIdentity({ repositoryRoot = process
     try { treeSha = execFileSync(gitExecutable(), ["rev-parse", `${sha}^{tree}`], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
     catch { /* retain the SHA and mark its tree identity as unavailable */ }
   }
-  return { sha, treeSha, scope };
+  return { sha: /^[0-9a-f]{40}$/i.test(sha) ? sha : "UNVERIFIED", treeSha, scope: CANDIDATE_SCOPES.has(scope) ? scope : "UNVERIFIED" };
 }
 
 export function fingerprintRelevantFiles({ repositoryRoot = process.cwd(), files = [] } = {}) {
@@ -121,11 +188,10 @@ function safeSignature(signature = {}) {
 export function recordInvestigationAttempts({
   repositoryRoot = process.cwd(), stateFile, candidateIdentity, failures = [], relevantFiles = [], result = "FAIL", nextAction = "Read the compact diagnostic and reproduce the minimal failing scenario.",
 } = {}) {
-  const state = readState(repositoryRoot, stateFile);
   const safeIdentity = {
     sha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? "")) ? candidateIdentity.sha : "UNVERIFIED",
     treeSha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.treeSha ?? "")) ? candidateIdentity.treeSha : "UNVERIFIED",
-    scope: sanitizedText(candidateIdentity?.scope ?? "WORKTREE_LIVE", 40),
+    scope: CANDIDATE_SCOPES.has(String(candidateIdentity?.scope ?? "").toUpperCase()) ? String(candidateIdentity.scope).toUpperCase() : "UNVERIFIED",
   };
   const selectedFailures = failures.length > 0 ? failures : [{ signature: { category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }, signatureId: createInvestigationSignatureId({ category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }) }];
   const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
@@ -148,8 +214,7 @@ export function recordInvestigationAttempts({
       nextAction: sanitizedText(nextAction),
     };
   });
-  state.attempts.push(...added);
-  writeState(repositoryRoot, state, stateFile);
+  mutateState(repositoryRoot, stateFile, (state) => { state.attempts.push(...added); return { write: true, value: undefined }; });
   return { recorded: added.length, stateFile: statePath(repositoryRoot, stateFile) };
 }
 
@@ -157,56 +222,35 @@ export function assessInvestigationRetry({
   repositoryRoot = process.cwd(), stateFile, signatureId, relevantFiles = [], hypothesis = "", evidence = "", correction = "", result = "", nextAction = "",
 } = {}) {
   if (!/^[0-9a-f]{64}$/i.test(String(signatureId ?? ""))) throw new Error("A compact diagnostic signatureId is required.");
-  const state = readState(repositoryRoot, stateFile);
   const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
-  const priorAttempts = state.attempts.filter((entry) => entry.kind === "attempt" && entry.signatureId === signatureId);
-  const sameInputs = priorAttempts.filter((entry) => entry.relevantFingerprint === fingerprint).length;
-  const priorDiagnoses = state.diagnoses.filter((entry) => entry.signatureId === signatureId);
   const distinctHypothesis = sanitizedText(hypothesis, 500).trim();
   const hasEvidence = sanitizedText(evidence, 500).trim().length > 0;
-  const hypothesisAlreadyUsed = priorDiagnoses.some((entry) => entry.hypothesis.toLowerCase() === distinctHypothesis.toLowerCase());
-
-  if (priorAttempts.length >= 2 && (!distinctHypothesis || !hasEvidence || hypothesisAlreadyUsed)) {
-    return {
-      outcome: "DIAGNOSIS_REQUIRED",
-      priorFailures: priorAttempts.length,
-      sameInputFailures: sameInputs,
-      identicalRelaunch: sameInputs > 0,
+  return mutateState(repositoryRoot, stateFile, (state) => {
+    const priorAttempts = state.attempts.filter((entry) => entry.kind === "attempt" && entry.signatureId === signatureId);
+    const sameInputs = priorAttempts.filter((entry) => entry.relevantFingerprint === fingerprint).length;
+    const priorDiagnoses = state.diagnoses.filter((entry) => entry.signatureId === signatureId && entry.relevantFingerprint === fingerprint);
+    const hypothesisAlreadyUsed = priorDiagnoses.some((entry) => entry.hypothesis.toLowerCase() === distinctHypothesis.toLowerCase());
+    if (priorAttempts.length >= 2 && (!distinctHypothesis || !hasEvidence || hypothesisAlreadyUsed)) return { value: {
+      outcome: "DIAGNOSIS_REQUIRED", priorFailures: priorAttempts.length, sameInputFailures: sameInputs, identicalRelaunch: sameInputs > 0,
       message: "Record a different causal hypothesis and the evidence that supports or rejects it before relaunching this signature.",
-    };
-  }
-
-  const hasInvestigationNote = Boolean(distinctHypothesis || evidence || correction || result || nextAction);
-  if (priorAttempts.length >= 2 || hasInvestigationNote) {
-    const diagnosis = {
-      kind: priorAttempts.length >= 2 ? "causal-diagnosis" : "investigation-note",
-      timestamp: new Date().toISOString(),
-      signatureId,
-      candidate: resolveInvestigationCandidateIdentity({ repositoryRoot }),
-      relevantFingerprint: fingerprint,
-      relevantFiles: files,
-      hypothesis: distinctHypothesis,
-      evidence: sanitizedText(evidence),
-      correction: sanitizedText(correction),
-      result: sanitizedText(result || "HYPOTHESIS_UNRESOLVED", 80),
-      nextAction: sanitizedText(nextAction),
-    };
-    state.diagnoses.push(diagnosis);
-    if (distinctHypothesis) {
-      state.attempts = state.attempts.map((entry) => entry.kind === "attempt" && entry.signatureId === signatureId && !entry.hypothesisVerified.includes(distinctHypothesis)
-        ? { ...entry, hypothesisVerified: [...entry.hypothesisVerified, distinctHypothesis] }
-        : entry);
+    } };
+    const hasInvestigationNote = Boolean(distinctHypothesis || evidence || correction || result || nextAction);
+    if (priorAttempts.length >= 2 || hasInvestigationNote) {
+      state.diagnoses.push({ kind: priorAttempts.length >= 2 ? "causal-diagnosis" : "investigation-note", timestamp: new Date().toISOString(), signatureId,
+        candidate: resolveInvestigationCandidateIdentity({ repositoryRoot }), relevantFingerprint: fingerprint, relevantFiles: files, hypothesis: distinctHypothesis,
+        evidence: sanitizedText(evidence), correction: sanitizedText(correction), result: sanitizedText(result || "HYPOTHESIS_UNRESOLVED", 80), nextAction: sanitizedText(nextAction) });
+      if (distinctHypothesis) state.attempts = state.attempts.map((entry) => entry.kind === "attempt" && entry.signatureId === signatureId && entry.relevantFingerprint === fingerprint && !entry.hypothesisVerified.includes(distinctHypothesis)
+        ? { ...entry, hypothesisVerified: [...entry.hypothesisVerified, distinctHypothesis] } : entry);
+      return { write: true, value: {
+        outcome: sameInputs > 0 ? "REPEAT_REPRODUCTION_ALLOWED" : "RETRY_ALLOWED", priorFailures: priorAttempts.length,
+        sameInputFailures: sameInputs, identicalRelaunch: sameInputs > 0, diagnosisRecorded: priorAttempts.length >= 2,
+        investigationNoteRecorded: priorAttempts.length < 2,
+      } };
     }
-    writeState(repositoryRoot, state, stateFile);
-  }
-  return {
-    outcome: sameInputs > 0 ? "REPEAT_REPRODUCTION_ALLOWED" : "RETRY_ALLOWED",
-    priorFailures: priorAttempts.length,
-    sameInputFailures: sameInputs,
-    identicalRelaunch: sameInputs > 0,
-    diagnosisRecorded: priorAttempts.length >= 2,
-    investigationNoteRecorded: priorAttempts.length < 2 && hasInvestigationNote,
-  };
+    return { value: { outcome: sameInputs > 0 ? "REPEAT_REPRODUCTION_ALLOWED" : "RETRY_ALLOWED", priorFailures: priorAttempts.length,
+      sameInputFailures: sameInputs, identicalRelaunch: sameInputs > 0, diagnosisRecorded: false,
+      investigationNoteRecorded: false } };
+  });
 }
 
 function parseCli(argv) {
