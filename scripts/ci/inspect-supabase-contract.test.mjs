@@ -11,6 +11,7 @@ import {
   normalizeInspectionTargets,
   parseCatalogRows,
   executeCatalogQuery,
+  inspectSupabaseContract,
 } from "./inspect-supabase-contract.mjs";
 import { validateSqlText } from "./validate-sql-syntax.mjs";
 
@@ -95,6 +96,16 @@ test("parses bounded catalog JSON and rejects missing or malformed row shapes", 
   assert.deepEqual(parseCatalogRows(`Supabase result\n${JSON.stringify({ data: { rows } })}`), rows);
   assert.throws(() => parseCatalogRows("{}"), /expected schema catalog rows/);
   assert.throws(() => parseCatalogRows("not JSON"), /no valid JSON/);
+});
+
+test("inspection reads local migration metadata after the remote catalog query", async () => {
+  const context = await inspectSupabaseContract({
+    targets: [{ kind: "table", value: "public.actions" }],
+    readQuery: async () => JSON.stringify({ data: { rows: [{ kind: "relation", identity: "public.actions", metadata: { rls: true } }] } }),
+  });
+  assert.equal(context.schema.objects[0].identity, "public.actions");
+  assert.ok(Array.isArray(context.migrations.localFiles));
+  assert.equal(context.migrations.localFiles.every((entry) => /^[0-9a-f]{64}$/u.test(entry.sha256)), true);
 });
 
 test("separates observed remote metadata from local unapplied migration plans", () => {
