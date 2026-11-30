@@ -23,6 +23,12 @@ export function resolveMaxWorkers(argv = []) {
   return value;
 }
 
+export function resolveTargetedWorkers(argv = [], fullSuite = false) {
+  const explicit = resolveMaxWorkers(argv);
+  if (explicit !== null) return explicit;
+  return fullSuite ? null : 4;
+}
+
 export function withProgressAndJsonReporters(args) {
   const result = [...args];
   const reporters = result.filter((argument) => argument.startsWith("--reporter="));

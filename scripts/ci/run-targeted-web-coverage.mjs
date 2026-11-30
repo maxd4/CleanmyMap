@@ -21,7 +21,7 @@ import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
 import { verifyBehavioralValidationProof, writeBehavioralValidationProof } from "./behavioral-validation-proof.mjs";
-import { resolveMaxWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
+import { resolveTargetedWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const runAbortController = new AbortController();
@@ -75,7 +75,7 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
   const selectionStartedAt = performance.now();
-  const requestedWorkers = resolveMaxWorkers(argv);
+  const requestedWorkers = resolveTargetedWorkers(argv, fullSuite);
   let args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
   if (requestedWorkers !== null) args.push(`--maxWorkers=${requestedWorkers}`);
   ({ args } = withProgressAndJsonReporters(args));
