@@ -23,24 +23,6 @@
     { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
     { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgesPanel.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
     { "path": "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.ts", "rule": "ts-tsx-kebab-case", "observedStyle": "camelCase", "reason": "historical filename retained without mass rename" },
-    { "path": "apps/web/src/components/map/ActionStoriesCarousel.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "e2e/action-sharing.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/authenticated-campaign.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/homepage-reveal.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/messagerie-information-architecture.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/onboarding-progressive.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/public-campaign-3b.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/public-first-campaign.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/footer-responsive-public.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/public-interactions-campaign-3a.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/public-locale-explorer-campaign-3a1.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/route-additionality.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/route-campaign-3c.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/security-boundaries.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/settings-canonical.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/signalement-campaign-2.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/smoke-public.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/soft-gate-authentication.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" },
-    { "path": "e2e/spogomi-navigation.spec.ts", "rule": "test-suffix", "observedStyle": "legacy-test-name", "reason": "existing Playwright spec suffix retained without mass rename" }
+    { "path": "apps/web/src/components/map/ActionStoriesCarousel.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" }
   ]
 }
