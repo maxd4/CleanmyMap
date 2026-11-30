@@ -24,6 +24,7 @@ function summarizeTests({ repositoryRoot, report, testManifest, testExecution })
         ? entry.assertionResults.filter((assertion) => assertion.status === "passed").length : null,
       failed: Number.isInteger(entry.assertionResults?.filter((assertion) => assertion.status === "failed").length)
         ? entry.assertionResults.filter((assertion) => assertion.status === "failed").length : null,
+      durationMs: Number.isFinite(entry.startTime) && Number.isFinite(entry.endTime) ? Math.max(0, entry.endTime - entry.startTime) : null,
     })).filter((entry) => entry.path).sort((left, right) => left.path.localeCompare(right.path, "en"))
     : [];
   const manifestSuites = Array.isArray(testManifest?.testFiles)
@@ -36,6 +37,17 @@ function summarizeTests({ repositoryRoot, report, testManifest, testExecution })
     total: Number.isInteger(report?.numTotalTests) ? report.numTotalTests : testManifest?.testCount ?? null,
     passed: Number.isInteger(report?.numPassedTests) ? report.numPassedTests : testManifest?.testCount ?? null,
     failed: Number.isInteger(report?.numFailedTests) ? report.numFailedTests : testExecution.status === "FAIL" ? null : 0,
+    selectedSuites: Number.isInteger(testExecution.selectedSuites) ? testExecution.selectedSuites : report?.testResults?.length ?? testManifest?.testFileCount ?? null,
+    durationMs: Number.isFinite(testExecution.elapsedMs) ? Math.round(testExecution.elapsedMs) : null,
+    phaseDurationsMs: testExecution.phaseDurationsMs ?? null,
+    resources: testExecution.telemetry ? {
+      requestedMaxWorkers: testExecution.telemetry.requestedMaxWorkers ?? null,
+      availableParallelism: testExecution.telemetry.availableParallelism ?? null,
+      cpuSeconds: testExecution.telemetry.cpuSeconds ?? null,
+      averageCpuPercentOfOneCore: testExecution.telemetry.averageCpuPercentOfOneCore ?? null,
+      peakRssBytes: testExecution.telemetry.peakRssBytes ?? null,
+      resourceSamples: testExecution.telemetry.resourceSamples ?? 0,
+    } : null,
     suites,
   };
 }

@@ -64,7 +64,7 @@ function diagnosticWriter(root, seen) {
   };
 }
 
-test("createTestManifest returns the same manifest it writes", () => {
+test("createTestManifest returns the same manifest it writes", async () => {
   const root = temporaryRepository();
   try {
     const reportPath = path.join(root, "report.json");
@@ -75,11 +75,11 @@ test("createTestManifest returns the same manifest it writes", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("failed Vitest preserves LCOV details as explicitly unattested observations", () => {
+test("failed Vitest preserves LCOV details as explicitly unattested observations", async () => {
   const root = temporaryRepository();
   try {
     const seen = [];
-    runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
       runVitest: () => syntheticVitest(root, { failing: true }),
@@ -97,7 +97,7 @@ test("failed Vitest preserves LCOV details as explicitly unattested observations
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("suspended runner keeps behavioral tests and does not require V8 evidence", () => {
+test("suspended runner keeps behavioral tests and does not require V8 evidence", async () => {
   const root = temporaryRepository();
   try {
     const seen = [];
@@ -113,7 +113,7 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
       readCoverageInsights: () => null,
       persistDiagnostic: diagnosticWriter(root, seen),
     };
-    const result = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies });
+    const result = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies });
     assert.equal(result.testExecution.status, "PASS");
     assert.equal(result.gateStatus, "PASS");
     assert.equal(result.proofStatus, "SUSPENDED");
@@ -125,12 +125,12 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("active mode skips V8 for a 99-line lot while preserving the behavioral test run and exemption diagnostics", () => {
+test("active mode skips V8 for a 99-line lot while preserving the behavioral test run and exemption diagnostics", async () => {
   const root = temporaryRepository();
   let coverageEnabled = null;
   const seen = [];
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       coveragePolicy: { suspension: { active: false } },
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
@@ -153,12 +153,12 @@ test("active mode skips V8 for a 99-line lot while preserving the behavioral tes
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("active mode includes V8 at 100 cumulative lines", () => {
+test("active mode includes V8 at 100 cumulative lines", async () => {
   const root = temporaryRepository();
   let coverageEnabled = null;
   let evidenceWrites = 0;
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       coveragePolicy: { suspension: { active: false } },
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
@@ -179,7 +179,7 @@ test("active mode includes V8 at 100 cumulative lines", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("active V8 iteration retains a conforming file and reruns only the deficit", () => {
+test("active V8 iteration retains a conforming file and reruns only the deficit", async () => {
   const root = temporaryRepository();
   const calls = [];
   let gateCalls = 0;
@@ -198,7 +198,7 @@ test("active V8 iteration retains a conforming file and reruns only the deficit"
       `TN:\nSF:${file}\nDA:1,1\nLF:1\nLH:1\nend_of_record\n`).join(""));
   };
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       coveragePolicy: { suspension: { active: false } },
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts", "apps/web/src/lib/other.ts"],
@@ -236,12 +236,12 @@ test("active V8 iteration retains a conforming file and reruns only the deficit"
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an exact-tree reusable proof still reruns behavioral tests without V8", () => {
+test("an exact-tree reusable proof still reruns behavioral tests without V8", async () => {
   const root = temporaryRepository();
   let coverageEnabled = null;
   let gateCalls = 0;
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       coveragePolicy: { suspension: { active: false } },
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
@@ -262,7 +262,7 @@ test("an exact-tree reusable proof still reruns behavioral tests without V8", ()
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("coverage insights use the real evidence validator", () => {
+test("coverage insights use the real evidence validator", async () => {
   const root = temporaryRepository();
   try {
     const scope = readCoverageInsights(root, candidateSha, root);
@@ -272,7 +272,7 @@ test("coverage insights use the real evidence validator", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an existing V8 proof does not suppress behavior tests during suspension", () => {
+test("an existing V8 proof does not suppress behavior tests during suspension", async () => {
   const root = temporaryRepository();
   const proof = path.join(root, "artifacts/coverage-publication", candidateSha, "web/coverage-publication-proof.json");
   fs.mkdirSync(path.dirname(proof), { recursive: true });
@@ -280,7 +280,7 @@ test("an existing V8 proof does not suppress behavior tests during suspension", 
   let gateInput;
   let testRuns = 0;
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
       runCoveragePublicationGate: (input) => { gateInput = input; return { status: "OBSERVE" }; },
@@ -296,11 +296,11 @@ test("an existing V8 proof does not suppress behavior tests during suspension", 
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an exact behavioral proof plus the applicable coverage gate avoids duplicate tests", () => {
+test("an exact behavioral proof plus the applicable coverage gate avoids duplicate tests", async () => {
   const root = temporaryRepository();
   let testRuns = 0;
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
       verifyBehavioralValidationProof: () => ({ verified: true, proof: { testCount: 2, testFiles: [{ path: testPath, sha256: "f".repeat(64) }] } }),
@@ -316,12 +316,12 @@ test("an exact behavioral proof plus the applicable coverage gate avoids duplica
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("an empty instrumentable scope skips Vitest but still executes the publication gate", () => {
+test("an empty instrumentable scope skips Vitest but still executes the publication gate", async () => {
   const root = temporaryRepository();
   let gateCalls = 0;
   let vitestCalls = 0;
   try {
-    const context = runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+    const context = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       resolveRuntimeFiles: () => [],
       runCoveragePublicationGate: () => { gateCalls += 1; return { status: "NOT_REQUIRED" }; },

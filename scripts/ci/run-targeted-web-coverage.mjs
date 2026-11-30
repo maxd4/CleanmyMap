@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,8 +21,12 @@ import { normalizeCoverageSummarySources } from "../checks/coverage-source-paths
 import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-diagnostics.mjs";
 import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
 import { verifyBehavioralValidationProof, writeBehavioralValidationProof } from "./behavioral-validation-proof.mjs";
+import { resolveMaxWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const runAbortController = new AbortController();
+process.once("SIGINT", () => runAbortController.abort());
+process.once("SIGTERM", () => runAbortController.abort());
 function gitText(args) {
   return execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8" }).trim();
 }
@@ -52,7 +56,8 @@ function resolveRuntimeFiles({ baseSha, candidateSha }) {
     .sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function runVitest({ fullSuite, files, coverageEnabled = true }) {
+
+async function runVitest({ fullSuite, files, coverageEnabled = true, argv = process.argv }) {
   const webRoot = path.join(repositoryRoot, "apps/web");
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -70,30 +75,37 @@ function runVitest({ fullSuite, files, coverageEnabled = true }) {
   fs.rmSync(reportPath, { force: true });
   const startedAt = Date.now();
   const selectionStartedAt = performance.now();
-  const args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
-  console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${((performance.now() - selectionStartedAt) / 1000).toFixed(3)} coverage=${coverageEnabled ? "enabled" : "suspended"}`);
+  const requestedWorkers = resolveMaxWorkers(argv);
+  let args = buildVitestArguments({ fullSuite, files, coverage: coverageEnabled });
+  if (requestedWorkers !== null) args.push(`--maxWorkers=${requestedWorkers}`);
+  ({ args } = withProgressAndJsonReporters(args));
+  const commandPreparationMs = performance.now() - selectionStartedAt;
+  console.log(`TARGETED_VITEST_COMMAND_PREPARATION_SECONDS: ${(commandPreparationMs / 1000).toFixed(3)} coverage=${coverageEnabled ? "enabled" : "suspended"}`);
   const vitestCli = path.join(repositoryRoot, "node_modules/vitest/vitest.mjs");
-  const vitestStartedAt = performance.now();
-  const result = spawnSync(process.execPath, [vitestCli, ...args.slice(1)], {
+  const result = await runVitestProcess({
+    command: process.execPath,
+    args: [vitestCli, ...args.slice(1)],
     cwd: webRoot,
-    encoding: "utf8",
-    stdio: "inherit",
-    shell: false,
     env: { ...process.env, CI: "true" },
+    requestedWorkers,
+    signal: runAbortController.signal,
   });
-  const elapsedMs = performance.now() - vitestStartedAt;
-  console.log(`TARGETED_VITEST_V8_TOTAL_SECONDS: ${(elapsedMs / 1000).toFixed(3)}`);
+  const elapsedMs = result.elapsedMs;
+  console.log(`TARGETED_VITEST_TOTAL_SECONDS: ${(elapsedMs / 1000).toFixed(3)} status=${result.status}`);
   return {
     reportPath,
     startedAt,
     elapsedMs,
-    exitCode: result.status ?? 1,
-    launchFailed: Boolean(result.error),
+    commandPreparationMs,
+    exitCode: result.exitCode,
+    launchFailed: result.status === "LAUNCH_FAILURE",
+    status: result.status,
+    telemetry: result.metrics,
     args,
     priorReportStats,
     coverageGenerated: coverageEnabled
       && isFreshReport(path.join(webRoot, "coverage/coverage-summary.json"), { priorReportStats, startedAt })
-      && isFreshReport(path.join(webRoot, "coverage/lcov.info"), { priorReportStats, startedAt }),
+      && isFreshReport(path.join(webRoot, "coverage/lcov.info"), { priorReportStats, startedAt })
   };
 }
 
@@ -202,18 +214,43 @@ function persistDiagnostic(context) {
 
 function captureVitestExecution(context, vitest, { root = repositoryRoot, persist = persistDiagnostic } = {}) {
   context.testReport = isFreshReport(vitest.reportPath, vitest) ? readJsonIfPresent(vitest.reportPath) : null;
+  if (context.testReport && context.reportRoot) {
+    fs.mkdirSync(context.reportRoot, { recursive: true });
+    const archivedReport = path.join(context.reportRoot, "vitest-test-report.json");
+    fs.copyFileSync(vitest.reportPath, archivedReport);
+    const reportHash = createHash("sha256").update(fs.readFileSync(archivedReport)).digest("hex");
+    fs.writeFileSync(path.join(context.reportRoot, "vitest-test-report.identity.json"), `${JSON.stringify({
+      schemaVersion: 1,
+      candidateSha: context.candidateSha,
+      baseSha: context.baseSha,
+      reportSha256: reportHash,
+      reportPath: path.relative(root, archivedReport).replaceAll("\\", "/"),
+      testCount: context.testReport.numTotalTests ?? null,
+      selectedSuites: context.testReport.testResults?.length ?? null,
+      status: context.testReport.success === true ? "PASS" : "FAIL",
+    }, null, 2)}\n`, "utf8");
+  }
   context.testExecution = {
-    status: vitest.launchFailed ? "RUNNER_FAILURE"
-      : context.testReport?.numFailedTests > 0 ? "FAIL"
-        : vitest.exitCode === 0 ? "PASS" : "RUNNER_FAILURE",
+    status: vitest.status === "TIMEOUT" ? "TIMEOUT"
+      : vitest.status === "INTERRUPTED" ? "INTERRUPTED"
+        : vitest.launchFailed ? "RUNNER_FAILURE"
+        : context.testReport?.numFailedTests > 0 ? "FAIL"
+          : vitest.exitCode === 0 && context.testReport?.success === true ? "PASS" : "RUNNER_FAILURE",
     exitCode: vitest.exitCode,
+    telemetry: vitest.telemetry ?? null,
+    elapsedMs: vitest.elapsedMs ?? null,
+    phaseDurationsMs: { commandPreparation: vitest.commandPreparationMs ?? null, processTotal: vitest.elapsedMs ?? null },
   };
   const suiteResults = context.testReport?.testResults ?? [];
+  context.testExecution.selectedSuites = suiteResults.length;
+  console.log(`TARGETED_VITEST_SUITES_SELECTED: ${suiteResults.length} tests=${context.testReport?.numTotalTests ?? "unknown"} workers=${vitest.telemetry?.requestedMaxWorkers ?? "default"}`);
   const suiteStarts = suiteResults.map((entry) => Number(entry.startTime)).filter(Number.isFinite);
   const suiteEnds = suiteResults.map((entry) => Number(entry.endTime)).filter(Number.isFinite);
   if (suiteStarts.length > 0) {
     const firstSuiteStart = Math.min(...suiteStarts);
     const lastSuiteEnd = suiteEnds.length > 0 ? Math.max(...suiteEnds) : firstSuiteStart;
+    context.testExecution.phaseDurationsMs.selectionAndStartup = Math.max(0, firstSuiteStart - vitest.startedAt);
+    context.testExecution.phaseDurationsMs.suiteWindow = Math.max(0, lastSuiteEnd - firstSuiteStart);
     console.log(`TARGETED_TEST_SELECTION_AND_STARTUP_SECONDS: ${(Math.max(0, firstSuiteStart - vitest.startedAt) / 1000).toFixed(3)} suites=${suiteResults.length}`);
     console.log(`TARGETED_TEST_SUITES_ELAPSED_SECONDS: ${(Math.max(0, lastSuiteEnd - firstSuiteStart) / 1000).toFixed(3)}`);
   } else {
@@ -221,7 +258,9 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
   }
   if (context.testExecution.status === "PASS") return true;
 
-  context.failureCode = vitest.launchFailed ? "VITEST_LAUNCH_FAILED"
+  context.failureCode = vitest.status === "TIMEOUT" ? "VITEST_TIMEOUT"
+    : vitest.status === "INTERRUPTED" ? "VITEST_INTERRUPTED"
+      : vitest.launchFailed ? "VITEST_LAUNCH_FAILED"
     : context.testExecution.status === "FAIL" ? "VITEST_TESTS_FAILED" : "VITEST_EXECUTION_FAILED";
   const summaryPath = path.join(root, "apps/web/coverage/coverage-summary.json");
   const lcovPath = path.join(root, "apps/web/coverage/lcov.info");
@@ -234,7 +273,7 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
   return false;
 }
 
-export function runTargetedWebCoverage({
+export async function runTargetedWebCoverage({
   root = repositoryRoot,
   argv = process.argv,
   env = process.env,
@@ -270,13 +309,11 @@ export function runTargetedWebCoverage({
   const candidateSha = gitTextFn(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Targeted Web coverage requires an exact committed candidate.");
   const fullSuite = argv.includes("--full-suite");
-  const method = fullSuite ? "vitest-full" : "vitest-related";
   const context = {
     repositoryRoot: root, candidateSha, baseSha, files: [], method,
     reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
     testExecution: { status: "NOT_RUN" }, testReport: null, testManifest: null, coverageResult: null,
     insightScope: null, proofStatus: "NOT_CREATED", gateStatus: "NOT_RUN", failureCode: null,
-    diffStats: null, coverageExemption: null, coverageMode: "SUSPENDED",
   };
   const exactChangedFiles = getCandidateDiffFilesFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
   context.diffStats = getDiffStatsFn({ repositoryRoot: root, baseRef: baseSha, candidateSha });
@@ -289,7 +326,6 @@ export function runTargetedWebCoverage({
   const smallDiffDecision = !coveragePolicy.suspension?.active
     ? evaluateSmallDiffExemption({ diffStats: context.diffStats, changedFiles: exactChangedFiles, existingDeficit })
     : { eligible: false, reason: "ENFORCEMENT_SUSPENDED" };
-  const coverageEnabled = !coveragePolicy.suspension?.active && !smallDiffDecision.eligible;
   context.coverageExemption = smallDiffDecision.eligible ? {
     status: "EXEMPT_SMALL_DIFF",
     diffAddedLines: context.diffStats.added,
@@ -360,7 +396,7 @@ export function runTargetedWebCoverage({
   if (!fullSuite && (fs.existsSync(proofPath) || reusableProof) && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible) {
     const reuseStartedAt = performance.now();
     context.files = resolveRuntimeFilesFn({ baseSha, candidateSha });
-    const behavior = runVitestFn({ fullSuite, files: context.files, coverageEnabled: false });
+    const behavior = await runVitestFn({ fullSuite, files: context.files, coverageEnabled: false, argv });
     if (!captureVitestExecution(context, behavior, { root, persist: persistDiagnosticFn })) return context;
     if (runGate()) {
       persistResult();
@@ -384,7 +420,7 @@ export function runTargetedWebCoverage({
     return context;
   }
   try {
-    const vitest = runVitestFn({ fullSuite, files: context.files, coverageEnabled });
+    const vitest = await runVitestFn({ fullSuite, files: context.files, coverageEnabled, argv });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
     try {
       context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
@@ -446,7 +482,7 @@ export function runTargetedWebCoverage({
       while (iterationFiles.length > 0) {
         const iterationStartedAt = performance.now();
         if (iteration > 1) {
-          const retry = runVitestFn({ fullSuite: false, files: iterationFiles, coverageEnabled: true });
+          const retry = await runVitestFn({ fullSuite: false, files: iterationFiles, coverageEnabled: true, argv });
           if (!captureVitestExecution(context, retry, { root, persist: persistDiagnosticFn })) return context;
           context.testManifest = createTestManifestFn({ reportPath: retry.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
           const deficient = new Set(iterationFiles);
@@ -569,15 +605,19 @@ export function runTargetedWebCoverage({
   return context;
 }
 
-function main() {
-  const context = runTargetedWebCoverage();
+async function main() {
+  const context = await runTargetedWebCoverage();
+  if (context.measurementStatus === "OBSERVED") return;
+  if (context.testExecution.status === "INTERRUPTED") process.exitCode = 130;
+  else if (context.testExecution.status === "TIMEOUT") process.exitCode = 124;
+  else
   if (!["PASS", "EXEMPT_SMALL_DIFF"].includes(context.gateStatus)) process.exitCode = 1;
   else console.log(`TARGETED_WEB_COVERAGE: PASS candidate=${context.candidateSha} files=${context.files.length} method=${context.method}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (error) {
+  main().catch((error) => {
     console.error(`TARGETED_WEB_COVERAGE: FAIL ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
-  }
+  });
 }

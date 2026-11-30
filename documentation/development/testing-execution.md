@@ -768,3 +768,38 @@ preuve d'exécution. Compléter le plan par les tests directement pertinents
 avant de lancer les commandes du workspace. Conserver séparément Web,
 Mobile, Node, Python, E2E et PostgreSQL ; ne pas déclencher FULL ni supprimer
 une preuve requise pour satisfaire un budget de temps ou de contexte.
+
+### Itérations Web locales et télémétrie Vitest
+
+Le runner canonique `scripts/ci/run-targeted-web-coverage.mjs` conserve sa
+sélection `vitest related` complète pour les preuves de commit/publication. Il
+accepte un override ponctuel `--maxWorkers=2|4|6|11`; le défaut Vitest reste
+inchangé. Il journalise les suites sélectionnées, les phases réellement
+horodatées, la durée totale, le temps CPU, le RSS maximal échantillonné et le
+plafond de workers. Les rapports JSON Vitest sont archivés sous le dossier de
+publication du SHA avec un fichier d'identité contenant SHA, base et empreinte
+du rapport. `TIMEOUT`, `INTERRUPTED`, `FAIL` et `PASS` restent distincts ; un
+timeout est plafonné à 30 minutes et termine le processus enfant.
+
+Pour comparer les workers sur une sélection historique attestée, utiliser
+`scripts/ci/benchmark-vitest-workers.mjs` dans un `DYNAMIC_CANDIDATE` créé par
+`run-dynamic-candidate-check.mjs`. Le benchmark refuse un candidat, une base,
+un rapport, un nombre de suites ou un nombre de tests incohérent ; il exécute
+les tests sans provider de couverture et conserve le rapport JSON et la mesure
+par nombre de workers.
+
+Pour raccourcir une itération locale après modification d'un module très
+central, `scripts/ci/run-vitest-graph-focus.mjs` dérive les tests candidats du
+graphe architectural construit sur le snapshot Git exact :
+
+```text
+node scripts/ci/run-vitest-graph-focus.mjs --base-ref=<base-sha> --target=apps/web/src/lib/env.ts --depth=1 --maxWorkers=4
+```
+
+Cette observation ne produit jamais une preuve comportementale réutilisable et
+ne remplace pas le runner canonique. Le graphe est une projection statique ;
+ses limites, chemins non importés et associations indirectes doivent rester
+considérés. La validation finale garde tous les consommateurs sélectionnés par
+Vitest. Pour `env.ts`, l'import partagé provoque une sélection large par
+construction : la découverte graph-focus permet d'itérer sur les tests proches
+à faible profondeur, puis la campagne complète reste requise avant publication.
