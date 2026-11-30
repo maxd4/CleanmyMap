@@ -130,7 +130,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"chat-fixture-admin"}', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select is((select count(*) from public.app_messages where channel_type = 'spogomi_event'), 0::bigint, 'authenticated admin direct reads cannot bypass event membership');
-select throws_ok($$insert into public.app_messages (sender_id, channel_type, topic_id, content) values ('chat-fixture-admin', 'community', 'spogomi', 'legacy write')$$, 'P0001', null, 'legacy global SPOGOMI writes are closed');
+select throws_ok($$insert into public.app_messages (sender_id, channel_type, topic_id, content) values ('chat-fixture-admin', 'community', 'spogomi', 'legacy write')$$, '42501', null, 'authenticated has no direct app_messages insert grant, including legacy SPOGOMI');
 select is((select count(*) from public.app_messages where channel_type = 'community' and topic_id = 'spogomi'), 0::bigint, 'authenticated users cannot read historical global topic messages');
 
 reset role;
