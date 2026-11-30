@@ -60,7 +60,10 @@ teardown("delete only this campaign's managed Clerk users and artifacts", async 
   }
 
   await loadWebEnvironment();
-  let cleanup = {
+  let cleanup: {
+    managedUser: { status: string };
+    managedMember: { status: string } | null;
+  } = {
     managedUser: { status: CLERK_CLEANUP_STATUS.CLEANUP_BLOCKED },
     managedMember: null,
   };
