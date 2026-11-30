@@ -65,7 +65,7 @@ select
   null,
   null,
   null,
-  'test',
+  'unknown',
   '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"' || fixture.fixture_note || '"}' || E'\nSynthetic notes preserved.'
 from cmm_brigade_verte_fixture_targets as fixture;
 
@@ -85,21 +85,19 @@ select is((select count(*)::integer from public.action_organizers as organizer
   where organizer.organizer_clerk_id = 'synthetic-existing-organizer'), 5,
   'each synthetic source action retains its existing organizer relation');
 
--- Pin the statistical projection to a synthetic immutable version. The
--- reconciliation must update its source action metadata without rewriting the
--- measurement snapshot.
+-- Model the real legacy-approved, unpublished historical actions: their
+-- provenance is unknown, and statistical versions must remain immutable.
 insert into public.action_statistical_versions (
   action_id, version_number, source_updated_at, publication_kind, status,
   action_phase, review_state, access_mode, moderation_visibility,
   data_provenance, action_date, location_label, waste_kg,
   cigarette_butts, volunteers_count, duration_minutes, notes
 )
-select action_id, 1, now(), 'approved_published', 'approved',
+select action_id, 1, now(), 'legacy_approved_unpublished', 'approved',
   'post_action_complete', 'approved', 'public', 'visible',
-  'test', action_date, 'Synthetic immutable projection', waste_kg,
-  cigarette_butts, volunteers_count, 90, 'Synthetic statistical snapshot'
-from cmm_brigade_verte_fixture_targets
-where action_id = 'd0000000-0000-4000-8000-000000000001';
+  'unknown', action_date, 'Synthetic immutable projection', waste_kg,
+  cigarette_butts, volunteers_count, 90, 'Historical statistical snapshot'
+from cmm_brigade_verte_fixture_targets;
 
 select is(
   private.apply_brigade_verte_action_reconciliation((
@@ -156,6 +154,7 @@ select is(
   (select count(*)::integer
    from public.actions as action
    join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
+   join public.public_impact_action_contributions as contribution on contribution.action_id = action.id
    where action.created_by_clerk_id = 'synthetic-reconciliation-fixture'
      and action.actor_name = 'Synthetic fixture actor'
      and action.action_date = fixture.action_date
@@ -164,9 +163,15 @@ select is(
      and action.cigarette_butts = fixture.cigarette_butts
      and action.status = 'approved'
      and action.action_phase = 'post_action_complete'
-     and action.moderation_visibility = 'visible'),
+     and action.moderation_visibility = 'visible'
+     and contribution.eligible_non_temporal
+     and contribution.action_date = fixture.action_date
+     and contribution.waste_kg = coalesce(fixture.waste_kg, 0)
+     and contribution.cigarette_butts = fixture.cigarette_butts
+     and contribution.participants_total = fixture.volunteers_count
+     and contribution.duration_minutes = 90),
   5,
-  'creator identity, state, public visibility and measured values remain unchanged'
+  'source measurements and their Public Impact projection remain unchanged'
 );
 
 select is(
@@ -181,20 +186,21 @@ select is(
   'all existing action organizer relations remain intact'
 );
 
-select is(
-  (select count(*)::integer
-   from public.action_statistical_versions as version
-   where version.action_id = 'd0000000-0000-4000-8000-000000000001'
-     and version.version_number = 1
-     and version.is_current
-     and version.data_provenance = 'test'
-     and version.action_date = '2026-02-14'
-     and version.location_label = 'Synthetic immutable projection'
-     and version.cigarette_butts = 3750
-     and version.volunteers_count = 15
-     and version.notes = 'Synthetic statistical snapshot'),
-  1,
-  'immutable public statistical projection remains unchanged'
+select results_eq(
+  $$select version.action_id::text, version.version_number::text,
+      version.publication_kind::text, version.is_current::text,
+      version.data_provenance::text, version.action_date::text,
+      coalesce(version.waste_kg::text, '<NULL>'),
+      version.cigarette_butts::text, version.volunteers_count::text
+    from public.action_statistical_versions as version
+    join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = version.action_id
+    order by version.action_id, version.version_number$$,
+  $$select action_id::text, '1', 'legacy_approved_unpublished', 'true',
+      'unknown', action_date::text, coalesce(waste_kg::text, '<NULL>'),
+      cigarette_butts::text, volunteers_count::text
+    from cmm_brigade_verte_fixture_targets
+    order by action_id$$,
+  'all five legacy statistical snapshots remain unchanged and current'
 );
 
 select is(
