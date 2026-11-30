@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,9 +62,17 @@ function parseArguments(args) {
   };
 }
 
+export function createRunScopedProfile(profile, runId = randomUUID()) {
+  if (!/^[a-z0-9-]+$/.test(profile) || !/^[a-f0-9-]{36}$/.test(runId)) {
+    throw new Error("Playwright validation profile and run ID must be safe path segments.");
+  }
+  return `${profile}-${runId}`;
+}
+
 async function main() {
   const { profile, serverArgs } = parseArguments(process.argv.slice(2));
-  const { env } = await createPlaywrightNextValidationConfig(profile);
+  const runProfile = createRunScopedProfile(profile);
+  const { env } = await createPlaywrightNextValidationConfig(runProfile);
   const server = spawn(
     process.execPath,
     [path.join(repositoryRoot, "scripts", "dev", "dev-with-fallback-port.mjs"), ...serverArgs],

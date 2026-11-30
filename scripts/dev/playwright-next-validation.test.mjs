@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { createPlaywrightNextValidationConfig } from "./playwright-next-validation.mjs";
+import { createPlaywrightNextValidationConfig, createRunScopedProfile } from "./playwright-next-validation.mjs";
 
 describe("Playwright Next validation config", () => {
   it("keeps generated route types and Next config outside the canonical tsconfig", async () => {
@@ -24,5 +24,14 @@ describe("Playwright Next validation config", () => {
 
   it("rejects profile names that could escape the validation artifacts directory", async () => {
     await assert.rejects(createPlaywrightNextValidationConfig("../outside"), /profile must contain/);
+  });
+
+  it("gives each Playwright server run an isolated Next output directory", () => {
+    const runId = "12345678-1234-4abc-8def-1234567890ab";
+    const profile = createRunScopedProfile("compatibility", runId);
+
+    assert.equal(profile, `compatibility-${runId}`);
+    assert.notEqual(profile, createRunScopedProfile("compatibility", "22345678-1234-4abc-8def-1234567890ab"));
+    assert.throws(() => createRunScopedProfile("../compatibility", runId), /safe path segments/);
   });
 });
