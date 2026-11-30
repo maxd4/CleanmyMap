@@ -70,9 +70,11 @@ test("retains numerical I3 measurements and redacts secrets from compact output"
     scenario: { id: "homepage" }, viewport: { viewport: 390, content: 412 },
     contrast: { measured: 4, failures: [{ ratio: 2.1 }], access_token: "private-value" },
   }));
-  const result = buildCompactPlaywrightDiagnostic(report([{ message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
-  assert.deepEqual(result.diagnostic.i3[0].viewport, { viewport: 390, content: 412 });
-  assert.deepEqual(result.diagnostic.i3[0].contrast.failures, [{ ratio: 2.1 }]);
+  const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
+  const compact = JSON.parse(result.serialized);
+  assert.deepEqual(compact.i3[0].viewport, { viewport: 390, content: 412, main: null });
+  assert.equal(compact.i3[0].contrast.failures[0].ratio, 2.1);
+  assert.ok(result.bytes <= 4096);
   assert.doesNotMatch(result.serialized, /private-value|private-cookie-value/);
 });
 
@@ -92,4 +94,16 @@ test("reporter writes compact output to a private local path and keeps the defau
   const written = readFileSync(outputFile, "utf8");
   assert.ok(Buffer.byteLength(written.trim()) <= 4096);
   assert.match(written, /infrastructure/);
+});
+
+test("reporter captures runner errors missing from incomplete JSON reports", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-runner-error-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const outputFile = join(directory, "diagnostic.json");
+  const reporter = new CompactPlaywrightDiagnosticsReporter({ outputFile });
+  reporter.onError(new Error("Error: test discovery failed: no tests found"));
+  reporter.onEnd({ status: "failed" });
+  const diagnostic = JSON.parse(readFileSync(outputFile, "utf8"));
+  assert.equal(diagnostic.outcome, "FAIL");
+  assert.equal(diagnostic.failures[0].category, "infrastructure");
 });

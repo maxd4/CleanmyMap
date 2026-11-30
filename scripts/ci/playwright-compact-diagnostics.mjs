@@ -23,7 +23,7 @@ function clean(value, max = 500) {
 }
 
 function classify(text) {
-  if (/timeout|timed out|ECONN|ENOTFOUND|socket hang up|browser.*(?:closed|crashed)|webServer|process.*exit/i.test(text)) return "infrastructure";
+  if (/timeout|timed out|ECONN|ENOTFOUND|socket hang up|browser.*(?:closed|crashed)|webServer|process.*exit|no tests found|test discovery|cannot find module|module_not_found/i.test(text)) return "infrastructure";
   if (/unauthorized|forbidden|401|403|sign.?in|auth(?:entication|orization)?|clerk|session/i.test(text)) return "authentication";
   if (/expected:|received:|toBe|toEqual|toHave|assertion|expect\(/i.test(text)) return "assertion";
   if (/business|not found|invalid state|conflict|denied|not allowed/i.test(text)) return "business";
@@ -116,32 +116,72 @@ function compactGroups(records) {
   return { groups: all.map(({ _text, ...record }) => record), firstSignal: first ? { category: first.category, phase: first.phase, scenario: first.scenario, file: first.file, line: first.line, code: first.code } : null };
 }
 
-function readI3Evidence(directory) {
+function readI3Evidence(directory, failures = []) {
+  if (failures.length === 0) return [];
   try {
     return readdirSync(directory).filter((name) => /^[0-9a-f]{40}-[a-z0-9-]+\.json$/i.test(name)).flatMap((name) => {
       try {
         const item = JSON.parse(readFileSync(path.join(directory, name), "utf8"));
-        return [{ scenario: clean(item.scenario?.id ?? name), viewport: safeValue(item.viewport), contrast: safeValue(item.contrast) }];
+        const scenario = clean(item.scenario?.id ?? name);
+        if (!failures.some((failure) => failure.scenario?.includes(scenario))) return [];
+        const viewport = item.viewport ?? {};
+        const contrast = item.contrast ?? {};
+        return [{
+          scenario,
+          stage: clean(item.stage),
+          viewport: { viewport: viewport.viewport ?? null, content: viewport.content ?? null, main: viewport.main ?? null },
+          overflow: Array.isArray(viewport.offenders) ? viewport.offenders.slice(0, 8).map(({ tag, right, width }) => ({ tag: clean(tag, 40), right, width })) : [],
+          contrast: {
+            inspectedTextNodes: contrast.inspectedTextNodes ?? null,
+            measured: contrast.measured ?? null,
+            numericTextCandidates: contrast.numericTextCandidates ?? null,
+            numericTextMeasured: contrast.numericTextMeasured ?? null,
+            numericTextUnmeasurable: contrast.numericTextUnmeasurable ?? null,
+            numericTextFilteredAsPictogram: contrast.numericTextFilteredAsPictogram ?? null,
+            failures: Array.isArray(contrast.failures) ? contrast.failures.slice(0, 8).map(({ ratio, target, tag, foreground, background }) => ({ ratio, target, tag: clean(tag, 40), foreground: clean(foreground, 30), background: clean(background, 30) })) : [],
+            failureCount: Array.isArray(contrast.failures) ? contrast.failures.length : null,
+            unmeasurable: Array.isArray(contrast.unmeasurable) ? contrast.unmeasurable.slice(0, 8).map(({ reason, count }) => ({ reason: clean(reason, 60), count })) : [],
+          },
+        }];
       } catch { return []; }
     });
   } catch { return []; }
 }
 
-export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory } = {}) {
-  const records = errorRecords(report);
+function observedErrorRecord(entry) {
+  const error = entry.error ?? entry;
+  const message = error.message ?? String(error);
+  const location = String(error.stack ?? "").match(/(?:^|\n)\s*at .*?\((?:.*?[\\/])?([^\\/:\s]+\.[cm]?[jt]sx?):(\d+):(\d+)\)/);
+  return {
+    phase: clean(entry.phase ?? "test"),
+    scenario: clean(entry.scenario ?? "Playwright runner"),
+    file: clean(entry.file ?? location?.[1] ?? "unknown"),
+    line: Number.isInteger(entry.line) ? entry.line : location ? Number(location[2]) : null,
+    assertion: clean(message.split("\n")[0]),
+    expected: clean(error.expected ?? message.match(/Expected:\s*(.+)/)?.[1]),
+    actual: clean(error.actual ?? message.match(/Received:\s*(.+)/)?.[1]),
+    code: clean(error.code ?? error.name),
+    category: classify(message + " " + (error.stack ?? "")),
+    detail: clean(message.split("\n")[0], 240),
+    _text: message,
+  };
+}
+
+export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [] } = {}) {
+  const records = [...errorRecords(report), ...observedErrors.map(observedErrorRecord)];
   const { groups, firstSignal } = compactGroups(records);
   const hasPlaywrightEnvelope = Array.isArray(report?.suites) && report?.stats && typeof report.stats === "object";
   const hasTestResultsEnvelope = Array.isArray(report?.testResults) && Number.isInteger(report?.numTotalTests);
   const output = {
     schemaVersion: 1,
     kind: "playwright-compact-diagnostic",
-    outcome: records.length > 0 || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false ? "FAIL" : hasPlaywrightEnvelope || hasTestResultsEnvelope ? "PASS" : "INCOMPLETE",
+    outcome: records.length > 0 || report?.status && report.status !== "passed" || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false ? "FAIL" : hasPlaywrightEnvelope || hasTestResultsEnvelope ? "PASS" : "INCOMPLETE",
     stats: report?.stats ? { expected: report.stats.expected ?? null, unexpected: report.stats.unexpected ?? null, skipped: report.stats.skipped ?? null, flaky: report.stats.flaky ?? null } : hasTestResultsEnvelope ? { expected: report.numTotalTests, unexpected: report.numFailedTests, skipped: report.numPendingTests, flaky: null } : null,
     failures: groups,
     totalSignatures: groups.length,
     omittedSignatures: 0,
     firstSignal,
-    i3: i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory) : [],
+    i3: i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups) : [],
     truncated: false,
   };
   let serialized = JSON.stringify(output);
@@ -165,10 +205,21 @@ export class CompactPlaywrightDiagnosticsReporter {
     this.outputFile = options.outputFile ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_PATH ?? PRIVATE_OUTPUT;
     this.maxBytes = Number(options.maxBytes ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES) || DEFAULT_LIMIT_BYTES;
     this.i3EvidenceDirectory = options.i3EvidenceDirectory ?? process.env.CMM_I3_EVIDENCE_DIR;
+    this.observedErrors = [];
+  }
+
+  onTestEnd(test, result) {
+    for (const error of result.errors ?? (result.error ? [result.error] : [])) {
+      this.observedErrors.push({ error, phase: result.status, scenario: test.titlePath().join(" › "), file: test.location.file, line: test.location.line });
+    }
+  }
+
+  onError(error) {
+    this.observedErrors.push({ error, phase: "runner", scenario: "Playwright runner" });
   }
 
   onEnd(result) {
-    const { diagnostic, serialized, bytes } = buildCompactPlaywrightDiagnostic(result, { maxBytes: this.maxBytes, i3EvidenceDirectory: this.i3EvidenceDirectory });
+    const { diagnostic, serialized, bytes } = buildCompactPlaywrightDiagnostic(result, { maxBytes: this.maxBytes, i3EvidenceDirectory: this.i3EvidenceDirectory, observedErrors: this.observedErrors });
     const output = path.resolve(this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, `${serialized}\n`, "utf8");
