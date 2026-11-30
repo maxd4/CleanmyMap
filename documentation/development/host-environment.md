@@ -51,7 +51,10 @@ préservés. Un échec de Git ou d'inspection processus bloque les suppressions.
 
 La politique vise 7 jours pour rapports bruts navigateur et logs ordinaires,
 30 jours pour les diagnostics compacts, et 24 h avant récupération d'un résidu
-abandonné démontré inactif. Les preuves de publication/déploiement et les
+abandonné démontré inactif. Le cleaner applique actuellement seulement la
+récupération des candidates temporaires dont l'owner est prouvé absent et des
+anciens builds Next reconnus ; l'expiration 7/30 jours reste à implémenter après
+ajout d'une résolution fiable des références aux preuves. Les preuves de publication/déploiement et les
 quality-audits ont une rétention protégée propre ; les quality-audits conservent
 leur règle canonique sans changement. Le volume cible est ≤2 Go hors sorties
 actives et preuves protégées ; 5 Go déclenche une alerte, jamais une suppression

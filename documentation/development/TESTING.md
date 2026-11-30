@@ -621,9 +621,12 @@ conserver.
 propriétaire sont prouvés, absents depuis au moins 24 h, non suivis par Git et
 inchangés au moment de la suppression. Les sorties de serveur Next historiques
 sont admissibles si leur config générée est reconnue, leur contenu est âgé de
-24 h et aucun processus Playwright/Next du dépôt n'est actif. Les traces brutes
-et logs suivent la cible de 7 jours, les diagnostics compacts 30 jours avec
-plafond ; les quality-audits, preuves de publication/déploiement, chantiers
+24 h et aucun processus Playwright/Next du dépôt n'est actif. La cible de
+rétention est de 7 jours pour traces brutes et logs, 30 jours pour les
+diagnostics compacts avec plafond. Le cleaner actuel n'applique pas encore ces
+expirations faute de résolution fiable des références aux preuves ; il ne
+supprime que les candidates temporaires et anciens builds Next reconnus. Les
+quality-audits, preuves de publication/déploiement, chantiers
 ouverts, backups, exports, liens, ownership inconnu et artefacts référencés
 restent préservés. Le quota cible est ≤2 Go hors preuves protégées et runs
 actifs ; au-delà de 5 Go le rapport l'alerte sans supprimer les preuves

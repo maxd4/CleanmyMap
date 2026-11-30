@@ -499,14 +499,18 @@ owner distant/ambigu, erreur Git ou processus indéterminé reste préservé. Le
 autres traces sont inventoriées mais ne sont pas supprimées par heuristique.
 Les hooks n'exécutent pas ce scan récursif.
 
-Politique de rétention : candidates, builds Next et dépendances isolées
-jusqu'à la fin du run ; résidus temporaires abandonnés après 24 h et preuve
+Objectifs de rétention : candidates, builds Next et dépendances isolées jusqu'à
+la fin du run ; résidus temporaires abandonnés après 24 h et preuve
 d'inactivité ; rapports bruts navigateur et logs ordinaires 7 jours ;
-diagnostics compacts 30 jours avec plafond local borné ; preuves de publication,
-déploiement et chantier ouvert protégées ; quality-audits inchangés ; backups,
-exports et provenance inconnue jamais supprimés implicitement. Le volume visé
-est ≤2 Go hors preuves protégées et sorties actives ; 5 Go déclenche une alerte,
-sans effacer une preuve essentielle pour atteindre le quota.
+diagnostics compacts 30 jours avec plafond local borné. À ce jour, le cleaner
+automatise la récupération des candidates temporaires dont l'owner est prouvé
+absent et des anciens builds Next reconnus ; il n'expire pas encore les rapports,
+logs ou diagnostics. Ceux-ci restent conservés jusqu'à l'ajout d'une détection
+fiable de références et d'activité. Les preuves de publication, déploiement et
+chantier ouvert sont protégées ; quality-audits inchangés ; backups, exports et
+provenance inconnue jamais supprimés implicitement. Le volume visé est ≤2 Go
+hors preuves protégées et sorties actives ; 5 Go déclenche une alerte, sans
+effacer une preuve essentielle pour atteindre le quota.
 
 Validation locale des scripts lorsque les tests associés existent : commencer
 par lancer directement le fichier de test associé s'il est autonome (`node
