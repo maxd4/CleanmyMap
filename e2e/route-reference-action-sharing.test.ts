@@ -1,5 +1,6 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 import {
   cleanupRouteReferenceActionFixture,
   createRouteReferenceActionFixture,
@@ -7,7 +8,7 @@ import {
 } from "./fixtures/route-reference-fixture";
 
 async function signIn(page: import("@playwright/test").Page) {
-  const email = process.env.E2E_CLERK_USER_EMAIL;
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await page.goto("/");
   await clerk.signIn({ page, emailAddress: email });

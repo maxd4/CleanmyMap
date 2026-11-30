@@ -1,9 +1,10 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 test("individual authenticated quiz records and reloads real personal progress", async ({ page }) => {
   test.setTimeout(120_000);
-  const email = process.env.E2E_CLERK_USER_EMAIL?.trim();
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk Development E2E user was not provisioned.");
 
   await page.goto("/");

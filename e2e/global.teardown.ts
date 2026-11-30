@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test as teardown } from "@playwright/test";
 import { assertClerkDevelopmentEnvironment, isOwnedTemporaryUser, parseManagedUserMetadata } from "./clerk-lifecycle.mjs";
+import { CLERK_WORKER_IDENTITY_FILE } from "./worker-clerk-identity.mjs";
 
 const authDirectory = path.join(process.cwd(), "artifacts", "playwright", "clerk");
 const authFile = path.join(authDirectory, "user.json");
@@ -53,4 +54,5 @@ teardown("delete automatically managed Clerk user", async () => {
   await unlink(managedUserFile).catch(() => undefined);
   await unlink(managedMemberFile).catch(() => undefined);
   await unlink(authFile).catch(() => undefined);
+  await unlink(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE)).catch(() => undefined);
 });

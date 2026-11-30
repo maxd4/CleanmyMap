@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import "./route-additionality.spec";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const baseUrl = "http://localhost:3000";
 const baseOrigin = new URL(baseUrl).origin;
@@ -175,9 +176,9 @@ async function ensureAuthenticated(page: Page): Promise<"dev-bypass" | "clerk"> 
   const action = page.getByRole("button", { name: /Calculer la recommandation|Recalculer la recommandation/ });
   if (await action.isVisible().catch(() => false)) return "dev-bypass";
 
-  const email = process.env.E2E_CLERK_USER_EMAIL?.trim();
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) {
-    throw new Error("No authenticated route surface and E2E_CLERK_USER_EMAIL is not configured.");
+    throw new Error("No authenticated route surface and Clerk worker identity is unavailable.");
   }
 
   await page.getByRole("link", { name: "Se connecter pour calculer" }).click();

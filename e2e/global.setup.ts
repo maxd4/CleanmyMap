@@ -15,6 +15,7 @@ import {
   parseManagedUserMetadata,
   resolveClerkLifecycle,
 } from "./clerk-lifecycle.mjs";
+import { CLERK_WORKER_IDENTITY_FILE } from "./worker-clerk-identity.mjs";
 
 setup.describe.configure({ mode: "serial" });
 
@@ -65,6 +66,7 @@ async function deleteManagedTemporaryUserIfPresent(client: ReturnType<typeof cre
   } finally {
     await unlink(managedUserFile).catch(() => undefined);
     await unlink(authFile).catch(() => undefined);
+    await unlink(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE)).catch(() => undefined);
   }
 }
 
@@ -119,6 +121,12 @@ setup("global setup", async () => {
   }
   process.env.E2E_CLERK_USER_EMAIL = email;
   process.env.E2E_CLERK_USER_ID = userId;
+  await writeFile(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE), JSON.stringify({
+    schemaVersion: 1,
+    userId,
+    email,
+    lifecycle,
+  }), { encoding: "utf8", mode: 0o600 });
   console.log(`CLERK_IDENTITY_SETUP_DURATION_MS=${Math.round(performance.now() - clerkSetupStartedAt)}`);
 });
 

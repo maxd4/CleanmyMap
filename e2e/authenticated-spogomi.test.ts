@@ -1,9 +1,10 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 async function signIn(page: Page): Promise<void> {
-  const email = process.env.E2E_CLERK_USER_EMAIL;
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));

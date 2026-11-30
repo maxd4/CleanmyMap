@@ -1,6 +1,7 @@
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const gamificationRoute = "/sections/gamification";
 const gamificationSignInHref =
@@ -58,9 +59,9 @@ test("gamification soft-gate returns to the canonical route after Clerk sign-in"
   const signInRoot = page.locator(".cl-signIn-root");
   await signInRoot.waitFor({ state: "visible" });
 
-  const email = process.env.E2E_CLERK_USER_EMAIL?.trim();
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) {
-    throw new Error("E2E_CLERK_USER_EMAIL is required for the Clerk E2E harness.");
+    throw new Error("Clerk worker identity is unavailable for the authenticated soft gate.");
   }
 
   await signInRoot.locator('input[name="identifier"]').fill(email);

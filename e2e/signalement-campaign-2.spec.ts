@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 import {
   createRejectedCookieConsentStorageState,
   dismissRejectedCookieBanner,
@@ -19,7 +20,7 @@ const evidenceDirectory = path.join(process.cwd(), "artifacts", "playwright", "a
 const evidenceFile = path.join(evidenceDirectory, "evidence.json");
 const evidence: Array<Record<string, unknown>> = [];
 const createdSignalementIds = new Set<string>();
-const ownerId = () => process.env.E2E_CLERK_USER_ID ?? "";
+const ownerId = () => readClerkWorkerIdentity()?.userId ?? "";
 
 async function saveEvidence(): Promise<void> {
   await mkdir(evidenceDirectory, { recursive: true });
@@ -27,7 +28,7 @@ async function saveEvidence(): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  const email = process.env.E2E_CLERK_USER_EMAIL;
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));

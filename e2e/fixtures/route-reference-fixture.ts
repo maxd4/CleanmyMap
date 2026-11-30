@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { readClerkWorkerIdentity } from "../worker-clerk-identity.mjs";
 
 function ephemeralAdmin(): SupabaseClient {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -12,7 +13,7 @@ function ephemeralAdmin(): SupabaseClient {
 }
 
 export async function createRouteReferenceActionFixture(): Promise<string> {
-  const ownerId = process.env.E2E_CLERK_USER_ID;
+  const ownerId = readClerkWorkerIdentity()?.userId;
   if (!ownerId) throw new Error("The Clerk global setup did not publish the E2E user identity.");
   const client = ephemeralAdmin();
   const id = crypto.randomUUID();
@@ -36,7 +37,7 @@ export async function createRouteReferenceActionFixture(): Promise<string> {
 
 export async function seedRouteReferenceCleanupFixture(actionId: string, storagePath: string): Promise<string> {
   const client = ephemeralAdmin();
-  const ownerId = process.env.E2E_CLERK_USER_ID;
+  const ownerId = readClerkWorkerIdentity()?.userId;
   if (!ownerId) throw new Error("The Clerk global setup did not publish the E2E user identity.");
   const bytes = new Uint8Array(await (await import("node:fs/promises")).readFile("e2e/fixtures/signalement-upload.png"));
   const upload = await client.storage.from("action-photos").upload(storagePath, bytes, { contentType: "image/png", upsert: true });

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 import {
   assertGroupJoinFixtureIsPresent,
   cleanupGroupJoinFixtureParticipants,
@@ -20,7 +21,7 @@ async function saveEvidence(): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  const email = process.env.E2E_CLERK_USER_EMAIL;
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));

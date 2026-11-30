@@ -18,6 +18,15 @@ la source de vérité des procédures, commandes et contrats E2E.
   `PERSISTENT_DEVELOPMENT` de sa présence. Seul un utilisateur temporaire dont
   le marqueur distant et l'adresse de test concordent peut être supprimé ; le
   compte persistent ne l'est jamais automatiquement.
+- Le setup Playwright s'exécute dans un processus distinct des workers : il
+  transmet l'identité provisionnée par `artifacts/playwright/clerk/runtime-user.json`
+  (fichier éphémère ignoré, supprimé par le teardown). Les scénarios lisent
+  cette identité via `e2e/worker-clerk-identity.mjs` ; ils ne déduisent pas
+  l'identité temporaire des seules variables d'environnement du setup.
+- Pour la lane E2E persistante, l'origine de l'application, le bind Next et
+  l'origine Playwright restent tous `http://localhost:3000`. Cette cohérence
+  évite les erreurs de proxy `socket hang up` reproduites avec un bind
+  `127.0.0.1` et des requêtes `localhost`.
 - Interdiction de déclarer `AUTH_SESSION / BLOCKED` sur l'absence de mot de
   passe, sur l'absence de `E2E_CLERK_USER_EMAIL` pour un scénario compatible
   `TEMPORARY`, ou sur la simple inspection du terminal avant chargement effectif

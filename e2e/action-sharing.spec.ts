@@ -6,12 +6,13 @@ import {
   GROUP_JOIN_FIXTURE_ID,
 } from "./fixtures/group-join-fixture";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const FIXTURE_LABEL = "E2E — Place de test locale";
 const SHARE_MESSAGE = "E2E_FIXTURE:action-sharing:manual";
 
 async function signIn(page: Page): Promise<void> {
-  const email = process.env.E2E_CLERK_USER_EMAIL;
+  const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));

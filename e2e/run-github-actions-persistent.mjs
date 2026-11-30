@@ -9,6 +9,17 @@ import {
 
 export const CLERK_DEV_BACKEND_ENV = "CMM_E2E_CLERK_DEV_BACKEND_TOKEN";
 export const CLERK_DEV_PUBLISHABLE_ENV = "CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY";
+export const PERSISTENT_E2E_APP_ORIGIN = "http://localhost:3000";
+
+export function createPersistentWebEnvironment(env = process.env) {
+  return {
+    ...env,
+    NEXT_PUBLIC_APP_URL: PERSISTENT_E2E_APP_ORIGIN,
+    PLAYWRIGHT_BASE_URL: PERSISTENT_E2E_APP_ORIGIN,
+    DEV_HOST: "localhost",
+    DEV_STRICT_PORT: "1",
+  };
+}
 
 const root = process.cwd();
 const supabaseDirectory = path.join(root, "apps", "web");
@@ -105,7 +116,7 @@ async function writeWebEnvironment() {
   const backendToken = process.env[CLERK_DEV_BACKEND_ENV].trim();
   const publishableKey = process.env[CLERK_DEV_PUBLISHABLE_ENV].trim();
   const content = [
-    "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000",
+    `NEXT_PUBLIC_APP_URL=${PERSISTENT_E2E_APP_ORIGIN}`,
     "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321",
     `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${publishableKey}`,
     `CLERK_SECRET_KEY=${backendToken}`,
@@ -247,11 +258,7 @@ async function runPersistentE2E() {
   try {
     const local = await readLocalSupabaseStatus();
     const env = {
-      ...process.env,
-      NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3000",
-      PLAYWRIGHT_BASE_URL: "http://127.0.0.1:3000",
-      DEV_HOST: "127.0.0.1",
-      DEV_STRICT_PORT: "1",
+      ...createPersistentWebEnvironment(process.env),
       NEXT_PUBLIC_SUPABASE_URL: local.API_URL,
       SUPABASE_URL: local.API_URL,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: local.ANON_KEY,
