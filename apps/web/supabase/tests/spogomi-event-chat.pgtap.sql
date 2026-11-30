@@ -48,7 +48,7 @@ insert into public.spogomi_participants (event_id, external_reference, display_n
   ('b1000000-0000-4000-8000-000000000004', 'chat-cancelled-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000005', 'chat-archived-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-unlinked', 'Unlinked', 'registered', 'unlinked', null),
-  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'verified', 'chat-fixture-member');
+  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'unlinked', null);
 
 set local role service_role;
 

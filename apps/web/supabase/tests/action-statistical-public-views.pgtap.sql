@@ -1,6 +1,6 @@
 begin;
 
-select plan(49);
+select plan(51);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -93,6 +93,20 @@ select lives_ok(
     )$$,
   'the SQL coverage projection handles malformed synthetic distance metadata'
 );
+select is(
+  public.public_action_map_observed_coverage(
+    '{"type":"MultiLineString","coordinates":[[[2.35,48.85,{"private":"nested-coordinate"}],[2.36,48.86,["private-array"]],["malformed-point"],{"private":"malformed-line"}]],"privateOrganizer":"private-value"}'::jsonb
+  ),
+  '{"type":"MultiLineString","coordinates":[[[2.35,48.85],[2.36,48.86]]],"coverageVersion":"observed-traces-v1"}'::jsonb,
+  'the SQL coverage allowlist keeps numeric coordinate pairs and drops nested or malformed metadata'
+);
+select is(
+  public.public_action_map_observed_coverage(
+    '{"type":"MultiLineString","coordinates":{"private":"malformed-container"},"privateOrganizer":"private-value"}'::jsonb
+  ),
+  null::jsonb,
+  'malformed coverage coordinates without valid lines are omitted from the public projection'
+);
 select lives_ok(
   $$select coalesce(sum(length(coalesce(public.public_action_map_notes(notes), ''))), 0)
       from (
@@ -158,7 +172,7 @@ select ok(
   'anon RPC retains allowlisted preparation fields and excludes private preparation metadata'
 );
 select ok(
-  (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+  (select observed_coverage -> 'coordinates' = '[[[2.35,48.85],[2.36,48.86]]]'::jsonb
      and not (observed_coverage ? 'traceCount')
      and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
      and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
@@ -225,7 +239,7 @@ select ok(
   'authenticated RPC excludes private action note metadata'
 );
 select ok(
-  (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+  (select observed_coverage -> 'coordinates' = '[[[2.35,48.85],[2.36,48.86]]]'::jsonb
      and not (observed_coverage ? 'traceCount')
      and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
      and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb

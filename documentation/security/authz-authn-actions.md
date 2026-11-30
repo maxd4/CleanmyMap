@@ -305,9 +305,12 @@ Une action scolaire approuvée et finalisée suit la projection publique normale
 État distant constaté le 30 novembre : la RPC `SECURITY DEFINER` est exécutable
 par `anon` et `authenticated` et renvoie les notes brutes. Le client Web les
 nettoie après réception ; ce parsing n'est pas une frontière de confidentialité.
-Le candidat forward-only `20261130000001_public_map_notes_projection.sql`
-conserve l'exécution publique bornée, mais applique
-`public_action_map_notes` au SQL avant le retour RPC : le texte public et le
+Les migrations forward-only `20261130000001_public_map_notes_projection.sql`
+et `20261130000003_harden_public_map_coverage_metadata.sql` à
+`20261130000005_align_public_map_observed_coverage_projection.sql`
+conservent l'exécution publique bornée, mais appliquent
+`public_action_map_notes` et `public_action_map_observed_coverage` au SQL avant
+le retour RPC : le texte public et le
 marqueur de dessin restent disponibles ; le marqueur `[cmm-meta]` est reconnu
 sans distinction de casse puis réduit à l'allowlist consommée par la carte :
 `associationName`, `groupJoinEnabled`, `placeType`, `departureLocationLabel`,
@@ -323,13 +326,18 @@ notes logistiques et toutes les clés inconnues sont retirés. La colonne SQL
 coordonnées longitude/latitude valides, compteur, distances individuelles,
 sources `gpx_import`/`gps_tracking` et version canonique `observed-traces-v1`).
 Les composantes supplémentaires des tuples, lignes et points malformés ainsi
-que les clés privées imbriquées sont retirées avant le retour SQL.
+que les clés privées imbriquées sont retirées avant le retour SQL. La
+correction `20261130000005` omet aussi la couverture si aucune ligne ne contient
+au moins deux paires numériques valides, conformément au parseur TypeScript.
 
 La préparation cartographique reste projetée par
 `public_action_map_preparation`; `observedCoverage` n'est renvoyé que sous sa
 forme cartographique publique. Les filtres de visibilité, provenance `test`,
 `invite_link`, géométrie, dates, types, impact et limite de zoom de la RPC
-restent inchangés dans le candidat. Aucun droit direct sur les vues
+restent inchangés dans le candidat. Au dernier état distant observé, les
+migrations de projection ne sont pas encore appliquées : la définition distante
+de la RPC continue donc de renvoyer les notes brutes jusqu'à la convergence B/02.
+Aucun droit direct sur les vues
 statistiques n'est accordé. La migration et ses tests décrivent le candidat ;
 ils ne prouvent pas son application au projet lié. Son activation distante est
 rattachée à la convergence B/02.
