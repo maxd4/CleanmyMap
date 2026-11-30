@@ -36,6 +36,28 @@ Une candidate de validation dynamique doit rester sous
 imposée par un outil ne vaut pas autorisation générale de dupliquer le projet.
 Avant la clôture, vérifier qu'aucune copie externe n'a été créée par le lot.
 
+## Inventaire et rétention des artefacts
+
+`npm run artifacts:inventory` fait un inventaire récursif des métadonnées
+seulement. Il ne suit pas les liens et ne lit pas les contenus. `npm run
+artifacts:clean` affiche son plan sans mutation ; l'option explicite
+`npm run artifacts:clean -- --apply` n'agit que sur les candidates temporaires
+dont le marqueur, le propriétaire local, l'absence des PID enfants, l'âge et
+l'état Git sont revérifiés sous le verrou commun. Les répertoires `.next`
+Playwright anciens ne sont éligibles qu'avec le `tsconfig` généré reconnu et
+aucun processus serveur actif. Les backups, exports, preuves, chemins suivis,
+liens, runs ouverts, marqueurs ambigus et catégories inconnues restent
+préservés. Un échec de Git ou d'inspection processus bloque les suppressions.
+
+La politique vise 7 jours pour rapports bruts navigateur et logs ordinaires,
+30 jours pour les diagnostics compacts, et 24 h avant récupération d'un résidu
+abandonné démontré inactif. Les preuves de publication/déploiement et les
+quality-audits ont une rétention protégée propre ; les quality-audits conservent
+leur règle canonique sans changement. Le volume cible est ≤2 Go hors sorties
+actives et preuves protégées ; 5 Go déclenche une alerte, jamais une suppression
+forcée de preuve. Le cleaner ne force pas ce quota quand la provenance, la
+référence ou l'activité reste incertaine.
+
 ## Verrous Git
 
 `.git/index.lock` ne doit jamais être supprimé par réflexe.

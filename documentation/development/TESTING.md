@@ -575,9 +575,10 @@ Playwright dans un répertoire Next isolé et propre au SHA, avec
 Les seuls snapshots de référence vivent dans `e2e/visual-snapshots/`, séparés
 des captures éditoriales de `documentation/`. Le navigateur, la langue, le
 fuseau, le facteur d'échelle et le mode mouvement sont fixés ; les captures
-attendent les polices. Le serveur reçoit un `NEXT_DIST_DIR` dédié sous
-`artifacts/validation/visual-pilot-next`, évitant le cache partagé du serveur de
-développement courant. Le config fixe `updateSnapshots: "none"` : une
+attendent les polices. Le serveur reçoit un `NEXT_DIST_DIR` isolé par run sous
+`artifacts/validation/playwright-next/<runId>/.run-<id>/next`, évitant le cache
+partagé et supprimant le build temporaire après la fermeture du serveur. Le
+config fixe `updateSnapshots: "none"` : une
 différence ne peut pas réécrire sa référence pendant une exécution normale.
 Une référence nouvelle ou changée doit être produite explicitement, examinée
 comme une modification d'image et liée à un changement de contrat approuvé.
@@ -603,14 +604,30 @@ documentaires :
 
 - `artifacts/` contient les sorties générées ou régénérables ;
 - `artifacts/validation/prepush-candidate/<sha>/` contient les candidates
-  temporaires matérialisées pour la validation dynamique et doit être nettoyé
-  par son owner ;
+  temporaires matérialisées pour la validation dynamique ;
+- `artifacts/validation/playwright-next/<runId>/` et
+  `artifacts/validation/supabase-inspection/<runId>/` contiennent les sorties
+  temporaires isolées par run ;
 - les audits durables sont conservés sous `documentation/`, dans le domaine
   concerné, et non dans `artifacts/`.
 
 Ne jamais versionner une preuve dans `artifacts/` par commodité. Vérifier sa
 provenance, sa reproductibilité et son emplacement documentaire avant de la
 conserver.
+
+`npm run artifacts:inventory` produit un inventaire metadata-only. La commande
+`npm run artifacts:clean` est en dry-run et `npm run artifacts:clean --
+--apply` applique uniquement les cibles générées dont le marqueur et le
+propriétaire sont prouvés, absents depuis au moins 24 h, non suivis par Git et
+inchangés au moment de la suppression. Les sorties de serveur Next historiques
+sont admissibles si leur config générée est reconnue, leur contenu est âgé de
+24 h et aucun processus Playwright/Next du dépôt n'est actif. Les traces brutes
+et logs suivent la cible de 7 jours, les diagnostics compacts 30 jours avec
+plafond ; les quality-audits, preuves de publication/déploiement, chantiers
+ouverts, backups, exports, liens, ownership inconnu et artefacts référencés
+restent préservés. Le quota cible est ≤2 Go hors preuves protégées et runs
+actifs ; au-delà de 5 Go le rapport l'alerte sans supprimer les preuves
+essentielles. Le scan récursif n'est pas ajouté aux hooks.
 
 Les lanceurs Windows locaux sont conservés directement sous `/.bat/`, dossier
 ignoré et jamais versionné. Aucun sous-dossier `root-wrappers` ni lanceur `.bat`

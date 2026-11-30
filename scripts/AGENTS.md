@@ -88,7 +88,8 @@ contrôle. Les changements de base, de source et les recouvrements ne bloquent
 pas seuls. Aucun contrôle n'applique, ne supprime ou ne réécrit de candidat.
 Ce contrôle porte sur le `repository-view` fourni (snapshot Git ou worktree),
 sans substituer l'état mutable au contenu immuable du patch. Il reste distinct
-de `check:candidate-lifecycle`, réservé aux artefacts temporaires de validation.
+de `check:candidate-lifecycle`, qui vérifie les marqueurs temporaires sans
+supprimer de résidu.
 
 Les contrôles de commit portent sur le staged attribué au lot courant ; les changements étrangers restent hors de ce commit. Après les contrôles rapides obligatoires, sauvegarder chaque sous-ensemble cohérent en commit local avant les validations longues (tests, couverture, navigateurs, PostgreSQL, E2E, CI et intégration). Les contrôles de push portent sur tous les commits locaux validés en avance sur `origin/main`. L'attribution du commit courant et celle de chaque commit publié sont distinctes : `publish-main.mjs` énumère tous les SHA de la plage et refuse les chemins hors allowlist des lots explicitement attribués à chaque commit. Il examine aussi les chemins ensuite annulés ; le diff net ne détermine jamais l'attribution. Les scripts qui matérialisent des candidats doivent garder leur mapping source/cible, l'empreinte et la preuve sur le SHA concerné. Les candidats durables décrits par R04 restent sous `documentation/specs/<chantier>/`; les sorties éphémères de validation restent exclusivement sous `artifacts/validation/prepush-candidate/<sha>/` et relèvent de `candidate-lifecycle.mjs`.
 
@@ -266,11 +267,16 @@ projection offline.
   nouvelle exception est documentée et vérifiable. Aucun dossier racine ad hoc
   n'est autorisé ; une preuve durable destinée au dépôt relève de
   `documentation/` ;
-- les lifecycle de candidates doivent réutiliser le helper
-  `scripts/ci/candidate-lifecycle.mjs` et la seule racine
-  `artifacts/validation/prepush-candidate/<sha>/`. Toute candidate porte un
-  marqueur généré, est supprimée dans `finally` sur succès comme sur erreur,
-  détache ses junctions/liens avant la racine et vérifie son absence ;
+- les lifecycle temporaires réutilisent
+  `scripts/ci/candidate-lifecycle.mjs` : candidates dynamiques sous
+  `artifacts/validation/prepush-candidate/<sha>/`, sorties Next sous
+  `artifacts/validation/playwright-next/<runId>/.run-<id>/`, et SQL
+  read-only éphémère sous
+  `artifacts/validation/supabase-inspection/<runId>/.run-<id>/`. Chaque cible
+  porte son owner local et ses PIDs enfants ; le runner arrête et attend ses
+  enfants avant suppression, détache ses liens puis vérifie l'absence. Une
+  interruption abrupte laisse un résidu marqué pour inventaire ; elle ne le
+  rend pas automatiquement supprimable ;
 - aucun `publication-candidate`, clone, worktree ou copie persistante n'est
   autorisé ; le check read-only `check:candidate-lifecycle` signale les
   résidus sans les supprimer ;
@@ -478,6 +484,29 @@ concernée échoue, la condition d’arrêt reste non satisfaite.
 Les artefacts générés doivent rester dans les emplacements prévus par le
 script ou dans les dossiers techniques existants, jamais à la racine par
 commodité.
+
+`npm run artifacts:inventory` parcourt uniquement les métadonnées sous
+`artifacts/`, ignore les liens sans les suivre, déduplique les identités de
+fichier disponibles et signale les volumes logiques et uniques, provenance,
+SHA/runId détectables, propriétaires et diagnostics. `npm run artifacts:clean`
+est en dry-run ; `npm run artifacts:clean -- --apply` ne retire que les
+candidates marquées dont l'owner et tous les enfants locaux sont absents depuis
+24 h, ainsi que les anciens `.next` Playwright reconnus par leur config générée,
+âgés de 24 h et sans serveur Playwright/Next actif du dépôt. Le nettoyage prend
+le verrou `artifacts/.lifecycle.lock`, revalide l'identité, l'empreinte, le
+marqueur et l'état Git immédiatement avant mutation. Un lien, chemin suivi,
+owner distant/ambigu, erreur Git ou processus indéterminé reste préservé. Les
+autres traces sont inventoriées mais ne sont pas supprimées par heuristique.
+Les hooks n'exécutent pas ce scan récursif.
+
+Politique de rétention : candidates, builds Next et dépendances isolées
+jusqu'à la fin du run ; résidus temporaires abandonnés après 24 h et preuve
+d'inactivité ; rapports bruts navigateur et logs ordinaires 7 jours ;
+diagnostics compacts 30 jours avec plafond local borné ; preuves de publication,
+déploiement et chantier ouvert protégées ; quality-audits inchangés ; backups,
+exports et provenance inconnue jamais supprimés implicitement. Le volume visé
+est ≤2 Go hors preuves protégées et sorties actives ; 5 Go déclenche une alerte,
+sans effacer une preuve essentielle pour atteindre le quota.
 
 Validation locale des scripts lorsque les tests associés existent : commencer
 par lancer directement le fichier de test associé s'il est autonome (`node

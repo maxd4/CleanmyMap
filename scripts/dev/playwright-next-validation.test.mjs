@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { createPlaywrightNextValidationConfig, createRunScopedProfile, runPlaywrightNextValidation } from "./playwright-next-validation.mjs";
 
@@ -42,7 +43,7 @@ describe("Playwright Next validation config", () => {
 
   it("cleans its owned Next output after server success and failure", async () => {
     for (const code of [0, 9]) {
-      const runId = code === 0 ? "32345678-1234-4abc-8def-1234567890ab" : "42345678-1234-4abc-8def-1234567890ab";
+      const runId = randomUUID();
       let child;
       const result = await runPlaywrightNextValidation({
         profile: "cleanup-test",
@@ -50,7 +51,7 @@ describe("Playwright Next validation config", () => {
         spawnProcess: () => {
           child = new EventEmitter();
           child.kill = () => true;
-          setImmediate(() => child.emit("exit", code, null));
+          setImmediate(() => child.emit("close", code, null));
           return child;
         },
       });

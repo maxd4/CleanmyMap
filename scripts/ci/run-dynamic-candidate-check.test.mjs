@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
+import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
+import { installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
@@ -101,6 +104,33 @@ test("forwards a candidate failure", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("stops an active child before candidate cleanup when an interruption arrives", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dynamic-interrupt-"));
+  const materialization = createCandidateMaterialization({ repositoryRoot: root, family: CANDIDATE_FAMILIES.PREPUSH, key: "0123456789abcdef0123456789abcdef01234567", purpose: "interrupt-test" });
+  const signalSource = new EventEmitter();
+  const child = new EventEmitter();
+  child.pid = 123;
+  const control = { child, requestedSignal: null };
+  let candidatePresentWhenStopped = false;
+  const detach = installCandidateSignalHandlers(control, {
+    signalSource,
+    stop: () => {
+      candidatePresentWhenStopped = existsSync(materialization.materializedRoot);
+      setImmediate(() => child.emit("close", null, "SIGTERM"));
+    },
+  });
+  try {
+    const closed = new Promise((resolve) => child.once("close", resolve));
+    signalSource.emit("SIGTERM");
+    await closed;
+    assert.equal(control.requestedSignal, "SIGTERM");
+    assert.equal(candidatePresentWhenStopped, true);
+    assert.equal(existsSync(materialization.materializedRoot), true);
+    materialization.cleanup();
+    assert.equal(existsSync(materialization.materializedRoot), false);
+  } finally { detach(); rmSync(root, { recursive: true, force: true }); }
 });
 
 test("materializes the requested SHA even when canonical HEAD has advanced", () => {

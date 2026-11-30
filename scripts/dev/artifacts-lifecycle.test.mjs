@@ -81,6 +81,19 @@ test("keeps recent, active, unknown-owner and tracked candidates", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("keeps a candidate when its parent is gone but a registered child process is alive", () => {
+  const root = fixture();
+  try {
+    const target = writeCandidate(root, { ownerPid: absentPid() });
+    const markerPath = path.join(target, CANDIDATE_MARKER);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    marker.owner.childPids = [process.pid];
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    assert.equal(findOwnedCandidates(root, new Set()).candidates.length, 0);
+    assert.equal(fs.existsSync(target), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("lifecycle lock blocks a concurrent mutator", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-lock-"));
   try {

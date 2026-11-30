@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -115,4 +116,44 @@ try {
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });
 }
+});
+
+test("apply refuses a target replaced after inventory", () => {
+  const root = mkdtempSync(join(tmpdir(), "clean-workspace-replacement-"));
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root });
+    const target = join(root, "generated", "output.txt");
+    mkdirSync(join(root, "generated"), { recursive: true });
+    writeFileSync(target, "before", "utf8");
+    let replaced = false;
+    runWorkspaceCleanup({
+      catalog: [{ path: "generated", category: "REGENERABLE_SAFE", regenerate: "test", note: "identity check" }],
+      apply: true,
+      currentRepoRoot: root,
+      logger: () => {
+        if (!replaced) { replaced = true; writeFileSync(target, "replacement", "utf8"); }
+      },
+    });
+    assert.equal(readFileSync(target, "utf8"), "replacement");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("apply preserves a target tree containing a symbolic link", () => {
+  const root = mkdtempSync(join(tmpdir(), "clean-workspace-symlink-"));
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root });
+    const target = join(root, "generated");
+    const outside = join(root, "outside.txt");
+    mkdirSync(target, { recursive: true });
+    writeFileSync(outside, "outside", "utf8");
+    symlinkSync(outside, join(target, "outside-link"));
+    runWorkspaceCleanup({
+      catalog: [{ path: "generated", category: "REGENERABLE_SAFE", regenerate: "test", note: "link guard" }],
+      apply: true,
+      currentRepoRoot: root,
+      logger: () => {},
+    });
+    assert.equal(readFileSync(outside, "utf8"), "outside");
+    assert.equal(readFileSync(join(target, "outside-link"), "utf8"), "outside");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

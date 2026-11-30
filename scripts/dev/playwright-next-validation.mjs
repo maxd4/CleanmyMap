@@ -107,7 +107,15 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
       { cwd: repositoryRoot, env, stdio: "inherit" },
     );
     server.once("error", (error) => resolveExit({ error }));
-    server.once("exit", (code, signal) => resolveExit({ code, signal }));
+    server.once("spawn", () => {
+      try { lifecycle.setChildProcess(server.pid, true); }
+      catch (error) { server.kill("SIGTERM"); resolveExit({ error }); }
+    });
+    server.once("close", (code, signal) => {
+      try { if (server.pid) lifecycle.setChildProcess(server.pid, false); }
+      catch (error) { resolveExit({ error }); return; }
+      resolveExit({ code, signal });
+    });
     const result = await exitPromise;
     settled = true;
     if (result.error) throw result.error;

@@ -72,3 +72,15 @@ la source de vérité des procédures, commandes et contrats E2E.
   absente ou ambiguë conserve tous les tests du projet concerné ; une
   modification AuthZ, persistance, concurrence, intégrité ou infrastructure
   réellement transversale garde les preuves critiques applicables.
+
+- Les serveurs Playwright utilisent le lifecycle commun : chaque `NEXT_DIST_DIR`
+  est propre à son `runId` sous `artifacts/validation/playwright-next/` et est
+  supprimé seulement après fermeture du processus serveur. Une interruption
+  arrête et attend l'enfant avant cleanup ; un résidu inattendu reste marqué et
+  protégé jusqu'à vérification d'inactivité.
+- Les traces, vidéos, rapports bruts et diagnostics ne sont jamais effacés par
+  une commande workspace générique. Leur rétention cible est de 7 jours pour
+  les preuves brutes, sous réserve d'absence de référence par une preuve de
+  publication, de déploiement ou de chantier ouvert. Le nettoyage conservateur
+  laisse les références, chemins tracked, ownership inconnu et processus actifs
+  intacts.

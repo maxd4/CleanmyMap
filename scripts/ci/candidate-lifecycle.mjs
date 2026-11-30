@@ -132,7 +132,7 @@ function createCandidateMaterializationUnlocked({
     family,
     key: normalizedKey,
     purpose: purpose ?? "candidate-validation",
-    owner: { pid: process.pid, hostname: os.hostname() },
+    owner: { pid: process.pid, hostname: os.hostname(), childPids: [] },
     repositoryRoot: normalizedRepositoryRoot,
     materializedRoot,
     createdAt: new Date().toISOString(),
@@ -158,6 +158,20 @@ function createCandidateMaterializationUnlocked({
     candidateRoot,
     materializedRoot,
     markerPath,
+    setChildProcess(pid, active = true) {
+      if (!Number.isInteger(pid) || pid <= 0) throw new Error("Candidate child process ID must be a positive integer.");
+      return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {
+        const persistedMarker = readMarker(markerPath);
+        if (persistedMarker.family !== family || persistedMarker.key !== normalizedKey
+          || path.resolve(persistedMarker.materializedRoot) !== materializedRoot) {
+          throw new Error(`Candidate marker ownership mismatch: ${markerPath}`);
+        }
+        const childPids = new Set(Array.isArray(persistedMarker.owner?.childPids) ? persistedMarker.owner.childPids : []);
+        if (active) childPids.add(pid); else childPids.delete(pid);
+        persistedMarker.owner = { ...(persistedMarker.owner ?? {}), childPids: [...childPids] };
+        fs.writeFileSync(markerPath, `${JSON.stringify(persistedMarker, null, 2)}\n`, "utf8");
+      });
+    },
     cleanup(linkedPaths = []) {
       if (cleaned) return;
       return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {

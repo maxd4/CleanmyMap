@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
 import {
   CANDIDATE_FAMILIES,
   createCandidateMaterialization,
@@ -332,6 +333,21 @@ function stopProcessTree(child, signal) {
   try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch { /* already stopped */ } }
 }
 
+export function installCandidateSignalHandlers(control, { signalSource = process, stop = stopProcessTree } = {}) {
+  const handlers = new Map();
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    const handler = () => {
+      control.requestedSignal = signal;
+      if (control.child) stop(control.child, signal);
+    };
+    handlers.set(signal, handler);
+    signalSource.on(signal, handler);
+  }
+  return () => {
+    for (const [signal, handler] of handlers) signalSource.removeListener(signal, handler);
+  };
+}
+
 function waitForChild(command, args, options, control) {
   return new Promise((resolve) => {
     let child;
@@ -340,7 +356,15 @@ function waitForChild(command, args, options, control) {
       child = spawn(command, args, { ...options, detached: process.platform !== "win32" });
       control.child = child;
       child.once("error", (error) => { childError = error; });
-      child.once("close", (status, signal) => resolve({ status, signal, error: childError }));
+      child.once("spawn", () => {
+        try { control.lifecycle?.setChildProcess(child.pid, true); }
+        catch (error) { childError = error; stopProcessTree(child, "SIGTERM"); }
+      });
+      child.once("close", (status, signal) => {
+        try { if (child.pid) control.lifecycle?.setChildProcess(child.pid, false); }
+        catch (error) { childError ??= error; }
+        resolve({ status, signal, error: childError });
+      });
       if (control.requestedSignal) stopProcessTree(child, control.requestedSignal);
     } catch (error) { resolve({ error, status: null, signal: null }); }
   });
@@ -392,16 +416,8 @@ async function run() {
   const materializationStartedAt = performance.now();
   const materialization = materializeCandidate(repositoryRoot, ref, dependencyMode);
   console.log(`DYNAMIC_CANDIDATE_MATERIALIZATION_SECONDS: ${((performance.now() - materializationStartedAt) / 1000).toFixed(3)}`);
-  const control = { child: null, requestedSignal: null };
-  const handlers = new Map();
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    const handler = () => {
-      control.requestedSignal = signal;
-      if (control.child) stopProcessTree(control.child, signal);
-    };
-    handlers.set(signal, handler);
-    process.on(signal, handler);
-  }
+  const control = { child: null, requestedSignal: null, lifecycle: materialization };
+  const detachSignalHandlers = installCandidateSignalHandlers(control);
   try {
     const candidateNodeModules = path.join(materialization.candidateTreeRoot, "node_modules");
     const needsIsolatedInstall =
@@ -502,16 +518,18 @@ async function run() {
       }
       control.child = null;
     }
-    for (const [signal, handler] of handlers) process.removeListener(signal, handler);
+    detachSignalHandlers();
     const cleanupStartedAt = performance.now();
     materialization.cleanup(materialization.linkedPaths);
     console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
   }
 }
 
-try {
-  process.exitCode = await run();
-} catch (error) {
-  console.error("[dynamic-candidate] " + (error instanceof Error ? error.message : String(error)));
-  process.exitCode = 1;
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = await run();
+  } catch (error) {
+    console.error("[dynamic-candidate] " + (error instanceof Error ? error.message : String(error)));
+    process.exitCode = 1;
+  }
 }

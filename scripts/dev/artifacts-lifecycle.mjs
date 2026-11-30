@@ -61,11 +61,17 @@ function readTracked(root) {
 
 function ownerStatus(owner, hostname = os.hostname()) {
   if (!owner || owner.hostname !== hostname || !Number.isInteger(owner.pid) || owner.pid <= 0) return "UNKNOWN";
-  try { process.kill(owner.pid, 0); return "ACTIVE"; }
-  catch (error) {
-    if (error?.code === "ESRCH" || error?.code === "ENOENT") return "ABSENT";
-    return "UNKNOWN";
+  const pids = [owner.pid, ...(Array.isArray(owner.childPids) ? owner.childPids : [])];
+  if (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) return "UNKNOWN";
+  let absent = false;
+  for (const pid of pids) {
+    try { process.kill(pid, 0); return "ACTIVE"; }
+    catch (error) {
+      if (error?.code === "ESRCH" || error?.code === "ENOENT") { absent = true; continue; }
+      return "UNKNOWN";
+    }
   }
+  return absent ? "ABSENT" : "UNKNOWN";
 }
 
 function markerInfo(targetPath) {
@@ -221,10 +227,24 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   const beforeFreeBytes = availableBytes(root);
   const report = inventoryArtifacts(root, processState);
   logger(`[artifacts] mode=${apply ? "apply" : "dry-run"} files=${report.files} directories=${report.directories} logical=${report.logicalBytes} unique=${report.uniqueBytes} symlinks-skipped=${report.symlinks} errors=${report.errors}`);
+  const protectedBytes = report.groups.filter((row) => row.category === "PROTECTED").reduce((sum, row) => sum + row.uniqueBytes, 0);
+  const outsideProtectedBytes = Math.max(0, report.uniqueBytes - protectedBytes);
+  logger(`[artifacts] protected=${protectedBytes} bytes outsideProtected=${outsideProtectedBytes} bytes target=2147483648 bytes`);
+  if (report.uniqueBytes > 5 * 1024 ** 3) logger("[artifacts] ALERT: total volume exceeds 5 GiB; protected evidence will not be deleted to meet the quota.");
+  if (outsideProtectedBytes > 2 * 1024 ** 3) logger("[artifacts] ALERT: outside-protected volume exceeds the 2 GiB target; inspect preserved active/unknown evidence.");
   for (const row of report.groups.slice(0, MAX_INVENTORY_ROWS)) logger(`${row.category.padEnd(13)} ${String(row.files).padStart(8)} files ${String(row.uniqueBytes).padStart(14)} bytes ${row.path}`);
   logger(`[artifacts] safely-aged generated candidates=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
   for (const candidate of report.candidates) logger(`[artifacts] ${apply ? "delete" : "dry-run"} ${candidate.path} (${candidate.bytes} bytes; created ${candidate.markerCreatedAt})`);
-  for (const diagnostic of report.diagnostics.slice(0, 40)) logger(`[artifacts] preserve ${diagnostic}`);
+  let diagnosticBytes = 0;
+  for (const diagnostic of report.diagnostics) {
+    const line = `[artifacts] preserve ${diagnostic}`;
+    if (diagnosticBytes + Buffer.byteLength(line) > 4_096) {
+      logger("[artifacts] preserve additional diagnostics omitted at the 4 KiB cap");
+      break;
+    }
+    diagnosticBytes += Buffer.byteLength(line);
+    logger(line);
+  }
   if (!apply) return { ...report, beforeFreeBytes, afterFreeBytes: beforeFreeBytes, deleted: [] };
 
   const deleted = withArtifactLifecycleLock(root, () => {
