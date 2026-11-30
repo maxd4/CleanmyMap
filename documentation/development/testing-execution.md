@@ -773,8 +773,11 @@ une preuve requise pour satisfaire un budget de temps ou de contexte.
 
 Le runner canonique `scripts/ci/run-targeted-web-coverage.mjs` conserve sa
 sélection `vitest related` complète pour les preuves de commit/publication. Il
-accepte un override ponctuel `--maxWorkers=2|4|6|11`; le défaut Vitest reste
-inchangé. Il journalise les suites sélectionnées, les phases réellement
+utilise par défaut 4 workers pour le flux ciblé (`vitest related`) : sur le même
+candidat historique, 4 workers ont mesuré 216 s et 1,86 Go RSS, contre 187 s et
+2,95 Go à 11 workers ; 6 workers n’ont pas amélioré la durée (216 s) et ont
+consommé 2,24 Go. Les campagnes `FULL` gardent le défaut Vitest. Un override
+ponctuel `--maxWorkers=2|4|6|11` reste disponible. Il journalise les suites sélectionnées, les phases réellement
 horodatées, la durée totale, le temps CPU, le RSS maximal échantillonné et le
 plafond de workers. Les rapports JSON Vitest sont archivés sous le dossier de
 publication du SHA avec un fichier d'identité contenant SHA, base et empreinte
