@@ -108,6 +108,9 @@ rester explicitement `SKIPPED_BY_POLICY` ou `NOT_RUN`.
 `mobile-validation` dédiée sur le SHA dispatché. Elle exécute sécurité,
 typecheck, Vitest et lint Mobile ; la mesure V8 suit toujours la suspension
 canonique et ne déclenche ni les jobs FULL ni une campagne Web globale.
+Le job restaure aussi le mode Git suivi du binaire `image-size` après `npm ci`,
+qui le rend exécutable dans le checkout et ferait échouer à tort le préflight
+d'identité exacte Mobile.
 
 Le planificateur publie également `web_only` et `mobile_only`. Un diff limité
 à `apps/mobile/` déclenche la lane mobile et évite la lane Web applicative ; un
