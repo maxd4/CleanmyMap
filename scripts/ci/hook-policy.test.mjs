@@ -61,7 +61,7 @@ test("coverage is a post-commit publication gate, while attributed local commits
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
   for (const document of [root, scripts, testing, quality, chatgpt, skill, skillMirror]) {
-    assert.match(document, /sauvegardé par un commit local|sauvegarder.{0,160}commit local|commit local.{0,160}(?:sauvegarde|sauvegarder)|commité localement comme sauvegarde|commit local attribué de sauvegarde|commité localement même si/i);
+    assert.match(document, /sauvegardé par un commit local|sauvegarder.{0,160}commit local|commit est une sauvegarde attribuée|commit local.{0,160}(?:sauvegarde|sauvegarder)|commité localement comme sauvegarde|commit local attribué de sauvegarde|commité localement même si/i);
   }
   assert.match(root, /suspend uniquement les obligations V8, pas les tests comportementaux/);
   assert.match(root, /union des chemins runtime modifiés/);
@@ -395,8 +395,8 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(r05, /échec de validation, seul, ne justifie jamais.*lot cohérent non commité/s);
   assert.match(r05, /causes corrigeables.*diagnostic, correction, commit attribué et revalidation/s);
   assert.match(r05, /obstacle externe.*épuisement des solutions autorisées.*coordination des writers concernés/i);
-  assert.match(r09, /Jusqu'à nouvel ordre.*seuil V8 est suspendu/s);
-  assert.match(r09, /invariants critiques.*restent obligatoires/s);
+  assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
+  assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
   assert.match(r09, /rejet du pre-push.*commit correctif attribué.*relancer la publication normale/s);
   assert.match(r12, /manque de temps.*validation échoue/);
   assert.match(r12, /solutions autorisées ont été épuisées.*writers concernés ont été coordonnés/s);
