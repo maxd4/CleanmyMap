@@ -17,10 +17,6 @@ function sectionMatching(document, headingPattern, label) {
   return section.split(/^## /m, 1)[0];
 }
 
-function currentSection(document, heading) {
-  return sectionMatching(document, new RegExp(`^## ${heading}\\s*$`, "m"), heading);
-}
-
 function ruleSection(document, ruleId, title) {
   const heading = `### ${ruleId} — ${title}`;
   const start = document.indexOf(heading);

@@ -53,10 +53,6 @@ function reportDefinition(scope, reports = REPORT_DEFINITIONS) {
   return definition;
 }
 
-function normalizePath(value) {
-  return String(value ?? "").replaceAll("\\", "/").replace(/^\.\//, "");
-}
-
 function normalizeSourcePath(rawPath, { root, sourceRoot, sourceRootDirectory = root, sourceFsApi = fs }) {
   let normalized;
   try {

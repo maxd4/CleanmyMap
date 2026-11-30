@@ -27,10 +27,6 @@ function runNode(script, args, options = {}) {
   });
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 test("three independent processes commit during long validation, preserve foreign staging, and race pushes safely", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-three-writers-"));
   const bare = `${root}-remote.git`;

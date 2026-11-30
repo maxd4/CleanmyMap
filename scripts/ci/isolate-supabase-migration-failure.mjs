@@ -615,7 +615,6 @@ function main() {
           evidence.failure = { stage: "CANONICAL_MIGRATION_REPLAY", ...canonicalError, reproducible: true };
 
           // psql is supplemental only. Reconstruct the confirmed predecessor using the same CLI command first.
-          currentStage = "ISOLATED_MIGRATION_STATEMENT";
           try {
             psqlDiagnostic = runSupplementalPsqlDiagnostic(migrations[firstFailed], firstFailed, privateDir, replayPrefix);
           } catch {
