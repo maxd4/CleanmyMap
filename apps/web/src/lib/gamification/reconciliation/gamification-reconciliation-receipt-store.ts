@@ -68,6 +68,8 @@ async function findReconciliationNotification(
   return null;
 }
 
+type ReconciliationNotification = NonNullable<Awaited<ReturnType<typeof findReconciliationNotification>>>;
+
 function scientificImpactMatches(
   left: GamificationReconciliationReceipt["scientificImpact"] | ScientificImpactReceiptIntent["scientificImpact"] | undefined,
   right: GamificationReconciliationReceipt["scientificImpact"] | ScientificImpactReceiptIntent["scientificImpact"] | undefined,
@@ -103,43 +105,19 @@ function finalReceiptPayload(receipt: GamificationReconciliationReceipt) {
   };
 }
 
-export async function persistGamificationReconciliationReceipt(
-  supabase: SupabaseClient,
-  receipt: GamificationReconciliationReceipt,
-): Promise<void> {
-  if (!receipt.hasUserVisibleChanges) return;
-  const payload = finalReceiptPayload(receipt);
-  const insertResult = await supabase.from("app_notifications").insert({
-    user_id: receipt.userId,
-    type: "gamification_reconciliation",
-    title: "Votre progression CleanMyMap a été mise à jour.",
-    content: "Voir les changements sur la page Gamification.",
-    created_at: receipt.occurredAt,
-    seen_at: null,
-    acknowledged_at: null,
-    payload,
-  });
-  if (!insertResult.error) return;
-  if (insertResult.error.code !== "23505") throw new Error(insertResult.error.message);
+function matchesFinalReceipt(
+  existing: GamificationReconciliationReceipt,
+  requested: GamificationReconciliationReceipt,
+): boolean {
+  return existing.reconciliationId === requested.reconciliationId &&
+    existing.userId === requested.userId &&
+    (!requested.scientificImpact || scientificImpactMatches(existing.scientificImpact, requested.scientificImpact));
+}
 
-  const existing = await findReconciliationNotification(
-    supabase,
-    receipt.userId,
-    receipt.reconciliationId,
-  );
-  if (!existing) {
-    throw new Error("Le reçu scientifique existant est introuvable après un conflit d'identité.");
-  }
-  if (existing.receipt) {
-    if (
-      existing.receipt.reconciliationId !== receipt.reconciliationId ||
-      existing.receipt.userId !== receipt.userId ||
-      receipt.scientificImpact && !scientificImpactMatches(existing.receipt.scientificImpact, receipt.scientificImpact)
-    ) {
-      throw new Error("Le reçu scientifique final concurrent ne correspond pas à l'intention demandée.");
-    }
-    return;
-  }
+function assertPendingReceiptMatches(
+  existing: ReconciliationNotification,
+  receipt: GamificationReconciliationReceipt,
+): void {
   if (
     !existing.pendingIntent ||
     existing.pendingIntent.reconciliationId !== receipt.reconciliationId ||
@@ -148,6 +126,14 @@ export async function persistGamificationReconciliationReceipt(
   ) {
     throw new Error("L'intention scientifique existante ne correspond pas au reçu à finaliser.");
   }
+}
+
+async function finalizePendingReceipt(
+  supabase: SupabaseClient,
+  existing: ReconciliationNotification,
+  receipt: GamificationReconciliationReceipt,
+  payload: ReturnType<typeof finalReceiptPayload>,
+): Promise<void> {
   const updateResult = await supabase
     .from("app_notifications")
     .update({
@@ -169,19 +155,45 @@ export async function persistGamificationReconciliationReceipt(
     throw new Error("La finalisation du reçu scientifique a modifié un nombre de lignes inattendu.");
   }
 
-  const winner = await findReconciliationNotification(
-    supabase,
-    receipt.userId,
-    receipt.reconciliationId,
-  );
-  if (
-    winner?.receipt &&
-    winner.receipt.reconciliationId === receipt.reconciliationId &&
-    winner.receipt.userId === receipt.userId &&
-    receipt.scientificImpact &&
-    scientificImpactMatches(winner.receipt.scientificImpact, receipt.scientificImpact)
-  ) {
+  const winner = await findReconciliationNotification(supabase, receipt.userId, receipt.reconciliationId);
+  if (winner?.receipt && matchesFinalReceipt(winner.receipt, receipt)) return;
+  throw new Error("La finalisation du reçu scientifique a perdu sa transition conditionnelle.");
+}
+
+async function recoverReceiptInsertConflict(
+  supabase: SupabaseClient,
+  receipt: GamificationReconciliationReceipt,
+  payload: ReturnType<typeof finalReceiptPayload>,
+): Promise<void> {
+  const existing = await findReconciliationNotification(supabase, receipt.userId, receipt.reconciliationId);
+  if (!existing) throw new Error("Le reçu scientifique existant est introuvable après un conflit d'identité.");
+  if (existing.receipt) {
+    if (!matchesFinalReceipt(existing.receipt, receipt)) {
+      throw new Error("Le reçu scientifique final concurrent ne correspond pas à l'intention demandée.");
+    }
     return;
   }
-  throw new Error("La finalisation du reçu scientifique a perdu sa transition conditionnelle.");
+  assertPendingReceiptMatches(existing, receipt);
+  await finalizePendingReceipt(supabase, existing, receipt, payload);
+}
+
+export async function persistGamificationReconciliationReceipt(
+  supabase: SupabaseClient,
+  receipt: GamificationReconciliationReceipt,
+): Promise<void> {
+  if (!receipt.hasUserVisibleChanges) return;
+  const payload = finalReceiptPayload(receipt);
+  const insertResult = await supabase.from("app_notifications").insert({
+    user_id: receipt.userId,
+    type: "gamification_reconciliation",
+    title: "Votre progression CleanMyMap a été mise à jour.",
+    content: "Voir les changements sur la page Gamification.",
+    created_at: receipt.occurredAt,
+    seen_at: null,
+    acknowledged_at: null,
+    payload,
+  });
+  if (!insertResult.error) return;
+  if (insertResult.error.code !== "23505") throw new Error(insertResult.error.message);
+  await recoverReceiptInsertConflict(supabase, receipt, payload);
 }

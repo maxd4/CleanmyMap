@@ -132,12 +132,7 @@ function contributionIsEligible(
   return joinedAt.getTime() >= activatedAt.getTime();
 }
 
-export function buildTerritorialLegendPage(params: BuildLeaderboardParams): TerritorialLegendPage {
-  const now = params.now ?? new Date();
-  const targetCode = params.territoryCode.trim();
-  const internal = buildRankedEntries(params);
-  const offset = Math.min(decodeCursor(params.cursor), internal.length);
-  const limit = Math.max(1, Math.min(100, Math.trunc(params.limit ?? 25)));
+function projectLeaderboardItems(internal: readonly RankedInternalEntry[], offset: number, limit: number) {
   const items = internal.slice(offset, offset + limit).map((item) => ({
     rank: item.rank,
     publicLabel: item.publicLabel,
@@ -146,18 +141,35 @@ export function buildTerritorialLegendPage(params: BuildLeaderboardParams): Terr
     tied: item.tied,
     tieSize: item.tieSize,
   }));
-  const nextCursor = offset + items.length < internal.length ? encodeCursor(offset + items.length) : null;
-  const maxScore = internal[0]?.score ?? 0;
-  const titleEligible = internal.length >= 2 && maxScore >= 2;
-  const label = params.territoryLabel?.trim() || null;
-  const campaignYear = campaignYearForCivilDate(parisDate(now));
+  return {
+    items,
+    nextCursor: offset + items.length < internal.length ? encodeCursor(offset + items.length) : null,
+  };
+}
 
+function findOwnerEntry(params: BuildLeaderboardParams, internal: RankedInternalEntry[]) {
   const publicOwner = params.ownerUserId
     ? internal.find((item) => item.userId === params.ownerUserId) ?? null
     : null;
   const privateOwner = params.ownerUserId && !publicOwner
     ? buildRankedEntries(params, { includeOwnerPrivate: true }).find((item) => item.userId === params.ownerUserId) ?? null
     : publicOwner;
+  return { publicOwner, privateOwner };
+}
+
+export function buildTerritorialLegendPage(params: BuildLeaderboardParams): TerritorialLegendPage {
+  const now = params.now ?? new Date();
+  const targetCode = params.territoryCode.trim();
+  const internal = buildRankedEntries(params);
+  const offset = Math.min(decodeCursor(params.cursor), internal.length);
+  const limit = Math.max(1, Math.min(100, Math.trunc(params.limit ?? 25)));
+  const { items, nextCursor } = projectLeaderboardItems(internal, offset, limit);
+  const maxScore = internal[0]?.score ?? 0;
+  const titleEligible = internal.length >= 2 && maxScore >= 2;
+  const label = params.territoryLabel?.trim() || null;
+  const campaignYear = campaignYearForCivilDate(parisDate(now));
+
+  const { publicOwner, privateOwner } = findOwnerEntry(params, internal);
   return {
     level: params.level,
     campaignYear,

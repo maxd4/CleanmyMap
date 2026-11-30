@@ -132,6 +132,51 @@ function indexFactsByMechanic(facts: readonly GamificationSourceFact[]): Map<str
   return indexed;
 }
 
+function buildExpectedEvent(
+  userId: string,
+  rules: GamificationRulesV1,
+  rule: GamificationRule,
+  fact: GamificationSourceFact,
+): ExpectedGamificationEvent {
+  const logicalId = `${userId}:${sourceIdentity(fact, rule)}`;
+  const xpAwarded = amountFor(rule, fact);
+  return {
+    logicalId,
+    userId,
+    mechanicId: rule.mechanicId,
+    eventType: rule.eventType!,
+  category: rule.category as Exclude<GamificationRule["category"], "NON_GAMIFIED">,
+    progressionId: rule.progressionId,
+    milestoneId: rule.milestoneId,
+    sourceTable: fact.sourceTable,
+    sourceId: fact.sourceId,
+    statusPhase: fact.statusPhase ?? "validated",
+    weight: 1,
+    xpBase: xpAwarded,
+    xpAwarded,
+    occurredOn: fact.occurredOn,
+    threshold: fact.threshold ?? null,
+    metadata: buildMetadata(rules, rule, fact, logicalId),
+  };
+}
+
+function addRuleEvents(
+  userId: string,
+  rules: GamificationRulesV1,
+  rule: GamificationRule,
+  facts: readonly GamificationSourceFact[],
+  events: Map<string, ExpectedGamificationEvent>,
+  badges: Set<string>,
+): void {
+  for (const fact of facts) {
+    if (!factMatchesRule(fact, rule)) continue;
+    const event = buildExpectedEvent(userId, rules, rule, fact);
+    events.set(event.logicalId, event);
+    if (rule.badgeId) badges.add(rule.badgeId);
+    if (fact.badgeId) badges.add(fact.badgeId);
+  }
+}
+
 /**
  * Pure reconstruction. It reads only the supplied canonical facts and never
  * consults or mutates progression_events.
@@ -156,32 +201,7 @@ export function computeExpectedGamificationState(
   const factsByMechanic = indexFactsByMechanic(facts.sourceFacts);
   for (const rule of rules.mechanics) {
     if (rule.category === "NON_GAMIFIED" || !applicableMechanicSet.has(rule.mechanicId)) continue;
-    for (const fact of factsByMechanic.get(rule.mechanicId) ?? []) {
-      if (!factMatchesRule(fact, rule)) continue;
-      const logicalId = `${userId}:${sourceIdentity(fact, rule)}`;
-      const xpAwarded = amountFor(rule, fact);
-      const event: ExpectedGamificationEvent = {
-        logicalId,
-        userId,
-        mechanicId: rule.mechanicId,
-        eventType: rule.eventType!,
-        category: rule.category,
-        progressionId: rule.progressionId,
-        milestoneId: rule.milestoneId,
-        sourceTable: fact.sourceTable,
-        sourceId: fact.sourceId,
-        statusPhase: fact.statusPhase ?? "validated",
-        weight: 1,
-        xpBase: xpAwarded,
-        xpAwarded,
-        occurredOn: fact.occurredOn,
-        threshold: fact.threshold ?? null,
-        metadata: buildMetadata(rules, rule, fact, logicalId),
-      };
-      eventsByIdentity.set(logicalId, event);
-      if (rule.badgeId) expectedBadges.add(rule.badgeId);
-      if (fact.badgeId) expectedBadges.add(fact.badgeId);
-    }
+    addRuleEvents(userId, rules, rule, factsByMechanic.get(rule.mechanicId) ?? [], eventsByIdentity, expectedBadges);
   }
 
   const events = [...eventsByIdentity.values()].sort((left, right) =>

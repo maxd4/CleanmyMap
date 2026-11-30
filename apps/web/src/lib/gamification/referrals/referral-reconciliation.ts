@@ -124,13 +124,29 @@ export async function reconcileReferralAward(
   }
 
   if (!currentContribution) {
-    await refreshInviterProgressionProfile(supabase, inviterUserId);
-    revalidateTag(config.cacheTag, "max");
+    await refreshReferralState(supabase, inviterUserId, config.cacheTag);
     return { inserted: false, proof: null };
   }
 
+  const inserted = await insertReferralEvent(supabase, inviterUserId, inviteeUserId, currentContribution, config);
+  await refreshReferralState(supabase, inviterUserId, config.cacheTag);
+  return { inserted, proof: currentContribution.proof };
+}
+
+async function refreshReferralState(supabase: SupabaseClient, inviterUserId: string, cacheTag: string): Promise<void> {
+  await refreshInviterProgressionProfile(supabase, inviterUserId);
+  revalidateTag(cacheTag, "max");
+}
+
+async function insertReferralEvent(
+  supabase: SupabaseClient,
+  inviterUserId: string,
+  inviteeUserId: string,
+  currentContribution: NonNullable<Awaited<ReturnType<typeof loadCurrentReferralContribution>>>,
+  config: ReferralReconciliationConfig,
+): Promise<boolean> {
   const sourceId = `${config.sourceIdPrefix}${inviteeUserId}`;
-  const inserted = await insertProgressionEvent(supabase, {
+  return insertProgressionEvent(supabase, {
     userId: inviterUserId,
     eventType: config.eventType,
     sourceTable: config.sourceTable,
@@ -140,7 +156,7 @@ export async function reconcileReferralAward(
     xpBase: config.xp,
     xpAwarded: config.xp,
     occurredOn: currentContribution.proof.occurredOn,
-      metadata: {
+    metadata: {
         gamificationEngine: "CURRENT_RECONCILABLE",
         rulesVersion: CURRENT_GAMIFICATION_RULES_VERSION,
         mechanicId: "parrainage_utile",
@@ -151,14 +167,10 @@ export async function reconcileReferralAward(
         awardKind: "XP_MILESTONE",
         threshold: null,
         logicalId: `${inviterUserId}:parrainage_utile:${config.sourceTable}:${sourceId}::validated`,
-        inviteeUserId,
+      inviteeUserId,
       contributionSourceTable: currentContribution.proof.sourceTable,
       contributionSourceId: currentContribution.proof.sourceId,
       referralAwardedXp: config.xp,
     },
   });
-
-  await refreshInviterProgressionProfile(supabase, inviterUserId);
-  revalidateTag(config.cacheTag, "max");
-  return { inserted, proof: currentContribution.proof };
 }

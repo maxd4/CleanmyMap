@@ -73,6 +73,39 @@ function invalidateReferralCaches(): void {
   revalidateTag(REFERRAL_EXPORT_CACHE_TAG, "max");
 }
 
+async function publishReferralAward(
+  supabase: SupabaseClient,
+  inviterUserId: string,
+  inviteeUserId: string,
+  proof: Awaited<ReturnType<typeof reconcileReferralAward>>["proof"],
+): Promise<void> {
+  await auditXpAttribution(
+    supabase,
+    inviterUserId,
+    null,
+    "Parrainage utile : première contribution confirmée de l'invité",
+    REFERRAL_XP,
+    REFERRAL_CONTRIBUTION_SOURCE_TABLE,
+    `${REFERRAL_CONTRIBUTION_SOURCE_ID_PREFIX}${inviteeUserId}`,
+    {
+      inviteeUserId,
+      contributionSourceTable: proof?.sourceTable,
+      contributionSourceId: proof?.sourceId,
+    },
+  );
+  await broadcastGamificationAnnouncement(supabase, {
+    type: "referral_invite_awarded",
+    userId: inviterUserId,
+    badgeId: REFERRAL_BADGE_EVENT_TYPE,
+    xp: REFERRAL_XP,
+    title: "Parrainage utile",
+    message: "+2 XP : votre invité a réalisé sa première contribution utile confirmée.",
+    icon: "share-2",
+    source: "referrals",
+    dedupeKey: `referral_invite_awarded:${inviterUserId}:${inviteeUserId}`,
+  });
+}
+
 export async function awardReferralForUsefulContribution(
   supabase: SupabaseClient,
   params: {
@@ -106,32 +139,7 @@ export async function awardReferralForUsefulContribution(
   );
 
   if (inserted) {
-    await auditXpAttribution(
-      supabase,
-      inviterUserId,
-      null,
-      "Parrainage utile : première contribution confirmée de l'invité",
-      REFERRAL_XP,
-      REFERRAL_CONTRIBUTION_SOURCE_TABLE,
-      `${REFERRAL_CONTRIBUTION_SOURCE_ID_PREFIX}${params.inviteeUserId}`,
-      {
-        inviteeUserId: params.inviteeUserId,
-        contributionSourceTable: proof?.sourceTable,
-        contributionSourceId: proof?.sourceId,
-      },
-    );
-
-    await broadcastGamificationAnnouncement(supabase, {
-      type: "referral_invite_awarded",
-      userId: inviterUserId,
-      badgeId: REFERRAL_BADGE_EVENT_TYPE,
-      xp: REFERRAL_XP,
-      title: "Parrainage utile",
-      message: "+2 XP : votre invité a réalisé sa première contribution utile confirmée.",
-      icon: "share-2",
-      source: "referrals",
-      dedupeKey: `referral_invite_awarded:${inviterUserId}:${params.inviteeUserId}`,
-    });
+    await publishReferralAward(supabase, inviterUserId, params.inviteeUserId, proof);
   }
 
   return {

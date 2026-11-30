@@ -11,6 +11,44 @@ type EvidencePage<T> = {
 
 type EvidenceRow = { id?: string | number | null };
 
+function failIncompleteEvidence(resource: string, reason: string): never {
+  throw new Error(`Incomplete gamification evidence (${resource}): ${reason}`);
+}
+
+function validateEvidenceCount(resource: string, count: number | null, expectedCount: number | null): number {
+  if (count === null || !Number.isSafeInteger(count) || count < 0) {
+    return failIncompleteEvidence(resource, "exact count unavailable");
+  }
+  if (count > MAX_GAMIFICATION_EVIDENCE_ROWS) return failIncompleteEvidence(resource, "row budget exceeded");
+  if (expectedCount !== null && count !== expectedCount) return failIncompleteEvidence(resource, "count changed");
+  return count;
+}
+
+function validateEvidencePage<T extends EvidenceRow>(
+  resource: string,
+  value: T[] | null,
+  from: number,
+  to: number,
+  count: number,
+  seen: Set<string>,
+): T[] {
+  if (!Array.isArray(value)) return failIncompleteEvidence(resource, "invalid page");
+  if (value.length > to - from + 1 || from + value.length > count) {
+    return failIncompleteEvidence(resource, "invalid cardinality");
+  }
+  if (value.length === 0 && from < count) return failIncompleteEvidence(resource, "truncated page");
+  for (const row of value) {
+    const id = row?.id;
+    if ((typeof id !== "string" && typeof id !== "number") || String(id).length === 0) {
+      return failIncompleteEvidence(resource, "missing row identity");
+    }
+    const key = String(id);
+    if (seen.has(key)) return failIncompleteEvidence(resource, "duplicate row identity");
+    seen.add(key);
+  }
+  return value;
+}
+
 /**
  * Complete, bounded inventory for destructive reconciliation.
  * The caller must request an exact count and a unique stable ordering.
@@ -23,9 +61,6 @@ export async function loadCompleteGamificationRows<T extends EvidenceRow>(
 ): Promise<T[]> {
   let expectedCount: number | null = null;
   const seen = new Set<string>();
-  const fail = (reason: string): never => {
-    throw new Error(`Incomplete gamification evidence (${resource}): ${reason}`);
-  };
 
   return readBoundedPages<T>({
     requestedLimit: null,
@@ -35,27 +70,9 @@ export async function loadCompleteGamificationRows<T extends EvidenceRow>(
       if (expectedCount !== null && from === expectedCount) return [];
       const result = await loadPage(from, to);
       if (result.error) throw new Error(result.error.message);
-      const count = result.count;
-      if (count === null || !Number.isSafeInteger(count) || count < 0) {
-        return fail("exact count unavailable");
-      }
-      if (count > MAX_GAMIFICATION_EVIDENCE_ROWS) return fail("row budget exceeded");
-      if (expectedCount !== null && count !== expectedCount) return fail("count changed");
+      const count = validateEvidenceCount(resource, result.count, expectedCount);
       expectedCount = count;
-      const page = result.data;
-      if (!Array.isArray(page)) return fail("invalid page");
-      if (page.length > to - from + 1 || from + page.length > count) return fail("invalid cardinality");
-      if (page.length === 0 && from < count) return fail("truncated page");
-      for (const row of page) {
-        const id = row?.id;
-        if ((typeof id !== "string" && typeof id !== "number") || String(id).length === 0) {
-          return fail("missing row identity");
-        }
-        const key = String(id);
-        if (seen.has(key)) return fail("duplicate row identity");
-        seen.add(key);
-      }
-      return page;
+      return validateEvidencePage(resource, result.data, from, to, count, seen);
     },
   });
 }
