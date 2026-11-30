@@ -107,3 +107,11 @@ test("reporter captures runner errors missing from incomplete JSON reports", (co
   assert.equal(diagnostic.outcome, "FAIL");
   assert.equal(diagnostic.failures[0].category, "infrastructure");
 });
+
+test("classifies the committed-runtime guard as an infrastructure preflight blocker", () => {
+  const result = buildCompactPlaywrightDiagnostic({ status: "failed" }, {
+    observedErrors: [{ error: new Error("Visual evidence requires committed application and pilot-harness paths."), phase: "runner" }],
+  });
+  assert.equal(result.diagnostic.failures[0].category, "infrastructure");
+  assert.equal(result.diagnostic.firstSignal.code, "Error");
+});

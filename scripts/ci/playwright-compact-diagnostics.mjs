@@ -23,7 +23,7 @@ function clean(value, max = 500) {
 }
 
 function classify(text) {
-  if (/timeout|timed out|ECONN|ENOTFOUND|socket hang up|browser.*(?:closed|crashed)|webServer|process.*exit|no tests found|test discovery|cannot find module|module_not_found/i.test(text)) return "infrastructure";
+  if (/timeout|timed out|ECONN|ENOTFOUND|socket hang up|browser.*(?:closed|crashed)|webServer|process.*exit|no tests found|test discovery|cannot find module|module_not_found|committed application and pilot-harness|candidate identity cannot be inferred/i.test(text)) return "infrastructure";
   if (/unauthorized|forbidden|401|403|sign.?in|auth(?:entication|orization)?|clerk|session/i.test(text)) return "authentication";
   if (/expected:|received:|toBe|toEqual|toHave|assertion|expect\(/i.test(text)) return "assertion";
   if (/business|not found|invalid state|conflict|denied|not allowed/i.test(text)) return "business";
@@ -160,7 +160,7 @@ function observedErrorRecord(entry) {
     assertion: clean(message.split("\n")[0]),
     expected: clean(error.expected ?? message.match(/Expected:\s*(.+)/)?.[1]),
     actual: clean(error.actual ?? message.match(/Received:\s*(.+)/)?.[1]),
-    code: clean(error.code ?? error.name),
+    code: clean(error.code ?? error.name ?? "RUNNER_ERROR"),
     category: classify(message + " " + (error.stack ?? "")),
     detail: clean(message.split("\n")[0], 240),
     _text: message,
