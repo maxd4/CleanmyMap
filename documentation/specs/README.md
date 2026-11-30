@@ -18,7 +18,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 08 FUND | Réceptionné ; candidat supprimé | Fiches canoniques financement |
 | 09 REPORTS-BASE | Réceptionné ; candidat supprimé | Fiches canoniques Rapports |
 | 10 PIL / 11 DASH / 12 ACC | Intégrés et réceptionnés selon les preuves existantes | Fiches canoniques des pages |
-| 13 MAP | Réception locale étendue ; test de filtres/export et matrice navigateur 320–1920 px PASS ; campagne E2E persistante CI à revalider après le timeout du scénario carte | [Source cartographique canonique](../pages_site/routes/03-cartographie-impact/actions-map/actions-map-README.md) |
+| 13 MAP | Test filtres/export et matrice navigateur 320–1920 px PASS en local et CI ; scénario d'interactions cartographiques historique FAIL deux fois en CI (timeout locator.click, étape précise en diagnostic) | [Source cartographique canonique](../pages_site/routes/03-cartographie-impact/actions-map/actions-map-README.md) |
 | 14 GAME | Réceptionné ; campagne Clerk Development et persistance des acquittements vérifiées sur Supabase éphémère (run 46380713706) ; candidat consommé | [Contrats et preuves Gamification](../features/gamification/README.md) |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
@@ -49,7 +49,7 @@ Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-d
 | `vulgarisation-ui` | `01-vulgarisation.patch` | Intégré avec palette Apprendre (`58d611bff`), candidat consommé |
 | `bonnes-pratiques-ui` | `01-bonnes-pratiques.patch` | Intégré (`f13cfa3ab`), candidat consommé |
 | `ecole-ui` | `01-ecole.patch` | Intégré sur `origin/main` (`d205aff9f`), candidat consommé |
-| `cartographie-ui` | candidats complets consommés | Runtime intégré ; compléments de réception navigateur publiés, statut lié à la campagne E2E CI persistante de la ligne 13 |
+| `cartographie-ui` | candidats complets consommés | Runtime intégré ; compléments de réception navigateur publiés ; campagne CI persistante toujours en échec, voir ligne 13 |
 | `messagerie-ui` | candidats UI et SQL | Actif ; validation UI/DB/concurrence/couverture et publication restent à établir (ligne 21) |
 | `gamification-ui` | candidats consommés ; réception navigateur authentifiée exécutée, mutation persistée réservée à la lane éphémère | Moteur actif et expansion conditionnelle restent distincts ; réception finale selon la ligne 14 |
 | `empreinte-ia` | candidats 0+08/1/2 et plans futurs | Acquis qualifiés selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |

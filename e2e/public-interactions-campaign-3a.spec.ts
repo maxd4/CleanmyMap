@@ -372,40 +372,46 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await expect(page.locator("main")).toContainText(/Aucun point|indisponible|éléments visibles/i);
       return;
     }
-    await filterButton.click();
     const zone = page.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
     const period = page.locator("select").filter({ has: page.locator("option[value='current_year']") }).first();
     const reset = page.getByRole("button", { name: "Réinitialiser" }).last();
-    await expect(zone).toBeVisible();
-    await expect(period).toBeVisible();
-    await expect(reset).toBeVisible();
+    await test.step("open map filters and wait for controls", async () => {
+      await filterButton.click();
+      await expect(zone).toBeVisible();
+      await expect(period).toBeVisible();
+      await expect(reset).toBeVisible();
+    });
 
-    await zone.fill("Paris");
-    await expect.poll(() => page.evaluate(() => {
-      const raw = localStorage.getItem("cmm_actions_map_filters");
-      return raw ? JSON.parse(raw).zoneQuery : null;
-    })).toBe("Paris");
-    await period.selectOption("all_time");
     const category = page.getByRole("button", { name: /Premier seuil,/ }).first();
-    await expect(category).toBeVisible();
-    const before = await category.getAttribute("aria-pressed");
-    await category.click();
-    await expect(category).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
-    await reset.click();
-    await expect(zone).toHaveValue("");
-    await expect(period).toHaveValue("current_year");
+    await test.step("apply zone, period and category filters", async () => {
+      await zone.fill("Paris");
+      await expect.poll(() => page.evaluate(() => {
+        const raw = localStorage.getItem("cmm_actions_map_filters");
+        return raw ? JSON.parse(raw).zoneQuery : null;
+      })).toBe("Paris");
+      await period.selectOption("all_time");
+      await expect(category).toBeVisible();
+      const before = await category.getAttribute("aria-pressed");
+      await category.click();
+      await expect(category).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+      await reset.click();
+      await expect(zone).toHaveValue("");
+      await expect(period).toHaveValue("current_year");
+    });
 
     const journal = page.getByRole("button", { name: "Ouvrir le journal" });
     const journalCount = await journal.count();
     let selection = "NO_PUBLIC_ACTION_DATA";
     if (journalCount > 0) {
-      await journal.click();
-      const row = page.getByRole("button", { name: /\./ }).first();
-      if (await row.count()) {
-        await row.click();
-        await expect(page).toHaveURL(/\/actions\/map\?[^#]*actionId=/);
-        selection = "SELECTED_AND_POPUP_OR_CARD_VISIBLE";
-      }
+      await test.step("open action journal and select an available row", async () => {
+        await journal.click();
+        const row = page.getByRole("button", { name: /\./ }).first();
+        if (await row.count()) {
+          await row.click();
+          await expect(page).toHaveURL(/\/actions\/map\?[^#]*actionId=/);
+          selection = "SELECTED_AND_POPUP_OR_CARD_VISIBLE";
+        }
+      });
     } else if (await page.getByText(/Aucun point visible avec ces filtres|Aucun point géolocalisé/).count()) {
       selection = "EMPTY_STATE_EXPLICIT";
     }
