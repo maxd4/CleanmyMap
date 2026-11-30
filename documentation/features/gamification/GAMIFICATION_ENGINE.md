@@ -240,6 +240,11 @@ Mobile tout en transmettant l'identité owner-scoped au serveur.
   `requireAuthenticatedAccess()`. Le `userId` utilisé pour les lectures et
   mutations est exclusivement celui retourné par ce garde ; aucun client
   Supabase privilégié n'est créé avant la réussite de l'AuthN.
+- La projection personnelle Brigade Verte `/api/parcours/brigade-verte` suit
+  la même frontière authentifiée et owner-scoped. La famille `/api/parcours`
+  doit rester dans les préfixes de contexte Clerk et dans le matcher littéral
+  du proxy Next ; la garde de route reste l'autorité AuthN et le proxy ne
+  transforme pas cette projection en endpoint public.
 - Une progression infinie est `not_started` tant qu'aucune contribution
   éligible n'est démontrée, puis `in_progress` pour toujours. Son palier
   courant est le dernier palier atteint et son prochain palier est la cible en

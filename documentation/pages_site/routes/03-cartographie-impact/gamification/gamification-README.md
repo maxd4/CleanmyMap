@@ -95,6 +95,35 @@ territorial existant dans `/reglages`.
 `DISCOVERY=INTERNAL_ONLY`, `CANONICAL=NONE`. Le soft-gate décrit la
 présentation anonyme ; il ne rend pas la progression personnelle indexable.
 
+## Contrat de réception des vues privées
+
+Les cinq vues sont des filtres du résumé serveur de
+`GET /api/gamification/me` : **Mes acquis** conserve les paliers et jalons
+atteints, **En cours** les états `in_progress`, **À débloquer** les états
+`not_started`, **Communauté** charge ses projections uniquement lorsque cette
+vue est montée, et **Badges** expose le catalogue complet avec les
+spécialisations terrain et la collection SPOGOMI. Les progressions infinies
+restent `in_progress` après le premier fait admissible ; les paliers déjà
+acquis restent visibles en parallèle du prochain palier. Un compte sans
+contribution n'obtient ni XP ni palier synthétique. Les erreurs de lecture
+restent des états indisponibles, jamais des catalogues vides présentés comme
+des données métier.
+
+Les panneaux différés reçoivent leur identité privée depuis la session Clerk.
+Le proxy fournit le contexte Clerk à `/api/parcours/brigade-verte` ; cette
+route reste authentifiée côté serveur et owner-scoped. Les vues anonymes ne
+déclenchent aucune lecture privée. Les liens profonds sélectionnent la vue
+correspondante, montent le contenu avant le focus, et une navigation manuelle
+annule la cible afin d'éviter de rétablir l'ancien onglet.
+
+Les preuves de fixtures couvrent les états impossibles à garantir pour un
+compte de test donné et les mutations d'acquittement au niveau du contrat de
+route. Une lecture Clerk Development réelle de `/api/gamification/me` vérifie
+le résumé et les reçus effectivement persistés pour le propriétaire courant ;
+elle ne prouve une écriture persistée que si une mutation est exécutée dans la
+lane Supabase éphémère autorisée et relue après coup. Aucun fait de progression
+n'est créé dans une base persistante pour compléter cette réception.
+
 ## Documents complémentaires propriétaires
 
 La [présentation détaillée](./gamification-presentation-detaillee.md) explique les parcours et états. Le [registre des refus](./gamification-objectifs-non-pertinents.md) conserve les décisions distinctes et motivées. Les règles métier restent dans [la spécification canonique](./gamification-SPEC_CANONIQUE.md) et leurs notes de scopes. Aucun backlog vide n'est créé ni exigé.

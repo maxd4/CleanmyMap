@@ -19,7 +19,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 09 REPORTS-BASE | Réceptionné ; candidat supprimé | Fiches canoniques Rapports |
 | 10 PIL / 11 DASH / 12 ACC | Intégrés et réceptionnés selon les preuves existantes | Fiches canoniques des pages |
 | 13 MAP | Runtime intégré ; réception à établir | Source cartographique canonique |
-| 14 GAME | Intégré ; réception transversale incomplète | Sources canoniques Gamification |
+| 14 GAME | Réception navigateur authentifiée et tests de contrats exécutés ; écriture/relecture d’acquittements à confirmer dans la lane Supabase éphémère avant clôture | Sources canoniques Gamification |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
 | 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |
@@ -51,7 +51,7 @@ Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-d
 | `ecole-ui` | `01-ecole.patch` | Intégré sur `origin/main` (`d205aff9f`), candidat consommé |
 | `cartographie-ui` | candidats complets | Runtime intégré ; réception cartographique encore à établir (ligne 13), ne pas déclarer clos |
 | `messagerie-ui` | candidats UI et SQL | Actif ; validation UI/DB/concurrence/couverture et publication restent à établir (ligne 21) |
-| `gamification-ui` | candidats complets | Moteur actif et expansion conditionnelle ; réception transversale incomplète (ligne 14 et dossiers complémentaires) |
+| `gamification-ui` | candidats consommés ; réception navigateur authentifiée exécutée, mutation persistée réservée à la lane éphémère | Moteur actif et expansion conditionnelle restent distincts ; réception finale selon la ligne 14 |
 | `empreinte-ia` | candidats 0+08/1/2 et plans futurs | Acquis qualifiés selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |
 | `suppression-charte-dark` | plan historique | Non autorisé et contradictoire avec le contrat premium courant ; aucune action runtime ni candidate à reprendre |
 

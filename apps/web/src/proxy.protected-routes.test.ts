@@ -218,6 +218,14 @@ describe("proxy route context", () => {
     expect(isAnonymousSafeApiRequest(new NextRequest("http://localhost/api/spogomi/events", { method: "POST" }))).toBe(false);
   });
 
+  it("provides Clerk request context to the private Brigade Verte projection", () => {
+    expect(CLERK_CONTEXT_API_ROUTE_PREFIXES).toContain("/api/parcours");
+    expect(PROXY_MATCHER_PATTERNS).toContain("/api/parcours(.*)");
+    expect(config.matcher).toContain("/api/parcours(.*)");
+    const request = new NextRequest("http://localhost/api/parcours/brigade-verte");
+    expect(isAnonymousSafeApiRequest(request)).toBe(false);
+  });
+
   it("sends a bearer-authenticated mission request through Clerk context", async () => {
     clerkContextRequestMock.mockClear();
 

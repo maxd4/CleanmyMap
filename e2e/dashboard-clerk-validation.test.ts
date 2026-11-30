@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   createRejectedCookieConsentStorageState,
   dismissRejectedCookieBanner,
 } from "./browser-validation-consent.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const authFile = path.join(process.cwd(), "artifacts", "playwright", "clerk", "user.json");
 const displayModes = ["exhaustif", "minimaliste", "sobre"] as const;
@@ -16,6 +19,35 @@ const protectedRoutes = [
   "/pilotage",
   "/sponsor-portal",
 ] as const;
+
+type GamificationSummaryItem = {
+  id: string;
+  label: string;
+  state: "completed" | "in_progress" | "not_started";
+  previousTiers?: Array<{ achieved: boolean }>;
+  currentTier?: { achieved: boolean } | null;
+  currentBadge?: unknown;
+};
+
+type GamificationMePayload = {
+  status: "ok";
+  progression: {
+    userId: string;
+    summary: {
+      progressions: GamificationSummaryItem[];
+      milestones: GamificationSummaryItem[];
+      terrainSpecializations?: Array<{ id: string; label: string }>;
+      rulesMigration: {
+        currentAppliedRulesRevision: number;
+        lastAcknowledgedRulesRevision: number;
+        hasUnacknowledgedChanges: boolean;
+      };
+    };
+  };
+  reconciliation: unknown | null;
+  reconciliationHistory: Array<{ notificationId: string; receipt: { userId: string }; acknowledgedAt?: string | null }>;
+  reconciliationTarget: { notificationId: string; receipt: { userId: string } } | null;
+};
 
 type OverflowObservation = {
   viewportWidth: number;
@@ -31,6 +63,21 @@ type OverflowObservation = {
     overflowX: string;
   }>;
 };
+
+function createEphemeralSupabaseAdmin() {
+  if (
+    process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral" ||
+    process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION !== "I_UNDERSTAND_EPHEMERAL_ONLY"
+  ) {
+    throw new Error("Gamification persistence fixtures require the explicitly authorized ephemeral Supabase lane.");
+  }
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
+    throw new Error("Gamification persistence fixtures may only target the ephemeral local Supabase instance.");
+  }
+  return createClient(url, key, { auth: { persistSession: false } });
+}
 
 async function waitForClerkSession(page: Page): Promise<void> {
   await page.waitForFunction(() => {
@@ -524,19 +571,149 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
 
     const context = await browser.newContext({ storageState: authFile });
     const page = await context.newPage();
+    const authenticatedRequests: string[] = [];
+    const authenticatedResponses: Array<{ method: string; path: string; status: number }> = [];
+    const authenticatedResponseBodies: import("@playwright/test").Response[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith("/api/gamification/") || url.pathname.startsWith("/api/parcours/brigade-verte")) {
+        authenticatedRequests.push(`${request.method()} ${url.pathname}`);
+      }
+    });
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/gamification/") || url.pathname.startsWith("/api/parcours/brigade-verte")) {
+        authenticatedResponses.push({ method: response.request().method(), path: url.pathname, status: response.status() });
+        authenticatedResponseBodies.push(response);
+      }
+    });
     try {
+      const meResponsePromise = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/gamification/me" && response.request().method() === "GET";
+      });
       await openProtectedRoute(page, "/sections/gamification");
       await expect(page.getByRole("heading", { name: "Progression & badges", exact: true })).toBeVisible();
+      const meResponse = await meResponsePromise;
+      expect(meResponse.status(), "authenticated /api/gamification/me response").toBe(200);
+      expect(meResponse.headers()["cache-control"]).toContain("private");
+      const me = await meResponse.json() as GamificationMePayload;
+      expect(me.status).toBe("ok");
+      const identity = readClerkWorkerIdentity();
+      expect(identity?.lifecycle).toBe("PERSISTENT_DEVELOPMENT");
+      expect(me.progression.userId).toBe(identity?.userId);
+      const clientIdentity = await page.evaluate(() => {
+        const clerk = (window as Window & {
+          Clerk?: { user?: { id?: string; publicMetadata?: Record<string, unknown> } | null };
+        }).Clerk;
+        return { userId: clerk?.user?.id ?? null, role: clerk?.user?.publicMetadata?.role ?? null };
+      });
+      expect(clientIdentity.userId).toBe(identity?.userId);
+      expect(clientIdentity.role).toBe("admin");
+      expect(Array.isArray(me.progression.summary.progressions)).toBe(true);
+      expect(Array.isArray(me.progression.summary.milestones)).toBe(true);
+      expect(Number.isInteger(me.progression.summary.rulesMigration.currentAppliedRulesRevision)).toBe(true);
+      expect(Number.isInteger(me.progression.summary.rulesMigration.lastAcknowledgedRulesRevision)).toBe(true);
+      expect(Array.isArray(me.reconciliationHistory)).toBe(true);
+      expect(me.reconciliationHistory.every((entry) => entry.receipt.userId === me.progression.userId)).toBe(true);
 
       const tablist = page.getByRole("tablist", { name: "Progression et récompenses" });
       const tabs = tablist.getByRole("tab");
       await expect(tabs).toHaveCount(5);
+      expect(authenticatedRequests.some((request) => request.includes("territorial-leaderboard/overview"))).toBe(false);
+      expect(authenticatedRequests.some((request) => request.endsWith("/api/parcours/brigade-verte"))).toBe(false);
+      expect(authenticatedRequests.some((request) => request.endsWith("/api/gamification/spogomi/collection"))).toBe(false);
 
-      const expectedLabels = ["Mes acquis", "En cours", "À débloquer", "Communauté", "Badges"];
-      for (const [index, label] of expectedLabels.entries()) {
+      const views = [
+        { id: "acquired", label: "Mes acquis", progressions: me.progression.summary.progressions.filter((item) => item.currentBadge || item.currentTier?.achieved || item.previousTiers?.some((tier) => tier.achieved)), milestones: me.progression.summary.milestones.filter((item) => item.state === "completed") },
+        { id: "active", label: "En cours", progressions: me.progression.summary.progressions.filter((item) => item.state === "in_progress"), milestones: me.progression.summary.milestones.filter((item) => item.state === "in_progress") },
+        { id: "discover", label: "À débloquer", progressions: me.progression.summary.progressions.filter((item) => item.state === "not_started"), milestones: me.progression.summary.milestones.filter((item) => item.state === "not_started") },
+        { id: "community", label: "Communauté", progressions: [], milestones: [] },
+        { id: "badges", label: "Badges", progressions: me.progression.summary.progressions, milestones: me.progression.summary.milestones },
+      ] as const;
+      for (const [index, view] of views.entries()) {
         await tabs.nth(index).click();
         await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
-        await expect(tabs.nth(index)).toContainText(label);
+        const panel = page.locator(`#gamification-panel-${view.id}`);
+        await expect(panel).toBeVisible();
+        await expect(tabs.nth(index)).toContainText(view.label);
+        for (const item of [...(view.progressions ?? []), ...(view.milestones ?? [])]) {
+          await expect(panel.getByText(item.label, { exact: true }).first(), `${view.id}: API item ${item.id}`).toBeVisible();
+        }
+        if (view.id === "community") {
+          await expect(panel.getByText("Légendes territoriales", { exact: true })).toBeVisible();
+          await expect.poll(() => authenticatedRequests.some((request) => request.endsWith("/api/gamification/territorial-leaderboard/overview"))).toBe(true);
+          await expect.poll(() => authenticatedRequests.some((request) => request.endsWith("/api/parcours/brigade-verte"))).toBe(true);
+          await expect.poll(() => authenticatedResponses.some((response) => response.path.endsWith("/api/gamification/territorial-leaderboard/overview") && response.status === 200)).toBe(true);
+          await expect.poll(() => authenticatedResponses.some((response) => response.path.endsWith("/api/parcours/brigade-verte") && response.status === 200)).toBe(true);
+          const territorialResponse = authenticatedResponseBodies.find((response) => new URL(response.url()).pathname.endsWith("/api/gamification/territorial-leaderboard/overview"));
+          const brigadeResponse = authenticatedResponseBodies.find((response) => new URL(response.url()).pathname.endsWith("/api/parcours/brigade-verte"));
+          expect(await territorialResponse?.json()).toMatchObject({ status: "ok" });
+          expect(await brigadeResponse?.json()).toMatchObject({ status: "available" });
+          expect(authenticatedRequests.some((request) => request.includes("/api/gamification/leaderboard"))).toBe(false);
+        }
+        if (view.id === "badges") {
+          await expect(panel.getByText("Événements & distinctions", { exact: true })).toBeVisible();
+          const specializations = panel.locator("#gamification-terrain-specializations");
+          await expect(specializations).toBeVisible();
+          for (const item of me.progression.summary.terrainSpecializations ?? []) {
+            await expect(specializations.getByRole("heading", { name: item.label, exact: true }), `terrain specialization ${item.id}`).toBeVisible();
+          }
+          await expect.poll(() => authenticatedRequests.some((request) => request.endsWith("/api/gamification/spogomi/collection"))).toBe(true);
+          await expect.poll(() => authenticatedResponses.some((response) => response.path.endsWith("/api/gamification/spogomi/collection") && response.status === 200)).toBe(true);
+          const collectionResponse = authenticatedResponseBodies.find((response) => new URL(response.url()).pathname.endsWith("/api/gamification/spogomi/collection"));
+          const collectionPayload = await collectionResponse?.json() as { status: string; collection: { spogomiAwardCount: number; spogomiEventsParticipated: number; spogomiDistinctBadgeTypes: number } } | undefined;
+          expect(collectionPayload?.status).toBe("ok");
+          const collection = panel.locator("#spogomi-collection");
+          for (const [label, value] of [
+            ["Badges actifs", collectionPayload?.collection.spogomiAwardCount],
+            ["Événements terrain", collectionPayload?.collection.spogomiEventsParticipated],
+            ["Types distincts", collectionPayload?.collection.spogomiDistinctBadgeTypes],
+          ] as const) {
+            await expect(collection.getByText(label, { exact: true }).locator("..")).toContainText(String(value));
+          }
+        }
+      }
+      expect(authenticatedRequests.some((request) => request.includes("/api/gamification/leaderboard"))).toBe(false);
+      expect(typeof me.progression.summary.rulesMigration.hasUnacknowledgedChanges).toBe("boolean");
+      expect(me.reconciliation === null || typeof me.reconciliation === "object").toBe(true);
+      expect(me.reconciliationTarget === null || typeof me.reconciliationTarget === "object").toBe(true);
+
+      // Exercise deep links only for states already returned by the real account API.
+      const liveDeepLinks = [
+        ...me.progression.summary.progressions.map((item) => ({
+          target: `progression-${item.id}`,
+          focusedTarget: item.state === "completed" ? `acquired-progression-${item.id}` : `progression-${item.id}`,
+          tabIndex: item.state === "completed" ? 0 : item.state === "in_progress" ? 1 : 2,
+        })),
+        ...me.progression.summary.milestones.map((item) => ({
+          target: `milestone-${item.id}`,
+          focusedTarget: `milestone-${item.id}`,
+          tabIndex: item.state === "completed" ? 0 : item.state === "in_progress" ? 1 : 2,
+        })),
+      ];
+      for (const deepLink of liveDeepLinks) {
+        await page.evaluate((target) => {
+          window.history.replaceState(window.history.state, "", `${window.location.pathname}#${target}`);
+          window.dispatchEvent(new HashChangeEvent("hashchange"));
+        }, deepLink.target);
+        await expect(tabs.nth(deepLink.tabIndex)).toHaveAttribute("aria-selected", "true");
+        await expect(page.locator(`#${deepLink.focusedTarget}`)).toBeFocused();
+      }
+
+      const historicalReceipt = me.reconciliationHistory[0];
+      if (historicalReceipt) {
+        const receiptResponsePromise = page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/gamification/me" && url.searchParams.get("receipt") === historicalReceipt.notificationId;
+        });
+        await openProtectedRoute(page, `/sections/gamification?receipt=${encodeURIComponent(historicalReceipt.notificationId)}`);
+        const receiptResponse = await receiptResponsePromise;
+        expect(receiptResponse.status()).toBe(200);
+        const receiptPayload = await receiptResponse.json() as GamificationMePayload;
+        expect(receiptPayload.reconciliationTarget?.notificationId).toBe(historicalReceipt.notificationId);
+        expect(receiptPayload.reconciliationTarget?.receipt.userId).toBe(identity?.userId);
+        await expect(page.locator("#gamification-reconciliation-history")).toBeVisible();
       }
 
       // Keyboard navigation
@@ -554,6 +731,28 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
       await expect(page.locator("#spogomi-collection")).toBeVisible();
       await expect(page.locator("#spogomi-collection")).toBeFocused();
+      await tabs.nth(2).click();
+      await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+      await expect(page).not.toHaveURL(/#spogomi-collection$/);
+      await page.evaluate(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+      await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+
+      // The client preference provider owns the rendered locale/theme attributes.
+      await page.evaluate(() => window.localStorage.setItem("cleanmymap.locale", "en"));
+      await page.reload();
+      await waitForClerkSession(page);
+      await expect(page.getByRole("tablist", { name: "Progress and rewards" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Achievements" })).toBeVisible();
+      await page.evaluate(() => window.localStorage.setItem("cleanmymap.locale", "fr"));
+      await page.reload();
+      await waitForClerkSession(page);
+      await expect(page.getByRole("tablist", { name: "Progression et récompenses" })).toBeVisible();
+      for (const theme of ["mixed", "dark"] as const) {
+        await page.evaluate((value) => window.localStorage.setItem("cleanmymap.theme", value), theme);
+        await page.reload();
+        await waitForClerkSession(page);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      }
 
       // Display modes and responsive widths (390, 768, 1280, 1920)
       for (const mode of displayModes) {
@@ -567,8 +766,98 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
           expect(overflow, `Gamification horizontal overflow at ${width}px in ${mode}`).toBeLessThanOrEqual(1);
         }
       }
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openProtectedRoute(page, "/sections/gamification#spogomi-collection");
+      await expect(page.locator("#spogomi-collection")).toBeFocused();
+
+      // The persistent development identity also proves the privileged server surfaces.
+      await openProtectedRoute(page, "/admin");
+      await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
+      await expect(page.locator("#main-content")).toContainText("Administrateur");
+      await openProtectedRoute(page, "/partners/dashboard");
+      await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test("persists reconciliation and rules acknowledgements on ephemeral Supabase", async ({ browser }) => {
+    test.skip(
+      process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral",
+      "Persistent acknowledgement writes run only in the authorized ephemeral Supabase lane.",
+    );
+    const identity = readClerkWorkerIdentity();
+    if (!identity?.userId) throw new Error("The Clerk worker identity is required for the persisted gamification proof.");
+    const supabase = createEphemeralSupabaseAdmin();
+    const notificationId = randomUUID();
+    const reconciliationId = randomUUID();
+    const fixturePayload = {
+      kind: "gamification_reconciliation_receipt",
+      receipt: {
+        reconciliationId,
+        userId: identity.userId,
+        occurredAt: new Date().toISOString(),
+        previousRulesVersion: "e2e-fixture",
+        currentRulesVersion: "e2e-fixture",
+        previousRulesRevision: 0,
+        currentRulesRevision: 0,
+        xp: { before: 0, after: 0, delta: 0, gained: 0, removed: 0 },
+        level: { before: null, after: null, changed: false, direction: "same" },
+        progressions: { added: [], removed: [], changed: [] },
+        badges: { unlocked: [], removed: [], upgraded: [], downgraded: [] },
+        milestones: { unlocked: [], removed: [] },
+        eventChanges: { addedCount: 0, updatedCount: 0, removedCount: 0 },
+        catalogChanges: { newProgressionIds: [], newMilestoneIds: [], retiredMechanicIds: [] },
+        reasonCategory: "data_correction",
+        hasUserVisibleChanges: true,
+      },
+    };
+    const inserted = await supabase.from("app_notifications").insert({
+      id: notificationId,
+      user_id: identity.userId,
+      type: "gamification_reconciliation",
+      title: "Reçu E2E de réconciliation",
+      content: "Fixture isolée à la base éphémère pour valider l'acquittement persistant.",
+      payload: fixturePayload,
+    });
+    if (inserted.error) throw new Error("Unable to insert the isolated gamification receipt fixture.");
+
+    const context = await browser.newContext({ storageState: authFile });
+    const page = await context.newPage();
+    try {
+      await openProtectedRoute(page, `/sections/gamification?receipt=${notificationId}`);
+      const acknowledgeResponsePromise = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/gamification/me/acknowledge-reconciliation" &&
+        response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "Compris", exact: true }).click();
+      const acknowledgeResponse = await acknowledgeResponsePromise;
+      expect(acknowledgeResponse.status()).toBe(200);
+
+      const persistedReceipt = await supabase
+        .from("app_notifications")
+        .select("acknowledged_at")
+        .eq("id", notificationId)
+        .eq("user_id", identity.userId)
+        .single();
+      expect(persistedReceipt.error).toBeNull();
+      expect(persistedReceipt.data?.acknowledged_at).toBeTruthy();
+
+      const rulesAcknowledgement = await page.request.post("/api/gamification/me/acknowledge-rules-migration");
+      expect(rulesAcknowledgement.status()).toBe(200);
+      const rulesPayload = await rulesAcknowledgement.json() as { status: string; rulesRevision: number };
+      expect(rulesPayload.status).toBe("ok");
+      const persistedRules = await supabase
+        .from("progression_profiles")
+        .select("last_acknowledged_rules_revision")
+        .eq("user_id", identity.userId)
+        .single();
+      expect(persistedRules.error).toBeNull();
+      expect(persistedRules.data?.last_acknowledged_rules_revision).toBe(rulesPayload.rulesRevision);
+    } finally {
+      await context.close();
+      const removed = await supabase.from("app_notifications").delete().eq("id", notificationId).eq("user_id", identity.userId);
+      if (removed.error) throw new Error("Unable to remove the isolated gamification receipt fixture.");
     }
   });
 });

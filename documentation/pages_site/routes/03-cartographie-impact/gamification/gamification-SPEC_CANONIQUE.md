@@ -4,6 +4,32 @@
 
 Ce document est la référence unique à lire en premier pour comprendre la gamification CleanMyMap.
 
+## Vues Web privées et identité des données
+
+`/sections/gamification` est une surface privée. Son API `GET /api/gamification/me`
+fournit au client Clerk authentifié le résumé des
+progressions, jalons, spécialisations terrain, règles et reçus de son propre
+`userId`. Les cinq vues ne recalculent pas le moteur : elles filtrent ce
+résumé (`completed`/acquis, `in_progress`, `not_started`, projections de
+communauté différées, puis catalogue des badges et collections). Une
+progression infinie conserve ses paliers acquis lorsqu'elle progresse ; un
+XP pending, un état unavailable ou un compte sans contribution ne doit pas
+être transformé en fait ou en récompense.
+
+Les projections territoriales, Brigade Verte et SPOGOMI sont chargées à
+l'ouverture de leur vue. Leur lecture reste owner-scoped et dépend de la
+session ; aucune requête privée ne part du soft-gate anonyme. Le contexte Clerk
+du proxy couvre `/api/parcours`, tandis que chaque handler conserve son garde
+serveur. Les liens profonds vers progressions, jalons, collections et reçus
+sélectionnent la vue de destination, attendent le montage différé avant le
+focus et sont annulés par une navigation manuelle.
+
+Les tests sur fixtures établissent les transitions et contrats de mutation,
+pas des faits persistés. Une preuve de persistance exige une écriture et une
+relecture dans l'environnement Supabase éphémère autorisé ; les campagnes
+locales Clerk Development ne doivent jamais créer artificiellement une
+progression dans une base persistante.
+
 ## Leaderboard CURRENT et projection publique
 
 Le contrat CURRENT de classement utilise exclusivement les métriques

@@ -61,6 +61,38 @@ describe("Gamification catalog views", () => {
     expect(markup).not.toContain('role="progressbar"');
   });
 
+  it("shows an empty account without inventing acquired or active contribution", () => {
+    const emptyAccount = summary({
+      xpTotal: 0,
+      progressions: [progression({
+        id: "participation",
+        currentValue: 0,
+        currentBadge: null,
+        currentTier: undefined,
+        nextTier: undefined,
+        previousTiers: [],
+        xpContribution: 0,
+        progressPercent: 0,
+        state: "not_started",
+        isNewSinceLastRulesMigration: false,
+      })],
+      milestones: [],
+    });
+
+    for (const view of ["acquired", "active"] as const) {
+      const markup = render(view, emptyAccount);
+      expect(markup).toContain("Aucune réalisation dans cette catégorie");
+      expect(markup).not.toContain("Participation");
+      expect(markup).not.toContain("Palier acquis");
+    }
+
+    const discover = render("discover", emptyAccount);
+    expect(discover).toContain("Participation");
+    expect(discover).toContain("Prochain palier");
+    expect(discover).toContain('aria-valuenow="0"');
+    expect(discover).not.toContain("+0 XP");
+  });
+
   it("renders the album from applicable summary, with acquired and next tiers only", () => {
     const markup = render("badges");
     expect(markup).toContain("Premier");
