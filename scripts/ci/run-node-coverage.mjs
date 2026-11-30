@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import path from "node:path";
+import fs from "node:fs";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
@@ -16,11 +17,24 @@ const require = createRequire(import.meta.url);
 const defaultC8Executable = process.platform === "win32" ? process.execPath : "c8";
 const defaultC8Script = path.join(path.dirname(require.resolve("c8/package.json")), "bin", "c8.js");
 
+function npmInvocation({ platform = process.platform, nodeExecutable = process.execPath, npmExecutable = platform === "win32" ? "npm.cmd" : "npm", npmCliPath = process.env.npm_execpath } = {}) {
+  if (platform !== "win32") return { executable: npmExecutable, args: ["run", "test:scripts"] };
+  if (npmExecutable.toLowerCase() !== "npm.cmd") return { executable: npmExecutable, args: ["run", "test:scripts"] };
+  const fallbackCliPath = path.join(path.dirname(nodeExecutable), "node_modules", "npm", "bin", "npm-cli.js");
+  const cliPath = npmCliPath || (fs.existsSync(fallbackCliPath) ? fallbackCliPath : null);
+  if (!cliPath) throw new Error("NODE_COVERAGE_NPM_CLI_UNAVAILABLE: Windows requires npm_execpath or the colocated npm CLI.");
+  return { executable: nodeExecutable, args: [cliPath, "run", "test:scripts"] };
+}
+
 export function nodeCoverageCommands({
   c8Executable = defaultC8Executable,
   npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm",
+  npmCliPath = process.env.npm_execpath,
+  nodeExecutable = process.execPath,
+  platform = process.platform,
   c8Script = c8Executable === process.execPath && process.platform === "win32" ? defaultC8Script : null,
 } = {}) {
+  const npm = npmInvocation({ platform, nodeExecutable, npmExecutable, npmCliPath });
   return [{
     executable: c8Executable,
     args: [
@@ -35,9 +49,8 @@ export function nodeCoverageCommands({
       "--reporter=lcov",
       "--reporter=json-summary",
       "--reports-dir=scripts/coverage",
-      npmExecutable,
-      "run",
-      "test:scripts",
+      npm.executable,
+      ...npm.args,
     ],
   }];
 }
@@ -47,6 +60,8 @@ export function runNodeCoverage({
   nodeExecutable = process.execPath,
   c8Executable = defaultC8Executable,
   npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm",
+  npmCliPath = process.env.npm_execpath,
+  platform = process.platform,
   candidateIdentity = ({ repositoryRoot: root, scope }) => {
     const candidate = resolveCoverageCandidate({ repositoryRoot: root });
     return assertCoverageCandidateIdentity({
@@ -70,6 +85,13 @@ export function runNodeCoverage({
   console.log(`NODE_COVERAGE_CANDIDATE_PREFLIGHT_SECONDS: ${((performance.now() - candidateStartedAt) / 1000).toFixed(3)} status=${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"}`);
 
   const executionEnvironment = { ...process.env };
+  let npm;
+  try {
+    npm = npmInvocation({ platform, nodeExecutable, npmExecutable, npmCliPath });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
   if (identity?.verified) {
     executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY = JSON.stringify(identity);
   } else {
@@ -79,7 +101,7 @@ export function runNodeCoverage({
 
   if (coveragePolicy.suspension?.active === true) {
     const testsStartedAt = performance.now();
-    const tests = spawn(npmExecutable, ["run", "test:scripts"], {
+    const tests = spawn(npm.executable, npm.args, {
       cwd: repositoryRoot,
       stdio: "inherit",
       windowsHide: true,
@@ -93,7 +115,7 @@ export function runNodeCoverage({
     return tests.status ?? 1;
   }
 
-  for (const command of nodeCoverageCommands({ c8Executable, npmExecutable })) {
+  for (const command of nodeCoverageCommands({ c8Executable, npmExecutable, npmCliPath, nodeExecutable, platform })) {
     const commandStartedAt = performance.now();
     const result = spawn(command.executable, command.args, {
       cwd: repositoryRoot,

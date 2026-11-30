@@ -80,6 +80,52 @@ test("suspended Node coverage runs the behavioral suite with exact candidate ide
   assert.deepEqual(JSON.parse(calls[0].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY), identity);
 });
 
+test("Windows Node coverage invokes the npm CLI through Node instead of spawning npm.cmd", () => {
+  const calls = [];
+  const identity = {
+    version: 1,
+    method: "git-tree-v1",
+    candidateSha: "a".repeat(40),
+    candidateScope: "CI_CANDIDATE",
+    scope: "node",
+    sourceTreeSha: "b".repeat(40),
+    relevantDirtyFiles: [],
+    verified: true,
+  };
+  assert.equal(runNodeCoverage({
+    spawn: (executable, args, options) => { calls.push({ executable, args, options }); return { status: 0 }; },
+    candidateIdentity: () => identity,
+    nodeExecutable: "node-test.exe",
+    npmExecutable: "npm.cmd",
+    npmCliPath: "npm-cli-test.js",
+    platform: "win32",
+  }), 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].executable, "node-test.exe");
+  assert.deepEqual(calls[0].args, ["npm-cli-test.js", "run", "test:scripts"]);
+  const [coverageCommand] = nodeCoverageCommands({
+    c8Executable: "c8-test",
+    npmExecutable: "npm.cmd",
+    npmCliPath: "npm-cli-test.js",
+    nodeExecutable: "node-test.exe",
+    platform: "win32",
+  });
+  assert.deepEqual(coverageCommand.args.slice(-4), ["node-test.exe", "npm-cli-test.js", "run", "test:scripts"]);
+});
+
+test("Windows Node coverage reports a missing npm CLI without attempting npm.cmd", () => {
+  const calls = [];
+  assert.equal(runNodeCoverage({
+    spawn: (...args) => { calls.push(args); return { status: 0 }; },
+    candidateIdentity: () => ({ verified: true }),
+    nodeExecutable: path.join(process.cwd(), "missing-node.exe"),
+    npmExecutable: "npm.cmd",
+    npmCliPath: null,
+    platform: "win32",
+  }), 1);
+  assert.equal(calls.length, 0);
+});
+
 test("active Node coverage instruments the behavioral suite and writes publication proof", () => {
   const calls = [];
   assert.equal(runNodeCoverage({
