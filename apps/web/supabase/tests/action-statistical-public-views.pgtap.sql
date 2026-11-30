@@ -78,9 +78,10 @@ insert into public.actions (
 
 select is(
   (select count(*) from public.action_statistical_versions
-   where action_id = '00000000-0000-0000-0000-000000000705'),
+   where action_id = '00000000-0000-0000-0000-000000000705'
+     and is_current),
   1::bigint,
-  'the public action owns one validated statistical snapshot'
+  'the public action owns one current validated statistical snapshot'
 );
 
 set local role anon;
