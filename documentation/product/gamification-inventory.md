@@ -38,6 +38,17 @@ modération`, `Première validation de participation`, `Première correction
 d’impact justifiée` et `Modérateur polyvalent`. Les autres idées de cet
 inventaire restent descriptives et ne sont pas des mécanismes CURRENT.
 
+L'extension `engagement-expansion-v1` ajoute neuf collections CURRENT
+(mobilisation, mesures, tri, formalités, parcours, parrainage, bugs, idées,
+améliorations) et neuf jalons transversaux one-shot. Leurs preuves sont
+qualifiées par les owners métier existants et ne sont pas exposées dans la
+projection privée. La continuation Participation (40, 50, …), Exploration
+(60, 70, …) et Zones propres (50, 60, …) est CURRENT. L'extension XP
+Apprentissage au-delà des seuils existants reste `PLAN`, faute de preuve
+individuelle serveur anti-rejeu. Les mécaniques conditionnelles du tableau
+ci-dessous restent `PLAN` tant que la preuve et le déclencheur métier indiqués
+ne sont pas démontrés; elles ne sont pas activées par cette extension.
+
 ## Décisions de non-gamification CURRENT
 
 Les signaux suivants sont explicitement `NON_GAMIFIED` dans le registre. Ils ne

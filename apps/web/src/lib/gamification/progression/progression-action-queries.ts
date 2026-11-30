@@ -11,7 +11,7 @@ import type { ActionRow, ActionTimelineRow, SpotRow } from "./progression-types"
 
 export const ACTION_APPROVED_COLUMNS =
   "id, created_at, created_by_clerk_id, type, actor_name, organizer_type, organizer_id, organizer_name, action_date, location_label, latitude, longitude, waste_kg, cigarette_butts, volunteers_count, duration_minutes, status, notes, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, action_phase, preparation_data, published_at";
-const ACTION_FULL_COLUMNS = ACTION_APPROVED_COLUMNS;
+const ACTION_FULL_COLUMNS = `${ACTION_APPROVED_COLUMNS}, moderation_visibility, data_provenance`;
 const ACTION_TIMELINE_COLUMNS =
   "id, created_at, actor_name, action_date, location_label, latitude, longitude, waste_kg, cigarette_butts, volunteers_count, duration_minutes, status, notes, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source";
 const MAX_PERSONAL_HISTORY_ACTION_IDS = 10000;

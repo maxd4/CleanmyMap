@@ -18,6 +18,7 @@ import {
 } from "./terrain-specializations";
 import { TERRITORIAL_LEGEND_LEVELS } from "../territorial-legends/types";
 import { territorialLegendFamilyId, TERRITORIAL_LEGEND_REWARD_EVENT_TYPE } from "../territorial-legends/rewards";
+import { ENGAGEMENT_COLLECTIONS, ENGAGEMENT_POLICY_VERSION } from "./engagement-expansion-policy";
 export { CURRENT_MILESTONES } from "./current-milestones";
 export { CURRENT_INFINITE_PROGRESSIONS } from "./current-progressions";
 
@@ -86,7 +87,7 @@ const CURRENT_SPOGOMI_COLLECTION_MECHANICS = CURRENT_SPOGOMI_BADGE_DEFINITIONS.m
   milestoneId: null,
   visibility: definition.visibility,
   rulesVersion: CURRENT_GAMIFICATION_RULES_VERSION,
-  introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  introducedInRulesRevision: 17,
   description: definition.rule.description,
 })) satisfies readonly GamificationMechanicDefinition[];
 
@@ -109,6 +110,23 @@ const CURRENT_TERRAIN_SPECIALIZATION_MECHANICS = TERRAIN_SPECIALIZATIONS.map((sp
   description: specialization.description,
 })) satisfies readonly GamificationMechanicDefinition[];
 
+const CURRENT_ENGAGEMENT_COLLECTION_MECHANICS = ENGAGEMENT_COLLECTIONS.map((collection) => ({
+  id: `engagement_collection:${collection.id}`,
+  category: collection.xp > 0 ? "XP_PROGRESSION" as const : "BADGE_ONLY" as const,
+  progressionId: collection.xp > 0 ? collection.parent : null,
+  subProgressionId: collection.id,
+  xpPolicy: collection.xp > 0
+    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 as const }
+    : { kind: "none" as const, reason: "Collection évolutive sans XP dédiée." },
+  sourceDomain: `engagement_expansion:${collection.proof}`,
+  badgeId: `engagement_collection:${collection.id}`,
+  milestoneId: null,
+  visibility: "current_user" as const,
+  rulesVersion: CURRENT_GAMIFICATION_RULES_VERSION,
+  introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  description: `Collection de preuves métier qualifiées : ${collection.label}.`,
+})) satisfies readonly GamificationMechanicDefinition[];
+
 /** Five evolving territorial families; conquest and longevity are tiers of the same family. */
 export const CURRENT_TERRITORIAL_LEGEND_MECHANICS = TERRITORIAL_LEGEND_LEVELS.map((level) => ({
   id: territorialLegendFamilyId(level),
@@ -123,7 +141,7 @@ export const CURRENT_TERRITORIAL_LEGEND_MECHANICS = TERRITORIAL_LEGEND_LEVELS.ma
   milestoneId: null,
   visibility: "current_user" as const,
   rulesVersion: CURRENT_GAMIFICATION_RULES_VERSION,
-  introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  introducedInRulesRevision: 17,
   description: `Famille annuelle évolutive de conquête, longévité et fin de saison au niveau ${level}.`,
   eventType: TERRITORIAL_LEGEND_REWARD_EVENT_TYPE,
 })) satisfies readonly (GamificationMechanicDefinition & { eventType: ProgressionEventType })[];
@@ -132,6 +150,7 @@ export const GAMIFICATION_REGISTRY = [
   ...CURRENT_INFINITE_PROGRESSIONS,
   ...CURRENT_MILESTONES,
   ...CURRENT_TERRAIN_SPECIALIZATION_MECHANICS,
+  ...CURRENT_ENGAGEMENT_COLLECTION_MECHANICS,
   ...CURRENT_TERRITORIAL_LEGEND_MECHANICS,
   ...CURRENT_SPOGOMI_COLLECTION_MECHANICS,
   ...NON_GAMIFIED_SIGNALS,
@@ -309,6 +328,14 @@ const GAMIFICATION_EVENT_REGISTRY: Record<
   spogomi_first_referee_certified: {
     classification: "milestone",
     milestoneId: "spogomi_first_referee",
+  },
+  engagement_collection_tier: {
+    classification: "non_progression",
+    reason: "Les mécaniques de collection sont résolues par mechanicId depuis la politique d'engagement versionnée.",
+  },
+  engagement_milestone_unlock: {
+    classification: "non_progression",
+    reason: "Les jalons transversaux sont résolus par mechanicId depuis la politique d'engagement versionnée.",
   },
   [TERRAIN_SPECIALIZATION_EVENT_TYPE]: {
     classification: "non_progression",

@@ -29,6 +29,8 @@ export type ActionRow = {
   derived_geometry_geojson?: string | null;
   geometry_confidence?: number | null;
   geometry_source?: ActionGeometrySource | null;
+  moderation_visibility?: "visible" | "hidden" | null;
+  data_provenance?: "unknown" | "real" | "test";
 };
 
 /**

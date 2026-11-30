@@ -57,6 +57,9 @@ export function buildCurrentMilestones(input: {
     "moderation_first_impact_correction",
   );
   const versatileModeratorEvent = recordedEvent(events, "moderation_multi_family");
+  const engagementEvents = new Map(events
+    .filter((event) => event.event_type === "engagement_milestone_unlock" && event.status_phase === "validated")
+    .flatMap((event) => typeof event.metadata?.mechanicId === "string" ? [[event.metadata.mechanicId, event] as const] : []));
 
   const eventsByMilestone: Record<string, MilestoneEvent | null> = {
     premiere_trace_utile: firstTraceEvent,
@@ -77,7 +80,7 @@ export function buildCurrentMilestones(input: {
   };
 
   return CURRENT_MILESTONES.map((milestone) => {
-    const event = eventsByMilestone[milestone.id] ?? null;
+    const event = engagementEvents.get(milestone.id) ?? eventsByMilestone[milestone.id] ?? null;
 
     return {
       ...milestone,

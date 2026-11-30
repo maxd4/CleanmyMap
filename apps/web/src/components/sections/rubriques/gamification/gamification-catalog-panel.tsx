@@ -19,16 +19,67 @@ export function getAcquiredTiers(item: Progression): Tier[] {
 }
 
 export function selectCatalogItems(summary: GamificationSummary, view: CatalogView) {
+  const collections = summary.engagementCollections ?? [];
   if (view === "acquired") return {
     progressions: summary.progressions.filter((item) => getAcquiredTiers(item).length > 0 || Boolean(item.currentBadge)),
     milestones: summary.milestones.filter((item) => item.state === "completed"),
+    engagementCollections: collections.filter((item) => item.currentBadge !== null),
   };
-  if (view === "badges") return { progressions: summary.progressions, milestones: summary.milestones };
+  if (view === "badges") return { progressions: summary.progressions, milestones: summary.milestones, engagementCollections: collections };
   const state = view === "active" ? "in_progress" : "not_started";
   return {
     progressions: summary.progressions.filter((item) => item.state === state),
     milestones: summary.milestones.filter((item) => item.state === state),
+    engagementCollections: collections.filter((item) => view === "active" ? item.count > 0 : item.count === 0),
   };
+}
+
+const ENGAGEMENT_COLLECTION_LABELS_EN: Record<string, string> = {
+  mobilisation: "Mobilization", mesures: "Traceable measurements", tri: "Documented sorting",
+  formalites: "Completed formalities", parcours: "Documented routes", parrainage: "Useful referrals",
+  bugs: "Bug hunter", idees: "Ideas", ameliorations: "Continuous improvement",
+};
+const ENGAGEMENT_COLLECTION_CRITERIA_FR: Record<string, string> = {
+  mobilisation: "Action organisée avec des participants confirmés.",
+  mesures: "Mesures environnementales traçables dans une action validée.",
+  tri: "Ventilation du tri documentée dans une action validée.",
+  formalites: "Formalités requises préparées et finalisées.",
+  parcours: "Géométrie exploitable et vérifiable sur une action validée.",
+  parrainage: "Contribution utile confirmée d’une personne invitée.",
+  bugs: "Signalement de bug accepté par l’équipe produit.",
+  idees: "Idée acceptée par l’équipe produit.",
+  ameliorations: "Amélioration acceptée par l’équipe produit.",
+};
+const ENGAGEMENT_COLLECTION_CRITERIA_EN: Record<string, string> = {
+  mobilisation: "Organized action with confirmed participants.",
+  mesures: "Traceable environmental measurements in a validated action.",
+  tri: "Documented waste sorting in a validated action.",
+  formalites: "Required formalities prepared and completed.",
+  parcours: "Usable, verifiable geometry on a validated action.",
+  parrainage: "A useful contribution confirmed from an invited person.",
+  bugs: "Bug report accepted by the product team.",
+  idees: "Idea accepted by the product team.",
+  ameliorations: "Improvement accepted by the product team.",
+};
+
+function EngagementCollectionCard({ collection, fr, view }: {
+  collection: NonNullable<GamificationSummary["engagementCollections"]>[number];
+  fr: boolean;
+  view: CatalogView;
+}) {
+  const label = fr ? collection.label : ENGAGEMENT_COLLECTION_LABELS_EN[collection.id.split(":").at(-1) ?? ""] ?? collection.label;
+  const id = collection.id.split(":").at(-1) ?? "";
+  return <article id={`engagement-collection-${collection.id.split(":").at(-1)}`} className="rounded-2xl border border-violet-100 bg-white p-4 space-y-3">
+    <h3 className="font-bold cmm-text-primary">{label}</h3>
+    <p className="text-xs cmm-text-secondary">{(fr ? ENGAGEMENT_COLLECTION_CRITERIA_FR : ENGAGEMENT_COLLECTION_CRITERIA_EN)[id]}</p>
+    <p className="text-sm cmm-text-secondary">{collection.count} {fr ? "preuves qualifiées" : "qualified proofs"}</p>
+    {collection.currentBadge ? <p className="text-xs font-semibold cmm-text-secondary">{fr ? "Palier acquis" : "Current tier"}: {collection.currentBadge.label}</p> : null}
+    {view !== "acquired" ? <>
+      <p className="text-sm font-semibold cmm-text-primary">{fr ? "Prochain palier" : "Next tier"}: {collection.nextBadge.label}</p>
+      <p className="text-xs cmm-text-secondary">{collection.remaining} {fr ? "preuves restantes" : "proofs remaining"}</p>
+    </> : null}
+    <p className="text-xs cmm-text-secondary">{collection.xpRecorded} XP {fr ? "enregistrée" : "recorded"}</p>
+  </article>;
 }
 
 function Meter({ value, label }: { value: number; label: string }) {
@@ -131,11 +182,12 @@ export function GamificationCatalogPanel({ summary, loading, error, locale, view
   const fr = locale === "fr";
   if (loading) return <GamificationPanelLoading ariaLabel={fr ? "Chargement de la gamification" : "Loading gamification"} headingWidth="w-48" cardHeight="h-24" />;
   if (error || !summary) return <p role="status" className="rounded-xl border border-slate-200 p-4 cmm-text-secondary">{fr ? "Progressions indisponibles." : "Progress unavailable."}</p>;
-  const { progressions, milestones } = selectCatalogItems(summary, view);
+  const { progressions, milestones, engagementCollections } = selectCatalogItems(summary, view);
   const title = view === "acquired" ? (fr ? "Vos acquis" : "Your achievements") : view === "active" ? (fr ? "En cours" : "In progress") : view === "discover" ? (fr ? "À débloquer" : "To unlock") : (fr ? "Album de récompenses" : "Reward album");
   return <section aria-label={title} className="space-y-5">
     <h2 className="text-xl font-bold cmm-text-primary">{title}</h2>
-    {!progressions.length && !milestones.length ? <CmmCard tone="slate"><p className="cmm-text-body cmm-text-primary">{fr ? "Aucune réalisation dans cette catégorie pour le moment." : "No achievements in this category yet."}</p></CmmCard> : null}
+    {!progressions.length && !milestones.length && !engagementCollections.length ? <CmmCard tone="slate"><p className="cmm-text-body cmm-text-primary">{fr ? "Aucune réalisation dans cette catégorie pour le moment." : "No achievements in this category yet."}</p></CmmCard> : null}
+    {engagementCollections.length ? <section className="space-y-3"><h3 className="font-bold cmm-text-primary">{fr ? "Collections d’engagement" : "Engagement collections"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{engagementCollections.map((collection) => <EngagementCollectionCard key={collection.id} collection={collection} fr={fr} view={view} />)}</div></section> : null}
     <div id="gamification-progressions" tabIndex={-1} className="space-y-3 scroll-mt-24">
       {view === "discover" ? <div id="gamification-progressions-new" tabIndex={-1} /> : null}
       {progressions.length ? <><h3 className="font-bold cmm-text-primary">{fr ? "Progressions & paliers" : "Progressions & tiers"}</h3>

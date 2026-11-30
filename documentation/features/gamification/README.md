@@ -9,6 +9,17 @@ recopie ni les seuils de progression ni les familles de badges.
 
 ## Contrats CURRENT
 
+- L'extension `engagement-expansion-v1` ajoute neuf collections privées et
+  neuf jalons au registre/réconciliateur existants. Les preuves viennent des
+  owners action, participation, géométrie, zone, apprentissage, parrainage et
+  feedback ; aucune preuve d'interface n'est générée. La projection expose les
+  compteurs et paliers, jamais les références de preuve.
+- Participation et exploration poursuivent leurs paliers tous les dix faits
+  confirmés après leurs derniers paliers historiques. Zones propres poursuit
+  des badges tous les dix faits après 40, sans XP de palier supplémentaire.
+  L'extension XP apprentissage reste `PLAN` tant que la preuve serveur
+  individuelle anti-rejeu n'est pas établie.
+
 - Le moteur de progression est détenu par `apps/web/src/lib/gamification/`.
   `GAMIFICATION_REGISTRY` dans `progression/gamification-registry.ts` est le catalogue de
   décision des mécaniques.

@@ -19,6 +19,7 @@ import type {
   GamificationFacts,
   GamificationSourceFact,
 } from "./gamification-reconstruction";
+import type { ActionRow } from "./progression-types";
 import { GAMIFICATION_REGISTRY } from "./gamification-registry";
 import { loadSpogomiFirstRefereeFact } from "@/lib/spogomi/gamification-facts";
 import {
@@ -26,6 +27,8 @@ import {
 } from "./terrain-specializations";
 import { loadTerrainSpecializationEvidence } from "./terrain-specialization-evidence";
 import { loadTerritorialLegendAwardFacts } from "../territorial-legends/award-facts";
+import { buildEngagementExpansion, PROOF_KINDS, type CompleteProofSnapshot, type QualifiedProof } from "./engagement-expansion-policy";
+import { occurredOnFrom } from "./gamification-fact-timestamps";
 
 export { buildGeometryContributionFacts } from "./gamification-geometry-facts";
 
@@ -76,7 +79,7 @@ async function loadCurrentGamificationFacts(
     territorialLegendAwardFacts,
   } = await loadCurrentGamificationInputs(supabase, userId);
 
-  const { facts, actionState, quizState } =
+  const { facts, actionState, quizState, engagementCollections } =
     await buildCurrentGamificationFactState(supabase, userId, {
       actions,
       counters,
@@ -113,6 +116,7 @@ async function loadCurrentGamificationFacts(
       product_feedback: productFeedback.count,
     },
     applicableMechanicIds,
+    engagementCollections,
   };
 }
 
@@ -147,12 +151,63 @@ async function buildCurrentGamificationFactState(
   if (spogomiFirstReferee) facts.push(spogomiFirstReferee);
   const participantRows = participantResult as unknown[];
   appendCounterFacts(facts, userId, counters, visitedResult as unknown[], participantRows);
-  facts.push(...await loadCleanZoneFacts(supabase, userId));
+  const cleanZoneFacts = await loadCleanZoneFacts(supabase, userId);
+  facts.push(...cleanZoneFacts);
   const quizState = buildQuizFacts(quizResult);
   facts.push(...quizState.facts);
-  facts.push(...await buildParticipationReferralFacts(supabase, userId, participantRows));
+  const communityFacts = await buildParticipationReferralFacts(supabase, userId, participantRows);
+  facts.push(...communityFacts);
   facts.push(...await loadModerationFacts(supabase, userId));
-  return { facts, actionState, quizState };
+  const engagementProofs = buildEngagementProofSnapshot({
+    userId,
+    actionProofs: actionState.engagementProofs,
+    actions: actionState.validatedActions,
+    participantRows,
+    geometryFacts: geometryContributionFacts,
+    cleanZoneFacts,
+    quizFacts: quizState.facts,
+    referralFacts: communityFacts,
+    feedbackProofs: productFeedback.engagementProofs.map((proof) => ({ ...proof, ownerId: userId })),
+  });
+  const expansion = buildEngagementExpansion(userId, engagementProofs);
+  facts.push(...expansion.facts);
+  return { facts, actionState, quizState, engagementCollections: expansion.collections };
+}
+
+function buildEngagementProofSnapshot(input: {
+  userId: string;
+  actionProofs: QualifiedProof[];
+  actions: ActionRow[];
+  participantRows: unknown[];
+  geometryFacts: GamificationSourceFact[];
+  cleanZoneFacts: GamificationSourceFact[];
+  quizFacts: GamificationSourceFact[];
+  referralFacts: GamificationSourceFact[];
+  feedbackProofs: QualifiedProof[];
+}): CompleteProofSnapshot {
+  const actionsById = new Map(input.actions.map((action) => [action.id, action]));
+  const realVisible = (actionId: unknown): actionId is string => {
+    if (typeof actionId !== "string") return false;
+    const action = actionsById.get(actionId);
+    return action?.data_provenance === "real" && action.moderation_visibility !== "hidden";
+  };
+  const participants = (input.participantRows as Array<{ id?: string; action_id?: string; joined_at?: string; updated_at?: string }>)
+    .flatMap((row) => row.action_id && realVisible(row.action_id)
+      ? [{ ownerId: input.userId, kind: "participation" as const, sourceId: row.id ?? row.action_id, occurredOn: occurredOnFrom(row.joined_at ?? row.updated_at), actionId: row.action_id }]
+      : []);
+  const cartography = input.geometryFacts.flatMap((fact) => realVisible(fact.metadata?.actionId)
+    ? [{ ownerId: input.userId, kind: "cartography" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn, actionId: String(fact.metadata?.actionId) }]
+    : []);
+  const cleanZones = input.cleanZoneFacts.map((fact) => ({ ownerId: input.userId, kind: "clean_zone" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn }));
+  const learning = input.quizFacts.filter((fact) => fact.sourceTable === "quiz_type_balance_progress" && (fact.threshold ?? 0) >= 10)
+    .map((fact) => ({ ownerId: input.userId, kind: "learning_balance" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn }));
+  const referrals = input.referralFacts.filter((fact) => fact.mechanicId === "parrainage_utile")
+    .map((fact) => ({ ownerId: input.userId, kind: "referral" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn }));
+  return {
+    ownerId: input.userId,
+    completeKinds: PROOF_KINDS,
+    proofs: [...input.actionProofs, ...participants, ...cartography, ...cleanZones, ...learning, ...referrals, ...input.feedbackProofs],
+  };
 }
 
 export { loadCurrentGamificationFacts };

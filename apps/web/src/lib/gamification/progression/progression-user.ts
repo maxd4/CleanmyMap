@@ -45,6 +45,7 @@ import {
   TERRAIN_SPECIALIZATION_EVENT_TYPE,
 } from "./terrain-specializations";
 import { loadTerrainSpecializationEvidence } from "./terrain-specialization-evidence";
+import { loadCurrentGamificationFacts } from "./gamification-facts-loader";
 
 type ProgressionEvents = Awaited<ReturnType<typeof loadGamificationLedgerEvents>>;
 type ProgressionStats = Awaited<ReturnType<typeof loadUserProgressionStats>>;
@@ -62,6 +63,7 @@ type UserProgressionInputs = {
   rulesMigrationState: RulesMigrationState;
   terrainSpecializationEvidence: Awaited<ReturnType<typeof loadTerrainSpecializationEvidence>>;
   terrainSpecializationActionRows: ActionTimelineRow[];
+  engagementCollections: NonNullable<Awaited<ReturnType<typeof loadCurrentGamificationFacts>>["engagementCollections"]>;
 };
 
 type LevelState = {
@@ -108,8 +110,9 @@ async function loadUserProgressionInputs(
 ): Promise<UserProgressionInputs> {
   const yearToDateStartDate = getYearToDateStartDate();
   const progressionEventsPromise = loadGamificationLedgerEvents(supabase, userId);
+  const currentFactsPromise = loadCurrentGamificationFacts(supabase, userId);
   const rulesMigrationStatePromise = loadGamificationRulesMigrationState(supabase, userId);
-  const [stats, rows, annualRows, individualRanking, annualImpact, catalog, progressionEvents, rulesMigrationState, terrainSpecializationEvidence] = await Promise.all([
+  const [stats, rows, annualRows, individualRanking, annualImpact, catalog, progressionEvents, rulesMigrationState, terrainSpecializationEvidence, currentFacts] = await Promise.all([
     loadUserProgressionStats(supabase, userId, { events: progressionEventsPromise }),
     loadActionRowsForUser(supabase, userId),
     loadApprovedActionRows(supabase, 10000, yearToDateStartDate),
@@ -122,6 +125,7 @@ async function loadUserProgressionInputs(
     progressionEventsPromise,
     rulesMigrationStatePromise,
     loadTerrainSpecializationEvidence(supabase, userId),
+    currentFactsPromise,
   ]);
   const existingActionIds = new Set(rows.map((row) => row.id));
   const missingTerrainActionIds = terrainSpecializationEvidence
@@ -143,6 +147,7 @@ async function loadUserProgressionInputs(
     rulesMigrationState,
     terrainSpecializationEvidence,
     terrainSpecializationActionRows,
+    engagementCollections: currentFacts.engagementCollections ?? [],
   };
 }
 
@@ -211,6 +216,7 @@ function buildProgressionSummary(
           xp_awarded: event.xp_awarded,
         })),
     ),
+    engagementCollections: inputs.engagementCollections,
   });
 }
 

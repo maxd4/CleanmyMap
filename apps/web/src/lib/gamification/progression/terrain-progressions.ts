@@ -1,7 +1,7 @@
 import {
   buildCleanZonesBadges,
   buildParticipantBadges,
-  EXPLORER_TIERS,
+  explorerTiersThrough,
 } from "../badges/families";
 import { computeOrganisationProgress } from "./gem-progression";
 import type {
@@ -107,23 +107,19 @@ function buildOrganisationState(currentValue: number): GamificationProgressionSt
 
 function buildExplorationState(currentValue: number): GamificationProgressionState {
   const current = Math.max(0, Math.trunc(currentValue));
+  const tiers = explorerTiersThrough(current + 10);
   const currentTier =
-    [...EXPLORER_TIERS].reverse().find((tier) => current >= tier.min) ?? EXPLORER_TIERS[0];
-  const nextTier = EXPLORER_TIERS.find((tier) => tier.min > currentTier.min);
+    [...tiers].reverse().find((tier) => current >= tier.min) ?? tiers[0];
+  const nextTier = tiers.find((tier) => tier.min > currentTier.min);
   const currentBadge = badgeReference(currentTier.id, currentTier.title);
-  const extensionIndex = nextTier
-    ? 0
-    : Math.floor(Math.max(0, current - currentTier.min) / 5);
-  const currentThreshold = currentTier.min + extensionIndex * 5;
-  const nextThreshold = nextTier?.min ?? currentThreshold + 5;
+  const currentThreshold = currentTier.min;
+  const nextThreshold = nextTier?.min ?? currentThreshold + 10;
 
   return {
     ...CURRENT_INFINITE_PROGRESSIONS.find((item) => item.id === "exploration")!,
     currentValue: current,
     currentBadge:
-      extensionIndex > 0
-        ? badgeReference(`${currentTier.id}-${currentThreshold}`, currentTier.title)
-        : currentBadge,
+      currentBadge,
     nextBadge: badgeReference(
       nextTier?.id ?? `${currentTier.id}-${nextThreshold}`,
       nextTier?.title ?? currentTier.title,

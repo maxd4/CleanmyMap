@@ -1,12 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadCompleteGamificationRowsByIds } from "./gamification-evidence-pagination";
 import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
-import { assessActionMilestones } from "./action-milestones";
+import { assessActionMilestones, type ActionMilestoneId } from "./action-milestones";
 import { computeActionBalanceSummary } from "./action-balance-calculation";
 import { computeMonthlyRegularityAwards } from "./monthly-regularity";
 import { sourceFact, dateOf } from "./gamification-fact-builders";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 import type { ActionRow } from "./progression-types";
+import type { ProofKind, QualifiedProof } from "./engagement-expansion-policy";
 import {
   computeActionValidationAward,
   evaluateActionQualityScore,
@@ -17,6 +18,7 @@ type ActionFactsResult = {
   validatedActions: ActionRow[];
   balance: ReturnType<typeof computeActionBalanceSummary>;
   regularityCount: number;
+  engagementProofs: QualifiedProof[];
 };
 
 async function loadCanonicalOrganizerIds(
@@ -98,13 +100,15 @@ function buildActionMilestoneFacts(
   validatedActions: ActionRow[],
   canonicalOrganizerIds: Map<string, string[]>,
   confirmedParticipantIdsByAction: Map<string, string[]>,
-): GamificationSourceFact[] {
+): { facts: GamificationSourceFact[]; engagementProofs: QualifiedProof[] } {
   const actionMilestoneFacts = new Map<string, GamificationSourceFact>();
+  const engagementProofs: QualifiedProof[] = [];
   const canonicalActions = [...validatedActions].sort((left, right) =>
     `${dateOf(left)}:${left.id}`.localeCompare(`${dateOf(right)}:${right.id}`),
   );
   for (const action of canonicalActions) {
     if (!(canonicalOrganizerIds.get(action.id) ?? []).includes(userId)) continue;
+    const engagementEligible = action.data_provenance === "real" && action.moderation_visibility !== "hidden";
     const quality = evaluateActionQualityScore(action).grade;
     for (const assessment of assessActionMilestones({
       action,
@@ -113,6 +117,21 @@ function buildActionMilestoneFacts(
       confirmedParticipantUserIds: confirmedParticipantIdsByAction.get(action.id) ?? [],
       validationQualityGrade: quality,
     })) {
+      const proofKinds: Partial<Record<ActionMilestoneId, ProofKind>> = {
+        mobilisateur: "mobilized",
+        mesure_tracable: "measured",
+        tri_documente: "sorted",
+        formalites_preparees: "formalities",
+        parcours_documente: "documented_route",
+      };
+      const proofKind = proofKinds[assessment.id];
+      if (engagementEligible && assessment.qualified && proofKind) engagementProofs.push({
+        ownerId: userId,
+        kind: proofKind,
+        sourceId: `action-milestone:${action.id}:${assessment.id}`,
+        occurredOn: dateOf(action),
+        actionId: action.id,
+      });
       if (!assessment.qualified || actionMilestoneFacts.has(assessment.id)) continue;
       actionMilestoneFacts.set(assessment.id, sourceFact({
         mechanicId: assessment.id,
@@ -125,7 +144,7 @@ function buildActionMilestoneFacts(
       }));
     }
   }
-  return [...actionMilestoneFacts.values()];
+  return { facts: [...actionMilestoneFacts.values()], engagementProofs };
 }
 
 export async function buildActionFacts(
@@ -138,12 +157,13 @@ export async function buildActionFacts(
   const canonicalOrganizerIds = await loadCanonicalOrganizerIds(supabase, validatedActions);
   const facts = buildActionValidationFacts(userId, validatedActions, canonicalOrganizerIds);
   const confirmedParticipantIdsByAction = await loadConfirmedParticipantIds(supabase, validatedActions);
-  facts.push(...buildActionMilestoneFacts(
+  const milestones = buildActionMilestoneFacts(
     userId,
     validatedActions,
     canonicalOrganizerIds,
     confirmedParticipantIdsByAction,
-  ));
+  );
+  facts.push(...milestones.facts);
   const regularityAwards = computeMonthlyRegularityAwards(actions);
   for (const award of regularityAwards) {
     facts.push(sourceFact({
@@ -170,5 +190,15 @@ export async function buildActionFacts(
       metadata: { cycleIndex: award.cycleIndex, requiredPerType: award.requiredPerType },
     }));
   }
-  return { facts, validatedActions, balance, regularityCount: regularityAwards.length };
+  const engagementProofs = [
+    ...milestones.engagementProofs,
+    ...facts.flatMap((fact) => {
+      if (fact.mechanicId !== "organisation" || fact.sourceTable !== "actions") return [];
+      const action = validatedActions.find((row) => row.id === fact.sourceId);
+      return action?.data_provenance === "real" && action.moderation_visibility !== "hidden"
+        ? [{ ownerId: userId, kind: "organization" as const, sourceId: action.id, occurredOn: fact.occurredOn, actionId: action.id }]
+        : [];
+    }),
+  ];
+  return { facts, validatedActions, balance, regularityCount: regularityAwards.length, engagementProofs };
 }

@@ -102,7 +102,7 @@ describe("CURRENT gamification registry", () => {
     expect(CURRENT_INFINITE_PROGRESSIONS.find((entry) => entry.id === "product_feedback"))
       .toMatchObject({ label: "Amélioration du produit", metric: "accepted_product_feedbacks" });
 
-    expect(CURRENT_MILESTONES).toHaveLength(16);
+    expect(CURRENT_MILESTONES).toHaveLength(25);
     expect(CURRENT_MILESTONES.every((entry) =>
       (entry.xpAwarded > 0 && entry.category === "XP_MILESTONE") ||
       (entry.xpAwarded === 0 && entry.category === "BADGE_ONLY"),
@@ -125,6 +125,10 @@ describe("CURRENT gamification registry", () => {
         "parrainage_utile",
         "premiere_trace_utile",
         "spogomi_first_referee",
+        "engagement_milestone:terrain_cartographie",
+        "engagement_milestone:terrain_apprentissage",
+        "engagement_milestone:bilan_complet",
+        "engagement_milestone:contributeur_complet",
       ].sort());
   });
 

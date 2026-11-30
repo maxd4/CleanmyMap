@@ -35,13 +35,13 @@ describe("terrain progressions", () => {
     });
 
     expect(progressions.participation.currentBadge?.label).toBe("Gardien");
-    expect(progressions.participation.nextBadge?.label).toBe("Gardien");
+    expect(progressions.participation.nextBadge?.label).toBe("Participant 40");
     expect(progressions.organisation.currentBadge?.label).toBe("Pilier II");
     expect(progressions.organisation.nextBadge?.label).toBe("Pilier III");
     expect(progressions.exploration.currentBadge?.label).toBe("Maître des Cartes");
-    expect(progressions.exploration.nextBadge?.label).toBe("Maître des Cartes");
+    expect(progressions.exploration.nextBadge?.label).toBe("Maître des Cartes 60");
     expect(progressions.clean_zones.currentBadge?.label).toBe("Eden");
-    expect(progressions.clean_zones.nextBadge?.label).toBe("Eden");
+    expect(progressions.clean_zones.nextBadge?.label).toBe("Eden 50");
   });
 
   it("attributes XP to the matching terrain progression only", () => {

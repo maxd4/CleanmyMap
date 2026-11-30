@@ -1,5 +1,4 @@
 import {
-  CURRENT_GAMIFICATION_RULES_REVISION,
   CURRENT_GAMIFICATION_RULES_VERSION,
 } from "./progression-types";
 import type {
@@ -125,7 +124,7 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     scale: "gem",
     infinite: true,
     visibility: "authorized_moderation",
-    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+    introducedInRulesRevision: 17,
   }),
   defineCurrentProgression({
     id: "cartography",
@@ -137,7 +136,7 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     badgeFamily: "cartography",
     scale: "cartography",
     infinite: true,
-    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+    introducedInRulesRevision: 17,
   }),
   defineCurrentProgression({
     id: "product_feedback",
@@ -149,6 +148,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     badgeFamily: "product-feedback",
     scale: "gem",
     infinite: true,
-    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+    introducedInRulesRevision: 17,
   }),
 ] as const satisfies readonly GamificationProgressionDefinition[];

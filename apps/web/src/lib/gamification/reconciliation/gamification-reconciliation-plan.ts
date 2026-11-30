@@ -103,6 +103,7 @@ const CURRENT_SOURCE_TABLES = new Set([
   "action_geometry_contributions",
   "spogomi_recognition_attestations",
   "community_bug_reports",
+  "engagement_composite",
   "action_role_attestations",
 ]);
 

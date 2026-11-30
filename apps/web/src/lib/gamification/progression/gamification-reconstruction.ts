@@ -22,6 +22,7 @@ export type GamificationFacts = {
   progressionCounters?: Readonly<Record<string, number>>;
   /** Applicable CURRENT mechanics, including mechanics with no source fact yet. */
   applicableMechanicIds?: readonly string[];
+  engagementCollections?: readonly { id: string; label: string; count: number; currentTier: number; nextTier: number }[];
 };
 
 export type ExpectedGamificationEvent = {

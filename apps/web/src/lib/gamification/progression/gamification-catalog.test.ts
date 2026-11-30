@@ -135,11 +135,11 @@ describe("buildGamificationCatalog", () => {
 
     expect(catalog.find((item) => item.id === "moderation")).toMatchObject({
       state: "in_progress",
-      isNewSinceLastRulesMigration: true,
+      isNewSinceLastRulesMigration: false,
     });
     expect(catalog.find((item) => item.id === "boucle_bouclee")).toMatchObject({
       state: "completed",
-      isNewSinceLastRulesMigration: true,
+      isNewSinceLastRulesMigration: false,
     });
   });
 

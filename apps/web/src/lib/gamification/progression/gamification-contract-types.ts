@@ -1,7 +1,7 @@
 export type ProgressionStatusPhase = "pending" | "validated" | "rejected";
 
-export const CURRENT_GAMIFICATION_RULES_VERSION = "gamification-2026.10-v1" as const;
-export const CURRENT_GAMIFICATION_RULES_REVISION = 17 as const;
+export const CURRENT_GAMIFICATION_RULES_VERSION = "gamification-2026.11-v1" as const;
+export const CURRENT_GAMIFICATION_RULES_REVISION = 18 as const;
 
 export type GamificationCategory =
   | "XP_PROGRESSION"
@@ -26,6 +26,12 @@ export type GamificationXpPolicy =
       kind: "specialization_thresholds";
       version: string;
       xpPerTier: number;
+    }
+  | {
+      kind: "engagement_collection_thresholds";
+      version: string;
+      xpPerTier: number;
+      firstTierXp: 0;
     }
   | {
       kind: "fixed_one_shot";
@@ -100,6 +106,8 @@ export type ProgressionEventType =
   | "moderation_multi_family"
   | "product_feedback_accepted"
   | "spogomi_first_referee_certified"
+  | "engagement_collection_tier"
+  | "engagement_milestone_unlock"
   | "terrain_specialization_tier_unlock"
   | "territorial_legend_reward";
 
@@ -135,7 +143,16 @@ export type CurrentMilestoneId =
   | "premiere_validation_participation"
   | "premiere_correction_impact_justifiee"
   | "moderateur_polyvalent"
-  | "spogomi_first_referee";
+  | "spogomi_first_referee"
+  | "engagement_milestone:terrain_cartographie"
+  | "engagement_milestone:terrain_apprentissage"
+  | "engagement_milestone:bilan_complet"
+  | "engagement_milestone:mobilisation_responsable"
+  | "engagement_milestone:terrain_produit"
+  | "engagement_milestone:feedback_polyvalent"
+  | "engagement_milestone:parrain_actif"
+  | "engagement_milestone:terrain_zones_propres"
+  | "engagement_milestone:contributeur_complet";
 
 type ImpactBadgeId = "mohs_waste" | "mohs_butts";
 

@@ -2,7 +2,7 @@ import {
   CURRENT_MILESTONES,
 } from "./current-milestones";
 import { CURRENT_INFINITE_PROGRESSIONS } from "./current-progressions";
-import { CLEAN_ZONES_TIERS, EXPLORER_TIERS, PARTICIPANT_TIERS } from "../badges/families";
+import { cleanZoneTiersThrough, explorerTiersThrough, participantTiersThrough } from "../badges/families";
 import { ACTION_BALANCE_GEM_CONFIG } from "./action-balance-calculation";
 import { MONTHLY_REGULARITY_GEM_GRADES } from "./monthly-regularity";
 import { buildGemGradeCatalog, MODERATION_GEM_CONFIG, ORGANISATION_GEM_CONFIG } from "./gem-progression";
@@ -27,6 +27,7 @@ import {
   TERRAIN_SPECIALIZATION_INTRODUCED_REVISION,
 } from "./terrain-specializations";
 import { CURRENT_TERRITORIAL_LEGEND_MECHANICS } from "./gamification-registry";
+import { ENGAGEMENT_COLLECTIONS, ENGAGEMENT_MILESTONES, ENGAGEMENT_POLICY_VERSION } from "./engagement-expansion-policy";
 
 type GamificationAwardPolicy =
   | { kind: "fixed"; amount: number }
@@ -62,9 +63,9 @@ const EVENT_TYPES = Object.keys(gamificationEventRegistry()) as ProgressionEvent
 
 function thresholdsForProgression(id: string): readonly number[] {
   switch (id) {
-    case "participation": return PARTICIPANT_TIERS.map((tier) => tier.threshold);
-    case "exploration": return EXPLORER_TIERS.map((tier) => tier.min);
-    case "clean_zones": return CLEAN_ZONES_TIERS.map((tier) => tier.threshold);
+    case "participation": return participantTiersThrough(40).map((tier) => tier.threshold);
+    case "exploration": return explorerTiersThrough(60).map((tier) => tier.min);
+    case "clean_zones": return cleanZoneTiersThrough(50).map((tier) => tier.threshold);
     case "regularity": return MONTHLY_REGULARITY_GEM_GRADES.map((grade) => grade.threshold);
     case "versatility": return buildGemGradeCatalog(ACTION_BALANCE_GEM_CONFIG).map((grade) => grade.threshold);
     case "organisation": return buildGemGradeCatalog(ORGANISATION_GEM_CONFIG).map((grade) => grade.threshold);
@@ -187,10 +188,44 @@ function buildCurrentRules(): GamificationRulesV1 {
     introducedInRulesRevision: mechanic.introducedInRulesRevision,
   }));
 
+  const engagementCollectionRules: GamificationRule[] = ENGAGEMENT_COLLECTIONS.map((collection) => ({
+    mechanicId: `engagement_collection:${collection.id}`,
+    category: collection.xp > 0 ? "XP_PROGRESSION" : "BADGE_ONLY",
+    eventType: "engagement_collection_tier",
+    progressionId: collection.xp > 0 ? collection.parent : null,
+    milestoneId: null,
+    badgeId: `engagement_collection:${collection.id}`,
+    sourceDomain: `engagement_expansion:${collection.proof}`,
+    xpPolicy: collection.xp > 0
+      ? { kind: "engagement_collection_thresholds", version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 }
+      : { kind: "none", reason: "Collection évolutive sans XP dédiée." },
+    awardPolicy: { kind: "fact", field: "xpAwarded" },
+    eligibility: { kind: "canonical_fact", factKey: `engagement_collection:${collection.id}` },
+    thresholds: [],
+    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  }));
+
+  const engagementMilestoneRules: GamificationRule[] = ENGAGEMENT_MILESTONES.map((milestone) => ({
+    mechanicId: `engagement_milestone:${milestone.id}`,
+    category: milestone.xp > 0 ? "XP_MILESTONE" : "BADGE_ONLY",
+    eventType: "engagement_milestone_unlock",
+    progressionId: null,
+    milestoneId: `engagement_milestone:${milestone.id}`,
+    badgeId: `engagement_milestone:${milestone.id}`,
+    sourceDomain: "engagement_expansion_policy + preuves métier qualifiées",
+    xpPolicy: milestone.xp > 0
+      ? { kind: "fixed_one_shot", amount: milestone.xp }
+      : { kind: "none", reason: "Jalon descriptif sans XP supplémentaire." },
+    awardPolicy: milestone.xp > 0 ? { kind: "fixed", amount: milestone.xp } : { kind: "none" },
+    eligibility: { kind: "canonical_fact", factKey: `engagement_milestone:${milestone.id}` },
+    thresholds: [],
+    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  }));
+
   return {
     version: CURRENT_GAMIFICATION_RULES_VERSION,
     rulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
-    mechanics: [...eventRules, ...terrainSpecializationRules, ...territorialLegendRules, ...nonGamifiedRules],
+    mechanics: [...eventRules, ...terrainSpecializationRules, ...territorialLegendRules, ...engagementCollectionRules, ...engagementMilestoneRules, ...nonGamifiedRules],
   };
 }
 

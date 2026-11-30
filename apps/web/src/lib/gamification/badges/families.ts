@@ -142,6 +142,33 @@ export const PARTICIPANT_TIERS: readonly BadgeTierDefinition[] = [
   { threshold: 30, id: "participant-30", label: "Gardien", iconVariant: "guardian", visualVariant: "cosmic", tooltip: "Ambassadeur de terrain", xp: 1 },
 ] as const;
 
+/** Historical tiers are stable; subsequent participation thresholds continue every ten confirmed attendances. */
+export function participantTiersThrough(current: number): readonly BadgeTierDefinition[] {
+  const tiers = [...PARTICIPANT_TIERS];
+  for (let threshold = 40; threshold <= Math.max(40, Math.trunc(current)); threshold += 10) {
+    tiers.push({ threshold, id: `participant-${threshold}`, label: `Participant ${threshold}`, iconVariant: "guardian", visualVariant: "cosmic", tooltip: `${threshold} participations confirmées`, xp: 1 });
+  }
+  return tiers;
+}
+
+/** Exploration uses the same established badge family and continues every ten distinct visited places. */
+export function explorerTiersThrough(current: number): readonly ExplorerTier[] {
+  const tiers = [...EXPLORER_TIERS];
+  for (let min = 60; min <= Math.max(60, Math.trunc(current)); min += 10) {
+    tiers.push({ min, max: min + 9, id: `explorer-cosmic-${min}`, title: `Maître des Cartes ${min}`, icon: "🔭", texture: "/images/textures/cosmic-holo.svg" });
+  }
+  return tiers;
+}
+
+/** Clean-zone continuation is badge-only; the existing per-zone XP remains the sole award. */
+export function cleanZoneTiersThrough(current: number): readonly BadgeTierDefinition[] {
+  const tiers = [...CLEAN_ZONES_TIERS];
+  for (let threshold = 50; threshold <= Math.max(50, Math.trunc(current)); threshold += 10) {
+    tiers.push({ threshold, id: `clean-zones-eden-${threshold}`, label: `Eden ${threshold}`, iconVariant: "eden", visualVariant: "precious", tooltip: `${threshold} zones propres validées ou nettoyées`, xp: 0 });
+  }
+  return tiers;
+}
+
 const QUIZ_TYPE_PROGRESS_TIERS: readonly QuizProgressionTierDefinition[] = [
   {
     id: "quiz-type-50",
@@ -239,12 +266,13 @@ export function buildExplorerFamily(currentPlaces: number): {
   summary: GamificationExplorerSummary;
 } {
   const current = Math.max(0, Math.trunc(currentPlaces));
+  const tiers = explorerTiersThrough(current + 10);
   const highestTierReached = getHighestExplorerTier(current);
 
-  const nextTier: ExplorerTier | null = EXPLORER_TIERS.find((tier) => tier.min > highestTierReached.min) ?? null;
+  const nextTier: ExplorerTier | null = tiers.find((tier) => tier.min > highestTierReached.min) ?? null;
   const zonesToNext = nextTier ? Math.max(0, nextTier.min - current) : 0;
 
-  const badges = EXPLORER_TIERS.map((tier) => {
+  const badges = tiers.map((tier) => {
     const unlocked = current >= tier.min;
     const tierCurrent = Math.max(
       0,
@@ -275,12 +303,12 @@ export function buildExplorerFamily(currentPlaces: number): {
 
 export function buildCleanZonesBadges(cleanZonesCount: number): GamificationBadgeEntry[] {
   const current = Math.max(0, Math.trunc(cleanZonesCount));
-  return CLEAN_ZONES_TIERS.map((tier) => buildTierBadge(tier, current, "clean-zones"));
+  return cleanZoneTiersThrough(current + 10).map((tier) => buildTierBadge(tier, current, "clean-zones"));
 }
 
 export function buildParticipantBadges(participationCount: number): GamificationBadgeEntry[] {
   const current = Math.max(0, Math.trunc(participationCount));
-  return PARTICIPANT_TIERS.map((tier) => buildTierBadge(tier, current, "participant"));
+  return participantTiersThrough(current + 10).map((tier) => buildTierBadge(tier, current, "participant"));
 }
 
 export function buildOrganisationBadges(organisedActionsCount: number): GamificationBadgeEntry[] {
@@ -342,7 +370,7 @@ function getHighestExplorerTier(currentPlaces: number) {
   const current = Math.max(0, Math.trunc(currentPlaces));
   let highestTierReached: ExplorerTier = EXPLORER_TIERS[0]!;
 
-  for (const tier of EXPLORER_TIERS) {
+  for (const tier of explorerTiersThrough(current)) {
     if (current >= tier.min) {
       highestTierReached = tier;
     }

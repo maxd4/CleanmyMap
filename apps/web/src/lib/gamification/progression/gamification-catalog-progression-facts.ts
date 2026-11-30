@@ -1,7 +1,7 @@
 import type { loadGamificationUserCounters } from "./counters";
 import { ACTION_BALANCE_GEM_CONFIG } from "./action-balance-calculation";
 import type { loadActionBalanceSummary } from "./action-balance";
-import { CLEAN_ZONES_TIERS, EXPLORER_TIERS, PARTICIPANT_TIERS } from "../badges/families";
+import { cleanZoneTiersThrough, explorerTiersThrough, participantTiersThrough } from "../badges/families";
 import type { loadCleanZoneSourcesForUser } from "../badges/listing";
 import type { loadQuizLearningProgression } from "./quiz-learning-progression";
 import { MONTHLY_REGULARITY_GEM_CONFIG, type computeMonthlyRegularitySummary } from "./monthly-regularity";
@@ -56,8 +56,8 @@ function progressionTiersFromLabeled(
   }));
 }
 
-function progressionTiersFromExplorer() {
-  return EXPLORER_TIERS.map((tier) => ({
+function progressionTiersFromExplorer(current: number) {
+  return explorerTiersThrough(current + 10).map((tier) => ({
     id: tier.id,
     title: tier.title,
     threshold: tier.min,
@@ -80,8 +80,8 @@ function buildPrimaryProgressionFacts({
     participation: {
       currentValue: counters.participationCount,
       started: counters.participationCount > 0,
-      tiers: progressionTiersFromLabeled(PARTICIPANT_TIERS),
-      continuationTitle: continuationTitleFromTiers(PARTICIPANT_TIERS),
+      tiers: progressionTiersFromLabeled(participantTiersThrough(counters.participationCount + 10)),
+      continuationTitle: continuationTitleFromTiers(participantTiersThrough(counters.participationCount + 10)),
     },
     organisation: {
       currentValue: counters.completeActionsCount,
@@ -91,14 +91,14 @@ function buildPrimaryProgressionFacts({
     exploration: {
       currentValue: counters.visitedPlacesCount,
       started: counters.visitedPlacesCount > 0,
-      tiers: progressionTiersFromExplorer(),
-      continuationTitle: continuationTitleFromTiers(EXPLORER_TIERS),
+      tiers: progressionTiersFromExplorer(counters.visitedPlacesCount),
+      continuationTitle: continuationTitleFromTiers(explorerTiersThrough(counters.visitedPlacesCount + 10)),
     },
     clean_zones: {
       currentValue: cleanZoneSources.length,
       started: cleanZoneSources.length > 0,
-      tiers: progressionTiersFromLabeled(CLEAN_ZONES_TIERS),
-      continuationTitle: continuationTitleFromTiers(CLEAN_ZONES_TIERS),
+      tiers: progressionTiersFromLabeled(cleanZoneTiersThrough(cleanZoneSources.length + 10)),
+      continuationTitle: continuationTitleFromTiers(cleanZoneTiersThrough(cleanZoneSources.length + 10)),
     },
     cartography: {
       currentValue: cartographyCount,

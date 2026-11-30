@@ -1,4 +1,4 @@
-import { EXPLORER_TIERS, PARTICIPANT_TIERS } from "../badges/families";
+import { explorerTiersThrough, participantTiersThrough } from "../badges/families";
 import { occurredOnAtThreshold, occurredOnFrom } from "./gamification-fact-timestamps";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 
@@ -15,7 +15,7 @@ export function appendCounterFacts(
 ): void {
   const participationFactRows = participantRows as Array<{ joined_at?: string; updated_at?: string }>;
   const visitedFactRows = visitedRows as Array<{ place_label?: string; created_at?: string }>;
-  for (const tier of PARTICIPANT_TIERS) {
+  for (const tier of participantTiersThrough(counters.participationCount)) {
     if (tier.threshold > 0 && counters.participationCount >= tier.threshold) {
       facts.push(sourceFact({
         mechanicId: "participation",
@@ -30,7 +30,7 @@ export function appendCounterFacts(
       }));
     }
   }
-  for (const tier of EXPLORER_TIERS) {
+  for (const tier of explorerTiersThrough(counters.visitedPlacesCount)) {
     if (tier.min > 0 && counters.visitedPlacesCount >= tier.min) {
       facts.push(sourceFact({
         mechanicId: "exploration",

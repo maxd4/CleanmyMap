@@ -80,6 +80,15 @@ export type GamificationSummary = {
   nextLevel: GamificationSummaryNextLevel;
   progressions: GamificationSummaryProgression[];
   milestones: GamificationSummaryMilestone[];
+  engagementCollections?: Array<{
+    id: string;
+    label: string;
+    count: number;
+    currentBadge: GamificationBadgeReference | null;
+    nextBadge: GamificationBadgeReference;
+    remaining: number;
+    xpRecorded: number;
+  }>;
   terrainSpecializations?: TerrainSpecializationProgression[];
   xpReconciliation: {
     progressionXp: number;
@@ -262,6 +271,7 @@ export function buildGamificationSummary(input: {
     lastAcknowledgedRulesRevision: number;
   };
   terrainSpecializations?: readonly TerrainSpecializationProgression[];
+  engagementCollections?: readonly { id: string; label: string; count: number; currentTier: number; nextTier: number }[];
 }): GamificationSummary {
   const contributions = buildXpContributions(input.events);
   const progressions = input.catalog
@@ -271,6 +281,22 @@ export function buildGamificationSummary(input: {
   const milestones = input.catalog
     .filter((item): item is CatalogMilestoneItem => item.kind === "milestone" && Boolean(item.milestone))
     .map((item) => buildSummaryMilestone(item, contributions.milestones.get(item.id as CurrentMilestoneId) ?? 0));
+  const engagementCollections = (input.engagementCollections ?? []).map((collection) => {
+    const tierLabel = (tier: number) => `${collection.label} — ${tier}`;
+    const xpRecorded = input.events.reduce((total, event) => {
+      const metadata = asMetadata(event.metadata);
+      return metadata.mechanicId === collection.id ? total + asFiniteNumber(event.xp_awarded) : total;
+    }, 0);
+    return {
+      id: collection.id,
+      label: collection.label,
+      count: collection.count,
+      currentBadge: collection.currentTier > 0 ? badgeReference(collection.id, tierLabel(collection.currentTier)) : null,
+      nextBadge: badgeReference(collection.id, tierLabel(collection.nextTier))!,
+      remaining: Math.max(0, collection.nextTier - collection.count),
+      xpRecorded,
+    };
+  });
 
   const progressionXp = [...contributions.progressions.values()].reduce((sum, value) => sum + value, 0);
   const milestoneXp = [...contributions.milestones.values()].reduce((sum, value) => sum + value, 0);
@@ -286,6 +312,7 @@ export function buildGamificationSummary(input: {
     nextLevel: input.nextLevel,
     progressions,
     milestones,
+    engagementCollections,
     terrainSpecializations: [...(input.terrainSpecializations ?? [])],
     xpReconciliation: {
       progressionXp,

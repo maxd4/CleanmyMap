@@ -13,8 +13,14 @@ function milestone(overrides: Partial<GamificationSummaryMilestone> = {}): Gamif
 }
 
 function summary(overrides: Partial<GamificationSummary> = {}): GamificationSummary {
-  return { xpTotal: 1, currentLevel: 1, potentialLevel: 1, nextLevel: {} as GamificationSummary["nextLevel"], progressions: [progression(), progression({ id: "exploration", label: "Exploration", currentValue: 0, currentTier: undefined, currentBadge: null, progressPercent: 0, xpContribution: 0, state: "not_started" })], milestones: [milestone(), milestone({ id: "boucle_bouclee", label: "Boucle bouclée", awardCategory: "XP_MILESTONE", category: "XP_MILESTONE", grantsXp: true, xpAmountOrPolicy: { kind: "fixed_one_shot", amount: 1 }, state: "in_progress", achieved: false, achievedAt: null, progressCurrent: 1, progressTarget: 2, progressPercent: 50 })], xpReconciliation: { progressionXp: 1, milestoneXp: 0, compatibilityXp: 0, total: 1, isBalanced: true }, rulesMigration: { currentAppliedRulesRevision: 17, lastAcknowledgedRulesRevision: 17, latestRulesRevision: 17, hasUnacknowledgedChanges: false }, ...overrides };
+  return { xpTotal: 1, currentLevel: 1, potentialLevel: 1, nextLevel: {} as GamificationSummary["nextLevel"], progressions: [progression(), progression({ id: "exploration", label: "Exploration", currentValue: 0, currentTier: undefined, currentBadge: null, progressPercent: 0, xpContribution: 0, state: "not_started" })], milestones: [milestone(), milestone({ id: "boucle_bouclee", label: "Boucle bouclée", awardCategory: "XP_MILESTONE", category: "XP_MILESTONE", grantsXp: true, xpAmountOrPolicy: { kind: "fixed_one_shot", amount: 1 }, state: "in_progress", achieved: false, achievedAt: null, progressCurrent: 1, progressTarget: 2, progressPercent: 50 })], engagementCollections: [], xpReconciliation: { progressionXp: 1, milestoneXp: 0, compatibilityXp: 0, total: 1, isBalanced: true }, rulesMigration: { currentAppliedRulesRevision: 17, lastAcknowledgedRulesRevision: 17, latestRulesRevision: 17, hasUnacknowledgedChanges: false }, ...overrides };
 }
+
+const collection: NonNullable<GamificationSummary["engagementCollections"]>[number] = {
+  id: "engagement_collection:mobilisation", label: "Mobilisation", count: 3,
+  currentBadge: { id: "engagement_collection:mobilisation", label: "Mobilisation — 3" },
+  nextBadge: { id: "engagement_collection:mobilisation", label: "Mobilisation — 5" }, remaining: 2, xpRecorded: 0.5,
+};
 
 function render(view: CatalogView, value = summary()) {
   return renderToStaticMarkup(createElement(GamificationCatalogPanel, { summary: value, loading: false, error: null, locale: "fr", view }));
@@ -28,6 +34,20 @@ describe("Gamification catalog views", () => {
     expect(selectCatalogItems(value, "discover").progressions.map((item) => item.id)).toEqual(["exploration"]);
     expect(selectCatalogItems(value, "acquired").milestones.map((item) => item.id)).toEqual(["parcours_documente"]);
     expect(selectCatalogItems(value, "active").milestones.map((item) => item.id)).toEqual(["boucle_bouclee"]);
+  });
+
+  it("shows private engagement collection counts, current and next tier without proof references", () => {
+    const value = summary({ engagementCollections: [collection, { ...collection, id: "engagement_collection:mesures", count: 0, currentBadge: null, remaining: 1, xpRecorded: 0 }] });
+    expect(selectCatalogItems(value, "acquired").engagementCollections.map((item) => item.id)).toEqual([collection.id]);
+    expect(selectCatalogItems(value, "active").engagementCollections.map((item) => item.id)).toEqual([collection.id]);
+    expect(selectCatalogItems(value, "discover").engagementCollections.map((item) => item.id)).toEqual(["engagement_collection:mesures"]);
+    const markup = render("active", value);
+    expect(markup).toContain("Mobilisation — 3");
+    expect(markup).toContain("Mobilisation — 5");
+    expect(markup).toContain("Action organisée avec des participants confirmés.");
+    expect(markup).toContain("2 preuves restantes");
+    expect(markup).toContain("0.5 XP enregistrée");
+    expect(markup).not.toContain("sourceId");
   });
 
   it("only displays earned tiers and deduplicates the current tier", () => {

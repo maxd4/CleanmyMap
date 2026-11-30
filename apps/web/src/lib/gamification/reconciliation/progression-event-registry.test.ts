@@ -156,6 +156,8 @@ describe("progression event registry", () => {
       "collective_rsvp_yes_pending",
       "community_ops_update",
       "community_referral_invite",
+      "engagement_collection_tier",
+      "engagement_milestone_unlock",
       "explorer_tier_unlock",
       "form_bonus",
       "form_tier_unlock",
@@ -279,6 +281,15 @@ describe("progression event registry", () => {
       "premiere_correction_impact_justifiee",
       "moderateur_polyvalent",
       "spogomi_first_referee",
+      "engagement_milestone:terrain_cartographie",
+      "engagement_milestone:terrain_apprentissage",
+      "engagement_milestone:bilan_complet",
+      "engagement_milestone:mobilisation_responsable",
+      "engagement_milestone:terrain_produit",
+      "engagement_milestone:feedback_polyvalent",
+      "engagement_milestone:parrain_actif",
+      "engagement_milestone:terrain_zones_propres",
+      "engagement_milestone:contributeur_complet",
     ]);
     expect(currentMilestones().every((milestone) => milestone.oneShot)).toBe(true);
     expect(currentMilestones().every((milestone) => !("infinite" in milestone))).toBe(true);

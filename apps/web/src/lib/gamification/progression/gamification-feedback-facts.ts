@@ -20,6 +20,7 @@ type ProductFeedbackRow = {
 export type ProductFeedbackFacts = {
   count: number;
   facts: GamificationSourceFact[];
+  engagementProofs: Array<{ kind: "feedback_bug" | "feedback_idea" | "feedback_improvement"; sourceId: string; occurredOn: string }>;
 };
 
 function feedbackDate(row: ProductFeedbackRow): string {
@@ -79,7 +80,17 @@ export function buildProductFeedbackFacts(rows: unknown): ProductFeedbackFacts {
     })];
   });
 
-  return { count: acceptedRows.length, facts };
+  const engagementProofs = acceptedRows.flatMap((row) => {
+    if (!row.id || !row.report_type) return [];
+    const kindByReportType: Record<string, "feedback_bug" | "feedback_idea" | "feedback_improvement"> = {
+      bug: "feedback_bug",
+      idea: "feedback_idea",
+      improvement: "feedback_improvement",
+    };
+    const kind = kindByReportType[row.report_type];
+    return kind ? [{ kind, sourceId: row.id, occurredOn: feedbackDate(row) }] : [];
+  });
+  return { count: acceptedRows.length, facts, engagementProofs };
 }
 
 async function loadProductFeedbackRows(
@@ -103,7 +114,11 @@ export async function loadProductFeedbackFacts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ProductFeedbackFacts> {
-  return buildProductFeedbackFacts(await loadProductFeedbackRows(supabase, userId));
+  const result = buildProductFeedbackFacts(await loadProductFeedbackRows(supabase, userId));
+  return {
+    ...result,
+    engagementProofs: result.engagementProofs.map((proof) => ({ ...proof, ownerId: userId })),
+  };
 }
 
 export { PRODUCT_FEEDBACK_THRESHOLDS };

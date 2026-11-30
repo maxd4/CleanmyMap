@@ -12,6 +12,7 @@ import type {
 import { TERRAIN_SPECIALIZATIONS } from "./terrain-specializations";
 import { TERRITORIAL_LEGEND_LEVELS } from "../territorial-legends/types";
 import { territorialLegendFamilyId } from "../territorial-legends/rewards";
+import { ENGAGEMENT_COLLECTIONS, ENGAGEMENT_POLICY_VERSION } from "./engagement-expansion-policy";
 
 function progressionBadgeDefinition(
   progression: GamificationProgressionDefinition,
@@ -90,6 +91,24 @@ const CURRENT_TERRAIN_SPECIALIZATION_BADGE_DEFINITIONS = TERRAIN_SPECIALIZATIONS
   aliases: [],
 }));
 
+const CURRENT_ENGAGEMENT_COLLECTION_BADGE_DEFINITIONS = ENGAGEMENT_COLLECTIONS.map((collection) => ({
+  id: `engagement_collection:${collection.id}`,
+  family: `engagement:${collection.id}`,
+  status: "CURRENT" as const,
+  label: collection.label,
+  scale: "collection" as const,
+  metric: `${collection.proof}_count`,
+  sourceDomain: `engagement_expansion:${collection.proof}`,
+  visibility: "current_user" as const,
+  progressionId: collection.xp > 0 ? collection.parent : null,
+  subProgressionId: collection.id,
+  rule: { kind: "repeatable_collection" as const, description: `Progression évolutive selon ${collection.label}.` },
+  xpPolicy: collection.xp > 0
+    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 as const }
+    : { kind: "none" as const, reason: "Collection sans XP dédiée." },
+  aliases: [],
+}));
+
 /** Canonical identities for repeatable SPOGOMI collection instances. */
 export const CURRENT_SPOGOMI_BADGE_DEFINITIONS = [
   ["spogomi_collector", "Ramasseur SPOGOMI", "Collecte réellement effectuée et présence confirmée."],
@@ -143,6 +162,7 @@ export const CURRENT_TERRITORIAL_LEGEND_BADGE_DEFINITIONS = TERRITORIAL_LEGEND_L
 export const CURRENT_BADGE_DEFINITIONS = [
   ...CURRENT_INFINITE_PROGRESSIONS.map(progressionBadgeDefinition),
   ...CURRENT_TERRAIN_SPECIALIZATION_BADGE_DEFINITIONS,
+  ...CURRENT_ENGAGEMENT_COLLECTION_BADGE_DEFINITIONS,
   ...CURRENT_MILESTONES.map(milestoneBadgeDefinition),
   ...CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS.map(schoolCollectiveBadgeDefinition),
   ...CURRENT_SPOGOMI_BADGE_DEFINITIONS,
