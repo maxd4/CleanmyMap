@@ -190,6 +190,9 @@ Les statistiques de carte sont d'un autre niveau : `visibleCount` et
 `loadedCount` décrivent respectivement les objets cartographiques actuellement
 affichés et chargés dans le flux courant. Elles peuvent varier avec les filtres,
 la recherche ou le viewport sans modifier les KPI publics consolidés.
+Le journal et les exports Actions suivent les éléments filtrés de la vue ; un
+filtre local change donc leur périmètre et `visibleCount`, sans modifier
+`loadedCount` ni les six KPI globaux.
 
 Le journal public reste une table native. Il expose les date, lieu, type,
 tracé, lecture de pollution, impact/qualité et une action explicite ; les

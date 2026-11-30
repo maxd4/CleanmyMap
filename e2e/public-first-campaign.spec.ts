@@ -445,4 +445,69 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       "utf8",
     );
   });
+
+  test("map zone filtering updates the visible dataset and its CSV without changing global KPIs", async ({ page }) => {
+    const mapPayload = buildPublicMapPayload([
+      {
+        id: "e2e-filtered-map-1",
+        action_date: "2026-10-01",
+        location_label: "Quai test, 75020 Paris",
+        latitude: 48.8566,
+        longitude: 2.3522,
+        waste_kg: 12,
+        cigarette_butts: 200,
+        status: "approved",
+        created_by_clerk_id: null,
+        record_type: "action",
+        source: "actions",
+      },
+      {
+        id: "e2e-filtered-map-2",
+        action_date: "2026-10-02",
+        location_label: "Place test, 75010 Paris",
+        latitude: 48.86,
+        longitude: 2.36,
+        waste_kg: 4,
+        cigarette_butts: 30,
+        status: "approved",
+        created_by_clerk_id: null,
+        record_type: "action",
+        source: "actions",
+      },
+    ]);
+    const getMapRequestCount = await stubPublicMapResponse(page, mapPayload);
+
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    await expect.poll(() => getMapRequestCount(), { timeout: 30_000 }).toBeGreaterThan(0);
+
+    const viewData = page.getByRole("region", { name: "Données de la vue" });
+    const visibleCount = viewData.locator("p").filter({ hasText: /élément.*visible.*sur.*chargé/ });
+    await expect(visibleCount).toHaveText(/2 éléments visibles sur 2 chargés/);
+    const globalKpis = page.locator("section[aria-labelledby='actions-map-global-kpis-title']");
+    const kpisBeforeFiltering = await globalKpis.locator(".grid > div").allTextContents();
+    expect(kpisBeforeFiltering).toHaveLength(6);
+
+    await page.getByRole("button", { name: "Filtrer", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" }).fill("75020");
+    await expect(visibleCount).toHaveText(/1 élément visible sur 2 chargés/);
+    await expect(globalKpis.locator(".grid > div").allTextContents()).resolves.toEqual(kpisBeforeFiltering);
+
+    const exportButton = viewData.getByRole("button", { name: "Exporter la vue" });
+    await exportButton.focus();
+    await exportButton.press("Enter");
+    const csvOption = page.getByRole("menuitem", { name: /^CSV/ });
+    await expect(csvOption).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await csvOption.focus();
+    await csvOption.press("Enter");
+    const download = await downloadPromise;
+    const downloadPath = path.join(process.cwd(), "artifacts", "playwright", "downloads", "campaign-1b", download.suggestedFilename());
+    await mkdir(path.dirname(downloadPath), { recursive: true });
+    await download.saveAs(downloadPath);
+    const csvIds = parseCsvRecords((await readFile(downloadPath, "utf8")).replace(/^\uFEFF/, ""))
+      .slice(1)
+      .map((record) => record[0] ?? "");
+    expect(csvIds).toEqual(["e2e-filtered-map-1"]);
+  });
 });
