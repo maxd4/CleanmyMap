@@ -72,6 +72,26 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/spogomi-concurrency.mjs", /EXECUTED_DB_CONTRACT: SPOGOMI composition, lock, GPX, certificate, consolidation and closure republication safety passed\./],
 ]);
 
+// Object-level ownership for proofs whose scope is narrower than their SQL
+// references. A test may read shared tables without owning every contract on
+// those tables; only declared objects participate in migration selection.
+export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/action-statistical-public-views.pgtap.sql", [
+    "public.actions_map_feed",
+    "public.public_action_map_notes",
+    "public.public_action_map_preparation",
+    "public.public_action_map_observed_coverage",
+  ]],
+  ["apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql", [
+    "public.actions_map_feed",
+    "public.is_public_open_action_need",
+    "public.is_public_future_pre_action_v2",
+  ]],
+  ["apps/web/supabase/tests/public-action-map-reconstruction-projection.pgtap.sql", [
+    "public.public_action_map_preparation",
+  ]],
+]);
+
 function normalizePath(filePath) {
   return filePath.replaceAll("\\", "/");
 }

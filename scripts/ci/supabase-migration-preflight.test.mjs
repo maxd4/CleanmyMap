@@ -254,6 +254,38 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
   assert.ok(wrongProvenance.causes.some((cause) => cause.code === "SENSITIVE_PROOF_INVALID"));
 });
 
+test("selects map projection proofs by modified contract, not shared table references", () => {
+  const migration = "20261130000001_public_map_notes_projection.sql";
+  const mapProofs = [
+    "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
+    "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+  ];
+  const unrelatedProofs = [
+    "apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql",
+    "apps/web/supabase/tests/spogomi-registration-quiz.sql",
+    "apps/web/supabase/tests/spogomi-referee-qualification.sql",
+    "apps/web/supabase/tests/reports-persistent-contract.sql",
+  ];
+  const { digests, missingFiles, missingProofDeclarations } = buildSensitiveExpectedDigests([{
+    id: migration.slice(0, 14),
+    file: migration,
+    securityDefinerChanges: true,
+    modifiedObjects: [
+      "public.public_action_map_observed_coverage",
+      "public.public_action_map_notes",
+      "public.actions_map_feed",
+    ],
+    // Shared tables are read by the RPC but are not changed by this migration.
+    referencedObjects: ["public.actions", "public.spotter_sites"],
+  }]);
+
+  assert.deepEqual(missingFiles, []);
+  assert.deepEqual(missingProofDeclarations, []);
+  const selected = Object.keys(digests);
+  for (const proof of mapProofs) assert.ok(selected.includes(proof), `${proof} remains required`);
+  for (const proof of unrelatedProofs) assert.ok(!selected.includes(proof), `${proof} has no declared dependency`);
+});
+
 test("classifies RLS, grants, triggers, security definer and transaction locks as sensitive and blocks without proof", () => {
   for (const [label, flag] of [
     ["rls", { rlsPolicyChanges: true }],

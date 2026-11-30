@@ -14,6 +14,7 @@ import {
 import { findRlsContractFindings } from "../../apps/web/scripts/supabase-security-advisors.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
+import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationsRoot = path.join(repoRoot, "apps", "web", "supabase", "migrations");
@@ -111,6 +112,15 @@ function extractReferencedObjects(sql) {
   return [...new Set(references)];
 }
 
+function extractModifiedObjects(sql) {
+  const objects = new Set(extractCreatedObjects(sql));
+  const ddl = /\b(?:alter|drop)\s+(?:table|function|procedure|view|materialized\s+view|type|sequence)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)/gi;
+  for (const match of sql.matchAll(ddl)) objects.add(`public.${match[1].toLowerCase()}`);
+  const policyTarget = /\b(?:create|alter|drop)\s+policy\s+[a-z0-9_]+\s+on\s+(?:public\.)?([a-z0-9_]+)/gi;
+  for (const match of sql.matchAll(policyTarget)) objects.add(`public.${match[1].toLowerCase()}`);
+  return [...objects];
+}
+
 function analyzeMigration(entry, creationIndex) {
   const sql = entry.sql;
   const sqlClassification = classifyMigrationSql(sql, entry);
@@ -121,6 +131,7 @@ function analyzeMigration(entry, creationIndex) {
   const transactionLockChanges = /\block\s+table\b|\bpg_advisory_(?:xact_)?lock\b|\bset\s+(?:local\s+)?transaction\b/i.test(sql);
   const rpcChanges = /\b(?:create|replace|drop)\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(sql);
   const createdObjects = extractCreatedObjects(sql);
+  const modifiedObjects = extractModifiedObjects(sql);
   const referencedObjects = extractReferencedObjects(sql);
   const dependencyMigrations = referencedObjects
     .filter((objectName) => creationIndex.has(objectName) && creationIndex.get(objectName) < entry.index)
@@ -140,6 +151,7 @@ function analyzeMigration(entry, creationIndex) {
     transactionLockChanges,
     rpcChanges,
     createdObjects,
+    modifiedObjects,
     referencedObjects,
     dependencyMigrations: [...new Set(dependencyMigrations)],
     forwardDependencies,
@@ -242,28 +254,20 @@ function normalizedFileSha256(filePath) {
 }
 
 function findMatchingProofFiles(analysis, root = repoRoot) {
-  const objects = new Set([
-    ...(analysis.createdObjects ?? []),
-    ...(analysis.referencedObjects ?? []),
-  ]);
-  if (objects.size === 0) return [];
-  const matches = [];
-  const candidateDirs = [
-    { rel: "apps/web/supabase/tests", pattern: /\.sql$/ },
-    { rel: "e2e", pattern: /(?:\.sql|-concurrency\.mjs)$/ },
-  ];
-  for (const { rel, pattern } of candidateDirs) {
-    const absDir = path.join(root, rel);
-    if (!fs.existsSync(absDir)) continue;
-    for (const file of fs.readdirSync(absDir).filter((name) => pattern.test(name)).sort()) {
-      const relPath = `${rel}/${file}`;
-      const content = fs.readFileSync(path.join(absDir, file), "utf8").toLowerCase();
-      if ([...objects].some((objectName) => content.includes(objectName))) {
-        matches.push(relPath);
-      }
-    }
-  }
-  return matches;
+  const inventory = inventorySqlProofs(root);
+  const canonicalProofs = [...inventory.pgtap, ...inventory.contracts, ...inventory.multisession];
+  const modifiedObjects = new Set(analysis.modifiedObjects ?? analysis.createdObjects ?? []);
+  if (modifiedObjects.size === 0) return canonicalProofs;
+
+  const mappings = [...SQL_PROOF_OBJECTS.entries()]
+    .filter(([proofPath]) => canonicalProofs.includes(proofPath));
+  const knownObjects = new Set(mappings.flatMap(([, objects]) => objects));
+  const unresolved = [...modifiedObjects].some((objectName) => !knownObjects.has(objectName));
+  if (unresolved) return canonicalProofs;
+
+  return mappings
+    .filter(([, objects]) => objects.some((objectName) => modifiedObjects.has(objectName)))
+    .map(([proofPath]) => proofPath);
 }
 
 export function buildSensitiveExpectedDigests(
