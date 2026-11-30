@@ -145,6 +145,7 @@ describe("Gamification catalog views", () => {
     expect(markup).toContain("Prochain grade");
     expect(markup).toContain("Palier 6");
     expect(markup).toContain('data-badge-scale="participant"');
+    expect(markup).toContain('data-badge-variant="mission"');
     const album=render("badges",summary({progressions:[item]}));
     expect(album).toContain("Historique des grades");
     expect(album).toContain("Engagement");

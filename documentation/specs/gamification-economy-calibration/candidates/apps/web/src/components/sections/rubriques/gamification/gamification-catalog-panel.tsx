@@ -139,7 +139,7 @@ function ProgressionCard({ item, fr, acquired }: { item: Progression; fr: boolea
   const next = item.nextTier?.label ?? item.nextBadge?.label;
   return <article id={acquired ? `acquired-progression-${item.id}` : `progression-${item.id}`} tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-rose-100 bg-white p-4 space-y-3 min-w-0">
     <div className="flex items-start gap-3">
-      <BadgeEmblem missionId={item.id} label={item.label} acquired={Boolean(current)} rank={item.visualGrades?.current?.rank ?? item.visualGrades?.next.rank} compact />
+      <BadgeEmblem missionId={item.id} label={item.label} acquired={Boolean(current)} variant={acquired ? "emblem" : "mission"} rank={acquired ? item.visualGrades?.current?.rank : undefined} compact />
       <div className="min-w-0 flex-1"><h3 className="font-bold cmm-text-primary">{item.label}</h3><p className="cmm-text-small cmm-text-secondary">{item.currentValue} {item.metricLabel}</p></div>
       {item.isNewSinceLastRulesMigration ? <span className="text-xs font-bold text-emerald-800">{fr ? "Nouveau" : "New"}</span> : null}
     </div>
