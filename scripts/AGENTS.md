@@ -132,6 +132,10 @@ scripts dépendants sont analysés une fois chacun par calcul de sélection. Le
 préflight du candidat, l'installation npm, la restauration du cache et la
 matérialisation/nettoyage du candidat restent mesurés séparément par leurs
 étapes canoniques.
+Le sélecteur transitive des tests Node ignore les chemins `.md`/`.mdx` quand
+un même lot contient aussi du code, car ils n'ont pas d'arête de dépendance
+d'exécution. Un lot uniquement documentaire ne sélectionne aucun scope Node ;
+toute entrée inconnue ou tout graphe incomplet conserve le fallback complet.
 
 Référence avant correction : le run CI 46407394560 sur
 `5b6c4b6052d7821827f4c933b71cde6e618a7fac` a restauré le cache npm, installé

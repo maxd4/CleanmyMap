@@ -132,8 +132,14 @@ function staticLocalDependencies(file, root) {
 }
 
 export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = REPO_ROOT }) {
-  const normalizedChangedFiles = [...new Set(changedFiles.map(normalizePath))];
-  if (!normalizedChangedFiles.length) return { files: [...allFiles], reason: "no changed-file proof; full suite fallback" };
+  const allChangedFiles = [...new Set(changedFiles.map(normalizePath))];
+  const normalizedChangedFiles = allChangedFiles.filter((file) => !/\.(?:md|mdx)$/i.test(file));
+  if (!normalizedChangedFiles.length) {
+    return {
+      files: [...allFiles],
+      reason: allChangedFiles.length ? "no source changes remain after documentation filtering; full suite fallback" : "no changed-file proof; full suite fallback",
+    };
+  }
   if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file))) {
     return { files: [...allFiles], reason: "non-source change requires full suite" };
   }

@@ -177,6 +177,14 @@ test("DEVELOPMENT keeps directly changed tests and falls back for configuration 
       { files: ["scripts/ci/changed.test.mjs"], reason: "transitive static imports" },
     );
     assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/changed.test.mjs", "scripts/AGENTS.md", "documentation/development/TESTING.md"], root: fixtureRoot }),
+      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive static imports" },
+    );
+    assert.deepEqual(
+      selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/AGENTS.md"], root: fixtureRoot }),
+      { files: allFiles, reason: "no source changes remain after documentation filtering; full suite fallback" },
+    );
+    assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["package.json"], root: fixtureRoot }),
       { files: allFiles, reason: "non-source change requires full suite" },
     );
