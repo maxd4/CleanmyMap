@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(19);
 
 set local role postgres;
 
@@ -35,6 +35,9 @@ insert into cmm_brigade_verte_fixture_targets values
   ('d0000000-0000-4000-8000-000000000004', '2026-04-11', 10, null, 1875, 10, 'fixture-4'),
   ('d0000000-0000-4000-8000-000000000005', '2026-04-22', 10, 20, 1250, 10, 'fixture-5');
 
+select is((select count(*)::integer from cmm_brigade_verte_fixture_targets), 5,
+  'five complete synthetic reconciliation targets are staged');
+
 insert into public.actions (
   id, created_by_clerk_id, actor_name, action_date, location_label,
   waste_kg, cigarette_butts, volunteers_count, duration_minutes,
@@ -62,11 +65,21 @@ select
   '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"' || fixture.fixture_note || '"}' || E'\nSynthetic notes preserved.'
 from cmm_brigade_verte_fixture_targets as fixture;
 
+select is((select count(*)::integer from public.actions
+  where id between 'd0000000-0000-4000-8000-000000000001'::uuid
+    and 'd0000000-0000-4000-8000-000000000005'::uuid), 5,
+  'five synthetic source actions satisfy the canonical action contract');
+
 insert into public.action_organizers (
   action_id, organizer_clerk_id, organizer_label, organizer_handle, is_primary
 )
 select action_id, 'synthetic-existing-organizer', 'Existing synthetic organizer', 'existing-fixture', true
 from cmm_brigade_verte_fixture_targets;
+
+select is((select count(*)::integer from public.action_organizers as organizer
+  join cmm_brigade_verte_fixture_targets as fixture using (action_id)
+  where organizer.organizer_clerk_id = 'synthetic-existing-organizer'), 5,
+  'each synthetic source action retains its existing organizer relation');
 
 -- Pin the statistical projection to a synthetic immutable version. The
 -- reconciliation must update its source action metadata without rewriting the
