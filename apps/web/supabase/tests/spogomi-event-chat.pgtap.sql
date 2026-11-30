@@ -118,7 +118,11 @@ alter table public.app_messages enable trigger reject_legacy_spogomi_chat_insert
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon","sub":"anonymous-chat-reader"}', true);
 select set_config('request.jwt.claim.role', 'anon', true);
-select is((select count(*) from public.app_messages where channel_type = 'spogomi_event'), 0::bigint, 'anonymous direct table reads cannot access event rooms');
+select throws_ok(
+  $$select count(*) from public.app_messages where channel_type = 'spogomi_event'$$,
+  '42501', null,
+  'anonymous has no direct table read grant for event rooms'
+);
 select throws_ok($$insert into public.app_messages (sender_id, channel_type, spogomi_event_id, spogomi_room, content) values ('chat-fixture-member', 'spogomi_event', 'b1000000-0000-4000-8000-000000000001', 'general', 'direct')$$, '42501', null, 'anonymous direct event message insert is denied');
 select throws_ok($$select public.list_spogomi_chat_events_for_server('chat-fixture-member', null)$$, '42501', null, 'anonymous cannot invoke event directory RPC');
 
