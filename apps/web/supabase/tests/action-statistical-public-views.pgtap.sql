@@ -1,6 +1,6 @@
 begin;
 
-select plan(45);
+select plan(46);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -83,6 +83,17 @@ select is(
   1::bigint,
   'the public action owns one current validated statistical snapshot'
 );
+
+reset role;
+set local role postgres;
+select lives_ok(
+  $$select public.public_action_map_observed_coverage(
+      (select preparation_data -> 'observedCoverage' from public.actions
+       where id = '00000000-0000-0000-0000-000000000705')
+    )$$,
+  'the SQL coverage projection handles malformed synthetic distance metadata'
+);
+set local role service_role;
 
 set local role anon;
 select throws_ok(
