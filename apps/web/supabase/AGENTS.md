@@ -21,11 +21,18 @@ replay PostgreSQL reste une capacité de runner séparée, pas un fallback local
 - les migrations sont append-only. Une migration déjà publiée sur `main` ou
   déjà appliquée sur une base est immuable : ne pas modifier son contenu pour
   corriger une RPC, une fonction, un trigger, un grant ou une règle métier ;
-- une correction de comportement se porte dans la migration forward-only
-  suivante, notamment avec `CREATE OR REPLACE FUNCTION` lorsque le contrat
-  d'une RPC doit évoluer. Une base ayant déjà enregistré l'ancienne migration
-  ne rejouera jamais son nouveau contenu simplement parce que Git a changé le
-  fichier ;
+- privilégier systématiquement une correction forward-only dans une nouvelle
+  migration, notamment avec `CREATE OR REPLACE FUNCTION` lorsque le contrat
+  d'une RPC doit évoluer. N'écarter cette voie que si l'ordre réel d'exécution
+  démontre qu'elle est impossible : établir quelle migration antérieure bloque
+  la file avant que le correctif puisse s'exécuter, pourquoi aucune migration
+  forward-only déjà atteignable ne peut résoudre le blocage, et joindre la
+  preuve de replay ou de préflight qui le démontre. Choisir alors la correction
+  la plus étroite permise par l'état de publication et d'application décrit
+  ci-dessous ; cette exception ne rend jamais modifiable une migration déjà
+  appliquée et n'autorise aucune réparation d'historique hors procédure ;
+- une base ayant déjà enregistré une migration ne rejouera jamais son nouveau
+  contenu simplement parce que Git a changé le fichier ;
 - une restauration stricte d'une réécriture accidentelle est une réparation
   traçable, pas une correction runtime : elle doit reprendre exactement un
   contenu publié retrouvé dans l'historique Git, puis porter le comportement
