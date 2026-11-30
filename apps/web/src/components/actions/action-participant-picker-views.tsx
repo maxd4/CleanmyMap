@@ -7,7 +7,7 @@ import type { ParticipantPickerModel } from "./use-action-participant-picker-mod
 export function PickerHeader({ title, description, count, maxSelected = 20, showHelp, onToggleHelp }: { title: string; description: string; count: number; maxSelected?: number; showHelp: boolean; onToggleHelp: () => void }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="space-y-1"><div className="flex items-center gap-2"><h4 className="text-sm font-semibold text-emerald-950">{title}</h4><button type="button" onClick={onToggleHelp} aria-label={showHelp ? "Masquer l'aide" : "Afficher l'aide"} aria-expanded={showHelp} className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-700 transition hover:bg-emerald-50"><Info size={12} /></button></div><p className="text-xs leading-5 text-emerald-900/68">{description}</p></div>
+      <div className="space-y-1"><div className="flex items-center gap-2"><h4 className="text-sm font-semibold text-emerald-950">{title}</h4><button type="button" onClick={onToggleHelp} aria-label={showHelp ? "Masquer l'aide" : "Afficher l'aide"} aria-expanded={showHelp} className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-700 transition hover:bg-emerald-50"><Info size={12} /></button></div><p className="text-xs leading-5 text-emerald-900">{description}</p></div>
       <span className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-emerald-900">{count} membre{count > 1 ? "s" : ""} · {count}/{maxSelected}</span>
       {showHelp ? <p className="basis-full rounded-2xl border border-emerald-200/70 bg-white/90 px-3 py-2 text-xs leading-5 text-emerald-900/72">Recherchez un pseudo, un nom affiché ou un identifiant utilisateur. Les membres ajoutés ici sont rattachés directement à l&apos;action.</p> : null}
     </div>
@@ -33,7 +33,7 @@ export function ParticipantResultsMenu({ model }: { model: ParticipantPickerMode
 }
 
 function ParticipantResult({ user, selected, onAdd }: { user: ChatUserOption; selected: boolean; onAdd: (user: ChatUserOption) => void }) {
-  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="listitem"><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900/58">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onAdd(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={13} />{selected ? "Ajouté" : "Ajouter"}</button></div>;
+  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="listitem"><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onAdd(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={13} />{selected ? "Ajouté" : "Ajouter"}</button></div>;
 }
 
 export function SingleAccountResults({ model, onSelect, onSelectOther }: { model: ParticipantPickerModel; onSelect: (user: ChatUserOption) => void; onSelectOther: () => void }) {
@@ -56,7 +56,7 @@ export function SingleAccountResults({ model, onSelect, onSelectOther }: { model
 }
 
 function SingleAccountResult({ user, selected, onSelect }: { user: ChatUserOption; selected: boolean; onSelect: (user: ChatUserOption) => void }) {
-  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="option" aria-selected={selected}><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900/58">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onSelect(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{selected ? "Sélectionné" : "Sélectionner"}</button></div>;
+  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="option" aria-selected={selected}><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onSelect(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{selected ? "Sélectionné" : "Sélectionner"}</button></div>;
 }
 
 const INVITATION_STATUS_LABELS: Record<InvitationStatus["status"], string> = {
@@ -82,7 +82,7 @@ const REGISTRATION_SOURCE_LABELS: Record<ParticipantRegistrationStatus["source"]
 };
 
 export function SelectedParticipants({ users, onRemove, readOnly = false, emptyMessage = "Aucun membre ajouté pour le moment.", invitationStatuses = [], registrationStatuses = [], roleOptions = [], roleSelections = {}, onRoleSelectionsChange }: { users: ChatUserOption[]; onRemove: (userId: string) => void; readOnly?: boolean; emptyMessage?: string; invitationStatuses?: readonly InvitationStatus[]; registrationStatuses?: readonly ParticipantRegistrationStatus[]; roleOptions?: readonly { code: string; label: string; description: string }[]; roleSelections?: Readonly<Record<string, readonly string[]>>; onRoleSelectionsChange?: (next: Record<string, string[]>) => void }) {
-  if (users.length === 0) return <p className="text-xs text-emerald-900/58">{emptyMessage}</p>;
+  if (users.length === 0) return <p className="text-xs text-emerald-900">{emptyMessage}</p>;
   const statusByUserId = new Map(invitationStatuses.map((item) => [item.userId, item.status]));
   const registrationByUserId = new Map(registrationStatuses.map((item) => [item.userId, item]));
   const updateRoles = (userId: string, code: string, checked: boolean) => {

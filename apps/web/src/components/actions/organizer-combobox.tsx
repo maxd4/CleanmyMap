@@ -109,7 +109,7 @@ function SpontaneousOrganizerSelector({
           placeholder="Nom affiché ou pseudo, sans @ si possible"
         />
       </label> : null}
-      <p role="status" className="text-xs text-emerald-900/65">
+      <p role="status" className="text-xs text-emerald-900">
         {organizerAccountIds?.length ? "Référencé · compte CleanMyMap sélectionné" : value.trim() && value !== SPONTANEOUS_PENDING_ORGANIZER_LABEL ? "Déclaré, non référencé · aucune identité de compte créée" : "Les personnes non inscrites restent comptées sans identité individuelle."}
       </p>
       {isExistingAction && organizerAccountIds?.length ? (
@@ -411,7 +411,7 @@ function OrganizerComboboxView({
         onKeyDown={onKeyDown}
         className={cn("min-h-12 w-full rounded-xl border bg-[#F3FBF6] px-3.5 text-sm font-medium text-emerald-950 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : "border-emerald-200/70")}
       />
-      {value.trim() ? <p role="status" className="text-xs text-emerald-900/65">{organizerId || organizerReferenceStatus === "referenced" ? "Référencé · structure de l’annuaire" : organizerReferenceStatus === "declared_unreferenced" ? "Déclaré, non référencé · conservé avec cette action" : "Saisie en cours · choisissez une suggestion ou confirmez la valeur déclarée."}</p> : null}
+      {value.trim() ? <p role="status" className="text-xs text-emerald-900">{organizerId || organizerReferenceStatus === "referenced" ? "Référencé · structure de l’annuaire" : organizerReferenceStatus === "declared_unreferenced" ? "Déclaré, non référencé · conservé avec cette action" : "Saisie en cours · choisissez une suggestion ou confirmez la valeur déclarée."}</p> : null}
       {open && !spontaneous ? (
         <OrganizerSuggestionsMenu
           listboxId={listboxId}

@@ -98,7 +98,7 @@ function PartnerDashboardContent({
             {publishedLoadError}
           </section>
         ) : publishedEntries.length === 0 ? (
-          <section className="rounded-[2rem] border border-slate-400/20 bg-slate-400/5 p-6 flex items-center gap-4 text-slate-200/60 text-sm font-medium">
+          <section className={cn("rounded-[2rem] border p-6 flex items-center gap-4 text-sm font-medium", classes.surface, classes.border, classes.text)}>
             <ClipboardCheck size={20} className="text-slate-400 shrink-0" />
             Aucune fiche partenaire persistée n’est disponible pour le moment.
           </section>
@@ -156,7 +156,7 @@ function PartnerDashboardContent({
           </section>
 
           <aside className="space-y-10">
-            <div className="bg-white/5 rounded-[3rem] p-10 space-y-6 border border-white/5 shadow-inner relative overflow-hidden">
+            <div className={cn("rounded-[3rem] p-10 space-y-6 border shadow-inner relative overflow-hidden", classes.surface, classes.border)}>
               <div className="absolute top-0 right-0 w-32 h-32 bg-slate-400/5 rounded-full blur-[80px]" />
               <h3 className="text-xl font-black text-white tracking-tight relative z-10 flex items-center gap-3"><ShieldCheck size={20} className="text-slate-400" />Vérification</h3>
               <p className="cmm-text-body cmm-text-inverse font-medium relative z-10">{staleEntries.length} fiches nécessitent une confirmation de données ou une vérification administrative.</p>

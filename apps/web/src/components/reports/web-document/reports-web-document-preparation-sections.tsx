@@ -302,7 +302,7 @@ export function ReportsModuleControls(props: {
                 <span className="block text-sm font-semibold text-slate-800">
                   {option.label}
                 </span>
-                <span className="block text-xs leading-5 text-slate-500">
+                <span className="block text-xs leading-5 text-slate-600">
                   {option.description}
                 </span>
               </span>

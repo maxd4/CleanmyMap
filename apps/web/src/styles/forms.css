@@ -185,7 +185,7 @@
       select,
       textarea
     ):not(:disabled):not([readonly])::placeholder {
-    color: rgb(23 73 54 / 0.68);
+    color: #174936;
     opacity: 1;
   }
 

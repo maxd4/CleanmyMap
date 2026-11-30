@@ -89,7 +89,7 @@ const toneStyles: Record<MapTone, ToneStyles> = {
     shell: "bg-white/90",
     border: "border-sky-200/80",
     title: "text-sky-950",
-    subtitle: "text-sky-900/70",
+    subtitle: "text-sky-950",
     accent: "text-sky-700",
     softAccent: "bg-sky-100/80",
     shadow: "shadow-[0_24px_56px_-32px_rgba(56,189,248,0.20)]",

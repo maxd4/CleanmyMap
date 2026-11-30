@@ -57,7 +57,7 @@ export function WasteCategorySelector({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-black text-emerald-950">{fr ? "Catégories observées" : "Observed waste categories"}</p>
-          <p className="text-xs font-medium text-emerald-900/65">
+          <p className="text-xs font-medium text-emerald-900">
             {fr ? "Matières collectées ou repérées · recherche par famille ou exemple" : "Collected or observed materials · search by family or example"}
           </p>
         </div>
@@ -83,7 +83,7 @@ export function WasteCategorySelector({
       <div className="space-y-4" aria-label={fr ? "Familles de déchets" : "Waste families"}>
         {groups.map(({ family, categories }) => (
           <fieldset key={family} className="space-y-2">
-            <legend className="cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-800/75">
+            <legend className="cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-800">
               {WASTE_FAMILY_LABELS[family]}
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -111,7 +111,7 @@ export function WasteCategorySelector({
                         {category.labels.fr}
                         {isAlert ? <ShieldAlert size={14} className="shrink-0 text-amber-700" aria-label={fr ? "Vigilance" : "Caution"} /> : null}
                       </span>
-                      <span className="mt-0.5 block cmm-text-small font-medium text-current/60">{category.examples[0]?.fr}</span>
+                      <span className="mt-0.5 block cmm-text-small font-medium text-current">{category.examples[0]?.fr}</span>
                     </span>
                   </button>
                 );

@@ -66,10 +66,10 @@ export function ActionDeclarationExportPickerTargets({
                   </span>
                 ) : null}
               </div>
-              <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.16em] text-current/60">
+              <p className="mt-0.5 text-xs font-semibold uppercase tracking-[0.16em] text-current">
                 {getSelectedTargetLabel(target)}
               </p>
-              <p className="mt-2 text-sm leading-6 text-current/72">{target.description}</p>
+              <p className="mt-2 text-sm leading-6 text-current">{target.description}</p>
             </div>
           </button>
         );

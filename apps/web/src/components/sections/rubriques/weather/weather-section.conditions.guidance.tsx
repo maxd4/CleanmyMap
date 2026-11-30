@@ -29,7 +29,7 @@ function WeatherPrudenceCard({ selectedForecastRisk, fr, isWeatherReady, weather
       <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700"><ShieldCheck size={18} /></span><div><p className="cmm-text-caption font-black uppercase tracking-[0.3em] text-emerald-700">{fr ? "Repères du jour sélectionné" : "Selected day guidance"}</p><h3 className="text-xl font-black tracking-tight text-emerald-800">{isWeatherReady ? fr ? "Prévision du créneau" : "Selected slot forecast" : fr ? "Prévision en attente" : "Forecast pending"}</h3></div></div>
       <div className="mt-6 space-y-5">
         {!isWeatherReady ? <p className="cmm-text-body rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3">{fr ? "Choisis une ville pour afficher des conseils météo exploitables." : "Choose a city to display actionable weather advice."}</p> : null}
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3"><p className="cmm-text-caption font-black uppercase tracking-[0.26em] text-amber-800/80">{fr ? "Vigilance terrain" : "Field vigilance"}</p><p className="cmm-text-body mt-2 text-amber-950">{fieldVigilance}</p></div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3"><p className="cmm-text-caption font-black uppercase tracking-[0.26em] text-amber-900">{fr ? "Vigilance terrain" : "Field vigilance"}</p><p className="cmm-text-body mt-2 text-amber-950">{fieldVigilance}</p></div>
       </div>
     </CmmCard>
   );

@@ -47,7 +47,7 @@ export function ActionCreationLegalPanel({
         </CmmDisclosure>
         <ActionFormalitiesWorkflowPanel actionId={actionId} draftFacts={draftFacts} onDraftFactsChange={onDraftFactsChange} onReadinessChange={onReadinessChange} actionEmailData={actionEmailData} supportNeeds={supportNeeds} onSupportNeedsChange={onSupportNeedsChange} />
         <div className="border-t border-amber-200/70 pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/70">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-900">
             État technique de la pré-action
           </p>
           <AdministrativeRequirementsStatus actionId={actionId} surface="formalities" />
