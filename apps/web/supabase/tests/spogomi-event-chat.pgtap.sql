@@ -1,5 +1,5 @@
 begin;
-select plan(42);
+select plan(43);
 
 select has_column('public', 'app_messages', 'spogomi_event_id', 'event id is stored on canonical chat messages');
 select has_column('public', 'app_messages', 'spogomi_room', 'room is stored on canonical chat messages');
@@ -46,6 +46,20 @@ select lives_ok($$insert into public.spogomi_events (id, action_id, created_by_c
   ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private')$$,
   'synthetic event rows can be created in states where participants may join'
 );
+
+set local role service_role;
+select lives_ok($$select public.spogomi_ensure_parent_divisions(event_id, 'casual')
+from unnest(array[
+  'b1000000-0000-4000-8000-000000000001'::uuid,
+  'b1000000-0000-4000-8000-000000000002'::uuid,
+  'b1000000-0000-4000-8000-000000000003'::uuid,
+  'b1000000-0000-4000-8000-000000000004'::uuid,
+  'b1000000-0000-4000-8000-000000000005'::uuid
+]) as fixture_events(event_id)$$,
+  'synthetic event fixtures create their canonical casual divisions'
+);
+reset role;
+set local role postgres;
 
 select lives_ok($$insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),

@@ -98,7 +98,7 @@ select lives_ok(
 );
 select is(
   public.public_action_map_observed_coverage(
-    '{"type":"MultiLineString","coordinates":[[[2.35,48.85,{"private":"nested-coordinate"}],[2.36,48.86,["private-array"]],["malformed-point"],{"private":"malformed-line"}]],"privateOrganizer":"private-value"}'::jsonb
+    '{"type":"MultiLineString","coordinates":[[[2.35,48.85,{"private":"nested-coordinate"}],[2.36,48.86,["private-array"]],["malformed-point"],{"private":"malformed-line"}]],"traceCount":1.5,"privateOrganizer":"private-value"}'::jsonb
   ),
   '{"type":"MultiLineString","coordinates":[[[2.35,48.85],[2.36,48.86]]],"coverageVersion":"observed-traces-v1"}'::jsonb,
   'the SQL coverage allowlist keeps numeric coordinate pairs and drops nested or malformed metadata'
@@ -168,7 +168,7 @@ select ok(
   'anon RPC retains public text and allowlisted fields while excluding private metadata'
 );
 select ok(
-  (select public_preparation_data = '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5}'::jsonb
+  (select public_preparation_data = '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"routeObservedDistanceKm":1.25}'::jsonb
      and public_preparation_data::text not like '%private-%'
    from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
@@ -180,10 +180,11 @@ select is(
   '[[[2.35,48.85],[2.36,48.86]]]'::jsonb,
   'anon RPC retains only public numeric coordinate pairs'
 );
-select ok(
-  (select not (observed_coverage ? 'traceCount') from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+select is(
+  (select observed_coverage -> 'traceCount' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  'anon RPC omits non-integer trace counts'
+  '1'::jsonb,
+  'anon RPC returns the canonical integer trace count rebuilt from accepted geometry'
 );
 select is(
   (select observed_coverage -> 'individualDistancesKm' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
@@ -270,10 +271,11 @@ select is(
   '[[[2.35,48.85],[2.36,48.86]]]'::jsonb,
   'authenticated RPC retains only public numeric coordinate pairs'
 );
-select ok(
-  (select not (observed_coverage ? 'traceCount') from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+select is(
+  (select observed_coverage -> 'traceCount' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  'authenticated RPC omits non-integer trace counts'
+  '1'::jsonb,
+  'authenticated RPC returns the canonical integer trace count rebuilt from accepted geometry'
 );
 select is(
   (select observed_coverage -> 'individualDistancesKm' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
