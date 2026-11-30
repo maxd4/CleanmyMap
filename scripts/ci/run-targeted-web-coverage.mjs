@@ -415,7 +415,7 @@ export async function runTargetedWebCoverage({
   if (!fullSuite && (fs.existsSync(proofPath) || reusableProof) && !coveragePolicy.suspension?.active && !smallDiffDecision.eligible) {
     const reuseStartedAt = performance.now();
     context.files = resolveRuntimeFilesFn({ baseSha, candidateSha });
-    const behavior = await runVitestFn({ fullSuite, files: context.files, coverageEnabled: false, argv });
+    const behavior = await runVitestFn({ fullSuite, files: context.files, candidateSha, coverageEnabled: false, argv });
     if (!captureVitestExecution(context, behavior, { root, persist: persistDiagnosticFn })) return context;
     if (runGate()) {
       persistResult();
@@ -439,7 +439,7 @@ export async function runTargetedWebCoverage({
     return context;
   }
   try {
-    const vitest = await runVitestFn({ fullSuite, files: context.files, coverageEnabled, argv });
+    const vitest = await runVitestFn({ fullSuite, files: context.files, candidateSha, coverageEnabled, argv });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
     try {
       context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: root, blobHashFn });
@@ -501,7 +501,7 @@ export async function runTargetedWebCoverage({
       while (iterationFiles.length > 0) {
         const iterationStartedAt = performance.now();
         if (iteration > 1) {
-          const retry = await runVitestFn({ fullSuite: false, files: iterationFiles, coverageEnabled: true, argv });
+          const retry = await runVitestFn({ fullSuite: false, files: iterationFiles, candidateSha, coverageEnabled: true, argv });
           if (!captureVitestExecution(context, retry, { root, persist: persistDiagnosticFn })) return context;
           context.testManifest = createTestManifestFn({ reportPath: retry.reportPath, candidateSha, baseSha, method, execution: retry.execution, repositoryRoot: root, blobHashFn });
           const deficient = new Set(iterationFiles);

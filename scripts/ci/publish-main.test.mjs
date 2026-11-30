@@ -144,7 +144,12 @@ test("publishes exactly the immutable candidate SHA with an explicit refspec", a
     parents: { candidate: "base" },
   });
 
-  const published = await publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {}, backoffMs: 1 });
+  const published = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    sleep: async () => {},
+    backoffMs: 1,
+    acquireFinalizationLock: () => ({ token: "immutable-candidate-test", nested: false, release() {} }),
+  });
 
   assert.equal(published, "candidate");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
@@ -455,7 +460,12 @@ test("reconciles a compatible remote fast-forward after the candidate push", asy
     },
   });
 
-  const published = await publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {}, backoffMs: 1 });
+  const published = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    sleep: async () => {},
+    backoffMs: 1,
+    acquireFinalizationLock: () => ({ token: "post-push-fast-forward-test", nested: true, release() {} }),
+  });
 
   assert.equal(published, "remote2");
   assert.equal(fake.state.local, "remote2");
