@@ -11,6 +11,13 @@ la source de vérité des procédures, commandes et contrats E2E.
   prévue ; les campagnes persistantes utilisent uniquement cette lane.
 - Ne jamais publier de `storageState`, cookies, tokens, traces/HAR ou vidéos
   contenant des données sensibles.
+- Avant d'ouvrir les logs Playwright bruts, captures ou traces, lire d'abord
+  `artifacts/ci/playwright-diagnostic.json` s'il existe ; consulter ensuite
+  seulement les éléments locaux strictement liés aux signatures encore
+  inexpliquées. Le diagnostic compact ne remplace pas les preuves détaillées.
+  Le plafond est de 4 Ko ; une analyse plus large peut définir
+  `CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` et conserver sa sortie locale dans un
+  chemin distinct avec `CMM_PLAYWRIGHT_DIAGNOSTIC_PATH`.
 - Le global setup (`e2e/global.setup.ts`) charge `apps/web/.env.local`,
   exécute `clerkSetup({ dotenv: false })` puis `clerk.signIn({ page, emailAddress })`
   sans mot de passe (`E2E_CLERK_USER_PASSWORD` n'est jamais requis). Il déduit

@@ -356,6 +356,8 @@ for (const scenario of familyScenarios) {
     expect(resolveVerifiedCandidateSha(), "runtime source remains the verified committed candidate").toBe(evidenceCandidateSha);
     test.skip(testInfo.project.name.includes("mobile"), "One deterministic capture per matrix cell; primitive snapshots retain desktop/mobile projects.");
     test.skip(Boolean(scenario.protected) !== testInfo.project.name.includes("authenticated"), "Use the matching public or official authenticated browser state.");
+    await mkdir(evidenceDirectory, { recursive: true });
+    await writeFile(path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`), `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, scenario: { id: scenario.id }, stage: "SCENARIO_STARTED" })}\n`, "utf8");
     await prepareFamilyScenario(page, scenario);
     let authorizedRoleLabel: string | null = null;
     if (scenario.adminRequired && scenario.route !== "/admin") {
@@ -415,9 +417,16 @@ for (const scenario of familyScenarios) {
           : [];
       }).slice(0, 8),
     }));
-    expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
-
     const contrast = await inspectRenderedTextContrast(page);
+    // Persist the structured pilot measurements before assertions so an assertion
+    // failure cannot discard the numerical evidence needed for diagnosis.
+    await mkdir(evidenceDirectory, { recursive: true });
+    await writeFile(
+      path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`),
+      `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, scenario: { id: scenario.id, route: scenario.route, viewport: scenario.viewport }, stage: "MEASUREMENTS_CAPTURED", viewport: dimensions, contrast }, null, 2)}\n`,
+      "utf8",
+    );
+    expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
     expect(contrast.measured > 0 || contrast.unmeasurable.length > 0, `${scenario.id} rendered text is measured or explicitly qualified as unmeasurable`).toBe(true);
     expect(contrast.numericTextFilteredAsPictogram, `${scenario.id} numeric KPI text is not discarded as a decorative pictogram`).toBe(0);
     expect(contrast.numericTextCandidates, `${scenario.id} all visible numeric text is either measured or qualified`).toBe(contrast.numericTextMeasured + contrast.numericTextUnmeasurable);

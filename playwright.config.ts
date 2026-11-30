@@ -29,6 +29,7 @@ export default defineConfig({
         ["line"],
         ["html", { open: "never", outputFolder: "artifacts/playwright/report" }],
         ["json", { outputFile: "artifacts/playwright/results.json" }],
+        ["./scripts/ci/playwright-compact-diagnostics.mjs"],
       ]
     : "line",
   use: {

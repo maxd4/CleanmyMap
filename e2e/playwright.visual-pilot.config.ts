@@ -18,7 +18,12 @@ export default defineConfig({
   updateSnapshots: "none",
   outputDir: "artifacts/playwright/visual-pilot",
   snapshotPathTemplate: "visual-snapshots/{arg}-{projectName}{ext}",
-  reporter: "line",
+  reporter: [
+    ["line"],
+    ["./scripts/ci/playwright-compact-diagnostics.mjs", {
+      i3EvidenceDirectory: "artifacts/validation/design-system-i3",
+    }],
+  ],
   expect: { timeout: 10_000 },
   use: {
     baseURL,

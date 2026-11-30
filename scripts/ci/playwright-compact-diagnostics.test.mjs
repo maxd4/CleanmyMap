@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { test } from "node:test";
+
+import { buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
+
+function report(errors) {
+  return {
+    stats: { expected: 9, unexpected: errors.length, skipped: 0, flaky: 0 },
+    suites: [{ title: "pilot", file: "e2e/pilot.spec.ts", specs: errors.map((error) => ({
+      title: error.scenario ?? "scenario", file: "e2e/pilot.spec.ts", line: error.line ?? 42,
+      tests: [{ projectName: "chromium", results: [{ status: "failed", phase: error.phase ?? "test", errors: [error] }] }],
+    })) }],
+  };
+}
+
+test("groups repeated cascade failures but preserves distinct signatures and the first causal signal", () => {
+  const infrastructure = { message: "webServer process exit code 1", code: "SERVER_EXIT" };
+  const assertion = { message: "Expected: 200\nReceived: 500", expected: 200, actual: 500, code: "ASSERTION" };
+  const result = buildCompactPlaywrightDiagnostic(report([infrastructure, assertion, infrastructure]));
+  assert.equal(result.diagnostic.failures.length, 2);
+  assert.equal(result.diagnostic.failures[0].occurrences, 2);
+  assert.equal(result.diagnostic.failures[1].category, "assertion");
+  assert.equal(result.diagnostic.firstSignal.category, "infrastructure");
+});
+
+test("separates business and unknown causes from assertions and authentication", () => {
+  const result = buildCompactPlaywrightDiagnostic(report([
+    { scenario: "business", message: "invalid state conflict" },
+    { scenario: "unknown", message: "unexpected renderer state" },
+    { scenario: "auth", message: "403 Forbidden" },
+    { scenario: "assertion", message: "Assertion failed" },
+  ]));
+  assert.deepEqual(result.diagnostic.failures.map(({ category }) => category), ["business", "unknown", "authentication", "assertion"]);
+});
+
+test("keeps incomplete JSON reports usable and classifies authentication errors", () => {
+  const result = buildCompactPlaywrightDiagnostic({ suites: [{ title: "auth", specs: [{ title: "sign in", file: "e2e/auth.spec.ts", tests: [{ results: [{ errors: [{ message: "401 Unauthorized" }] }] }] }] }] });
+  assert.equal(result.diagnostic.outcome, "FAIL");
+  assert.equal(result.diagnostic.failures[0].category, "authentication");
+  assert.equal(result.diagnostic.failures[0].line, null);
+  assert.equal(result.diagnostic.stats, null);
+  assert.equal(buildCompactPlaywrightDiagnostic({}).diagnostic.outcome, "INCOMPLETE");
+});
+
+test("projects existing Jest and Vitest JSON failures without retaining unrelated coverage data", () => {
+  const input = {
+    success: false, numTotalTests: 2, numFailedTests: 1, numPendingTests: 0,
+    testResults: [{ name: "C:/repo/e2e/route.spec.ts", assertionResults: [{
+      status: "failed", title: "route returns expected result", fullName: "public route › returns expected result",
+      location: { line: 18 }, failureMessages: ["Error: Expected: 200\nReceived: 500 user@example.com 11111111-1111-4111-8111-111111111111\n    at C:/repo/e2e/route.spec.ts:18:4"],
+    }] }],
+    coverageMap: { token: "must not be projected" },
+  };
+  const result = buildCompactPlaywrightDiagnostic(input);
+  assert.equal(result.diagnostic.outcome, "FAIL");
+  assert.equal(result.diagnostic.failures[0].file, "route.spec.ts");
+  assert.equal(result.diagnostic.failures[0].line, 18);
+  assert.equal(result.diagnostic.failures[0].expected, "200");
+  assert.match(result.diagnostic.failures[0].actual, /^500/);
+  assert.doesNotMatch(result.serialized, /coverageMap|must not be projected|user@example.com|11111111-1111/);
+});
+
+test("retains numerical I3 measurements and redacts secrets from compact output", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-i3-diagnostic-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  writeFileSync(join(directory, `${"a".repeat(40)}-homepage.json`), JSON.stringify({
+    scenario: { id: "homepage" }, viewport: { viewport: 390, content: 412 },
+    contrast: { measured: 4, failures: [{ ratio: 2.1 }], access_token: "private-value" },
+  }));
+  const result = buildCompactPlaywrightDiagnostic(report([{ message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
+  assert.deepEqual(result.diagnostic.i3[0].viewport, { viewport: 390, content: 412 });
+  assert.deepEqual(result.diagnostic.i3[0].contrast.failures, [{ ratio: 2.1 }]);
+  assert.doesNotMatch(result.serialized, /private-value|private-cookie-value/);
+});
+
+test("bounds agent output to the requested byte limit while retaining the full signature count", () => {
+  const errors = Array.from({ length: 40 }, (_, index) => ({ message: `Assertion ${index} failed ${"x".repeat(400)}`, expected: index, actual: -index }));
+  const result = buildCompactPlaywrightDiagnostic(report(errors), { maxBytes: 2048 });
+  assert.ok(result.bytes <= 2048);
+  assert.equal(result.diagnostic.truncated, true);
+});
+
+test("reporter writes compact output to a private local path and keeps the default cap", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-reporter-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const outputFile = join(directory, "diagnostic.json");
+  const reporter = new CompactPlaywrightDiagnosticsReporter({ outputFile });
+  reporter.onEnd(report([{ message: "Timeout waiting for webServer", code: "TIMEOUT" }]));
+  const written = readFileSync(outputFile, "utf8");
+  assert.ok(Buffer.byteLength(written.trim()) <= 4096);
+  assert.match(written, /infrastructure/);
+});
