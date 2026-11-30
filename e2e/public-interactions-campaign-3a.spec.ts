@@ -375,14 +375,16 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     const zone = page.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
     const period = page.locator("select").filter({ has: page.locator("option[value='current_year']") }).first();
     const reset = page.getByRole("button", { name: "Réinitialiser" }).last();
+    const filterPanel = page.getByRole("region", { name: "Filtres de la carte" });
     await test.step("open map filters and wait for controls", async () => {
       await filterButton.click();
+      await expect(filterPanel).toBeVisible();
       await expect(zone).toBeVisible();
       await expect(period).toBeVisible();
       await expect(reset).toBeVisible();
     });
 
-    const category = page.getByRole("button", { name: /Premier seuil,/ }).first();
+    const category = filterPanel.getByRole("button", { name: /Premier seuil,/ }).first();
     await test.step("apply zone, period and category filters", async () => {
       await zone.fill("Paris");
       await expect.poll(() => page.evaluate(() => {
@@ -392,6 +394,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await period.selectOption("all_time");
       await expect(category).toBeVisible();
       const before = await category.getAttribute("aria-pressed");
+      await category.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
       await category.click();
       await expect(category).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
       await reset.click();
