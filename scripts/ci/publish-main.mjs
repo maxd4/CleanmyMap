@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -179,6 +179,8 @@ export function commitCandidate({
   if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_CANDIDATE_EMPTY");
   assertWorktreeCandidateStable(candidate);
   const commitEnv = { ...process.env, ...candidate.indexEnv, GIT_INDEX_FILE: candidate.indexPath };
+  const parentSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
+  if (parentSha !== candidate.baseSha) throw new Error("DEPLOY_PUBLICATION_PARENT_CHANGED: HEAD no longer matches the candidate base.");
   const stagedTreeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: commitEnv });
   if (stagedTreeSha !== candidate.candidateTreeSha) {
     throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: expected ${candidate.candidateTreeSha}, got ${stagedTreeSha}.`);
@@ -187,12 +189,19 @@ export function commitCandidate({
     const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
     if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
   }
+  prepareCommitAttributionIntent({ repositoryRoot, parentSha, files: candidate.candidateFiles, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
   const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
   const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: commitEnv });
   const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD^{tree}"], { env: commitEnv });
   if (committedTreeSha !== candidate.candidateTreeSha) {
     throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
   }
+  const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
+  if (committedParent !== parentSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${parentSha}, got ${committedParent || "none"}.`);
+  const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
+  const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
+  if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
+  finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
   for (const file of candidate.candidateFiles) {
     const stagedDelta = runGitAt(repositoryRoot, ["diff", "--cached", "--quiet", candidate.baseSha, "--", file], {
       env: candidate.callerIndexEnv,
@@ -399,7 +408,11 @@ export async function publishMain({
 
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
     const attributionStartedAt = performance.now();
-    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha, attributedCommits: rawAttributedCommits, runGitCommand });
+    const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
+    if (rangeResult.status !== 0) throw new Error("PUBLISH_QUEUE_UNVERIFIED: cannot inventory the current publication range.");
+    const range = new Set(rangeResult.stdout.split(/\r?\n/).map((sha) => sha.trim().toLowerCase()).filter(Boolean));
+    const currentAttributions = (rawAttributedCommits ?? []).filter((entry) => range.has(String(entry?.commitSha ?? "").toLowerCase()));
+    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha, attributedCommits: currentAttributions, runGitCommand });
     logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
     if (coverageGate) {
       const coverageStartedAt = performance.now();

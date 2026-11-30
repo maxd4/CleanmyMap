@@ -4,8 +4,11 @@ set -eu
 # A publisher owns the lock across commit and push; otherwise release the lock
 # acquired by pre-commit after this Git commit has completed.
 if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
+  node scripts/ci/publish-commit-attribution.mjs --recover-post-commit
   exit 0
 fi
+
+node scripts/ci/publish-commit-attribution.mjs --recover-post-commit
 
 hook_shell_pid=$$
 case "$(uname -s 2>/dev/null || printf unknown)" in

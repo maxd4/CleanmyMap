@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -50,4 +50,20 @@ test("explicit commit attribution is shared across writers and never inferred", 
     },
   });
   assert.throws(() => writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: candidateSha, files: [] }), /explicit attribution requires at least one path/);
+});
+
+test("three concurrent writers append distinct lots to the shared registry", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-writers-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--quiet"]);
+  const moduleUrl = new URL("./publish-commit-attribution.mjs", import.meta.url).href;
+  const writeFromWriter = (index) => new Promise((resolve, reject) => {
+    const commitSha = String(index).repeat(40);
+    const source = `import { writeExplicitCommitAttribution } from ${JSON.stringify(moduleUrl)}; writeExplicitCommitAttribution({ repositoryRoot: process.env.TEST_ROOT, commitSha: ${JSON.stringify(commitSha)}, files: [${JSON.stringify(`lot-${index}.md`)}], recordedBy: ${JSON.stringify(`writer-${index}`)} });`;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", source], { env: { ...process.env, TEST_ROOT: root }, stdio: "ignore" });
+    child.once("error", reject);
+    child.once("exit", (code) => code === 0 ? resolve(commitSha) : reject(new Error(`writer ${index} exited ${code}`)));
+  });
+  const commits = await Promise.all([1, 2, 3].map(writeFromWriter));
+  assert.deepEqual(commits.map((sha, index) => readExplicitCommitAttributions({ repositoryRoot: root, commitSha: sha })[0]), ["lot-1.md", "lot-2.md", "lot-3.md"]);
 });
