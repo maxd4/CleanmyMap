@@ -39,7 +39,7 @@ insert into public.actions (
   id, created_by_clerk_id, actor_name, action_date, location_label,
   waste_kg, cigarette_butts, volunteers_count, duration_minutes,
   status, action_phase, moderation_visibility, organizer_type,
-  organizer_id, organizer_name, collectors_count, notes
+  organizer_id, organizer_name, collectors_count, data_provenance, notes
 )
 select
   fixture.action_id,
@@ -58,6 +58,7 @@ select
   null,
   null,
   null,
+  'test',
   '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"' || fixture.fixture_note || '"}' || E'\nSynthetic notes preserved.'
 from cmm_brigade_verte_fixture_targets as fixture;
 
@@ -198,10 +199,10 @@ select is(
 insert into public.actions (
   id, created_by_clerk_id, actor_name, action_date, location_label,
   waste_kg, cigarette_butts, volunteers_count, duration_minutes,
-  status, action_phase, moderation_visibility, notes
+  status, action_phase, moderation_visibility, data_provenance, notes
 ) values
-  ('d0000000-0000-4000-8000-000000000006', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-01', 'Synthetic conflict candidate', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', '[cmm-meta]{"associationName":"Other Association"}'),
-  ('d0000000-0000-4000-8000-000000000007', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-02', 'Synthetic valid batch member', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"must remain"}');
+  ('d0000000-0000-4000-8000-000000000006', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-01', 'Synthetic conflict candidate', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', 'test', '[cmm-meta]{"associationName":"Other Association"}'),
+  ('d0000000-0000-4000-8000-000000000007', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-02', 'Synthetic valid batch member', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', 'test', '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"must remain"}');
 
 select throws_ok(
   $$select private.apply_brigade_verte_action_reconciliation('[
@@ -224,11 +225,11 @@ select is(
 insert into public.actions (
   id, created_by_clerk_id, actor_name, action_date, location_label,
   waste_kg, cigarette_butts, volunteers_count, duration_minutes,
-  status, action_phase, moderation_visibility,
+  status, action_phase, moderation_visibility, data_provenance,
   organizer_type, organizer_id, organizer_name, collectors_count, notes
 ) values
-  ('d0000000-0000-4000-8000-000000000008', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-03', 'Synthetic rollback first', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', null, null, null, null, '[cmm-meta]{"associationName":"La Brigade Verte Paris"}'),
-  ('d0000000-0000-4000-8000-000000000009', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-04', 'Synthetic rollback second', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', null, null, null, null, '[cmm-meta]{"associationName":"La Brigade Verte Paris"}');
+  ('d0000000-0000-4000-8000-000000000008', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-03', 'Synthetic rollback first', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', 'test', null, null, null, null, '[cmm-meta]{"associationName":"La Brigade Verte Paris"}'),
+  ('d0000000-0000-4000-8000-000000000009', 'synthetic-reconciliation-fixture', 'Synthetic fixture actor', '2026-05-04', 'Synthetic rollback second', 1, 1, 2, 60, 'approved', 'post_action_complete', 'visible', 'test', null, null, null, null, '[cmm-meta]{"associationName":"La Brigade Verte Paris"}');
 
 create function pg_temp.abort_second_reconciliation_update()
 returns trigger

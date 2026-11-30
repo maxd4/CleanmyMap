@@ -37,11 +37,11 @@ try {
     insert into public.actions (
       id, created_by_clerk_id, actor_name, action_date, location_label,
       waste_kg, cigarette_butts, volunteers_count, duration_minutes,
-      status, action_phase, moderation_visibility, notes
+      status, action_phase, moderation_visibility, data_provenance, notes
     ) values (
       '${actionId}'::uuid, 'synthetic-reconciliation-concurrency', 'Synthetic concurrency fixture',
       '2026-05-10', 'Synthetic concurrent reconciliation', 1, 4, 2, 60,
-      'approved', 'post_action_complete', 'visible',
+      'approved', 'post_action_complete', 'visible', 'test',
       '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"concurrency"}'
     );
     commit;
