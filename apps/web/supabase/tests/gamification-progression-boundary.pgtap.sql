@@ -287,7 +287,9 @@ select is((select count(*)::integer from public.app_notifications where user_id 
 select is((public.apply_gamification_reconciliation(
   'm7c-expansion-owner',
   (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'event_type', event_type, 'source_table', source_table, 'source_id', source_id, 'status_phase', status_phase, 'weight', weight, 'xp_base', xp_base, 'xp_awarded', xp_awarded, 'occurred_on', occurred_on, 'metadata', metadata) order by id), '[]'::jsonb) from public.progression_events where user_id = 'm7c-expansion-owner'),
-  '[]'::jsonb, '[]'::jsonb, '{}'::bigint[], (select updated_at from public.progression_profiles where user_id = 'm7c-expansion-owner'),
+  '[]'::jsonb, '[]'::jsonb,
+  array[(select id from public.progression_events where user_id = 'm7c-expansion-owner' and event_type = 'engagement_milestone_unlock' and source_table = 'engagement_composite' and source_id = 'engagement_milestone:terrain_cartographie:once' and status_phase = 'validated')]::bigint[],
+  (select updated_at from public.progression_profiles where user_id = 'm7c-expansion-owner'),
   '{"xp_total":0,"xp_pending":0,"xp_validated":0,"current_level":1,"potential_level":1,"current_applied_rules_revision":18}'::jsonb,
   '{"reconciliationId":"m7c-expansion-receipt","occurredAt":"2026-10-26T12:00:00Z","hasUserVisibleChanges":true}', null
 ) ->> 'status'), 'applied', 'revoking an invalidated expansion proof reconciles normally');
