@@ -157,6 +157,24 @@ function findOwnerEntry(params: BuildLeaderboardParams, internal: RankedInternal
   return { publicOwner, privateOwner };
 }
 
+function ownerProjection(
+  params: BuildLeaderboardParams,
+  publicOwner: RankedInternalEntry | null,
+  privateOwner: RankedInternalEntry | null,
+): { owner?: TerritorialLegendPage["owner"] } {
+  if (!params.ownerUserId) return {};
+  if (!privateOwner) return { owner: null };
+  return {
+    owner: {
+      rank: publicOwner?.rank ?? null,
+      score: privateOwner.score,
+      distinctActions: privateOwner.distinctActions,
+      tied: publicOwner?.tied ?? false,
+      tieSize: publicOwner?.tieSize ?? 1,
+    },
+  };
+}
+
 export function buildTerritorialLegendPage(params: BuildLeaderboardParams): TerritorialLegendPage {
   const now = params.now ?? new Date();
   const targetCode = params.territoryCode.trim();
@@ -183,19 +201,7 @@ export function buildTerritorialLegendPage(params: BuildLeaderboardParams): Terr
     title: titleEligible && label ? `Légende de ${label}` : null,
     items,
     nextCursor,
-    ...(params.ownerUserId
-      ? {
-          owner: privateOwner
-            ? {
-                rank: publicOwner?.rank ?? null,
-                score: privateOwner.score,
-                distinctActions: privateOwner.distinctActions,
-                tied: publicOwner?.tied ?? false,
-                tieSize: publicOwner?.tieSize ?? 1,
-              }
-            : null,
-        }
-      : {}),
+    ...ownerProjection(params, publicOwner, privateOwner),
   };
 }
 

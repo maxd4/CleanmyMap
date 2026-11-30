@@ -74,22 +74,11 @@ function isCivilDate(value: string): boolean {
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
 function indexProofs(userId: string, snapshot: CompleteProofSnapshot): Map<ProofKind, QualifiedProof[]> {
-  if (!userId || snapshot.ownerId !== userId) throw new Error("Foreign engagement snapshot");
-  const complete = new Set(snapshot.completeKinds);
-  if (PROOF_KINDS.some((kind) => !complete.has(kind))) throw new Error("Incomplete engagement snapshot");
-  if (snapshot.proofs.length > PROOF_KINDS.length * MAX_SOURCE_ROWS) throw new Error("Engagement proof budget exceeded");
+  const complete = assertCompleteSnapshot(userId, snapshot);
   const byKind = new Map<ProofKind, Map<string, QualifiedProof>>();
   for (const proof of snapshot.proofs) {
-    if (proof.ownerId !== userId || !complete.has(proof.kind) || !PROOF_KINDS.includes(proof.kind) ||
-      !proof.sourceId || !isCivilDate(proof.occurredOn) || (ACTION_KINDS.has(proof.kind) && !proof.actionId)) {
-      throw new Error("Invalid or foreign engagement proof");
-    }
-    const rows = byKind.get(proof.kind) ?? new Map<string, QualifiedProof>();
-    const key = ACTION_KINDS.has(proof.kind) ? proof.actionId! : proof.sourceId;
-    const existing = rows.get(key);
-    if (!existing || compareProof(proof, existing) < 0) rows.set(key, proof);
-    if (rows.size > MAX_SOURCE_ROWS) throw new Error("Engagement proof budget exceeded");
-    byKind.set(proof.kind, rows);
+    if (!isValidProof(userId, complete, proof)) throw new Error("Invalid or foreign engagement proof");
+    indexProofByKind(byKind, proof);
   }
   return new Map([...byKind].map(([kind, rows]) => [kind, [...rows.values()].sort(compareProof)]));
 }
@@ -101,6 +90,25 @@ function latestDate(proofs: readonly QualifiedProof[]): string {
 }
 function refs(proofs: readonly QualifiedProof[]) {
   return proofs.map((proof) => ({ kind: proof.kind, sourceTable: SOURCE_TABLES[proof.kind], sourceId: proof.sourceId, occurredOn: proof.occurredOn }));
+}
+function assertCompleteSnapshot(userId: string, snapshot: CompleteProofSnapshot): Set<ProofKind> {
+  if (!userId || snapshot.ownerId !== userId) throw new Error("Foreign engagement snapshot");
+  const complete = new Set(snapshot.completeKinds);
+  if (PROOF_KINDS.some((kind) => !complete.has(kind))) throw new Error("Incomplete engagement snapshot");
+  if (snapshot.proofs.length > PROOF_KINDS.length * MAX_SOURCE_ROWS) throw new Error("Engagement proof budget exceeded");
+  return complete;
+}
+function isValidProof(userId: string, complete: Set<ProofKind>, proof: QualifiedProof): boolean {
+  return proof.ownerId === userId && complete.has(proof.kind) && PROOF_KINDS.includes(proof.kind) &&
+    Boolean(proof.sourceId) && isCivilDate(proof.occurredOn) && (!ACTION_KINDS.has(proof.kind) || Boolean(proof.actionId));
+}
+function indexProofByKind(byKind: Map<ProofKind, Map<string, QualifiedProof>>, proof: QualifiedProof): void {
+  const rows = byKind.get(proof.kind) ?? new Map<string, QualifiedProof>();
+  const key = ACTION_KINDS.has(proof.kind) ? proof.actionId! : proof.sourceId;
+  const existing = rows.get(key);
+  if (!existing || compareProof(proof, existing) < 0) rows.set(key, proof);
+  if (rows.size > MAX_SOURCE_ROWS) throw new Error("Engagement proof budget exceeded");
+  byKind.set(proof.kind, rows);
 }
 function milestoneProofs(definition: Milestone, byKind: Map<ProofKind, QualifiedProof[]>): QualifiedProof[] | null {
   const requirements = definition.requirements.map((kinds) => kinds.flatMap((kind) => byKind.get(kind) ?? []));
@@ -138,9 +146,7 @@ function makeFact(id: string, eventType: EngagementFact["eventType"], table: str
   };
 }
 /** Pure expected awards; persistence and actual XP are owned by the existing reconciler. */
-export function buildEngagementExpansion(userId: string, snapshot: CompleteProofSnapshot) {
-  const byKind = indexProofs(userId, snapshot);
-  const facts: EngagementFact[] = [];
+function buildCollectionAwards(byKind: Map<ProofKind, QualifiedProof[]>, facts: EngagementFact[]) {
   const creditByAction = new Map<string, EngagementFact>();
   const collections = ENGAGEMENT_COLLECTIONS.map((definition) => {
     const rows = byKind.get(definition.proof) ?? [];
@@ -161,11 +167,22 @@ export function buildEngagementExpansion(userId: string, snapshot: CompleteProof
     }
     return { id: mechanicId, label: definition.label, count: rows.length, currentTier: reached.at(-1) ?? 0, nextTier: next };
   });
-  const milestones = ENGAGEMENT_MILESTONES.map((definition) => {
+  return collections;
+}
+
+function buildMilestoneAwards(byKind: Map<ProofKind, QualifiedProof[]>, facts: EngagementFact[]) {
+  return ENGAGEMENT_MILESTONES.map((definition) => {
     const proofs = milestoneProofs(definition, byKind);
     const mechanicId = `engagement_milestone:${definition.id}`;
     if (proofs) facts.push(makeFact(mechanicId, "engagement_milestone_unlock", "engagement_composite", proofs, definition.xp));
     return { id: mechanicId, label: definition.label, achieved: proofs !== null, achievedAt: proofs ? latestDate(proofs) : null };
   });
+}
+
+export function buildEngagementExpansion(userId: string, snapshot: CompleteProofSnapshot) {
+  const byKind = indexProofs(userId, snapshot);
+  const facts: EngagementFact[] = [];
+  const collections = buildCollectionAwards(byKind, facts);
+  const milestones = buildMilestoneAwards(byKind, facts);
   return { facts, collections, milestones };
 }

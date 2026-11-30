@@ -260,6 +260,27 @@ function buildSummaryMilestone(
   };
 }
 
+function buildEngagementCollectionSummary(
+  collections: readonly { id: string; label: string; count: number; currentTier: number; nextTier: number }[],
+  events: readonly GamificationLedgerEvent[],
+) {
+  return collections.map((collection) => {
+    const xpRecorded = events.reduce((total, event) => {
+      const metadata = asMetadata(event.metadata);
+      return metadata.mechanicId === collection.id ? total + asFiniteNumber(event.xp_awarded) : total;
+    }, 0);
+    return {
+      id: collection.id,
+      label: collection.label,
+      count: collection.count,
+      currentBadge: collection.currentTier > 0 ? badgeReference(collection.id, `${collection.label} — ${collection.currentTier}`) : null,
+      nextBadge: badgeReference(collection.id, `${collection.label} — ${collection.nextTier}`)!,
+      remaining: Math.max(0, collection.nextTier - collection.count),
+      xpRecorded,
+    };
+  });
+}
+
 export function buildGamificationSummary(input: {
   catalog: readonly GamificationCatalogItem[];
   events: readonly GamificationLedgerEvent[];
@@ -281,22 +302,7 @@ export function buildGamificationSummary(input: {
   const milestones = input.catalog
     .filter((item): item is CatalogMilestoneItem => item.kind === "milestone" && Boolean(item.milestone))
     .map((item) => buildSummaryMilestone(item, contributions.milestones.get(item.id as CurrentMilestoneId) ?? 0));
-  const engagementCollections = (input.engagementCollections ?? []).map((collection) => {
-    const tierLabel = (tier: number) => `${collection.label} — ${tier}`;
-    const xpRecorded = input.events.reduce((total, event) => {
-      const metadata = asMetadata(event.metadata);
-      return metadata.mechanicId === collection.id ? total + asFiniteNumber(event.xp_awarded) : total;
-    }, 0);
-    return {
-      id: collection.id,
-      label: collection.label,
-      count: collection.count,
-      currentBadge: collection.currentTier > 0 ? badgeReference(collection.id, tierLabel(collection.currentTier)) : null,
-      nextBadge: badgeReference(collection.id, tierLabel(collection.nextTier))!,
-      remaining: Math.max(0, collection.nextTier - collection.count),
-      xpRecorded,
-    };
-  });
+  const engagementCollections = buildEngagementCollectionSummary(input.engagementCollections ?? [], input.events);
 
   const progressionXp = [...contributions.progressions.values()].reduce((sum, value) => sum + value, 0);
   const milestoneXp = [...contributions.milestones.values()].reduce((sum, value) => sum + value, 0);

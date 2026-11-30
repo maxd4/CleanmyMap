@@ -132,6 +132,42 @@ function currentRuleForEvent(
   };
 }
 
+function buildEngagementRules(): GamificationRule[] {
+  const collections = ENGAGEMENT_COLLECTIONS.map((collection): GamificationRule => ({
+    mechanicId: `engagement_collection:${collection.id}`,
+    category: collection.xp > 0 ? "XP_PROGRESSION" : "BADGE_ONLY",
+    eventType: "engagement_collection_tier",
+    progressionId: collection.xp > 0 ? collection.parent : null,
+    milestoneId: null,
+    badgeId: `engagement_collection:${collection.id}`,
+    sourceDomain: `engagement_expansion:${collection.proof}`,
+    xpPolicy: collection.xp > 0
+      ? { kind: "engagement_collection_thresholds", version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 }
+      : { kind: "none", reason: "Collection évolutive sans XP dédiée." },
+    awardPolicy: { kind: "fact", field: "xpAwarded" },
+    eligibility: { kind: "canonical_fact", factKey: `engagement_collection:${collection.id}` },
+    thresholds: [],
+    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  }));
+  const milestones = ENGAGEMENT_MILESTONES.map((milestone): GamificationRule => ({
+    mechanicId: `engagement_milestone:${milestone.id}`,
+    category: milestone.xp > 0 ? "XP_MILESTONE" : "BADGE_ONLY",
+    eventType: "engagement_milestone_unlock",
+    progressionId: null,
+    milestoneId: `engagement_milestone:${milestone.id}`,
+    badgeId: `engagement_milestone:${milestone.id}`,
+    sourceDomain: "engagement_expansion_policy + preuves métier qualifiées",
+    xpPolicy: milestone.xp > 0
+      ? { kind: "fixed_one_shot", amount: milestone.xp }
+      : { kind: "none", reason: "Jalon descriptif sans XP supplémentaire." },
+    awardPolicy: milestone.xp > 0 ? { kind: "fixed", amount: milestone.xp } : { kind: "none" },
+    eligibility: { kind: "canonical_fact", factKey: `engagement_milestone:${milestone.id}` },
+    thresholds: [],
+    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
+  }));
+  return [...collections, ...milestones];
+}
+
 function buildCurrentRules(): GamificationRulesV1 {
   const eventRules = EVENT_TYPES
     .map((eventType) => currentRuleForEvent(eventType, gamificationEventRegistry()[eventType]))
@@ -188,44 +224,10 @@ function buildCurrentRules(): GamificationRulesV1 {
     introducedInRulesRevision: mechanic.introducedInRulesRevision,
   }));
 
-  const engagementCollectionRules: GamificationRule[] = ENGAGEMENT_COLLECTIONS.map((collection) => ({
-    mechanicId: `engagement_collection:${collection.id}`,
-    category: collection.xp > 0 ? "XP_PROGRESSION" : "BADGE_ONLY",
-    eventType: "engagement_collection_tier",
-    progressionId: collection.xp > 0 ? collection.parent : null,
-    milestoneId: null,
-    badgeId: `engagement_collection:${collection.id}`,
-    sourceDomain: `engagement_expansion:${collection.proof}`,
-    xpPolicy: collection.xp > 0
-      ? { kind: "engagement_collection_thresholds", version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 }
-      : { kind: "none", reason: "Collection évolutive sans XP dédiée." },
-    awardPolicy: { kind: "fact", field: "xpAwarded" },
-    eligibility: { kind: "canonical_fact", factKey: `engagement_collection:${collection.id}` },
-    thresholds: [],
-    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
-  }));
-
-  const engagementMilestoneRules: GamificationRule[] = ENGAGEMENT_MILESTONES.map((milestone) => ({
-    mechanicId: `engagement_milestone:${milestone.id}`,
-    category: milestone.xp > 0 ? "XP_MILESTONE" : "BADGE_ONLY",
-    eventType: "engagement_milestone_unlock",
-    progressionId: null,
-    milestoneId: `engagement_milestone:${milestone.id}`,
-    badgeId: `engagement_milestone:${milestone.id}`,
-    sourceDomain: "engagement_expansion_policy + preuves métier qualifiées",
-    xpPolicy: milestone.xp > 0
-      ? { kind: "fixed_one_shot", amount: milestone.xp }
-      : { kind: "none", reason: "Jalon descriptif sans XP supplémentaire." },
-    awardPolicy: milestone.xp > 0 ? { kind: "fixed", amount: milestone.xp } : { kind: "none" },
-    eligibility: { kind: "canonical_fact", factKey: `engagement_milestone:${milestone.id}` },
-    thresholds: [],
-    introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
-  }));
-
   return {
     version: CURRENT_GAMIFICATION_RULES_VERSION,
     rulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
-    mechanics: [...eventRules, ...terrainSpecializationRules, ...territorialLegendRules, ...engagementCollectionRules, ...engagementMilestoneRules, ...nonGamifiedRules],
+    mechanics: [...eventRules, ...terrainSpecializationRules, ...territorialLegendRules, ...buildEngagementRules(), ...nonGamifiedRules],
   };
 }
 
