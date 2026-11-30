@@ -49,6 +49,23 @@ individuelle serveur anti-rejeu. Les mécaniques conditionnelles du tableau
 ci-dessous restent `PLAN` tant que la preuve et le déclencheur métier indiqués
 ne sont pas démontrés; elles ne sont pas activées par cette extension.
 
+Les neuf jalons CURRENT sont : `Du terrain à la carte`, `Savoir et agir`,
+`Bilan documenté`, `Mobiliser et documenter`, `Du terrain au produit`,
+`Améliorateur polyvalent`, `Engagement partagé`, `Agir et préserver` et
+`Contributeur complet`.
+
+| Surface | État | Contrat ou condition |
+|---|---|---|
+| Participation confirmée, organisation validée, lieux distincts, zones propres | `CURRENT` | Paliers existants; participation continue tous les 10 après 30, exploration tous les 10 après 50, zones tous les 10 après 40. |
+| Mesures, tri, formalités, parcours documentés, mobilisation | `CURRENT` | Collections et jalons calculés depuis les actions métier validées; une action ne reçoit au plus qu'un bonus collection. |
+| Feedback accepté, parrainage utile, contribution cartographique, équilibre d'apprentissage existant | `CURRENT` | Collections et jalons utilisent qualification, filiation, géométrie acceptée et faits quiz existants. |
+| Signalements utiles/résolus, binôme et entraide réalisée, veille de lieux, retours cartographiques | `PLAN` | La validation humaine, l'auteur attribuable, la déduplication et/ou la réobservation distincte ne sont pas prouvés de bout en bout. |
+| Attestations de participant ou organisateur SPOGOMI au-delà de l'arbitrage CURRENT | `PLAN` | Exiger attestation certifiée, participant vérifié et édition réelle; exclusion démo et révocation à établir. |
+| Rapports de référence, collaboration réalisée, relais utiles, coopérations réseau | `PLAN` | Aucun owner indépendant ne démontre revue, usage ou réalisation attribuable; génération, message ou inscription ne comptent pas. |
+| Contribution Open Data et correction scientifique acceptée | `PLAN` | Le parcours public actuel est en lecture; aucun workflow indépendant d'acceptation n'est établi. |
+| Nouveaux paliers XP quiz, maîtrise par thème, application après apprentissage | `PLAN` | Identité de soumission distincte, réponses exactes vérifiées côté serveur et anti-rejeu requis. |
+| Décisions d'administration, consentement, identité, paiements, navigation, consultation et partage privé | `NON_GAMIFIED` | Aucun XP ou badge pour privilège, sécurité, paiement, vues, clics, message ou consentement. |
+
 ## Décisions de non-gamification CURRENT
 
 Les signaux suivants sont explicitement `NON_GAMIFIED` dans le registre. Ils ne
