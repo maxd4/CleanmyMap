@@ -336,6 +336,7 @@ export async function runTargetedWebCoverage({
   } : null;
   context.coverageMode = coveragePolicy.suspension?.active ? "SUSPENDED"
     : smallDiffDecision.eligible ? "EXEMPT_SMALL_DIFF" : "INCREMENTAL";
+  const coverageEnabled = !coveragePolicy.suspension?.active && !smallDiffDecision.eligible;
   const runGate = () => {
     const gateStartedAt = performance.now();
     context.gateStatus = "RUNNING";
