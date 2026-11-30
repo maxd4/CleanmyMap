@@ -113,6 +113,12 @@ const collectStaticAssets = async (directory, relativePath = "") => {
 };
 await collectStaticAssets(path.join(buildDirectory, "static"));
 if (buildAssetPaths.size === 0) throw new Error("Attested build manifests contain no static assets to verify served pages.");
+const buildAssetDigests = new Map();
+for (const assetPath of buildAssetPaths) {
+  const relativeAssetPath = assetPath.replace(/^\/_next\//u, "");
+  const contents = await readFile(path.join(buildDirectory, relativeAssetPath));
+  buildAssetDigests.set(assetPath, createHash("sha256").update(contents).digest("hex"));
+}
 const fingerprintBuild = async () => {
   const fingerprint = createHash("sha256");
   for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "server/app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
@@ -177,7 +183,8 @@ async function sample(browser, engineName, route, mode, iteration) {
   await context.addInitScript(instrumentation, mode);
   const page = await context.newPage();
   const requests = [];
-  const observedBuildAssets = new Set();
+  const verifiedBuildAssets = new Map();
+  const assetVerificationTasks = [];
   let currentNavigationBuildAssetsSeen = false;
   const mapResponses = [];
   let latestMapItemCount = null;
@@ -188,7 +195,6 @@ async function sample(browser, engineName, route, mode, iteration) {
   page.on("request", (request) => {
     requests.push(request);
     const url = new URL(request.url());
-    if (url.origin === origin && url.pathname.startsWith("/_next/static/")) observedBuildAssets.add(url.pathname);
     if (url.origin === origin && url.pathname.startsWith("/api/actions/map")) {
       inFlightMapRequests.add(request);
       lastMapNetworkActivityAt = Date.now();
@@ -220,6 +226,14 @@ async function sample(browser, engineName, route, mode, iteration) {
   }
   page.on("response", (response) => {
     const url = new URL(response.url());
+    const expectedAssetDigest = url.origin === origin ? buildAssetDigests.get(url.pathname) : undefined;
+    if (expectedAssetDigest) {
+      assetVerificationTasks.push((async () => {
+        const body = await response.body();
+        const actualDigest = createHash("sha256").update(body).digest("hex");
+        if (actualDigest === expectedAssetDigest) verifiedBuildAssets.set(url.pathname, actualDigest);
+      })().catch(() => {}));
+    }
     if (url.origin === origin && url.pathname.startsWith("/api/actions/map")) lastMapNetworkActivityAt = Date.now();
     if (url.origin !== origin || !url.pathname.startsWith("/api/")) return;
     if (url.pathname === "/api/actions/map") mapApiResponseCount += 1;
@@ -399,7 +413,8 @@ async function sample(browser, engineName, route, mode, iteration) {
         jsHeapLimitBytes: memory?.jsHeapSizeLimit ?? null,
       };
     }).catch(() => null);
-    currentNavigationBuildAssetsSeen = servedAssetsMatchBuildManifest([...observedBuildAssets], [...buildAssetPaths]);
+    await Promise.all(assetVerificationTasks);
+    currentNavigationBuildAssetsSeen = servedAssetsMatchBuildManifest([...verifiedBuildAssets].map(([assetPath, sha256]) => ({ path: assetPath, sha256 })), buildAssetDigests);
     const interactionStartedAt = performance.now();
     const interaction = await measureMapInteraction();
     const interactionDurationMs = route === "/actions/map" ? Math.round((performance.now() - interactionStartedAt) * 10) / 10 : null;

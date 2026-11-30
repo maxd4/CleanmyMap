@@ -31,10 +31,12 @@ test("map quiet period requires completed requests and elapsed inactivity", () =
 });
 
 test("served build assets must belong to its attested manifests", () => {
-  const manifest = ["/_next/static/chunks/a.js", "/_next/static/chunks/b.js"];
-  assert.equal(servedAssetsMatchBuildManifest(manifest, manifest), true);
-  assert.equal(servedAssetsMatchBuildManifest([manifest[0]], manifest), false);
-  assert.equal(servedAssetsMatchBuildManifest([...manifest, "/_next/static/chunks/foreign.js"], manifest), false);
+  const a = { path: "/_next/static/chunks/a.js", sha256: "hash-a" };
+  const b = { path: "/_next/static/chunks/b.js", sha256: "hash-b" };
+  const manifest = new Map([[a.path, a.sha256], [b.path, b.sha256]]);
+  assert.equal(servedAssetsMatchBuildManifest([a, b], manifest), true);
+  assert.equal(servedAssetsMatchBuildManifest([a], manifest), false);
+  assert.equal(servedAssetsMatchBuildManifest([a, b, { ...b, sha256: "foreign-content" }], manifest), false);
 });
 
 test("summary excludes invalid samples and preserves zero versus unavailable", () => {

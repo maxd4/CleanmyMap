@@ -31,11 +31,10 @@ export function didMapApiReachQuietPeriod({ sawActivity, pendingRequests, lastAc
     && Number.isFinite(now) && now - lastActivityAt >= quietMs;
 }
 
-export function servedAssetsMatchBuildManifest(observedAssetPaths, manifestAssetPaths, minimumMatches = 2) {
-  if (!Array.isArray(observedAssetPaths) || !Array.isArray(manifestAssetPaths)) return false;
-  const observed = [...new Set(observedAssetPaths)];
-  const expected = new Set(manifestAssetPaths);
-  return observed.length >= minimumMatches && observed.every((assetPath) => expected.has(assetPath));
+export function servedAssetsMatchBuildManifest(observedAssets, expectedAssetDigests, minimumMatches = 2) {
+  if (!Array.isArray(observedAssets) || !(expectedAssetDigests instanceof Map)) return false;
+  const unique = new Map(observedAssets.map(({ path, sha256 }) => [path, sha256]));
+  return unique.size >= minimumMatches && [...unique].every(([assetPath, sha256]) => expectedAssetDigests.get(assetPath) === sha256);
 }
 
 export function summarizeSamples(samples, metricNames, quantile) {
