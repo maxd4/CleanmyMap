@@ -12,7 +12,7 @@ import {
   runSupabase,
 } from "./audit-supabase-release.mjs";
 import { findRlsContractFindings } from "../../apps/web/scripts/supabase-security-advisors.mjs";
-import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
+import { classifyMigrationSql, findSqlContractCompatibilityIssues, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
 
@@ -124,22 +124,30 @@ function extractModifiedObjects(sql) {
 function analyzeMigration(entry, creationIndex) {
   const sql = entry.sql;
   const sqlClassification = classifyMigrationSql(sql, entry);
-  const rlsPolicyChanges = /\b(?:create|alter|drop)\s+policy\b|\b(?:enable|disable|force)\s+row\s+level\s+security\b/i.test(sql);
-  const grantChanges = /\b(?:grant|revoke)\b/i.test(sql);
-  const triggerChanges = /\b(?:create|drop|alter)\s+(?:constraint\s+)?trigger\b/i.test(sql);
-  const securityDefinerChanges = /\bsecurity\s+definer\b/i.test(sql);
-  const transactionLockChanges = /\block\s+table\b|\bpg_advisory_(?:xact_)?lock\b|\bset\s+(?:local\s+)?transaction\b/i.test(sql);
-  const rpcChanges = /\b(?:create|replace|drop)\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(sql);
-  const createdObjects = extractCreatedObjects(sql);
-  const modifiedObjects = extractModifiedObjects(sql);
-  const referencedObjects = extractReferencedObjects(sql);
+  const executableSql = stripSqlComments(sql);
+  const statements = splitSqlStatements(executableSql);
+  const rlsPolicyChanges = statements.some((statement) => /^\s*(?:create|alter|drop)\s+policy\b|^\s*alter\s+table\b[\s\S]*\b(?:enable|disable|force|no)\s+row\s+level\s+security\b/i.test(statement));
+  const grantChanges = statements.some((statement) => /^\s*(?:grant|revoke)\b/i.test(statement));
+  const triggerChanges = statements.some((statement) => /^\s*(?:create|drop|alter)\s+(?:constraint\s+)?trigger\b/i.test(statement));
+  const functionStatements = statements.filter((statement) => /^\s*create\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement));
+  const functionAttributes = functionStatements.map((statement) => statement
+    .replace(/\$([a-z_]\w*)\$[\s\S]*?\$\1\$|\$\$[\s\S]*?\$\$/gi, " ")
+    .replace(/'(?:''|[^'])*'/g, " "));
+  const securityDefinerChanges = functionAttributes.some((statement) => /\bsecurity\s+definer\b/i.test(statement));
+  const transactionLockChanges = statements.some((statement) => /^\s*lock\s+table\b|^\s*set\s+(?:local\s+)?transaction\b/i.test(statement))
+    || statements.some((statement) => /^\s*create\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement)
+      && /\bpg_advisory_(?:xact_)?lock\s*\(/i.test(statement.replace(/'(?:''|[^'])*'/g, " ")));
+  const rpcChanges = statements.some((statement) => /^\s*(?:create|drop)\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement));
+  const createdObjects = extractCreatedObjects(executableSql);
+  const modifiedObjects = extractModifiedObjects(executableSql);
+  const referencedObjects = extractReferencedObjects(executableSql);
   const dependencyMigrations = referencedObjects
     .filter((objectName) => creationIndex.has(objectName) && creationIndex.get(objectName) < entry.index)
     .map((objectName) => entry.allIds[creationIndex.get(objectName)]);
   const forwardDependencies = referencedObjects
     .filter((objectName) => creationIndex.has(objectName) && creationIndex.get(objectName) > entry.index)
     .map((objectName) => ({ objectName, migration: entry.allIds[creationIndex.get(objectName)] }));
-  return {
+  const analysis = {
     id: entry.id,
     file: entry.file,
     sqlSha256: createHash("sha256").update(sql.replace(/\r\n/g, "\n")).digest("hex"),
@@ -156,18 +164,21 @@ function analyzeMigration(entry, creationIndex) {
     dependencyMigrations: [...new Set(dependencyMigrations)],
     forwardDependencies,
   };
+  analysis.riskClass = classifyMigrationRisk(analysis);
+  return analysis;
+}
+
+export function classifyMigrationRisk(analysis) {
+  if (analysis?.reviewRequired || analysis?.destructive || analysis?.dataMutation
+    || analysis?.forwardDependencies?.length || analysis?.sqlContractIssues?.length) return "REVIEW_REQUIRED";
+  if (analysis?.reviewedDataMutation || analysis?.approval?.proofs?.length
+    || analysis?.rlsPolicyChanges || analysis?.grantChanges || analysis?.triggerChanges
+    || analysis?.securityDefinerChanges || analysis?.transactionLockChanges) return "SENSITIVE";
+  return "ORDINARY";
 }
 
 export function isSensitiveMigration(analysis) {
-  return Boolean(
-    analysis?.reviewedDataMutation
-    || analysis?.approval?.proofs?.length
-    || analysis?.rlsPolicyChanges
-    || analysis?.grantChanges
-    || analysis?.triggerChanges
-    || analysis?.securityDefinerChanges
-    || analysis?.transactionLockChanges,
-  );
+  return analysis?.riskClass === "SENSITIVE" || classifyMigrationRisk(analysis) === "SENSITIVE";
 }
 
 export function readLocalMigrations(root = migrationsRoot, { applicationSource = "" } = {}) {
@@ -179,14 +190,18 @@ export function readLocalMigrations(root = migrationsRoot, { applicationSource =
   const allIds = entries.map((entry) => entry.id);
   const creationIndex = new Map();
   for (const entry of entries) {
-    for (const objectName of extractCreatedObjects(entry.sql)) {
+    for (const objectName of extractCreatedObjects(stripSqlComments(entry.sql))) {
       if (!creationIndex.has(objectName)) creationIndex.set(objectName, entry.index);
     }
   }
-  return entries.map((entry) => ({
-    ...analyzeMigration({ ...entry, allIds }, creationIndex),
-    sqlContractIssues: findSqlContractCompatibilityIssues(entry.sql, applicationSource),
-  }));
+  return entries.map((entry) => {
+    const analysis = {
+      ...analyzeMigration({ ...entry, allIds }, creationIndex),
+      sqlContractIssues: findSqlContractCompatibilityIssues(stripSqlComments(entry.sql), applicationSource),
+    };
+    analysis.riskClass = classifyMigrationRisk(analysis);
+    return analysis;
+  });
 }
 
 function normalizeHistory(localEntries, remotePayload) {
@@ -253,7 +268,7 @@ function normalizedFileSha256(filePath) {
   return createHash("sha256").update(normalized).digest("hex");
 }
 
-function findMatchingProofFiles(analysis, root = repoRoot) {
+export function proofFilesForMigration(analysis, root = repoRoot) {
   const inventory = inventorySqlProofs(root);
   const canonicalProofs = [...inventory.pgtap, ...inventory.contracts, ...inventory.multisession];
   const modifiedObjects = new Set(analysis.modifiedObjects ?? analysis.createdObjects ?? []);
@@ -309,7 +324,7 @@ export function buildSensitiveExpectedDigests(
       }
     }
     const approvalProofs = (analysis.approval?.proofs ?? []).map((proof) => proof.path);
-    const matchedProofs = approvalProofs.length > 0 ? [] : findMatchingProofFiles(analysis, root);
+    const matchedProofs = approvalProofs.length > 0 ? [] : proofFilesForMigration(analysis, root);
     const allProofPaths = [...new Set([...approvalProofs, ...matchedProofs, ...extraProofPaths])];
     if (allProofPaths.length === 0) {
       missingProofDeclarations.push(analysis.id);
@@ -430,6 +445,8 @@ export function evaluatePreflight({
   if (pending.length > 0 && advisors.regressions?.length) {
     causes.push({ code: "ADVISOR_REGRESSION", detail: `${advisors.regressions.length} Advisor regression(s) are explicitly attributed to the pending lot.` });
   }
+  const migrationRiskCounts = { ORDINARY: 0, SENSITIVE: 0, REVIEW_REQUIRED: 0 };
+  for (const analysis of pendingAnalyses) migrationRiskCounts[analysis.riskClass ?? classifyMigrationRisk(analysis)] += 1;
   for (const analysis of pendingAnalyses) {
     if (analysis.sqlContractIssues?.length) {
       causes.push({ code: "SQL_CONTRACT_INCOMPATIBLE", migrationId: analysis.id, contracts: analysis.sqlContractIssues, detail: `${analysis.id} removes SQL contracts used by existing application consumers.` });
@@ -447,6 +464,7 @@ export function evaluatePreflight({
     pendingCount: pending.length,
     sensitivePendingCount: sensitiveAnalyses.length,
     sensitiveProofStatus,
+    migrationRiskCounts,
     firstBlockingMigration: firstBlockingMigration(pending, analyses, causes),
     actionRequired: actionRequiredForCauses(causes),
   };
@@ -566,6 +584,7 @@ function printSummary(summary) {
   console.log(`PENDING_EMBEDDED_FUNCTION_DML: ${summary.pendingEmbeddedFunctionDmlCount ?? 0}`);
   console.log(`PENDING_SQL_CONTRACT_ISSUES: ${summary.pendingSqlContractIssueCount ?? 0}`);
   console.log(`SENSITIVE_PENDING_MIGRATIONS: ${summary.sensitivePendingCount ?? 0}`);
+  console.log(`MIGRATION_RISK_CLASSES: ORDINARY=${summary.migrationRiskCounts?.ORDINARY ?? 0} SENSITIVE=${summary.migrationRiskCounts?.SENSITIVE ?? 0} REVIEW_REQUIRED=${summary.migrationRiskCounts?.REVIEW_REQUIRED ?? 0}`);
   console.log(`SENSITIVE_PROOF_STATUS: ${summary.sensitiveProofStatus ?? "NOT_REQUIRED"}`);
   console.log(`SECURITY_ADVISOR_FINDINGS: ${summary.advisors.securityCount}`);
   console.log(`RLS_FINDINGS: ${summary.advisors.rlsCount}`);

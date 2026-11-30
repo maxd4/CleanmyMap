@@ -99,6 +99,16 @@ Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED=false`, le runner Web ciblé mesure tout
 
 `DEVELOPMENT`, `FULL` et `RELEASE` sont des profils de validation, pas des états de livraison et ne modifient pas les règles R01–R12. Les procédures canoniques définissent les contrôles exigés par une opération ; l'étendue supplémentaire reste proportionnée au risque conformément à R09. Un préflight Supabase et une publication Git sont des opérations indépendantes ; l'application DB suit le runbook et ses preuves PostgreSQL.
 
+Le préflight Supabase classe les effets SQL exécutables : `ORDINARY` pour une
+évolution compatible sans risque critique, `SENSITIVE` pour un changement
+effectif de confidentialité, AuthZ, RLS, intégrité, concurrence ou mutation
+historique, et `REVIEW_REQUIRED` lorsque l'ordre ou l'effet reste indécidable.
+Le sélecteur SQL CI réutilise cette classification et le catalogue des preuves :
+les migrations ordinaires ne déclenchent pas de replay PostgreSQL, les sensibles
+sélectionnent leurs contrats pertinents, et les inconnues gardent le plan
+conservateur. Les mots-clés dans les commentaires ne déterminent pas le risque.
+La lane complète reste disponible pour un dispatch `FULL` explicite.
+
 Le runner Node `scripts/ci/run-script-tests.mjs` garde le reporter `dot` pour
 la progression et le statut de chaque batch, et recueille en parallèle un
 rapport JUnit interne pour agréger les durées de cas par fichier de test.

@@ -14,8 +14,10 @@ Les workflows `.github/workflows/supabase-sql-proof.yml`
 (`supabase-sql-proof-ephemeral`), `.github/workflows/e2e-supabase.yml`
 (`e2e-supabase-ephemeral`) et
 `.github/workflows/supabase-backup-restore-proof.yml` restent des lanes
-indépendantes de validation (replay PostgreSQL éphémère, pgTAP, E2E applicatif
-et backup/restore).
+indépendantes de validation (preuves PostgreSQL ciblées des changements
+sensibles, E2E applicatif et backup/restore). La lane SQL complète est
+déclenchée manuellement en `FULL`; les migrations ordinaires compatibles ne
+déclenchent pas de reconstruction PostgreSQL.
 
 ## 1. Procédure canonique d'application par CLI liée
 
@@ -35,12 +37,15 @@ séquence sérialisée :
    les mutations exécutées vs DML dans les corps de fonctions, RLS, grants,
    contrats SQL consommés et Advisors `BEFORE`.
 4. **Analyse des risques et des preuves nécessaires** :
-   - Les **migrations ordinaires compatibles** (additives, sans mutation de
-     données non approuvée ni risque critique) peuvent être appliquées après
-     leurs contrôles proportionnés (`audit:supabase-migration-trees`,
-     validation syntaxique, tests de contrats statiques/applicatifs) et un
-     préflight `READY_TO_APPLY`. Elles ne sont pas bloquées par l'attente d'un
-     replay intégral ni par des commits indépendants sur `main`.
+   - La classification est `ORDINARY`, `SENSITIVE` ou `REVIEW_REQUIRED` et
+     porte sur les effets SQL exécutables et les dépendances établies; des mots
+     dans les commentaires ne constituent pas un risque.
+   - Les **migrations ordinaires compatibles** (sans changement effectif de
+     confidentialité, AuthZ, RLS, intégrité, concurrence ou mutation historique)
+     peuvent être appliquées après leurs contrôles proportionnés
+     (`audit:supabase-migration-trees`, validation syntaxique, contrats
+     statiques/applicatifs) et un préflight `READY_TO_APPLY`. Elles ne requièrent
+     pas de replay PostgreSQL éphémère.
    - Les **migrations sensibles** (DML/backfill approuvé dans
      `scripts/ci/supabase-migration-approvals.json`, RLS critique,
      concurrence, triggers/transitions sensibles) exigent préalablement leurs
@@ -50,10 +55,13 @@ séquence sérialisée :
      (`validateEphemeralEvidence` dans `scripts/ci/supabase-convergence-gate.mjs`) :
      un commit indépendant qui laisse toutes ces entrées identiques n'invalide
      pas une preuve acquise.
+   - `REVIEW_REQUIRED` signifie que l'effet, l'ordre ou la dépendance n'est pas
+     déterminable avec fiabilité : clarifier et reclassifier avant d'appliquer.
    - Ne jamais appliquer une file contenant une erreur SQL connue non résolue
      ou un risque critique.
-5. **Backup vérifié selon le risque** : avant toute file sensible ou comportant
-   une évolution structurelle notable, vérifier la disponibilité d'une
+5. **Backup vérifié selon le risque** : avant une file sensible ou une
+   évolution structurelle/destructive dont le risque d'irréversibilité le
+   justifie, vérifier la disponibilité d'une
    sauvegarde récente récupérable selon le runbook backup/restore.
 6. **Application sérialisée** : depuis `apps/web`, exécuter :
 

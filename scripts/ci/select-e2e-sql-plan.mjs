@@ -14,6 +14,7 @@ import {
   matchCiSpecsForFile,
 } from "./e2e-project-catalog.mjs";
 import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
+import { proofFilesForMigration, readLocalMigrations } from "./supabase-migration-preflight.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
 const SHARED_BOOTSTRAP_INFRA_FILES = [
@@ -50,7 +51,6 @@ const SHARED_SQL_INFRA_FILES = new Set([
   "apps/web/supabase/config.toml",
   "apps/web/supabase/schema-catalog.READ_ONLY.sql",
   "apps/web/supabase/seed.sql",
-  ".github/workflows/supabase-sql-proof.yml",
   "scripts/ci/run-supabase-sql-proof.mjs",
   "scripts/ci/run-supabase-sql-proof.test.mjs",
   "scripts/ci/isolate-supabase-migration-failure.mjs",
@@ -163,6 +163,8 @@ export function planE2eAndSql({
   validationMode = "DEVELOPMENT",
   manualProofMode = "complete-proof",
   scopeUncertain = false,
+  migrationRiskByFile = {},
+  migrationProofFilesByFile = {},
 } = {}) {
   const rawManualSqlTargets = targetSqlFiles.map(normalizePath);
   if (rawManualSqlTargets.length > 0 && rawManualSqlTargets.some((file) => !file)) {
@@ -301,6 +303,11 @@ export function planE2eAndSql({
   let validateAllSql = false;
 
   const hasSharedSchema = files.some(isSharedSupabaseSchemaFile);
+  const migrationFiles = files.filter((file) => file.startsWith("apps/web/supabase/migrations/"));
+  const classifiedMigrationFiles = migrationFiles.filter((file) => ["ORDINARY", "SENSITIVE"].includes(migrationRiskByFile[file]));
+  const hasOnlyRiskClassifiedMigrations = migrationFiles.length > 0
+    && classifiedMigrationFiles.length === migrationFiles.length
+    && files.every((file) => file.startsWith("apps/web/supabase/migrations/"));
   const enterpriseOrganizationMigrations = files.filter((file) =>
     /^apps\/web\/supabase\/migrations\/\d+_(?:enterprise_(?:organization|member)_[^/]+|internal_organization_action_access|protect_linked_action_organizer_identity|reconcile_brigade_verte_historical_actions)\.sql$/.test(file),
   );
@@ -322,7 +329,7 @@ export function planE2eAndSql({
   );
   const hasSharedSqlInfra = files.some((file) => SHARED_SQL_INFRA_FILES.has(file));
 
-  if ((hasSharedSchema && !hasOnlyRecognizedDomainSchema) || hasSharedAuth || hasSharedE2eInfra) {
+  if ((hasSharedSchema && !hasOnlyRecognizedDomainSchema && !hasOnlyRiskClassifiedMigrations) || hasSharedAuth || hasSharedE2eInfra) {
     completeProjectCampaignRequired = true;
     for (const project of ALL_CI_E2E_PROJECTS) projects.add(project);
     runSpogomiIntegration = true;
@@ -386,6 +393,12 @@ export function planE2eAndSql({
   } else if (hasOnlyRecognizedDomainSchema) {
     runAllSql = true;
     validateAllSql = true;
+  } else if (hasOnlyRiskClassifiedMigrations) {
+    for (const file of classifiedMigrationFiles) {
+      if (migrationRiskByFile[file] === "SENSITIVE") {
+        for (const target of migrationProofFilesByFile[file] ?? []) sqlTargets.add(target);
+      }
+    }
   } else if (hasSharedSchema || hasSharedSqlInfra) {
     runAllSql = true;
     validateAllSql = true;
@@ -609,7 +622,17 @@ function main() {
           prHeadSha,
         });
   const activeE2eFiles = listActiveCandidateE2eFiles(candidateSha);
-  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain });
+  const migrationAnalyses = readLocalMigrations();
+  const changedMigrationFiles = new Set(changedFiles.filter((file) => file.startsWith("apps/web/supabase/migrations/")));
+  const migrationRiskByFile = Object.fromEntries(migrationAnalyses.map((analysis) => [
+    `apps/web/supabase/migrations/${analysis.file}`,
+    analysis.riskClass,
+  ]));
+  const migrationProofFilesByFile = Object.fromEntries(migrationAnalyses
+    .map((analysis) => [`apps/web/supabase/migrations/${analysis.file}`, analysis])
+    .filter(([file]) => changedMigrationFiles.has(file))
+    .map(([file, analysis]) => [file, proofFilesForMigration(analysis)]));
+  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
     ...plan,

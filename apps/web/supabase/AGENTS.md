@@ -131,7 +131,10 @@ une preuve SQL exécutée.
 
 ## Validation Supabase ciblée
 
-Avant de clôturer un changement de migration ou de contrat SQL :
+Avant de clôturer un changement de migration ou de contrat SQL, exécuter les
+contrôles statiques ci-dessous et les tests comportementaux concernés. Réserver
+les preuves PostgreSQL éphémères aux changements `SENSITIVE` et à l'analyse
+explicitement nécessaire des changements `REVIEW_REQUIRED` :
 
 ```bash
 npm run audit:supabase-migration-trees
@@ -143,11 +146,12 @@ Ajouter les tests de contrat SQL/RPC directement concernés. Toute application
 distante d'une migration reste une opération explicitement autorisée et
 distincte de la validation locale.
 
-Pour une correction qui doit converger avec un historique déjà appliqué,
-vérifier séparément la reconstruction complète et la mise à niveau depuis la
-dernière migration historique publiée. Comparer le contrat final de la RPC,
-des triggers, des contraintes et des grants dans les deux parcours ; un
-contrat statique ou un dry-run ne remplace pas cette preuve PostgreSQL.
+Pour une correction sensible qui doit converger avec un historique déjà
+appliqué, vérifier séparément la reconstruction complète et la mise à niveau
+depuis la dernière migration historique publiée uniquement lorsque ces deux
+parcours affectent réellement le contrat protégé. Comparer les objets et
+contrats concernés; un replay complet n'est pas une condition générale pour
+une migration ordinaire.
 
 ## Workflow distant lié et diagnostic d'accès
 
@@ -222,6 +226,14 @@ commandes CLI read-only : identité et projet, branches, `migration list`,
 payload JSON unique ; le préflight distingue les mutations exécutées du DML
 dans les corps de fonctions, vérifie RLS/grants et les contrats SQL consommés,
 et classe les cas indécidables en revue obligatoire.
+La classification est `ORDINARY` pour une évolution compatible sans effet
+critique, `SENSITIVE` pour un changement effectif de confidentialité, AuthZ,
+RLS, intégrité, concurrence ou mutation historique, et `REVIEW_REQUIRED` si
+l'effet ou l'ordre reste indécidable. Elle porte sur les statements exécutables
+après retrait des commentaires; la seule présence d'un mot-clé ou d'une mention
+dans un commentaire ne déclenche pas une preuve PostgreSQL. Une migration
+ordinaire peut atteindre `READY_TO_APPLY` avec les contrôles statiques, le
+contrat distant et le dry-run concordant, sans replay éphémère.
 Il émet un des statuts suivants :
 
 - `ALIGNED` : aucun pending et historiques convergents ; les alertes Advisors

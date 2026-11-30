@@ -18,6 +18,7 @@ import {
   planE2eAndSql,
   resolveCandidateSha,
 } from "./select-e2e-sql-plan.mjs";
+import { proofFilesForMigration, readLocalMigrations } from "./supabase-migration-preflight.mjs";
 import {
   assertUnmappedSpecsExecutedInReport,
   buildPersistentPlaywrightArgs,
@@ -252,6 +253,39 @@ test("unmapped migration change remains conservative", () => {
   assert.equal(plan.sql_should_run, true);
   assert.equal(plan.sql_proof_targets, "");
   assert.equal(plan.validate_all_sql, true);
+});
+
+test("risk-classified ordinary migrations skip PostgreSQL replay and sensitive migrations select catalog proofs", () => {
+  const migration = "apps/web/supabase/migrations/20261130000001_public_map_notes_projection.sql";
+  const analyses = readLocalMigrations();
+  const mapAnalysis = analyses.find((analysis) => migration.endsWith(analysis.file));
+  assert.equal(mapAnalysis.riskClass, "SENSITIVE");
+  const mapPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: [migration],
+    migrationRiskByFile: { [migration]: mapAnalysis.riskClass },
+    migrationProofFilesByFile: { [migration]: proofFilesForMigration(mapAnalysis) },
+  });
+  assert.equal(mapPlan.sql_should_run, true);
+  assert.equal(mapPlan.validate_all_sql, false);
+  assert.deepEqual(mapPlan.sql_proof_targets.split(",").sort(), [
+    "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+    "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
+  ]);
+  assert.equal(mapPlan.e2e_should_run, false);
+
+  const ordinary = "apps/web/supabase/migrations/20261114000008_official_action_message_reference_compatibility.sql";
+  const ordinaryAnalysis = analyses.find((analysis) => ordinary.endsWith(analysis.file));
+  assert.equal(ordinaryAnalysis.riskClass, "ORDINARY");
+  const ordinaryPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: [ordinary],
+    migrationRiskByFile: { [ordinary]: ordinaryAnalysis.riskClass },
+    migrationProofFilesByFile: { [ordinary]: proofFilesForMigration(ordinaryAnalysis) },
+  });
+  assert.equal(ordinaryPlan.sql_should_run, false);
+  assert.equal(ordinaryPlan.validate_all_sql, false);
+  assert.equal(ordinaryPlan.e2e_should_run, false);
 });
 
 test("enterprise organization migrations select only their PostgreSQL contract in DEVELOPMENT", () => {

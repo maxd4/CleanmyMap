@@ -3,12 +3,10 @@ name: supabase-sql-proof-ephemeral
 permissions: {}
 
 concurrency:
-  group: supabase-sql-proof-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL') || github.event_name == 'schedule' && 'FULL' || 'DEVELOPMENT' }}
+  group: supabase-sql-proof-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL' && 'FULL' || 'DEVELOPMENT' }}
   cancel-in-progress: false
 
 on:
-  schedule:
-    - cron: "30 3 * * 0"
   workflow_dispatch:
     inputs:
       mode:
@@ -143,7 +141,7 @@ jobs:
 
       - name: Reuse an exact-candidate SQL proof when available
         id: reuse
-        if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'DEVELOPMENT')
+        if: github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'DEVELOPMENT'
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_VALIDATION_MODE: ${{ inputs.validation_mode || 'DEVELOPMENT' }}

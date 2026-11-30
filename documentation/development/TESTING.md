@@ -360,8 +360,9 @@ les fichiers stagés (tout en conservant systématiquement sentinelles canonique
 audit des secrets et `git diff --cached --check`). Le pre-push et la CI lisent
 l'arbre du SHA candidat et seulement les fichiers SQL modifiés dans sa plage.
 Un résultat `PASS` est donc un `STATIC_CONTRACT` de syntaxe/structure, pas un
-`EXECUTED_DB_CONTRACT`. La suite pgTAP complète reste exécutée par la lane
-PostgreSQL éphémère après replay des migrations ; ce garde ne la remplace pas.
+`EXECUTED_DB_CONTRACT`. La lane PostgreSQL éphémère permet le replay complet
+pour un `FULL` explicite et les preuves ciblées des changements sensibles ; un
+replay complet n'est pas une condition systématique d'une migration ordinaire.
 
 La preuve PostgreSQL des contrats SQL existants est produite par la lane
 Supabase éphémère hébergée `.github/workflows/supabase-sql-proof.yml`, après
@@ -377,7 +378,13 @@ des migrations, tests, dépendances et contrats SQL pertinents : un commit
 indépendant sur `main` n'invalide pas une preuve dont toutes les entrées
 restent identiques. Les migrations ordinaires compatibles appliquées par la
 CLI Supabase liée ne sont pas bloquées par le succès préalable d'un replay
-intégral.
+intégral. Le préflight classe les migrations `ORDINARY`, `SENSITIVE` ou
+`REVIEW_REQUIRED` à partir des statements SQL exécutables et des effets établis,
+non d'une simple présence lexicale dans les commentaires. Le sélecteur CI
+réutilise ces classes et le catalogue SQL : une migration ordinaire ne lance
+pas le replay, une migration sensible sélectionne ses preuves pertinentes et
+une classe indécidable conserve un plan conservateur. Un `FULL` SQL est lancé
+uniquement sur demande explicite.
 
 En cas d'échec, l'artefact public conserve le chemin de la suite, sa catégorie,
 la phase `PROOF_PHASE` (ou `PERSONAL_AI_PHASE`) et le SQLSTATE observé. Pour

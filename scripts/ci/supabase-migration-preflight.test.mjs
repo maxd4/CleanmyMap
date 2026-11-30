@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, evaluatePreflight, isSensitiveMigration, preflightExitCode, readEvidencePayload } from "./supabase-migration-preflight.mjs";
+import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, readEvidencePayload, readLocalMigrations } from "./supabase-migration-preflight.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
@@ -284,6 +284,63 @@ test("selects map projection proofs by modified contract, not shared table refer
   const selected = Object.keys(digests);
   for (const proof of mapProofs) assert.ok(selected.includes(proof), `${proof} remains required`);
   for (const proof of unrelatedProofs) assert.ok(!selected.includes(proof), `${proof} has no declared dependency`);
+});
+
+test("classifies effective migration changes instead of risk words in comments", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-migration-risk-"));
+  try {
+    writeFileSync(resolve(directory, "20261201000001_ordinary.sql"), `
+      -- SECURITY DEFINER, GRANT, REVOKE, TRIGGER, LOCK TABLE, ROW LEVEL SECURITY
+      /* historical note: pg_advisory_xact_lock and mutation are not executed */
+      alter table public.actions add column if not exists performance_note text;
+    `);
+    writeFileSync(resolve(directory, "20261201000002_sensitive.sql"), `
+      create policy action_read_policy on public.actions for select using (true);
+    `);
+    writeFileSync(resolve(directory, "20261201000003_review.sql"), `
+      alter table public.actions execute format('alter table %I add column x text', 'actions');
+    `);
+    const analyses = readLocalMigrations(directory);
+    const ordinary = analyses.find(({ id }) => id === "20261201000001");
+    const sensitive = analyses.find(({ id }) => id === "20261201000002");
+    const review = analyses.find(({ id }) => id === "20261201000003");
+
+    assert.equal(ordinary.riskClass, "ORDINARY");
+    assert.equal(isSensitiveMigration(ordinary), false);
+    assert.equal(sensitive.riskClass, "SENSITIVE");
+    assert.equal(isSensitiveMigration(sensitive), true);
+    assert.equal(review.riskClass, "REVIEW_REQUIRED");
+    const sensitiveSummary = evaluatePreflight({
+      ...readyContext,
+      history: alignedHistory([sensitive.id], []),
+      dryRunIds: [sensitive.id],
+      analyses: [sensitive],
+      expectedDigests: {},
+      evidence: null,
+      advisors: { rlsFindings: [], actionableSecurity: [], actionablePerformance: [], criticalSecurity: [], criticalPerformance: [], regressions: [] },
+    });
+    assert.equal(sensitiveSummary.status, "BLOCKED");
+    assert.equal(sensitiveSummary.sensitiveProofStatus, "BLOCKED");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("ordinary pending migrations reach READY_TO_APPLY without ephemeral PostgreSQL evidence", () => {
+  const pending = ["20261201000001"];
+  const ordinary = { id: pending[0], ...classifyMigrationSql("alter table public.actions add column if not exists note text;") };
+  assert.equal(classifyMigrationRisk(ordinary), "ORDINARY");
+  const summary = evaluatePreflight({
+    ...readyContext,
+    history: alignedHistory(pending, []),
+    dryRunIds: pending,
+    analyses: [ordinary],
+    expectedDigests: {},
+    evidence: null,
+    advisors: { rlsFindings: [], actionableSecurity: [], actionablePerformance: [], criticalSecurity: [], criticalPerformance: [], regressions: [] },
+  });
+  assert.equal(summary.status, "READY_TO_APPLY");
+  assert.equal(summary.sensitiveProofStatus, "NOT_REQUIRED");
 });
 
 test("classifies RLS, grants, triggers, security definer and transaction locks as sensitive and blocks without proof", () => {

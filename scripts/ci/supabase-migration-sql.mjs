@@ -77,6 +77,61 @@ export function splitSqlStatements(sql) {
   return statements;
 }
 
+export function stripSqlComments(sql) {
+  let output = "";
+  let quote = "";
+  let dollarQuote = "";
+  let lineComment = false;
+  let blockDepth = 0;
+  let escaped = false;
+
+  for (let index = 0; index < sql.length; index += 1) {
+    const character = sql[index];
+    const next = sql[index + 1];
+    if (lineComment) {
+      if (character === "\n") { lineComment = false; output += "\n"; }
+      else output += " ";
+      continue;
+    }
+    if (blockDepth > 0) {
+      if (character === "/" && next === "*") { blockDepth += 1; output += "  "; index += 1; }
+      else if (character === "*" && next === "/") { blockDepth -= 1; output += "  "; index += 1; }
+      else output += character === "\n" ? "\n" : " ";
+      continue;
+    }
+    if (quote) {
+      output += character;
+      if (escaped) escaped = false;
+      else if (character === "\\" && quote === "'") escaped = true;
+      else if (character === quote) {
+        if (sql[index + 1] === quote) { output += quote; index += 1; }
+        else quote = "";
+      }
+      continue;
+    }
+    if (dollarQuote) {
+      if (sql.startsWith(dollarQuote, index)) {
+        output += dollarQuote;
+        index += dollarQuote.length - 1;
+        dollarQuote = "";
+      } else if (character === "-" && next === "-") { lineComment = true; output += "  "; index += 1; }
+      else if (character === "/" && next === "*") { blockDepth = 1; output += "  "; index += 1; }
+      else if (character === "'" || character === '"') { quote = character; output += character; }
+      else output += character;
+      continue;
+    }
+    if (character === "-" && next === "-") { lineComment = true; output += "  "; index += 1; }
+    else if (character === "/" && next === "*") { blockDepth = 1; output += "  "; index += 1; }
+    else if (character === "'" || character === '"') { quote = character; output += character; }
+    else {
+      const delimiter = dollarQuoteAt(sql, index);
+      if (delimiter) { dollarQuote = delimiter; output += delimiter; index += delimiter.length - 1; }
+      else output += character;
+    }
+  }
+  return output;
+}
+
 function functionStatement(statement) {
   return /^create\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement);
 }
@@ -110,7 +165,7 @@ function reviewedMigrationApproval(sql, migration) {
 }
 
 export function classifyMigrationSql(sql = "", migration = null) {
-  const statements = splitSqlStatements(sql);
+  const statements = splitSqlStatements(stripSqlComments(sql));
   let dataMutation = false;
   let destructive = false;
   let embeddedDml = false;

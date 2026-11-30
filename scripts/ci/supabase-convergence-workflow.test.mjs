@@ -105,7 +105,7 @@ test("SQL proof is an independent serialized lane and application E2E no longer 
   assert.match(sqlWorkflow, /steps\.reuse\.outputs\.reused != 'true'[\s\S]*?Prepare isolated Supabase Docker network/);
   assert.match(sqlWorkflow, /Restore Node modules cache[\s\S]*?Install Node dependencies[\s\S]*?steps\.node_modules_cache\.outputs\.cache-hit != 'true'/);
   assert.match(sqlWorkflow, /inputs\.validation_mode == 'DEVELOPMENT'/);
-  assert.match(sqlWorkflow, /github\.event_name != 'schedule'/);
+  assert.doesNotMatch(sqlWorkflow, /^\s+schedule:/m, "SQL replay is no longer scheduled as a recurring full campaign");
   assert.match(sqlWorkflow, /run-supabase-sql-proof\.mjs/);
   assert.match(sqlWorkflow, /cleanmymap-supabase-sql-evidence/);
   assert.match(sqlWorkflow, /scripts\/ci\/supabase-config\.mjs/);
