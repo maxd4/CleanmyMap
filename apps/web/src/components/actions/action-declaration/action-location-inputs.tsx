@@ -331,7 +331,7 @@ export function ActionLocationInputs({
             onChange={(event) => updateField("routeTargetDistanceKm", event.target.value)}
             className="mt-2 w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm text-sky-950 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 sm:max-w-xs"
           />
-          <p className="mt-1 text-xs leading-5 text-sky-800/70">Cible de planification, pas distance parcourue.</p>
+          <p className="mt-1 text-xs leading-5 text-sky-950">Cible de planification, pas distance parcourue.</p>
         </div>
       ) : null}
     </div>
