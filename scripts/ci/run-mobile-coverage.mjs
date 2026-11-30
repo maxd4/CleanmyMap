@@ -28,6 +28,8 @@ function run(spawn, executable, args, env) {
 export function runMobileCoverage({
   spawn = spawnSync,
   npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm",
+  npmCliPath = process.env.npm_execpath,
+  platform = process.platform,
   nodeExecutable = process.execPath,
   candidateIdentity = ({ repositoryRoot: root, scope }) => {
     const candidate = resolveCoverageCandidate({ repositoryRoot: root });
@@ -55,10 +57,14 @@ export function runMobileCoverage({
     delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
   const coverageEnabled = coveragePolicy.suspension?.active !== true;
+  const useNodeForNpmCli = platform === "win32" && typeof npmCliPath === "string" && npmCliPath.length > 0;
+  const npmCommand = useNodeForNpmCli ? nodeExecutable : npmExecutable;
+  const npmPrefix = useNodeForNpmCli ? [npmCliPath] : [];
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (mobile)`);
   console.log(`MOBILE_COVERAGE_MODE: ${coverageEnabled ? "ENFORCE" : "SUSPENDED"}`);
 
-  const tests = run(spawn, npmExecutable, [
+  const tests = run(spawn, npmCommand, [
+    ...npmPrefix,
     "run",
     coverageEnabled ? "test:coverage" : "test",
     "-w",

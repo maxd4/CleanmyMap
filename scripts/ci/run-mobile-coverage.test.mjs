@@ -46,3 +46,21 @@ test("Mobile candidate identity failures block both coverage modes before tests"
   }
   assert.equal(calls.length, 0);
 });
+
+test("Windows invokes npm's JavaScript CLI through Node instead of spawning npm.cmd directly", () => {
+  const calls = [];
+  const result = runMobileCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    candidateIdentity: () => ({ verified: true, scope: "mobile" }),
+    coveragePolicy: { suspension: { active: true } },
+    platform: "win32",
+    npmExecutable: "npm.cmd",
+    npmCliPath: "C:/node/npm-cli.js",
+    nodeExecutable: "node-test",
+  });
+  assert.equal(result, 0);
+  assert.deepEqual(calls, [{
+    executable: "node-test",
+    args: ["C:/node/npm-cli.js", "run", "test", "-w", "apps/mobile"],
+  }]);
+});
