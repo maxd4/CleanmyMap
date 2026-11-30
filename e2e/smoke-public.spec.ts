@@ -5,7 +5,7 @@ test.describe("public smoke", () => {
   test("serves public discovery documents without authentication or HTML fallback", async ({ request }) => {
     for (const [path, type, marker] of [
       ["/llms.txt", /^text\/plain\b/i, /^# CleanMyMap\b/],
-      ["/robots.txt", /^text\/plain\b/i, /^User-agent:/m],
+      ["/robots.txt", /^text\/plain\b/i, /^User-agent:/im],
       ["/sitemap.xml", /^(application|text)\/xml\b/i, /<urlset\b/],
       ["/.well-known/security.txt", /^text\/plain\b/i, /^Contact:/m],
     ] as const) {
