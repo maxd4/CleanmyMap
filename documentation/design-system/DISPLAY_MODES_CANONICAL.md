@@ -66,7 +66,7 @@ mode ; `role-primary-actions.tsx` peut retirer les actions non prioritaires
 en minimaliste. Le registre de profil et l'AuthZ ne doivent pas être modifiés
 pour résoudre ces écarts. Le hook GSAP enregistre son plugin dès l'import ;
 le host de célébration importe les confettis statiquement et n'utilise pas
-encore la préférence globale pour supprimer les effets. Ces constats statiques
+encore la préférence globale pour supprimer les effets. L'export de carte d'impact importe également les confettis statiquement, le panneau de gamification propose un raccourci entre deux modes seulement et le fond legacy peut monter des couches décoratives hors de la préférence globale. Ces constats statiques
 ne constituent pas une mesure de consommation ni une preuve navigateur.
 
 ## Cible produit et écoconception (PLAN / CANDIDATE, non activée)

@@ -14,6 +14,12 @@ export const DISPLAY_MODES = ["exhaustif", "minimaliste", "sobre"] as const;
 export type DisplayMode = (typeof DISPLAY_MODES)[number];
 export const ENABLED_DISPLAY_MODES = ["exhaustif", "minimaliste", "sobre"] as const;
 
+export const DISPLAY_MODE_LABELS: Record<DisplayMode, { fr: string; en: string }> = {
+  exhaustif: { fr: "Exhaustif", en: "Exhaustive" },
+  minimaliste: { fr: "Minimaliste", en: "Minimal" },
+  sobre: { fr: "Sobre", en: "Calm" },
+};
+
 export const DISPLAY_MODE_DESCRIPTIONS: Record<
   DisplayMode,
   { fr: string; en: string }

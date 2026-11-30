@@ -75,6 +75,90 @@
       }
     },
     {
+      "file": "candidates/apps/web/src/components/profil/use-impact-profile-actions.behavior.test.tsx",
+      "kind": "test",
+      "sha256": "81bdcffb4af6058789377a33cc4af5458328ab4d28e852248342a3fcf0d577b8",
+      "targetPaths": [
+        "apps/web/src/components/profil/use-impact-profile-actions.behavior.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/profil/use-impact-profile-actions.behavior.test.tsx": "6428996c69771fc2fbffec26b51158b62a6c097ff15272946ee5e7c2325bbecc"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/profil/use-impact-profile-actions.behavior.test.tsx": "81bdcffb4af6058789377a33cc4af5458328ab4d28e852248342a3fcf0d577b8"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/profil/use-impact-profile-actions.ts",
+      "kind": "file",
+      "sha256": "b76d7219df09ab1ce482d6c903b596bd6b70c5b5cb8444f01da755a258560729",
+      "targetPaths": [
+        "apps/web/src/components/profil/use-impact-profile-actions.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/profil/use-impact-profile-actions.ts": "deab5fa279fade322159cc219da3691c28a731f62b59f97311c1561501e7ae19"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/profil/use-impact-profile-actions.ts": "b76d7219df09ab1ce482d6c903b596bd6b70c5b5cb8444f01da755a258560729"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/sections/rubriques/gamification/gamification-profile-settings.tsx",
+      "kind": "file",
+      "sha256": "1ce94668e4f842767019634e07fc3adaa952e587f8d3f68dafdc71be973abcd1",
+      "targetPaths": [
+        "apps/web/src/components/sections/rubriques/gamification/gamification-profile-settings.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/gamification-profile-settings.tsx": "599a15e65812cdde59fd3f4d6618227bd03a4853041f091947c58d30448a1bfa"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/gamification-profile-settings.tsx": "1ce94668e4f842767019634e07fc3adaa952e587f8d3f68dafdc71be973abcd1"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/sections/rubriques/gamification/personalization-panel.test.ts",
+      "kind": "test",
+      "sha256": "57b4098bacfa4ddf3bbb617b7d0de2c8a385321895c8229d35bf161207722d39",
+      "targetPaths": [
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.test.ts": "a9b0381f3c88724f785865af7debe4109b78a37e4b8dc399a9ad793680cfc60b"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.test.ts": "57b4098bacfa4ddf3bbb617b7d0de2c8a385321895c8229d35bf161207722d39"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/sections/rubriques/gamification/personalization-panel.tsx",
+      "kind": "file",
+      "sha256": "2f9ba766d143d25063de33681aaf29cfa24542bf2619ef043500b885e3330496",
+      "targetPaths": [
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.tsx": "50235bb11606613683bd50c271e080f22f6366ba2f445ab2684835a7ad8ae358"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/sections/rubriques/gamification/personalization-panel.tsx": "2f9ba766d143d25063de33681aaf29cfa24542bf2619ef043500b885e3330496"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/ui/site-preferences-controls.tsx",
+      "kind": "file",
+      "sha256": "0ed9bc1a0ccee571fc89a05b42495b7993a8e0169a63500bb3aab63681060df2",
+      "targetPaths": [
+        "apps/web/src/components/ui/site-preferences-controls.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/ui/site-preferences-controls.tsx": "111246327c6572d7845d2d537747e0a5a49c6fb34c31d098cfda6de9fe6d4f12"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/ui/site-preferences-controls.tsx": "0ed9bc1a0ccee571fc89a05b42495b7993a8e0169a63500bb3aab63681060df2"
+      }
+    },
+    {
       "file": "candidates/apps/web/src/components/ui/site-preferences-provider.tsx",
       "kind": "file",
       "sha256": "114b778c3ed30e5adb98c163553f573b30509cba50b07a43dccb5954e7f8bc28",
@@ -86,6 +170,34 @@
       },
       "targetFingerprints": {
         "apps/web/src/components/ui/site-preferences-provider.tsx": "114b778c3ed30e5adb98c163553f573b30509cba50b07a43dccb5954e7f8bc28"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/ui/vibrant-background.behavior.test.tsx",
+      "kind": "test",
+      "sha256": "36dfebda48488bdabaf5d037b4b5437e62b3263cd864cc3a09fb06e9e6f8350d",
+      "targetPaths": [
+        "apps/web/src/components/ui/vibrant-background.behavior.test.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/ui/vibrant-background.behavior.test.tsx": "ae0d060c792c6f919bc6ecafbd91668fca9954a17bfea98606b2defb24a878e1"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/ui/vibrant-background.behavior.test.tsx": "36dfebda48488bdabaf5d037b4b5437e62b3263cd864cc3a09fb06e9e6f8350d"
+      }
+    },
+    {
+      "file": "candidates/apps/web/src/components/ui/vibrant-background.tsx",
+      "kind": "file",
+      "sha256": "c3ad584db99b6e11332fd7b21dba2bc32c160a8058351c6073e198f75cb63096",
+      "targetPaths": [
+        "apps/web/src/components/ui/vibrant-background.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/web/src/components/ui/vibrant-background.tsx": "776486be96f563f94411d3693b21a82fc498d78fdf42ea8f40856d926e1f00ec"
+      },
+      "targetFingerprints": {
+        "apps/web/src/components/ui/vibrant-background.tsx": "c3ad584db99b6e11332fd7b21dba2bc32c160a8058351c6073e198f75cb63096"
       }
     },
     {
@@ -147,7 +259,7 @@
     {
       "file": "candidates/apps/web/src/lib/ui/preferences.ts",
       "kind": "file",
-      "sha256": "fcd384ab44e8d81b3b47ba9bdb5058df1cccc40f5a4a42d293c867c87918f9f8",
+      "sha256": "6029bf26f3e0c6ac56b7b2f6efb8b04da44048b8cd55f6767792eb45baf5064b",
       "targetPaths": [
         "apps/web/src/lib/ui/preferences.ts"
       ],
@@ -155,7 +267,7 @@
         "apps/web/src/lib/ui/preferences.ts": "b7cf39519e0bead1d52dc70a0d9e9b714403aa01c89a298ca7c2381d5ace48bf"
       },
       "targetFingerprints": {
-        "apps/web/src/lib/ui/preferences.ts": "fcd384ab44e8d81b3b47ba9bdb5058df1cccc40f5a4a42d293c867c87918f9f8"
+        "apps/web/src/lib/ui/preferences.ts": "6029bf26f3e0c6ac56b7b2f6efb8b04da44048b8cd55f6767792eb45baf5064b"
       }
     }
   ]
