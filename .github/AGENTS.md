@@ -113,7 +113,9 @@ avec fallback conservateur. La lane SQL réutilise un artefact uniquement pour
 le même SHA après validation de son run GitHub, de tous les stages, de l'arbre
 complet des migrations et des cibles exactes; sinon elle rejoue normalement.
 Cette réutilisation ne s'applique pas à `FULL`/`RELEASE` ni aux campagnes
-planifiées. Appliquer les objectifs de durée de R09 dans `AGENTS.md` sans
+planifiées. La restauration du cache et l'installation Node à cache froid,
+ainsi que l'audit syntaxique, restent obligatoires même si le replay est réutilisé.
+Appliquer les objectifs de durée de R09 dans `AGENTS.md` sans
 modifier leurs obligations.
 Le binaire `apps/mobile/vendor/image-size/bin/image-size.js` est suivi en mode
 exécutable `100755`, conformément à sa déclaration npm `bin` et à son shebang.

@@ -153,7 +153,6 @@ jobs:
 
       - name: Restore Node modules cache
         id: node_modules_cache
-        if: steps.reuse.outputs.reused != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
@@ -162,7 +161,7 @@ jobs:
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json', 'apps/web/.nvmrc') }}
 
       - name: Install Node dependencies
-        if: steps.reuse.outputs.reused != 'true' && steps.node_modules_cache.outputs.cache-hit != 'true'
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
       - name: Audit canonical migration tree and SQL syntax
