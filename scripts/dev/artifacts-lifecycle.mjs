@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
-import { pruneArtifactRetention } from "./artifact-retention.mjs";
+import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRoot = path.resolve(scriptDir, "../..");
@@ -50,7 +50,7 @@ function metadataTree(rootPath) {
     logicalBytes += stat.size;
     const id = `${stat.dev}:${stat.ino}`;
     if (!ids.has(id)) { ids.add(id); uniqueBytes += stat.size; }
-    files.push({ path: relativePath, size: stat.size, mtimeMs: stat.mtimeMs, dev: stat.dev, ino: stat.ino });
+    files.push({ path: relativePath, size: stat.size, mtimeMs: stat.mtimeMs, dev: stat.dev, ino: stat.ino, links: stat.nlink });
   };
   visit(rootPath, "");
   return { files, logicalBytes, uniqueBytes, directories, symlinks, errors };
@@ -97,17 +97,23 @@ function markerInfo(targetPath, { root, family, key } = {}) {
   } catch { return null; }
 }
 
-function hasActiveNextProcess(root) {
+function hasActiveNextProcess(root, { excludePids = [] } = {}) {
   const rootNeedle = path.resolve(root).toLowerCase();
+  const excluded = new Set(excludePids);
   try {
     if (process.platform === "win32") {
       const encoded = Buffer.from(rootNeedle, "utf16le").toString("base64");
-      const script = `$root=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encoded}')); (Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(node|npm|playwright).*' -and $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($root) -and $_.CommandLine -match 'playwright|next.+dev|dev-with-fallback-port' } | Measure-Object).Count`;
+      const excludedCsv = [...excluded].join(",");
+      const script = `$root=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encoded}')); $excluded='${excludedCsv}'.Split(',') | Where-Object { $_ }; (Get-CimInstance Win32_Process | Where-Object { $_.ProcessId.ToString() -notin $excluded -and $_.Name -match '^(node|npm|playwright).*' -and $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($root) -and $_.CommandLine -match 'playwright|next.+dev|dev-with-fallback-port|capture-bounded-log\\.mjs' } | Measure-Object).Count`;
       const count = Number(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true }).trim());
       return Number.isFinite(count) ? { known: true, active: count > 0 } : { known: false, active: true };
     }
-    const lines = execFileSync("ps", ["-eo", "args="], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).split(/\r?\n/);
-    const active = lines.some((line) => line.toLowerCase().includes(rootNeedle) && /playwright|next.+dev|dev-with-fallback-port/i.test(line));
+    const lines = execFileSync("ps", ["-eo", "pid=,args="], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).split(/\r?\n/);
+    const active = lines.some((line) => {
+      const match = line.trim().match(/^(\d+)\s+(.*)$/);
+      return match && !excluded.has(Number(match[1])) && match[2].toLowerCase().includes(rootNeedle)
+        && /playwright|next.+dev|dev-with-fallback-port|capture-bounded-log\.mjs/i.test(match[2]);
+    });
     return { known: true, active };
   } catch { return { known: false, active: true }; }
 }
@@ -239,6 +245,51 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
   } catch (error) {
     diagnostics = [`GIT_PROVENANCE_UNAVAILABLE:${error.message}`];
   }
+  let references;
+  try { references = resolveReferencedArtifacts(root); }
+  catch (error) { references = null; diagnostics.push(`REFERENCE_SCAN_AMBIGUOUS:${error.message}`); }
+  const candidatePaths = candidates.map((candidate) => `${candidate.path.replaceAll("\\", "/")}/`);
+  const activeRunPaths = new Set();
+  const checkedRunPaths = new Set();
+  for (const file of all.files) {
+    const match = file.path.match(/^validation\/prepush-candidate\/[^/]+\/(\.run-[^/]+)\//);
+    if (!match) continue;
+    const key = file.path.split("/")[2];
+    const runPath = `validation/prepush-candidate/${key}/${match[1]}/`;
+    if (checkedRunPaths.has(runPath)) continue;
+    checkedRunPaths.add(runPath);
+    const target = path.join(artifactRoot, "validation", "prepush-candidate", key, match[1]);
+    const marker = markerInfo(target, { root, family: "prepush-candidate", key });
+    if (marker && ownerStatus(marker.owner) === "ACTIVE") activeRunPaths.add(runPath);
+  }
+  const categoryBytes = { protectedProofBytes: 0, activeRunBytes: 0, unknownRetainedBytes: 0, regenerableDeletableBytes: 0, otherRetainedBytes: 0 };
+  const bucketRank = { protectedProofBytes: 5, activeRunBytes: 4, unknownRetainedBytes: 3, regenerableDeletableBytes: 2, otherRetainedBytes: 1 };
+  const classifiedIds = new Map();
+  for (const file of all.files) {
+    const id = `${file.dev}:${file.ino}`;
+    const relative = `artifacts/${file.path}`.replaceAll("\\", "/");
+    const isReferenced = references?.includes(relative) ?? false;
+    const isCandidate = candidatePaths.some((prefix) => relative.startsWith(prefix));
+    const isActive = [...activeRunPaths].some((prefix) => file.path.startsWith(prefix));
+    const isUnknownCandidate = /^validation\/(?:prepush-candidate|playwright-next|playwright-.+-next|visual-pilot-next|cross-platform-compat-next)(\/|$)/i.test(file.path)
+      && !isCandidate && !isActive;
+    let bucket;
+    if (pathKind(file.path) === "PROTECTED" || isReferenced) bucket = "protectedProofBytes";
+    else if (isActive) bucket = "activeRunBytes";
+    else if (isUnknownCandidate || pathKind(file.path) === "UNKNOWN" || !references) bucket = "unknownRetainedBytes";
+    else if (isCandidate && file.links === 1) bucket = "regenerableDeletableBytes";
+    else if (isCandidate) bucket = "unknownRetainedBytes";
+    else bucket = "otherRetainedBytes";
+    const previous = classifiedIds.get(id);
+    if (!previous || bucketRank[bucket] > bucketRank[previous.bucket]) classifiedIds.set(id, { bucket, size: file.size });
+  }
+  for (const { bucket, size } of classifiedIds.values()) categoryBytes[bucket] += size;
+  const classificationDriftBytes = all.uniqueBytes - Object.values(categoryBytes).reduce((sum, bytes) => sum + bytes, 0);
+  if (classificationDriftBytes > 0) categoryBytes.unknownRetainedBytes += classificationDriftBytes;
+  else if (classificationDriftBytes < 0) {
+    categoryBytes.unknownRetainedBytes = Math.max(0, categoryBytes.unknownRetainedBytes + classificationDriftBytes);
+    diagnostics.push(`CLASSIFICATION_SCAN_DRIFT:${classificationDriftBytes}`);
+  }
   return {
     artifactRoot,
     files: all.files.length,
@@ -250,6 +301,9 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     groups: [...groups.values()].map(({ _ids, ...row }) => row).sort((a, b) => b.uniqueBytes - a.uniqueBytes),
     candidates,
     diagnostics,
+    referenceScanKnown: references !== null,
+    classificationDriftBytes,
+    ...categoryBytes,
   };
 }
 
@@ -269,11 +323,12 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   const report = inventoryArtifacts(root, getProcessState());
   const retention = pruneArtifactRetention({ root, apply: false, getProcessState, logger });
   logger(`[artifacts] mode=${apply ? "apply" : "dry-run"} files=${report.files} directories=${report.directories} logical=${report.logicalBytes} unique=${report.uniqueBytes} symlinks-skipped=${report.symlinks} errors=${report.errors}`);
-  const protectedBytes = report.groups.filter((row) => row.category === "PROTECTED").reduce((sum, row) => sum + row.uniqueBytes, 0);
-  const outsideProtectedBytes = Math.max(0, report.uniqueBytes - protectedBytes);
-  logger(`[artifacts] protected=${protectedBytes} bytes outsideProtected=${outsideProtectedBytes} bytes target=2147483648 bytes`);
+  const classifiedBytes = report.protectedProofBytes + report.activeRunBytes + report.unknownRetainedBytes + report.regenerableDeletableBytes + report.otherRetainedBytes;
+  logger(`[artifacts] protectedProofs=${report.protectedProofBytes} activeRuns=${report.activeRunBytes} unknownRetained=${report.unknownRetainedBytes} regenerableDeletable=${report.regenerableDeletableBytes} otherRetained=${report.otherRetainedBytes} classified=${classifiedBytes} target=2147483648 bytes`);
+  if (report.classificationDriftBytes !== 0) logger(`[artifacts] preserve classification scan drift=${report.classificationDriftBytes} bytes as unverified volume`);
   if (report.uniqueBytes > 5 * 1024 ** 3) logger("[artifacts] ALERT: total volume exceeds 5 GiB; protected evidence will not be deleted to meet the quota.");
-  if (outsideProtectedBytes > 2 * 1024 ** 3) logger("[artifacts] ALERT: outside-protected volume exceeds the 2 GiB target; inspect preserved active/unknown evidence.");
+  if (classifiedBytes !== report.uniqueBytes) logger("[artifacts] ALERT: volume classification does not balance; preserve all candidates.");
+  if (report.uniqueBytes - report.protectedProofBytes - report.activeRunBytes > 2 * 1024 ** 3) logger("[artifacts] ALERT: volume outside protected proofs and active runs exceeds the 2 GiB target; inspect retained unknowns and evidence.");
   for (const row of report.groups.slice(0, MAX_INVENTORY_ROWS)) logger(`${row.category.padEnd(13)} ${String(row.files).padStart(8)} files ${String(row.uniqueBytes).padStart(14)} bytes ${row.path}`);
   logger(`[artifacts] verified inactive generated outputs=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
   for (const candidate of report.candidates) logger(`[artifacts] ${apply ? "delete" : "dry-run"} ${candidate.path} (${candidate.bytes} bytes; created ${candidate.markerCreatedAt})`);

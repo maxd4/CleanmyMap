@@ -16,6 +16,9 @@ const RAW_PLAYWRIGHT_PATHS = Object.freeze([
 ]);
 const DIAGNOSTIC_ROOT = "artifacts/ci/playwright-diagnostics";
 const LEGACY_DIAGNOSTICS = Object.freeze(["artifacts/ci/playwright-diagnostic.json", "artifacts/ci/playwright-diagnostic-measure.json"]);
+const CANONICAL_REFERENCE_SOURCES = Object.freeze([
+  "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md",
+]);
 const MAX_REFERENCE_FILES = 5_000;
 const MAX_REFERENCE_FILE_BYTES = 512 * 1024;
 
@@ -88,22 +91,63 @@ function referenceFiles(root) {
     assertSafeDirectoryRoot(source, { label: "artifact reference root" });
     visit(source, 5);
   }
-  return found;
+  for (const relative of CANONICAL_REFERENCE_SOURCES) {
+    let absolute;
+    try { absolute = resolvePathWithinRoot(root, relative, { label: "canonical artifact reference source" }); }
+    catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+    let stat;
+    try { stat = fs.lstatSync(absolute); } catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("CANONICAL_REFERENCE_SOURCE_UNSAFE");
+    if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
+    found.push(absolute);
+    if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
+  }
+  return [...new Set(found)];
 }
 
-function resolveReferencedArtifacts(root) {
+function normalizedReferencePath(value) {
+  return value.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/").toLocaleLowerCase("en-US");
+}
+
+function collectArtifactPathTokens(value, output) {
+  if (typeof value === "string") {
+    const matches = value.matchAll(/(?:^|[^A-Za-z0-9._~-])((?:\.\/)?artifacts[\\/][^\s"'`<>()[\]{}|,;]+)/gi);
+    for (const match of matches) {
+      const token = match[1].replace(/^\.\//, "").replace(/[.!?:]+$/g, "");
+      output.add(normalizedReferencePath(token));
+    }
+  } else if (Array.isArray(value)) {
+    for (const entry of value) collectArtifactPathTokens(entry, output);
+  } else if (value && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value)) {
+      collectArtifactPathTokens(key, output);
+      collectArtifactPathTokens(entry, output);
+    }
+  }
+}
+
+export function resolveReferencedArtifacts(root) {
   const files = referenceFiles(root);
-  const values = [];
+  const paths = new Set();
   for (const file of files) {
-    try { values.push(fs.readFileSync(file, "utf8")); }
+    let text;
+    try { text = fs.readFileSync(file, "utf8"); }
     catch { throw new Error("REFERENCE_READ_FAILED"); }
+    if (path.extname(file).toLowerCase() === ".json") {
+      let document;
+      try { document = JSON.parse(text); }
+      catch { throw new Error("REFERENCE_JSON_INVALID"); }
+      collectArtifactPathTokens(document, paths);
+    } else collectArtifactPathTokens(text, paths);
   }
   return {
     ambiguous: false,
+    paths,
     includes(relativePath) {
-      const needle = normalized(relativePath);
-      const windowsNeedle = needle.replaceAll("/", "\\");
-      return values.some((text) => text.includes(needle) || text.includes(windowsNeedle));
+      const needle = normalizedReferencePath(relativePath);
+      return [...paths].some((reference) => reference === needle
+        || reference.startsWith(`${needle}/`)
+        || needle.startsWith(`${reference}/`));
     },
   };
 }

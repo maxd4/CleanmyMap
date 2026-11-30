@@ -53,7 +53,7 @@ if (!filePath || !Number.isSafeInteger(limit) || limit < 256) {
     const absoluteLog = path.resolve(filePath);
     const relative = path.relative(artifactsRoot, absoluteLog).replaceAll("\\", "/");
     if (/^(?:[^/]+\.log|(?:qa|logs)\/.+\.log)$/i.test(relative)) {
-      try { pruneArtifactRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot), logger: () => {} }); }
+      try { pruneArtifactRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot, { excludePids: [process.pid] }), logger: () => {} }); }
       catch (error) { process.stderr.write(`[artifact-retention] deferred: ${error.message}\n`); }
     }
   }

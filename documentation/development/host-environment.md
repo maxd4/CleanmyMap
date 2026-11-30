@@ -52,16 +52,21 @@ ouverts, marqueurs ambigus et catégories inconnues restent préservés. Un éch
 de Git ou d'inspection processus bloque les suppressions.
 
 La politique expire les rapports bruts navigateur et logs ordinaires après 7
-jours et les diagnostics compacts après 30 jours. Les reporters Playwright, la
-fermeture du serveur isolé, le producteur de logs bornés et le cleaner
-déclenchent cette même rétention. Les quality-audits restent gérés par leur
-owner existant. Les sorties temporaires candidates/build sont supprimées en fin
-d'exécution ; un résidu n'est récupéré qu'après preuve que le propriétaire est
-absent. Les preuves de publication/déploiement et chantiers ouverts, ainsi que
-les quality-audits, conservent leur rétention protégée propre. Le volume cible
-est ≤2 Go hors sorties actives et preuves protégées ; 5 Go déclenche une alerte,
-jamais une suppression forcée de preuve. Le cleaner ne force pas ce quota quand
-la provenance, la référence ou l'activité reste incertaine.
+jours et les diagnostics compacts après 30 jours. Le résolveur inspecte les
+manifests JSON et les sources de preuve canoniques déclarées, normalise les
+séparateurs Windows et protège les artefacts référencés. Les reporters
+Playwright, la fermeture du serveur isolé, le producteur de logs bornés
+(indépendamment de Next) et le cleaner déclenchent cette même rétention. Les
+quality-audits restent gérés par leur owner existant. Les sorties temporaires
+candidates/build sont supprimées en fin d'exécution ; un résidu n'est récupéré
+qu'après preuve d'une identité complète et de l'absence du propriétaire.
+L'inventaire présente des catégories exclusives : preuves protégées, runs
+actifs, résidus inconnus conservés, sorties régénérables supprimables et autres
+preuves conservées. Les octets uniques sont attribués une seule fois ; un
+balayage de références ambigu bloque les suppressions. Le volume cible est ≤2
+Go hors preuves protégées et runs actifs ; 5 Go déclenche une alerte, jamais une
+suppression forcée de preuve. Le cleaner ne force pas ce quota quand la
+provenance, la référence ou l'activité reste incertaine.
 
 ## Verrous Git
 

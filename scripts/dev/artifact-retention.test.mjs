@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS } from "./artifact-retention.mjs";
+import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const processState = { known: true, active: false };
@@ -106,6 +106,33 @@ test("production reference discovery protects outputs named by a validation proo
     const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
     assert.equal(result.deleted.length, 0);
     assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "report", "index.html")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("production resolver protects a Playwright cohort named by escaped Windows JSON paths", () => {
+  const root = fixture();
+  try {
+    writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
+    write(root, "artifacts/validation/deploy/proof-manifest.json", String.raw`{"outputs":["C:\\repo\\artifacts\\playwright\\results\\trace.zip"]}`);
+    const references = resolveReferencedArtifacts(root);
+    assert.equal(references.includes("artifacts/playwright/results"), true);
+    assert.equal(references.includes("artifacts/playwright/report"), false);
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("production resolver includes the canonical historical interaction audit", () => {
+  const root = fixture();
+  try {
+    writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
+    write(root, "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md", "Trace conservée : artifacts/playwright/results/trace.zip\n");
+    const references = resolveReferencedArtifacts(root);
+    assert.equal(references.includes("artifacts/playwright/results"), true);
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results", "trace.zip")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
-import { findOwnedCandidates, inventoryArtifacts, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
@@ -43,6 +44,29 @@ test("inventory skips symlinks and preserves candidates containing links", () =>
     assert.equal(inventory.symlinks, 1);
     assert.equal(inventory.candidates.length, 0);
     assert.equal(inventory.diagnostics.some((entry) => entry.endsWith(".run-fixture:SYMLINK_PRESENT")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("volume categories are exclusive and unknown candidate residues stay retained", () => {
+  const root = fixture();
+  try {
+    writeCandidate(root);
+    writeCandidate(root, { key: "3123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
+    fs.mkdirSync(path.join(root, "artifacts", "quality-audits"), { recursive: true });
+    fs.writeFileSync(path.join(root, "artifacts", "quality-audits", "proof.json"), "proof");
+    fs.mkdirSync(path.join(root, "artifacts", "unknown-largest"), { recursive: true });
+    fs.writeFileSync(path.join(root, "artifacts", "unknown-largest", "residue.bin"), "unknown");
+    const orphan = path.join(root, "artifacts", "validation", "prepush-candidate", "1123456789abcdef0123456789abcdef01234567", ".run-orphan");
+    fs.mkdirSync(orphan, { recursive: true });
+    fs.writeFileSync(path.join(orphan, "payload.bin"), "orphan");
+    const inventory = inventoryArtifacts(root);
+    assert.equal(inventory.candidates.length, 1);
+    assert.ok(inventory.regenerableDeletableBytes >= Buffer.byteLength("generated"));
+    assert.ok(inventory.activeRunBytes > 0);
+    assert.ok(inventory.protectedProofBytes >= Buffer.byteLength("proof"));
+    assert.ok(inventory.unknownRetainedBytes >= Buffer.byteLength("unknown"));
+    assert.equal(inventory.protectedProofBytes + inventory.activeRunBytes + inventory.unknownRetainedBytes
+      + inventory.regenerableDeletableBytes + inventory.otherRetainedBytes, inventory.uniqueBytes);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -97,6 +121,31 @@ test("lifecycle lock blocks a concurrent mutator", () => {
   try {
     assert.throws(() => withArtifactLifecycleLock(root, () => withArtifactLifecycleLock(root, () => {})), /LOCK_ACTIVE/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("production process resolver detects an active independent bounded-log producer", async () => {
+  const root = fixture();
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", root, "capture-bounded-log.mjs"], { stdio: "ignore" });
+  try {
+    await new Promise((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    });
+    const state = hasActiveNextProcess(root);
+    assert.deepEqual(state, { known: true, active: true });
+    const logPath = path.join(root, "artifacts", "logs", "capture.log");
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    fs.writeFileSync(logPath, "retain while producer is active");
+    const old = new Date(Date.now() - RAW_RETENTION_MS - 1_000);
+    fs.utimesSync(logPath, old, old);
+    const retention = pruneArtifactRetention({ root, apply: true, getProcessState: () => hasActiveNextProcess(root), logger: () => {} });
+    assert.equal(retention.deleted.length, 0);
+    assert.equal(fs.existsSync(logPath), true);
+  } finally {
+    child.kill();
+    await new Promise((resolve) => child.once("exit", resolve));
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("recognizes only old generated Next outputs and deletes them when no matching process is active", () => {
