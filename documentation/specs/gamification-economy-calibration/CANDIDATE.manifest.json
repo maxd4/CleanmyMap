@@ -7,7 +7,7 @@
     {
       "file": "candidates/apps/web/src/components/gamification/badge-emblem.test.tsx",
       "kind": "test",
-      "sha256": "f4d6efae040973bc8dd75d858f34848e9e04777d1594c528bc2de0a900bdde0d",
+      "sha256": "72593afe2b473b5c42421e98c991a185c3bc8db679b8e467831461e1ad692aa5",
       "targetPaths": [
         "apps/web/src/components/gamification/badge-emblem.test.tsx"
       ],
@@ -15,13 +15,13 @@
         "apps/web/src/components/gamification/badge-emblem.test.tsx": null
       },
       "targetFingerprints": {
-        "apps/web/src/components/gamification/badge-emblem.test.tsx": "f4d6efae040973bc8dd75d858f34848e9e04777d1594c528bc2de0a900bdde0d"
+        "apps/web/src/components/gamification/badge-emblem.test.tsx": "72593afe2b473b5c42421e98c991a185c3bc8db679b8e467831461e1ad692aa5"
       }
     },
     {
       "file": "candidates/apps/web/src/components/gamification/badge-emblem.tsx",
       "kind": "file",
-      "sha256": "fbad6d9e897fc17f609872e38cd20386a25e402bcc05261b3aa59c1302a12f90",
+      "sha256": "118563b825e35675752afd4e4a24675f7ebb04d2f6249deb3d9ccadde5f644f0",
       "targetPaths": [
         "apps/web/src/components/gamification/badge-emblem.tsx"
       ],
@@ -29,7 +29,7 @@
         "apps/web/src/components/gamification/badge-emblem.tsx": null
       },
       "targetFingerprints": {
-        "apps/web/src/components/gamification/badge-emblem.tsx": "fbad6d9e897fc17f609872e38cd20386a25e402bcc05261b3aa59c1302a12f90"
+        "apps/web/src/components/gamification/badge-emblem.tsx": "118563b825e35675752afd4e4a24675f7ebb04d2f6249deb3d9ccadde5f644f0"
       }
     },
     {
@@ -77,7 +77,7 @@
     {
       "file": "candidates/apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.test.ts",
       "kind": "test",
-      "sha256": "e165e14742e95313f5d8b51d167ed4f5b7fad7b2f26885b1cb393f25a6518b87",
+      "sha256": "394c97dc2272b459d5069c97a1528c3d1c1a3763754c3805e37143f4dd428a9b",
       "targetPaths": [
         "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.test.ts"
       ],
@@ -85,13 +85,13 @@
         "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.test.ts": "2b04d3b2ec217392d0840cf0c21cb3df6df06862c36aa43459c314f295ba69cf"
       },
       "targetFingerprints": {
-        "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.test.ts": "e165e14742e95313f5d8b51d167ed4f5b7fad7b2f26885b1cb393f25a6518b87"
+        "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.test.ts": "394c97dc2272b459d5069c97a1528c3d1c1a3763754c3805e37143f4dd428a9b"
       }
     },
     {
       "file": "candidates/apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx",
       "kind": "file",
-      "sha256": "225f6488ddacb31414c04a451aa1684e0713ff83fb8ce9b1e3bfa072dd8b0c45",
+      "sha256": "f82ec5cc331045b42793eea24873d59f7a3921b21792d3ac27bcd7f03b71ee51",
       "targetPaths": [
         "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx"
       ],
@@ -99,7 +99,7 @@
         "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx": "34336aaea9457c6bc1e551602a6da7279931afdb939e44ecca39efc7c0020b07"
       },
       "targetFingerprints": {
-        "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx": "225f6488ddacb31414c04a451aa1684e0713ff83fb8ce9b1e3bfa072dd8b0c45"
+        "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx": "f82ec5cc331045b42793eea24873d59f7a3921b21792d3ac27bcd7f03b71ee51"
       }
     },
     {

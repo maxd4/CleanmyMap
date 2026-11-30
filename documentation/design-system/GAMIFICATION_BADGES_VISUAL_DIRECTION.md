@@ -2,7 +2,7 @@
 
 **Statut documentaire : `PLAN`**
 **Domaine responsable : Design System / Gamification**
-**Implémentation finale : gelée tant que l’architecture de gamification n’est pas stabilisée et validée sur `main`.**
+**Direction graphique : validée par l'utilisateur le 30 novembre 2026 à partir de trois références visuelles. Implémentation candidate non activée ; activation soumise à la réception de l'économie V3.**
 
 ## 1. Objet
 
@@ -58,26 +58,17 @@ Les informations secondaires comme `New`, `+1 XP` ou `Reconnaissance` ne doivent
 
 ## 3. Forme des progressions infinies
 
-Les progressions infinies utilisent en priorité une **forme circulaire ou quasi circulaire**.
+Les progressions utilisent la silhouette de leur échelle, et non un cercle générique imposé à toutes les missions. Le contour identifie l'échelle, le pictogramme central identifie la mission et le grade modifie la matière et le cartouche. La silhouette reste identique entre les grades.
 
-Cette forme sert à communiquer :
+La référence choisie pour les Gemmes est un hexagone vertical à double contour : pointe haute et basse, contour externe épais, contour interne à environ 80 % de l'enveloppe, fond légèrement teinté et pictogramme centré. Les autres échelles déclinent cette même grammaire vectorielle avec leur silhouette propre. L'identité de chaque mission est portée par le catalogue candidat `badge-visual-identity.ts`, pas par des fichiers d'images individuels.
 
-- continuité ;
-- progression ;
-- répétition ;
-- passage de palier.
+Trois représentations complémentaires sont retenues :
 
-Structure recommandée :
+- tuile de mission : carré à coins arrondis, fond teinté à environ 8 %, pictogramme Lucide central ; la tuile identifie la mission sans revendiquer l'acquisition d'un grade ;
+- emblème : forme vectorielle à double contour, pictogramme central permanent, couleur et matière du grade lorsque le grade est acquis ;
+- emblème gradé : même forme, avec un cartouche opaque arrondi centré sur le bas du badge. Chiffres romains de I à XX, chiffres décimaux au-delà pour garder une lecture compacte. Le nom du grade et l'état restent lisibles dans l'UI.
 
-```text
-anneau / contour de palier
-        ↓
-fond du badge
-        ↓
-icône métier centrale
-        ↓
-ornements éventuels du palier
-```
+L'ambre de référence est `#D97706` et le cartouche ambre `#B45309` avec texte blanc ; le rouge rubis de référence est `#BE123C`. Sur fond sombre, le pictogramme rubis utilise `#E11D48` pour améliorer son contraste, sans altérer la silhouette rouge. En thème clair, l'icône ambre utilise la nuance plus foncée `#B45309`. Le léger dégradé interne est décoratif et réservé au mode exhaustif ; minimaliste et sobre gardent la géométrie, les pictogrammes, les grades et les informations, sur fond uni. Aucun effet de mouvement n'est requis.
 
 Le badge de progression ne doit pas être confondu avec une coupe ou un trophée de victoire.
 
@@ -109,22 +100,7 @@ Une progression infinie n’est jamais présentée comme « terminée ».
 
 ## 4. Forme des jalons one-shot
 
-Les jalons utilisent un langage différent des progressions infinies.
-
-Formes recommandées :
-
-- écusson ;
-- patch ;
-- hexagone doux ;
-- médaille plate ;
-- sceau simplifié.
-
-Leur silhouette doit permettre de comprendre sans lecture détaillée :
-
-```text
-forme circulaire = progression
-forme écusson / médaille = jalon
-```
+Les jalons one-shot utilisent une rosette à double contour et un pictogramme central, sans cartouche de grade. Cette forme propre ne se confond pas avec les silhouettes évolutives. Les reconnaissances scolaires restent attachées à leur action collective, et les occurrences SPOGOMI restent distinctes par événement et type de récompense.
 
 Un jalon n’a pas d’anneau de progression infini.
 
@@ -136,18 +112,7 @@ S’il possède un progrès intermédiaire réellement défini par le métier, c
 
 Chaque progression possède une identité métier stable.
 
-Les icônes ci-dessous sont des **pistes**, pas des assets finaux.
-
-| Progression | Pistes iconographiques |
-|---|---|
-| Participation | groupe, silhouettes, pas, présence terrain |
-| Organisation | drapeau, porte-voix, checklist, point d’organisation |
-| Exploration | boussole, carte, repère, jumelles |
-| Zones propres | feuille, zone, vague, pince de collecte |
-| Régularité | calendrier, cycle, horloge, répétition |
-| Polyvalence | trois branches, triangle équilibré, nœud à trois axes |
-| Apprentissage | livre, question, ampoule, connaissance |
-| Modération | bouclier, validation, tampon, contrôle vérifié |
+Le catalogue d'identité du chantier V3 fixe un pictogramme Lucide stable pour chaque mission ; il est l'unique owner de la liste des correspondances. Exemple : empreintes pour Participation, silhouettes de personnes pour Organisation, calendrier pour Régularité, bouclier validé pour Modération. L'icône est centrée dans la forme, jamais placée sous un cadre vide.
 
 Règles :
 
@@ -176,7 +141,7 @@ Exemple conceptuel :
 
 ```text
 Organisation
-icône drapeau
+icône silhouettes de personnes
 + contour Rubis
 + petit traitement gemme Rubis
 ```
@@ -454,9 +419,7 @@ silhouette
 
 Ne pas concevoir un badge qui ne fonctionne qu’en grand.
 
-Le système final devrait privilégier des assets vectoriels ou des composants vectoriels lorsque possible.
-
-Les choix exacts de format d’asset et de pipeline sont différés jusqu’à stabilisation de l’architecture et audit des consommateurs réels.
+Le système retenu utilise des SVG inline et le registre de pictogrammes Lucide existant. Aucun PNG, image générée, asset distant, filtre complexe ou moteur 3D n'est nécessaire. Le composant candidat `BadgeEmblem` propose des formats compacts et standards, sans déduire de droits ou de récompenses de son rendu. Le contrôle de fidélité et de lisibilité en conditions réelles reste obligatoire à la réception.
 
 ---
 
@@ -486,7 +449,8 @@ Ne pas introduire comme nouveau standard sans décision explicite :
 
 - 2D comme langage principal ;
 - patch / médaille plate ;
-- forme distincte progression vs jalon ;
+- forme distincte par échelle, rosette spécifique pour les jalons ;
+- références utilisateur : double contour, fond teinté, pictogramme Lucide central, cartouche de grade arrondi ;
 - icône métier centrale stable ;
 - palier porté par le contour / traitement visuel ;
 - gemmes uniquement là où la règle métier les justifie ;
@@ -496,9 +460,7 @@ Ne pas introduire comme nouveau standard sans décision explicite :
 
 ### À réévaluer après stabilisation de l’architecture
 
-- icône exacte de chaque famille ;
-- silhouette exacte des patchs ;
-- palette finale par palier ;
+- ajustements de contraste et de lisibilité des palettes sur les thèmes réels ;
 - textures ;
 - niveaux d’ombre ;
 - animations ;
@@ -519,7 +481,7 @@ Ne pas introduire comme nouveau standard sans décision explicite :
 
 ## 18. Condition de reprise du chantier visuel
 
-Le design détaillé des badges doit reprendre uniquement après :
+La préparation vectorielle est autorisée et réalisée comme candidat. L'activation des badges sur le runtime doit intervenir uniquement après :
 
 1. convergence des progressions et jalons ;
 2. stabilisation du registre canonique ;
@@ -528,4 +490,4 @@ Le design détaillé des badges doit reprendre uniquement après :
 5. stabilisation des états `not_started`, `in_progress`, `completed` et `New` ;
 6. stabilisation des consommateurs front-end.
 
-À ce moment, relire `main` avant tout choix final d’asset ou de composant.
+À la réception, relire `main` et vérifier la fidélité aux trois références approuvées, les tailles compactes, les états, les thèmes et les trois modes d'affichage. Le [chantier candidat économique et visuel V3](../specs/gamification-economy-calibration/README_CODEX.md) porte les fichiers d'intégration temporaires. Cette direction reste `PLAN` jusqu'à validation du runtime.
