@@ -162,12 +162,12 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const mobileJob = extractJob(workflow, "mobile-validation");
   assert.match(mobileJob, /^    needs: scope$/m);
   assert.match(mobileJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'.*inputs\.validation_mode == 'MOBILE'/);
-  const mobileInstallIndex = mobileJob.indexOf("- name: Install mobile dependencies");
-  const restoreImageSizeModeIndex = mobileJob.indexOf("- name: Restore vendored image-size bin mode after npm install");
-  const mobileCoverageIndex = mobileJob.indexOf("- name: Mobile Vitest tests (behavioral and coverage observation)");
-  assert.ok(mobileInstallIndex >= 0 && restoreImageSizeModeIndex > mobileInstallIndex && mobileCoverageIndex > restoreImageSizeModeIndex,
-    "restore npm's local-bin mode change before the exact Mobile candidate preflight");
-  assert.match(mobileJob, /run: chmod 644 apps\/mobile\/vendor\/image-size\/bin\/image-size\.js/);
+  const dependencyInstallLines = workflow.split(/\r?\n/).filter((line) => /run: npm ci --ignore-scripts/.test(line));
+  assert.ok(dependencyInstallLines.length > 0);
+  assert.ok(
+    dependencyInstallLines.every((line) => line.includes("&& chmod 644 apps/mobile/vendor/image-size/bin/image-size.js")),
+    "every npm ci must restore the tracked bin mode before exact candidate consumers run",
+  );
   for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run mobile:coverage", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
     assert.match(mobileJob, new RegExp(command.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")), command);
   }

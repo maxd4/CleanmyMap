@@ -154,7 +154,7 @@ jobs:
 
       - name: Install Node dependencies
         id: install_node_dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Test dependency audit controller
         run: node --test scripts/security/audit-dependencies.test.mjs
@@ -228,7 +228,7 @@ jobs:
 
       - name: Install Node dependencies
         id: install_node_dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Security deception contract
         run: npm run check:security-deception
@@ -304,7 +304,7 @@ jobs:
 
       - name: Install Node dependencies
         id: install-node-dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Install architectural Semgrep
         run: "python -m pip install --disable-pip-version-check --no-input --only-binary=:all: semgrep==1.180.0"
@@ -381,7 +381,7 @@ jobs:
             maintenance/python/requirements-lock.txt
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Install legacy Python PDF dependency
         # fpdf 1.x has no compatible wheel for this lane. Reuse the exact,
@@ -443,7 +443,7 @@ jobs:
 
       - name: Install Node dependencies
         id: install_node_dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Heavy files policy (FULL)
         run: npm run quality:top-heavy
@@ -545,7 +545,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Resolve exact coverage base
         if: needs.scope.outputs.coverage_enforcement_suspended == 'true' || needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
@@ -629,7 +629,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Resolve exact coverage base
         env:
@@ -708,7 +708,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Verify candidate tree and run Node coverage
         shell: bash
@@ -755,7 +755,7 @@ jobs:
         run: node scripts/checks/check-node-version-contract.mjs
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Vercel audit
         run: npm run audit:vercel:ci
@@ -787,7 +787,7 @@ jobs:
         run: node scripts/checks/check-node-version-contract.mjs
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Web production build
         env:
@@ -829,10 +829,8 @@ jobs:
 
       - name: Install mobile dependencies
         id: install_node_dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
-      - name: Restore vendored image-size bin mode after npm install
-        run: chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Install architectural Semgrep (mobile-only)
         if: needs.scope.outputs.web_code_relevant != 'true'
@@ -918,7 +916,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install locked dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && chmod 644 apps/mobile/vendor/image-size/bin/image-size.js
 
       - name: Download all FULL coverage evidence
         if: needs.scope.outputs.coverage_enforcement_suspended == 'false'

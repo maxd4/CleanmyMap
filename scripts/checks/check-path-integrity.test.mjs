@@ -127,18 +127,16 @@ test("generic, ambiguous and mixed names are review-only candidates", () => {
   assert.equal(candidates.some(({ path: file }) => file.endsWith("/app/_layout.tsx")), false);
 });
 
-test("test fixtures are classified as support and historical Playwright specs stay baselinable", () => {
+test("test fixtures are classified as support and canonical Playwright specs stay valid", () => {
   const result = validateNaming({
     trackedFiles: [
       "apps/web/src/lib/validation/tests/action-base-payload.ts",
       "e2e/footer-responsive-public.spec.ts",
     ],
-    baseline: fixtureBaseline([
-      { path: "e2e/footer-responsive-public.spec.ts", rule: "test-suffix", reason: "legacy Playwright spec convention" },
-    ]),
+    baseline: fixtureBaseline(),
   });
   assert.deepEqual(result.newViolations, []);
-  assert.equal(result.accepted.length, 1);
+  assert.equal(result.accepted.length, 0);
 });
 
 test("path-integrity dry-run has no write side effect", () => {
