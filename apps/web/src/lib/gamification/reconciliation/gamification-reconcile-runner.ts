@@ -81,7 +81,7 @@ export function emptyGamificationReconcileAggregate(): GamificationReconcileAggr
   };
 }
 
-function hasChanges(plan: GamificationReconciliationPlan): boolean {
+function hasLedgerChanges(plan: GamificationReconciliationPlan): boolean {
   return plan.rulesRevisionBefore !== plan.rulesRevisionAfter ||
     plan.xpDelta !== 0 ||
     plan.eventsToAdd.length > 0 ||
@@ -90,10 +90,17 @@ function hasChanges(plan: GamificationReconciliationPlan): boolean {
     plan.badgesAdded.length > 0 ||
     plan.badgesRemoved.length > 0 ||
     plan.milestonesAdded.length > 0 ||
-    plan.milestonesRemoved.length > 0 ||
-    (plan.scientificImpact?.eventsToAdd ?? 0) > 0 ||
+    plan.milestonesRemoved.length > 0;
+}
+
+function hasScientificImpactChanges(plan: GamificationReconciliationPlan): boolean {
+  return (plan.scientificImpact?.eventsToAdd ?? 0) > 0 ||
     (plan.scientificImpact?.eventsToUpdate ?? 0) > 0 ||
     (plan.scientificImpact?.eventsToRemove ?? 0) > 0;
+}
+
+function hasChanges(plan: GamificationReconciliationPlan): boolean {
+  return hasLedgerChanges(plan) || hasScientificImpactChanges(plan);
 }
 
 function addPlanToAggregate(

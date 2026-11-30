@@ -250,6 +250,22 @@ async function announceLevelUpIfNeeded(
   });
 }
 
+async function reconcileAffectedTerritorialUsers(
+  supabase: SupabaseClient,
+  affectedUserIds: readonly string[],
+  currentUserId: string,
+  rules: GamificationRulesV1,
+): Promise<void> {
+  for (const affectedUserId of affectedUserIds) {
+    if (affectedUserId === currentUserId) continue;
+    await reconcileUserGamification(supabase, affectedUserId, {
+      rules,
+      reasonCategory: "other",
+      reconcileTerritorialLegends: false,
+    });
+  }
+}
+
 /** Rebuilds CURRENT derived events from canonical facts; LEGACY rows are untouched. */
 export async function reconcileUserGamification(
   supabase: SupabaseClient,
@@ -296,14 +312,7 @@ export async function reconcileUserGamification(
       );
 
       if (territorialSnapshot) {
-        for (const affectedUserId of territorialSnapshot.affectedUserIds) {
-          if (affectedUserId === userId) continue;
-          await reconcileUserGamification(supabase, affectedUserId, {
-            rules,
-            reasonCategory: "other",
-            reconcileTerritorialLegends: false,
-          });
-        }
+        await reconcileAffectedTerritorialUsers(supabase, territorialSnapshot.affectedUserIds, userId, rules);
       }
 
       await announceLevelUpIfNeeded(supabase, userId, plan, refreshProfile);

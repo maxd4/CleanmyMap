@@ -292,6 +292,14 @@ et les identités de récompense restent inchangés.
 
 La reconstruction CURRENT doit échouer lorsqu'une lecture nécessaire signale une erreur. Les chemins stricts de chargement des organisateurs, participations confirmées, filiations, zones propres et dossiers de modération ne convertissent plus cette erreur en une liste de faits vide. Une absence vérifiée est distincte d'une lecture indisponible ; aucune réconciliation de ce ledger ne doit déduire des suppressions de cette dernière. La lecture d'affichage peut conserver ses fallbacks propres.
 
+Les propriétaires d'implémentation séparent maintenant les faits et reçus de
+progression, les réconciliations scientifiques, territoriales et de parrainage,
+ainsi que les projections publiques et privées du classement territorial. Ces
+frontières réutilisent les règles CURRENT décrites ici ; elles ne changent ni
+les seuils, identités, permissions ou contrats HTTP. La validation structurelle
+locale ne remplace pas les preuves PostgreSQL et AuthZ avant une reconstruction
+globale de production.
+
 La progression Modération réutilise l'échelle gem canonique : les paliers atteints après 20 dossiers continuent par pas de 5. Le calcul d'état, l'attribution incrémentale et la reconstruction utilisent `moderationAwardThresholds`. Pour les événements reconstruits, le palier est daté du dossier qui atteint effectivement le seuil. Aucun nouveau badge, seuil économique ni type d'événement n'est introduit.
 
 Le parrainage utilise `referral-contribution-proof.ts` pour sélectionner la première action CURRENT admissible selon l'ordre date civile puis identifiant. Le parcours incrémental préserve une preuve existante encore valide sans recréditer ; une reconstruction complète converge vers la première preuve. L'XP et l'identité de l'événement par filleul sont inchangées.

@@ -48,6 +48,51 @@ function attachImpactPlan(
   };
 }
 
+async function findPendingImpactIntent(
+  supabase: SupabaseClient,
+  userId: string,
+  impact: MohsReconciliationResult,
+  changed: boolean,
+) {
+  if (changed) return null;
+  const reconciliationId = buildMohsScientificReconciliationId(
+    userId,
+    impact.methodVersion,
+    impact.sourceFingerprint,
+  );
+  const legacyId = buildLegacyMohsScientificReconciliationId(
+    userId,
+    impact.methodVersion,
+    impact.sourceFingerprint,
+  );
+  return loadPendingScientificImpactReceipt(
+    supabase,
+    userId,
+    reconciliationId,
+    legacyId === reconciliationId ? [] : [legacyId],
+  );
+}
+
+async function persistImpactReceiptIfNeeded(
+  supabase: SupabaseClient,
+  gamification: GamificationReconciliationResult,
+  reconciliationId: string,
+  scientificImpact: NonNullable<ReturnType<typeof buildGamificationReconciliationReceipt>["scientificImpact"]> | null,
+) {
+  if (!scientificImpact) return gamification.receipt;
+  const receipt = {
+    ...buildGamificationReconciliationReceipt(gamification.plan, {
+      reasonCategory: "scientific_impact_update",
+      reconciliationId,
+      rules: GAMIFICATION_RULES_V1,
+    }),
+    scientificImpact,
+    hasUserVisibleChanges: true,
+  };
+  await persistGamificationReconciliationReceipt(supabase, receipt);
+  return receipt;
+}
+
 /**
  * Read-only diff for the scientific impact projection and the ordinary
  * CURRENT gamification ledger. No source row or progression projection is
@@ -85,19 +130,7 @@ export async function reconcileScientificImpactGamification(
     impact.methodVersion,
     impact.sourceFingerprint,
   );
-  const legacyReconciliationId = buildLegacyMohsScientificReconciliationId(
-    userId,
-    impact.methodVersion,
-    impact.sourceFingerprint,
-  );
-  const pendingIntent = impactChanged
-    ? null
-    : await loadPendingScientificImpactReceipt(
-        supabase,
-        userId,
-        reconciliationId,
-        legacyReconciliationId === reconciliationId ? [] : [legacyReconciliationId],
-      );
+  const pendingIntent = await findPendingImpactIntent(supabase, userId, impact, impactChanged);
   const receiptReconciliationId = pendingIntent?.reconciliationId ?? reconciliationId;
   const scientificImpact = impactChanged
     ? {
@@ -113,19 +146,9 @@ export async function reconcileScientificImpactGamification(
     reasonCategory: "scientific_impact_update",
     persistReceipt: scientificImpact === null,
   });
-  let receipt = gamification.receipt;
-  if (scientificImpact) {
-    receipt = {
-      ...buildGamificationReconciliationReceipt(gamification.plan, {
-        reasonCategory: "scientific_impact_update",
-        reconciliationId: receiptReconciliationId,
-        rules: GAMIFICATION_RULES_V1,
-      }),
-      scientificImpact,
-      hasUserVisibleChanges: true,
-    };
-    await persistGamificationReconciliationReceipt(supabase, receipt);
-  }
+  const receipt = await persistImpactReceiptIfNeeded(
+    supabase, gamification, receiptReconciliationId, scientificImpact,
+  );
   return {
     ...gamification,
     impact,

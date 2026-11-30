@@ -22,6 +22,57 @@ export type TerritorialLegendHoldPeriodQuery = {
   includeInvalidated?: boolean;
 };
 
+function isTerritorialLevel(value: unknown): value is TerritorialLegendLevel {
+  return typeof value === "string" && TERRITORIAL_LEGEND_LEVELS.includes(value as TerritorialLegendLevel);
+}
+
+function parseCampaignYear(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const year = Number(value);
+  return Number.isInteger(year) && year > 0 ? year : null;
+}
+
+type TerritorialScopeFilter =
+  | ["campaign_year", number]
+  | ["level", TerritorialLegendLevel]
+  | ["territory_code", string];
+
+function territorialScopeFilters(query: TerritorialLegendAwardProofQuery | TerritorialLegendHoldPeriodQuery): TerritorialScopeFilter[] {
+  const filters: TerritorialScopeFilter[] = [];
+  if (query.campaignYear !== undefined) filters.push(["campaign_year", query.campaignYear]);
+  if (query.level !== undefined) filters.push(["level", query.level]);
+  if (query.territoryCode !== undefined) filters.push(["territory_code", query.territoryCode]);
+  return filters;
+}
+
+function isValidProofIdentity(row: Record<string, unknown>): boolean {
+  return typeof row.proof_id === "string" && typeof row.user_id === "string" &&
+    parseCampaignYear(row.campaign_year) !== null && isTerritorialLevel(row.level) &&
+    typeof row.territory_code === "string";
+}
+
+function isValidProofAward(row: Record<string, unknown>): boolean {
+  return (row.award_kind === "conquest" || row.award_kind === "longevity" || row.award_kind === "season_end") &&
+    Number.isInteger(Number(row.threshold_days)) && typeof row.source_fingerprint === "string";
+}
+
+function isValidProofDates(row: Record<string, unknown>): boolean {
+  return typeof row.hold_started_on === "string" && typeof row.held_through_on === "string" &&
+    typeof row.awarded_on === "string" && typeof row.valid_from === "string" &&
+    (row.valid_until === null || typeof row.valid_until === "string") &&
+    (row.validity_status === "active" || row.validity_status === "invalidated");
+}
+
+function isValidHoldPeriod(row: Record<string, unknown>): boolean {
+  return typeof row.user_id === "string" && parseCampaignYear(row.campaign_year) !== null &&
+    isTerritorialLevel(row.level) && typeof row.territory_code === "string" &&
+    typeof row.territory_label === "string" && typeof row.started_on === "string" &&
+    typeof row.last_verified_on === "string" &&
+    (row.ended_on === null || typeof row.ended_on === "string") &&
+    (row.validity_status === "active" || row.validity_status === "closed" || row.validity_status === "invalidated") &&
+    typeof row.source_fingerprint === "string";
+}
+
 function parseProof(value: unknown): TerritorialLegendAwardProof | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Partial<Record<keyof TerritorialLegendAwardProof, unknown>> & {
@@ -39,41 +90,25 @@ function parseProof(value: unknown): TerritorialLegendAwardProof | null {
     source_fingerprint?: unknown;
     user_id?: unknown;
   };
-  const level = row.level;
-  const campaignYear = Number(row.campaign_year);
-  const validLevel = typeof level === "string" && TERRITORIAL_LEGEND_LEVELS.includes(level as TerritorialLegendLevel);
-  return typeof row.proof_id === "string" &&
-    typeof row.user_id === "string" &&
-    row.campaign_year !== null && row.campaign_year !== undefined &&
-    Number.isInteger(campaignYear) && campaignYear > 0 &&
-    validLevel &&
-    typeof row.territory_code === "string" &&
-    (row.award_kind === "conquest" || row.award_kind === "longevity" || row.award_kind === "season_end") &&
-    Number.isInteger(Number(row.threshold_days)) &&
-    typeof row.hold_started_on === "string" &&
-    typeof row.held_through_on === "string" &&
-    typeof row.awarded_on === "string" &&
-    typeof row.valid_from === "string" &&
-    (row.valid_until === null || typeof row.valid_until === "string") &&
-    (row.validity_status === "active" || row.validity_status === "invalidated") &&
-    typeof row.source_fingerprint === "string"
-    ? {
-        proofId: row.proof_id,
-        userId: row.user_id,
+  const campaignYear = parseCampaignYear(row.campaign_year);
+  if (!campaignYear || !isValidProofIdentity(row as Record<string, unknown>) ||
+    !isValidProofAward(row as Record<string, unknown>) || !isValidProofDates(row as Record<string, unknown>)) return null;
+  return {
+        proofId: row.proof_id as string,
+        userId: row.user_id as string,
         campaignYear,
-        level: level as TerritorialLegendLevel,
-        territoryCode: row.territory_code,
-        awardKind: row.award_kind,
+        level: row.level as TerritorialLegendLevel,
+        territoryCode: row.territory_code as string,
+        awardKind: row.award_kind as TerritorialLegendAwardProof["awardKind"],
         thresholdDays: Number(row.threshold_days),
-        holdStartedOn: row.hold_started_on,
-        heldThroughOn: row.held_through_on,
-        awardedOn: row.awarded_on,
-        validFrom: row.valid_from,
+        holdStartedOn: row.hold_started_on as string,
+        heldThroughOn: row.held_through_on as string,
+        awardedOn: row.awarded_on as string,
+        validFrom: row.valid_from as string,
         validUntil: row.valid_until as string | null,
-        validityStatus: row.validity_status,
-        sourceFingerprint: row.source_fingerprint,
-      }
-    : null;
+        validityStatus: row.validity_status as TerritorialLegendAwardProof["validityStatus"],
+        sourceFingerprint: row.source_fingerprint as string,
+      };
 }
 
 const AWARD_PROOF_COLUMNS = "proof_id, user_id, campaign_year, level, territory_code, award_kind, threshold_days, hold_started_on, held_through_on, awarded_on, valid_from, valid_until, validity_status, source_fingerprint";
@@ -88,9 +123,7 @@ function awardProofQuery(
     .from("territorial_legend_award_proofs")
     .select(AWARD_PROOF_COLUMNS, complete ? { count: "exact" } : undefined)
     .eq("user_id", userId);
-  if (query.campaignYear !== undefined) request = request.eq("campaign_year", query.campaignYear);
-  if (query.level !== undefined) request = request.eq("level", query.level);
-  if (query.territoryCode !== undefined) request = request.eq("territory_code", query.territoryCode);
+  for (const [column, value] of territorialScopeFilters(query)) request = request.eq(column, value);
   if (!query.includeInvalidated) request = request.eq("validity_status", "active");
   return request;
 }
@@ -136,30 +169,20 @@ function parseHoldPeriod(value: unknown): TerritorialLegendHoldPeriod | null {
     validity_status?: unknown;
     source_fingerprint?: unknown;
   };
-  const campaignYear = Number(row.campaign_year);
-  const validLevel = typeof row.level === "string" && TERRITORIAL_LEGEND_LEVELS.includes(row.level as TerritorialLegendLevel);
-  return typeof row.user_id === "string" &&
-    Number.isInteger(campaignYear) && campaignYear > 0 &&
-    validLevel &&
-    typeof row.territory_code === "string" &&
-    typeof row.territory_label === "string" &&
-    typeof row.started_on === "string" &&
-    typeof row.last_verified_on === "string" &&
-    (row.ended_on === null || typeof row.ended_on === "string") &&
-    (row.validity_status === "active" || row.validity_status === "closed" || row.validity_status === "invalidated") &&
-    typeof row.source_fingerprint === "string"
+  const campaignYear = parseCampaignYear(row.campaign_year);
+  return campaignYear && isValidHoldPeriod(row as Record<string, unknown>)
     ? {
         id: typeof row.id === "number" || typeof row.id === "string" ? row.id : undefined,
-        userId: row.user_id,
+        userId: row.user_id as string,
         campaignYear,
         level: row.level as TerritorialLegendLevel,
-        territoryCode: row.territory_code,
-        territoryLabel: row.territory_label,
-        startedOn: row.started_on,
-        lastVerifiedOn: row.last_verified_on,
+        territoryCode: row.territory_code as string,
+        territoryLabel: row.territory_label as string,
+        startedOn: row.started_on as string,
+        lastVerifiedOn: row.last_verified_on as string,
         endedOn: row.ended_on as string | null,
-        validityStatus: row.validity_status,
-        sourceFingerprint: row.source_fingerprint,
+        validityStatus: row.validity_status as TerritorialLegendHoldPeriod["validityStatus"],
+        sourceFingerprint: row.source_fingerprint as string,
       }
     : null;
 }
@@ -173,9 +196,7 @@ export async function loadTerritorialLegendHoldPeriods(
     .from("territorial_legend_hold_periods")
     .select("id, user_id, campaign_year, level, territory_code, territory_label, started_on, last_verified_on, ended_on, validity_status, source_fingerprint")
     .eq("user_id", userId);
-  if (query.campaignYear !== undefined) request = request.eq("campaign_year", query.campaignYear);
-  if (query.level !== undefined) request = request.eq("level", query.level);
-  if (query.territoryCode !== undefined) request = request.eq("territory_code", query.territoryCode);
+  for (const [column, value] of territorialScopeFilters(query)) request = request.eq(column, value);
   if (!query.includeInvalidated) request = request.neq("validity_status", "invalidated");
   const result = await request.limit(10000);
   if (result.error) throw new Error(result.error.message);

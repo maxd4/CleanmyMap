@@ -21,6 +21,18 @@ function feedbackRows(count: number) {
   }));
 }
 
+function feedbackPageQuery(
+  onRange: (from: number, to: number) => Promise<{ data: unknown; error: unknown; count: number | null }>,
+) {
+  const query = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    order: vi.fn(() => query),
+    range: vi.fn(onRange),
+  };
+  return query;
+}
+
 describe("product feedback gamification facts", () => {
   it.each([
     [0, 0],
@@ -96,15 +108,10 @@ describe("product feedback gamification facts", () => {
       };
     });
     const ranges: Array<[number, number]> = [];
-    const query = {
-      select: vi.fn(() => query),
-      eq: vi.fn(() => query),
-      order: vi.fn(() => query),
-      range: vi.fn(async (from: number, to: number) => {
-        ranges.push([from, to]);
-        return { data: rows.slice(from, to + 1), error: null, count: rows.length };
-      }),
-    };
+    const query = feedbackPageQuery(async (from, to) => {
+      ranges.push([from, to]);
+      return { data: rows.slice(from, to + 1), error: null, count: rows.length };
+    });
 
     const result = await loadProductFeedbackFacts(
       { from: vi.fn(() => query) } as unknown as SupabaseClient,
@@ -127,17 +134,12 @@ describe("product feedback gamification facts", () => {
   it("propagates an error from an intermediate page instead of treating it as the end", async () => {
     const firstPage = feedbackRows(PRODUCT_FEEDBACK_QUERY_PAGE_SIZE);
     const ranges: Array<[number, number]> = [];
-    const query = {
-      select: vi.fn(() => query),
-      eq: vi.fn(() => query),
-      order: vi.fn(() => query),
-      range: vi.fn(async (from: number, to: number) => {
-        ranges.push([from, to]);
-        return from === 0
-          ? { data: firstPage, error: null, count: PRODUCT_FEEDBACK_QUERY_PAGE_SIZE + 1 }
-          : { data: null, error: { message: "page 2 unavailable" }, count: null };
-      }),
-    };
+    const query = feedbackPageQuery(async (from, to) => {
+      ranges.push([from, to]);
+      return from === 0
+        ? { data: firstPage, error: null, count: PRODUCT_FEEDBACK_QUERY_PAGE_SIZE + 1 }
+        : { data: null, error: { message: "page 2 unavailable" }, count: null };
+    });
 
     await expect(
       loadProductFeedbackFacts(

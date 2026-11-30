@@ -101,7 +101,22 @@ export function parseTerritorialLegendAttribution(
     actionDate?: unknown;
     territory?: unknown;
   };
-  if (
+  if (!isExpectedAttributionEnvelope(record, expected)) return null;
+  return parseTerritorialParts(record.territory);
+}
+
+function isExpectedAttributionEnvelope(
+  record: {
+    schemaVersion?: unknown;
+    source?: unknown;
+    cogYear?: unknown;
+    actionId?: unknown;
+    actionDate?: unknown;
+    territory?: unknown;
+  },
+  expected?: { actionId?: string; actionDate?: string },
+): boolean {
+  return !(
     record.schemaVersion !== TERRITORIAL_LEGEND_ATTRIBUTION_SCHEMA_VERSION ||
     record.source !== "geo.api.gouv.fr" ||
     record.cogYear !== TERRITORIAL_LEGEND_COG_YEAR ||
@@ -110,9 +125,12 @@ export function parseTerritorialLegendAttribution(
     !record.territory ||
     typeof record.territory !== "object" ||
     Array.isArray(record.territory)
-  ) return null;
+  );
+}
 
-  const territory = record.territory as {
+function parseTerritorialParts(value: unknown): TerritorialActionFact["territory"] | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const territory = value as {
     country?: unknown;
     region?: unknown;
     department?: unknown;

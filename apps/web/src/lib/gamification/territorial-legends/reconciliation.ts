@@ -26,6 +26,80 @@ export type TerritorialLegendReconciliationResult = {
   unverifiableAttributions: number;
 };
 
+type TerritorialFacts = Awaited<ReturnType<typeof loadTerritorialLegendFacts>>;
+
+function assertClerkEligibilityAvailable(facts: TerritorialFacts): void {
+  if (facts.clerkEligibilityUnavailableUserIds?.length) {
+    throw new Error("La réconciliation territoriale est interrompue : l’éligibilité Clerk est indisponible.");
+  }
+}
+
+function ineligibleEnabledConsents(facts: TerritorialFacts) {
+  return facts.consents.filter((consent) => consent.enabled && consent.ageEligible === false);
+}
+
+async function revokeVerifiedEligibilityLosses(
+  supabase: SupabaseClient,
+  consents: ReturnType<typeof ineligibleEnabledConsents>,
+  now: Date,
+): Promise<void> {
+  for (const consent of consents) {
+    const sync = await supabase.rpc("set_territorial_legend_consent", {
+      p_user_id: consent.userId,
+      p_enabled: false,
+      p_age_band: consent.verifiedAgeBand ?? "unknown",
+      p_now: now.toISOString(),
+    });
+    if (sync.error) throw new Error(sync.error.message);
+  }
+}
+
+async function reloadAfterEligibilityRevocations(
+  supabase: SupabaseClient,
+  revokedUserIds: ReadonlySet<string>,
+  now: Date,
+): Promise<{ facts: TerritorialFacts; revision: string }> {
+  const revisionBefore = await readFactRevision(supabase);
+  const facts = await loadTerritorialLegendFacts(supabase, { now });
+  assertClerkEligibilityAvailable(facts);
+  const revisionAfter = await readFactRevision(supabase);
+  if (revisionBefore !== revisionAfter) {
+    throw new Error("La réconciliation territoriale a été invalidée par une modification concurrente pendant la relecture des faits.");
+  }
+  if (ineligibleEnabledConsents(facts).some((consent) => !revokedUserIds.has(consent.userId))) {
+    throw new Error("La réconciliation territoriale est interrompue : une nouvelle perte d’éligibilité a été détectée.");
+  }
+  if (facts.consents.some((consent) => consent.enabled && revokedUserIds.has(consent.userId))) {
+    throw new Error("La réconciliation territoriale est interrompue : une révocation vérifiée n’est pas reflétée par les faits relus.");
+  }
+  return { facts, revision: revisionBefore };
+}
+
+async function loadCompleteEligibleTerritorialFacts(
+  supabase: SupabaseClient,
+  now: Date,
+): Promise<{ facts: TerritorialFacts; revision: string }> {
+  let revision = await readFactRevision(supabase);
+  let facts = await loadTerritorialLegendFacts(supabase, { now });
+  assertClerkEligibilityAvailable(facts);
+  let revoked = ineligibleEnabledConsents(facts);
+  if (revoked.length === 0) return { facts, revision };
+
+  facts = await loadTerritorialLegendFacts(supabase, { now });
+  assertClerkEligibilityAvailable(facts);
+  revoked = ineligibleEnabledConsents(facts);
+  if (revoked.length === 0) return { facts, revision };
+  await revokeVerifiedEligibilityLosses(supabase, revoked, now);
+  const reloaded = await reloadAfterEligibilityRevocations(
+    supabase,
+    new Set(revoked.map((consent) => consent.userId)),
+    now,
+  );
+  facts = reloaded.facts;
+  revision = reloaded.revision;
+  return { facts, revision };
+}
+
 function nonNegativeInteger(value: unknown): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
@@ -55,60 +129,7 @@ export async function reconcileTerritorialLegendSnapshot(
   const attributionRefresh = options.refreshMissingAttributions === true
     ? await refreshMissingTerritorialLegendAttributions(supabase, now)
     : { refreshed: 0, unverifiable: 0 };
-  let revisionBefore = await readFactRevision(supabase);
-  let facts = await loadTerritorialLegendFacts(supabase, { now });
-  if (facts.clerkEligibilityUnavailableUserIds?.length) {
-    throw new Error("La réconciliation territoriale est interrompue : l’éligibilité Clerk est indisponible.");
-  }
-  let revokedByEligibility = facts.consents.filter((consent) =>
-    consent.enabled && consent.ageEligible === false,
-  );
-  if (revokedByEligibility.length > 0) {
-    // Re-check before mutating the durable consent projection. A transient
-    // Clerk outage must never turn an incomplete read into a revocation.
-    facts = await loadTerritorialLegendFacts(supabase, { now });
-    if (facts.clerkEligibilityUnavailableUserIds?.length) {
-      throw new Error("La réconciliation territoriale est interrompue : l’éligibilité Clerk est indisponible.");
-    }
-    revokedByEligibility = facts.consents.filter((consent) =>
-      consent.enabled && consent.ageEligible === false,
-    );
-    for (const consent of revokedByEligibility) {
-      const sync = await supabase.rpc("set_territorial_legend_consent", {
-        p_user_id: consent.userId,
-        p_enabled: false,
-        // A stored age band is historical projection data, not evidence for
-        // this revocation. Missing verified data remains unknown and never
-        // falls back to the stale Supabase value.
-        p_age_band: consent.verifiedAgeBand ?? "unknown",
-        p_now: now.toISOString(),
-      });
-      if (sync.error) throw new Error(sync.error.message);
-    }
-    if (revokedByEligibility.length > 0) {
-      const revokedUserIds = new Set(revokedByEligibility.map((consent) => consent.userId));
-      const reloadRevisionBefore = await readFactRevision(supabase);
-      const reloadedFacts = await loadTerritorialLegendFacts(supabase, { now });
-      if (reloadedFacts.clerkEligibilityUnavailableUserIds?.length) {
-        throw new Error("La réconciliation territoriale est interrompue : l’éligibilité Clerk est indisponible.");
-      }
-      const reloadRevisionAfter = await readFactRevision(supabase);
-      if (reloadRevisionBefore !== reloadRevisionAfter) {
-        throw new Error("La réconciliation territoriale a été invalidée par une modification concurrente pendant la relecture des faits.");
-      }
-      const newlyIneligible = reloadedFacts.consents.filter((consent) =>
-        consent.enabled && consent.ageEligible === false && !revokedUserIds.has(consent.userId),
-      );
-      if (newlyIneligible.length > 0) {
-        throw new Error("La réconciliation territoriale est interrompue : une nouvelle perte d’éligibilité a été détectée.");
-      }
-      if (reloadedFacts.consents.some((consent) => consent.enabled && revokedUserIds.has(consent.userId))) {
-        throw new Error("La réconciliation territoriale est interrompue : une révocation vérifiée n’est pas reflétée par les faits relus.");
-      }
-      facts = reloadedFacts;
-      revisionBefore = reloadRevisionBefore;
-    }
-  }
+  const { facts, revision: revisionBefore } = await loadCompleteEligibleTerritorialFacts(supabase, now);
   const winners = buildTerritorialLegendWinnerSnapshots({ ...facts, now });
   const revisionAfter = await readFactRevision(supabase);
   if (revisionBefore !== revisionAfter) {

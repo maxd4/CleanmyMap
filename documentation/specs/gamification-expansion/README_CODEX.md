@@ -1,6 +1,6 @@
 # Extension transversale de la gamification
 
-**Statut : CANDIDATE (politique pure exécutée isolément) + PLAN (intégration et extensions conditionnelles).** Référence lue : `ff9d0214f711ff4411191aaae94d2acb63a75856`. Ce chantier change l'économie des récompenses, contrairement au refactor préalable ; ne pas fusionner les deux réceptions. Dépendance obligatoire : réception des 72 fichiers de [gamification-engine-refactor](../gamification-engine-refactor/README_CODEX.md), puis vérification des lecteurs encore incomplets. Aucun comportement CURRENT, permission, migration ou déploiement n'est modifié par ces candidats.
+**Statut : CANDIDATE (politique pure exécutée isolément) + PLAN (intégration et extensions conditionnelles).** Référence lue : `ff9d0214f711ff4411191aaae94d2acb63a75856`. Ce chantier change l'économie des récompenses ; sa réception reste distincte de celle du moteur. Le moteur étendu est intégré dans [son contrat CURRENT](../../features/gamification/GAMIFICATION_ENGINE.md) et dans le checkout courant. Les lecteurs incomplets, preuves PostgreSQL et AuthZ restent à vérifier séparément avant toute reconstruction globale de production. Aucun candidat de ce dossier ne prouve ces validations ni n'autorise une migration ou un déploiement.
 
 ## Objectif et arbitrages
 

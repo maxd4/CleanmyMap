@@ -200,28 +200,76 @@ function buildMohsPreview(
 ): MohsImpactReconciliationPreview {
   const totals = summarizePersonalMohsRows(rows);
   const desired = buildMohsThresholdAwards(rows.map(toMohsRecord));
-  const desiredBySourceId = new Map(desired.map((award) => [award.sourceId, award] as const));
-  const existingBySourceId = new Map(existingRows.map((row) => [row.source_id, row] as const));
-  let eventsToUpdate = 0;
-  for (const award of desired) {
-    const existing = existingBySourceId.get(award.sourceId);
-    if (!existing || !isCurrentMohsMetadata(existing.metadata)) continue;
-    const metadata = existing.metadata as Record<string, unknown>;
-    if (existing.occurred_on !== award.occurredOn || metadata.impactCalculationVersion !== MOHS_IMPACT_CALCULATION_VERSION) {
-      eventsToUpdate += 1;
-    }
-  }
-  const eventsToRemove = existingRows.filter((row) =>
-    isCurrentMohsMetadata(row.metadata) && !desiredBySourceId.has(row.source_id),
-  ).length;
+  const changes = buildMohsEventDelta("", desired, existingRows);
   return {
     totals,
     methodVersion: MOHS_IMPACT_CALCULATION_VERSION,
     eligibleSourceRows: rows.length,
-    eventsToAdd: desired.filter((award) => !existingBySourceId.has(award.sourceId)).length,
-    eventsToUpdate,
-    eventsToRemove,
+    eventsToAdd: changes.eventsToAdd.length,
+    eventsToUpdate: changes.eventsToUpdate.length,
+    eventsToRemove: changes.eventsToRemove.length,
     sourceFingerprint: buildMohsSourceFingerprint(rows),
+  };
+}
+
+function buildMohsEventDelta(
+  userId: string,
+  desired: ReturnType<typeof buildMohsThresholdAwards>,
+  existingRows: readonly ExistingMohsEvent[],
+): {
+  eventsToAdd: ReturnType<typeof buildMohsEventPayload>[];
+  eventsToUpdate: Array<{ id: number } & ReturnType<typeof buildMohsEventPayload>>;
+  eventsToRemove: number[];
+} {
+  const desiredBySourceId = new Map(desired.map((award) => [award.sourceId, award] as const));
+  const existingBySourceId = new Map(existingRows.map((row) => [row.source_id, row] as const));
+  const eventsToAdd = desired
+    .filter((award) => !existingBySourceId.has(award.sourceId))
+    .map((award) => buildMohsEventPayload(userId, award));
+  const eventsToUpdate = desired.flatMap((award) => {
+    const existing = existingBySourceId.get(award.sourceId);
+    if (!isMohsEventUpdateRequired(existing, award)) return [];
+    return [{ id: Number(existing.id), ...buildMohsEventPayload(userId, award) }];
+  });
+  const eventsToRemove = existingRows
+    .filter((row) => isCurrentMohsMetadata(row.metadata) && !desiredBySourceId.has(row.source_id))
+    .map((row) => Number(row.id))
+    .filter(Number.isSafeInteger);
+  return { eventsToAdd, eventsToUpdate, eventsToRemove };
+}
+
+function isMohsEventUpdateRequired(
+  existing: ExistingMohsEvent | undefined,
+  award: ReturnType<typeof buildMohsThresholdAwards>[number],
+): existing is ExistingMohsEvent {
+  if (!existing || !isCurrentMohsMetadata(existing.metadata)) return false;
+  const metadata = existing.metadata as Record<string, unknown>;
+  return existing.occurred_on !== award.occurredOn ||
+    metadata.impactCalculationVersion !== MOHS_IMPACT_CALCULATION_VERSION;
+}
+
+function buildScientificReceiptIntent(
+  userId: string,
+  sourceFingerprint: string,
+  changes: ReturnType<typeof buildMohsEventDelta>,
+  shouldPersist: boolean,
+): ScientificImpactReceiptIntent | undefined {
+  if (!shouldPersist || (changes.eventsToAdd.length === 0 &&
+    changes.eventsToUpdate.length === 0 && changes.eventsToRemove.length === 0)) return undefined;
+  return {
+    kind: "scientific_impact_reconciliation_pending",
+    schemaVersion: 1,
+    reconciliationId: buildMohsScientificReconciliationId(
+      userId, MOHS_IMPACT_CALCULATION_VERSION, sourceFingerprint,
+    ),
+    userId,
+    scientificImpact: {
+      methodVersion: MOHS_IMPACT_CALCULATION_VERSION,
+      sourceFingerprint,
+      eventsAdded: changes.eventsToAdd.length,
+      eventsUpdated: changes.eventsToUpdate.length,
+      eventsRemoved: changes.eventsToRemove.length,
+    },
   };
 }
 
@@ -279,57 +327,16 @@ export async function reconcileMohsImpactProgression(
     const rows = await loadParticipantMohsRows(supabase, userId);
     const totals = summarizePersonalMohsRows(rows);
     const desired = buildMohsThresholdAwards(rows.map(toMohsRecord));
-    const desiredBySourceId = new Map(desired.map((award) => [award.sourceId, award] as const));
     const existingRows = await loadExistingMohsEvents(supabase, userId);
-    const existingBySourceId = new Map(existingRows.map((row) => [row.source_id, row] as const));
-    const eventsToRemove = existingRows
-      .filter((row) => isCurrentMohsMetadata(row.metadata) && !desiredBySourceId.has(row.source_id))
-      .map((row) => Number(row.id))
-      .filter((id) => Number.isSafeInteger(id));
-    const eventsToAdd = desired
-      .filter((award) => !existingBySourceId.has(award.sourceId))
-      .map((award) => buildMohsEventPayload(userId, award));
-    const eventsToUpdate = desired.flatMap((award) => {
-      const existing = existingBySourceId.get(award.sourceId);
-      const existingMetadata = isCurrentMohsMetadata(existing?.metadata)
-        ? existing.metadata
-        : null;
-      // Rows written by the current reconciler carry mohsVersion. Legacy rows
-      // without method metadata remain untouched rather than being rewritten
-      // under a new scientific method.
-      if (!existing || !existingMetadata ||
-        (existing.occurred_on === award.occurredOn && existingMetadata.impactCalculationVersion === MOHS_IMPACT_CALCULATION_VERSION)) {
-        return [];
-      }
-      return [{ id: Number(existing.id), ...buildMohsEventPayload(userId, award) }];
-    });
+    const changes = buildMohsEventDelta(userId, desired, existingRows);
     const sourceFingerprint = buildMohsSourceFingerprint(rows);
-    const receiptIntent = options.persistScientificReceiptIntent &&
-      (eventsToAdd.length > 0 || eventsToUpdate.length > 0 || eventsToRemove.length > 0)
-      ? {
-          kind: "scientific_impact_reconciliation_pending" as const,
-          schemaVersion: 1 as const,
-          reconciliationId: buildMohsScientificReconciliationId(
-            userId,
-            MOHS_IMPACT_CALCULATION_VERSION,
-            sourceFingerprint,
-          ),
-          userId,
-          scientificImpact: {
-            methodVersion: MOHS_IMPACT_CALCULATION_VERSION,
-            sourceFingerprint,
-            eventsAdded: eventsToAdd.length,
-            eventsUpdated: eventsToUpdate.length,
-            eventsRemoved: eventsToRemove.length,
-          },
-        } satisfies ScientificImpactReceiptIntent
-      : undefined;
+    const receiptIntent = buildScientificReceiptIntent(
+      userId, sourceFingerprint, changes, options.persistScientificReceiptIntent === true,
+    );
     const applied = await applyMohsReconciliationTransaction(supabase, {
       userId,
       expectedEvents: existingRows,
-      eventsToAdd,
-      eventsToUpdate,
-      eventsToRemove,
+      ...changes,
       receiptIntent,
     });
     if (applied.status === "conflict") {

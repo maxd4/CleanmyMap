@@ -1,6 +1,6 @@
 {
   "baseCommit": "ff9d0214f711ff4411191aaae94d2acb63a75856",
-  "dependsOn": "documentation/specs/gamification-engine-refactor/README_CODEX.md",
+  "dependsOn": "documentation/features/gamification/GAMIFICATION_ENGINE.md",
   "files": [
     {
       "path": "apps/web/src/lib/gamification/progression/engagement-expansion-policy.ts",

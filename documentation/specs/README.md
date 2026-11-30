@@ -70,8 +70,8 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `entreprise-rse` | Lot 02 intégré ; compléments et réception encore ouverts | Candidats lot 03 et preuves manquantes ; migrations déjà enregistrées non réappliquées |
 | `formalites-territoriales` | Intégré partiellement ; réception non complète | Complétude territoriale, Mobile et preuves encore manquantes |
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
-| `gamification-engine-refactor` | Candidat actif, réception requise | Refactor du moteur |
-| `gamification-expansion` | PLAN / CONDITIONAL | Après réception du moteur et décisions produit |
+| `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |
+| `gamification-expansion` | PLAN / CONDITIONAL | Reçu moteur CURRENT ; extensions, PostgreSQL/AuthZ et décisions produit restent ouverts |
 | `github-release-proof` | Candidat actif | Défaut de preuve de release référencé par l'audit GitHub |
 | `messagerie-ui` | Candidat actif | UI et isolation SQL, séparément réceptionnées |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
