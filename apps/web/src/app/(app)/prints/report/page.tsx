@@ -71,7 +71,7 @@ function MonthlyResults({ data }: { data: MonthlyAnalyticsPoint[] }) {
       <div className="print:hidden"><AnalyticsCockpit data={data} /></div>
       {data.length > 0 ? (
         <div className="hidden print:block">
-          <table className="cmm-data-table w-full border-collapse text-left text-sm"><thead><tr className="border-b border-slate-300"><th scope="col" className="p-2">Mois</th><th scope="col" className="p-2">Masse (kg)</th><th scope="col" className="p-2">Couverture masse</th><th scope="col" className="p-2">Participations</th><th scope="col" className="p-2">Couverture effectif</th></tr></thead>
+          <table className="cmm-data-table w-full border-collapse text-left text-sm"><thead className="!text-slate-700"><tr className="border-b border-slate-300"><th scope="col" className="p-2">Mois</th><th scope="col" className="p-2">Masse (kg)</th><th scope="col" className="p-2">Couverture masse</th><th scope="col" className="p-2">Participations</th><th scope="col" className="p-2">Couverture effectif</th></tr></thead>
             <tbody>{data.map((point) => <tr key={point.month} className="border-b border-slate-200"><th scope="row" className="p-2">{point.month}</th><td className="p-2">{formatCoveredReportValue(toFrNumber(point.kg), point.wasteKnownActions, point.actionCount)}</td><td className="p-2">{describeReportMeasurementCoverage(point.wasteKnownActions, point.actionCount)}</td><td className="p-2">{formatCoveredReportValue(toFrInt(point.volunteers), point.volunteersKnownActions, point.actionCount)}</td><td className="p-2">{describeReportMeasurementCoverage(point.volunteersKnownActions, point.actionCount)}</td></tr>)}</tbody>
           </table>
         </div>

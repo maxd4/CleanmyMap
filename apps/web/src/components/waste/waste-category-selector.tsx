@@ -76,7 +76,7 @@ export function WasteCategorySelector({
           onChange={(event) => setQuery(event.target.value)}
           disabled={disabled}
           placeholder={fr ? "Rechercher…" : "Search…"}
-          className="w-full rounded-2xl border border-emerald-200/70 bg-white px-11 py-3 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-900/40 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-50"
+          className="w-full rounded-2xl border border-emerald-200/70 bg-white px-11 py-3 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-900 placeholder:opacity-100 focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-50"
         />
       </label>
 

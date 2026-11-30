@@ -409,7 +409,7 @@ function OrganizerComboboxView({
         onFocus={onFocus}
         onBlur={onBlur}
         onKeyDown={onKeyDown}
-        className={cn("min-h-12 w-full rounded-xl border bg-[#F3FBF6] px-3.5 text-sm font-medium text-emerald-950 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : "border-emerald-200/70")}
+        className={cn("min-h-12 w-full rounded-xl border bg-[#F3FBF6] px-3.5 text-sm font-medium text-emerald-950 outline-none transition placeholder:opacity-100 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : "border-emerald-200/70")}
       />
       {value.trim() ? <p role="status" className="text-xs text-emerald-900">{organizerId || organizerReferenceStatus === "referenced" ? "Référencé · structure de l’annuaire" : organizerReferenceStatus === "declared_unreferenced" ? "Déclaré, non référencé · conservé avec cette action" : "Saisie en cours · choisissez une suggestion ou confirmez la valeur déclarée."}</p> : null}
       {open && !spontaneous ? (
@@ -440,7 +440,7 @@ function OrganizerComboboxView({
         />
       ) : null}
       {addFeedback ? <p className="text-xs font-medium text-emerald-700" aria-live="polite">{addFeedback}</p> : null}
-      <p className="text-xs text-emerald-900/55">
+      <p className="text-xs text-emerald-900">
         {description ?? (spontaneous
           ? "Le référent reste lié à l’action et n’est pas ajouté au catalogue des structures."
           : organizerType === "school" || organizerType === "local_authority"

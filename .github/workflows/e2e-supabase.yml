@@ -21,6 +21,11 @@ on:
           - DEVELOPMENT
           - FULL
           - RELEASE
+      target_e2e_files:
+        description: "Optional comma-separated active CI E2E spec files (DEVELOPMENT only)"
+        required: false
+        default: ""
+        type: string
   push:
     branches:
       - main
@@ -238,6 +243,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           VALIDATION_MODE: ${{ inputs.validation_mode }}
+          TARGET_E2E_FILES: ${{ inputs.target_e2e_files }}
         run: node scripts/ci/select-e2e-sql-plan.mjs
 
   script-portability:

@@ -135,10 +135,25 @@ export function planE2eAndSql({
   changedFiles = [],
   activeE2eFiles = null,
   deletedFiles = [],
+  targetE2eFiles = [],
   eventName = "push",
   validationMode = "DEVELOPMENT",
   scopeUncertain = false,
 } = {}) {
+  const requestedTargets = [...new Set(targetE2eFiles.map(normalizePath).filter(Boolean))].sort();
+  if (requestedTargets.length > 0) {
+    if (String(eventName).trim() !== "workflow_dispatch" || String(validationMode).trim().toUpperCase() !== "DEVELOPMENT") {
+      throw new Error("targetE2eFiles is supported only for workflow_dispatch DEVELOPMENT");
+    }
+    const active = new Set((activeE2eFiles ?? []).map(normalizePath));
+    for (const file of requestedTargets) {
+      if (!/^e2e\/[^/]+\.(?:spec|test)\.ts$/.test(file) || !active.has(file) || matchCiProjectsForFile(file).length === 0) {
+        throw new Error(`Target E2E file must be an active, mapped top-level CI spec: ${file}`);
+      }
+    }
+    changedFiles = requestedTargets;
+    scopeUncertain = false;
+  }
   const files = [...new Set(changedFiles.map(normalizePath).filter(Boolean))].sort();
   const deletedSet = new Set(deletedFiles.map(normalizePath).filter(Boolean));
   const activeE2eList = Array.isArray(activeE2eFiles)
@@ -448,9 +463,12 @@ function main() {
   const eventSha = process.env.EVENT_SHA || "";
   const prHeadSha = process.env.PR_HEAD_SHA || "";
   const githubSha = process.env.GITHUB_SHA || "";
+  const targetE2eFiles = (process.env.TARGET_E2E_FILES || "").split(",").map((file) => file.trim()).filter(Boolean);
   const candidateSha = resolveCandidateSha({ eventName, eventSha, prHeadSha, githubSha });
   const { changedFiles, scopeUncertain } =
-    eventName === "schedule" || validationMode.toUpperCase() === "FULL"
+    targetE2eFiles.length > 0
+      ? { changedFiles: targetE2eFiles, scopeUncertain: false }
+      : eventName === "schedule" || validationMode.toUpperCase() === "FULL"
       ? { changedFiles: [], scopeUncertain: false }
       : readChangedFilesFromGit({
           eventName,
@@ -460,7 +478,7 @@ function main() {
           prHeadSha,
         });
   const activeE2eFiles = listActiveCandidateE2eFiles(candidateSha);
-  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, eventName, validationMode, scopeUncertain });
+  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, eventName, validationMode, scopeUncertain });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
     ...plan,

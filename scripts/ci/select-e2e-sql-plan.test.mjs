@@ -717,3 +717,29 @@ test("FULL and uncertain plans detect active unmapped E2E specs including subdir
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("manual DEVELOPMENT can target one active mapped E2E file without expanding the project plan", () => {
+  const target = "e2e/authenticated-enterprise-organization.test.ts";
+  const plan = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: [target],
+    activeE2eFiles: [target, "e2e/action-sharing.spec.ts"],
+    scopeUncertain: true,
+  });
+  assert.equal(plan.playwright_projects, "enterprise organization");
+  assert.equal(plan.sql_should_run, false);
+  assert.equal(plan.run_spogomi_integration, false);
+
+  assert.throws(() => planE2eAndSql({
+    eventName: "workflow_dispatch",
+    targetE2eFiles: ["e2e/not-a-project.test.ts"],
+    activeE2eFiles: ["e2e/not-a-project.test.ts"],
+  }), /active, mapped top-level CI spec/);
+  assert.throws(() => planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "FULL",
+    targetE2eFiles: [target],
+    activeE2eFiles: [target],
+  }), /only for workflow_dispatch DEVELOPMENT/);
+});

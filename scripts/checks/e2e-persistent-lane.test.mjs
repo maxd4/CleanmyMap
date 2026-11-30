@@ -79,7 +79,7 @@ test("persistent E2E workflow is hosted, ephemeral, and never targets production
   assert.doesNotMatch(workflow, /(?:set -x|printenv|export\s+[^\n]*(?:TOKEN|KEY))/i);
 
   const preflightPosition = workflow.indexOf("Preflight canonical ephemeral PostgreSQL schema");
-  const browserPosition = workflow.indexOf("Install Playwright Chromium browser");
+  const browserPosition = workflow.indexOf("Install selected Playwright browsers");
   assert.ok(preflightPosition >= 0 && browserPosition > preflightPosition, "browser installation must follow the PostgreSQL preflight");
 });
 
