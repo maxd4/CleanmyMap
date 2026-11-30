@@ -87,7 +87,7 @@ const requireAuth = process.env.CMM_PERF_REQUIRE_AUTH === "1";
 const buildDirectory = path.resolve(process.env.CMM_PERF_BUILD_DIR ?? path.join(root, "apps/web/.next"));
 const serverBuildId = (await readFile(path.join(buildDirectory, "BUILD_ID"), "utf8")).trim();
 const buildFingerprint = createHash("sha256");
-for (const filename of ["BUILD_ID", "build-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
+for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
   const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
   if (contents) { buildFingerprint.update(filename); buildFingerprint.update(contents); }
 }
@@ -501,7 +501,7 @@ if (!finalAttestation.verified || finalAttestation.proofSha !== candidateAttesta
   throw new Error("Candidate source tree changed during the performance run; discarding measurements.");
 }
 const finalBuildFingerprint = createHash("sha256");
-for (const filename of ["BUILD_ID", "build-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
+for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
   const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
   if (contents) { finalBuildFingerprint.update(filename); finalBuildFingerprint.update(contents); }
 }
