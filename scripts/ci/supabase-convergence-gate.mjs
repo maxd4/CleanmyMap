@@ -128,17 +128,15 @@ export function validateEphemeralEvidence({
     : reviewedMigrationApprovals.filter((entry) => Object.prototype.hasOwnProperty.call(expectedDigests, entry.path));
   const migrations = sources.flatMap((source) => source.migrations);
   const records = sources.flatMap((source) => source.records);
+  const missingInputs = [];
   for (const approval of activeApprovals) {
     const migration = migrations.find((entry) => entry?.id === approval.id && entry?.path === approval.path && entry?.contentSha256 === approval.sha256);
-    if (!migration) return blocked(`approved migration ${approval.id} hash does not match the reviewed content`);
+    if (!migration) missingInputs.push(approval.path);
     for (const requiredProof of approval.proofs) {
       const proof = records.find((record) => record?.path === requiredProof.path && record?.contentSha256 === requiredProof.sha256);
-      if (!proof || proof.status !== "INTEGRATION_PROOF" || proof.outcome !== "PASS") {
-        return blocked(`approved migration ${approval.id} lacks its exact passing proof for ${requiredProof.path}`);
-      }
+      if (!proof || proof.status !== "INTEGRATION_PROOF" || proof.outcome !== "PASS") missingInputs.push(requiredProof.path);
     }
   }
-  const missingInputs = [];
   for (const [targetPath, expectedSha256] of Object.entries(expectedDigests)) {
     if (!SHA256_PATTERN.test(String(expectedSha256 ?? ""))) {
       return blocked(`expected digest for ${targetPath} is missing or invalid`);
@@ -148,8 +146,9 @@ export function validateEphemeralEvidence({
     const hasExactProof = records.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected && entry?.status === "INTEGRATION_PROOF" && entry?.outcome === "PASS");
     if (!hasExactMigration && !hasExactProof) missingInputs.push(targetPath);
   }
-  if (missingInputs.length > 0) {
-    return { ...blocked(`ephemeral SQL evidence is missing exact passing inputs: ${missingInputs.join(", ")}`), missingInputs };
+  const uniqueMissingInputs = [...new Set(missingInputs)].sort();
+  if (uniqueMissingInputs.length > 0) {
+    return { ...blocked(`ephemeral SQL evidence is missing exact passing inputs: ${uniqueMissingInputs.join(", ")}`), missingInputs: uniqueMissingInputs };
   }
   return { mode: "VALID", valid: true, reason: `verified ${sources.length} GitHub Actions SQL evidence artifact(s) with matching input digests`, evidenceCount: sources.length };
 }
