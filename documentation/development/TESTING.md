@@ -469,11 +469,14 @@ composé avec certitude restent explicitement qualifiés comme non mesurables.
 Les assertions de rôle/état, navigation clavier, focus, mouvement réduit et
 débordement complètent ces mesures et les comparaisons `toHaveScreenshot`.
 
-Le SHA des captures et rapports est dérivé de `git HEAD` dans un checkout
-propre, puis vérifié avant et après chaque scénario ; la variable
-`CMM_I3_CANDIDATE_SHA` ne peut que provoquer un rejet si elle diverge. Le
-serveur dédié est lancé par Playwright avec `reuseExistingServer: false` et un
-port strict. Les captures et rapports I3 restent sous
+Le SHA des captures et rapports est dérivé de `git HEAD`, puis vérifié avant
+et après chaque scénario. Le pilote rejette toute modification, staged ou
+non staged, des sources Web, de son setup/configuration et de ses scripts de
+lancement ; les changements de worktree sans rapport à ces chemins ne changent
+pas l'identité du runtime. La variable `CMM_I3_CANDIDATE_SHA` ne peut que
+provoquer un rejet si elle diverge de `HEAD`. Le serveur dédié est lancé par
+Playwright avec `reuseExistingServer: false` et un port strict. Les captures
+et rapports I3 restent sous
 `artifacts/validation/design-system-i3/` et ne sont pas versionnés.
 
 Les seuls snapshots de référence vivent dans `e2e/visual-snapshots/`, séparés

@@ -59,11 +59,23 @@ assert.deepEqual(exercisedFamilyIds, manifestedFamilyIds, "visual family matrix 
 const evidenceDirectory = process.env.CMM_I3_EVIDENCE_DIR
   ? path.resolve(process.env.CMM_I3_EVIDENCE_DIR)
   : path.resolve(process.cwd(), "artifacts/validation/design-system-i3");
+const verifiedRuntimePaths = [
+  "apps/web",
+  "apps/web/package.json",
+  "e2e/browser-validation-consent.mjs",
+  "e2e/global.setup.ts",
+  "e2e/global.teardown.ts",
+  "e2e/playwright.visual-pilot.config.ts",
+  "e2e/visual-regression-primitives.spec.ts",
+  "package.json",
+  "scripts/dev/dev-with-fallback-port.mjs",
+  "scripts/dev/playwright-next-validation.mjs",
+];
 function resolveVerifiedCandidateSha() {
   const candidateSha = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim();
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Visual evidence requires a complete Git HEAD SHA.");
-  const dirtyPaths = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim();
-  if (dirtyPaths) throw new Error("Visual evidence requires a clean committed runtime tree; candidate identity cannot be inferred from an environment variable.");
+  const dirtyRuntimePaths = execFileSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ...verifiedRuntimePaths], { encoding: "utf8" }).trim();
+  if (dirtyRuntimePaths) throw new Error("Visual evidence requires committed application and pilot-harness paths; candidate identity cannot be inferred from an environment variable.");
   const requestedSha = process.env.CMM_I3_CANDIDATE_SHA?.trim();
   if (requestedSha && requestedSha !== candidateSha) throw new Error("Requested visual candidate SHA does not match the checked out Git HEAD.");
   return candidateSha;
@@ -427,7 +439,13 @@ for (const scenario of familyScenarios) {
     const evidence = {
       schemaVersion: 1,
       candidateSha: evidenceCandidateSha,
-      runtimeIdentity: "Git HEAD verified against a clean checkout; Playwright launched the isolated local webServer with reuseExistingServer=false",
+      runtimeIdentity: {
+        source: "git rev-parse HEAD",
+        candidateSha: evidenceCandidateSha,
+        requestedShaMatchesHead: Boolean(process.env.CMM_I3_CANDIDATE_SHA),
+        verifiedPaths: verifiedRuntimePaths,
+        server: "isolated local webServer; reuseExistingServer=false",
+      },
       scenario,
       finalUrl: page.url(),
       viewport: dimensions,
