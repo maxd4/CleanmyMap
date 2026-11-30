@@ -274,7 +274,7 @@ test("risk-classified ordinary migrations skip PostgreSQL replay and sensitive m
   ]);
   assert.equal(mapPlan.e2e_should_run, false);
 
-  const ordinary = "apps/web/supabase/migrations/20261114000008_official_action_message_reference_compatibility.sql";
+  const ordinary = "apps/web/supabase/migrations/20261122000007_service_role_claim_compatibility.sql";
   const ordinaryAnalysis = analyses.find((analysis) => ordinary.endsWith(analysis.file));
   assert.equal(ordinaryAnalysis.riskClass, "ORDINARY");
   const ordinaryPlan = planE2eAndSql({
