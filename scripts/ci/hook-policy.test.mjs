@@ -64,7 +64,7 @@ test("coverage is a post-commit publication gate, while attributed local commits
     assert.match(document, /sauvegardé par un commit local|sauvegarder.{0,160}commit local|commit est une sauvegarde attribuée|commit local.{0,160}(?:sauvegarde|sauvegarder)|commité localement comme sauvegarde|commit local attribué de sauvegarde|commité localement même si/i);
   }
   assert.match(root, /suspend uniquement les obligations V8, pas les tests comportementaux/);
-  assert.match(root, /union des chemins runtime modifiés/);
+  assert.match(root, /diff Git exact du candidat/);
   assert.match(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.match(publisher, /Final candidate behavioral and V8 validation/);
 });
@@ -397,7 +397,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(r05, /obstacle externe.*épuisement des solutions autorisées.*coordination des writers concernés/i);
   assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
   assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
-  assert.match(r09, /rejet du pre-push.*commit correctif attribué.*relancer la publication normale/s);
+  assert.match(r09, /Chaque rapport est rattaché au SHA exact/);
   assert.match(r12, /manque de temps.*validation échoue/);
   assert.match(r12, /solutions autorisées ont été épuisées.*writers concernés ont été coordonnés/s);
   assert.match(r12, /commit attribué.*push normal.*convergence `HEAD = origin\/main`, ahead\/behind `0\/0`/);
