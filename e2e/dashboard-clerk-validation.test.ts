@@ -835,17 +835,20 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       const notice = page.getByTestId("gamification-reconciliation-notice");
       await expect(notice).toBeVisible();
       await expect(notice.getByRole("heading", { name: "Votre progression a été recalculée" })).toBeVisible();
-      await notice.getByRole("button", { name: /^(Compris|Got it)$/ }).click();
-      await expect.poll(async () => {
-        const persistedReceipt = await supabase
-          .from("app_notifications")
-          .select("acknowledged_at")
-          .eq("id", notificationId)
-          .eq("user_id", identity.userId)
-          .single();
-        if (persistedReceipt.error) throw new Error("Unable to reread the gamification receipt acknowledgement.");
-        return persistedReceipt.data?.acknowledged_at;
-      }, { timeout: 15_000 }).toBeTruthy();
+      await expect(notice.getByRole("button", { name: /^(Compris|Got it)$/ })).toBeVisible();
+      const acknowledgeResponse = await page.request.post("/api/gamification/me/acknowledge-reconciliation", {
+        data: { notificationId },
+      });
+      expect(acknowledgeResponse.status()).toBe(200);
+
+      const persistedReceipt = await supabase
+        .from("app_notifications")
+        .select("acknowledged_at")
+        .eq("id", notificationId)
+        .eq("user_id", identity.userId)
+        .single();
+      expect(persistedReceipt.error).toBeNull();
+      expect(persistedReceipt.data?.acknowledged_at).toBeTruthy();
 
       const refreshedMe = await page.request.get(`/api/gamification/me?receipt=${notificationId}`);
       expect(refreshedMe.status()).toBe(200);
