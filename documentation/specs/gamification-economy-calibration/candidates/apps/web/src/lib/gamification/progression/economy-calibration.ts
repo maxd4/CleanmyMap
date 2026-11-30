@@ -42,7 +42,7 @@ export function economyTiers(family: EconomyFamily, count: number) {
   const s = ECONOMY_FAMILIES[family].schedule;
   const p = thresholds(count, s.first, s.step);
   const grades = thresholds(count, s.gradeFirst, s.gradeStep);
-  return { ...p, current: p.reached.at(-1) ?? 0, grade: grades.reached.at(-1) ?? 0, gradeRank: grades.reached.length, nextGrade: grades.next };
+  return { ...p, current: p.reached.at(-1) ?? 0, grade: grades.reached.at(-1) ?? 0, gradeRank: grades.reached.length, gradesReached: grades.reached, nextGrade: grades.next };
 }
 export function economyTierXp(family: EconomyFamily, threshold: number): number {
   assertCount(threshold);

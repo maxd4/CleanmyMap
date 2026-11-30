@@ -1,3 +1,4 @@
+import { projectEconomyVisualGrades, type VisualGrades } from "./economy-badge-grades";
 import { economyTiers, economyTierXp } from "./economy-calibration";
 import type { ActionFieldRoleCode } from "@/lib/actions/field-roles";
 import type { ActionRoleAttestationProvenance } from "@/lib/actions/role-attestations";
@@ -124,6 +125,7 @@ export type TerrainSpecializationProgression = {
   currentTier: number;
   currentGrade: number;
   nextGrade: number;
+  visualGrades?: VisualGrades;
   nextThreshold: number;
   actionsRemaining: number;
   xpObtained: number;
@@ -228,6 +230,7 @@ export function buildTerrainSpecializationProgressions(
       badgeId: definition.badgeId,
       verifiedActionCount,
       currentTier,
+      visualGrades: projectEconomyVisualGrades(`terrain_specialization:${definition.id}`, "specialization", verifiedActionCount),
       currentGrade: economyTiers("specialization", verifiedActionCount).grade,
       nextGrade: economyTiers("specialization", verifiedActionCount).nextGrade,
       nextThreshold,
