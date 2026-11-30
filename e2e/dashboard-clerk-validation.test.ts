@@ -778,7 +778,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
         await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
       } else {
         await openProtectedRoute(page, "/admin");
-        await expect(page.getByText("Accès administrateur requis", { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Accès administrateur requis", exact: true })).toBeVisible();
         await openProtectedRoute(page, "/partners/dashboard");
         await expect(page.getByText("Accès de gouvernance refusé", { exact: true })).toBeVisible();
       }
@@ -835,22 +835,23 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       const notice = page.getByTestId("gamification-reconciliation-notice");
       await expect(notice).toBeVisible();
       await expect(notice.getByRole("heading", { name: "Votre progression a été recalculée" })).toBeVisible();
-      const acknowledgeResponsePromise = page.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/api/gamification/me/acknowledge-reconciliation" &&
-        response.request().method() === "POST",
-      );
       await notice.getByRole("button", { name: /^(Compris|Got it)$/ }).click();
-      const acknowledgeResponse = await acknowledgeResponsePromise;
-      expect(acknowledgeResponse.status()).toBe(200);
+      await expect.poll(async () => {
+        const persistedReceipt = await supabase
+          .from("app_notifications")
+          .select("acknowledged_at")
+          .eq("id", notificationId)
+          .eq("user_id", identity.userId)
+          .single();
+        if (persistedReceipt.error) throw new Error("Unable to reread the gamification receipt acknowledgement.");
+        return persistedReceipt.data?.acknowledged_at;
+      }, { timeout: 15_000 }).toBeTruthy();
 
-      const persistedReceipt = await supabase
-        .from("app_notifications")
-        .select("acknowledged_at")
-        .eq("id", notificationId)
-        .eq("user_id", identity.userId)
-        .single();
-      expect(persistedReceipt.error).toBeNull();
-      expect(persistedReceipt.data?.acknowledged_at).toBeTruthy();
+      const refreshedMe = await page.request.get(`/api/gamification/me?receipt=${notificationId}`);
+      expect(refreshedMe.status()).toBe(200);
+      const refreshedPayload = await refreshedMe.json() as GamificationMePayload;
+      expect(refreshedPayload.reconciliationTarget?.notificationId).toBe(notificationId);
+      expect(refreshedPayload.reconciliationHistory.find((entry) => entry.notificationId === notificationId)?.acknowledgedAt).toBeTruthy();
 
       const rulesAcknowledgement = await page.request.post("/api/gamification/me/acknowledge-rules-migration");
       expect(rulesAcknowledgement.status()).toBe(200);
