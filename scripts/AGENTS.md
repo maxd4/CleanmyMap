@@ -489,28 +489,33 @@ commodité.
 `artifacts/`, ignore les liens sans les suivre, déduplique les identités de
 fichier disponibles et signale les volumes logiques et uniques, provenance,
 SHA/runId détectables, propriétaires et diagnostics. `npm run artifacts:clean`
-est en dry-run ; `npm run artifacts:clean -- --apply` ne retire que les
-candidates marquées dont l'owner et tous les enfants locaux sont absents depuis
-24 h, ainsi que les anciens `.next` Playwright reconnus par leur config générée,
-âgés de 24 h et sans serveur Playwright/Next actif du dépôt. Le nettoyage prend
-le verrou `artifacts/.lifecycle.lock`, revalide l'identité, l'empreinte, le
-marqueur et l'état Git immédiatement avant mutation. Un lien, chemin suivi,
-owner distant/ambigu, erreur Git ou processus indéterminé reste préservé. Les
-autres traces sont inventoriées mais ne sont pas supprimées par heuristique.
+est en dry-run ; `npm run artifacts:clean -- --apply` supprime les candidates
+éphémères seulement si leur marqueur complet concorde avec famille, clé, dépôt
+et chemin, si le propriétaire local et tous ses enfants sont absents, si les
+chemins sont sûrs et non suivis, et si l'empreinte n'a pas changé. Les builds
+Next reconnus par un `tsconfig` généré ou un layout `.next/dev` strictement
+allowlisté sont supprimés après confirmation sous verrou qu'aucun serveur
+Playwright/Next n'est actif ; une erreur ou un état processus inconnu préserve
+les cibles. Le verrou `artifacts/.lifecycle.lock` protège aussi l'identité
+réobservée d'un verrou périmé avant sa récupération. Les liens, jonctions,
+preuves référencées, owners inconnus, backups et exports restent préservés.
 Les hooks n'exécutent pas ce scan récursif.
 
-Objectifs de rétention : candidates, builds Next et dépendances isolées jusqu'à
-la fin du run ; résidus temporaires abandonnés après 24 h et preuve
-d'inactivité ; rapports bruts navigateur et logs ordinaires 7 jours ;
-diagnostics compacts 30 jours avec plafond local borné. À ce jour, le cleaner
-automatise la récupération des candidates temporaires dont l'owner est prouvé
-absent et des anciens builds Next reconnus ; il n'expire pas encore les rapports,
-logs ou diagnostics. Ceux-ci restent conservés jusqu'à l'ajout d'une détection
-fiable de références et d'activité. Les preuves de publication, déploiement et
-chantier ouvert sont protégées ; quality-audits inchangés ; backups, exports et
-provenance inconnue jamais supprimés implicitement. Le volume visé est ≤2 Go
-hors preuves protégées et sorties actives ; 5 Go déclenche une alerte, sans
-effacer une preuve essentielle pour atteindre le quota.
+Rétention opérationnelle : les candidates et builds isolés sont nettoyés en fin
+d'exécution ; un résidu n'est récupéré qu'après preuve de sortie de ses PID ou
+de l'absence de processus Next associé. Les rapports bruts Playwright et logs
+ordinaires ciblés expirent après 7 jours ; les diagnostics compacts après 30
+jours. Le reporter Playwright, la fermeture du serveur de validation, le
+producteur de logs bornés et `artifacts:clean -- --apply` déclenchent le même
+nettoyage. Les logs ordinaires limités aux fichiers `.log` racine, `logs/` et
+`qa/` expirent ; les sorties `validation/`, CI, backups et exports restent
+hors de cette règle générale. Avant mutation, il vérifie les références des manifests de preuve,
+les chemins suivis, les liens, l'activité et l'empreinte. La politique
+quality-audits reste gérée par son owner canonique ; preuves de publication,
+déploiement et chantier ouvert, backups, exports, références ambiguës et
+provenance inconnue restent protégés. Le volume visé est ≤2 Go hors preuves
+protégées et sorties actives ; 5 Go déclenche une alerte sans sacrifier une
+preuve pour atteindre le quota.
 
 Validation locale des scripts lorsque les tests associés existent : commencer
 par lancer directement le fichier de test associé s'il est autonome (`node

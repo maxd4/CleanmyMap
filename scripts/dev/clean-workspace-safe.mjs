@@ -79,19 +79,19 @@ const CATALOG = [
     path: "artifacts/playwright/report",
     category: "PRESERVE_PROJECT",
     regenerate: "npm run test:e2e",
-    note: "Rapport HTML Playwright régénérable.",
+    note: "Le nettoyage workspace le préserve ; seul artifacts:clean applique la rétention dédiée de 7 jours après contrôle des références.",
   },
   {
     path: "artifacts/playwright/results",
     category: "PRESERVE_PROJECT",
     regenerate: "npm run test:e2e",
-    note: "Résultats, traces et captures Playwright régénérables.",
+    note: "Le nettoyage workspace les préserve ; seul artifacts:clean applique la rétention dédiée de 7 jours après contrôle des références.",
   },
   {
     path: "artifacts/qa",
     category: "PRESERVE_PROJECT",
     regenerate: "Variable selon la validation QA",
-    note: "Sorties QA locales; conservation par défaut.",
+    note: "Sorties QA préservées ; seuls les fichiers .log ordinaires expirent par le lifecycle après 7 jours et vérification des références.",
   },
   {
     path: "artifacts/screenshots",

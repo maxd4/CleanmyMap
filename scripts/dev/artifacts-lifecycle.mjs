@@ -8,6 +8,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { pruneArtifactRetention } from "./artifact-retention.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRoot = path.resolve(scriptDir, "../..");
@@ -74,13 +76,23 @@ function ownerStatus(owner, hostname = os.hostname()) {
   return absent ? "ABSENT" : "UNKNOWN";
 }
 
-function markerInfo(targetPath) {
+function markerInfo(targetPath, { root, family, key } = {}) {
   try {
     const markerPath = path.join(targetPath, CANDIDATE_MARKER);
     const stat = fs.lstatSync(markerPath);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024) return null;
     const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
-    if (marker?.generated !== true || marker?.cleanupRequired !== true || path.resolve(marker.materializedRoot ?? "") !== path.resolve(targetPath)) return null;
+    const expectedRoot = path.resolve(root);
+    if (marker?.version !== 1 || marker.generated !== true || marker.cleanupRequired !== true
+      || marker.family !== family || marker.key !== key
+      || typeof marker.purpose !== "string" || marker.purpose.length === 0
+      || !marker.owner || !Number.isInteger(marker.owner.pid) || marker.owner.pid <= 0
+      || typeof marker.owner.hostname !== "string" || marker.owner.hostname.length === 0
+      || (marker.owner.childPids !== undefined && (!Array.isArray(marker.owner.childPids)
+        || marker.owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0)))
+      || path.resolve(marker.repositoryRoot ?? "") !== expectedRoot
+      || path.resolve(marker.materializedRoot ?? "") !== path.resolve(targetPath)
+      || !Number.isFinite(Date.parse(marker.createdAt))) return null;
     return marker;
   } catch { return null; }
 }
@@ -101,26 +113,52 @@ function hasActiveNextProcess(root) {
 }
 
 function legacyNextCandidate(root, entry, tracked, now, processState) {
-  if (!entry.isDirectory() || entry.isSymbolicLink() || !/^(?:playwright-.+|visual-pilot|cross-platform-compat(?:-target)?|compatibility)-next$/i.test(entry.name)) return null;
+  if (!entry.isDirectory() || entry.isSymbolicLink() || !/^(?:playwright-.+|visual-pilot-next|cross-platform-compat-next(?:-target)?|learn3-next)$/i.test(entry.name)) return null;
   const absolutePath = path.join(root, "artifacts", "validation", entry.name);
+  try {
+    resolvePathWithinRoot(root, `artifacts/validation/${entry.name}`, { label: "legacy Next candidate path" });
+    assertSafeDirectoryRoot(absolutePath, { label: "legacy Next candidate" });
+  } catch { return null; }
   const tree = metadataTree(absolutePath);
   if (tree.errors || tree.symlinks || tree.files.length === 0) return null;
   const names = fs.readdirSync(absolutePath, { withFileTypes: true });
-  if (names.length !== 2 || !names.some((item) => item.name === "next" && item.isDirectory() && !item.isSymbolicLink())
-    || !names.some((item) => item.name === "tsconfig.json" && item.isFile() && !item.isSymbolicLink())) return null;
-  const tsconfigPath = path.join(absolutePath, "tsconfig.json");
-  let config;
-  try {
-    if (fs.statSync(tsconfigPath).size > 64 * 1024) return null;
-    config = JSON.parse(fs.readFileSync(tsconfigPath, "utf8"));
-  } catch { return null; }
-  if (typeof config.extends !== "string" || !config.extends.includes("apps/web/tsconfig.json")
-    || !Array.isArray(config.include) || !config.include.some((item) => item.includes("apps/web/**/*.ts"))) return null;
+  const generatedNextLayout = names.length === 2
+    && names.some((item) => item.name === "next" && item.isDirectory() && !item.isSymbolicLink())
+    && names.some((item) => item.name === "tsconfig.json" && item.isFile() && !item.isSymbolicLink());
+  const legacyDevLayout = names.length === 1
+    && names[0].name === "dev" && names[0].isDirectory() && !names[0].isSymbolicLink()
+    && isGeneratedNextDevDirectory(path.join(absolutePath, "dev"));
+  if (!generatedNextLayout && !legacyDevLayout) return null;
+  if (generatedNextLayout) {
+    const tsconfigPath = path.join(absolutePath, "tsconfig.json");
+    let config;
+    try {
+      if (fs.statSync(tsconfigPath).size > 64 * 1024) return null;
+      config = JSON.parse(fs.readFileSync(tsconfigPath, "utf8"));
+    } catch { return null; }
+    if (typeof config.extends !== "string" || !config.extends.includes("apps/web/tsconfig.json")
+      || !Array.isArray(config.include) || !config.include.some((item) => item.includes("apps/web/**/*.ts"))) return null;
+  }
   const relativePath = path.relative(root, absolutePath).replaceAll("\\", "/");
   if (isTrackedPath(relativePath, tracked) || processState.active || !processState.known) return null;
-  const cutoff = now - DAY_MS;
-  if (tree.files.some((file) => file.mtimeMs > cutoff) || fs.statSync(absolutePath).mtimeMs > cutoff) return null;
+  if (tree.files.some((file) => file.mtimeMs > now) || fs.statSync(absolutePath).mtimeMs > now) return null;
   return { path: relativePath, absolutePath, family: "legacy-playwright-next", key: entry.name, bytes: tree.uniqueBytes, files: tree.files.length, fingerprint: fingerprint(tree), markerCreatedAt: null, markerOwner: null };
+}
+
+function isGeneratedNextDevDirectory(directory) {
+  const allowedDirectories = new Set(["build", "cache", "logs", "server", "static", "types"]);
+  const requiredFiles = new Set(["build-manifest.json", "fallback-build-manifest.json", "package.json", "prerender-manifest.json", "routes-manifest.json", "trace"]);
+  const allowedFiles = new Set([...requiredFiles, "app-build-manifest.json", "app-paths-manifest.json", "react-loadable-manifest.json", "middleware-manifest.json", "font-manifest.json", "next-font-manifest.json", "server-reference-manifest.json", "required-server-files.json", "images-manifest.json", "export-marker.json", "BUILD_ID"]);
+  try {
+    assertSafeDirectoryRoot(directory, { label: "legacy Next dev output" });
+    const entries = fs.readdirSync(directory, { withFileTypes: true });
+    const directories = entries.filter((entry) => entry.isDirectory() && !entry.isSymbolicLink());
+    const files = entries.filter((entry) => entry.isFile() && !entry.isSymbolicLink());
+    return directories.length === 6 && directories.every((entry) => allowedDirectories.has(entry.name))
+      && [...requiredFiles].every((name) => files.some((entry) => entry.name === name))
+      && files.every((entry) => allowedFiles.has(entry.name))
+      && entries.length === directories.length + files.length;
+  } catch { return false; }
 }
 
 function fingerprint(tree) {
@@ -139,26 +177,29 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
   const candidates = [];
   const diagnostics = [];
   if (!fs.existsSync(familyRoot)) return { candidates, diagnostics };
+  try { assertSafeDirectoryRoot(familyRoot, { label: "validation root" }); }
+  catch { return { candidates, diagnostics: ["artifacts/validation:UNSAFE_VALIDATION_ROOT"] }; }
   for (const family of ["prepush-candidate", "playwright-next"]) {
     const familyPath = path.join(familyRoot, family);
     let keys;
-    try { keys = fs.readdirSync(familyPath, { withFileTypes: true }); } catch { continue; }
+    try { if (!fs.existsSync(familyPath)) continue; assertSafeDirectoryRoot(familyPath, { label: `${family} root` }); keys = fs.readdirSync(familyPath, { withFileTypes: true }); } catch { diagnostics.push(`${family}:UNSAFE_OR_UNREADABLE_FAMILY`); continue; }
     for (const key of keys) {
       if (!key.isDirectory() || key.isSymbolicLink()) { diagnostics.push(`${family}/${key.name}:UNKNOWN_ENTRY`); continue; }
       const keyPath = path.join(familyPath, key.name);
       let runs;
-      try { runs = fs.readdirSync(keyPath, { withFileTypes: true }); } catch { diagnostics.push(`${family}/${key.name}:READ_FAILED`); continue; }
+      try { assertSafeDirectoryRoot(keyPath, { label: `${family} key root` }); runs = fs.readdirSync(keyPath, { withFileTypes: true }); } catch { diagnostics.push(`${family}/${key.name}:UNSAFE_OR_UNREADABLE_KEY`); continue; }
       for (const run of runs) {
         if (!run.isDirectory() || run.isSymbolicLink()) { diagnostics.push(`${family}/${key.name}/${run.name}:UNKNOWN_ENTRY`); continue; }
         const targetPath = path.join(keyPath, run.name);
-        const marker = markerInfo(targetPath);
-        if (!marker || marker.family !== family) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE`); continue; }
+        try { assertSafeDirectoryRoot(targetPath, { label: "candidate materialization" }); } catch { diagnostics.push(`${path.relative(root, targetPath)}:UNSAFE_MATERIALIZATION`); continue; }
+        const marker = markerInfo(targetPath, { root, family, key: key.name });
+        if (!marker) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE`); continue; }
         const status = ownerStatus(marker.owner);
         const ageMs = now - Date.parse(marker.createdAt);
         const rel = path.relative(root, targetPath).replaceAll("\\", "/");
         const tree = metadataTree(targetPath);
-        const safe = status === "ABSENT" && Number.isFinite(ageMs) && ageMs >= DAY_MS && tree.errors === 0 && !isTrackedPath(rel, tracked);
-        if (!safe) diagnostics.push(`${rel}:${status === "ACTIVE" ? "ACTIVE" : status === "UNKNOWN" ? "OWNER_UNKNOWN" : ageMs < DAY_MS ? "YOUNGER_THAN_24H" : tree.errors ? "SCAN_ERROR" : "TRACKED"}`);
+        const safe = status === "ABSENT" && Number.isFinite(ageMs) && ageMs >= 0 && tree.errors === 0 && tree.symlinks === 0 && !isTrackedPath(rel, tracked);
+        if (!safe) diagnostics.push(`${rel}:${status === "ACTIVE" ? "ACTIVE" : status === "UNKNOWN" ? "OWNER_UNKNOWN" : ageMs < 0 ? "FUTURE_MARKER_TIME" : tree.errors ? "SCAN_ERROR" : tree.symlinks ? "SYMLINK_PRESENT" : isTrackedPath(rel, tracked) ? "TRACKED" : "NOT_SAFE"}`);
         if (safe) candidates.push({ path: rel, absolutePath: targetPath, family, key: key.name, bytes: tree.uniqueBytes, files: tree.files.length, fingerprint: fingerprint(tree), markerCreatedAt: marker.createdAt, markerOwner: marker.owner });
       }
     }
@@ -223,9 +264,10 @@ function availableBytes(root) {
   try { const stat = fs.statfsSync(root); return stat.bavail * stat.bsize; } catch { return null; }
 }
 
-function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = console.log, processState = hasActiveNextProcess(root) } = {}) {
+function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = console.log, getProcessState = () => hasActiveNextProcess(root) } = {}) {
   const beforeFreeBytes = availableBytes(root);
-  const report = inventoryArtifacts(root, processState);
+  const report = inventoryArtifacts(root, getProcessState());
+  const retention = pruneArtifactRetention({ root, apply: false, getProcessState, logger });
   logger(`[artifacts] mode=${apply ? "apply" : "dry-run"} files=${report.files} directories=${report.directories} logical=${report.logicalBytes} unique=${report.uniqueBytes} symlinks-skipped=${report.symlinks} errors=${report.errors}`);
   const protectedBytes = report.groups.filter((row) => row.category === "PROTECTED").reduce((sum, row) => sum + row.uniqueBytes, 0);
   const outsideProtectedBytes = Math.max(0, report.uniqueBytes - protectedBytes);
@@ -233,7 +275,7 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   if (report.uniqueBytes > 5 * 1024 ** 3) logger("[artifacts] ALERT: total volume exceeds 5 GiB; protected evidence will not be deleted to meet the quota.");
   if (outsideProtectedBytes > 2 * 1024 ** 3) logger("[artifacts] ALERT: outside-protected volume exceeds the 2 GiB target; inspect preserved active/unknown evidence.");
   for (const row of report.groups.slice(0, MAX_INVENTORY_ROWS)) logger(`${row.category.padEnd(13)} ${String(row.files).padStart(8)} files ${String(row.uniqueBytes).padStart(14)} bytes ${row.path}`);
-  logger(`[artifacts] safely-aged generated candidates=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
+  logger(`[artifacts] verified inactive generated outputs=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
   for (const candidate of report.candidates) logger(`[artifacts] ${apply ? "delete" : "dry-run"} ${candidate.path} (${candidate.bytes} bytes; created ${candidate.markerCreatedAt})`);
   let diagnosticBytes = 0;
   for (const diagnostic of report.diagnostics) {
@@ -245,35 +287,40 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
     diagnosticBytes += Buffer.byteLength(line);
     logger(line);
   }
-  if (!apply) return { ...report, beforeFreeBytes, afterFreeBytes: beforeFreeBytes, deleted: [] };
+  if (!apply) return { ...report, beforeFreeBytes, afterFreeBytes: beforeFreeBytes, deleted: [], retention };
 
   const deleted = withArtifactLifecycleLock(root, () => {
     const tracked = readTracked(root);
-    const current = findOwnedCandidates(root, tracked, Date.now(), processState);
+    const current = findOwnedCandidates(root, tracked, Date.now(), getProcessState());
     const planned = new Map(report.candidates.map((entry) => [entry.path, entry]));
     const removed = [];
     for (const candidate of current.candidates) {
       const expected = planned.get(candidate.path);
       if (!expected || expected.fingerprint !== candidate.fingerprint || expected.bytes !== candidate.bytes) continue;
       if (candidate.family === "legacy-playwright-next") {
-        const fresh = legacyNextCandidate(root, { name: path.basename(candidate.absolutePath), isDirectory: () => true, isSymbolicLink: () => false }, tracked, Date.now(), processState);
-        if (!fresh || fresh.fingerprint !== expected.fingerprint) continue;
+        const latestProcessState = getProcessState();
+        const fresh = legacyNextCandidate(root, { name: path.basename(candidate.absolutePath), isDirectory: () => true, isSymbolicLink: () => false }, tracked, Date.now(), latestProcessState);
+        if (latestProcessState.active || !latestProcessState.known || !fresh || fresh.fingerprint !== expected.fingerprint) continue;
       } else {
-        const currentMarker = markerInfo(candidate.absolutePath);
-        if (!currentMarker || ownerStatus(currentMarker.owner) !== "ABSENT" || Date.now() - Date.parse(currentMarker.createdAt) < DAY_MS) continue;
+        const currentMarker = markerInfo(candidate.absolutePath, { root, family: candidate.family, key: candidate.key });
+        if (!currentMarker || path.resolve(currentMarker.repositoryRoot) !== path.resolve(root)
+          || ownerStatus(currentMarker.owner) !== "ABSENT" || Date.now() - Date.parse(currentMarker.createdAt) < 0) continue;
       }
       if (isTrackedPath(candidate.path, tracked)) continue;
-      detachLinks(candidate.absolutePath);
+      assertSafeDirectoryRoot(candidate.absolutePath, { label: "artifact deletion target" });
+      const currentTree = metadataTree(candidate.absolutePath);
+      if (currentTree.errors || currentTree.symlinks || fingerprint(currentTree) !== expected.fingerprint) continue;
       fs.rmSync(candidate.absolutePath, { recursive: true, force: false });
       if (fs.existsSync(candidate.absolutePath)) throw new Error(`ARTIFACT_DELETE_FAILED:${candidate.path}`);
       removed.push(candidate);
     }
     return removed;
   });
-  const after = inventoryArtifacts(root, processState);
+  const appliedRetention = pruneArtifactRetention({ root, apply: true, getProcessState, logger });
+  const after = inventoryArtifacts(root, getProcessState());
   const afterFreeBytes = availableBytes(root);
   logger(`[artifacts] deleted=${deleted.length} logicalBytes=${deleted.reduce((sum, entry) => sum + entry.bytes, 0)} freeBytesBefore=${beforeFreeBytes ?? "UNKNOWN"} freeBytesAfter=${afterFreeBytes ?? "UNKNOWN"}`);
-  return { ...after, beforeFreeBytes, afterFreeBytes, deleted };
+  return { ...after, beforeFreeBytes, afterFreeBytes, deleted, retention: appliedRetention };
 }
 
 function main(argv = process.argv.slice(2)) {

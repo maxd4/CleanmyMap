@@ -42,24 +42,26 @@ Avant la clôture, vérifier qu'aucune copie externe n'a été créée par le lo
 seulement. Il ne suit pas les liens et ne lit pas les contenus. `npm run
 artifacts:clean` affiche son plan sans mutation ; l'option explicite
 `npm run artifacts:clean -- --apply` n'agit que sur les candidates temporaires
-dont le marqueur, le propriétaire local, l'absence des PID enfants, l'âge et
-l'état Git sont revérifiés sous le verrou commun. Les répertoires `.next`
-Playwright anciens ne sont éligibles qu'avec le `tsconfig` généré reconnu et
-aucun processus serveur actif. Les backups, exports, preuves, chemins suivis,
-liens, runs ouverts, marqueurs ambigus et catégories inconnues restent
-préservés. Un échec de Git ou d'inspection processus bloque les suppressions.
+dont le marqueur complet (famille, clé, dépôt, chemin et owner local), l'absence
+des PID parent/enfants, l'état Git et l'empreinte sont revérifiés sous le
+verrou commun. Les répertoires Next historiques sont éligibles uniquement avec
+un `tsconfig` généré ou une structure `.next/dev` allowlistée et après
+revalidation immédiate qu'aucun serveur Playwright/Next n'est actif. Les
+backups, exports, preuves référencées, chemins suivis, liens/jonctions, runs
+ouverts, marqueurs ambigus et catégories inconnues restent préservés. Un échec
+de Git ou d'inspection processus bloque les suppressions.
 
-La politique vise 7 jours pour rapports bruts navigateur et logs ordinaires,
-30 jours pour les diagnostics compacts, et 24 h avant récupération d'un résidu
-abandonné démontré inactif. Le cleaner applique actuellement seulement la
-récupération des candidates temporaires dont l'owner est prouvé absent et des
-anciens builds Next reconnus ; l'expiration 7/30 jours reste à implémenter après
-ajout d'une résolution fiable des références aux preuves. Les preuves de publication/déploiement et les
-quality-audits ont une rétention protégée propre ; les quality-audits conservent
-leur règle canonique sans changement. Le volume cible est ≤2 Go hors sorties
-actives et preuves protégées ; 5 Go déclenche une alerte, jamais une suppression
-forcée de preuve. Le cleaner ne force pas ce quota quand la provenance, la
-référence ou l'activité reste incertaine.
+La politique expire les rapports bruts navigateur et logs ordinaires après 7
+jours et les diagnostics compacts après 30 jours. Les reporters Playwright, la
+fermeture du serveur isolé, le producteur de logs bornés et le cleaner
+déclenchent cette même rétention. Les quality-audits restent gérés par leur
+owner existant. Les sorties temporaires candidates/build sont supprimées en fin
+d'exécution ; un résidu n'est récupéré qu'après preuve que le propriétaire est
+absent. Les preuves de publication/déploiement et chantiers ouverts, ainsi que
+les quality-audits, conservent leur rétention protégée propre. Le volume cible
+est ≤2 Go hors sorties actives et preuves protégées ; 5 Go déclenche une alerte,
+jamais une suppression forcée de preuve. Le cleaner ne force pas ce quota quand
+la provenance, la référence ou l'activité reste incertaine.
 
 ## Verrous Git
 

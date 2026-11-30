@@ -9,6 +9,7 @@ import {
   CANDIDATE_MARKER,
   createCandidateMaterialization,
   findCandidateResidues,
+  withArtifactLifecycleLock,
 } from "./candidate-lifecycle.mjs";
 
 function createFixture() {
@@ -115,4 +116,82 @@ test("rejects arbitrary candidate roots, including the retired publication famil
   } finally {
     cleanupFixture(root);
   }
+});
+
+test("refuses stale-lock recovery while another recovery owns the identity guard", () => {
+  const root = createFixture();
+  try {
+    const artifacts = path.join(root, "artifacts");
+    fs.mkdirSync(artifacts);
+    const lockPath = path.join(artifacts, ".lifecycle.lock");
+    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
+    fs.utimesSync(lockPath, new Date(0), new Date(0));
+    fs.writeFileSync(`${lockPath}.recovery`, "other-owner\n", { flag: "wx" });
+    assert.throws(() => withArtifactLifecycleLock(root, () => {}), /LOCK_RECOVERY_ACTIVE/);
+    assert.equal(JSON.parse(fs.readFileSync(lockPath, "utf8")).token, "stale");
+  } finally { cleanupFixture(root); }
+});
+
+test("recovers an unchanged stale lock under the recovery identity guard", () => {
+  const root = createFixture();
+  try {
+    const artifacts = path.join(root, "artifacts");
+    fs.mkdirSync(artifacts);
+    const lockPath = path.join(artifacts, ".lifecycle.lock");
+    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
+    fs.utimesSync(lockPath, new Date(0), new Date(0));
+    assert.equal(withArtifactLifecycleLock(root, () => "recovered"), "recovered");
+    assert.equal(fs.existsSync(lockPath), false);
+    assert.equal(fs.existsSync(`${lockPath}.recovery`), false);
+  } finally { cleanupFixture(root); }
+});
+
+test("candidate cleanup verifies the full marker identity before deleting", () => {
+  const root = createFixture();
+  try {
+    const materialization = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const marker = JSON.parse(fs.readFileSync(materialization.markerPath, "utf8"));
+    marker.repositoryRoot = path.join(root, "elsewhere");
+    fs.writeFileSync(materialization.markerPath, JSON.stringify(marker));
+    assert.throws(() => materialization.cleanup(), /Invalid candidate marker/);
+    assert.equal(fs.existsSync(materialization.materializedRoot), true);
+  } finally { cleanupFixture(root); }
+});
+
+test("candidate cleanup refuses a marker whose owner identity was replaced", () => {
+  const root = createFixture();
+  try {
+    const materialization = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const marker = JSON.parse(fs.readFileSync(materialization.markerPath, "utf8"));
+    marker.owner.pid = 2_000_000_000;
+    fs.writeFileSync(materialization.markerPath, JSON.stringify(marker));
+    assert.throws(() => materialization.cleanup(), /Invalid candidate marker/);
+    assert.equal(fs.existsSync(materialization.materializedRoot), true);
+  } finally { cleanupFixture(root); }
+});
+
+test("candidate cleanup waits for every registered child process to exit", () => {
+  const root = createFixture();
+  try {
+    const materialization = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    materialization.setChildProcess(process.pid, true);
+    assert.throws(() => materialization.cleanup(), /child process is still active/);
+    assert.equal(fs.existsSync(materialization.materializedRoot), true);
+    materialization.setChildProcess(process.pid, false);
+    materialization.cleanup();
+    assert.equal(fs.existsSync(materialization.materializedRoot), false);
+  } finally { cleanupFixture(root); }
+});
+
+test("candidate creation refuses a junction in a validation parent", (t) => {
+  const root = createFixture();
+  const external = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-outside-"));
+  try {
+    fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
+    fs.mkdirSync(path.join(root, "artifacts", "validation"), { recursive: true });
+    try { fs.symlinkSync(external, path.join(root, "artifacts", "validation", CANDIDATE_FAMILIES.PREPUSH), "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    assert.throws(() => createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" }), /symbolic-link|redirected|Unsafe/);
+    assert.deepEqual(fs.readdirSync(external), []);
+  } finally { cleanupFixture(root); cleanupFixture(external); }
 });

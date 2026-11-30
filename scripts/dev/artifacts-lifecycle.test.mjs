@@ -32,7 +32,7 @@ function writeCandidate(root, { ageMs = 25 * 60 * 60 * 1000, ownerPid = absentPi
   return target;
 }
 
-test("inventory skips symlinks and only plans stale, owned, untracked candidates", () => {
+test("inventory skips symlinks and preserves candidates containing links", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");
   try {
@@ -41,8 +41,8 @@ test("inventory skips symlinks and only plans stale, owned, untracked candidates
     fs.symlinkSync(external, path.join(target, "external-link"));
     const inventory = inventoryArtifacts(root);
     assert.equal(inventory.symlinks, 1);
-    assert.equal(inventory.candidates.length, 1);
-    assert.equal(inventory.candidates[0].path.endsWith(".run-fixture"), true);
+    assert.equal(inventory.candidates.length, 0);
+    assert.equal(inventory.diagnostics.some((entry) => entry.endsWith(".run-fixture:SYMLINK_PRESENT")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -52,7 +52,6 @@ test("dry-run preserves data; apply revalidates ownership and removes only the g
   try {
     const target = writeCandidate(root);
     fs.writeFileSync(external, "must survive");
-    fs.symlinkSync(external, path.join(target, "external-link"));
     const dry = runArtifactsLifecycle({ root, logger: () => {} });
     assert.equal(dry.candidates.length, 1);
     assert.equal(fs.existsSync(target), true);
@@ -63,7 +62,7 @@ test("dry-run preserves data; apply revalidates ownership and removes only the g
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("keeps recent, active, unknown-owner and tracked candidates", () => {
+test("cleans exited candidates immediately but keeps active, child-owned and tracked candidates", () => {
   const root = fixture();
   try {
     const recent = writeCandidate(root, { ageMs: 2_000 });
@@ -72,9 +71,8 @@ test("keeps recent, active, unknown-owner and tracked candidates", () => {
     execFileSync("git", ["add", "--", path.relative(root, tracked)], { cwd: root });
     execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "tracked candidate", "--quiet"], { cwd: root });
     const result = findOwnedCandidates(root, new Set([path.relative(root, tracked).replaceAll("\\", "/")]));
-    assert.deepEqual(result.candidates, []);
+    assert.equal(result.candidates.some((entry) => entry.absolutePath === recent), true);
     assert.equal(result.diagnostics.some((entry) => entry.endsWith(":ACTIVE")), true);
-    assert.equal(result.diagnostics.some((entry) => entry.endsWith(":YOUNGER_THAN_24H")), true);
     assert.equal(result.diagnostics.some((entry) => entry.endsWith(":TRACKED")), true);
     assert.equal(fs.existsSync(recent), true);
     assert.equal(fs.existsSync(active), true);
@@ -116,8 +114,82 @@ test("recognizes only old generated Next outputs and deletes them when no matchi
     const processState = { known: true, active: false };
     const planned = findOwnedCandidates(root, new Set(), Date.now(), processState);
     assert.equal(planned.candidates.some((entry) => entry.path.includes("playwright-compatibility-")), true);
-    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, processState });
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => processState });
     assert.equal(result.deleted.some((entry) => entry.path.includes("playwright-compatibility-")), true);
     assert.equal(fs.existsSync(target), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("rechecks Next process activity immediately before deleting a legacy build", () => {
+  const root = fixture();
+  const target = path.join(root, "artifacts", "validation", "playwright-compatibility-01234567-1234-1234-1234-123456789abc-next");
+  const oldTime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  try {
+    fs.mkdirSync(path.join(target, "next", "types"), { recursive: true });
+    fs.writeFileSync(path.join(target, "next", "types", "route.d.ts"), "export {};\n");
+    fs.writeFileSync(path.join(target, "tsconfig.json"), JSON.stringify({ extends: "../../../../apps/web/tsconfig.json", include: ["../../../../apps/web/**/*.ts"] }));
+    for (const file of [path.join(target, "next", "types", "route.d.ts"), path.join(target, "tsconfig.json")]) fs.utimesSync(file, oldTime, oldTime);
+    fs.utimesSync(path.join(target, "next", "types"), oldTime, oldTime);
+    fs.utimesSync(path.join(target, "next"), oldTime, oldTime);
+    fs.utimesSync(target, oldTime, oldTime);
+    let checks = 0;
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: ++checks >= 3 }) });
+    assert.equal(result.deleted.some((entry) => entry.path.includes("playwright-compatibility-")), false);
+    assert.equal(fs.existsSync(target), true);
+    assert.equal(checks >= 3, true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+function writeLegacyNextDevOutput(root, ageMs = 2 * 60 * 60 * 1000) {
+  const target = path.join(root, "artifacts", "validation", "cross-platform-compat-next");
+  const dev = path.join(target, "dev");
+  const oldTime = new Date(Date.now() - ageMs);
+  for (const name of ["build", "cache", "logs", "server", "static", "types"]) fs.mkdirSync(path.join(dev, name), { recursive: true });
+  for (const name of ["build-manifest.json", "fallback-build-manifest.json", "package.json", "prerender-manifest.json", "routes-manifest.json", "trace"]) {
+    fs.writeFileSync(path.join(dev, name), "{}\n");
+    fs.utimesSync(path.join(dev, name), oldTime, oldTime);
+  }
+  for (const name of ["build", "cache", "logs", "server", "static", "types"]) fs.utimesSync(path.join(dev, name), oldTime, oldTime);
+  fs.utimesSync(dev, oldTime, oldTime);
+  fs.utimesSync(target, oldTime, oldTime);
+  return target;
+}
+
+test("recognizes a generated Next dev layout and removes it when processes are proven absent", () => {
+  const root = fixture();
+  try {
+    const target = writeLegacyNextDevOutput(root);
+    const processState = { known: true, active: false };
+    const planned = findOwnedCandidates(root, new Set(), Date.now(), processState);
+    const candidate = planned.candidates.find((entry) => entry.path === "artifacts/validation/cross-platform-compat-next");
+    assert.ok(candidate);
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => processState });
+    assert.equal(result.deleted.some((entry) => entry.path === candidate.path), true);
+    assert.equal(fs.existsSync(target), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("keeps a legacy Next dev layout if the process check is unknown", () => {
+  const root = fixture();
+  try {
+    const target = writeLegacyNextDevOutput(root);
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: false, active: true }) });
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(target), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("does not enumerate a candidate family through a junction", (t) => {
+  const root = fixture();
+  const external = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-outside-"));
+  try {
+    fs.mkdirSync(path.join(root, "artifacts", "validation"), { recursive: true });
+    writeCandidate(external);
+    try { fs.symlinkSync(path.join(external, "artifacts", "validation", "prepush-candidate"), path.join(root, "artifacts", "validation", "prepush-candidate"), "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    const result = findOwnedCandidates(root, new Set());
+    assert.equal(result.candidates.length, 0);
+    assert.equal(fs.existsSync(path.join(external, "artifacts", "validation", "prepush-candidate")), true);
+    assert.equal(result.diagnostics.some((entry) => entry.includes("UNSAFE_OR_UNREADABLE_FAMILY")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(external, { recursive: true, force: true }); }
 });

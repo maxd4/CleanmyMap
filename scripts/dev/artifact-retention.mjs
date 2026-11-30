@@ -1,0 +1,247 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { gitExecutable } from "../ci/git-executable.mjs";
+import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RAW_RETENTION_MS = 7 * DAY_MS;
+const DIAGNOSTIC_RETENTION_MS = 30 * DAY_MS;
+const RAW_PLAYWRIGHT_PATHS = Object.freeze([
+  "artifacts/playwright/results",
+  "artifacts/playwright/report",
+  "artifacts/playwright/results.json",
+]);
+const DIAGNOSTIC_ROOT = "artifacts/ci/playwright-diagnostics";
+const LEGACY_DIAGNOSTICS = Object.freeze(["artifacts/ci/playwright-diagnostic.json", "artifacts/ci/playwright-diagnostic-measure.json"]);
+const MAX_REFERENCE_FILES = 5_000;
+const MAX_REFERENCE_FILE_BYTES = 512 * 1024;
+
+function normalized(value) { return value.replaceAll("\\", "/"); }
+
+function trackedPaths(root) {
+  const output = execFileSync(gitExecutable(), ["ls-files", "-z", "--", "artifacts"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return new Set(output.split("\0").filter(Boolean).map(normalized));
+}
+
+function isTracked(relativePath, tracked) {
+  const value = normalized(relativePath);
+  for (const entry of tracked) if (entry === value || entry.startsWith(`${value}/`)) return true;
+  return false;
+}
+
+function treeInfo(root, relativePath) {
+  const absolute = resolvePathWithinRoot(root, relativePath, { label: "retained artifact" });
+  const files = [];
+  const tokens = [];
+  const visit = (target, rel) => {
+    const stat = fs.lstatSync(target);
+    if (stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory())) throw new Error("LINK_OR_SPECIAL_ENTRY");
+    tokens.push(`${rel}\0${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}`);
+    if (stat.isFile()) files.push({ absolutePath: target, relativePath: rel, size: stat.size, mtimeMs: stat.mtimeMs });
+    else {
+      for (const entry of fs.readdirSync(target, { withFileTypes: true })) visit(path.join(target, entry.name), `${rel}/${entry.name}`);
+    }
+  };
+  visit(absolute, normalized(relativePath));
+  const newestMtime = files.reduce((max, file) => Math.max(max, file.mtimeMs), 0);
+  return { absolute, files, newestMtime, bytes: files.reduce((sum, file) => sum + file.size, 0), fingerprint: createHash("sha256").update(tokens.sort().join("\n")).digest("hex") };
+}
+
+function pathStatus(root, relativePath) {
+  try {
+    const stat = fs.lstatSync(resolvePathWithinRoot(root, relativePath, { label: "retention path" }));
+    return stat.isSymbolicLink() ? { exists: true, unsafe: true } : { exists: true, unsafe: false };
+  } catch (error) {
+    if (error?.code === "ENOENT") return { exists: false, unsafe: false };
+    return { exists: false, unsafe: true };
+  }
+}
+
+function referenceFiles(root) {
+  const validationRoot = path.join(root, "artifacts", "validation");
+  const roots = [validationRoot, path.join(root, "artifacts", "ci")];
+  const found = [];
+  const visit = (absolute, depth) => {
+    if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
+    const stat = fs.lstatSync(absolute);
+    if (stat.isSymbolicLink()) throw new Error("REFERENCE_SCAN_LINK");
+    if (stat.isFile()) {
+      if (/(?:manifest|proof|evidence|deploy|release|running|investigation|validation|diagnostic).*\.(?:json|md|txt)$/i.test(path.basename(absolute))) {
+        if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
+        found.push(absolute);
+      }
+      return;
+    }
+    if (!stat.isDirectory() || depth <= 0) return;
+    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+      const child = path.join(absolute, entry.name);
+      if (entry.isSymbolicLink()) throw new Error("REFERENCE_SCAN_LINK");
+      if (entry.isDirectory() && (entry.name === "prepush-candidate" || entry.name === "playwright-next" || /-next(?:-target)?$/i.test(entry.name))) continue;
+      visit(child, depth - 1);
+    }
+  };
+  for (const source of roots) {
+    if (!fs.existsSync(source)) continue;
+    assertSafeDirectoryRoot(source, { label: "artifact reference root" });
+    visit(source, 5);
+  }
+  return found;
+}
+
+function resolveReferencedArtifacts(root) {
+  const files = referenceFiles(root);
+  const values = [];
+  for (const file of files) {
+    try { values.push(fs.readFileSync(file, "utf8")); }
+    catch { throw new Error("REFERENCE_READ_FAILED"); }
+  }
+  return {
+    ambiguous: false,
+    includes(relativePath) {
+      const needle = normalized(relativePath);
+      const windowsNeedle = needle.replaceAll("/", "\\");
+      return values.some((text) => text.includes(needle) || text.includes(windowsNeedle));
+    },
+  };
+}
+
+function inspectPlans({ root, now, tracked, references, processState, scope = "all" }) {
+  const plans = [];
+  const diagnostics = [];
+  const processSafe = processState?.known && !processState.active;
+  if (!processSafe && scope !== "compact-diagnostics") {
+    diagnostics.push(!processState?.known ? "PROCESS_STATE_UNKNOWN" : "PLAYWRIGHT_PROCESS_ACTIVE");
+  }
+  const rawStatuses = scope === "compact-diagnostics" || !processSafe ? [] : RAW_PLAYWRIGHT_PATHS.map((relative) => [relative, pathStatus(root, relative)]);
+  const unsafeRaw = rawStatuses.filter(([, status]) => status.unsafe);
+  const rawTargets = rawStatuses.filter(([, status]) => status.exists).map(([relative]) => relative);
+  if (unsafeRaw.length) diagnostics.push(`PLAYWRIGHT_REPORTS_UNSAFE_PATH:${unsafeRaw.map(([relative]) => relative).join(",")}`);
+  if (rawTargets.length && !unsafeRaw.length) {
+    try {
+      const trees = rawTargets.map((relative) => treeInfo(root, relative));
+      const newest = Math.max(...trees.map((tree) => tree.newestMtime));
+      const refs = rawTargets.some((relative) => references.includes(relative));
+      if (refs) diagnostics.push("PLAYWRIGHT_REPORTS_REFERENCED");
+      else if (trees.some((tree) => tree.files.some((file) => isTracked(file.relativePath, tracked)))) diagnostics.push("PLAYWRIGHT_REPORTS_TRACKED");
+      else if (trees.some((tree) => now - tree.newestMtime < RAW_RETENTION_MS)) diagnostics.push("PLAYWRIGHT_REPORTS_YOUNGER_THAN_7D");
+      else plans.push({ kind: "playwright-reports", paths: rawTargets, bytes: trees.reduce((sum, tree) => sum + tree.bytes, 0), fingerprints: trees.map((tree) => tree.fingerprint), files: trees.reduce((sum, tree) => sum + tree.files.length, 0) });
+    } catch (error) { diagnostics.push(`PLAYWRIGHT_REPORTS_PRESERVED:${error.message}`); }
+  }
+
+  const diagnosticTargets = [];
+  const diagnosticRootStatus = pathStatus(root, DIAGNOSTIC_ROOT);
+  if (diagnosticRootStatus.unsafe) diagnostics.push("COMPACT_DIAGNOSTICS_UNSAFE_ROOT");
+  if (diagnosticRootStatus.exists && !diagnosticRootStatus.unsafe) {
+    try {
+      const shaRoot = path.join(root, DIAGNOSTIC_ROOT);
+      assertSafeDirectoryRoot(shaRoot, { label: "compact diagnostics root" });
+      for (const sha of fs.readdirSync(shaRoot, { withFileTypes: true })) {
+        if (!sha.isDirectory() || sha.isSymbolicLink() || !/^[0-9a-f]{40}$/i.test(sha.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}`); continue; }
+        const shaPath = `${DIAGNOSTIC_ROOT}/${sha.name}`;
+        assertSafeDirectoryRoot(path.join(root, shaPath), { label: "compact diagnostic SHA root" });
+        for (const item of fs.readdirSync(path.join(root, shaPath), { withFileTypes: true })) {
+          if (!item.isFile() || item.isSymbolicLink() || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json$/.test(item.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}/${item.name}`); continue; }
+          diagnosticTargets.push(`${shaPath}/${item.name}`);
+        }
+      }
+    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTICS_PRESERVED:${error.message}`); }
+  }
+  for (const relative of [...diagnosticTargets, ...LEGACY_DIAGNOSTICS.filter((item) => pathStatus(root, item).exists && !pathStatus(root, item).unsafe)]) {
+    try {
+      const tree = treeInfo(root, relative);
+      if (!tree.files.length) continue;
+      if (isTracked(relative, tracked)) diagnostics.push(`COMPACT_DIAGNOSTIC_TRACKED:${relative}`);
+      else if (references.includes(relative)) diagnostics.push(`COMPACT_DIAGNOSTIC_REFERENCED:${relative}`);
+      else if (now - tree.newestMtime < DIAGNOSTIC_RETENTION_MS) diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${relative}`);
+      else plans.push({ kind: "compact-diagnostic", paths: [relative], bytes: tree.bytes, fingerprints: [tree.fingerprint], files: tree.files.length });
+    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTIC_PRESERVED:${relative}:${error.message}`); }
+  }
+  const logFiles = [];
+  const artifactsRoot = path.join(root, "artifacts");
+  const collectLogs = (absolute, relative, depth) => {
+    const stat = fs.lstatSync(absolute);
+    if (stat.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${relative}`); return; }
+    if (stat.isFile()) {
+      if (/\.log$/i.test(path.basename(relative))) logFiles.push(relative);
+      return;
+    }
+    if (!stat.isDirectory() || depth < 0) return;
+    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${relative}/${entry.name}`); continue; }
+      if (relative === "artifacts" && entry.isDirectory() && !["qa", "logs"].includes(entry.name)) continue;
+      collectLogs(path.join(absolute, entry.name), `${relative}/${entry.name}`, depth - 1);
+    }
+  };
+  try {
+    if (scope === "compact-diagnostics") return { plans, diagnostics };
+    if (!processSafe) return { plans, diagnostics };
+    assertSafeDirectoryRoot(artifactsRoot, { label: "artifacts root" });
+    for (const entry of fs.readdirSync(artifactsRoot, { withFileTypes: true })) {
+      if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${entry.name}`); continue; }
+      if (entry.isFile() && /\.log$/i.test(entry.name)) logFiles.push(`artifacts/${entry.name}`);
+      else if (entry.isDirectory() && ["qa", "logs"].includes(entry.name)) collectLogs(path.join(artifactsRoot, entry.name), `artifacts/${entry.name}`, 5);
+    }
+    for (const relative of logFiles) {
+      const tree = treeInfo(root, relative);
+      if (isTracked(relative, tracked)) diagnostics.push(`ORDINARY_LOG_TRACKED:${relative}`);
+      else if (references.includes(relative)) diagnostics.push(`ORDINARY_LOG_REFERENCED:${relative}`);
+      else if (now - tree.newestMtime < RAW_RETENTION_MS) diagnostics.push(`ORDINARY_LOG_YOUNGER_THAN_7D:${relative}`);
+      else plans.push({ kind: "ordinary-log", paths: [relative], bytes: tree.bytes, fingerprints: [tree.fingerprint], files: tree.files.length });
+    }
+  } catch (error) { diagnostics.push(`ORDINARY_LOGS_PRESERVED:${error.message}`); }
+  return { plans, diagnostics };
+}
+
+function removeEmptyParents(root, relativePath) {
+  let current = path.dirname(resolvePathWithinRoot(root, relativePath, { label: "retention deletion" }));
+  const artifactsRoot = path.resolve(root, "artifacts");
+  while (current !== artifactsRoot && current.startsWith(`${artifactsRoot}${path.sep}`)) {
+    if (fs.readdirSync(current).length) break;
+    fs.rmdirSync(current);
+    current = path.dirname(current);
+  }
+}
+
+export function pruneArtifactRetention({ root, apply = false, now = Date.now(), getProcessState = () => ({ known: false, active: true }), logger = () => {}, getReferences = resolveReferencedArtifacts, scope = "all" } = {}) {
+  const normalizedRoot = path.resolve(root);
+  let gitRoot;
+  try { gitRoot = execFileSync(gitExecutable(), ["rev-parse", "--show-toplevel"], { cwd: normalizedRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+  catch { return { plans: [], diagnostics: ["NO_GIT_WORKTREE"], deleted: [] }; }
+  if (path.resolve(gitRoot) !== normalizedRoot) return { plans: [], diagnostics: ["REPOSITORY_ROOT_MISMATCH"], deleted: [] };
+  const tracked = trackedPaths(normalizedRoot);
+  let references;
+  try { references = getReferences(normalizedRoot); }
+  catch (error) { references = { ambiguous: true, includes: () => true }; logger(`[artifact-retention] preserve all: reference scan ambiguous (${error.message})`); }
+  const processState = getProcessState();
+  const report = inspectPlans({ root: normalizedRoot, now, tracked, references, processState, scope });
+  for (const plan of report.plans) logger(`[artifact-retention] ${apply ? "expire" : "dry-run"} ${plan.kind}: ${plan.paths.join(", ")} (${plan.bytes} bytes)`);
+  for (const diagnostic of report.diagnostics) logger(`[artifact-retention] preserve ${diagnostic}`);
+  if (!apply || !report.plans.length) return { ...report, deleted: [] };
+  const deleted = withArtifactLifecycleLock(normalizedRoot, () => {
+    const removed = [];
+    for (const expected of report.plans) {
+      const latestTracked = trackedPaths(normalizedRoot);
+      const latestRefs = getReferences(normalizedRoot);
+      const latestState = getProcessState();
+      const fresh = inspectPlans({ root: normalizedRoot, now: Date.now(), tracked: latestTracked, references: latestRefs, processState: latestState, scope });
+      const current = fresh.plans.find((plan) => plan.paths.join("\0") === expected.paths.join("\0"));
+      if (!current || current.fingerprints.join("\0") !== expected.fingerprints.join("\0")) continue;
+      for (const relative of current.paths) {
+        const absolute = resolvePathWithinRoot(normalizedRoot, relative, { label: "retention deletion" });
+        const stat = fs.lstatSync(absolute);
+        if (stat.isSymbolicLink()) throw new Error(`RETENTION_LINK:${relative}`);
+        if (stat.isDirectory()) fs.rmSync(absolute, { recursive: true, force: false });
+        else fs.unlinkSync(absolute);
+        removeEmptyParents(normalizedRoot, relative);
+      }
+      removed.push(current);
+    }
+    return removed;
+  });
+  return { ...inspectPlans({ root: normalizedRoot, now: Date.now(), tracked: trackedPaths(normalizedRoot), references: getReferences(normalizedRoot), processState: getProcessState(), scope }), deleted };
+}
+
+export { DIAGNOSTIC_RETENTION_MS, RAW_RETENTION_MS };

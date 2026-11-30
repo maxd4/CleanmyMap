@@ -8,6 +8,7 @@ import {
   resolveInvestigationCandidateIdentity,
 } from "./validation-investigation-state.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
+import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
@@ -368,6 +369,8 @@ export class CompactPlaywrightDiagnosticsReporter {
         console.error(`[playwright-diagnostic] local investigation state unavailable: ${error instanceof Error ? error.message : "unknown error"}`);
       }
     }
+    try { pruneArtifactRetention({ root: this.repositoryRoot, apply: true, scope: "compact-diagnostics", logger: () => {} }); }
+    catch (error) { console.error(`[artifact-retention] deferred: ${error.message}`); }
   }
 }
 

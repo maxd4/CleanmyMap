@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS } from "./artifact-retention.mjs";
+
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const processState = { known: true, active: false };
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  return root;
+}
+
+function write(root, relative, content = "generated\n", ageMs = 0) {
+  const absolute = path.join(root, relative);
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  fs.writeFileSync(absolute, content);
+  const timestamp = new Date(Date.now() - ageMs);
+  fs.utimesSync(absolute, timestamp, timestamp);
+  return absolute;
+}
+
+function writePlaywrightCohort(root, ageMs) {
+  write(root, "artifacts/playwright/results/trace.zip", "trace", ageMs);
+  write(root, "artifacts/playwright/report/index.html", "report", ageMs);
+  write(root, "artifacts/playwright/results.json", "{}", ageMs);
+}
+
+function clean(root, options = {}) {
+  return pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {}, getReferences: () => ({ includes: options.includes ?? (() => false) }) });
+}
+
+test("expires the complete Playwright raw report cohort after seven days and is idempotent", () => {
+  const root = fixture();
+  try {
+    writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
+    const dry = pruneArtifactRetention({ root, getProcessState: () => processState, logger: () => {}, getReferences: () => ({ includes: () => false }) });
+    assert.equal(dry.plans.some((plan) => plan.kind === "playwright-reports"), true);
+    const first = clean(root);
+    assert.equal(first.deleted.some((plan) => plan.kind === "playwright-reports"), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright")), false);
+    assert.equal(clean(root).deleted.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("preserves young, active, unknown-process and referenced raw report cohorts", () => {
+  for (const scenario of ["young", "active", "unknown", "referenced"]) {
+    const root = fixture();
+    try {
+      writePlaywrightCohort(root, scenario === "young" ? 1000 : RAW_RETENTION_MS + 1);
+      const state = scenario === "active" ? { known: true, active: true } : scenario === "unknown" ? { known: false, active: true } : processState;
+      const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => state, logger: () => {}, getReferences: () => ({ includes: () => scenario === "referenced" }) });
+      assert.equal(result.deleted.length, 0, scenario);
+      assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), true, scenario);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test("expires only compact diagnostics older than thirty days", () => {
+  const root = fixture();
+  try {
+    const expired = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/old-run.json`, "{}", DIAGNOSTIC_RETENTION_MS + 1);
+    const young = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/new-run.json`, "{}", 1000);
+    const result = clean(root);
+    assert.equal(result.deleted.some((plan) => plan.paths.includes(`artifacts/ci/playwright-diagnostics/${SHA}/old-run.json`)), true);
+    assert.equal(fs.existsSync(expired), false);
+    assert.equal(fs.existsSync(young), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("expires old ordinary logs from owned log locations while preserving referenced and protected logs", () => {
+  const root = fixture();
+  try {
+    const expired = write(root, "artifacts/old.stdout.log", "old", RAW_RETENTION_MS + 1);
+    const managedLog = write(root, "artifacts/logs/runner.log", "old managed", RAW_RETENTION_MS + 1);
+    const protectedLog = write(root, "artifacts/qa/proof.log", "keep", RAW_RETENTION_MS + 1);
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {}, getReferences: () => ({ includes: (relative) => relative === "artifacts/qa/proof.log" }) });
+    assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/old.stdout.log")), true);
+    assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/logs/runner.log")), true);
+    assert.equal(fs.existsSync(expired), false);
+    assert.equal(fs.existsSync(managedLog), false);
+    assert.equal(fs.readFileSync(protectedLog, "utf8"), "keep");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("rechecks references and file identity under the lifecycle lock", () => {
+  const root = fixture();
+  try {
+    writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
+    let checks = 0;
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {}, getReferences: () => ({ includes: () => ++checks > 1 }) });
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("production reference discovery protects outputs named by a validation proof", () => {
+  const root = fixture();
+  try {
+    writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
+    write(root, "artifacts/validation/deploy/proof-manifest.json", '{"report":"artifacts/playwright/report/index.html"}');
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "report", "index.html")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("refuses retention through a junction", (t) => {
+  const root = fixture();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-retention-outside-"));
+  try {
+    const report = path.join(outside, "report");
+    fs.mkdirSync(report);
+    const timestamp = new Date(Date.now() - RAW_RETENTION_MS - 1000);
+    fs.writeFileSync(path.join(report, "index.html"), "keep");
+    fs.utimesSync(path.join(report, "index.html"), timestamp, timestamp);
+    fs.mkdirSync(path.join(root, "artifacts", "playwright"), { recursive: true });
+    try { fs.symlinkSync(report, path.join(root, "artifacts", "playwright", "report"), "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    const result = clean(root);
+    assert.equal(result.deleted.length, 0);
+    assert.equal(fs.existsSync(path.join(report, "index.html")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+});

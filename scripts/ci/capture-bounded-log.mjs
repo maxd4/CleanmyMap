@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 
 import { createWriteStream } from "node:fs";
+import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
+import { hasActiveNextProcess } from "../dev/artifacts-lifecycle.mjs";
+import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 
 const [, , filePath, rawLimit] = process.argv;
 const limit = Number(rawLimit);
@@ -42,5 +46,15 @@ if (!filePath || !Number.isSafeInteger(limit) || limit < 256) {
     await pipeline(process.stdin, ring, createWriteStream(filePath, { flags: "w", mode: 0o600 }));
   } catch {
     process.exitCode = 1;
+  }
+  if (!process.exitCode) {
+    const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const artifactsRoot = path.join(repositoryRoot, "artifacts");
+    const absoluteLog = path.resolve(filePath);
+    const relative = path.relative(artifactsRoot, absoluteLog).replaceAll("\\", "/");
+    if (/^(?:[^/]+\.log|(?:qa|logs)\/.+\.log)$/i.test(relative)) {
+      try { pruneArtifactRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot), logger: () => {} }); }
+      catch (error) { process.stderr.write(`[artifact-retention] deferred: ${error.message}\n`); }
+    }
   }
 }

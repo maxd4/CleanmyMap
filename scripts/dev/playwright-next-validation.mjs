@@ -4,6 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "../ci/candidate-lifecycle.mjs";
+import { hasActiveNextProcess } from "./artifacts-lifecycle.mjs";
+import { pruneArtifactRetention } from "./artifact-retention.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const webRoot = path.join(repositoryRoot, "apps", "web");
@@ -91,7 +93,11 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
   let resolveExit;
   const exitPromise = new Promise((resolve) => { resolveExit = resolve; });
   const handlers = new Map();
-  const cleanup = () => lifecycle.cleanup();
+  const cleanup = () => {
+    lifecycle.cleanup();
+    try { pruneArtifactRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot), logger: () => {} }); }
+    catch (error) { console.error(`[artifact-retention] deferred: ${error.message}`); }
+  };
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     const handler = () => {
       requestedSignal = signal;

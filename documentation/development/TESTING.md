@@ -617,20 +617,21 @@ conserver.
 
 `npm run artifacts:inventory` produit un inventaire metadata-only. La commande
 `npm run artifacts:clean` est en dry-run et `npm run artifacts:clean --
---apply` applique uniquement les cibles générées dont le marqueur et le
-propriétaire sont prouvés, absents depuis au moins 24 h, non suivis par Git et
-inchangés au moment de la suppression. Les sorties de serveur Next historiques
-sont admissibles si leur config générée est reconnue, leur contenu est âgé de
-24 h et aucun processus Playwright/Next du dépôt n'est actif. La cible de
-rétention est de 7 jours pour traces brutes et logs, 30 jours pour les
-diagnostics compacts avec plafond. Le cleaner actuel n'applique pas encore ces
-expirations faute de résolution fiable des références aux preuves ; il ne
-supprime que les candidates temporaires et anciens builds Next reconnus. Les
-quality-audits, preuves de publication/déploiement, chantiers
-ouverts, backups, exports, liens, ownership inconnu et artefacts référencés
-restent préservés. Le quota cible est ≤2 Go hors preuves protégées et runs
-actifs ; au-delà de 5 Go le rapport l'alerte sans supprimer les preuves
-essentielles. Le scan récursif n'est pas ajouté aux hooks.
+--apply` supprime les candidates générées dont le marqueur complet, le dépôt,
+la famille, la clé, l'owner local et ses enfants concordent, sont absents, non
+suivis et inchangés au moment de la suppression. Les builds Next hérités ne
+sont admissibles que si leur `tsconfig` généré ou leur structure `.next/dev`
+allowlistée prouve le producteur ; le détecteur processus est revalidé sous
+verrou juste avant chaque suppression et toute erreur ou incertitude préserve
+la cible. Les rapports bruts Playwright et logs ordinaires expirent après 7
+jours, les diagnostics compacts après 30 jours. Le reporter Playwright, la
+fermeture du serveur isolé, le producteur de logs bornés et le cleaner
+déclenchent cette rétention ; les références de preuve, validations actives,
+chemins suivis, liens, sauvegardes et exports sont préservés. La rétention des
+quality-audits reste gérée par son owner canonique. Le quota cible est ≤2 Go
+hors preuves protégées et runs actifs ; au-delà de 5 Go le rapport l'alerte
+sans supprimer les preuves essentielles. Le scan récursif n'est pas ajouté
+aux hooks.
 
 Les lanceurs Windows locaux sont conservés directement sous `/.bat/`, dossier
 ignoré et jamais versionné. Aucun sous-dossier `root-wrappers` ni lanceur `.bat`
