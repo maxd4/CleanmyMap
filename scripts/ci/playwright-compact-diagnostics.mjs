@@ -30,22 +30,16 @@ function clean(value, max = 500) {
     .slice(0, max);
 }
 
+function numeric(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 function classify(text) {
   if (/timeout|timed out|ECONN|ENOTFOUND|socket hang up|browser.*(?:closed|crashed)|webServer|process.*exit|no tests found|test discovery|cannot find module|module_not_found|committed application and pilot-harness|candidate identity cannot be inferred/i.test(text)) return "infrastructure";
   if (/unauthorized|forbidden|401|403|sign.?in|auth(?:entication|orization)?|clerk|session/i.test(text)) return "authentication";
   if (/expected:|received:|toBe|toEqual|toHave|assertion|expect\(/i.test(text)) return "assertion";
   if (/business|not found|invalid state|conflict|denied|not allowed/i.test(text)) return "business";
   return "unknown";
-}
-
-function safeValue(value, key = "") {
-  if (/authorization|cookie|token|session|password|secret|email|user/i.test(key)) return "[REDACTED]";
-  if (typeof value === "string") return clean(value, 300);
-  if (Array.isArray(value)) return value.slice(0, 100).map((item) => safeValue(item));
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).slice(0, 100).map(([childKey, child]) => [clean(childKey, 80), safeValue(child, childKey)]));
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value === "boolean" || value === null) return value;
-  return null;
 }
 
 function errorRecords(report) {
@@ -159,18 +153,18 @@ function readI3Evidence(directory, failures = [], { candidateSha, executionId } 
         return [{
           scenario,
           stage: clean(item.stage),
-          viewport: { viewport: viewport.viewport ?? null, content: viewport.content ?? null, main: viewport.main ?? null },
-          overflow: Array.isArray(viewport.offenders) ? viewport.offenders.slice(0, 8).map(({ tag, right, width }) => ({ tag: clean(tag, 40), right, width })) : [],
+          viewport: { viewport: numeric(viewport.viewport), content: numeric(viewport.content), main: numeric(viewport.main) },
+          overflow: Array.isArray(viewport.offenders) ? viewport.offenders.slice(0, 8).map(({ tag, right, width }) => ({ tag: clean(tag, 40), right: numeric(right), width: numeric(width) })) : [],
           contrast: {
-            inspectedTextNodes: contrast.inspectedTextNodes ?? null,
-            measured: contrast.measured ?? null,
-            numericTextCandidates: contrast.numericTextCandidates ?? null,
-            numericTextMeasured: contrast.numericTextMeasured ?? null,
-            numericTextUnmeasurable: contrast.numericTextUnmeasurable ?? null,
-            numericTextFilteredAsPictogram: contrast.numericTextFilteredAsPictogram ?? null,
-            failures: Array.isArray(contrast.failures) ? contrast.failures.slice(0, 8).map(({ ratio, target, tag, foreground, background }) => ({ ratio, target, tag: clean(tag, 40), foreground: clean(foreground, 30), background: clean(background, 30) })) : [],
+            inspectedTextNodes: numeric(contrast.inspectedTextNodes),
+            measured: numeric(contrast.measured),
+            numericTextCandidates: numeric(contrast.numericTextCandidates),
+            numericTextMeasured: numeric(contrast.numericTextMeasured),
+            numericTextUnmeasurable: numeric(contrast.numericTextUnmeasurable),
+            numericTextFilteredAsPictogram: numeric(contrast.numericTextFilteredAsPictogram),
+            failures: Array.isArray(contrast.failures) ? contrast.failures.slice(0, 8).map(({ ratio, target, tag, foreground, background }) => ({ ratio: numeric(ratio), target: clean(target, 60), tag: clean(tag, 40), foreground: clean(foreground, 30), background: clean(background, 30) })) : [],
             failureCount: Array.isArray(contrast.failures) ? contrast.failures.length : null,
-            unmeasurable: Array.isArray(contrast.unmeasurable) ? contrast.unmeasurable.slice(0, 8).map(({ reason, count }) => ({ reason: clean(reason, 60), count })) : [],
+            unmeasurable: Array.isArray(contrast.unmeasurable) ? contrast.unmeasurable.slice(0, 8).map(({ reason, count }) => ({ reason: clean(reason, 60), count: numeric(count) })) : [],
           },
         }];
       } catch { return []; }

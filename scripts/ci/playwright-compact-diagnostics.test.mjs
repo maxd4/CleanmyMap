@@ -118,7 +118,7 @@ test("retains numerical I3 measurements and redacts secrets from compact output"
   const executionId = "run-123-a1";
   writeFileSync(join(directory, `${candidateSha}-${executionId}-homepage.json`), JSON.stringify({
     candidateSha, executionId, scenario: { id: "homepage" }, viewport: { viewport: 390, content: 412 },
-    contrast: { measured: 4, failures: [{ ratio: 2.1 }], access_token: "private-value" },
+    contrast: { measured: 4, failures: [{ ratio: 2.1, target: "client_secret=synthetic-i3-secret" }], access_token: "private-value" },
   }));
   const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
   assert.equal(JSON.parse(result.serialized).i3.length, 0, "measurements without a verified matching candidate and execution must be excluded");
@@ -129,7 +129,26 @@ test("retains numerical I3 measurements and redacts secrets from compact output"
   assert.deepEqual(compact.i3[0].viewport, { viewport: 390, content: 412, main: null });
   assert.equal(compact.i3[0].contrast.failures[0].ratio, 2.1);
   assert.ok(matched.bytes <= 4096);
-  assert.doesNotMatch(matched.serialized, /private-value|private-cookie-value/);
+  assert.doesNotMatch(matched.serialized, /private-value|private-cookie-value|synthetic-i3-secret/);
+});
+
+test("accepts only numeric I3 measurements from sensitive evidence inputs", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-i3-numeric-evidence-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const candidateSha = "b".repeat(40);
+  const executionId = "run-i3-numeric";
+  writeFileSync(join(directory, `${candidateSha}-${executionId}-homepage.json`), JSON.stringify({
+    candidateSha, executionId, scenario: { id: "homepage" }, viewport: { viewport: "password=viewport-secret", content: 412 },
+    contrast: { measured: "api_key=measurement-secret", failures: [{ ratio: "secret=ratio-secret", target: "authorization=Bearer synthetic-header-token" }] },
+  }));
+  const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed" }]), {
+    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+  });
+  const diagnostic = JSON.parse(result.serialized);
+  assert.equal(diagnostic.i3[0].viewport.viewport, null);
+  assert.equal(diagnostic.i3[0].contrast.measured, null);
+  assert.equal(diagnostic.i3[0].contrast.failures[0].ratio, null);
+  assert.doesNotMatch(result.serialized, /viewport-secret|measurement-secret|ratio-secret|synthetic-header-token/);
 });
 
 test("preserves causal signal and counters under the byte ceiling when the first error is huge", () => {
