@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "./git-executable.mjs";
+import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const schemaCatalogPath = path.join(repositoryRoot, "apps/web/supabase/schema-catalog.READ_ONLY.sql");
@@ -172,26 +173,41 @@ function gitHeadAndMigrationState() {
   return { headSha: head, migrationFiles: migrationStatus.trim() ? "WORKTREE_LIVE_DIRTY" : "WORKTREE_LIVE_CLEAN" };
 }
 
-function executeLinkedCatalogQuery(sql) {
-  if (!statSync(supabaseCliPath, { throwIfNoEntry: false })?.isFile()) {
+export function executeCatalogQuery(sql, { root = repositoryRoot, cliPath = supabaseCliPath, runCommand = spawnSync } = {}) {
+  if (!statSync(cliPath, { throwIfNoEntry: false })?.isFile()) {
     throw new Error("HOST_ENVIRONMENT: locked Supabase CLI entrypoint is unavailable.");
   }
-  const result = spawnSync(process.execPath, [
-    supabaseCliPath,
-    "db", "query", "--linked", "--workdir", "apps/web", "--output-format", "json", "--agent", "yes", sql,
-  ], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-    timeout: CLI_TIMEOUT_MS,
-    maxBuffer: CLI_MAX_BUFFER_BYTES,
-    windowsHide: true,
+  const lifecycle = createCandidateMaterialization({
+    repositoryRoot: root,
+    family: CANDIDATE_FAMILIES.SUPABASE_INSPECTION,
+    key: randomUUID(),
+    purpose: "read-only-schema-catalog-query",
   });
-  if (result.error || result.status !== 0 || result.signal) {
-    const category = result.error?.code === "ETIMEDOUT" ? "SUPABASE_QUERY_TIMEOUT" : "SUPABASE_LINKED_QUERY_FAILED";
-    throw new Error(`${category}: linked read-only schema inspection failed; CLI output withheld.`);
+  const queryPath = path.join(lifecycle.materializedRoot, "catalog-query.sql");
+  try {
+    mkdirSync(lifecycle.materializedRoot, { recursive: true });
+    writeFileSync(queryPath, sql, { encoding: "utf8", flag: "wx" });
+    const result = runCommand(process.execPath, [
+      cliPath,
+      "db", "query", "--linked", "--workdir", "apps/web", "--output-format", "json", "--agent", "yes", "--file", queryPath,
+    ], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: CLI_TIMEOUT_MS,
+      maxBuffer: CLI_MAX_BUFFER_BYTES,
+      windowsHide: true,
+    });
+    if (result.error || result.status !== 0 || result.signal) {
+      const category = result.error?.code === "ETIMEDOUT" ? "SUPABASE_QUERY_TIMEOUT" : "SUPABASE_LINKED_QUERY_FAILED";
+      throw new Error(`${category}: linked read-only schema inspection failed; CLI output withheld.`);
+    }
+    return result.stdout;
+  } finally {
+    lifecycle.cleanup();
   }
-  return result.stdout;
 }
+
+function executeLinkedCatalogQuery(sql) { return executeCatalogQuery(sql); }
 
 function assertTargetsObserved(rows, targets) {
   const relationRows = new Set(rows.filter(({ kind }) => kind === "relation").map(({ identity }) => identity.replaceAll('"', "")));

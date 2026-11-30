@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -8,6 +10,7 @@ import {
   main,
   normalizeInspectionTargets,
   parseCatalogRows,
+  executeCatalogQuery,
 } from "./inspect-supabase-contract.mjs";
 import { validateSqlText } from "./validate-sql-syntax.mjs";
 
@@ -58,6 +61,33 @@ test("query-only mode emits the trusted catalog SELECT without contacting Supaba
   assert.match(output, /jsonb_to_recordset\('\[\{/);
   assert.match(output, /FROM pg_class/);
   assert.doesNotMatch(output, /\b(?:insert|update|delete|merge|alter|drop|create|grant|revoke)\s+(?:into\s+)?(?:public\.|private\.|storage\.)/i);
+});
+
+test("sends the read-only query with --file and removes its owned temporary candidate", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-inspection-"));
+  const cliPath = path.join(root, "supabase.js");
+  const sql = "-- Read-only SQL catalog query\nSELECT 1;\n";
+  writeFileSync(cliPath, "// fixture CLI\n");
+  try {
+    let args;
+    let fileSql;
+    const output = executeCatalogQuery(sql, {
+      root,
+      cliPath,
+      runCommand: (_command, commandArgs) => {
+        args = commandArgs;
+        const fileIndex = commandArgs.indexOf("--file");
+        fileSql = readFileSync(commandArgs[fileIndex + 1], "utf8");
+        return { status: 0, stdout: JSON.stringify({ data: { rows: [] } }), stderr: "" };
+      },
+    });
+    assert.equal(fileSql, sql);
+    assert.equal(args.includes("--file"), true);
+    assert.equal(args.at(-1), args[args.indexOf("--file") + 1]);
+    assert.equal(args.includes(sql), false);
+    assert.match(output, /rows/);
+    assert.equal(existsSync(path.join(root, "artifacts", "validation", "supabase-inspection")), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test("parses bounded catalog JSON and rejects missing or malformed row shapes", () => {

@@ -2,12 +2,11 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import {
   CANDIDATE_FAMILIES,
   createCandidateMaterialization,
-  installCandidateSignalCleanup,
 } from "./candidate-lifecycle.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { isVerifiedDynamicCandidateEvidence, verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
@@ -324,10 +323,33 @@ function materializeCandidate(repositoryRoot, candidateRef, dependencyMode) {
   }
 }
 
-function installIsolatedDependencies(materialization) {
+function stopProcessTree(child, signal) {
+  if (!child?.pid) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill.exe", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+    return;
+  }
+  try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch { /* already stopped */ } }
+}
+
+function waitForChild(command, args, options, control) {
+  return new Promise((resolve) => {
+    let child;
+    let childError = null;
+    try {
+      child = spawn(command, args, { ...options, detached: process.platform !== "win32" });
+      control.child = child;
+      child.once("error", (error) => { childError = error; });
+      child.once("close", (status, signal) => resolve({ status, signal, error: childError }));
+      if (control.requestedSignal) stopProcessTree(child, control.requestedSignal);
+    } catch (error) { resolve({ error, status: null, signal: null }); }
+  });
+}
+
+async function installIsolatedDependencies(materialization, control) {
   const invocation = resolveInvocation("npm");
   if (!invocation.executable) throw new Error("HOST_ENVIRONMENT: npm is unavailable for isolated dynamic candidate dependencies.");
-  const result = spawnSync(
+  const result = await waitForChild(
     invocation.executable,
     [...invocation.prefixArguments, "ci", "--prefer-offline", "--no-audit", "--no-fund"],
     {
@@ -337,8 +359,11 @@ function installIsolatedDependencies(materialization) {
       windowsHide: true,
       shell: invocation.shell,
     },
+    control,
   );
   if (result.error) throw new Error(`HOST_ENVIRONMENT: npm ci could not start: ${result.error.message}`);
+  control.child = null;
+  if (control.requestedSignal) throw new Error(`DYNAMIC_CANDIDATE_INTERRUPTED:${control.requestedSignal}`);
   if (result.status !== 0) throw new Error(`DYNAMIC_DEPENDENCY_INSTALL_FAILED: npm ci exited with ${result.status ?? 1}.`);
 }
 
@@ -359,7 +384,7 @@ function resolveInvocation(command) {
   return { executable: command, prefixArguments: [], shell: false };
 }
 
-function run() {
+async function run() {
   const parsedArguments = parseArguments();
   if (!parsedArguments) return 2;
   const { ref, command, dependencyMode, commandArguments } = parsedArguments;
@@ -367,7 +392,16 @@ function run() {
   const materializationStartedAt = performance.now();
   const materialization = materializeCandidate(repositoryRoot, ref, dependencyMode);
   console.log(`DYNAMIC_CANDIDATE_MATERIALIZATION_SECONDS: ${((performance.now() - materializationStartedAt) / 1000).toFixed(3)}`);
-  let detachSignalCleanup = () => {};
+  const control = { child: null, requestedSignal: null };
+  const handlers = new Map();
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    const handler = () => {
+      control.requestedSignal = signal;
+      if (control.child) stopProcessTree(control.child, signal);
+    };
+    handlers.set(signal, handler);
+    process.on(signal, handler);
+  }
   try {
     const candidateNodeModules = path.join(materialization.candidateTreeRoot, "node_modules");
     const needsIsolatedInstall =
@@ -376,12 +410,11 @@ function run() {
       !fs.existsSync(candidateNodeModules);
     if (needsIsolatedInstall) {
       const installStartedAt = performance.now();
-      installIsolatedDependencies(materialization);
+      await installIsolatedDependencies(materialization, control);
       console.log(`DYNAMIC_CANDIDATE_DEPENDENCY_INSTALL_SECONDS: ${((performance.now() - installStartedAt) / 1000).toFixed(3)} mode=isolated`);
     } else {
       console.log("DYNAMIC_CANDIDATE_DEPENDENCY_INSTALL_SECONDS: 0.000 mode=reuse");
     }
-    detachSignalCleanup = installCandidateSignalCleanup(materialization);
     const invocation = resolveInvocation(command);
     if (!invocation.executable) {
       console.error(
@@ -431,7 +464,7 @@ function run() {
     const childEnvironment = cleanGitEnvironment();
     delete childEnvironment.CMM_DYNAMIC_CANDIDATE_ROOT;
     const commandStartedAt = performance.now();
-    const result = spawnSync(invocation.executable, [...invocation.prefixArguments, ...effectiveArguments], {
+    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...effectiveArguments], {
       cwd: materialization.candidateTreeRoot,
       env: {
         ...childEnvironment,
@@ -444,8 +477,10 @@ function run() {
       stdio: "inherit",
       windowsHide: true,
       shell: invocation.shell,
-    });
+    }, control);
+    control.child = null;
     console.log(`DYNAMIC_CANDIDATE_COMMAND_SECONDS: ${((performance.now() - commandStartedAt) / 1000).toFixed(3)} command=${command}`);
+    if (control.requestedSignal) return control.requestedSignal === "SIGINT" ? 130 : control.requestedSignal === "SIGTERM" ? 143 : 1;
     if (result.error) {
       if (result.error.code === "ENOENT") {
         console.error(
@@ -460,7 +495,14 @@ function run() {
     }
     return typeof result.status === "number" ? result.status : 1;
   } finally {
-    detachSignalCleanup();
+    if (control.child) {
+      stopProcessTree(control.child, "SIGTERM");
+      if (control.child.exitCode === null && control.child.signalCode === null) {
+        await new Promise((resolve) => control.child.once("close", resolve));
+      }
+      control.child = null;
+    }
+    for (const [signal, handler] of handlers) process.removeListener(signal, handler);
     const cleanupStartedAt = performance.now();
     materialization.cleanup(materialization.linkedPaths);
     console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
@@ -468,7 +510,7 @@ function run() {
 }
 
 try {
-  process.exitCode = run();
+  process.exitCode = await run();
 } catch (error) {
   console.error("[dynamic-candidate] " + (error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;

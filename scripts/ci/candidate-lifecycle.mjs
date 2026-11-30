@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { randomUUID } from "node:crypto";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
 const VALIDATION_ROOT = ["artifacts", "validation"];
 export const CANDIDATE_FAMILIES = Object.freeze({
   PREPUSH: "prepush-candidate",
   PLAYWRIGHT_NEXT: "playwright-next",
+  SUPABASE_INSPECTION: "supabase-inspection",
 });
 
 function assertCandidateKey(family, key) {
@@ -23,6 +26,11 @@ function assertCandidateKey(family, key) {
     return;
   }
 
+  if (family === CANDIDATE_FAMILIES.SUPABASE_INSPECTION) {
+    if (!/^[a-f0-9-]{36}$/i.test(key)) throw new Error("supabase-inspection key must be a UUID run ID.");
+    return;
+  }
+
   throw new Error(`Unsupported candidate family: ${family}`);
 }
 
@@ -31,6 +39,45 @@ function getCandidateFamilyRoot(repositoryRoot, family) {
     throw new Error(`Unsupported candidate family: ${family}`);
   }
   return path.join(repositoryRoot, ...VALIDATION_ROOT, family);
+}
+
+export function withArtifactLifecycleLock(repositoryRoot, action) {
+  const root = path.resolve(repositoryRoot);
+  const artifactsRoot = path.join(root, "artifacts");
+  fs.mkdirSync(artifactsRoot, { recursive: true });
+  if (fs.lstatSync(artifactsRoot).isSymbolicLink() || !fs.statSync(artifactsRoot).isDirectory()) {
+    throw new Error(`Unsafe artifacts root: ${artifactsRoot}`);
+  }
+  const lockPath = path.join(artifactsRoot, ".lifecycle.lock");
+  const token = randomUUID();
+  const owner = { schemaVersion: 1, token, pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() };
+  try {
+    fs.writeFileSync(lockPath, `${JSON.stringify(owner)}\n`, { flag: "wx" });
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+    let existing;
+    try { existing = JSON.parse(fs.readFileSync(lockPath, "utf8")); } catch { throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`); }
+    if (existing?.schemaVersion !== 1 || existing.hostname !== os.hostname() || !Number.isInteger(existing.pid)) {
+      throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+    }
+    try { process.kill(existing.pid, 0); throw new Error(`ARTIFACT_LIFECYCLE_LOCK_ACTIVE: ${lockPath}`); }
+    catch (probeError) {
+      if (probeError?.code !== "ESRCH" && probeError?.code !== "ENOENT") throw probeError;
+    }
+    const stat = fs.statSync(lockPath);
+    if (Date.now() - stat.mtimeMs < 1_000) throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+    fs.unlinkSync(lockPath);
+    return withArtifactLifecycleLock(root, action);
+  }
+  try { return action(); }
+  finally {
+    try {
+      const current = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      if (current.token === token) fs.unlinkSync(lockPath);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
 }
 
 function isWithin(parent, child) {
@@ -63,7 +110,7 @@ function removeOwnedLink(linkedPath, materializedRoot) {
   fs.unlinkSync(linkedPath);
 }
 
-export function createCandidateMaterialization({
+function createCandidateMaterializationUnlocked({
   repositoryRoot,
   family = CANDIDATE_FAMILIES.PREPUSH,
   key,
@@ -85,7 +132,7 @@ export function createCandidateMaterialization({
     family,
     key: normalizedKey,
     purpose: purpose ?? "candidate-validation",
-    owner: { pid: process.pid, hostname: requireHostname() },
+    owner: { pid: process.pid, hostname: os.hostname() },
     repositoryRoot: normalizedRepositoryRoot,
     materializedRoot,
     createdAt: new Date().toISOString(),
@@ -113,6 +160,7 @@ export function createCandidateMaterialization({
     markerPath,
     cleanup(linkedPaths = []) {
       if (cleaned) return;
+      return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {
       const persistedMarker = readMarker(markerPath);
       if (
         persistedMarker.family !== family ||
@@ -142,13 +190,13 @@ export function createCandidateMaterialization({
       if (fs.existsSync(validationRoot) && fs.readdirSync(validationRoot).length === 0) {
         fs.rmdirSync(validationRoot);
       }
+      });
     },
   };
 }
 
-function requireHostname() {
-  // Lazy require keeps the lifecycle helper otherwise dependency-free.
-  return process.env.COMPUTERNAME || process.env.HOSTNAME || "unknown";
+export function createCandidateMaterialization(options) {
+  return withArtifactLifecycleLock(options.repositoryRoot, () => createCandidateMaterializationUnlocked(options));
 }
 
 export function installCandidateSignalCleanup(materialization, exit = process.exit) {

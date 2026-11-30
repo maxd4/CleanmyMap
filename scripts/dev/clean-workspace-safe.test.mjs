@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -21,7 +22,7 @@ try {
   assert.equal(parseArgs(["node", "script", "--apply"]).apply, true);
   assert.equal(formatSize(1024 * 1024), "1.00 MB");
   assert.equal(CATALOG.find((entry) => entry.path === "artifacts")?.category, "PRESERVE_PROJECT");
-  assert.equal(CATALOG.find((entry) => entry.path === "artifacts/playwright/report")?.category, "REGENERABLE_SAFE");
+  assert.equal(CATALOG.find((entry) => entry.path === "artifacts/playwright/report")?.category, "PRESERVE_PROJECT");
   assert.equal(CATALOG.find((entry) => entry.path === "apps/web/.next")?.category, "PRESERVE_WARM");
 
   const inside = ensureInsideRepo("safe/file.txt", tempRoot);
@@ -35,6 +36,7 @@ try {
   const safeDir = join(tempRoot, "safe");
   const preserveDir = join(tempRoot, "preserve");
   const artifactsDir = join(tempRoot, "artifacts");
+  execFileSync("git", ["init", "--quiet"], { cwd: tempRoot });
   mkdirSync(safeDir, { recursive: true });
   mkdirSync(preserveDir, { recursive: true });
   mkdirSync(artifactsDir, { recursive: true });
@@ -42,9 +44,15 @@ try {
   const safeFile = join(safeDir, "delete-me.txt");
   const preserveFile = join(preserveDir, "keep-me.txt");
   const artifactFile = join(artifactsDir, "keep-me.txt");
+  const trackedDir = join(tempRoot, "tracked");
+  mkdirSync(trackedDir, { recursive: true });
+  const trackedFile = join(trackedDir, "keep-tracked.txt");
   writeFileSync(safeFile, "remove me", "utf8");
   writeFileSync(preserveFile, "keep me", "utf8");
   writeFileSync(artifactFile, "keep artifact", "utf8");
+  writeFileSync(trackedFile, "tracked keep", "utf8");
+  execFileSync("git", ["add", "--", "tracked/keep-tracked.txt"], { cwd: tempRoot });
+  execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "-m", "tracked fixture"], { cwd: tempRoot });
 
   const catalog = [
     {
@@ -71,6 +79,12 @@ try {
       regenerate: "fake command",
       note: "test missing path",
     },
+    {
+      path: "tracked",
+      category: "REGENERABLE_SAFE",
+      regenerate: "fake command",
+      note: "tracked paths must be preserved",
+    },
   ];
 
   const dryRun = runWorkspaceCleanup({
@@ -95,6 +109,7 @@ try {
   assert.equal(sizeOfPath(preserveFile) > 0, true);
   assert.equal(readFileSync(artifactFile, "utf8"), "keep artifact");
   assert.equal(sizeOfPath(artifactFile) > 0, true);
+  assert.equal(readFileSync(trackedFile, "utf8"), "tracked keep");
 
   console.log("clean-workspace-safe validation passed");
 } finally {

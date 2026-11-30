@@ -77,13 +77,13 @@ const CATALOG = [
   },
   {
     path: "artifacts/playwright/report",
-    category: "REGENERABLE_SAFE",
+    category: "PRESERVE_PROJECT",
     regenerate: "npm run test:e2e",
     note: "Rapport HTML Playwright régénérable.",
   },
   {
     path: "artifacts/playwright/results",
-    category: "REGENERABLE_SAFE",
+    category: "PRESERVE_PROJECT",
     regenerate: "npm run test:e2e",
     note: "Résultats, traces et captures Playwright régénérables.",
   },
@@ -119,7 +119,7 @@ const CATALOG = [
   },
   {
     path: "artifacts/supabase/quota-audit",
-    category: "REGENERABLE_SAFE",
+    category: "PRESERVE_PROJECT",
     regenerate: "npm run backend:supabase:quota-audit -w apps/web",
     note: "Rapport d'audit Supabase archivé.",
   },
@@ -183,7 +183,7 @@ function formatSize(bytes) {
 function loadTrackedPaths(root = repoRoot) {
   const gitDirectory = resolve(root, ".git");
   if (!existsSync(gitDirectory)) {
-    return new Set();
+    throw new Error(`Cannot verify tracked paths without Git metadata: ${root}`);
   }
 
   try {
@@ -199,8 +199,8 @@ function loadTrackedPaths(root = repoRoot) {
         .map((entry) => entry.trim().replaceAll("\\", "/"))
         .filter(Boolean),
     );
-  } catch {
-    return new Set();
+  } catch (error) {
+    throw new Error(`Cannot verify tracked paths before cleanup: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -228,6 +228,24 @@ function deleteTarget(targetPath) {
   rmSync(targetPath, { recursive: true, force: true });
 }
 
+function treeFingerprint(targetPath) {
+  const entries = [];
+  let containsLink = false;
+  const visit = (absolute, relativePath = "") => {
+    const stat = lstatSync(absolute);
+    const kind = stat.isSymbolicLink() ? "link" : stat.isDirectory() ? "dir" : stat.isFile() ? "file" : "other";
+    if (kind === "link") containsLink = true;
+    entries.push(`${relativePath}\0${kind}:${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}`);
+    if (kind === "dir") {
+      for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+        visit(resolve(absolute, entry.name), relativePath ? `${relativePath}/${entry.name}` : entry.name);
+      }
+    }
+  };
+  visit(targetPath);
+  return containsLink ? null : entries.sort().join("\n");
+}
+
 function runWorkspaceCleanup({
   catalog = CATALOG,
   apply = false,
@@ -247,10 +265,11 @@ function runWorkspaceCleanup({
     const tracked = isTracked(entry.path, trackedPaths);
     const sizeBytes = exists ? sizeOfPath(resolvedPath) : 0;
     const deletable = entry.category === "REGENERABLE_SAFE";
+    const fingerprint = exists && deletable ? treeFingerprint(resolvedPath) : null;
     if (exists) {
       totalExistingBytes += sizeBytes;
     }
-    if (deletable && exists) {
+    if (deletable && exists && !tracked && fingerprint) {
       totalDeletableBytes += sizeBytes;
       deletableCount += 1;
     }
@@ -263,7 +282,8 @@ function runWorkspaceCleanup({
       size: formatSize(sizeBytes),
       regenerate: entry.regenerate,
       note: entry.note,
-      action: deletable ? (apply ? (exists ? "delete" : "skip-missing") : "dry-run") : "preserve",
+      action: deletable ? (tracked ? "preserve-tracked" : !fingerprint ? "preserve-unsafe-path" : apply ? (exists ? "delete" : "skip-missing") : "dry-run") : "preserve",
+      fingerprint,
     });
   }
 
@@ -297,6 +317,11 @@ function runWorkspaceCleanup({
   for (const entry of catalog.filter((item) => item.category === "REGENERABLE_SAFE")) {
     const resolvedPath = ensureInsideRepo(entry.path, currentRepoRoot);
     if (!existsSync(resolvedPath)) {
+      continue;
+    }
+    const row = rows.find((item) => item.path === entry.path);
+    if (!row || row.tracked || !row.fingerprint || treeFingerprint(resolvedPath) !== row.fingerprint) {
+      logger(`[clean-workspace-safe] preserve ${entry.path}: tracked or changed since dry-run`);
       continue;
     }
     deleteTarget(resolvedPath);

@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { findOwnedCandidates, inventoryArtifacts, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  return root;
+}
+
+function absentPid() {
+  for (let pid = 2_000_000_000; pid > 1_999_990_000; pid -= 1) {
+    try { process.kill(pid, 0); } catch (error) { if (error?.code === "ESRCH" || error?.code === "ENOENT") return pid; }
+  }
+  throw new Error("No absent pid found for fixture.");
+}
+
+function writeCandidate(root, { ageMs = 25 * 60 * 60 * 1000, ownerPid = absentPid(), key = "0123456789abcdef0123456789abcdef01234567", content = "generated" } = {}) {
+  const target = path.join(root, "artifacts", "validation", "prepush-candidate", key, ".run-fixture");
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(path.join(target, "payload.bin"), content);
+  fs.writeFileSync(path.join(target, CANDIDATE_MARKER), `${JSON.stringify({
+    version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key,
+    purpose: "test", owner: { pid: ownerPid, hostname: os.hostname() },
+    repositoryRoot: root, materializedRoot: target, createdAt: new Date(Date.now() - ageMs).toISOString(),
+  })}\n`);
+  return target;
+}
+
+test("inventory skips symlinks and only plans stale, owned, untracked candidates", () => {
+  const root = fixture();
+  const external = path.join(root, "outside.txt");
+  try {
+    const target = writeCandidate(root);
+    fs.writeFileSync(external, "must survive");
+    fs.symlinkSync(external, path.join(target, "external-link"));
+    const inventory = inventoryArtifacts(root);
+    assert.equal(inventory.symlinks, 1);
+    assert.equal(inventory.candidates.length, 1);
+    assert.equal(inventory.candidates[0].path.endsWith(".run-fixture"), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("dry-run preserves data; apply revalidates ownership and removes only the generated directory", () => {
+  const root = fixture();
+  const external = path.join(root, "outside.txt");
+  try {
+    const target = writeCandidate(root);
+    fs.writeFileSync(external, "must survive");
+    fs.symlinkSync(external, path.join(target, "external-link"));
+    const dry = runArtifactsLifecycle({ root, logger: () => {} });
+    assert.equal(dry.candidates.length, 1);
+    assert.equal(fs.existsSync(target), true);
+    const applied = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(applied.deleted.length, 1);
+    assert.equal(fs.existsSync(target), false);
+    assert.equal(fs.readFileSync(external, "utf8"), "must survive");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("keeps recent, active, unknown-owner and tracked candidates", () => {
+  const root = fixture();
+  try {
+    const recent = writeCandidate(root, { ageMs: 2_000 });
+    const active = writeCandidate(root, { key: "1123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
+    const tracked = writeCandidate(root, { key: "2123456789abcdef0123456789abcdef01234567" });
+    execFileSync("git", ["add", "--", path.relative(root, tracked)], { cwd: root });
+    execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "tracked candidate", "--quiet"], { cwd: root });
+    const result = findOwnedCandidates(root, new Set([path.relative(root, tracked).replaceAll("\\", "/")]));
+    assert.deepEqual(result.candidates, []);
+    assert.equal(result.diagnostics.some((entry) => entry.endsWith(":ACTIVE")), true);
+    assert.equal(result.diagnostics.some((entry) => entry.endsWith(":YOUNGER_THAN_24H")), true);
+    assert.equal(result.diagnostics.some((entry) => entry.endsWith(":TRACKED")), true);
+    assert.equal(fs.existsSync(recent), true);
+    assert.equal(fs.existsSync(active), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("lifecycle lock blocks a concurrent mutator", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-lock-"));
+  try {
+    assert.throws(() => withArtifactLifecycleLock(root, () => withArtifactLifecycleLock(root, () => {})), /LOCK_ACTIVE/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("recognizes only old generated Next outputs and deletes them when no matching process is active", () => {
+  const root = fixture();
+  const target = path.join(root, "artifacts", "validation", "playwright-compatibility-01234567-1234-1234-1234-123456789abc-next");
+  const oldTime = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  try {
+    fs.mkdirSync(path.join(target, "next", "types"), { recursive: true });
+    fs.writeFileSync(path.join(target, "next", "types", "route.d.ts"), "export {};\n");
+    fs.writeFileSync(path.join(target, "tsconfig.json"), JSON.stringify({ extends: "../../../../apps/web/tsconfig.json", include: ["../../../../apps/web/**/*.ts", "./next/types/**/*.ts"] }));
+    for (const file of [path.join(target, "next", "types", "route.d.ts"), path.join(target, "tsconfig.json")]) fs.utimesSync(file, oldTime, oldTime);
+    fs.utimesSync(path.join(target, "next", "types"), oldTime, oldTime);
+    fs.utimesSync(path.join(target, "next"), oldTime, oldTime);
+    fs.utimesSync(target, oldTime, oldTime);
+    const processState = { known: true, active: false };
+    const planned = findOwnedCandidates(root, new Set(), Date.now(), processState);
+    assert.equal(planned.candidates.some((entry) => entry.path.includes("playwright-compatibility-")), true);
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {}, processState });
+    assert.equal(result.deleted.some((entry) => entry.path.includes("playwright-compatibility-")), true);
+    assert.equal(fs.existsSync(target), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
