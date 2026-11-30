@@ -743,3 +743,58 @@ test("manual DEVELOPMENT can target one active mapped E2E file without expanding
     activeE2eFiles: [target],
   }), /only for workflow_dispatch DEVELOPMENT/);
 });
+
+test("manual DEVELOPMENT SQL targets are selected only from the canonical proof inventory", () => {
+  const target = "apps/web/supabase/tests/action-needs-contract.pgtap.sql";
+  const plan = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetSqlFiles: [target, target],
+    scopeUncertain: true,
+  });
+  assert.equal(plan.reason, "manual-canonical-sql-targets");
+  assert.equal(plan.sql_should_run, true);
+  assert.equal(plan.validate_all_sql, false);
+  assert.equal(plan.sql_proof_targets, target);
+  assert.equal(plan.e2e_should_run, false);
+
+  for (const unknown of ["apps/web/supabase/tests/does-not-exist.pgtap.sql", "../secret.sql", "e2e/unknown-concurrency.mjs"]) {
+    assert.throws(() => planE2eAndSql({
+      eventName: "workflow_dispatch",
+      validationMode: "DEVELOPMENT",
+      targetSqlFiles: [unknown],
+    }), /Unknown canonical SQL proof target/);
+  }
+  assert.throws(() => planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "FULL",
+    targetSqlFiles: [target],
+  }), /only for workflow_dispatch DEVELOPMENT/);
+  assert.throws(() => planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    targetSqlFiles: [target],
+  }), /only for workflow_dispatch DEVELOPMENT/);
+  assert.throws(() => planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    manualProofMode: "isolate-replay",
+    targetSqlFiles: [target],
+  }), /complete-proof workflow mode/);
+  assert.throws(() => planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetSqlFiles: [target],
+    targetE2eFiles: ["e2e/action-sharing.spec.ts"],
+  }), /cannot be combined/);
+});
+
+test("SQL proof workflow exposes strict catalog selection through manual DEVELOPMENT dispatch", () => {
+  const repositoryRoot = path.resolve(import.meta.dirname, "../..");
+  const workflow = fs.readFileSync(path.join(repositoryRoot, ".github/workflows/supabase-sql-proof.yml"), "utf8");
+  assert.match(workflow, /sql_targets:[\s\S]*?type: string[\s\S]*?default: ""/);
+  assert.match(workflow, /TARGET_SQL_FILES: \$\{\{ inputs\.sql_targets \}\}/);
+  assert.match(workflow, /WORKFLOW_PROOF_MODE: \$\{\{ inputs\.mode \}\}/);
+  assert.match(workflow, /CMM_SUPABASE_SQL_TARGETS: \$\{\{ needs\.plan\.outputs\.sql_proof_targets \}\}/);
+  assert.match(workflow, /SQL_PROOF_TARGETS: \$\{\{ needs\.plan\.outputs\.sql_proof_targets \}\}/);
+});

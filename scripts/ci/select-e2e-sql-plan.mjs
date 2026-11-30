@@ -11,6 +11,7 @@ import {
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
 } from "./e2e-project-catalog.mjs";
+import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
 const SHARED_BOOTSTRAP_INFRA_FILES = [
@@ -36,6 +37,7 @@ const SHARED_E2E_INFRA_FILES = new Set([
 const SHARED_SQL_INFRA_FILES = new Set([
   ...SHARED_BOOTSTRAP_INFRA_FILES,
   "apps/web/supabase/config.toml",
+  "apps/web/supabase/schema-catalog.READ_ONLY.sql",
   "apps/web/supabase/seed.sql",
   ".github/workflows/supabase-sql-proof.yml",
   "scripts/ci/run-supabase-sql-proof.mjs",
@@ -136,10 +138,47 @@ export function planE2eAndSql({
   activeE2eFiles = null,
   deletedFiles = [],
   targetE2eFiles = [],
+  targetSqlFiles = [],
   eventName = "push",
   validationMode = "DEVELOPMENT",
+  manualProofMode = "complete-proof",
   scopeUncertain = false,
 } = {}) {
+  const rawManualSqlTargets = targetSqlFiles.map(normalizePath);
+  if (rawManualSqlTargets.length > 0 && rawManualSqlTargets.some((file) => !file)) {
+    throw new Error("Manual SQL target list contains an empty entry.");
+  }
+  const manualSqlTargets = [...new Set(rawManualSqlTargets)].sort();
+  if (manualSqlTargets.length > 0) {
+    if (String(eventName).trim() !== "workflow_dispatch" || String(validationMode).trim().toUpperCase() !== "DEVELOPMENT") {
+      throw new Error("targetSqlFiles is supported only for workflow_dispatch DEVELOPMENT");
+    }
+    if (String(manualProofMode).trim() !== "complete-proof") {
+      throw new Error("targetSqlFiles is supported only with the complete-proof workflow mode");
+    }
+    if (targetE2eFiles.some((file) => normalizePath(file))) {
+      throw new Error("Manual SQL targets cannot be combined with manually selected E2E targets.");
+    }
+    const inventory = inventorySqlProofs();
+    const selectableTargets = new Set([...inventory.pgtap, ...inventory.contracts, ...inventory.multisession]);
+    const unknownTargets = manualSqlTargets.filter((file) => !selectableTargets.has(file));
+    if (unknownTargets.length > 0) throw new Error(`Unknown canonical SQL proof target(s): ${unknownTargets.join(", ")}`);
+    return {
+      docs_only: false,
+      e2e_should_run: false,
+      run_spogomi_integration: false,
+      run_spogomi_business_tests: false,
+      run_persistent_e2e: false,
+      run_browser_compatibility: false,
+      playwright_projects: "",
+      unmapped_e2e_files: "",
+      sql_should_run: true,
+      sql_proof_targets: manualSqlTargets.join(","),
+      validate_all_sql: false,
+      reason: "manual-canonical-sql-targets",
+    };
+  }
+
   const requestedTargets = [...new Set(targetE2eFiles.map(normalizePath).filter(Boolean))].sort();
   if (requestedTargets.length > 0) {
     if (String(eventName).trim() !== "workflow_dispatch" || String(validationMode).trim().toUpperCase() !== "DEVELOPMENT") {
@@ -460,13 +499,18 @@ function writeGithubOutputs(outputs) {
 function main() {
   const eventName = process.env.EVENT_NAME || "push";
   const validationMode = process.env.VALIDATION_MODE || "DEVELOPMENT";
+  const manualProofMode = process.env.WORKFLOW_PROOF_MODE || "complete-proof";
   const eventSha = process.env.EVENT_SHA || "";
   const prHeadSha = process.env.PR_HEAD_SHA || "";
   const githubSha = process.env.GITHUB_SHA || "";
   const targetE2eFiles = (process.env.TARGET_E2E_FILES || "").split(",").map((file) => file.trim()).filter(Boolean);
+  const rawSqlTargets = String(process.env.TARGET_SQL_FILES ?? "").trim();
+  const targetSqlFiles = rawSqlTargets ? rawSqlTargets.split(",").map((file) => file.trim()) : [];
   const candidateSha = resolveCandidateSha({ eventName, eventSha, prHeadSha, githubSha });
   const { changedFiles, scopeUncertain } =
-    targetE2eFiles.length > 0
+    targetSqlFiles.length > 0
+      ? { changedFiles: [], scopeUncertain: false }
+      : targetE2eFiles.length > 0
       ? { changedFiles: targetE2eFiles, scopeUncertain: false }
       : eventName === "schedule" || validationMode.toUpperCase() === "FULL"
       ? { changedFiles: [], scopeUncertain: false }
@@ -478,7 +522,7 @@ function main() {
           prHeadSha,
         });
   const activeE2eFiles = listActiveCandidateE2eFiles(candidateSha);
-  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, eventName, validationMode, scopeUncertain });
+  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
     ...plan,

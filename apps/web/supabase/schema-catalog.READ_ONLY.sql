@@ -1,14 +1,46 @@
 -- Read-only SQL catalog query (NOT a migration).
 -- Authorized ephemeral replay or linked read-only inspection only.
 -- Keep exports in artifacts/sql-catalog/; never export business rows, sequence values, or function bodies.
-WITH application_schemas AS (
-  SELECT oid, nspname, nspowner, nspacl FROM pg_namespace WHERE nspname IN ('public', 'private')
+WITH requested_relations AS (
+  SELECT schema_name, relation_name, requested_kind
+  FROM jsonb_to_recordset('[]'::jsonb) AS targets(schema_name text, relation_name text, requested_kind text)
+), requested_functions AS (
+  SELECT schema_name, function_name
+  FROM jsonb_to_recordset('[]'::jsonb) AS targets(schema_name text, function_name text)
+), application_schemas AS (
+  SELECT n.oid, n.nspname, n.nspowner, n.nspacl
+  FROM pg_namespace n
+  WHERE n.nspname IN ('public', 'private', 'storage')
+    AND (
+      EXISTS (SELECT 1 FROM requested_relations r WHERE r.schema_name = n.nspname)
+      OR EXISTS (SELECT 1 FROM requested_functions f WHERE f.schema_name = n.nspname)
+    )
 ), relations AS (
   SELECT c.*, n.nspname FROM pg_class c JOIN application_schemas n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+    AND EXISTS (
+      SELECT 1 FROM requested_relations target
+      WHERE target.schema_name = n.nspname
+        AND target.relation_name = c.relname
+        AND (target.requested_kind = 'table' AND c.relkind IN ('r', 'p', 'f')
+          OR target.requested_kind = 'view' AND c.relkind IN ('v', 'm'))
+    )
 ), functions AS (
   SELECT p.*, n.nspname FROM pg_proc p JOIN application_schemas n ON n.oid = p.pronamespace
   WHERE p.prokind IN ('f', 'p', 'w', 'a')
+    AND EXISTS (
+      SELECT 1 FROM requested_functions target
+      WHERE target.schema_name = n.nspname AND target.function_name = p.proname
+    )
+), referenced_types AS (
+  SELECT a.atttypid AS type_oid
+  FROM relations r JOIN pg_attribute a ON a.attrelid = r.oid
+  WHERE a.attnum > 0 AND NOT a.attisdropped AND r.relkind <> 'S'
+  UNION
+  SELECT unnest(COALESCE(f.proallargtypes, f.proargtypes::oid[]))
+  FROM functions f
+  UNION
+  SELECT f.prorettype FROM functions f
 ), objects AS (
   SELECT 'schema' AS kind, format('%I', s.nspname) AS identity,
     jsonb_build_object('owner', pg_get_userbyid(s.nspowner)) AS metadata
@@ -23,7 +55,8 @@ WITH application_schemas AS (
     jsonb_build_object('kind', t.typtype, 'owner', pg_get_userbyid(t.typowner),
       'enum_labels', CASE WHEN t.typtype = 'e' THEN (SELECT jsonb_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_enum e WHERE e.enumtypid = t.oid) ELSE NULL END)
   FROM pg_type t JOIN application_schemas n ON n.oid = t.typnamespace
-  WHERE t.typtype IN ('e', 'c', 'd', 'r', 'm') AND t.typname NOT LIKE '\_%'
+  WHERE t.oid IN (SELECT type_oid FROM referenced_types)
+    AND t.typtype IN ('e', 'c', 'd', 'r', 'm') AND t.typname NOT LIKE '\_%'
   UNION ALL
   SELECT 'relation', format('%I.%I', r.nspname, r.relname),
     jsonb_build_object('kind', r.relkind, 'owner', pg_get_userbyid(r.relowner),
@@ -70,8 +103,10 @@ WITH application_schemas AS (
     jsonb_build_object('command', p.cmd, 'permissive', p.permissive,
       'roles', p.roles, 'using', p.qual, 'with_check', p.with_check)
   FROM pg_policies p
-  WHERE p.schemaname IN ('public', 'private')
-     OR (p.schemaname = 'storage' AND p.tablename IN ('objects', 'buckets'))
+  WHERE EXISTS (
+    SELECT 1 FROM requested_relations target
+    WHERE target.schema_name = p.schemaname AND target.relation_name = p.tablename
+  )
   UNION ALL
   SELECT 'relation_acl', format('%I.%I', r.nspname, r.relname),
     jsonb_build_object('grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
@@ -81,7 +116,9 @@ WITH application_schemas AS (
   SELECT 'function', format('%I.%I(%s)', f.nspname, f.proname, pg_get_function_identity_arguments(f.oid)),
     jsonb_build_object('kind', f.prokind, 'arguments', pg_get_function_arguments(f.oid),
       'return', pg_get_function_result(f.oid), 'owner', pg_get_userbyid(f.proowner),
-      'security_definer', f.prosecdef, 'volatility', f.provolatile)
+      'security_mode', CASE WHEN f.prosecdef THEN 'DEFINER' ELSE 'INVOKER' END,
+      'search_path', COALESCE((SELECT setting FROM unnest(f.proconfig) setting WHERE setting LIKE 'search_path=%'), 'CALLER_DEFAULT'),
+      'volatility', f.provolatile)
   FROM functions f
   UNION ALL
   SELECT 'function_acl', format('%I.%I(%s)', f.nspname, f.proname, pg_get_function_identity_arguments(f.oid)),
@@ -92,5 +129,40 @@ WITH application_schemas AS (
   SELECT 'trigger', format('%I.%I.%I', r.nspname, r.relname, t.tgname),
     jsonb_build_object('enabled', t.tgenabled, 'definition', pg_get_triggerdef(t.oid, true))
   FROM relations r JOIN pg_trigger t ON t.tgrelid = r.oid WHERE NOT t.tgisinternal
+  UNION ALL
+  SELECT 'effective_schema_privilege', format('%I', n.nspname),
+    jsonb_build_object('role', role.rolname, 'usage', has_schema_privilege(role.oid, n.oid, 'USAGE'),
+      'create', has_schema_privilege(role.oid, n.oid, 'CREATE'))
+  FROM application_schemas n CROSS JOIN pg_roles role
+  WHERE role.rolname IN ('anon', 'authenticated', 'service_role', current_user)
+  UNION ALL
+  SELECT 'effective_relation_privilege', format('%I.%I', r.nspname, r.relname),
+    jsonb_build_object('role', role.rolname,
+      'select', has_table_privilege(role.oid, r.oid, 'SELECT'),
+      'insert', has_table_privilege(role.oid, r.oid, 'INSERT'),
+      'update', has_table_privilege(role.oid, r.oid, 'UPDATE'),
+      'delete', has_table_privilege(role.oid, r.oid, 'DELETE'),
+      'references', has_table_privilege(role.oid, r.oid, 'REFERENCES'),
+      'trigger', has_table_privilege(role.oid, r.oid, 'TRIGGER'))
+  FROM relations r CROSS JOIN pg_roles role
+  WHERE r.relkind <> 'S' AND role.rolname IN ('anon', 'authenticated', 'service_role', current_user)
+  UNION ALL
+  SELECT 'effective_column_privilege', format('%I.%I.%I', r.nspname, r.relname, a.attname),
+    jsonb_build_object('role', role.rolname,
+      'select', has_column_privilege(role.oid, r.oid, a.attnum, 'SELECT'),
+      'insert', has_column_privilege(role.oid, r.oid, a.attnum, 'INSERT'),
+      'update', has_column_privilege(role.oid, r.oid, a.attnum, 'UPDATE'),
+      'references', has_column_privilege(role.oid, r.oid, a.attnum, 'REFERENCES'))
+  FROM relations r JOIN pg_attribute a ON a.attrelid = r.oid CROSS JOIN pg_roles role
+  WHERE a.attnum > 0 AND NOT a.attisdropped AND role.rolname IN ('anon', 'authenticated', 'service_role', current_user)
+  UNION ALL
+  SELECT 'effective_function_privilege', format('%I.%I(%s)', f.nspname, f.proname, pg_get_function_identity_arguments(f.oid)),
+    jsonb_build_object('role', role.rolname, 'execute', has_function_privilege(role.oid, f.oid, 'EXECUTE'))
+  FROM functions f CROSS JOIN pg_roles role
+  WHERE role.rolname IN ('anon', 'authenticated', 'service_role', current_user)
+  UNION ALL
+  SELECT 'applied_migration', version, jsonb_build_object('state', 'OBSERVED_APPLIED')
+  FROM supabase_migrations.schema_migrations
+  WHERE version ~ '^[0-9]{14}$'
 )
 SELECT kind, identity, metadata FROM objects ORDER BY kind, identity, metadata::text;

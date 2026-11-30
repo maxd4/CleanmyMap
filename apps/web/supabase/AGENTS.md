@@ -61,6 +61,41 @@ Ne jamais désactiver RLS pour débloquer un flux. Ne jamais introduire
 `service_role` côté client ; ce secret reste réservé aux opérations serveur
 autorisées.
 
+## Avant toute écriture SQL ou pgTAP
+
+Avant de modifier une migration, un contrat SQL ou une preuve pgTAP, exécuter
+l'inspecteur ciblé sur les relations et RPC concernées :
+
+```bash
+node scripts/ci/inspect-supabase-contract.mjs --table public.actions --rpc public.submit_action
+node scripts/ci/inspect-supabase-contract.mjs --view public.action_public_summary
+```
+
+Cette commande utilise le CLI Supabase lié en lecture seule et écrit son
+contexte temporaire uniquement sur stdout. Les objets sous
+`schema.status=OBSERVED_REMOTE` sont les métadonnées effectivement observées.
+Les fichiers listés sous `migrations.pendingLocal` sont des changements locaux
+`PLANNED_NOT_OBSERVED`, pas une description du schéma distant et pas une preuve
+d'application. Une cible absente ou une inspection impossible doit être
+résolue avant l'écriture ; ne pas remplacer l'observation par une supposition
+tirée d'une migration future.
+
+Avant l'édition, identifier la migration et le test propriétaires, les RPC et
+callers concernés, les résultats métier normaux/interdits et les rôles qui
+doivent les observer. Concevoir les tests en trois phases explicites :
+
+1. préparer et vérifier les fixtures avec les droits nécessaires ;
+2. exécuter le comportement sous le JWT et le rôle minimal réellement testé ;
+3. rétablir explicitement le rôle autorisé et vérifier les données persistées.
+
+Appliquer les conventions pgTAP complètes du skill canonique
+`cleanmymap-supabase` : types exacts, `results_eq`/`bag_eq`/`set_eq`, ordre
+déterministe, `plan`/`finish`, SQLSTATE précis, JWT, `SET LOCAL ROLE`, rollback,
+idempotence et harness deux sessions pour la concurrence. Une erreur de
+création ou de validation d'une fixture ne peut pas être acceptée comme preuve
+d'un échec métier attendu. N'exécuter les preuves mutables que dans la lane
+PostgreSQL éphémère autorisée.
+
 ## Contrat des migrations SQL non triviales
 
 Pour toute migration qui introduit une RPC, un trigger, une fonction

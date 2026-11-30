@@ -506,7 +506,7 @@ test("pgTAP parser rejects detailed and summary divergence", () => {
 });
 
 test("proof attestation maps verified and failed executions to explicit statuses", () => {
-  const passingRecord = { path: "example.pgtap.sql", status: "NOT_RUN", outcome: "NOT_RUN" };
+  const passingRecord = { path: "example.pgtap.sql", category: "PGTAP", expectedAssertions: 2, status: "NOT_RUN", outcome: "NOT_RUN" };
   attestProofResult(
     passingRecord,
     { code: 0, output: "Files=1, Tests=2\nResult: PASS\n" },
@@ -515,6 +515,7 @@ test("proof attestation maps verified and failed executions to explicit statuses
   assert.equal(passingRecord.status, "INTEGRATION_PROOF");
   assert.equal(passingRecord.outcome, "PASS");
   assert.equal(passingRecord.details.verificationMode, "pg-prove-summary");
+  assert.deepEqual(passingRecord.counts, { planned: 2, executed: 2, passed: 2, failed: 0 });
 
   const failedRecord = { path: "example.pgtap.sql", category: "PGTAP", expectedAssertions: 61, status: "NOT_RUN", outcome: "NOT_RUN" };
   assert.throws(
@@ -526,6 +527,7 @@ test("proof attestation maps verified and failed executions to explicit statuses
   assert.equal(failedRecord.failure.category, "PRIVILEGE_ERROR");
   assert.equal(failedRecord.failure.phase, "concurrent_overlap_sql");
   assert.deepEqual(failedRecord.failure.failedAssertions, [61]);
+  assert.deepEqual(failedRecord.counts, { planned: 61, executed: 1, passed: 0, failed: 1 });
   assert.doesNotMatch(JSON.stringify(failedRecord), /private test label/);
   assert.equal("sqlLine" in failedRecord, false);
 
@@ -732,6 +734,23 @@ test("changed pgTAP files can be executed first without changing the inventory",
   assert.deepEqual(prioritizePaths(paths, ["missing.pgtap.sql"]), paths);
 });
 
+test("targeted proof runner rejects unknown and empty entries before selecting proofs", async () => {
+  for (const targets of [
+    ["apps/web/supabase/tests/not-registered.pgtap.sql"],
+    ["apps/web/supabase/tests/action-needs-contract.pgtap.sql", ""],
+  ]) {
+    await assert.rejects(() => runSupabaseSqlProof({ targets, run: false, writeReportImpl: () => assert.fail("must reject before writing evidence") }), /Unknown SQL proof target|empty entry/);
+  }
+});
+
+test("fixture phase failures remain distinct from runtime proof assertions", () => {
+  assert.deepEqual(classifyProofFailure({ output: "PROOF_PHASE=fixture.prepare SQLSTATE=22P02" }), {
+    category: "FIXTURE_INVALID",
+    origin: "FIXTURE_DIAGNOSTIC",
+    sqlstate: "22P02",
+  });
+});
+
 test("pgTAP uses the detailed local CLI path and records a safe first diagnostic", async () => {
   let report;
   const calls = [];
@@ -747,6 +766,10 @@ test("pgTAP uses the detailed local CLI path and records a safe first diagnostic
   assert.equal(report.firstFailure.stage, "PGTAP");
   assert.equal(report.firstFailure.origin, "POSTGRESQL");
   assert.equal(report.firstFailure.sqlstate, "42501");
+  assert.equal(report.firstFailure.evidenceArtifact, "artifacts/ci/supabase-sql-evidence.json");
+  assert.deepEqual(report.firstFailure.failedAssertions, [1]);
+  assert.equal(report.firstFailure.counts.planned, report.records[0].expectedAssertions);
+  assert.deepEqual(report.firstFailure.counts, { planned: report.records[0].expectedAssertions, executed: 1, passed: 0, failed: 1 });
   assert.equal("sqlLine" in report.records[0], false);
   assert.doesNotMatch(JSON.stringify(report), /private fixture/);
 });

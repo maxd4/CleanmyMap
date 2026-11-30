@@ -27,6 +27,11 @@ on:
         options:
           - DEVELOPMENT
           - FULL
+      sql_targets:
+        description: "Cibles du catalogue SQL canonique, séparées par des virgules (DEVELOPMENT uniquement)"
+        required: false
+        type: string
+        default: ""
   push:
     branches:
       - main
@@ -34,12 +39,15 @@ on:
       - "apps/web/supabase/config.toml"
       - "apps/web/supabase/migrations/**"
       - "apps/web/supabase/seed.sql"
+      - "apps/web/supabase/schema-catalog.READ_ONLY.sql"
       - "apps/web/supabase/tests/**"
       - "e2e/*.sql"
       - "e2e/*-concurrency.mjs"
       - "e2e/security-02-two-sessions.mjs"
       - "scripts/ci/run-supabase-sql-proof.mjs"
       - "scripts/ci/run-supabase-sql-proof.test.mjs"
+      - "scripts/ci/inspect-supabase-contract.mjs"
+      - "scripts/ci/inspect-supabase-contract.test.mjs"
       - "scripts/ci/diagnose-supabase-start.mjs"
       - "scripts/ci/diagnose-supabase-start.test.mjs"
       - "scripts/ci/start-supabase-ephemeral.sh"
@@ -48,6 +56,7 @@ on:
       - "scripts/ci/isolate-supabase-migration-failure.mjs"
       - "scripts/ci/isolate-supabase-migration-failure.test.mjs"
       - "scripts/ci/select-e2e-sql-plan.mjs"
+      - "scripts/ci/select-e2e-sql-plan.test.mjs"
       - "scripts/ci/ci-timing-report.mjs"
       - ".github/workflows/supabase-sql-proof.yml"
       - "package.json"
@@ -92,6 +101,8 @@ jobs:
           EVENT_BEFORE: ${{ github.event.before }}
           EVENT_SHA: ${{ github.sha }}
           VALIDATION_MODE: ${{ inputs.validation_mode }}
+          WORKFLOW_PROOF_MODE: ${{ inputs.mode }}
+          TARGET_SQL_FILES: ${{ inputs.sql_targets }}
         run: node scripts/ci/select-e2e-sql-plan.mjs
 
   sql-proof:
@@ -144,6 +155,8 @@ jobs:
 
       - name: Audit canonical migration tree and SQL syntax
         shell: bash
+        env:
+          SQL_PROOF_TARGETS: ${{ needs.plan.outputs.sql_proof_targets }}
         run: |
           set -euo pipefail
           npm run audit:supabase-migration-trees
@@ -157,6 +170,10 @@ jobs:
               mapfile -t sql_files < <(git diff --name-only "$base_sha" "$GITHUB_SHA" -- 'apps/web/supabase/migrations/**/*.sql' 'apps/web/supabase/tests/**/*.sql' 'e2e/**/*.sql')
             fi
           fi
+          IFS=',' read -r -a selected_sql_targets <<< "$SQL_PROOF_TARGETS"
+          for target in "${selected_sql_targets[@]}"; do
+            [[ "$target" == *.sql ]] && sql_files+=("$target")
+          done
           args=(scripts/ci/validate-sql-syntax.mjs "--ref=$GITHUB_SHA")
           for file in "${sql_files[@]}"; do
             [[ -n "$file" ]] && args+=("--changed-file=$file")

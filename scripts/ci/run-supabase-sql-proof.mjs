@@ -27,6 +27,7 @@ const applicationContractDirectory = "apps/web/supabase/tests";
 const e2eContractDirectory = "e2e";
 const MAX_CAPTURED_PROCESS_BYTES = 1024 * 1024;
 const DEFAULT_PROCESS_TIMEOUT_MS = 8 * 60 * 1000;
+const EVIDENCE_ARTIFACT = "artifacts/ci/supabase-sql-evidence.json";
 
 const CONTRACT_MARKERS = new Map([
   ["apps/web/supabase/tests/action-participant-individual-impact-optimistic-concurrency.sql", "EXECUTED_DB_CONTRACT: optimistic individual-impact revision, partial PATCH, authorization withdrawal and idempotent retry contract passed"],
@@ -426,7 +427,7 @@ export function classifyProofFailure({ output = "", code = null, signal = null, 
   if (timedOut || signal) {
     category = "PROCESS_INTERRUPTED";
     origin = "PROCESS";
-  } else if (/\bfixture (?:is )?(?:invalid|malformed)\b/i.test(text)) {
+  } else if (/\bfixture (?:is )?(?:invalid|malformed)\b/i.test(text) || /\bPROOF_PHASE=fixture(?:[._-]|\b)/i.test(text)) {
     category = "FIXTURE_INVALID";
     origin = "FIXTURE_DIAGNOSTIC";
   } else if (/\bPROOF_EXPECTED_ERROR_ASSERTION=1\b/i.test(text)) {
@@ -457,7 +458,15 @@ function pgTapCounts(output, planned = null) {
   const failed = assertions.filter((line) => /^\s*not ok\b/i.test(line)).length;
   const plan = lines.map(parsePlanLine).find((value) => value !== null) ?? planned;
   const summaryTests = String(output ?? "").match(/\bTests\s*=\s*(\d+)\b/i)?.[1];
-  return { planned: plan ?? null, executed: assertions.length || (summaryTests ? Number(summaryTests) : null), failed };
+  const summaryFailed = String(output ?? "").match(/\bFailed\s*=\s*(\d+)\b/i)?.[1];
+  const executed = assertions.length || (summaryTests ? Number(summaryTests) : null);
+  const failedCount = assertions.length > 0 ? failed : summaryFailed ? Number(summaryFailed) : null;
+  return {
+    planned: plan ?? null,
+    executed,
+    passed: executed === null || failedCount === null ? null : Math.max(0, executed - failedCount),
+    failed: failedCount,
+  };
 }
 
 export function runCommand(command, args, { logName, env = trustedCommandEnvironment(process.env, [command]), timeoutMs = DEFAULT_PROCESS_TIMEOUT_MS } = {}) {
@@ -550,6 +559,7 @@ function baseRecord(path, category) {
     path,
     category,
     contentSha256: createHash("sha256").update(content).digest("hex"),
+    evidenceArtifact: EVIDENCE_ARTIFACT,
     status: "NOT_RUN",
     outcome: "NOT_RUN",
   };
@@ -604,6 +614,14 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "PASS";
     record.details = validate(result.output);
+    if (record.category === "PGTAP" && record.details) {
+      record.counts = {
+        planned: record.details.planned ?? record.expectedAssertions ?? null,
+        executed: record.details.executed ?? null,
+        passed: record.details.passed ?? null,
+        failed: record.details.failures ?? 0,
+      };
+    }
   } catch (error) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
@@ -646,20 +664,27 @@ export async function runSupabaseSqlProof({ sha, run = true, commandRunner = run
   const priorStages = readExistingWorkflowStages(candidate, evidencePath);
   const report = createEvidenceReport(candidate, { inventorySqlProofs, prioritizePaths, baseRecord, migrationEvidence });
   if (priorStages.length > 0) report.workflowStages = WORKFLOW_STAGES.map((stage) => priorStages.find((entry) => entry.stage === stage) ?? stageRecord(stage));
-  const requestedTargets = (
-    Array.isArray(targets)
-      ? targets
-      : String(process.env.CMM_SUPABASE_SQL_TARGETS ?? "").split(",")
-  ).map((value) => normalizePath(value.trim())).filter(Boolean);
+  const configuredTargets = Array.isArray(targets)
+    ? targets
+    : String(process.env.CMM_SUPABASE_SQL_TARGETS ?? "").trim() === ""
+      ? []
+      : String(process.env.CMM_SUPABASE_SQL_TARGETS).split(",");
+  const rawRequestedTargets = configuredTargets.map((value) => String(value ?? "").trim());
+  if (rawRequestedTargets.length > 0 && rawRequestedTargets.some((value) => value === "")) {
+    throw new Error("SQL proof target list contains an empty entry.");
+  }
+  const requestedTargets = rawRequestedTargets.map(normalizePath).filter(Boolean);
   if (requestedTargets.length > 0) {
-    const requestedSet = new Set(requestedTargets);
-    const knownPaths = new Set(report.records.map((record) => record.path));
+    const uniqueTargets = [...new Set(requestedTargets)];
+    const requestedSet = new Set(uniqueTargets);
+    const inventory = inventorySqlProofs();
+    const knownPaths = new Set([...inventory.pgtap, ...inventory.contracts, ...inventory.multisession]);
     const unknown = requestedTargets.filter((target) => !knownPaths.has(target));
     if (unknown.length > 0) {
       throw new Error(`Unknown SQL proof target(s): ${unknown.join(", ")}`);
     }
     report.selectionMode = "targeted";
-    report.selectedTargets = requestedTargets;
+    report.selectedTargets = uniqueTargets;
     report.records = report.records.filter((record) => requestedSet.has(record.path));
   } else {
     report.selectionMode = "full";
@@ -731,7 +756,9 @@ export async function runSupabaseSqlProof({ sha, run = true, commandRunner = run
           ...(record.failure?.constraint ? { constraint: record.failure.constraint } : {}),
           ...(record.failure?.errorCode ? { errorCode: record.failure.errorCode } : {}),
           ...(record.failure?.routine ? { routine: record.failure.routine } : {}),
+          ...(record.failure?.failedAssertions ? { failedAssertions: record.failure.failedAssertions } : {}),
           ...(record.counts ? { counts: record.counts } : {}),
+          evidenceArtifact: record.evidenceArtifact ?? EVIDENCE_ARTIFACT,
         };
       }
     }

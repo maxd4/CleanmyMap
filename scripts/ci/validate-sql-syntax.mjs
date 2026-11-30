@@ -6,8 +6,13 @@ import PgQueryModule from "pg-query-emscripten";
 import { splitSqlStatements } from "./supabase-migration-sql.mjs";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const SQL_PATH = /^(?:apps\/web\/supabase\/(?:migrations|tests)\/.*\.sql|e2e\/.*\.sql)$/u;
+const SQL_PATH = /^(?:apps\/web\/supabase\/(?:migrations|tests)\/.*\.sql|apps\/web\/supabase\/schema-catalog\.READ_ONLY\.sql|e2e\/.*\.sql)$/u;
+const PGTAP_PATH = /^apps\/web\/supabase\/tests\/.*\.pgtap\.sql$/u;
 const MODIFYING_STATEMENTS = new Set(["InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"]);
+const PGTAP_ASSERTIONS = new Set([
+  "alike", "bag_eq", "col_not_null", "function_privs_are", "has_column", "has_function",
+  "has_index", "has_table", "is", "isnt", "lives_ok", "ok", "results_eq", "set_eq", "throws_ok",
+]);
 
 function lineAndColumn(sql, cursorPosition) {
   const position = Math.max(0, Number(cursorPosition ?? 1) - 1);
@@ -60,6 +65,46 @@ function findInvalidNestedModifyingCtes(parseTree, sql, sourceOffset = 0) {
   return errors;
 }
 
+function functionName(call) {
+  return call?.funcname?.map((part) => part?.String?.sval).filter(Boolean).at(-1)?.toLowerCase() ?? null;
+}
+
+function findTopLevelPgTapCalls(parseTree) {
+  const calls = [];
+  for (const statement of parseTree?.stmts ?? []) {
+    const select = statement?.stmt?.SelectStmt;
+    if (!select) continue;
+    for (const target of select.targetList ?? []) {
+      const call = target?.ResTarget?.val?.FuncCall;
+      const name = functionName(call);
+      if (name === "plan" || PGTAP_ASSERTIONS.has(name)) calls.push({ name, call });
+    }
+  }
+  return calls;
+}
+
+function validatePgTapPlan(calls, filePath, sql) {
+  const plans = calls.filter(({ name }) => name === "plan");
+  const assertions = calls.filter(({ name }) => PGTAP_ASSERTIONS.has(name));
+  const location = ({ call, sourceOffset = 0 }) => {
+    const { line, column } = lineAndColumn(sql, sourceOffset + Number(call?.location ?? 0) + 1);
+    return { filePath, line, column };
+  };
+  if (plans.length !== 1) {
+    return [{ filePath, line: 1, column: 1, message: `pgTAP source must declare exactly one plan(n); found ${plans.length}` }];
+  }
+
+  const plan = plans[0].call;
+  const value = plan.args?.length === 1 ? plan.args[0]?.A_Const?.ival?.ival : null;
+  if (!Number.isSafeInteger(value) || value < 1) {
+    return [{ ...location(plans[0]), message: "pgTAP plan(n) must use one positive integer literal" }];
+  }
+  if (value !== assertions.length) {
+    return [{ ...location(plans[0]), message: `pgTAP plan mismatch: plan(${value}) declares ${assertions.length} top-level assertions` }];
+  }
+  return [];
+}
+
 export function isSqlValidationPath(filePath) {
   return SQL_PATH.test(String(filePath).replaceAll("\\", "/"));
 }
@@ -71,6 +116,7 @@ export async function validateSqlText(sql, filePath = "<input>") {
   // file so a valid file cannot inherit a corrupted parse buffer.
   const pgQuery = await new PgQueryModule();
   const errors = [];
+  const pgTapCalls = [];
 
   let searchFrom = 0;
   for (const statement of splitSqlStatements(source)) {
@@ -87,8 +133,13 @@ export async function validateSqlText(sql, filePath = "<input>") {
       });
     } else {
       errors.push(...findInvalidNestedModifyingCtes(parsed.parse_tree, source, sourceOffset));
+      if (PGTAP_PATH.test(String(filePath).replaceAll("\\", "/"))) {
+        pgTapCalls.push(...findTopLevelPgTapCalls(parsed.parse_tree).map((call) => ({ ...call, sourceOffset })));
+      }
     }
   }
+
+  if (PGTAP_PATH.test(String(filePath).replaceAll("\\", "/"))) errors.push(...validatePgTapPlan(pgTapCalls, filePath, source));
 
   return {
     filePath,

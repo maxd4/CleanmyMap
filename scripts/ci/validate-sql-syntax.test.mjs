@@ -38,3 +38,48 @@ test("does not inspect an unrelated non-SQL path", async () => {
   const result = await validateSqlText("select 1;", "unrelated.ts");
   assert.equal(result.ok, true);
 });
+
+test("checks pgTAP plans from parsed top-level assertion calls, ignoring comments and SQL strings", async () => {
+  const sql = [
+    "-- select ok(false, 'comment is not an assertion');",
+    "begin;",
+    "select plan(2);",
+    "select ok(true, 'first assertion');",
+    "select results_eq('select 1', 'select 1', 'second assertion');",
+    "select finish();",
+    "rollback;",
+  ].join("\n");
+  const result = await validateSqlText(sql, "apps/web/supabase/tests/plan-contract.pgtap.sql");
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+});
+
+test("rejects pgTAP plan mismatches before PostgreSQL execution", async () => {
+  const result = await validateSqlText([
+    "select plan(3);",
+    "select ok(true, 'one');",
+    "select is(1, 1, 'two');",
+  ].join("\n"), "apps/web/supabase/tests/plan-mismatch.pgtap.sql");
+  assert.equal(result.ok, false);
+  assert.equal(result.errors[0].line, 1);
+  assert.match(result.errors[0].message, /plan\(3\) declares 2 top-level assertions/);
+});
+
+test("rejects missing, duplicate, non-literal and non-positive pgTAP plans", async () => {
+  const fixtures = [
+    ["select ok(true, 'missing plan');", /exactly one plan\(n\); found 0/],
+    ["select plan(1); select plan(1); select ok(true, 'duplicate');", /exactly one plan\(n\); found 2/],
+    ["select plan(current_setting('app.plan')::integer); select ok(true, 'dynamic');", /positive integer literal/],
+    ["select plan(0);", /positive integer literal/],
+  ];
+  for (const [sql, expected] of fixtures) {
+    const result = await validateSqlText(sql, "apps/web/supabase/tests/invalid-plan.pgtap.sql");
+    assert.equal(result.ok, false);
+    assert.match(result.errors[0].message, expected);
+  }
+});
+
+test("includes the read-only Supabase schema catalog in targeted SQL syntax validation", async () => {
+  const sql = await readFile(resolve(root, "apps/web/supabase/schema-catalog.READ_ONLY.sql"), "utf8");
+  const result = await validateSqlText(sql, "apps/web/supabase/schema-catalog.READ_ONLY.sql");
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+});
