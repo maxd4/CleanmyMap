@@ -727,8 +727,10 @@ si l'opérateur identifie et stabilise explicitement cette source.
 Le runner refuse les mesures hors d'une matérialisation `DYNAMIC_CANDIDATE`
 propre attestée par `candidate-lifecycle.mjs`. Il enregistre le SHA et l'arbre
 attestés, le blob Git du runner, l'identifiant et l'empreinte des manifestes du
-build servi. Chaque navigation doit charger un asset dont l'identifiant de
-build correspond à ce build. Le serveur doit annoncer
+build servi, y compris les chemins et contenus des assets statiques produits.
+Chaque navigation doit charger au moins deux assets statiques présents dans
+ce build; le runner conserve les assets observés dans le contexte pour vérifier
+les rechargements chauds qui réutilisent le cache. Le serveur doit annoncer
 `CMM_PERF_SERVER_PROFILE=next-start-candidate-build` et
 `CMM_PERF_BUILD_DIR` doit viser le dossier de sortie du build dans le candidat.
 Le build et l'arbre source sont re-vérifiés à la fin ; toute mutation invalide

@@ -3,7 +3,7 @@
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chromium, firefox, webkit } from "@playwright/test";
@@ -87,8 +87,10 @@ const requireAuth = process.env.CMM_PERF_REQUIRE_AUTH === "1";
 const buildDirectory = path.resolve(process.env.CMM_PERF_BUILD_DIR ?? path.join(root, "apps/web/.next"));
 const serverBuildId = (await readFile(path.join(buildDirectory, "BUILD_ID"), "utf8")).trim();
 const buildAssetPaths = new Set();
-for (const filename of ["build-manifest.json", "app-build-manifest.json"]) {
-  const manifest = JSON.parse(await readFile(path.join(buildDirectory, filename), "utf8"));
+for (const filename of ["build-manifest.json", "app-build-manifest.json", "server/app-build-manifest.json"]) {
+  const contents = await readFile(path.join(buildDirectory, filename), "utf8").catch(() => null);
+  if (!contents) continue;
+  const manifest = JSON.parse(contents);
   const collectAssets = (value) => {
     if (Array.isArray(value)) {
       for (const entry of value) collectAssets(entry);
@@ -100,13 +102,39 @@ for (const filename of ["build-manifest.json", "app-build-manifest.json"]) {
   };
   collectAssets(manifest);
 }
+const collectStaticAssets = async (directory, relativePath = "") => {
+  const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const childRelativePath = path.join(relativePath, entry.name);
+    const absolutePath = path.join(directory, entry.name);
+    if (entry.isDirectory()) await collectStaticAssets(absolutePath, childRelativePath);
+    else if (entry.isFile()) buildAssetPaths.add(`/_next/static/${childRelativePath.replaceAll("\\", "/")}`);
+  }
+};
+await collectStaticAssets(path.join(buildDirectory, "static"));
 if (buildAssetPaths.size === 0) throw new Error("Attested build manifests contain no static assets to verify served pages.");
-const buildFingerprint = createHash("sha256");
-for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
-  const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
-  if (contents) { buildFingerprint.update(filename); buildFingerprint.update(contents); }
-}
-const buildFingerprintSha256 = buildFingerprint.digest("hex");
+const fingerprintBuild = async () => {
+  const fingerprint = createHash("sha256");
+  for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "server/app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
+    const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
+    if (contents) { fingerprint.update(filename); fingerprint.update(contents); }
+  }
+  const addStaticFiles = async (directory, relativePath = "") => {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const childRelativePath = path.join(relativePath, entry.name);
+      const absolutePath = path.join(directory, entry.name);
+      if (entry.isDirectory()) await addStaticFiles(absolutePath, childRelativePath);
+      else if (entry.isFile()) {
+        fingerprint.update(childRelativePath.replaceAll("\\", "/"));
+        fingerprint.update(await readFile(absolutePath));
+      }
+    }
+  };
+  await addStaticFiles(path.join(buildDirectory, "static"));
+  return fingerprint.digest("hex");
+};
+const buildFingerprintSha256 = await fingerprintBuild();
 if (process.env.CMM_PERF_SERVER_PROFILE !== "next-start-candidate-build") {
   throw new Error("CMM_PERF_SERVER_PROFILE must identify next-start-candidate-build for candidate-attributed measurements.");
 }
@@ -512,12 +540,7 @@ const finalAttestation = verifyDynamicCandidateMaterialization({ repositoryRoot:
 if (!finalAttestation.verified || finalAttestation.proofSha !== candidateAttestation.proofSha) {
   throw new Error("Candidate source tree changed during the performance run; discarding measurements.");
 }
-const finalBuildFingerprint = createHash("sha256");
-for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
-  const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
-  if (contents) { finalBuildFingerprint.update(filename); finalBuildFingerprint.update(contents); }
-}
-if (finalBuildFingerprint.digest("hex") !== buildFingerprintSha256) throw new Error("Candidate build changed during measurement; discarding results.");
+if (await fingerprintBuild() !== buildFingerprintSha256) throw new Error("Candidate build changed during measurement; discarding results.");
 const insufficientGroups = summary.filter((group) => group.sampleCount < 5);
 const reportPath = path.join(outputDirectory, "route-performance.json");
 await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
