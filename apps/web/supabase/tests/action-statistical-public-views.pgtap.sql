@@ -34,7 +34,8 @@ insert into public.actions (
   department_name, status, action_phase, moderation_visibility, access_mode,
   review_state, published_at, data_provenance, action_context, action_context_source,
   waste_kg, cigarette_butts, volunteers_count, children_count, adult_count,
-  retired_count, duration_minutes, latitude, longitude, notes, preparation_data
+  retired_count, duration_minutes, latitude, longitude, notes, preparation_data,
+  derived_geometry_kind, derived_geometry_geojson, geometry_source, geometry_confidence
 ) values (
   '00000000-0000-0000-0000-000000000705', 'statistical-public-views-test',
   current_date - 1, 'Public statistical view', '75', 'Paris', 'approved',
@@ -42,7 +43,8 @@ insert into public.actions (
   timezone('utc', now()), 'real', 'citizen', 'explicit', 20, 100, 10, 2, 7, 1, 30,
   48.8566, 2.3522,
   E'Texte public de collecte\n[CMM-META]{"associationName":"Association publique","groupJoinEnabled":true,"placeType":"park","departureLocationLabel":"Départ public","routeStyle":"direct","routeAdjustmentMessage":"Passage public","submissionMode":"complete","wasteMeasurementMethod":"balance_au_sol","cigaretteButtsKg":1.2,"wasteBreakdown":{"recyclablesKg":2.5,"privateWaste":"private-breakdown"},"createdByClerkId":"private-notes-identity","organizerEmail":"private-organizer@example.test","logisticsNotes":"private-logistics","invite_link":"private-invite","hidden":"private-hidden","test":"private-test","internal":"private-internal"}',
-   '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85,"private-coordinate-metadata"],[2.36,48.86,{"private":"private-coordinate-object"}], ["private-malformed-line"]]],"traceCount":1.5,"individualDistancesKm":[1.25,-2,"private-distance"],"sources":["gps_tracking","private-source"],"coverageVersion":"private-coverage-version","privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb
+   '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"routeObservedDistanceKm":1.25,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85,"private-coordinate-metadata"],[2.36,48.86,{"private":"private-coordinate-object"}], ["private-malformed-line"]]],"traceCount":1.5,"individualDistancesKm":[1.25,-2,"private-distance"],"sources":["gps_tracking","private-source"],"coverageVersion":"private-coverage-version","privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb,
+  'polyline', '{"type":"LineString","coordinates":[[2.35,48.85],[2.36,48.86]]}', 'gpx_import', 1
 );
 
 insert into public.trash_spotter_spots (
@@ -55,8 +57,9 @@ insert into public.trash_spotter_spots (
 
 select ok(
   (select notes like '%private-notes-identity%' and preparation_data::text like '%private-preparation%'
+      and preparation_data -> 'observedCoverage' -> 'coordinates' = '[[[2.35,48.85],[2.36,48.86]]]'::jsonb
    from public.actions where id = '00000000-0000-0000-0000-000000000705'),
-  'synthetic source fixture contains private notes and preparation metadata before projection'
+  'synthetic source fixture retains private notes while geometry triggers rebuild canonical coverage'
 );
 select ok(
   (select notes like '%private-organizer-phone%' and created_by_clerk_id = 'private-spot-identity'
@@ -191,7 +194,7 @@ select is(
 select is(
   (select observed_coverage -> 'sources' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  '["gps_tracking"]'::jsonb,
+  '["gpx_import"]'::jsonb,
   'anon RPC retains allowlisted geometry sources'
 );
 select is(
@@ -281,7 +284,7 @@ select is(
 select is(
   (select observed_coverage -> 'sources' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  '["gps_tracking"]'::jsonb,
+  '["gpx_import"]'::jsonb,
   'authenticated RPC retains allowlisted geometry sources'
 );
 select is(
@@ -423,8 +426,8 @@ select is(
 select is(
   (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
-  1::bigint,
-  'rehabilitation with the same published payload does not create a historical duplicate'
+  2::bigint,
+  'rehabilitation records the geometry-normalized preparation as a new snapshot'
 );
 
 set local role anon;
@@ -472,8 +475,8 @@ select is(
 select is(
   (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
-  1::bigint,
-  'revocation preserves the original snapshot without adding a historical duplicate'
+  2::bigint,
+  'revocation preserves both the original and geometry-normalized historical snapshots'
 );
 
 select * from finish();

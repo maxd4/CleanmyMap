@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(42);
 
 select has_column('public', 'app_messages', 'spogomi_event_id', 'event id is stored on canonical chat messages');
 select has_column('public', 'app_messages', 'spogomi_room', 'room is stored on canonical chat messages');
@@ -24,33 +24,41 @@ select set_config('request.jwt.claim.role', 'service_role', true);
 reset role;
 set local role postgres;
 
-insert into public.actions (id, created_by_clerk_id, action_date, location_label, status) values
+select lives_ok($$insert into public.actions (id, created_by_clerk_id, action_date, location_label, status) values
   ('a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', current_date, 'Synthetic chat event one', 'pending'),
   ('a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', current_date, 'Synthetic chat event two', 'pending'),
   ('a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', current_date, 'Synthetic draft event', 'pending'),
   ('a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', current_date, 'Synthetic cancelled event', 'pending'),
-  ('a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', current_date, 'Synthetic archived event', 'pending');
-insert into public.profiles (id, display_name, role_label) values
+  ('a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', current_date, 'Synthetic archived event', 'pending')$$,
+  'synthetic action fixture rows can be created'
+);
+select lives_ok($$insert into public.profiles (id, display_name, role_label) values
   ('chat-fixture-member', 'Chat fixture member', 'benevole'),
   ('chat-fixture-admin', 'Chat fixture admin', 'admin')
-on conflict (id) do nothing;
-insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, location_label, mode, state, starts_at, regulation_version, public_visibility) values
+on conflict (id) do nothing$$,
+  'synthetic chat profiles can be created'
+);
+select lives_ok($$insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, location_label, mode, state, starts_at, regulation_version, public_visibility) values
   ('b1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', 'Chat event one', 'Paris', 'casual', 'registration_open', now(), 'chat-v1', 'published'),
   ('b1000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', 'Chat event two', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'published'),
   ('b1000000-0000-4000-8000-000000000003', 'a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', 'Chat draft event', 'Lyon', 'casual', 'draft', now(), 'chat-v1', 'private'),
   ('b1000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', 'Chat cancelled event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private'),
-  ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private');
+  ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private')$$,
+  'synthetic event rows can be created in states where participants may join'
+);
 
-insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
+select lives_ok($$insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000002', 'chat-e2-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000003', 'chat-draft-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000004', 'chat-cancelled-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000005', 'chat-archived-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-unlinked', 'Unlinked', 'registered', 'unlinked', null),
-  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'unlinked', null);
+  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'unlinked', null)$$,
+  'participant fixtures satisfy identity and event lifecycle constraints'
+);
 
-update public.spogomi_events
+select lives_ok($$update public.spogomi_events
 set state = case id
   when 'b1000000-0000-4000-8000-000000000002' then 'certified'
   when 'b1000000-0000-4000-8000-000000000004' then 'cancelled'
@@ -61,6 +69,8 @@ where id in (
   'b1000000-0000-4000-8000-000000000002',
   'b1000000-0000-4000-8000-000000000004',
   'b1000000-0000-4000-8000-000000000005'
+)$$,
+  'fixture events can transition to terminal states after membership setup'
 );
 
 set local role service_role;
