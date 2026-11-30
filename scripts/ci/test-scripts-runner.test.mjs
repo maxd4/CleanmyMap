@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   discoverScriptTestFiles,
   EXCLUSIVE_SCRIPT_TEST_FILES,
+  parseJUnitTimingSummary,
   partitionScriptTestFiles,
   SCRIPT_TEST_ROOTS,
 } from "./run-script-tests.mjs";
@@ -64,6 +65,25 @@ test("the canonical Node runner covers root and Web script tests", () => {
 test("the canonical runner explicitly includes the restore backup test path", () => {
   const discovered = discoverScriptTestFiles();
   assert.ok(discovered.some((file) => file.startsWith("apps/web/scripts/") && file.includes("restore")));
+});
+
+test("JUnit timing telemetry groups tests by suite without treating skipped tests as passes", () => {
+  const report = [
+    '<testsuites><testcase name="fast" time="0.25" classname="test" file="C:\\repo\\scripts\\fast.test.mjs"></testcase>',
+    '<testcase name="skipped" time="0" classname="test" file="C:\\repo\\scripts\\fast.test.mjs"><skipped/></testcase>',
+    '<testcase name="slow" time="1.5" classname="test" file="C:\\repo\\scripts\\nested\\slow.test.mjs"><failure message="assertion"/></testcase></testsuites>',
+  ].join("");
+  const timing = parseJUnitTimingSummary(report, "C:\\repo");
+
+  assert.equal(timing.tests, 3);
+  assert.equal(timing.failed, 1);
+  assert.equal(timing.skipped, 1);
+  assert.deepEqual(timing.suites.map(({ path: suitePath }) => suitePath), [
+    "scripts/nested/slow.test.mjs",
+    "scripts/fast.test.mjs",
+  ]);
+  assert.equal(timing.suites[1].testCaseSeconds, 0.25);
+  assert.equal(timing.suites[1].skipped, 1);
 });
 
 test("discoverScriptTestFiles matches an independent inventory of the four historical globs without duplicates", () => {

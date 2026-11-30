@@ -3,6 +3,7 @@
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
+import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
@@ -58,12 +59,15 @@ export function runNodeCoverage({
   coveragePolicy = COVERAGE_ENFORCEMENT_POLICY,
 } = {}) {
   let identity;
+  const candidateStartedAt = performance.now();
   try {
     identity = candidateIdentity({ repositoryRoot, scope: "node" });
   } catch (error) {
+    console.log(`NODE_COVERAGE_CANDIDATE_PREFLIGHT_SECONDS: ${((performance.now() - candidateStartedAt) / 1000).toFixed(3)} status=FAIL`);
     console.error(`Node coverage candidate identity is not exact: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
+  console.log(`NODE_COVERAGE_CANDIDATE_PREFLIGHT_SECONDS: ${((performance.now() - candidateStartedAt) / 1000).toFixed(3)} status=${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"}`);
 
   const executionEnvironment = { ...process.env };
   if (identity?.verified) {
@@ -74,12 +78,14 @@ export function runNodeCoverage({
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (node)`);
 
   if (coveragePolicy.suspension?.active === true) {
+    const testsStartedAt = performance.now();
     const tests = spawn(npmExecutable, ["run", "test:scripts"], {
       cwd: repositoryRoot,
       stdio: "inherit",
       windowsHide: true,
       env: executionEnvironment,
     });
+    console.log(`NODE_COVERAGE_BEHAVIORAL_SECONDS: ${((performance.now() - testsStartedAt) / 1000).toFixed(3)} status=${tests.status === 0 ? "PASS" : "FAIL"}`);
     if (tests.error) {
       console.error(`Node behavioral tests could not start: ${tests.error.message}`);
       return tests.status ?? 1;
@@ -88,12 +94,14 @@ export function runNodeCoverage({
   }
 
   for (const command of nodeCoverageCommands({ c8Executable, npmExecutable })) {
+    const commandStartedAt = performance.now();
     const result = spawn(command.executable, command.args, {
       cwd: repositoryRoot,
       stdio: "inherit",
       windowsHide: true,
       env: executionEnvironment,
     });
+    console.log(`NODE_COVERAGE_C8_PIPELINE_SECONDS: ${((performance.now() - commandStartedAt) / 1000).toFixed(3)} status=${result.status === 0 ? "PASS" : "FAIL"}`);
     if (result.error) {
       console.error(`Node coverage producer could not start: ${result.error.message}`);
       return result.status ?? 1;
@@ -101,12 +109,14 @@ export function runNodeCoverage({
     if (result.status !== 0) return result.status ?? 1;
   }
 
+  const publicationStartedAt = performance.now();
   const proof = spawn(nodeExecutable, ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=node"], {
     cwd: repositoryRoot,
     stdio: "inherit",
     windowsHide: true,
     env: executionEnvironment,
   });
+  console.log(`NODE_COVERAGE_PUBLICATION_PROOF_SECONDS: ${((performance.now() - publicationStartedAt) / 1000).toFixed(3)} status=${proof.status === 0 ? "PASS" : "FAIL"}`);
   if (proof.error) {
     console.error(`Node coverage publication could not start: ${proof.error.message}`);
     return proof.status ?? 1;

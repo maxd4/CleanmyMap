@@ -12,6 +12,11 @@ workflows, Dependabot et les autres contrôles versionnés sous `.github/`.
 - conserver CodeQL, les checks CI et les règles de protection attendues ;
 - maintenir une `concurrency` cohérente avec le workflow et un
   `cancel-in-progress` adapté à sa nature ;
+- pour le workflow `ci`, garder le groupe `FULL` distinct de `DEVELOPMENT` et
+  laisser finir l'exécution active (`cancel-in-progress: false`). GitHub ne
+  conserve qu'une exécution en attente par groupe et remplace l'attente par la
+  plus récente ; les pushes successifs ne doivent donc pas interrompre une
+  validation en cours ni accumuler des campagnes anciennes ;
 - conserver le cache npm basé sur le lockfile canonique `package-lock.json`.
 
 Les workflows actuels appliquent notamment des permissions globales vides,

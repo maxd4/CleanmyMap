@@ -71,6 +71,16 @@ Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED=false`, le runner Web ciblé mesure tout
 
 `DEVELOPMENT`, `FULL` et `RELEASE` sont des profils de validation, pas des états de livraison et ne modifient pas les règles R01–R12. Les procédures canoniques définissent les contrôles exigés par une opération ; l'étendue supplémentaire reste proportionnée au risque conformément à R09. Un préflight Supabase et une publication Git sont des opérations indépendantes ; l'application DB suit le runbook et ses preuves PostgreSQL.
 
+Le runner Node `scripts/ci/run-script-tests.mjs` garde le reporter `dot` pour
+la progression et le statut de chaque batch, et recueille en parallèle un
+rapport JUnit interne pour agréger les durées de cas par fichier de test.
+`test_case_seconds` est une somme de durées observées des cas (pas une durée
+murale par suite) ; `wall_seconds` mesure le temps du batch, et `total_wall_seconds`
+inclut découverte et lots parallèle/exclusif. Les métriques de
+`run-node-coverage.mjs` distinguent préflight, pipeline c8 et publication de
+preuve ; le pipeline c8 réunit encore l'exécution et la génération de rapports.
+Ne pas présenter son résidu comme la durée isolée de génération V8.
+
 Les scripts de validation et de publication préservent les changements étrangers et ne les incluent jamais par simple présence au démarrage. Les décisions d'attribution sont injectées explicitement par l'appelant ; les scripts ne les infèrent pas à partir du seul état dirty.
 Les empreintes structurelles par fichier et par itération restent liées au candidat, à la base, aux sources, aux tests exécutés, à la configuration et à la politique exacts ; les dénominateurs V8 sont conservés dans la preuve composite. Le booléen canonique `COVERAGE_ENFORCEMENT_SUSPENDED` gouverne tous les producteurs, vérificateurs et exigences d'artefacts : `true` suspend uniquement les obligations V8, `false` les rétablit sans changer seuils ni ratchets. Les tests comportementaux, l'identité exacte du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes de V8 restent obligatoires dans les deux états.
 

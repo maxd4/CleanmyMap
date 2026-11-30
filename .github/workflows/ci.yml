@@ -4,7 +4,7 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL' && 'FULL' || 'DEVELOPMENT' }}
-  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL') }}
+  cancel-in-progress: false
 
 on:
   push:

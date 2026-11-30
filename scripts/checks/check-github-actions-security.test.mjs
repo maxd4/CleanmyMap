@@ -168,6 +168,10 @@ assert.match(codeqlWorkflow, /category:\s*"\/language:javascript-typescript\/fir
 assert.match(codeqlWorkflow, /category:\s*"\/language:javascript-typescript\/vendor"/);
 
 assert.match(ciWorkflow, /jobs:\n  scope:/);
+const ciConcurrency = ciWorkflow.match(/^concurrency:\n[\s\S]*?(?=^on:)/m)?.[0] ?? "";
+assert.match(ciConcurrency, /group:.*validation_mode == 'FULL'.*DEVELOPMENT/);
+assert.match(ciConcurrency, /cancel-in-progress:\s*false/);
+assert.doesNotMatch(ciConcurrency, /cancel-in-progress:\s*true/);
 assert.match(ciWorkflow, /dependency_audit_relevant:/);
 assert.match(ciWorkflow, /security_tooling_relevant:/);
 const secretAuditJob = ciWorkflow.match(/  secret-audit:[\s\S]*?\n\n  dependency-audit:/)?.[0] ?? "";
