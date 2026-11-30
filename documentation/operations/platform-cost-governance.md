@@ -693,9 +693,16 @@ Le runner `scripts/performance/measure-browser-routes.mjs` mesure `/`,
 pour les modes `exhaustif`, `minimaliste` et `sobre`. Il refuse une origine
 distante. Lancer d'abord l'application locale puis le runner ; le rapport JSON
 est écrit sous `artifacts/performance/<runId>/`. Définir
-`CMM_PERF_SERVER_PROFILE` explicitement (par exemple `next-dev` ou
-`next-start-production-build`) pour qualifier la source.
-`CMM_PERF_REPETITIONS` accepte 5 à 20 répétitions (défaut 5). Le rapport
+`CMM_PERF_SERVER_PROFILE=next-start-candidate-build` et l'identifiant du build.
+Exécuter le runner depuis un candidat propre attesté, par exemple avec
+`node scripts/ci/run-dynamic-candidate-check.mjs --ref=<sha> --command=node --dependency-mode=reuse -- scripts/performance/measure-browser-routes.mjs` ; fournir au serveur l'URL localhost,
+`CMM_PERF_BUILD_DIR`, le profil de serveur requis et, pour une mesure
+authentifiée, l'état produit par le harness Clerk canonique. Les rapports sont
+écrits dans `artifacts/performance/<runId>/` du checkout canonique, hors de la
+matérialisation éphémère.
+`CMM_PERF_REPETITIONS` accepte 5 à 20 répétitions (défaut 5) ; chaque cellule
+doit conserver au moins cinq échantillons valides par état de contexte, sinon
+le runner échoue après avoir écrit le rapport diagnostique. Le rapport
 calcule par moteur/route/mode/cache la médiane, Q1, Q3, minimum, maximum et le
 nombre d'échantillons valides pour LCP, CLS, JavaScript transféré, requêtes,
 tâches longues, Event Timing et heap JS quand disponibles. Les variables
@@ -707,19 +714,30 @@ stockage local de chaque contexte puis vérifié dans l'attribut runtime
 Le test d'interaction de `/actions/map` ouvre les filtres, saisit « Paris » et
 attend la persistance locale avant de relever Event Timing et le temps de
 retour Playwright ; il réinitialise ensuite le filtre. Le temps de retour inclut
-le transport de l'automatisation et n'est pas une mesure INP. Pour isoler le
-rendu cartographique, la fixture par défaut `synthetic-map-v1-200` intercepte
-l'API et fournit 200 points synthétiques déterministes ; elle n'inclut donc pas
-le coût serveur ou réseau du backend. `CMM_PERF_MAP_FIXTURE=live-local` mesure
-l'API locale et son jeu de données courant, qui n'est déterministe que si
-l'opérateur identifie et stabilise explicitement cette source. Le rapport
-conserve l'identifiant non sensible de fixture, le SHA Git, une empreinte
-SHA-256 du diff et des fichiers non suivis, le build Next lorsqu'il existe, les
-versions navigateur, Node, Playwright et les caractéristiques de l'hôte.
+le transport de l'automatisation et n'est pas une mesure INP. Navigation,
+stabilisation et interaction sont des durées distinctes. Pour isoler le rendu
+cartographique, la fixture par défaut `synthetic-map-v1-200` intercepte l'API et
+fournit 200 points synthétiques déterministes ; elle n'inclut donc pas le coût
+serveur ou réseau du backend. Le routage Playwright désactive le cache HTTP :
+les rechargements synthétiques ne constituent pas une comparaison cache froid/
+chaud et sont étiquetés non comparables. `CMM_PERF_MAP_FIXTURE=live-local`
+mesure l'API locale et son jeu de données courant, qui n'est déterministe que
+si l'opérateur identifie et stabilise explicitement cette source.
+
+Le runner refuse les mesures hors d'une matérialisation `DYNAMIC_CANDIDATE`
+propre attestée par `candidate-lifecycle.mjs`. Il enregistre le SHA et l'arbre
+attestés, le blob Git du runner, l'identifiant et l'empreinte des manifestes du
+build servi. Chaque navigation doit charger un asset dont l'identifiant de
+build correspond à ce build. Le serveur doit annoncer
+`CMM_PERF_SERVER_PROFILE=next-start-candidate-build` et
+`CMM_PERF_BUILD_DIR` doit viser le dossier de sortie du build dans le candidat.
+Le build et l'arbre source sont re-vérifiés à la fin ; toute mutation invalide
+la campagne.
 
 Chaque répétition distingue un contexte navigateur neuf d'un rechargement dans
-le même contexte. « Froid » signifie donc cache HTTP de contexte neuf, pas cache
-serveur, système de fichiers ou réseau froid. Le profil par défaut est un
+le même contexte. Pour `live-local`, « frais » et « rechargement même contexte »
+décrivent l'état du cache HTTP du navigateur ; le cache serveur, système de
+fichiers ou réseau n'est pas froid. Le profil par défaut est un
 viewport desktop 1440 × 900, sur l'hôte courant (virtualisation non vérifiée) ;
 il ne simule pas un téléphone et ne prouve pas Safari sur macOS/iOS réel. Une
 exécution sur Next.js en développement ne constitue pas un chiffre de
@@ -727,8 +745,16 @@ production : comparer les
 mêmes versions, build, données, session, matériel, viewport, modes et état de
 cache avant/après, idéalement sur build optimisé.
 
-Le runner enregistre LCP, CLS, ressources/requêtes et octets JavaScript
-transférés, tâches longues et métadonnées de réponses API. Pour une API locale,
+Le runner enregistre LCP, CLS, ressources/requêtes et tailles JavaScript
+transférée, encodée et décodée séparément. `transferSize=0` reste ambigu entre
+cache local et absence de `Timing-Allow-Origin`; il n'est jamais converti en
+taille encodée ni présenté seul comme une preuve de cache hit. Les métriques CLS,
+Long Tasks et Event Timing gardent une valeur nulle distincte d'une métrique
+indisponible. Les échantillons sont acceptés uniquement si statut, URL finale,
+mode d'affichage et contenu caractéristique correspondent ; l'authentification
+effective est exigée avec `CMM_PERF_REQUIRE_AUTH=1`. Les échantillons invalides
+restent dans le rapport avec leurs motifs mais sont exclus des statistiques,
+lesquelles publient aussi le nombre d'exclusions par cause. Pour une API locale,
 il conserve uniquement le nombre d'éléments et leurs recouvrements en mémoire,
 jamais leurs contenus ou identifiants dans le rapport. INP n'est
 pas mesuré sans interaction métier représentative ; les durées Event Timing

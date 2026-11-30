@@ -8,6 +8,8 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "../../e2e/browser-validation-consent.mjs";
+import { summarizeSamples, validateSample, didMapApiReachQuietPeriod } from "./measurement-quality.mjs";
+import { isVerifiedDynamicCandidateEvidence, verifyDynamicCandidateMaterialization } from "../ci/validation-evidence.mjs";
 
 const origin = process.env.CMM_PERF_BASE_URL ?? "http://localhost:3000";
 const parsedOrigin = new URL(origin);
@@ -43,10 +45,17 @@ const mapReadyTimeoutMs = Math.max(1000, Math.min(15000, Number(process.env.CMM_
 const runId = new Date().toISOString().replaceAll(":", "-");
 const root = process.cwd();
 const playwrightPackage = JSON.parse(await readFile(path.join(root, "node_modules", "@playwright", "test", "package.json"), "utf8"));
-const outputDirectory = path.join(root, "artifacts", "performance", runId);
-const gitSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-const dirtyPaths = execFileSync("git", ["status", "--short"], { cwd: root, encoding: "utf8" })
-  .split(/\r?\n/u).filter(Boolean).map((line) => line.slice(3));
+const gitSha = process.env.CMM_DYNAMIC_CANDIDATE_SHA;
+const canonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
+const candidateRoot = process.env.CMM_DYNAMIC_CANDIDATE_ROOT;
+if (!gitSha || !canonicalRoot || !candidateRoot || path.resolve(candidateRoot) !== root) {
+  throw new Error("Run measurements only inside an attested immutable DYNAMIC_CANDIDATE materialization.");
+}
+const candidateAttestation = verifyDynamicCandidateMaterialization({ repositoryRoot: canonicalRoot, candidateRoot, candidateSha: gitSha });
+if (!candidateAttestation.verified || !isVerifiedDynamicCandidateEvidence(candidateAttestation, gitSha, candidateAttestation.candidateTreeSha)) {
+  throw new Error(`Candidate attestation failed: ${candidateAttestation.reason ?? "invalid proof"}`);
+}
+const outputDirectory = path.join(canonicalRoot, "artifacts", "performance", runId);
 const consentState = process.env.CMM_PERF_STORAGE_STATE
   ? JSON.parse(await readFile(path.resolve(process.env.CMM_PERF_STORAGE_STATE), "utf8"))
   : createRejectedCookieConsentStorageState(origin);
@@ -74,31 +83,41 @@ const syntheticMapPayload = {
 };
 const syntheticMapFixtureBytes = Buffer.byteLength(JSON.stringify(syntheticMapPayload));
 
-const candidateFingerprint = async () => {
-  const hash = createHash("sha256");
-  const diff = execFileSync("git", ["diff", "HEAD", "--binary"], { cwd: root, encoding: null });
-  hash.update(diff);
-  const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8" })
-    .split("\0").filter(Boolean).sort();
-  for (const file of untracked) {
-    hash.update(file);
-    hash.update(await readFile(path.resolve(root, file)));
-  }
-  return hash.digest("hex");
-};
+const requireAuth = process.env.CMM_PERF_REQUIRE_AUTH === "1";
+const buildDirectory = path.resolve(process.env.CMM_PERF_BUILD_DIR ?? path.join(root, "apps/web/.next"));
+const serverBuildId = (await readFile(path.join(buildDirectory, "BUILD_ID"), "utf8")).trim();
+const buildFingerprint = createHash("sha256");
+for (const filename of ["BUILD_ID", "build-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
+  const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
+  if (contents) { buildFingerprint.update(filename); buildFingerprint.update(contents); }
+}
+const buildFingerprintSha256 = buildFingerprint.digest("hex");
+if (process.env.CMM_PERF_SERVER_PROFILE !== "next-start-candidate-build") {
+  throw new Error("CMM_PERF_SERVER_PROFILE must identify next-start-candidate-build for candidate-attributed measurements.");
+}
 
 const instrumentation = (mode) => {
   localStorage.setItem("cleanmymap.display_mode", mode);
   localStorage.setItem("cleanmymap.display_mode_pending_sync", "1");
-  window.__cmmPerf = { lcp: null, cls: 0, longTasks: [], eventDurations: [] };
+  const supported = PerformanceObserver.supportedEntryTypes ?? [];
+  window.__cmmPerf = { lcp: null, cls: supported.includes("layout-shift") ? 0 : null,
+    longTasks: supported.includes("longtask") ? [] : null, eventDurations: supported.includes("event") ? [] : null,
+    supportedEntryTypes: supported, activeObservers: [] };
   for (const [type, callback] of [
     ["largest-contentful-paint", (entry) => { window.__cmmPerf.lcp = entry.startTime; }],
-    ["layout-shift", (entry) => { if (!entry.hadRecentInput) window.__cmmPerf.cls += entry.value; }],
-    ["longtask", (entry) => { window.__cmmPerf.longTasks.push(entry.duration); }],
-    ["event", (entry) => { if (entry.interactionId) window.__cmmPerf.eventDurations.push(entry.duration); }],
+    ["layout-shift", (entry) => { if (!entry.hadRecentInput && window.__cmmPerf.cls !== null) window.__cmmPerf.cls += entry.value; }],
+    ["longtask", (entry) => { window.__cmmPerf.longTasks?.push(entry.duration); }],
+    ["event", (entry) => { if (entry.interactionId) window.__cmmPerf.eventDurations?.push(entry.duration); }],
   ]) {
-    try { new PerformanceObserver((list) => list.getEntries().forEach(callback)).observe({ type, buffered: true, ...(type === "event" ? { durationThreshold: 16 } : {}) }); }
-    catch { /* unsupported entry type is reported as unavailable below */ }
+    try {
+      new PerformanceObserver((list) => list.getEntries().forEach(callback)).observe({ type, buffered: true, ...(type === "event" ? { durationThreshold: 16 } : {}) });
+      window.__cmmPerf.activeObservers.push(type);
+    }
+    catch {
+      if (type === "layout-shift") window.__cmmPerf.cls = null;
+      if (type === "longtask") window.__cmmPerf.longTasks = null;
+      if (type === "event") window.__cmmPerf.eventDurations = null;
+    }
   }
 };
 
@@ -115,10 +134,33 @@ async function sample(browser, engineName, route, mode, iteration) {
   await context.addInitScript(instrumentation, mode);
   const page = await context.newPage();
   const requests = [];
+  const observedBuildIds = new Set();
+  let currentNavigationBuildIdSeen = false;
   const mapResponses = [];
+  let latestMapItemCount = null;
+  const inFlightMapRequests = new Set();
+  let lastMapNetworkActivityAt = 0;
   const seenApiRequestKeys = new Set();
   let mapApiResponseCount = 0;
-  page.on("request", (request) => requests.push(request));
+  page.on("request", (request) => {
+    requests.push(request);
+    const url = new URL(request.url());
+    const buildAssetMatch = url.pathname.match(/\/_next\/static\/([^/]+)\//u);
+    if (buildAssetMatch) {
+      observedBuildIds.add(buildAssetMatch[1]);
+      if (buildAssetMatch[1] === serverBuildId) currentNavigationBuildIdSeen = true;
+    }
+    if (url.origin === origin && url.pathname.startsWith("/api/actions/map")) {
+      inFlightMapRequests.add(request);
+      lastMapNetworkActivityAt = Date.now();
+    }
+  });
+  page.on("requestfinished", (request) => {
+    if (inFlightMapRequests.delete(request)) lastMapNetworkActivityAt = Date.now();
+  });
+  page.on("requestfailed", (request) => {
+    if (inFlightMapRequests.delete(request)) lastMapNetworkActivityAt = Date.now();
+  });
   if (route === "/actions/map" && mapFixtureMode === "synthetic-200") {
     await page.route("**/api/actions/map/initial-nearest**", async (requestRoute) => {
       const requestedUrl = new URL(requestRoute.request().url());
@@ -139,6 +181,7 @@ async function sample(browser, engineName, route, mode, iteration) {
   }
   page.on("response", (response) => {
     const url = new URL(response.url());
+    if (url.origin === origin && url.pathname.startsWith("/api/actions/map")) lastMapNetworkActivityAt = Date.now();
     if (url.origin !== origin || !url.pathname.startsWith("/api/")) return;
     if (url.pathname === "/api/actions/map") mapApiResponseCount += 1;
     const requestKey = `${url.pathname}${url.search}`;
@@ -164,6 +207,7 @@ async function sample(browser, engineName, route, mode, iteration) {
           const payload = await response.json();
           if (Array.isArray(payload?.items)) {
             observation.itemCount = payload.items.length;
+            latestMapItemCount = payload.items.length;
             observation.itemIds = payload.items.map((item) => item?.id).filter((id) => typeof id === "string");
           }
         } catch { /* Keep only safe response metadata when payload parsing fails. */ }
@@ -182,7 +226,7 @@ async function sample(browser, engineName, route, mode, iteration) {
       await filterButton.click();
       const zone = page.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
       await zone.waitFor({ state: "visible", timeout: 3000 });
-      const eventStart = await page.evaluate(() => window.__cmmPerf?.eventDurations.length ?? 0);
+      const eventStart = await page.evaluate(() => window.__cmmPerf?.eventDurations?.length ?? null);
       phase = "apply filter and await persisted state";
       await zone.fill("Paris");
       await page.waitForFunction(() => {
@@ -190,13 +234,15 @@ async function sample(browser, engineName, route, mode, iteration) {
         return raw ? JSON.parse(raw).zoneQuery === "Paris" : false;
       }, undefined, { timeout: 3000 });
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const eventDurations = await page.evaluate((offset) => window.__cmmPerf?.eventDurations.slice(offset) ?? [], eventStart);
+      const eventDurations = await page.evaluate((offset) => offset === null || !window.__cmmPerf?.eventDurations
+        ? null : window.__cmmPerf.eventDurations.slice(offset), eventStart);
       const result = {
         status: "measured",
         operation: "open map filters and enter Paris zone filter",
         automationRoundTripMs: Math.round((performance.now() - startedAt) * 10) / 10,
-        browserEventTimingCount: eventDurations.length,
-        browserEventTimingMaxMs: eventDurations.length ? Math.max(...eventDurations) : null,
+        browserEventTimingCount: eventDurations?.length ?? null,
+        browserEventTimingMaxMs: eventDurations?.length ? Math.max(...eventDurations) : null,
+        browserEventTimingAvailability: eventDurations === null ? "unavailable" : "available",
         reliability: "automation round-trip includes Playwright transport; Event Timing is browser-observed but is not INP",
       };
       phase = "reset filter";
@@ -212,29 +258,37 @@ async function sample(browser, engineName, route, mode, iteration) {
   };
 
   const readSample = async (cacheState) => {
+    latestMapItemCount = null;
+    currentNavigationBuildIdSeen = false;
     let navigationResponse = null;
     let navigationError = null;
-    const started = performance.now();
+    const navigationStartedAt = performance.now();
+    let navigationDurationMs = null;
+    let stabilizationDurationMs = null;
+    let mapApiQuietPeriodReached = null;
     const requestStart = requests.length;
     const mapResponseStart = mapResponses.length;
     const mapRequestStart = mapApiResponseCount;
     try {
       navigationResponse = await page.goto(new URL(route, origin).href, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      navigationDurationMs = Math.round((performance.now() - navigationStartedAt) * 10) / 10;
+      const stabilizationStartedAt = performance.now();
       if (route === "/actions/map") {
         const deadline = Date.now() + mapReadyTimeoutMs;
-        let lastCount = mapApiResponseCount;
-        let quietSince = lastCount > mapRequestStart ? Date.now() : null;
+        let sawMapActivity = mapApiResponseCount > mapRequestStart || inFlightMapRequests.size > 0;
         while (Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          if (mapApiResponseCount !== lastCount) {
-            lastCount = mapApiResponseCount;
-            quietSince = Date.now();
-          } else if (lastCount > mapRequestStart && quietSince !== null && Date.now() - quietSince >= 500) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          sawMapActivity ||= mapApiResponseCount > mapRequestStart || inFlightMapRequests.size > 0;
+          if (didMapApiReachQuietPeriod({ sawActivity: sawMapActivity, pendingRequests: inFlightMapRequests.size,
+            lastActivityAt: lastMapNetworkActivityAt, now: Date.now() })) {
+            mapApiQuietPeriodReached = true;
             break;
           }
         }
+        if (mapApiQuietPeriodReached !== true) mapApiQuietPeriodReached = false;
       }
       await page.waitForTimeout(settleMs);
+      stabilizationDurationMs = Math.round((performance.now() - stabilizationStartedAt) * 10) / 10;
     } catch (error) {
       navigationError = error instanceof Error ? error.name : "unknown";
     }
@@ -253,46 +307,96 @@ async function sample(browser, engineName, route, mode, iteration) {
       const nav = performance.getEntriesByType("navigation")[0];
       const resources = performance.getEntriesByType("resource");
       const scripts = resources.filter((entry) => entry.initiatorType === "script" || /\.m?js(?:\?|$)/u.test(entry.name));
-      const scriptResources = scripts.map((entry) => ({
-        path: new URL(entry.name).pathname,
-        bytes: entry.transferSize || entry.encodedBodySize || 0,
-        cached: entry.transferSize === 0,
-      }));
+      const scriptResources = scripts.map((entry) => {
+        const finite = (value) => Number.isFinite(value) && value >= 0 ? value : null;
+        const transferSizeBytes = finite(entry.transferSize);
+        const encodedBodySizeBytes = finite(entry.encodedBodySize);
+        const decodedBodySizeBytes = finite(entry.decodedBodySize);
+        const transferObservation = transferSizeBytes === null ? "unavailable"
+          : transferSizeBytes === 0 ? encodedBodySizeBytes > 0 ? "zero-transfer-ambiguous-cache-or-tao" : "zero-transfer-ambiguous"
+            : encodedBodySizeBytes !== null && transferSizeBytes > encodedBodySizeBytes ? "network-transfer-or-revalidation" : "network-transfer";
+        const orderBytes = decodedBodySizeBytes ?? encodedBodySizeBytes ?? transferSizeBytes ?? 0;
+        return { path: new URL(entry.name).pathname, transferSizeBytes, encodedBodySizeBytes, decodedBodySizeBytes, transferObservation, orderBytes };
+      });
       const memory = performance.memory;
       const state = window.__cmmPerf;
       return {
         finalPath: `${location.pathname}${location.search ? "?query-redacted" : ""}`,
         title: document.title,
         modeApplied: document.documentElement.getAttribute("data-display-mode"),
+        characteristicContentPresent: (() => {
+          const visible = (selector) => [...document.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
+          if (location.pathname === "/") return visible("main h1, main [data-testid]");
+          if (location.pathname === "/actions/map") return visible('[aria-label="Carte des actions"]');
+          if (location.pathname === "/actions/new") return visible("[data-rubrique-report-root], form");
+          if (location.pathname === "/reports") return visible('[data-testid="reports-public-summary"], [data-testid="reports-layout"]');
+          return false;
+        })(),
+        authenticated: Boolean(window.Clerk?.user?.id && window.Clerk?.session?.status === "active"),
+        authenticationEvidence: window.Clerk?.user?.id && window.Clerk?.session?.status === "active" ? "clerk-active-browser-session" : "not-authenticated",
         lcpMs: state?.lcp ?? null,
+        lcpAvailability: state?.activeObservers?.includes("largest-contentful-paint") ? state.lcp === null ? "no-entry" : "available" : "unavailable",
         cls: state?.cls ?? null,
+        clsAvailability: state?.cls === null || state?.cls === undefined ? "unavailable" : "available",
         navigation: nav ? { domContentLoadedMs: nav.domContentLoadedEventEnd, loadMs: nav.loadEventEnd, transferBytes: nav.transferSize } : null,
         requestCount: resources.length,
         scriptResourceCount: scripts.length,
-        scriptTransferredBytes: scripts.reduce((sum, entry) => sum + (entry.transferSize || entry.encodedBodySize || 0), 0),
-        largestScriptResources: scriptResources.sort((left, right) => right.bytes - left.bytes).slice(0, 10),
-        longTaskCount: state?.longTasks?.length ?? null,
-        longTaskTotalMs: state?.longTasks?.reduce((sum, duration) => sum + duration, 0) ?? null,
+        scriptTransferSizeReportedBytes: scripts.reduce((sum, entry) => sum + (Number.isFinite(entry.transferSize) ? entry.transferSize : 0), 0),
+        scriptEncodedBodySizeReportedBytes: scripts.reduce((sum, entry) => sum + (Number.isFinite(entry.encodedBodySize) ? entry.encodedBodySize : 0), 0),
+        scriptDecodedBodySizeReportedBytes: scripts.reduce((sum, entry) => sum + (Number.isFinite(entry.decodedBodySize) ? entry.decodedBodySize : 0), 0),
+        scriptZeroTransferCount: scripts.filter((entry) => entry.transferSize === 0).length,
+        scriptTransferSizeUnavailableCount: scripts.filter((entry) => !Number.isFinite(entry.transferSize)).length,
+        scriptTransferSizeAmbiguousCount: scripts.filter((entry) => entry.transferSize === 0).length,
+        largestScriptResources: scriptResources.sort((left, right) => right.orderBytes - left.orderBytes).slice(0, 10),
+        longTaskCount: state?.longTasks === null ? null : state?.longTasks?.length ?? null,
+        longTaskTotalMs: state?.longTasks === null ? null : state?.longTasks?.reduce((sum, duration) => sum + duration, 0) ?? null,
         longestTaskMs: state?.longTasks?.length ? Math.max(...state.longTasks) : null,
-        eventTimingEntries: state?.eventDurations?.length ?? null,
+        longTaskAvailability: state?.longTasks === null || state?.longTasks === undefined ? "unavailable" : "available",
+        eventTimingEntries: state?.eventDurations === null ? null : state?.eventDurations?.length ?? null,
         maxEventDurationMs: state?.eventDurations?.length ? Math.max(...state.eventDurations) : null,
+        eventTimingAvailability: state?.eventDurations === null || state?.eventDurations === undefined ? "unavailable" : "available",
+        supportedEntryTypes: state?.supportedEntryTypes ?? [],
         jsHeapUsedBytes: memory?.usedJSHeapSize ?? null,
         jsHeapLimitBytes: memory?.jsHeapSizeLimit ?? null,
       };
     }).catch(() => null);
+    const interactionStartedAt = performance.now();
     const interaction = await measureMapInteraction();
-    return {
+    const interactionDurationMs = route === "/actions/map" ? Math.round((performance.now() - interactionStartedAt) * 10) / 10 : null;
+    const sampleRecord = {
       cacheState,
-      elapsedMs: Math.round((performance.now() - started) * 10) / 10,
+      navigationDurationMs,
+      stabilizationDurationMs,
+      interactionDurationMs,
       httpStatus: navigationResponse?.status() ?? null,
       navigationError,
+      ...metrics,
+      mapItemCount: latestMapItemCount,
+      mapApiQuietPeriodReached,
+      interaction,
+      servedBuildIdMatches: currentNavigationBuildIdSeen,
+    };
+    const validity = validateSample(sampleRecord, { route, mode, requireAuth });
+    if (!sampleRecord.servedBuildIdMatches) {
+      validity.valid = false;
+      validity.exclusionReasons.push("served-build-id-does-not-match-attested-build");
+    }
+    return {
+      cacheState,
+      navigationDurationMs,
+      stabilizationDurationMs,
+      interactionDurationMs,
+      httpStatus: navigationResponse?.status() ?? null,
+      navigationError,
+      servedBuildIdMatches: currentNavigationBuildIdSeen,
       requestsStarted: requests.length - requestStart,
       apiRequestCount: apiResponses.length,
       apiResponseSummary,
       mapApiResponseCount: route === "/actions/map" ? mapApiResponseCount - mapRequestStart : null,
-      mapApiQuietPeriodReached: route === "/actions/map" ? mapApiResponseCount > mapRequestStart : null,
+      mapApiQuietPeriodReached,
       interaction,
       ...metrics,
+      validity,
       reliability: {
         inp: "not-measured: no representative user interaction was triggered",
         cpu: "not-measured: browser process CPU sampling is not comparable across installed engines",
@@ -302,8 +406,8 @@ async function sample(browser, engineName, route, mode, iteration) {
     };
   };
 
-  const cold = await readSample("cold-browser-context");
-  const hot = await readSample("warm-same-context-reload");
+  const cold = await readSample("fresh-context");
+  const hot = await readSample("same-context-reload");
   await context.close();
   return { engine: engineName, route, displayMode: mode, iteration, cold, hot };
 }
@@ -327,7 +431,7 @@ for (const engineName of engineNames) {
   }
 }
 
-const numericMetrics = ["lcpMs", "cls", "scriptTransferredBytes", "requestCount", "longTaskTotalMs", "longestTaskMs", "maxEventDurationMs", "jsHeapUsedBytes"];
+const numericMetrics = ["navigationDurationMs", "stabilizationDurationMs", "interactionDurationMs", "lcpMs", "cls", "scriptTransferSizeReportedBytes", "scriptEncodedBodySizeReportedBytes", "scriptDecodedBodySizeReportedBytes", "requestCount", "longTaskTotalMs", "longestTaskMs", "maxEventDurationMs", "jsHeapUsedBytes"];
 const quantile = (values, probability) => {
   if (!values.length) return null;
   const sorted = [...values].sort((left, right) => left - right);
@@ -344,29 +448,18 @@ for (const result of results) for (const cacheState of ["cold", "hot"]) {
   grouped.set(groupKey, group);
 }
 const summary = [...grouped.values()].map((group) => ({
-  engine: group.engine,
-  route: group.route,
-  displayMode: group.displayMode,
-  cacheState: group.cacheState,
-  repetitions: group.samples.length,
-  metrics: Object.fromEntries(numericMetrics.map((metric) => {
-    const values = group.samples.map((sample) => sample?.[metric]).filter((value) => Number.isFinite(value));
-    return [metric, values.length ? {
-      median: quantile(values, 0.5),
-      q1: quantile(values, 0.25),
-      q3: quantile(values, 0.75),
-      min: Math.min(...values),
-      max: Math.max(...values),
-      sampleCount: values.length,
-    } : null];
-  })),
+  engine: group.engine, route: group.route, displayMode: group.displayMode,
+  cacheState: group.cacheState, repetitions: group.samples.length,
+  httpCacheComparable: group.route !== "/actions/map" || mapFixtureMode === "live-local",
+  ...summarizeSamples(group.samples, numericMetrics, quantile),
 }));
 
 const report = {
   schemaVersion: 1,
   generatedAt: new Date().toISOString(),
   runId,
-  candidate: { gitSha, dirty: dirtyPaths.length > 0, dirtyPaths, worktreeFingerprintSha256: await candidateFingerprint() },
+  candidate: { gitSha, gitTreeSha: candidateAttestation.candidateTreeSha, attestation: candidateAttestation,
+    runnerGitBlobSha: execFileSync("git", ["hash-object", "scripts/performance/measure-browser-routes.mjs"], { cwd: root, encoding: "utf8" }).trim() },
   environment: {
     nodeVersion: process.version,
     playwrightVersion: playwrightPackage.version,
@@ -378,8 +471,12 @@ const report = {
     viewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
     displayModeSource: "localStorage cleanmymap.display_mode + runtime data-display-mode verification",
     server: process.env.CMM_PERF_SERVER_PROFILE ?? "unspecified local server profile",
-    serverBuildId: await readFile(path.join(root, "apps/web", ".next", "BUILD_ID"), "utf8").catch(() => null),
-    browserCache: "cold means a fresh Playwright browser context; server, OS and filesystem caches are not cold",
+    serverBuildId,
+    serverBuildDirectory: path.relative(root, buildDirectory).replaceAll("\\", "/"),
+    serverBuildFingerprintSha256: buildFingerprintSha256,
+    browserCache: mapFixtureMode === "synthetic-200"
+      ? "not-comparable: Playwright page.route disables HTTP cache; synthetic map readings measure UI rendering only"
+      : "fresh browser context versus same-context reload; server, OS, filesystem and network caches are not cold",
     repetitions,
     fixture: {
       id: fixtureId,
@@ -387,7 +484,7 @@ const report = {
       mapItemCount: mapFixtureMode === "synthetic-200" ? syntheticMapPayload.items.length : null,
       syntheticMapFixtureBytes: mapFixtureMode === "synthetic-200" ? syntheticMapFixtureBytes : null,
       deterministic: mapFixtureMode === "synthetic-200",
-      note: mapFixtureMode === "synthetic-200" ? "Map endpoint responses are Playwright-intercepted synthetic data; measures UI/rendering, not backend/network latency." : "Map requests use the local application API and its current local dataset.",
+    note: mapFixtureMode === "synthetic-200" ? "Map endpoint responses are Playwright-intercepted synthetic data; measures UI/rendering only. Route interception disables HTTP cache, so fresh/reload samples are not cache-comparable." : "Map requests use the local application API and its current local dataset; identify and preserve this dataset for comparable runs.",
     },
     settleMs,
     mapReadyTimeoutMs,
@@ -399,6 +496,21 @@ const report = {
   summary,
   results,
 };
+const finalAttestation = verifyDynamicCandidateMaterialization({ repositoryRoot: canonicalRoot, candidateRoot, candidateSha: gitSha });
+if (!finalAttestation.verified || finalAttestation.proofSha !== candidateAttestation.proofSha) {
+  throw new Error("Candidate source tree changed during the performance run; discarding measurements.");
+}
+const finalBuildFingerprint = createHash("sha256");
+for (const filename of ["BUILD_ID", "build-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
+  const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
+  if (contents) { finalBuildFingerprint.update(filename); finalBuildFingerprint.update(contents); }
+}
+if (finalBuildFingerprint.digest("hex") !== buildFingerprintSha256) throw new Error("Candidate build changed during measurement; discarding results.");
+const insufficientGroups = summary.filter((group) => group.sampleCount < 5);
 const reportPath = path.join(outputDirectory, "route-performance.json");
 await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-console.log(`PERF_REPORT: ${path.relative(root, reportPath).replaceAll("\\", "/")}`);
+console.log(`PERF_REPORT: ${path.relative(canonicalRoot, reportPath).replaceAll("\\", "/")}`);
+if (insufficientGroups.length) {
+  console.error(`PERF_INVALID_CELLS: ${JSON.stringify(insufficientGroups.map(({ engine, route, displayMode, cacheState, sampleCount, excludedSampleCount, exclusionReasons }) => ({ engine, route, displayMode, cacheState, sampleCount, excludedSampleCount, exclusionReasons })))}`);
+  process.exitCode = 1;
+}

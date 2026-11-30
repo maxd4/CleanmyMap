@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyResourceTransfer, didMapApiReachQuietPeriod, summarizeSamples, validateSample } from "./measurement-quality.mjs";
+
+test("resource timing keeps transfer, encoded and decoded byte counts independent", () => {
+  assert.deepEqual(classifyResourceTransfer({ transferSize: 0, encodedBodySize: 820, decodedBodySize: 1600 }), {
+    transferSizeBytes: 0,
+    encodedBodySizeBytes: 820,
+    decodedBodySizeBytes: 1600,
+    transferObservation: "zero-transfer-ambiguous-cache-or-tao",
+  });
+  assert.equal(classifyResourceTransfer({ transferSize: 900, encodedBodySize: 820, decodedBodySize: 1600 }).transferObservation, "network-transfer-or-revalidation");
+  assert.equal(classifyResourceTransfer({ transferSize: null, encodedBodySize: null, decodedBodySize: null }).transferObservation, "unavailable");
+});
+
+test("sample acceptance checks route, mode, métier content, map data and effective auth", () => {
+  const valid = { httpStatus: 200, finalPath: "/actions/map", modeApplied: "sobre", characteristicContentPresent: true,
+    mapItemCount: 200, mapApiQuietPeriodReached: true, interaction: { status: "measured" }, authenticated: true };
+  assert.deepEqual(validateSample(valid, { route: "/actions/map", mode: "sobre", requireAuth: true }), { valid: true, exclusionReasons: [] });
+  assert.deepEqual(validateSample({ ...valid, finalPath: "/sign-in", modeApplied: null, mapItemCount: 0, mapApiQuietPeriodReached: false, interaction: { status: "unavailable" }, authenticated: false }, { route: "/actions/map", mode: "sobre", requireAuth: true }), {
+    valid: false,
+    exclusionReasons: ["final-url-does-not-match-route", "display-mode-not-applied", "effective-authentication-missing", "map-data-missing", "map-api-did-not-stabilize", "map-interaction-unavailable"],
+  });
+});
+
+test("map quiet period requires completed requests and elapsed inactivity", () => {
+  assert.equal(didMapApiReachQuietPeriod({ sawActivity: false, pendingRequests: 0, lastActivityAt: 0, now: 1000 }), false);
+  assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 1, lastActivityAt: 0, now: 2000 }), false);
+  assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 0, lastActivityAt: 1000, now: 1499 }), false);
+  assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 0, lastActivityAt: 1000, now: 1500 }), true);
+});
+
+test("summary excludes invalid samples and preserves zero versus unavailable", () => {
+  const result = summarizeSamples([
+    { validity: { valid: true }, cls: 0, longTaskTotalMs: 0 },
+    { validity: { valid: true }, cls: null, longTaskTotalMs: null },
+    { validity: { valid: false, exclusionReasons: ["route-content-missing", "display-mode-not-applied"] }, cls: 5, longTaskTotalMs: 80 },
+  ], ["cls", "longTaskTotalMs"], (values, probability) => values[Math.round((values.length - 1) * probability)]);
+  assert.equal(result.sampleCount, 2);
+  assert.equal(result.excludedSampleCount, 1);
+  assert.deepEqual(result.exclusionReasons, { "route-content-missing": 1, "display-mode-not-applied": 1 });
+  assert.equal(result.metrics.cls.median, 0);
+  assert.equal(result.metrics.cls.sampleCount, 1);
+  assert.equal(result.metrics.cls.unavailableSampleCount, 1);
+  assert.equal(result.metrics.cls.availability, "partially-unavailable");
+  assert.equal(result.metrics.longTaskTotalMs.median, 0);
+  assert.equal(result.metrics.longTaskTotalMs.sampleCount, 1);
+});
