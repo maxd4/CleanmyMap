@@ -41,6 +41,10 @@ function proofPath(repositoryRoot, candidateSha, baseSha) {
   return path.join(proofRoot(repositoryRoot), candidateSha.toLowerCase(), `${baseSha.toLowerCase()}-web.json`);
 }
 
+function reportPathForProof(proofFile) {
+  return `${proofFile}.vitest-report.json`;
+}
+
 function hash(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -57,7 +61,30 @@ function expectedRelatedRuntimeFiles(repositoryRoot, baseSha, candidateSha) {
     .sort((a, b) => a.localeCompare(b, "en"));
 }
 
-function makePayload({ repositoryRoot, candidateSha, baseSha, method, testManifest }) {
+function readAndValidateReport({ repositoryRoot, reportPath, testManifest }) {
+  if (!reportPath) throw new Error("BEHAVIORAL_PROOF_REPORT_MISSING");
+  const reportBytes = fs.readFileSync(reportPath);
+  const report = JSON.parse(reportBytes.toString("utf8"));
+  if (hash(reportBytes) !== testManifest?.execution?.reportSha256?.toLowerCase()
+    || report.success !== true
+    || !Number.isInteger(report.numTotalTests) || report.numTotalTests < 1
+    || !Number.isInteger(report.numPassedTests) || report.numPassedTests < 1
+    || report.numFailedTests !== 0
+    || !Array.isArray(report.testResults) || report.testResults.length < 1
+    || report.testResults.some((result) => result.status !== "passed")) {
+    throw new Error("BEHAVIORAL_PROOF_REPORT_IDENTITY_INVALID");
+  }
+  const reportFiles = report.testResults.map((result) => path.resolve(String(result.name)).replaceAll("\\", "/")).sort();
+  const manifestFiles = testManifest.testFiles.map((entry) => path.resolve(repositoryRoot, entry.path).replaceAll("\\", "/")).sort();
+  if (JSON.stringify(reportFiles) !== JSON.stringify(manifestFiles)
+    || report.numPassedTests !== testManifest.testCount) {
+    throw new Error("BEHAVIORAL_PROOF_REPORT_SCOPE_MISMATCH");
+  }
+  return reportBytes;
+}
+
+function makePayload({ repositoryRoot, candidateSha, baseSha, method, testManifest, reportPath }) {
+  const reportBytes = readAndValidateReport({ repositoryRoot, reportPath, testManifest });
   if (!SHA.test(candidateSha) || !SHA.test(baseSha)) throw new Error("BEHAVIORAL_PROOF_REFS_INVALID");
   if (!new Set(["vitest-related", "vitest-full"]).has(method)) throw new Error("BEHAVIORAL_PROOF_METHOD_INVALID");
   if (testManifest?.success !== true || testManifest.candidateSha !== candidateSha || testManifest.baseSha !== baseSha
@@ -139,22 +166,28 @@ function makePayload({ repositoryRoot, candidateSha, baseSha, method, testManife
     testFiles,
     successful: true,
     runtime: { node: process.version, platform: process.platform, arch: process.arch },
+    reportBytes,
   };
 }
 
-export function writeBehavioralValidationProof({ repositoryRoot = process.cwd(), candidateSha, baseSha, method, testManifest } = {}) {
-  const payload = makePayload({ repositoryRoot, candidateSha, baseSha, method, testManifest });
+export function writeBehavioralValidationProof({ repositoryRoot = process.cwd(), candidateSha, baseSha, method, testManifest, reportPath } = {}) {
+  const { reportBytes, ...payload } = makePayload({ repositoryRoot, candidateSha, baseSha, method, testManifest, reportPath });
   const proof = { ...payload, proofSha256: hash(JSON.stringify(payload)), recordedAt: new Date().toISOString() };
   const target = proofPath(repositoryRoot, candidateSha, baseSha);
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  atomicWrite(reportPathForProof(target), reportBytes);
+  atomicWrite(target, Buffer.from(`${JSON.stringify(proof, null, 2)}\n`, "utf8"));
+  return proof;
+}
+
+function atomicWrite(target, content) {
   const temporary = `${target}.${process.pid}.${cryptoRandomId()}.tmp`;
   try {
-    fs.writeFileSync(temporary, `${JSON.stringify(proof, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    fs.writeFileSync(temporary, content, { flag: "wx", mode: 0o600 });
     fs.renameSync(temporary, target);
   } finally {
     try { fs.unlinkSync(temporary); } catch { /* atomic rename already consumed it */ }
   }
-  return proof;
 }
 
 function cryptoRandomId() {
@@ -163,13 +196,16 @@ function cryptoRandomId() {
 
 export function verifyBehavioralValidationProof({ repositoryRoot = process.cwd(), candidateSha, baseSha } = {}) {
   try {
-    const proof = JSON.parse(fs.readFileSync(proofPath(repositoryRoot, candidateSha, baseSha), "utf8"));
+    const target = proofPath(repositoryRoot, candidateSha, baseSha);
+    const proof = JSON.parse(fs.readFileSync(target, "utf8"));
+    const reportPath = reportPathForProof(target);
     const { proofSha256, recordedAt, ...payload } = proof;
-    const expected = makePayload({
+    const { reportBytes: _reportBytes, ...expected } = makePayload({
       repositoryRoot,
       candidateSha,
       baseSha,
       method: proof.method,
+      reportPath,
       testManifest: {
         success: proof.successful,
         candidateSha: proof.candidateSha,
@@ -177,6 +213,7 @@ export function verifyBehavioralValidationProof({ repositoryRoot = process.cwd()
         testCount: proof.testCount,
         testFiles: proof.testFiles,
         execution: proof.execution,
+        reportPath,
       },
     });
     if (JSON.stringify(payload) !== JSON.stringify(expected)

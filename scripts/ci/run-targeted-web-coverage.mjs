@@ -247,6 +247,7 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
     fs.mkdirSync(context.reportRoot, { recursive: true });
     const archivedReport = path.join(context.reportRoot, "vitest-test-report.json");
     fs.copyFileSync(vitest.reportPath, archivedReport);
+    context.testReportPath = archivedReport;
     const reportHash = createHash("sha256").update(fs.readFileSync(archivedReport)).digest("hex");
     fs.writeFileSync(path.join(context.reportRoot, "vitest-test-report.identity.json"), `${JSON.stringify({
       schemaVersion: 1,
@@ -343,7 +344,7 @@ export async function runTargetedWebCoverage({
   if (measureOnly && gitTextFn(["status", "--porcelain", "--untracked-files=all"]).length > 0) {
     throw new Error("Voluntary zone measurement requires a clean worktree so the built runtime matches the candidate SHA.");
   }
-  const fullSuite = argv.includes("--full-suite");
+  const fullSuite = !measureOnly && argv.includes("--full-suite");
   const method = measureOnly ? "vitest-zone-observation" : fullSuite ? "vitest-full" : "vitest-related";
   const context = {
     repositoryRoot: root, candidateSha, baseSha, files: [], method,
@@ -360,10 +361,10 @@ export async function runTargetedWebCoverage({
     candidateSha,
     publicationRoot: env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : undefined,
   });
-  const smallDiffDecision = !coveragePolicy.suspension?.active
+  const smallDiffDecision = !fullSuite && !coveragePolicy.suspension?.active
     ? evaluateSmallDiffExemption({ diffStats: context.diffStats, changedFiles: exactChangedFiles, existingDeficit })
     : { eligible: false, reason: "ENFORCEMENT_SUSPENDED" };
-  const coverageEnabled = measureOnly || (!coveragePolicy.suspension?.active && !smallDiffDecision.eligible);
+  const coverageEnabled = measureOnly || (!coveragePolicy.suspension?.active && (fullSuite || !smallDiffDecision.eligible));
   context.coverageExemption = smallDiffDecision.eligible ? {
     status: "EXEMPT_SMALL_DIFF",
     diffAddedLines: context.diffStats.added,
@@ -371,7 +372,9 @@ export async function runTargetedWebCoverage({
     diffTotalLines: context.diffStats.total,
     reason: smallDiffDecision.reason,
   } : null;
-  context.coverageMode = coveragePolicy.suspension?.active ? "SUSPENDED"
+  context.coverageMode = measureOnly ? "VOLUNTARY_OBSERVATION"
+    : coveragePolicy.suspension?.active ? "SUSPENDED"
+      : fullSuite ? "FULL_GLOBAL"
     : smallDiffDecision.eligible ? "EXEMPT_SMALL_DIFF" : "INCREMENTAL";
   const runGate = () => {
     const gateStartedAt = performance.now();
@@ -380,6 +383,7 @@ export async function runTargetedWebCoverage({
       const gateResult = runCoveragePublicationGateFn({
         repositoryRoot: root, candidateSha, baseRef: baseSha, currentRef: candidateSha,
         policy: coveragePolicy,
+        forceFullWeb: fullSuite,
         priorDeficitResolver: () => existingDeficit,
         onCoverageResult: ({ result }) => { context.coverageResult = result; },
         coverageCheck: (options) => runCoverageCheck(options),
@@ -412,7 +416,7 @@ export async function runTargetedWebCoverage({
     candidateSha,
     baseSha,
   });
-  if (!measureOnly && reusableBehavior.verified && (!fullSuite || reusableBehavior.proof.method === "vitest-full")) {
+  if (!measureOnly && !fullSuite && reusableBehavior.verified) {
     const gateResult = runGate();
     if (gateResult) {
       context.testExecution = { status: "PASS", reused: true };
@@ -473,6 +477,7 @@ export async function runTargetedWebCoverage({
         baseSha,
         method,
         testManifest: context.testManifest,
+        reportPath: context.testReportPath,
       });
       } catch (error) {
         console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
@@ -506,6 +511,35 @@ export async function runTargetedWebCoverage({
       context.proofStatus = "SUSPENDED";
       persistResult();
       console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=SUSPENDED`);
+      return context;
+    }
+    if (fullSuite) {
+      const reportPaths = [
+        path.join(root, "apps/web/coverage/coverage-summary.json"),
+        path.join(root, "apps/web/coverage/lcov.info"),
+        path.join(root, "apps/web/coverage/coverage-final.json"),
+      ];
+      if (vitest.coverageGenerated !== true || reportPaths.some((reportPath) => !isFreshReport(reportPath, vitest))) {
+        context.gateStatus = "FAIL";
+        context.proofStatus = "INVALID";
+        context.failureCode = "FULL_GLOBAL_COVERAGE_REPORT_MISSING_OR_STALE";
+        context.error = new Error("FULL requires fresh global V8 summary, LCOV, and coverage-final reports from its own successful Vitest execution.");
+        persistDiagnosticFn(context);
+        return context;
+      }
+      const evidenceStartedAt = performance.now();
+      env.CMM_COVERAGE_BASE_SHA = baseSha;
+      writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+      writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+      const gateResult = runGate();
+      console.log(`FULL_GLOBAL_COVERAGE_EVIDENCE_SECONDS: ${((performance.now() - evidenceStartedAt) / 1000).toFixed(3)}`);
+      if (!gateResult) {
+        persistResult();
+        return context;
+      }
+      context.proofStatus = "VALID_GLOBAL";
+      persistResult();
+      console.log(`FULL_GLOBAL_WEB_COVERAGE: PASS candidate=${candidateSha} composition=NONE`);
       return context;
     }
     if (smallDiffDecision.eligible) {

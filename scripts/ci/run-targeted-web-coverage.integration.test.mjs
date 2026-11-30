@@ -89,10 +89,12 @@ test("failed Vitest preserves LCOV details as explicitly unattested observations
   const root = temporaryRepository();
   try {
     const seen = [];
+    let behavioralProofWrites = 0;
     await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
       gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
       runVitest: () => syntheticVitest(root, { failing: true }),
+      writeBehavioralValidationProof: () => { behavioralProofWrites += 1; },
       persistDiagnostic: diagnosticWriter(root, seen),
     } });
     const output = JSON.parse(fs.readFileSync(path.join(root, "diagnostics", candidateSha, "web/coverage-diagnostics.json"), "utf8"));
@@ -104,6 +106,31 @@ test("failed Vitest preserves LCOV details as explicitly unattested observations
     assert.equal(output.fileObservations[0].uncovered.branches.length, 1);
     assert.equal(seen[0].candidateSha, candidateSha);
     assert.equal(seen[0].baseSha, baseSha);
+    assert.equal(behavioralProofWrites, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a stale Vitest report cannot produce a behavioral proof", async () => {
+  const root = temporaryRepository();
+  let behavioralProofWrites = 0;
+  const seen = [];
+  try {
+    const vitest = syntheticVitest(root);
+    const reportStat = fs.statSync(vitest.reportPath);
+    vitest.priorReportStats = new Map([[vitest.reportPath, reportStat]]);
+    vitest.startedAt = Date.now() + 60_000;
+    const result = await runTargetedWebCoverage({ root, argv: [`--base-ref=${baseSha}`], env: {}, dependencies: {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: () => vitest,
+      writeBehavioralValidationProof: () => { behavioralProofWrites += 1; },
+      persistDiagnostic: diagnosticWriter(root, seen),
+    } });
+    assert.equal(result.testExecution.status, "RUNNER_FAILURE");
+    assert.equal(result.failureCode, "VITEST_EXECUTION_FAILED");
+    assert.equal(result.testReport, null);
+    assert.equal(behavioralProofWrites, 0);
+    assert.equal(seen.length, 1);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -132,6 +159,47 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
     assert.equal(seen.length, 1);
     assert.equal(seen[0].candidateSha, candidateSha);
     assert.equal(seen[0].baseSha, baseSha);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("voluntary zone measurement stays separate from FULL publication policy", async () => {
+  const root = temporaryRepository();
+  const coverageRoot = path.join(root, "apps/web/coverage");
+  let gateCalls = 0;
+  let publicationProofWrites = 0;
+  try {
+    const result = await runTargetedWebCoverage({ root, argv: [
+      `--base-ref=${baseSha}`, "--measure-only", "--zone-files=src/lib/sample.ts", "--full-suite",
+    ], env: {}, dependencies: {
+      coveragePolicy: { suspension: { active: false } },
+      gitText: (args) => args[0] === "status" ? "" : candidateSha,
+      blobHash: () => "a".repeat(64),
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
+      getCumulativeGitDiffStats: () => ({ added: 1, deleted: 0, total: 1, binaryFiles: 0, generatedOrLockfiles: 0 }),
+      runVitest: (options) => {
+        assert.equal(options.fullSuite, false);
+        assert.equal(options.coverageEnabled, true);
+        for (const [file, contents] of [["coverage-summary.json", "{}"], ["lcov.info", "TN:\n"], ["coverage-final.json", "{}"]]) {
+          fs.writeFileSync(path.join(coverageRoot, file), contents);
+        }
+        return { ...syntheticVitest(root), coverageGenerated: true };
+      },
+      createTestManifest: () => ({ schemaVersion: 1, candidateSha, baseSha, method: "vitest-zone-observation", success: true,
+        testCount: 2, testFiles: [{ path: testPath, sha256: "b".repeat(64) }] }),
+      writeBehavioralValidationProof: () => {},
+      writeCoverageEvidence: () => {},
+      writeCoveragePublicationProof: () => { publicationProofWrites += 1; },
+      runCoveragePublicationGate: () => { gateCalls += 1; return { status: "PASS" }; },
+      readCoverageInsights: () => null,
+      persistDiagnostic: () => null,
+    } });
+    assert.equal(result.method, "vitest-zone-observation");
+    assert.equal(result.coverageMode, "VOLUNTARY_OBSERVATION");
+    assert.equal(result.measurementStatus, "OBSERVED");
+    assert.equal(result.gateStatus, "NOT_APPLICABLE");
+    assert.equal(gateCalls, 0);
+    assert.equal(publicationProofWrites, 0);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

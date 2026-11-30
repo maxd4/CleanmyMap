@@ -104,6 +104,11 @@ suites Web complètes, comparaison globale et ratchets associés ; une preuve
 ciblée ne vaut jamais preuve globale. Un contrôle non exécuté doit
 rester explicitement `SKIPPED_BY_POLICY` ou `NOT_RUN`.
 
+`workflow_dispatch` avec `validation_mode=MOBILE` sélectionne la lane
+`mobile-validation` dédiée sur le SHA dispatché. Elle exécute sécurité,
+typecheck, Vitest et lint Mobile ; la mesure V8 suit toujours la suspension
+canonique et ne déclenche ni les jobs FULL ni une campagne Web globale.
+
 Le planificateur publie également `web_only` et `mobile_only`. Un diff limité
 à `apps/mobile/` déclenche la lane mobile et évite la lane Web applicative ; un
 diff limité à `apps/web/` fait l'inverse. Les changements de workflow,

@@ -354,9 +354,11 @@ export function getCoveragePublicationRequirements({
   policy = COVERAGE_ENFORCEMENT_POLICY,
   diffStats = null,
   existingDeficit = false,
+  forceFullWeb = false,
 } = {}) {
   const files = normalizeFiles(changedFiles);
-  if (files.length === 0 || files.every(isDocumentationFile)) {
+  const fullWebEnforcement = forceFullWeb && policy?.suspension?.active !== true && hasEnforcedWebRequirement(policy);
+  if (!fullWebEnforcement && (files.length === 0 || files.every(isDocumentationFile))) {
     return Object.freeze({ files, requirements: [], reason: "DOCUMENTATION_ONLY_OR_EMPTY" });
   }
 
@@ -377,8 +379,10 @@ export function getCoveragePublicationRequirements({
       reason: "ENFORCEMENT_SUSPENDED",
     });
   }
-  if (files.some(isWebRuntimeCoverageRelevantFile) && hasEnforcedWebRequirement(policy)) {
-    const enforceDomains = domains.filter((domain) => policy?.scopes?.web?.domains?.[domain]?.state === "ENFORCE");
+  if ((forceFullWeb || files.some(isWebRuntimeCoverageRelevantFile)) && hasEnforcedWebRequirement(policy)) {
+    const enforceDomains = forceFullWeb
+      ? Object.entries(policy?.scopes?.web?.domains ?? {}).filter(([, entry]) => entry?.state === "ENFORCE").map(([domain]) => domain).sort()
+      : domains.filter((domain) => policy?.scopes?.web?.domains?.[domain]?.state === "ENFORCE");
     requirements.push({ scope: "web", state: "ENFORCE", domains: enforceDomains });
   }
   if (files.some(isMobileFile) && stateFor(policy, "mobile") === "ENFORCE") {
@@ -391,9 +395,9 @@ export function getCoveragePublicationRequirements({
     requirements.push({ scope: "python", state: "ENFORCE", domains: [] });
   }
 
-  const hasRuntimeCoverageRequirement = files.some((file) => isWebRuntimeCoverageRelevantFile(file)
+  const hasRuntimeCoverageRequirement = forceFullWeb || files.some((file) => isWebRuntimeCoverageRelevantFile(file)
     || isMobileFile(file) || isNodeFile(file) || isPythonFile(file));
-  const smallDiffExemption = hasRuntimeCoverageRequirement && requirements.length > 0
+  const smallDiffExemption = !forceFullWeb && hasRuntimeCoverageRequirement && requirements.length > 0
     ? evaluateSmallDiffExemption({ diffStats, changedFiles: files, existingDeficit })
     : { eligible: false, reason: "NO_ENFORCED_RUNTIME_SCOPE" };
   if (smallDiffExemption.eligible) {
@@ -832,6 +836,7 @@ function runCoveragePublicationGateImpl({
   onCoverageResult = null,
   diffStatsResolver = getCumulativeGitDiffStats,
   priorDeficitResolver = hasPriorCoverageDeficit,
+  forceFullWeb = false,
 } = {}) {
   validateCoverageEnforcementPolicy(policy);
   const exactCandidateSha = gitSha(repositoryRoot, candidateSha);
@@ -850,7 +855,7 @@ function runCoveragePublicationGateImpl({
   const existingDeficit = exactBaseSha ? priorDeficitResolver({ repositoryRoot, baseSha: exactBaseSha, candidateSha }) : false;
   const candidateFiles = getCandidateInstrumentableWebFiles({ repositoryRoot, baseRef, candidateSha, changedFiles: exactChangedFiles })
     .map((file) => `apps/web/${file}`);
-  const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy, diffStats, existingDeficit });
+  const selection = getCoveragePublicationRequirements({ changedFiles: exactChangedFiles, policy, diffStats, existingDeficit, forceFullWeb });
   if (selection.reason === "EXEMPT_SMALL_DIFF") {
     console.log(`COVERAGE_STATUS: EXEMPT_SMALL_DIFF`);
     console.log(`DIFF_ADDED_LINES: ${selection.exemption.diffAddedLines}`);

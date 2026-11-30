@@ -101,6 +101,21 @@ test("workflow_dispatch FULL does not require event.before and keeps the candida
   assert.equal(selection.baseSha, null);
 });
 
+test("workflow_dispatch MOBILE selects only the dedicated mobile lane", () => {
+  const resolved = resolveCiScope({
+    eventName: "workflow_dispatch",
+    validationMode: "MOBILE",
+    eventSha: HEAD,
+  });
+  assert.equal(resolved.selection.kind, "mobile");
+  assert.equal(resolved.selection.candidateSha, HEAD);
+  assert.equal(resolved.scope.mobileCodeRelevant, true);
+  assert.equal(resolved.scope.mobileOnly, true);
+  assert.equal(resolved.scope.webCodeRelevant, false);
+  assert.equal(resolved.scope.nodeCoverageRelevant, false);
+  assert.equal(resolved.scope.pythonCoverageRelevant, false);
+});
+
 test("workflow_dispatch DEVELOPMENT without event.before stays explicitly empty", () => {
   const selection = resolveCiScopeSelection({
     eventName: "workflow_dispatch",

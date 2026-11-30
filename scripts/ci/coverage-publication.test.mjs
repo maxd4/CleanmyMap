@@ -729,6 +729,27 @@ test("active coverage requires V8 at 100 lines and for critical paths regardless
   assert.equal(critical.coverageExemptionReason, "CRITICAL_CHANGE_REQUIRES_COVERAGE");
 });
 
+test("FULL forces global Web enforcement despite an empty or small runtime diff", () => {
+  const policy = enforcedWebPolicy();
+  for (const changedFiles of [[], ["apps/web/src/lib/formatters/value.ts"]]) {
+    const result = getCoveragePublicationRequirements({
+      changedFiles,
+      policy,
+      forceFullWeb: true,
+      diffStats: { added: 50, deleted: 49, total: 99, binaryFiles: 0, generatedOrLockfiles: 0 },
+    });
+    assert.equal(result.reason, "ENFORCED_SCOPE");
+    assert.deepEqual(result.requirements.map(({ scope }) => scope), ["web"]);
+    assert.notEqual(result.reason, "EXEMPT_SMALL_DIFF");
+  }
+  const suspended = getCoveragePublicationRequirements({
+    changedFiles: [],
+    policy: COVERAGE_ENFORCEMENT_POLICY,
+    forceFullWeb: true,
+  });
+  assert.deepEqual(suspended.requirements, []);
+});
+
 test("an active deficit and binary diff cannot be cleared by small-lot exemption", () => {
   const policy = enforcedWebPolicy();
   for (const [diffStats, existingDeficit] of [

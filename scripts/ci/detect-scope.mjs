@@ -48,6 +48,12 @@ const FULL_SCOPE = Object.freeze({
   pythonCoverageRelevant: true,
 });
 
+const MOBILE_SCOPE = Object.freeze({
+  ...EMPTY_SCOPE,
+  mobileCodeRelevant: true,
+  mobileOnly: true,
+});
+
 const OUTPUT_KEYS = Object.freeze({
   docsOnly: "docs_only",
   governanceRelevant: "governance_relevant",
@@ -122,6 +128,14 @@ export function resolveCiScopeSelection({
         candidateSha,
         baseSha: null,
         reason: "workflow_dispatch FULL is independent of the diff",
+      });
+    }
+    if (mode === "MOBILE") {
+      return Object.freeze({
+        kind: "mobile",
+        candidateSha,
+        baseSha: null,
+        reason: "workflow_dispatch MOBILE selects the mobile validation lane only",
       });
     }
     if (mode === "DEVELOPMENT") {
@@ -254,6 +268,9 @@ export function resolveCiScope({
   const selection = resolveCiScopeSelection(selectionOptions);
   if (selection.kind === "full") {
     return Object.freeze({ selection, scope: FULL_SCOPE });
+  }
+  if (selection.kind === "mobile") {
+    return Object.freeze({ selection, scope: MOBILE_SCOPE });
   }
   if (selection.kind === "empty") {
     return Object.freeze({ selection, scope: EMPTY_SCOPE });

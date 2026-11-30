@@ -31,10 +31,18 @@ function fixture() {
   const candidateSha = git(root, ["rev-parse", "HEAD"]);
   const candidateTreeSha = git(root, ["rev-parse", `${candidateSha}^{tree}`]);
   const sha256 = createHash("sha256").update(fs.readFileSync(testFile)).digest("hex");
+  const reportPath = path.join(root, "vitest-report.json");
+  const report = {
+    success: true, numTotalTests: 1, numPassedTests: 1, numFailedTests: 0,
+    testResults: [{ name: testFile, status: "passed", assertionResults: [] }],
+  };
+  fs.writeFileSync(reportPath, JSON.stringify(report));
+  const reportSha256 = createHash("sha256").update(fs.readFileSync(reportPath)).digest("hex");
   return {
     root,
     candidateSha,
     baseSha,
+    reportPath,
     manifest: {
       success: true,
       candidateSha,
@@ -42,7 +50,7 @@ function fixture() {
       testCount: 1,
       testFiles: [{ path: "apps/web/src/features/example.test.ts", sha256 }],
       execution: {
-        status: "PASS", exitCode: 0, elapsedMs: 100, reportSha256: "a".repeat(64),
+        status: "PASS", exitCode: 0, elapsedMs: 100, reportSha256,
         command: "node", args: ["node_modules/vitest/vitest.mjs", "related", "src/features/example.ts", "--run"], cwd: "apps/web",
         candidateTreeSha, selectedRuntimeFiles: ["apps/web/src/features/example.ts"],
         environmentFingerprint: computeCoverageEnvironmentFingerprint({ environment: { ...process.env, CI: "true" } }),
@@ -60,6 +68,7 @@ test("behavioral proof is reusable only for the exact candidate, base and test s
     baseSha: candidate.baseSha,
     method: "vitest-related",
     testManifest: candidate.manifest,
+    reportPath: candidate.reportPath,
   });
   const verification = verifyBehavioralValidationProof({
     repositoryRoot: candidate.root,
@@ -67,6 +76,14 @@ test("behavioral proof is reusable only for the exact candidate, base and test s
     baseSha: candidate.baseSha,
   });
   assert.equal(verification.verified, true, JSON.stringify(verification));
+  assert.equal(verifyBehavioralValidationProof({
+    repositoryRoot: candidate.root,
+    candidateSha: "f".repeat(40),
+    baseSha: candidate.baseSha,
+  }).verified, false);
+  const archivedReport = path.join(git(candidate.root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]), "cleanmymap-behavioral-proofs", candidate.candidateSha, `${candidate.baseSha}-web.json.vitest-report.json`);
+  fs.writeFileSync(archivedReport, "{}\n");
+  assert.equal(verifyBehavioralValidationProof({ repositoryRoot: candidate.root, candidateSha: candidate.candidateSha, baseSha: candidate.baseSha }).verified, false);
   assert.throws(() => writeBehavioralValidationProof({
     repositoryRoot: candidate.root,
     candidateSha: candidate.candidateSha,
@@ -76,6 +93,7 @@ test("behavioral proof is reusable only for the exact candidate, base and test s
       ...candidate.manifest,
       execution: { ...candidate.manifest.execution, selectedRuntimeFiles: [] },
     },
+    reportPath: candidate.reportPath,
   }), /BEHAVIORAL_PROOF_EXECUTED_SCOPE_MISMATCH/);
   assert.equal(verifyBehavioralValidationProof({
     repositoryRoot: candidate.root,
@@ -93,6 +111,7 @@ test("behavioral proof rejects modified test source and tampered manifests", (t)
     baseSha: candidate.baseSha,
     method: "vitest-full",
     testManifest: { ...candidate.manifest, execution: { ...candidate.manifest.execution, args: ["node_modules/vitest/vitest.mjs", "run", "--run"], selectedRuntimeFiles: [] } },
+    reportPath: candidate.reportPath,
   });
   assert.equal(proof.successful, true);
   const proofFile = path.join(git(candidate.root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]), "cleanmymap-behavioral-proofs", candidate.candidateSha, `${candidate.baseSha}-web.json`);
