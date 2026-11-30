@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, readEvidencePayload, readLocalMigrations } from "./supabase-migration-preflight.mjs";
+import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations } from "./supabase-migration-preflight.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
@@ -284,6 +284,13 @@ test("selects map projection proofs by modified contract, not shared table refer
   const selected = Object.keys(digests);
   for (const proof of mapProofs) assert.ok(selected.includes(proof), `${proof} remains required`);
   for (const proof of unrelatedProofs) assert.ok(!selected.includes(proof), `${proof} has no declared dependency`);
+
+  const reconciliation = readLocalMigrations().find(({ id }) => id === "20261129160000");
+  assert.ok(reconciliation.modifiedObjects.includes("private.apply_brigade_verte_action_reconciliation"));
+  assert.deepEqual(proofFilesForMigration(reconciliation).sort(), [
+    "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql",
+    "e2e/action-reconciliation-concurrency.mjs",
+  ]);
 });
 
 test("classifies effective migration changes instead of risk words in comments", () => {

@@ -76,6 +76,15 @@ const MULTISESSION_PROOFS = new Map([
 // references. A test may read shared tables without owning every contract on
 // those tables; only declared objects participate in migration selection.
 export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql", [
+    "private.apply_brigade_verte_action_reconciliation",
+  ]],
+  ["e2e/action-reconciliation-concurrency.mjs", [
+    "private.apply_brigade_verte_action_reconciliation",
+  ]],
+  ["apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql", [
+    "public.prevent_linked_action_organizer_substitution",
+  ]],
   ["apps/web/supabase/tests/action-statistical-public-views.pgtap.sql", [
     "public.actions_map_feed",
     "public.public_action_map_notes",

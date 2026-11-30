@@ -96,28 +96,28 @@ function summarizeAdvisors(securityPayload, performancePayload) {
 function extractCreatedObjects(sql) {
   const objects = [];
   const patterns = [
-    /\bcreate\s+(?:or\s+replace\s+)?table\s+(?:if\s+not\s+exists\s+)?public\.([a-z0-9_]+)/gi,
-    /\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure|view|materialized\s+view)\s+(?:if\s+not\s+exists\s+)?public\.([a-z0-9_]+)/gi,
+    /\bcreate\s+(?:or\s+replace\s+)?table\s+(?:if\s+not\s+exists\s+)?(public|private)\.([a-z0-9_]+)/gi,
+    /\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure|view|materialized\s+view)\s+(?:if\s+not\s+exists\s+)?(public|private)\.([a-z0-9_]+)/gi,
   ];
   for (const pattern of patterns) {
-    for (const match of sql.matchAll(pattern)) objects.push(`public.${match[1].toLowerCase()}`);
+    for (const match of sql.matchAll(pattern)) objects.push(`${match[1].toLowerCase()}.${match[2].toLowerCase()}`);
   }
   return [...new Set(objects)];
 }
 
 function extractReferencedObjects(sql) {
   const references = [];
-  const pattern = /\bpublic\.([a-z0-9_]+)/gi;
-  for (const match of sql.matchAll(pattern)) references.push(`public.${match[1].toLowerCase()}`);
+  const pattern = /\b(public|private)\.([a-z0-9_]+)/gi;
+  for (const match of sql.matchAll(pattern)) references.push(`${match[1].toLowerCase()}.${match[2].toLowerCase()}`);
   return [...new Set(references)];
 }
 
 function extractModifiedObjects(sql) {
   const objects = new Set(extractCreatedObjects(sql));
-  const ddl = /\b(?:alter|drop)\s+(?:table|function|procedure|view|materialized\s+view|type|sequence)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)/gi;
-  for (const match of sql.matchAll(ddl)) objects.add(`public.${match[1].toLowerCase()}`);
-  const policyTarget = /\b(?:create|alter|drop)\s+policy\s+[a-z0-9_]+\s+on\s+(?:public\.)?([a-z0-9_]+)/gi;
-  for (const match of sql.matchAll(policyTarget)) objects.add(`public.${match[1].toLowerCase()}`);
+  const ddl = /\b(?:alter|drop)\s+(?:table|function|procedure|view|materialized\s+view|type|sequence)\s+(?:if\s+exists\s+)?(?:(public|private)\.)?([a-z0-9_]+)/gi;
+  for (const match of sql.matchAll(ddl)) objects.add(`${(match[1] ?? "public").toLowerCase()}.${match[2].toLowerCase()}`);
+  const policyTarget = /\b(?:create|alter|drop)\s+policy\s+[a-z0-9_]+\s+on\s+(?:(public|private)\.)?([a-z0-9_]+)/gi;
+  for (const match of sql.matchAll(policyTarget)) objects.add(`${(match[1] ?? "public").toLowerCase()}.${match[2].toLowerCase()}`);
   return [...objects];
 }
 
