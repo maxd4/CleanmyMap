@@ -34,6 +34,8 @@ try {
   await run(cleanup);
   await run(`
     begin;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"synthetic-reconciliation-concurrency"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
     insert into public.actions (
       id, created_by_clerk_id, actor_name, action_date, location_label,
       waste_kg, cigarette_butts, volunteers_count, duration_minutes,
