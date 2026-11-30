@@ -100,6 +100,11 @@ test("SQL proof is an independent serialized lane and application E2E no longer 
   assert.match(sqlWorkflow, /npm run audit:supabase-migration-trees/);
   assert.match(sqlWorkflow, /CMM_SUPABASE_TEST_ENVIRONMENT:\s*ephemeral/);
   assert.match(sqlWorkflow, /CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION:/);
+  assert.match(sqlWorkflow, /actions:\s*read[\s\S]*?contents:\s*read/);
+  assert.match(sqlWorkflow, /Reuse an exact-candidate SQL proof when available[\s\S]*?reuse-supabase-sql-evidence\.mjs/);
+  assert.match(sqlWorkflow, /steps\.reuse\.outputs\.reused != 'true'[\s\S]*?Prepare isolated Supabase Docker network/);
+  assert.match(sqlWorkflow, /inputs\.validation_mode == 'DEVELOPMENT'/);
+  assert.match(sqlWorkflow, /github\.event_name != 'schedule'/);
   assert.match(sqlWorkflow, /run-supabase-sql-proof\.mjs/);
   assert.match(sqlWorkflow, /cleanmymap-supabase-sql-evidence/);
   assert.match(sqlWorkflow, /scripts\/ci\/supabase-config\.mjs/);

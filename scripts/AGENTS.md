@@ -136,6 +136,11 @@ attentes et commandes parallèles restent des mesures distinctes. Ne pas sommer
 des durées parallèles comme si elles étaient murales ni inférer une génération
 V8 isolée du pipeline c8 combiné. Un test local rapide vérifie une hypothèse ;
 le coût et le résultat de la campagne finale restent rattachés au SHA exact.
+`reuse-supabase-sql-evidence.mjs` peut éviter une relance identique en
+`DEVELOPMENT` seulement si le run GitHub, le candidat SHA, tous les stages,
+l'arbre complet des migrations et chaque cible demandée ont une preuve PASS
+exacte. `FULL`, `RELEASE`, les campagnes planifiées, `SKIPPED` et toute
+incertitude retombent sur le chemin canonique complet.
 
 Les scripts de validation et de publication préservent les changements étrangers et ne les incluent jamais par simple présence au démarrage. Les décisions d'attribution sont injectées explicitement par l'appelant ; les scripts ne les infèrent pas à partir du seul état dirty.
 Les empreintes structurelles par fichier et par itération restent liées au candidat, à la base, aux sources, aux tests exécutés, à la configuration et à la politique exacts ; les dénominateurs V8 sont conservés dans la preuve composite. Le booléen canonique `COVERAGE_ENFORCEMENT_SUSPENDED` gouverne tous les producteurs, vérificateurs et exigences d'artefacts : `true` suspend uniquement les obligations V8, `false` les rétablit sans changer seuils ni ratchets. Les tests comportementaux, l'identité exacte du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes de V8 restent obligatoires dans les deux états.

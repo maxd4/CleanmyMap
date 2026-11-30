@@ -112,6 +112,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Checkout exact candidate
@@ -140,8 +141,19 @@ jobs:
       - name: Verify Node runtime contract
         run: node scripts/checks/check-node-version-contract.mjs
 
+      - name: Reuse an exact-candidate SQL proof when available
+        id: reuse
+        if: github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.validation_mode == 'DEVELOPMENT')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VALIDATION_MODE: ${{ inputs.validation_mode || 'DEVELOPMENT' }}
+          CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
+          CMM_SUPABASE_SQL_TARGETS: ${{ needs.plan.outputs.sql_proof_targets }}
+        run: node scripts/ci/reuse-supabase-sql-evidence.mjs
+
       - name: Restore Node modules cache
         id: node_modules_cache
+        if: steps.reuse.outputs.reused != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: |
@@ -150,7 +162,7 @@ jobs:
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json', 'apps/web/.nvmrc') }}
 
       - name: Install Node dependencies
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        if: steps.reuse.outputs.reused != 'true' && steps.node_modules_cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
       - name: Audit canonical migration tree and SQL syntax
@@ -184,12 +196,14 @@ jobs:
         run: test -d apps/web/supabase/migrations && test -f apps/web/supabase/seed.sql
 
       - name: Initialize SHA-bound SQL evidence
+        if: steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
         run: node scripts/ci/run-supabase-sql-proof.mjs --initialize-workflow-evidence
 
       - name: Prepare isolated Supabase Docker network
         id: supabase_network
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           set -euo pipefail
           network_name="cleanmymap-sql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -198,12 +212,14 @@ jobs:
 
       - name: Start ephemeral Supabase
         id: start_supabase
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           mkdir -p artifacts/ci
           bash scripts/ci/start-supabase-ephemeral.sh apps/web "${{ steps.supabase_network.outputs.network_name }}" artifacts/ci/supabase-start-diagnostic.txt
 
       - name: Apply canonical migrations and seed
         id: apply_reset
+        if: steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
           CMM_SUPABASE_TEST_ENVIRONMENT: ephemeral
@@ -213,6 +229,7 @@ jobs:
 
       - name: Verify canonical ephemeral schema and seed
         id: verify_schema_seed
+        if: steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
           CMM_SUPABASE_TEST_ENVIRONMENT: ephemeral
@@ -222,6 +239,7 @@ jobs:
 
       - name: Run PostgreSQL and concurrency proof
         id: run_sql_proof
+        if: steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
           CMM_SUPABASE_TEST_ENVIRONMENT: ephemeral
@@ -231,7 +249,7 @@ jobs:
         run: node scripts/ci/run-supabase-sql-proof.mjs
 
       - name: Stop ephemeral Supabase and remove network
-        if: always()
+        if: always() && steps.reuse.outputs.reused != 'true'
         env:
           SUPABASE_NETWORK_NAME: ${{ steps.supabase_network.outputs.network_name }}
         run: |
@@ -243,7 +261,7 @@ jobs:
           rm -f apps/web/.env.local
 
       - name: Finalize SQL stage evidence
-        if: always()
+        if: always() && steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
           CMM_STEP_BOOTSTRAP: ${{ steps.start_supabase.outcome }}
