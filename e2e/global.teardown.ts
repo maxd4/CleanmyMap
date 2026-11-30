@@ -1,58 +1,88 @@
 import { createClerkClient } from "@clerk/backend";
-import { readFile, unlink } from "node:fs/promises";
+import { rmdir, unlink, readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test as teardown } from "@playwright/test";
-import { assertClerkDevelopmentEnvironment, isOwnedTemporaryUser, parseManagedUserMetadata } from "./clerk-lifecycle.mjs";
-import { CLERK_WORKER_IDENTITY_FILE } from "./worker-clerk-identity.mjs";
+import { assertClerkDevelopmentEnvironment, parseManagedUserMetadata, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
+import { deleteManagedTemporaryUserIfOwned } from "./clerk-managed-user-cleanup.mjs";
+import { parseClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
-const authDirectory = path.join(process.cwd(), "artifacts", "playwright", "clerk");
-const authFile = path.join(authDirectory, "user.json");
-const managedUserFile = path.join(authDirectory, "managed-user.json");
-const managedMemberFile = path.join(authDirectory, "enterprise-organization-member.json");
+const campaignId = process.env.CMM_E2E_CLERK_CAMPAIGN_ID ?? "";
+const executionId = process.env.CMM_PLAYWRIGHT_EXECUTION_ID ?? "";
+const clerkArtifacts = resolveClerkRunArtifacts(campaignId);
 
 function parseEnvAssignment(line: string): { key: string; value: string } | null {
   let candidate = line.trimStart();
   if (candidate.startsWith("export ")) candidate = candidate.slice("export ".length);
   const separator = candidate.indexOf("=");
   if (separator <= 0) return null;
-  const key = candidate.slice(0, separator).trim();
-  if (!key || [...key].some((character, index) => !(index === 0 ? /[A-Za-z_]/ : /[A-Za-z0-9_]/).test(character))) return null;
+  const key = line.slice(0, line.indexOf("=")).replace(/^\s*export\s+/, "").trim();
+  if (!key || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return null;
   return { key, value: candidate.slice(separator + 1).trim() };
 }
 
-teardown("delete automatically managed Clerk user", async () => {
+async function loadWebEnvironment(): Promise<void> {
   const envFile = path.join(process.cwd(), "apps", "web", ".env.local");
   try {
-    const contents = readFileSync(envFile, "utf8");
-    for (const line of contents.split(/\r?\n/)) {
+    for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
       const assignment = parseEnvAssignment(line);
       if (!assignment || process.env[assignment.key]) continue;
-      const rawValue = assignment.value;
-      process.env[assignment.key] = rawValue.length >= 2 && ((rawValue.startsWith('"') && rawValue.endsWith('"')) || (rawValue.startsWith("'") && rawValue.endsWith("'")))
-        ? rawValue.slice(1, -1)
-        : rawValue;
+      const raw = assignment.value;
+      process.env[assignment.key] = raw.length >= 2 && ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")))
+        ? raw.slice(1, -1)
+        : raw;
     }
   } catch {
-    // The Clerk secret is optional during best-effort teardown.
+    // A missing local environment prevents remote Clerk cleanup; local artifacts remain campaign-scoped.
   }
+}
+
+teardown("delete only this campaign's managed Clerk users and artifacts", async () => {
+  let identity: ReturnType<typeof parseClerkWorkerIdentity> | null = null;
+  try {
+    identity = parseClerkWorkerIdentity(await readFile(clerkArtifacts.runtimeUser, "utf8"), {
+      expectedCampaignId: campaignId,
+      expectedExecutionId: executionId,
+    });
+  } catch {
+    // An absent, stale or foreign identity is never authority to delete a user or shared artifact.
+    return;
+  }
+
+  await loadWebEnvironment();
   const secretKey = process.env.CLERK_SECRET_KEY;
-  if (secretKey) {
+  if (secretKey && identity.lifecycle === "TEMPORARY") {
     try {
       assertClerkDevelopmentEnvironment();
       const client = createClerkClient({ secretKey });
-      for (const markerPath of [managedUserFile, managedMemberFile]) {
-        const metadata = parseManagedUserMetadata(await readFile(markerPath, "utf8").catch(() => ""));
-        if (!metadata) continue;
-        const user = await client.users.getUser(metadata.userId).catch(() => null);
-        if (isOwnedTemporaryUser(metadata, user)) await client.users.deleteUser(metadata.userId);
+      await deleteManagedTemporaryUserIfOwned({
+        client,
+        markerPath: clerkArtifacts.managedUser,
+        expectedRunId: identity.runId,
+        expectedCampaignId: identity.campaignId,
+        expectedUserId: identity.userId,
+      });
+
+      const memberMetadata = parseManagedUserMetadata(await readFile(clerkArtifacts.managedMember, "utf8").catch(() => ""));
+      if (memberMetadata?.campaignId === identity.campaignId) {
+        await deleteManagedTemporaryUserIfOwned({
+          client,
+          markerPath: clerkArtifacts.managedMember,
+          expectedRunId: memberMetadata.runId,
+          expectedCampaignId: identity.campaignId,
+          expectedUserId: memberMetadata.userId,
+        });
       }
     } catch {
-      // Cleanup is best effort; the harness never deletes a configured user.
+      // Cleanup is best effort and remains restricted to verified temporary identities.
     }
   }
-  await unlink(managedUserFile).catch(() => undefined);
-  await unlink(managedMemberFile).catch(() => undefined);
-  await unlink(authFile).catch(() => undefined);
-  await unlink(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE)).catch(() => undefined);
+
+  await Promise.all([
+    unlink(clerkArtifacts.managedUser).catch(() => undefined),
+    unlink(clerkArtifacts.managedMember).catch(() => undefined),
+    unlink(clerkArtifacts.authState).catch(() => undefined),
+    unlink(clerkArtifacts.runtimeUser).catch(() => undefined),
+  ]);
+  await rmdir(clerkArtifacts.directory).catch(() => undefined);
 });

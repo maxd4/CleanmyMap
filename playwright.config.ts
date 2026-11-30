@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
+import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./e2e/clerk-lifecycle.mjs";
+
+const clerkExecutionId = resolveClerkExecutionId();
+process.env.CMM_PLAYWRIGHT_EXECUTION_ID = clerkExecutionId;
+const clerkCampaignId = buildClerkCampaignId(clerkExecutionId);
+process.env.CMM_E2E_CLERK_CAMPAIGN_ID = clerkCampaignId;
+const clerkArtifacts = resolveClerkRunArtifacts(clerkCampaignId);
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:3000";
 const parsedBaseURL = new URL(baseURL);
@@ -67,7 +74,7 @@ export default defineConfig({
       dependencies: ["global setup"],
       use: {
         ...devices["Desktop Chrome"],
-        storageState: "artifacts/playwright/clerk/user.json",
+        storageState: clerkArtifacts.authState,
       },
     },
     {
@@ -82,7 +89,7 @@ export default defineConfig({
       dependencies: ["global setup"],
       use: {
         ...devices["Desktop Chrome"],
-        storageState: "artifacts/playwright/clerk/user.json",
+        storageState: clerkArtifacts.authState,
       },
     },
     {
@@ -91,7 +98,7 @@ export default defineConfig({
       dependencies: ["global setup"],
       use: {
         ...devices["Desktop Chrome"],
-        storageState: "artifacts/playwright/clerk/user.json",
+        storageState: clerkArtifacts.authState,
       },
     },
     {
@@ -173,7 +180,7 @@ export default defineConfig({
       dependencies: ["global setup"],
       use: {
         ...devices["Desktop Chrome"],
-        storageState: "artifacts/playwright/clerk/user.json",
+        storageState: clerkArtifacts.authState,
       },
     },
     {

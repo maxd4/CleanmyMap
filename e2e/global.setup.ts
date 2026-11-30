@@ -1,27 +1,26 @@
 import { createClerkClient } from "@clerk/backend";
 import { clerk, clerkSetup } from "@clerk/testing/playwright";
 import { test as setup } from "@playwright/test";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   assertClerkDevelopmentEnvironment,
   buildE2EPublicMetadata,
   buildTemporaryEmail,
-  buildTemporaryRunId,
   CLERK_LIFECYCLE,
   createTemporaryMetadata,
   isOwnedTemporaryUser,
-  parseManagedUserMetadata,
+  resolveClerkRunArtifacts,
   resolveClerkLifecycle,
 } from "./clerk-lifecycle.mjs";
-import { CLERK_WORKER_IDENTITY_FILE } from "./worker-clerk-identity.mjs";
 
 setup.describe.configure({ mode: "serial" });
 
-const authDirectory = path.join(process.cwd(), "artifacts", "playwright", "clerk");
-const authFile = path.join(authDirectory, "user.json");
-const managedUserFile = path.join(authDirectory, "managed-user.json");
+const clerkArtifacts = resolveClerkRunArtifacts();
+const authDirectory = clerkArtifacts.directory;
+const authFile = clerkArtifacts.authState;
+const managedUserFile = clerkArtifacts.managedUser;
 
 function parseEnvAssignment(line: string): { key: string; value: string } | null {
   let candidate = line.trimStart();
@@ -51,25 +50,6 @@ function loadWebEnvironment(): void {
   }
 }
 
-async function deleteManagedTemporaryUserIfPresent(client: ReturnType<typeof createClerkClient>): Promise<void> {
-  try {
-    const raw = await readFile(managedUserFile, "utf8");
-    const metadata = parseManagedUserMetadata(raw);
-    if (metadata) {
-      const user = await client.users.getUser(metadata.userId).catch(() => null);
-      if (isOwnedTemporaryUser(metadata, user)) {
-        await client.users.deleteUser(metadata.userId);
-      }
-    }
-  } catch {
-    // A stale marker or already deleted temporary user must not block a fresh setup.
-  } finally {
-    await unlink(managedUserFile).catch(() => undefined);
-    await unlink(authFile).catch(() => undefined);
-    await unlink(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE)).catch(() => undefined);
-  }
-}
-
 setup("global setup", async () => {
   const clerkSetupStartedAt = performance.now();
   loadWebEnvironment();
@@ -80,19 +60,30 @@ setup("global setup", async () => {
 
   const client = createClerkClient({ secretKey });
   await mkdir(authDirectory, { recursive: true });
-  await deleteManagedTemporaryUserIfPresent(client);
 
   const configuredEmail = process.env.E2E_CLERK_USER_EMAIL?.trim();
   const lifecycle = resolveClerkLifecycle({ configuredEmail });
-  const runId = buildTemporaryRunId();
+  const campaignId = process.env.CMM_E2E_CLERK_CAMPAIGN_ID!;
+  const executionId = process.env.CMM_PLAYWRIGHT_EXECUTION_ID!;
+  const runId = campaignId;
   const email = configuredEmail || buildTemporaryEmail(runId);
   let userId: string;
 
   const existing = await client.users.getUserList({ emailAddress: [email] });
   if (existing.data.length > 0) {
     userId = existing.data[0].id;
+    if (lifecycle === CLERK_LIFECYCLE.TEMPORARY && !isOwnedTemporaryUser(
+      createTemporaryMetadata({ userId, runId, campaignId }),
+      existing.data[0],
+      { expectedRunId: runId, expectedCampaignId: campaignId },
+    )) {
+      throw new Error("The temporary Clerk email is already owned by a different campaign.");
+    }
     await client.users.updateUserMetadata(userId, {
-      publicMetadata: buildE2EPublicMetadata(existing.data[0].publicMetadata ?? {}, lifecycle),
+      publicMetadata: buildE2EPublicMetadata(
+        existing.data[0].publicMetadata ?? {}, lifecycle,
+        lifecycle === CLERK_LIFECYCLE.TEMPORARY, runId, campaignId,
+      ),
     });
   } else {
     const user = await client.users.createUser({
@@ -105,6 +96,8 @@ setup("global setup", async () => {
           {},
           lifecycle,
           lifecycle === CLERK_LIFECYCLE.TEMPORARY,
+          runId,
+          campaignId,
         ),
         profileSetupCompleted: true,
         profileSetupVersion: 2,
@@ -114,19 +107,22 @@ setup("global setup", async () => {
     if (lifecycle === CLERK_LIFECYCLE.TEMPORARY) {
       await writeFile(
         managedUserFile,
-        JSON.stringify(createTemporaryMetadata({ userId, runId })),
-        { encoding: "utf8", mode: 0o600 },
+        JSON.stringify(createTemporaryMetadata({ userId, runId, campaignId })),
+        { encoding: "utf8", mode: 0o600, flag: "wx" },
       );
     }
   }
   process.env.E2E_CLERK_USER_EMAIL = email;
   process.env.E2E_CLERK_USER_ID = userId;
-  await writeFile(path.join(process.cwd(), CLERK_WORKER_IDENTITY_FILE), JSON.stringify({
-    schemaVersion: 1,
+  await writeFile(clerkArtifacts.runtimeUser, JSON.stringify({
+    schemaVersion: 2,
     userId,
     email,
     lifecycle,
-  }), { encoding: "utf8", mode: 0o600 });
+    runId,
+    campaignId,
+    executionId,
+  }), { encoding: "utf8", mode: 0o600, flag: "wx" });
   console.log(`CLERK_IDENTITY_SETUP_DURATION_MS=${Math.round(performance.now() - clerkSetupStartedAt)}`);
 });
 

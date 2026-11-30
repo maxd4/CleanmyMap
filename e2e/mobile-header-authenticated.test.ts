@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
 
-test.use({ storageState: "artifacts/playwright/clerk/user.json" });
+test.use({ storageState: resolveClerkRunArtifacts().authState });
 
 async function dismissCookies(page: Page): Promise<void> {
   await dismissRejectedCookieBanner(page);

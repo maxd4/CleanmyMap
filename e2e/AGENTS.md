@@ -44,10 +44,14 @@ la source de vérité des procédures, commandes et contrats E2E.
   le marqueur distant et l'adresse de test concordent peut être supprimé ; le
   compte persistent ne l'est jamais automatiquement.
 - Le setup Playwright s'exécute dans un processus distinct des workers : il
-  transmet l'identité provisionnée par `artifacts/playwright/clerk/runtime-user.json`
-  (fichier éphémère ignoré, supprimé par le teardown). Les scénarios lisent
-  cette identité via `e2e/worker-clerk-identity.mjs` ; ils ne déduisent pas
-  l'identité temporaire des seules variables d'environnement du setup.
+  transmet l'identité provisionnée et les fichiers Clerk sous
+  `artifacts/playwright/clerk/runs/<campaign-id>/`. Le `campaign-id` unique est
+  propagé avec `CMM_E2E_CLERK_CAMPAIGN_ID` ; l'identité runtime inclut aussi
+  l'identité d'exécution et les marqueurs temporaires portent le run et la
+  campagne. Le teardown ne supprime que les marqueurs dont l'identité locale
+  et les métadonnées Clerk distantes concordent. Les scénarios lisent l'identité
+  via `e2e/worker-clerk-identity.mjs` ; ils ne déduisent pas l'identité
+  temporaire des seules variables d'environnement du setup.
 - Pour la lane E2E persistante, l'origine de l'application, le bind Next et
   l'origine Playwright restent tous `http://localhost:3000`. Cette cohérence
   évite les erreurs de proxy `socket hang up` reproduites avec un bind

@@ -9,13 +9,15 @@ import {
   buildTemporaryEmail,
   createTemporaryMetadata,
   isOwnedTemporaryUser,
+  resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
 
-type ManagedUser = { version: 1; owner: string; lifecycle: string; userId: string; runId: string };
+type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
-const managedMemberFile = "artifacts/playwright/clerk/enterprise-organization-member.json";
+const clerkArtifacts = resolveClerkRunArtifacts();
+const managedMemberFile = clerkArtifacts.managedMember;
 
 function assertEphemeralTarget(): void {
   if (
@@ -40,11 +42,11 @@ function queryEphemeralDatabase(sql: string): void {
 }
 
 async function readManagedPrimary(): Promise<ManagedUser> {
-  const raw = await readFile("artifacts/playwright/clerk/managed-user.json", "utf8");
+  const raw = await readFile(clerkArtifacts.managedUser, "utf8");
   const parsed = JSON.parse(raw) as ManagedUser;
   if (
-    parsed.version !== 1 || parsed.owner !== TEMPORARY_OWNER || parsed.lifecycle !== "TEMPORARY" ||
-    !parsed.userId || !parsed.runId
+    parsed.version !== 2 || parsed.owner !== TEMPORARY_OWNER || parsed.lifecycle !== "TEMPORARY" ||
+    !parsed.userId || !parsed.runId || parsed.campaignId !== process.env.CMM_E2E_CLERK_CAMPAIGN_ID
   ) throw new Error("Organization E2E requires the harness-owned temporary Clerk account.");
   return parsed;
 }
@@ -100,6 +102,8 @@ test("two Clerk Development accounts share only their authorized organization wo
         cleanmymapE2E: true,
         cleanmymapOwner: TEMPORARY_OWNER,
         cleanmymapLifecycle: "TEMPORARY",
+        cleanmymapRunId: secondRunId,
+        cleanmymapCampaignId: primary.campaignId,
         profileSetupCompleted: true,
         profileSetupVersion: 2,
       },
@@ -107,8 +111,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     memberId = member.id;
     await writeFile(
       managedMemberFile,
-      JSON.stringify(createTemporaryMetadata({ userId: memberId, runId: secondRunId })),
-      { encoding: "utf8", mode: 0o600 },
+      JSON.stringify(createTemporaryMetadata({ userId: memberId, runId: secondRunId, campaignId: primary.campaignId })),
+      { encoding: "utf8", mode: 0o600, flag: "wx" },
     );
 
     const sql = `
@@ -415,7 +419,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     await memberContext?.close().catch(() => undefined);
     if (memberId) {
       const member = await client.users.getUser(memberId).catch(() => null);
-      if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: memberId, runId: secondRunId }), member)) {
+      if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: memberId, runId: secondRunId, campaignId: primary.campaignId }), member, {
+        expectedRunId: secondRunId,
+        expectedCampaignId: primary.campaignId,
+      })) {
         await client.users.deleteUser(memberId).catch(() => undefined);
       }
     }
