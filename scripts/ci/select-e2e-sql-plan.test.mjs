@@ -8,6 +8,8 @@ import {
   FULL_COMPATIBILITY_PROJECTS,
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
+  matchCiScenariosForFile,
+  matchCiSpecsForFile,
 } from "./e2e-project-catalog.mjs";
 import {
   computeContentDigest,
@@ -18,8 +20,11 @@ import {
 } from "./select-e2e-sql-plan.mjs";
 import {
   assertUnmappedSpecsExecutedInReport,
+  buildPersistentPlaywrightArgs,
   collectExecutedSpecFilesFromReport,
+  resolvePersistentGrep,
   resolvePersistentProjects,
+  resolvePersistentTestFiles,
 } from "../../e2e/run-github-actions-persistent.mjs";
 
 function listE2eSpecsRecursively(dir, prefix = "e2e") {
@@ -68,7 +73,91 @@ test("local E2E spec change selects only the directly affected Playwright projec
   assert.equal(plan.run_spogomi_business_tests, false);
   assert.equal(plan.run_persistent_e2e, true);
   assert.equal(plan.playwright_projects, "action sharing");
+  assert.equal(plan.playwright_test_files, "e2e/action-sharing.spec.ts");
+  assert.equal(plan.playwright_grep, "");
   assert.equal(plan.sql_should_run, false);
+});
+
+test("map runtime changes select only mapped map scenarios and preserve exact files", () => {
+  const active = [
+    "e2e/action-sharing.spec.ts",
+    "e2e/public-first-campaign.spec.ts",
+    "e2e/reports-public.test.ts",
+    "e2e/smoke-public.spec.ts",
+  ];
+  const pagePlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: ["apps/web/src/app/(app)/actions/map/page-client.tsx"],
+    activeE2eFiles: active,
+  });
+  assert.equal(pagePlan.playwright_projects, "local public");
+  assert.equal(pagePlan.playwright_test_files, "e2e/public-first-campaign.spec.ts");
+  assert.equal(pagePlan.playwright_test_file_count, 1);
+  assert.equal(pagePlan.playwright_scenario_count, 5);
+  assert.match(pagePlan.playwright_grep, /public map renders anonymously/);
+  assert.match(pagePlan.playwright_grep, /map controls, layers, attribution and scrollable panels fit representative widths/);
+  assert.doesNotMatch(pagePlan.playwright_grep, /public directory renders anonymously/);
+
+  const apiPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: ["apps/web/src/app/api/actions/map/route.ts"],
+    activeE2eFiles: active,
+  });
+  assert.deepEqual(apiPlan.playwright_test_files.split(","), [
+    "e2e/action-sharing.spec.ts",
+    "e2e/public-first-campaign.spec.ts",
+  ]);
+  assert.equal(apiPlan.playwright_scenario_count, 4);
+  assert.match(apiPlan.playwright_grep, /shares externally, then opens and joins through canonical action flow/);
+  assert.doesNotMatch(apiPlan.playwright_grep, /public directory renders anonymously/);
+});
+
+test("runner plumbing keeps contract smokes targeted while cross-cutting setup remains broad", () => {
+  const active = ["e2e/action-sharing.spec.ts", "e2e/smoke-public.spec.ts", "e2e/reports-public.test.ts"];
+  const runnerPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: ["e2e/run-github-actions-persistent.mjs"],
+    activeE2eFiles: active,
+  });
+  assert.deepEqual(runnerPlan.playwright_test_files.split(",").sort(), [
+    "e2e/action-sharing.spec.ts",
+    "e2e/smoke-public.spec.ts",
+  ]);
+  assert.deepEqual(runnerPlan.playwright_projects.split(",").sort(), ["action sharing", "local public"]);
+
+  const setupPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: ["e2e/global.setup.ts"],
+    activeE2eFiles: active,
+  });
+  assert.equal(setupPlan.playwright_test_files, "");
+  assert.deepEqual(setupPlan.playwright_projects.split(",").sort(), [...ALL_CI_E2E_PROJECTS].sort());
+});
+
+test("persistent runner validates and forwards exact files and scenario filters", () => {
+  const files = resolvePersistentTestFiles("e2e/public-first-campaign.spec.ts", ["local public"]);
+  assert.deepEqual(files, ["e2e/public-first-campaign.spec.ts"]);
+  assert.throws(() => resolvePersistentTestFiles("../secrets.test.ts", ["local public"]), /Unsupported or unmapped/);
+  assert.throws(() => resolvePersistentTestFiles("e2e/action-sharing.spec.ts", ["local public"]), /Unsupported or unmapped/);
+  assert.throws(() => resolvePersistentTestFiles("e2e/public-first-campaign.spec.ts,e2e/public-first-campaign.spec.ts", ["local public"]), /Duplicate/);
+
+  const grep = "(?:public map renders anonymously|empty public map keeps the export unavailable)";
+  assert.equal(resolvePersistentGrep(grep), grep);
+  assert.throws(() => resolvePersistentGrep("("), /scenario selection is invalid/);
+  assert.throws(() => resolvePersistentGrep(`${"a".repeat(4097)}`), /scenario selection is invalid/);
+  assert.deepEqual(buildPersistentPlaywrightArgs({
+    projects: ["local public"],
+    testFiles: files,
+    grep,
+  }), ["test", "e2e/public-first-campaign.spec.ts", "--project=local public", "--grep", grep]);
+  const playwrightConfig = fs.readFileSync(path.resolve(import.meta.dirname, "../../playwright.config.ts"), "utf8");
+  assert.match(playwrightConfig, /name: "action sharing"[\s\S]{0,260}dependencies: \["global setup"\]/);
+  assert.match(playwrightConfig, /name: "global setup"[\s\S]{0,140}teardown: "global teardown"/);
+  const workflow = fs.readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/e2e-supabase.yml"), "utf8");
+  assert.match(workflow, /PLAYWRIGHT_TEST_FILES:\s*\$\{\{ needs\.plan\.outputs\.playwright_test_files \}\}/);
+  assert.match(workflow, /PLAYWRIGHT_GREP:\s*\$\{\{ needs\.plan\.outputs\.playwright_grep \}\}/);
+  assert.match(workflow, /E2E_SUPABASE_START_DURATION_MS:/);
+  assert.match(workflow, /E2E_BROWSER_INSTALL_DURATION_MS:/);
 });
 
 test("LEARN runtime dependencies select only public and authenticated LEARN projects without SQL", () => {
@@ -249,6 +338,8 @@ test("FULL validation mode or schedule runs the complete campaign", () => {
       FULL_COMPATIBILITY_PROJECTS,
     );
     assert.equal(plan.playwright_projects.split(",").includes("compat chromium"), false);
+    assert.equal(plan.playwright_test_files, "");
+    assert.equal(plan.playwright_grep, "");
     assert.equal(plan.sql_should_run, true);
     assert.equal(plan.sql_proof_targets, "");
     assert.equal(plan.validate_all_sql, true);
@@ -408,9 +499,15 @@ test("catalog changes, separated domain projects, PR SHA digest, and Playwright 
   const catalogPlan = planE2eAndSql({
     eventName: "pull_request",
     changedFiles: ["scripts/ci/e2e-project-catalog.mjs"],
+    activeE2eFiles: ["e2e/action-sharing.spec.ts", "e2e/smoke-public.spec.ts"],
   });
-  assert.equal(catalogPlan.e2e_should_run, false);
-  assert.equal(catalogPlan.run_persistent_e2e, false);
+  assert.equal(catalogPlan.e2e_should_run, true);
+  assert.equal(catalogPlan.run_persistent_e2e, true);
+  assert.deepEqual(catalogPlan.playwright_test_files.split(",").sort(), [
+    "e2e/action-sharing.spec.ts",
+    "e2e/smoke-public.spec.ts",
+  ]);
+  assert.deepEqual(catalogPlan.playwright_projects.split(",").sort(), ["action sharing", "local public"]);
   assert.equal(catalogPlan.sql_should_run, false);
 
   for (const spogomiFile of [

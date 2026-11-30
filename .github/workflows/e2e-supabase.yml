@@ -217,6 +217,10 @@ jobs:
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}
       run_persistent_e2e: ${{ steps.select.outputs.run_persistent_e2e }}
       playwright_projects: ${{ steps.select.outputs.playwright_projects }}
+      playwright_test_files: ${{ steps.select.outputs.playwright_test_files }}
+      playwright_grep: ${{ steps.select.outputs.playwright_grep }}
+      playwright_test_file_count: ${{ steps.select.outputs.playwright_test_file_count }}
+      playwright_scenario_count: ${{ steps.select.outputs.playwright_scenario_count }}
       run_browser_compatibility: ${{ steps.select.outputs.run_browser_compatibility }}
       unmapped_e2e_files: ${{ steps.select.outputs.unmapped_e2e_files }}
       reason: ${{ steps.select.outputs.reason }}
@@ -412,14 +416,21 @@ jobs:
         id: start_supabase
         timeout-minutes: 15
         run: |
+          started_ms="$(date +%s%3N)"
           mkdir -p artifacts/ci
           bash scripts/ci/start-supabase-ephemeral.sh apps/web "${{ steps.supabase_network.outputs.network_name }}" artifacts/ci/supabase-start-diagnostic.txt
+          ended_ms="$(date +%s%3N)"
+          echo "duration_ms=$((ended_ms - started_ms))" >> "$GITHUB_OUTPUT"
 
       - name: Apply canonical migrations and seed
+        id: supabase_reset
         timeout-minutes: 15
         run: |
           set -o pipefail
+          started_ms="$(date +%s%3N)"
           ./node_modules/.bin/supabase db reset --local --workdir apps/web --yes --network-id="${{ steps.supabase_network.outputs.network_name }}" 2>&1 | tee artifacts/ci/supabase-reset.log
+          ended_ms="$(date +%s%3N)"
+          echo "duration_ms=$((ended_ms - started_ms))" >> "$GITHUB_OUTPUT"
 
       - name: Preflight canonical ephemeral PostgreSQL schema
         run: |
@@ -492,26 +503,34 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ needs.plan.outputs.run_browser_compatibility }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install selected Playwright browsers (cache miss)
+        id: playwright_install
         if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit != 'true'
         env:
           RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
         run: |
+          started_ms="$(date +%s%3N)"
           browsers=(chromium)
           if [[ "$RUN_BROWSER_COMPATIBILITY" == "true" ]]; then
             browsers+=(firefox webkit)
           fi
           ./node_modules/.bin/playwright install --with-deps "${browsers[@]}"
+          ended_ms="$(date +%s%3N)"
+          echo "duration_ms=$((ended_ms - started_ms))" >> "$GITHUB_OUTPUT"
 
       - name: Install selected Playwright system dependencies (cache hit)
+        id: playwright_system_dependencies
         if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit == 'true'
         env:
           RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
         run: |
+          started_ms="$(date +%s%3N)"
           browsers=(chromium)
           if [[ "$RUN_BROWSER_COMPATIBILITY" == "true" ]]; then
             browsers+=(firefox webkit)
           fi
           ./node_modules/.bin/playwright install-deps "${browsers[@]}"
+          ended_ms="$(date +%s%3N)"
+          echo "duration_ms=$((ended_ms - started_ms))" >> "$GITHUB_OUTPUT"
 
       - name: Run SPOGOMI business tests (FULL/RELEASE campaign)
         if: needs.plan.outputs.run_spogomi_business_tests == 'true'
@@ -541,6 +560,9 @@ jobs:
           CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY: ${{ secrets.CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY }}
           E2E_CLERK_USER_EMAIL: ${{ inputs.target_e2e_files == 'e2e/dashboard-clerk-validation.test.ts' && secrets.E2E_CLERK_USER_EMAIL || '' }}
           PLAYWRIGHT_PROJECTS: ${{ needs.plan.outputs.playwright_projects }}
+          PLAYWRIGHT_TEST_FILES: ${{ needs.plan.outputs.playwright_test_files }}
+          PLAYWRIGHT_GREP: ${{ needs.plan.outputs.playwright_grep }}
+          PLAYWRIGHT_SELECTED_SCENARIO_COUNT: ${{ needs.plan.outputs.playwright_scenario_count }}
           UNMAPPED_E2E_FILES: ${{ needs.plan.outputs.unmapped_e2e_files }}
         run: npm run test:e2e:persistent:ci
 
@@ -587,6 +609,18 @@ jobs:
           SPOGOMI_OUTCOME: ${{ steps.spogomi_integration.outcome }}
           E2E_SELECTION_REASON: ${{ needs.plan.outputs.reason }}
           E2E_PLAYWRIGHT_PROJECTS: ${{ needs.plan.outputs.playwright_projects }}
+          E2E_PLAYWRIGHT_TEST_FILES: ${{ needs.plan.outputs.playwright_test_files }}
+          E2E_PLAYWRIGHT_TEST_FILE_COUNT: ${{ needs.plan.outputs.playwright_test_file_count }}
+          E2E_PLAYWRIGHT_SCENARIO_COUNT: ${{ needs.plan.outputs.playwright_scenario_count }}
+          E2E_SELECTION_DISCOVERY_DURATION_MS: ${{ steps.persistent_e2e.outputs.selection_discovery_duration_ms }}
+          E2E_RUNNER_BOOTSTRAP_DURATION_MS: ${{ steps.persistent_e2e.outputs.runner_bootstrap_duration_ms }}
+          E2E_PLAYWRIGHT_PROCESS_DURATION_MS: ${{ steps.persistent_e2e.outputs.playwright_process_duration_ms }}
+          E2E_EXECUTED_SCENARIO_COUNT: ${{ steps.persistent_e2e.outputs.executed_scenario_count }}
+          E2E_SCENARIO_DURATION_TOTAL_MS: ${{ steps.persistent_e2e.outputs.scenario_duration_total_ms }}
+          E2E_SUPABASE_START_DURATION_MS: ${{ steps.start_supabase.outputs.duration_ms }}
+          E2E_SUPABASE_RESET_DURATION_MS: ${{ steps.supabase_reset.outputs.duration_ms }}
+          E2E_BROWSER_INSTALL_DURATION_MS: ${{ steps.playwright_install.outputs.duration_ms }}
+          E2E_BROWSER_SYSTEM_DEPENDENCIES_DURATION_MS: ${{ steps.playwright_system_dependencies.outputs.duration_ms }}
         run: node scripts/checks/stage-public-e2e-artifact.mjs
 
       - name: Validate safe public E2E evidence

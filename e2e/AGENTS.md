@@ -64,3 +64,11 @@ la source de vérité des procédures, commandes et contrats E2E.
   session humaine préautorisée ; le setup n'élève aucun compte.
 - Respecter les projets Playwright et les fixtures existants ; ne pas créer une
   seconde matrice ni une seconde procédure E2E.
+- En `DEVELOPMENT`, suivre la sélection exacte produite par
+  `scripts/ci/select-e2e-sql-plan.mjs` : le runner persistant reçoit les fichiers
+  et, lorsque le catalogue relie sans ambiguïté une surface à des titres, les
+  scénarios correspondants. Les dépendances `setup`/`teardown` viennent des
+  projets Playwright existants et restent actives. Une relation source/test
+  absente ou ambiguë conserve tous les tests du projet concerné ; une
+  modification AuthZ, persistance, concurrence, intégrité ou infrastructure
+  réellement transversale garde les preuves critiques applicables.

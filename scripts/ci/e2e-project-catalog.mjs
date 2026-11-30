@@ -31,6 +31,80 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       "apps/web/src/components/actions/action-creation-legal-panel",
       "apps/web/src/components/actions/action-formalities-",
       "apps/web/src/lib/actions/formalities/",
+      "apps/web/src/app/(app)/actions/map/",
+      "apps/web/src/app/api/actions/map/",
+      "apps/web/src/components/map/",
+      "apps/web/src/lib/actions/map/",
+      "apps/web/src/lib/maps/",
+      "apps/web/src/lib/data/map-records",
+      "apps/web/src/styles/maps.css",
+    ],
+    // Narrow, verified source-to-spec relationships. Any matching source path
+    // without an entry intentionally falls back to the full project spec set.
+    dependencySelections: [
+      {
+        prefixes: [
+          "apps/web/src/app/(app)/actions/map/",
+          "apps/web/src/components/map/",
+          "apps/web/src/lib/actions/map/",
+          "apps/web/src/lib/maps/",
+          "apps/web/src/lib/data/map-records",
+          "apps/web/src/styles/maps.css",
+        ],
+        specs: [{
+          file: "e2e/public-first-campaign.spec.ts",
+          titles: [
+            "public map renders anonymously",
+            "empty public map keeps the export unavailable",
+            "map exports produce inspectable files matching the public map response",
+            "map zone filtering updates the visible dataset and its CSV without changing global KPIs",
+            "map controls, layers, attribution and scrollable panels fit representative widths",
+          ],
+        }],
+      },
+      {
+        prefixes: ["apps/web/src/app/api/actions/map/"],
+        specs: [{
+          file: "e2e/public-first-campaign.spec.ts",
+          titles: [
+            "empty public map keeps the export unavailable",
+            "map exports produce inspectable files matching the public map response",
+            "map zone filtering updates the visible dataset and its CSV without changing global KPIs",
+          ],
+        }],
+      },
+      {
+        prefixes: [
+          "apps/web/src/components/sections/rubriques/annuaire/",
+          "apps/web/src/lib/partners/",
+        ],
+        specs: [
+          { file: "e2e/annuaire-public-cleanliness.test.ts" },
+          { file: "e2e/annuaire-catalog.test.ts" },
+        ],
+      },
+      {
+        prefixes: [
+          "apps/web/src/lib/funding/",
+          "apps/web/src/app/api/funding/",
+          "apps/web/src/components/sections/rubriques/funding-section",
+          "apps/web/src/components/sections/rubriques/use-funding-public-summary",
+        ],
+        specs: [{ file: "e2e/funding-transparency.test.ts" }],
+      },
+      {
+        prefixes: ["apps/web/src/components/sections/rubriques/open-data-"],
+        specs: [{ file: "e2e/open-data-science.test.ts" }],
+      },
+      {
+        prefixes: [
+          "apps/web/src/app/(app)/actions/new/",
+          "apps/web/src/components/actions/action-creation-legal-panel",
+          "apps/web/src/components/actions/action-formalities-",
+          "apps/web/src/lib/actions/formalities/",
+        ],
+        specs: [{ file: "e2e/formalities-interface.test.ts" }],
+      },
     ],
   },
   {
@@ -65,6 +139,15 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     dependencyPrefixes: [
       "apps/web/src/lib/actions/",
       "apps/web/src/app/api/actions/",
+    ],
+    dependencySelections: [
+      {
+        prefixes: ["apps/web/src/app/api/actions/map/"],
+        specs: [{
+          file: "e2e/action-sharing.spec.ts",
+          titles: ["shares externally, then opens and joins through canonical action flow"],
+        }],
+      },
     ],
   },
   {
@@ -199,6 +282,55 @@ export function matchCiProjectsForFile(filePath) {
     }
   }
   return matched;
+}
+
+export function matchCiSpecsForFile(filePath, activeE2eFiles = []) {
+  const file = String(filePath ?? "").trim().replaceAll("\\", "/");
+  const active = new Set(activeE2eFiles.map((value) => String(value).trim().replaceAll("\\", "/")));
+  if (/^e2e\/[^/]+\.(?:spec|test)\.ts$/.test(file)) {
+    return active.has(file) && matchCiProjectsForFile(file).length > 0 ? [file] : [];
+  }
+  if (/\.(?:test|spec)\.[^/]+$/i.test(file)) return [];
+
+  const selected = new Set();
+  for (const project of CI_EXECUTABLE_PROJECTS) {
+    if (!project.dependencyPrefixes.some((prefix) => file.startsWith(prefix))) continue;
+    const matchedSelections = mostSpecificDependencySelections(project, file);
+    const candidates = matchedSelections.length > 0
+      ? matchedSelections.flatMap((selection) => selection.specs.map((spec) => spec.file))
+      : activeE2eFiles.filter((spec) => project.specPatterns.some((pattern) => pattern.test(spec)));
+    for (const candidate of candidates) {
+      if (active.has(candidate) && project.specPatterns.some((pattern) => pattern.test(candidate))) selected.add(candidate);
+    }
+  }
+  return [...selected].sort();
+}
+
+export function matchCiScenariosForFile(filePath) {
+  const file = String(filePath ?? "").trim().replaceAll("\\", "/");
+  const matches = [];
+  for (const project of CI_EXECUTABLE_PROJECTS) {
+    for (const selection of mostSpecificDependencySelections(project, file)) {
+      for (const spec of selection.specs) {
+        if (Array.isArray(spec.titles) && spec.titles.length > 0) {
+          matches.push({ file: spec.file, titles: spec.titles });
+        }
+      }
+    }
+  }
+  return matches;
+}
+
+function mostSpecificDependencySelections(project, file) {
+  const matching = (project.dependencySelections ?? []).flatMap((selection) => {
+    const matchedPrefixes = selection.prefixes.filter((prefix) => file.startsWith(prefix));
+    return matchedPrefixes.length > 0
+      ? [{ selection, prefixLength: Math.max(...matchedPrefixes.map((prefix) => prefix.length)) }]
+      : [];
+  });
+  if (matching.length === 0) return [];
+  const longest = Math.max(...matching.map((item) => item.prefixLength));
+  return matching.filter((item) => item.prefixLength === longest).map((item) => item.selection);
 }
 
 export function isLocalOnlyE2eSpec(filePath) {

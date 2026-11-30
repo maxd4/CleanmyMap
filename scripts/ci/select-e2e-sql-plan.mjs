@@ -10,6 +10,8 @@ import {
   FULL_COMPATIBILITY_PROJECTS,
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
+  matchCiScenariosForFile,
+  matchCiSpecsForFile,
 } from "./e2e-project-catalog.mjs";
 import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
 import { gitExecutable } from "./git-executable.mjs";
@@ -29,9 +31,18 @@ const SHARED_E2E_INFRA_FILES = new Set([
   "playwright.config.ts",
   "e2e/global.setup.ts",
   "e2e/global.teardown.ts",
-  "e2e/run-github-actions-persistent.mjs",
   "e2e/spogomi-cachan-local-app.mjs",
   ".github/workflows/e2e-supabase.yml",
+]);
+
+const E2E_RUNNER_CONTRACT_FILES = new Set([
+  "e2e/run-github-actions-persistent.mjs",
+  "scripts/ci/select-e2e-sql-plan.mjs",
+  "scripts/ci/e2e-project-catalog.mjs",
+]);
+const E2E_RUNNER_SMOKE_FILES = Object.freeze([
+  "e2e/smoke-public.spec.ts",
+  "e2e/action-sharing.spec.ts",
 ]);
 
 const SHARED_SQL_INFRA_FILES = new Set([
@@ -60,6 +71,10 @@ const SPOGOMI_SQL_CONTRACTS = Object.freeze([
 
 function normalizePath(filePath) {
   return String(filePath ?? "").trim().replaceAll("\\", "/");
+}
+
+function escapeRegexLiteral(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function isPureDocumentationFile(filePath) {
@@ -125,6 +140,11 @@ function fullConservativePlan(reason, { runSpogomiBusinessTests = false, runBrow
       ...ALL_CI_E2E_PROJECTS,
       ...(runBrowserCompatibility ? FULL_COMPATIBILITY_PROJECTS : []),
     ].join(","),
+    // Empty retains the complete campaign for these projects.
+    playwright_test_files: "",
+    playwright_grep: "",
+    playwright_test_file_count: 0,
+    playwright_scenario_count: 0,
     unmapped_e2e_files: findUnmappedActiveE2eFiles(activeE2eFiles).join(","),
     sql_should_run: true,
     sql_proof_targets: "",
@@ -171,6 +191,10 @@ export function planE2eAndSql({
       run_persistent_e2e: false,
       run_browser_compatibility: false,
       playwright_projects: "",
+      playwright_test_files: "",
+      playwright_grep: "",
+      playwright_test_file_count: 0,
+      playwright_scenario_count: 0,
       unmapped_e2e_files: "",
       sql_should_run: true,
       sql_proof_targets: manualSqlTargets.join(","),
@@ -232,6 +256,10 @@ export function planE2eAndSql({
       run_persistent_e2e: false,
       run_browser_compatibility: false,
       playwright_projects: "",
+      playwright_test_files: "",
+      playwright_grep: "",
+      playwright_test_file_count: 0,
+      playwright_scenario_count: 0,
       unmapped_e2e_files: "",
       sql_should_run: false,
       sql_proof_targets: "",
@@ -249,6 +277,10 @@ export function planE2eAndSql({
       run_persistent_e2e: false,
       run_browser_compatibility: false,
       playwright_projects: "",
+      playwright_test_files: "",
+      playwright_grep: "",
+      playwright_test_file_count: 0,
+      playwright_scenario_count: 0,
       unmapped_e2e_files: "",
       sql_should_run: false,
       sql_proof_targets: "",
@@ -260,6 +292,10 @@ export function planE2eAndSql({
   const projects = new Set();
   const sqlTargets = new Set();
   const unmappedE2eFiles = new Set();
+  const selectedE2eFiles = new Set();
+  const selectedScenarioTitles = new Set();
+  let scenarioSelectionIsComplete = true;
+  let completeProjectCampaignRequired = false;
   let runSpogomiIntegration = false;
   let runAllSql = false;
   let validateAllSql = false;
@@ -280,14 +316,30 @@ export function planE2eAndSql({
   const hasSharedE2eInfra = files.some(
     (file) => SHARED_E2E_INFRA_FILES.has(file) || file.startsWith("e2e/fixtures/") || file.startsWith("scripts/dev/"),
   );
+  const hasE2eRunnerContractChange = files.some((file) => E2E_RUNNER_CONTRACT_FILES.has(file));
   const hasSharedSqlInfra = files.some((file) => SHARED_SQL_INFRA_FILES.has(file));
 
   if ((hasSharedSchema && !hasOnlyRecognizedDomainSchema) || hasSharedAuth || hasSharedE2eInfra) {
+    completeProjectCampaignRequired = true;
     for (const project of ALL_CI_E2E_PROJECTS) projects.add(project);
     runSpogomiIntegration = true;
     for (const unmapped of findUnmappedActiveE2eFiles(activeE2eList ?? [])) {
       unmappedE2eFiles.add(unmapped);
     }
+  }
+
+  if (hasE2eRunnerContractChange) {
+    projects.add("local public");
+    projects.add("action sharing");
+    if (!activeE2eList) {
+      completeProjectCampaignRequired = true;
+    } else {
+      for (const file of E2E_RUNNER_SMOKE_FILES) {
+        if (activeE2eSet.has(file)) selectedE2eFiles.add(file);
+        else completeProjectCampaignRequired = true;
+      }
+    }
+    scenarioSelectionIsComplete = false;
   }
 
   if (hasOnlyRecognizedDomainSchema && enterpriseOrganizationMigrations.length > 0 && spogomiMigrations.length === 0) {
@@ -358,6 +410,24 @@ export function planE2eAndSql({
       runSpogomiIntegration = true;
     }
 
+    if (/^e2e\/[^/]+\.(?:spec|test)\.ts$/.test(file) && matchedProjects.length > 0) {
+      selectedE2eFiles.add(file);
+      scenarioSelectionIsComplete = false;
+    } else if (matchedProjects.length > 0) {
+      const matchedSpecs = matchCiSpecsForFile(file, activeE2eList ?? []);
+      for (const spec of matchedSpecs) selectedE2eFiles.add(spec);
+      const scenarioMatches = matchCiScenariosForFile(file);
+      if (matchedSpecs.length === 0 || scenarioMatches.length === 0) {
+        scenarioSelectionIsComplete = false;
+      } else {
+        for (const { file: scenarioFile, titles } of scenarioMatches) {
+          if (matchedSpecs.includes(scenarioFile)) {
+            for (const title of titles) selectedScenarioTitles.add(title);
+          }
+        }
+      }
+    }
+
     if (
       /^e2e\/.*\.(?:spec|test)\.ts$/.test(file) &&
       !deletedSet.has(file) &&
@@ -367,8 +437,18 @@ export function planE2eAndSql({
     ) {
       unmappedE2eFiles.add(file);
       for (const project of ALL_CI_E2E_PROJECTS) projects.add(project);
+      completeProjectCampaignRequired = true;
     }
   }
+
+  if (projects.size > 0 && !completeProjectCampaignRequired && selectedE2eFiles.size === 0) {
+    // No trustworthy dependency-to-spec edge is available: keep the project campaign.
+    completeProjectCampaignRequired = true;
+  }
+  const playwrightTestFiles = completeProjectCampaignRequired ? "" : [...selectedE2eFiles].sort().join(",");
+  const playwrightGrep = !completeProjectCampaignRequired && scenarioSelectionIsComplete && selectedScenarioTitles.size > 0
+    ? `(?:${[...selectedScenarioTitles].sort().map(escapeRegexLiteral).join("|")})`
+    : "";
 
   const runPersistentE2e = projects.size > 0;
   const e2eShouldRun = runSpogomiIntegration || runPersistentE2e;
@@ -383,6 +463,10 @@ export function planE2eAndSql({
     run_persistent_e2e: runPersistentE2e,
     run_browser_compatibility: false,
     playwright_projects: [...projects].join(","),
+    playwright_test_files: playwrightTestFiles,
+    playwright_grep: playwrightGrep,
+    playwright_test_file_count: playwrightTestFiles ? selectedE2eFiles.size : 0,
+    playwright_scenario_count: playwrightGrep ? selectedScenarioTitles.size : 0,
     unmapped_e2e_files: [...unmappedE2eFiles].sort().join(","),
     sql_should_run: sqlShouldRun,
     sql_proof_targets: runAllSql ? "" : [...sqlTargets].join(","),

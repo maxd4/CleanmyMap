@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { appendFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ALL_CI_E2E_PROJECTS,
   FULL_COMPATIBILITY_PROJECTS,
+  matchCiProjectsForFile,
 } from "../scripts/ci/e2e-project-catalog.mjs";
 
 export const CLERK_DEV_BACKEND_ENV = "CMM_E2E_CLERK_DEV_BACKEND_TOKEN";
@@ -147,6 +149,50 @@ export function resolvePersistentProjects(raw = process.env.PLAYWRIGHT_PROJECTS)
   return requested;
 }
 
+const PLAYWRIGHT_FILE_PATTERN = /^e2e\/[a-z0-9-]+\.(?:spec|test)\.ts$/i;
+
+export function resolvePersistentTestFiles(raw = process.env.PLAYWRIGHT_TEST_FILES, projects = resolvePersistentProjects()) {
+  const requested = String(raw ?? "")
+    .split(",")
+    .map((value) => value.trim().replaceAll("\\", "/"))
+    .filter(Boolean);
+  const unique = [...new Set(requested)].sort();
+  if (unique.length !== requested.length) throw new Error("Duplicate Playwright test file selection is not allowed.");
+  for (const file of unique) {
+    if (!PLAYWRIGHT_FILE_PATTERN.test(file) || !matchCiProjectsForFile(file).some((project) => projects.includes(project))) {
+      throw new Error(`Unsupported or unmapped Playwright test file selection: ${file}`);
+    }
+    if (!existsSync(path.resolve(root, file))) throw new Error(`Selected Playwright test file is missing: ${file}`);
+  }
+  return unique;
+}
+
+export function resolvePersistentGrep(raw = process.env.PLAYWRIGHT_GREP) {
+  const grep = String(raw ?? "").trim();
+  if (!grep) return "";
+  if (grep.length > 4096 || /[\r\n\0]/.test(grep)) throw new Error("Playwright scenario selection is invalid.");
+  try { new RegExp(grep); }
+  catch { throw new Error("Playwright scenario selection is invalid."); }
+  return grep;
+}
+
+export function buildPersistentPlaywrightArgs({ projects, testFiles = [], grep = "" }) {
+  return [
+    "test",
+    ...testFiles,
+    ...projects.map((project) => `--project=${project}`),
+    ...(grep ? ["--grep", grep] : []),
+  ];
+}
+
+async function writeGithubOutputs(values, env = process.env) {
+  if (!env.GITHUB_OUTPUT) return;
+  const lines = Object.entries(values)
+    .filter(([, value]) => Number.isFinite(Number(value)) && !/[\r\n]/.test(String(value)))
+    .map(([key, value]) => `${key}=${value}`);
+  if (lines.length > 0) await appendFile(env.GITHUB_OUTPUT, `${lines.join("\n")}\n`, "utf8");
+}
+
 function resolveUnmappedE2eFiles(raw = process.env.UNMAPPED_E2E_FILES) {
   return String(raw ?? "")
     .split(",")
@@ -253,7 +299,18 @@ export async function assertUnmappedSpecsExecutedInReport(
 async function runPersistentE2E() {
   assertClerkDevelopmentSecrets();
   const projects = resolvePersistentProjects();
+  const testFiles = resolvePersistentTestFiles(process.env.PLAYWRIGHT_TEST_FILES, projects);
+  const grep = resolvePersistentGrep(process.env.PLAYWRIGHT_GREP);
+  if (grep && testFiles.length === 0) throw new Error("Playwright scenario filtering requires an exact test file selection.");
+  console.log(`PLAYWRIGHT_SELECTION_MODE=${testFiles.length > 0 ? "exact-files" : "project-campaign"}`);
+  console.log(`PLAYWRIGHT_SELECTED_PROJECT_COUNT=${projects.length}`);
+  console.log(`PLAYWRIGHT_SELECTED_SPEC_FILE_COUNT=${testFiles.length}`);
+  console.log(`PLAYWRIGHT_SELECTED_SCENARIO_FILTER=${grep ? "catalogued" : "none"}`);
+  const bootstrapStartedAt = performance.now();
+  const discoveryStartedAt = performance.now();
   await assertUnmappedSpecsDiscovered(projects, process.env);
+  const discoveryDurationMs = Math.round(performance.now() - discoveryStartedAt);
+  console.log(`PLAYWRIGHT_SELECTION_DISCOVERY_DURATION_MS=${discoveryDurationMs}`);
   await writeWebEnvironment();
   try {
     const local = await readLocalSupabaseStatus();
@@ -268,19 +325,19 @@ async function runPersistentE2E() {
       CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION: "I_UNDERSTAND_EPHEMERAL_ONLY",
       CMM_DISABLE_DEV_AUTH_BYPASS: "1",
     };
+    const bootstrapDurationMs = Math.round(performance.now() - bootstrapStartedAt);
+    console.log(`E2E_RUNNER_BOOTSTRAP_DURATION_MS=${bootstrapDurationMs}`);
     const playwrightStartedAt = performance.now();
+    const timingSummaryStartedAt = Date.now();
     const result = await runCommand(
       process.platform === "win32"
         ? path.join(root, "node_modules", ".bin", "playwright")
         : path.join(root, "node_modules", ".bin", "playwright"),
-      [
-        "test",
-        ...projects.map((project) => `--project=${project}`),
-      ],
+      buildPersistentPlaywrightArgs({ projects, testFiles, grep }),
       { cwd: root, env, stdio: "inherit" },
     );
-    console.log(`PLAYWRIGHT_PROCESS_DURATION_MS=${Math.round(performance.now() - playwrightStartedAt)}`);
-    await assertUnmappedSpecsExecutedInReport(process.env.UNMAPPED_E2E_FILES);
+    const playwrightDurationMs = Math.round(performance.now() - playwrightStartedAt);
+    console.log(`PLAYWRIGHT_PROCESS_DURATION_MS=${playwrightDurationMs}`);
     await runCommand(
       "node",
       [
@@ -291,6 +348,25 @@ async function runPersistentE2E() {
       ],
       { cwd: root, env, stdio: "inherit" },
     ).catch(() => undefined);
+    let timingSummary = {};
+    try {
+      const timingSummaryPath = path.join(root, "artifacts", "ci", "e2e-timing-summary.json");
+      const summaryStat = await stat(timingSummaryPath);
+      if (summaryStat.mtimeMs >= timingSummaryStartedAt) {
+        timingSummary = JSON.parse(await readFile(timingSummaryPath, "utf8"));
+      }
+    } catch { /* The public evidence step records absent timing as unavailable. */ }
+    await writeGithubOutputs({
+      selection_discovery_duration_ms: discoveryDurationMs,
+      runner_bootstrap_duration_ms: bootstrapDurationMs,
+      playwright_process_duration_ms: playwrightDurationMs,
+      selected_project_count: projects.length,
+      selected_spec_file_count: testFiles.length,
+      selected_scenario_count: Number(process.env.PLAYWRIGHT_SELECTED_SCENARIO_COUNT ?? 0),
+      ...(Number.isFinite(Number(timingSummary.count)) ? { executed_scenario_count: Number(timingSummary.count) } : {}),
+      ...(Number.isFinite(Number(timingSummary.totalDurationMs)) ? { scenario_duration_total_ms: Number(timingSummary.totalDurationMs) } : {}),
+    });
+    await assertUnmappedSpecsExecutedInReport(process.env.UNMAPPED_E2E_FILES);
     return result.code ?? 1;
   } finally {
     await rm(webEnvFile, { force: true });

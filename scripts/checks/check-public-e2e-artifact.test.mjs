@@ -9,6 +9,7 @@ import {
   PUBLIC_E2E_ARTIFACT_ROOT,
   validatePublicE2EArtifact,
 } from "./check-public-e2e-artifact.mjs";
+import { buildSafeE2ESummary } from "./stage-public-e2e-artifact.mjs";
 
 const syntheticJwt = ["eyJ" + "a".repeat(11), "b".repeat(11), "c".repeat(11)].join(".");
 const syntheticClerkKey = ["pk_test_", "a".repeat(24)].join("");
@@ -52,6 +53,60 @@ function withIsolatedArtifactRoot(callback) {
     rmSync(container, { recursive: true, force: true });
   }
 }
+
+test("safe public summary records exact E2E selection and numeric measurements", () => {
+  const summary = buildSafeE2ESummary({
+    E2E_OUTCOME: "success",
+    E2E_SELECTION_REASON: "targeted-diff",
+    E2E_PLAYWRIGHT_PROJECTS: "local public",
+    E2E_PLAYWRIGHT_TEST_FILES: "e2e/public-first-campaign.spec.ts",
+    E2E_PLAYWRIGHT_TEST_FILE_COUNT: "1",
+    E2E_PLAYWRIGHT_SCENARIO_COUNT: "5",
+    E2E_SELECTION_DISCOVERY_DURATION_MS: "8",
+    E2E_RUNNER_BOOTSTRAP_DURATION_MS: "1250",
+    E2E_PLAYWRIGHT_PROCESS_DURATION_MS: "4500",
+    E2E_EXECUTED_SCENARIO_COUNT: "5",
+    E2E_SCENARIO_DURATION_TOTAL_MS: "3100",
+    E2E_SUPABASE_START_DURATION_MS: "20000",
+    E2E_SUPABASE_RESET_DURATION_MS: "35000",
+    E2E_BROWSER_INSTALL_DURATION_MS: "45000",
+    E2E_BROWSER_SYSTEM_DEPENDENCIES_DURATION_MS: "0",
+  }, { count: 5, totalDurationMs: 3100 });
+
+  assert.deepEqual(summary.selection, {
+    projects: ["local public"],
+    testFiles: ["e2e/public-first-campaign.spec.ts"],
+    scope: "exact-files",
+    scenarioFilterCount: 5,
+  });
+  assert.deepEqual(summary.performance, {
+    selectionDiscoveryMs: 8,
+    runnerBootstrapMs: 1250,
+    playwrightProcessMs: 4500,
+    executedScenarioCount: 5,
+    scenarioDurationTotalMs: 3100,
+    supabaseStartMs: 20000,
+    supabaseResetMs: 35000,
+    browserInstallMs: 45000,
+    browserSystemDependenciesMs: 0,
+  });
+  assert.equal(summary.rawPlaywrightArtifactsPublished, false);
+  withStaging((root) => {
+    writeFileSync(join(root, "summary.json"), `${JSON.stringify(summary)}\n`);
+    assert.deepEqual(validatePublicE2EArtifact(root), []);
+  });
+});
+
+test("public summary rejects unsupported selection paths, projects, and false counts", () => {
+  const base = {
+    E2E_PLAYWRIGHT_PROJECTS: "local public",
+    E2E_PLAYWRIGHT_TEST_FILES: "e2e/public-first-campaign.spec.ts",
+    E2E_PLAYWRIGHT_TEST_FILE_COUNT: "1",
+  };
+  assert.throws(() => buildSafeE2ESummary({ ...base, E2E_PLAYWRIGHT_TEST_FILES: "../private.json" }), /unsupported test file/);
+  assert.throws(() => buildSafeE2ESummary({ ...base, E2E_PLAYWRIGHT_PROJECTS: "untrusted project" }), /unsupported project/);
+  assert.throws(() => buildSafeE2ESummary({ ...base, E2E_PLAYWRIGHT_TEST_FILE_COUNT: "2" }), /does not match/);
+});
 
 test("cleans an artifact parent created by the test without touching the checkout root", () => {
   withIsolatedArtifactRoot((artifactRoot) => {

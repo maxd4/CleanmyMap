@@ -372,10 +372,18 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
 - **Documentation pure** (`docs_only=true`) ou aucun chemin pertinent : aucune
   instance Supabase éphémère ni aucun scénario Playwright ou SQL n'est lancé
   (`SKIPPED_BY_POLICY`).
-- **Correctif local** : seuls les projets Playwright (`PLAYWRIGHT_PROJECTS`) ou
-  les preuves SQL/concurrence (`CMM_SUPABASE_SQL_TARGETS`) directement
-  concernés sont exécutés, sans rejouer les tests métier Vitest déjà couverts
-  par `ci.yml`.
+- **Correctif local** : le plan transporte les projets (`PLAYWRIGHT_PROJECTS`),
+  les fichiers Playwright exacts (`PLAYWRIGHT_TEST_FILES`) et, lorsque le
+  catalogue établit une correspondance vérifiée, les titres de scénarios
+  (`PLAYWRIGHT_GREP`). Le runner reçoit les chemins sélectionnés comme filtres
+  Playwright ; les dépendances `setup`/`teardown` restent celles du projet
+  existant. Un changement direct de test ne lance que ce fichier. Pour un
+  changement runtime, le catalogue relie les surfaces fonctionnelles aux
+  specs/scénarios concernés ; sans relation assez précise, le plan garde tous
+  les specs du projet touché. Les preuves AuthZ, persistance, concurrence et
+  intégrité ne sont pas écartées par la sélection. Les preuves SQL/concurrence
+  (`CMM_SUPABASE_SQL_TARGETS`) restent sélectionnées indépendamment, sans
+  rejouer les tests métier Vitest déjà couverts par `ci.yml`.
 - **Contrat partagé ou sensible** (migrations, `seed.sql`, `config.toml`, AuthZ,
   `proxy.ts`, infra E2E/SQL) : les intégrations et suites concernées sont
   sélectionnées automatiquement.
@@ -397,7 +405,13 @@ gh workflow run e2e-supabase.yml --ref main \
 ```
 
 Le planificateur choisit seulement les projets associés aux fichiers et ne
-lance pas la lane SQL. Sans cette entrée, un dispatch manuel DEVELOPMENT n'a
+lance pas la lane SQL ; il transmet aussi les fichiers exacts au runner au lieu
+de réexécuter tout le `testMatch` des projets choisis. Les filtres de scénario
+ne sont utilisés que lorsqu'ils sont inscrits au catalogue. Le résumé public
+conserve la sélection, le nombre de specs/scénarios, la durée de découverte,
+le bootstrap et le processus Playwright, ainsi que les durées observées par
+scénario ; les artefacts bruts restent privés et exclus de la publication.
+Sans cette entrée, un dispatch manuel DEVELOPMENT n'a
 pas de diff fiable et reste conservateur (E2E/SQL complet) ; ne pas l'utiliser
 pour exécuter un scénario isolé. L'entrée cible est invalide hors DEVELOPMENT.
 Avant le dispatch, lire les runs actifs et l'état de la candidate ; ne pas
