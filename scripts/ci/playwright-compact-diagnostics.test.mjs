@@ -8,10 +8,11 @@ import { buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter 
 
 function report(errors) {
   return {
+    status: errors.length ? "failed" : "passed",
     stats: { expected: 9, unexpected: errors.length, skipped: 0, flaky: 0 },
     suites: [{ title: "pilot", file: "e2e/pilot.spec.ts", specs: errors.map((error) => ({
       title: error.scenario ?? "scenario", file: "e2e/pilot.spec.ts", line: error.line ?? 42,
-      tests: [{ projectName: "chromium", results: [{ status: "failed", phase: error.phase ?? "test", errors: [error] }] }],
+      tests: [{ projectName: "chromium", status: error.status ?? "unexpected", results: [{ status: error.status === "flaky" ? "passed" : "failed", phase: error.phase ?? "test", errors: [error] }] }],
     })) }],
   };
 }
@@ -45,6 +46,53 @@ test("keeps incomplete JSON reports usable and classifies authentication errors"
   assert.equal(buildCompactPlaywrightDiagnostic({}).diagnostic.outcome, "INCOMPLETE");
 });
 
+test("redacts synthetic passwords, JSON secrets, and Authorization bearer tokens", () => {
+  const secrets = [
+    'password=hunter2',
+    '"client_secret":"synthetic-secret-value"',
+    'Authorization: Bearer synthetic.bearer.token',
+    'api_key: synthetic-api-key',
+  ].join(" | ");
+  const result = buildCompactPlaywrightDiagnostic(report([{ message: `Request failed: ${secrets}` }]));
+  assert.doesNotMatch(result.serialized, /hunter2|synthetic-secret-value|synthetic\.bearer\.token|synthetic-api-key/);
+  assert.match(result.serialized, /\[REDACTED\]/);
+});
+
+test("uses final status and failures, counting recovered retries as flaky rather than failed", () => {
+  const suite = {
+    allTests: () => [
+      { outcome: () => "expected", expectedStatus: "passed" },
+      { outcome: () => "flaky", expectedStatus: "passed" },
+      { outcome: () => "unexpected", expectedStatus: "passed" },
+    ],
+  };
+  const result = buildCompactPlaywrightDiagnostic({ status: "passed" }, {
+    suite,
+    observedErrors: [{ error: new Error("intermediate retry failed password=local-secret"), phase: "failed" }],
+  });
+  assert.equal(result.diagnostic.outcome, "PASS");
+  assert.deepEqual(result.diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
+  assert.equal(result.diagnostic.failures.length, 0);
+  assert.doesNotMatch(result.serialized, /intermediate retry|local-secret/);
+});
+
+test("reports only the terminal retry error for tests that still fail", () => {
+  const input = {
+    status: "failed",
+    suites: [{ title: "pilot", file: "e2e/pilot.spec.ts", specs: [{ title: "route", file: "e2e/pilot.spec.ts", tests: [{
+      projectName: "chromium", status: "unexpected", results: [
+        { status: "failed", errors: [{ message: "intermediate attempt error" }] },
+        { status: "failed", errors: [{ message: "terminal error" }] },
+      ],
+    }] }] }],
+  };
+  const result = buildCompactPlaywrightDiagnostic(input);
+  assert.equal(result.diagnostic.outcome, "FAIL");
+  assert.equal(result.diagnostic.failures.length, 1);
+  assert.match(result.diagnostic.failures[0].assertion, /terminal error/);
+  assert.doesNotMatch(result.serialized, /intermediate attempt error/);
+});
+
 test("projects existing Jest and Vitest JSON failures without retaining unrelated coverage data", () => {
   const input = {
     success: false, numTotalTests: 2, numFailedTests: 1, numPendingTests: 0,
@@ -66,16 +114,35 @@ test("projects existing Jest and Vitest JSON failures without retaining unrelate
 test("retains numerical I3 measurements and redacts secrets from compact output", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "cmm-i3-diagnostic-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeFileSync(join(directory, `${"a".repeat(40)}-homepage.json`), JSON.stringify({
-    scenario: { id: "homepage" }, viewport: { viewport: 390, content: 412 },
+  const candidateSha = "a".repeat(40);
+  const executionId = "run-123-a1";
+  writeFileSync(join(directory, `${candidateSha}-${executionId}-homepage.json`), JSON.stringify({
+    candidateSha, executionId, scenario: { id: "homepage" }, viewport: { viewport: 390, content: 412 },
     contrast: { measured: 4, failures: [{ ratio: 2.1 }], access_token: "private-value" },
   }));
   const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
-  const compact = JSON.parse(result.serialized);
+  assert.equal(JSON.parse(result.serialized).i3.length, 0, "measurements without a verified matching candidate and execution must be excluded");
+  const matched = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), {
+    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+  });
+  const compact = JSON.parse(matched.serialized);
   assert.deepEqual(compact.i3[0].viewport, { viewport: 390, content: 412, main: null });
   assert.equal(compact.i3[0].contrast.failures[0].ratio, 2.1);
-  assert.ok(result.bytes <= 4096);
-  assert.doesNotMatch(result.serialized, /private-value|private-cookie-value/);
+  assert.ok(matched.bytes <= 4096);
+  assert.doesNotMatch(matched.serialized, /private-value|private-cookie-value/);
+});
+
+test("preserves causal signal and counters under the byte ceiling when the first error is huge", () => {
+  const result = buildCompactPlaywrightDiagnostic({ status: "failed", stats: { expected: 3, unexpected: 1, skipped: 0, flaky: 1 } }, {
+    maxBytes: 1024,
+    observedErrors: [{ error: new Error(`webServer failed before tests: ${"x".repeat(50_000)}`), phase: "runner" }],
+  });
+  assert.ok(result.bytes <= 1024);
+  assert.equal(result.diagnostic.outcome, "FAIL");
+  assert.equal(result.diagnostic.stats.unexpected, 1);
+  assert.equal(result.diagnostic.firstSignal.category, "infrastructure");
+  assert.match(result.diagnostic.firstSignal.detail, /webServer failed/);
+  assert.equal(result.diagnostic.truncated, true);
 });
 
 test("bounds agent output to the requested byte limit while retaining the full signature count", () => {
@@ -90,12 +157,15 @@ test("bounds agent output to the requested byte limit while retaining the full s
 test("reporter writes compact output to a private local path and keeps the default cap", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-reporter-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const outputFile = join(directory, "diagnostic.json");
-  const reporter = new CompactPlaywrightDiagnosticsReporter({ outputFile });
+  const reporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "run-one" });
   reporter.onEnd(report([{ message: "Timeout waiting for webServer", code: "TIMEOUT" }]));
+  const outputFile = reporter.outputFile;
   const written = readFileSync(outputFile, "utf8");
-  assert.ok(Buffer.byteLength(written.trim()) <= 4096);
+  assert.ok(Buffer.byteLength(written) <= 4096);
   assert.match(written, /infrastructure/);
+  const second = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "run-two" });
+  assert.notEqual(second.outputFile, reporter.outputFile);
+  assert.match(reporter.outputFile, /artifacts[\\/]ci[\\/]playwright-diagnostics/);
 });
 
 test("reporter captures runner errors missing from incomplete JSON reports", (context) => {

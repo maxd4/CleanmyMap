@@ -1,3 +1,4 @@
+import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,15 +9,17 @@ import {
 } from "./validation-investigation-state.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
-const PRIVATE_OUTPUT = "artifacts/ci/playwright-diagnostic.json";
-const SECRET = /(\b(?:authorization|cookie|set-cookie|bearer|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role)\b)\s*[:=]?\s*[^\s,;]+/gi;
+const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
+const SENSITIVE_PAIR = /(["']?\b(?:authorization|cookie|set-cookie|password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role)\b["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}&\]]+)/gi;
+const BEARER = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 const UUID = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi;
 
 function clean(value, max = 500) {
   if (value === undefined || value === null) return null;
   return String(value)
-    .replace(SECRET, "$1=[REDACTED]")
+    .replace(BEARER, "Bearer [REDACTED]")
+    .replace(SENSITIVE_PAIR, "$1\"[REDACTED]\"")
     .replace(JWT, "[REDACTED_JWT]")
     .replace(UUID, "[REDACTED_ID]")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
@@ -52,7 +55,11 @@ function errorRecords(report) {
       const suites = Array.isArray(node?.suites) ? node.suites : [];
       for (const spec of Array.isArray(node?.specs) ? node.specs : []) {
         for (const test of Array.isArray(spec.tests) ? spec.tests : []) {
-          for (const result of Array.isArray(test.results) ? test.results : []) {
+          const outcome = typeof test.outcome === "function" ? test.outcome() : test.status;
+          const results = Array.isArray(test.results) ? test.results : [];
+          const finalResult = results.at(-1);
+          if (["expected", "flaky", "skipped"].includes(outcome) || (finalResult?.status === "passed" && outcome !== "unexpected")) continue;
+          for (const result of finalResult ? [finalResult] : []) {
             const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...(result.error ? [result.error] : [])];
             for (const error of errors) {
               const expectedMatch = String(error.message ?? "").match(/Expected:\s*(.+)/);
@@ -137,12 +144,14 @@ function compactGroups(records) {
   };
 }
 
-function readI3Evidence(directory, failures = []) {
-  if (failures.length === 0) return [];
+function readI3Evidence(directory, failures = [], { candidateSha, executionId } = {}) {
+  if (failures.length === 0 || !/^[0-9a-f]{40}$/i.test(String(candidateSha ?? "")) || !executionId) return [];
   try {
-    return readdirSync(directory).filter((name) => /^[0-9a-f]{40}-[a-z0-9-]+\.json$/i.test(name)).flatMap((name) => {
+    const prefix = `${candidateSha}-${executionId}-`;
+    return readdirSync(directory).filter((name) => name.startsWith(prefix) && name.endsWith(".json")).flatMap((name) => {
       try {
         const item = JSON.parse(readFileSync(path.join(directory, name), "utf8"));
+        if (item.candidateSha !== candidateSha || item.executionId !== executionId) return [];
         const scenario = clean(item.scenario?.id ?? name);
         if (!failures.some((failure) => failure.scenario?.includes(scenario))) return [];
         const viewport = item.viewport ?? {};
@@ -189,69 +198,153 @@ function observedErrorRecord(entry) {
   };
 }
 
-export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [] } = {}) {
-  const records = [...errorRecords(report), ...observedErrors.map(observedErrorRecord)];
+function summaryStats(report, suite) {
+  if (suite && typeof suite.allTests === "function") {
+    const counts = { expected: 0, unexpected: 0, skipped: 0, flaky: 0 };
+    for (const test of suite.allTests()) {
+      const outcome = typeof test.outcome === "function" ? test.outcome() : test.status;
+      if (outcome === "flaky") counts.flaky += 1;
+      else if (outcome === "skipped" || test.expectedStatus === "skipped") counts.skipped += 1;
+      else if (outcome === "unexpected") counts.unexpected += 1;
+      else if (outcome === "expected") counts.expected += 1;
+    }
+    return counts;
+  }
+  if (report?.stats && typeof report.stats === "object") return {
+    expected: report.stats.expected ?? null,
+    unexpected: report.stats.unexpected ?? null,
+    skipped: report.stats.skipped ?? null,
+    flaky: report.stats.flaky ?? null,
+  };
+  if (Array.isArray(report?.testResults) && Number.isInteger(report?.numTotalTests)) return {
+    expected: report.numTotalTests,
+    unexpected: report.numFailedTests ?? null,
+    skipped: report.numPendingTests ?? null,
+    flaky: report.numFlakyTests ?? null,
+  };
+  return null;
+}
+
+function fitsWithin(output, maxBytes) {
+  const serialized = `${JSON.stringify(output)}\n`;
+  return { serialized, bytes: Buffer.byteLength(serialized), fits: Buffer.byteLength(serialized) <= maxBytes };
+}
+
+export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [], suite, candidateIdentity, executionId } = {}) {
+  const finalStatus = report?.status;
+  const validFinalPass = finalStatus === "passed";
+  const useObservedErrors = finalStatus === undefined || !validFinalPass;
+  const records = [...errorRecords(report), ...(useObservedErrors ? observedErrors.map(observedErrorRecord) : [])];
   const { groups, sourceFiles, firstSignal } = compactGroups(records);
   const investigationFailures = groups.map(({ signatureId, ...signature }) => ({ signatureId, signature }));
-  const hasPlaywrightEnvelope = Array.isArray(report?.suites) && report?.stats && typeof report.stats === "object";
-  const hasTestResultsEnvelope = Array.isArray(report?.testResults) && Number.isInteger(report?.numTotalTests);
+  const stats = summaryStats(report, suite);
+  const outcome = finalStatus !== undefined
+    ? finalStatus === "passed" ? "PASS" : "FAIL"
+    : records.length > 0 || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false
+      ? "FAIL"
+      : report?.status === "passed" || stats ? "PASS" : "INCOMPLETE";
   const output = {
     schemaVersion: 1,
     kind: "playwright-compact-diagnostic",
-    outcome: records.length > 0 || report?.status && report.status !== "passed" || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false ? "FAIL" : hasPlaywrightEnvelope || hasTestResultsEnvelope ? "PASS" : "INCOMPLETE",
-    stats: report?.stats ? { expected: report.stats.expected ?? null, unexpected: report.stats.unexpected ?? null, skipped: report.stats.skipped ?? null, flaky: report.stats.flaky ?? null } : hasTestResultsEnvelope ? { expected: report.numTotalTests, unexpected: report.numFailedTests, skipped: report.numPendingTests, flaky: null } : null,
+    outcome,
+    execution: { id: executionId ?? null, candidateSha: candidateIdentity?.sha ?? null },
+    stats,
     failures: groups,
     totalSignatures: groups.length,
     omittedSignatures: 0,
-    firstSignal,
-    i3: i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups) : [],
+    firstSignal: firstSignal ? { ...firstSignal, detail: clean(records.find((record) => record.category === firstSignal.category && record.phase === firstSignal.phase && record.file === firstSignal.file)?.detail, 180) } : null,
+    i3: i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity?.sha, executionId }) : [],
     truncated: false,
   };
-  let serialized = JSON.stringify(output);
-  if (Buffer.byteLength(serialized) > maxBytes) {
+  let current = fitsWithin(output, maxBytes);
+  if (!current.fits) {
     output.truncated = true;
-    while (output.failures.length && Buffer.byteLength(JSON.stringify(output)) > maxBytes) {
+    while (output.failures.length && !current.fits) {
       output.failures.pop();
       output.omittedSignatures = output.totalSignatures - output.failures.length;
+      current = fitsWithin(output, maxBytes);
     }
-    serialized = JSON.stringify(output);
-    if (Buffer.byteLength(serialized) > maxBytes) {
+    if (!current.fits && output.i3.length) {
+      output.i3 = output.i3.map((entry) => ({
+        scenario: clean(entry.scenario, 48), stage: clean(entry.stage, 24),
+        viewport: entry.viewport,
+        contrast: {
+          measured: entry.contrast.measured,
+          numericTextCandidates: entry.contrast.numericTextCandidates,
+          numericTextMeasured: entry.contrast.numericTextMeasured,
+          failures: entry.contrast.failures.slice(0, 2),
+          failureCount: entry.contrast.failureCount,
+        },
+      }));
+      current = fitsWithin(output, maxBytes);
+    }
+    if (!current.fits && output.firstSignal) {
+      output.firstSignal = {
+        category: output.firstSignal.category,
+        phase: clean(output.firstSignal.phase, 24),
+        file: clean(output.firstSignal.file, 48),
+        line: output.firstSignal.line,
+        code: clean(output.firstSignal.code, 32),
+        detail: clean(output.firstSignal.detail, 64),
+      };
+      current = fitsWithin(output, maxBytes);
+    }
+    if (!current.fits) {
       output.i3 = [];
-      serialized = JSON.stringify(output);
+      output.firstSignal = output.firstSignal ? {
+        category: output.firstSignal.category,
+        phase: clean(output.firstSignal.phase, 16),
+        file: clean(output.firstSignal.file, 24),
+        line: output.firstSignal.line,
+        code: clean(output.firstSignal.code, 20),
+        detail: clean(output.firstSignal.detail, 32),
+      } : null;
+      current = fitsWithin(output, maxBytes);
     }
   }
-  return { diagnostic: output, serialized, bytes: Buffer.byteLength(serialized), investigationFailures, sourceFiles };
+  if (!current.fits) throw new Error(`Compact Playwright diagnostic cannot fit within ${maxBytes} bytes without dropping its required outcome and counters.`);
+  return { diagnostic: output, serialized: current.serialized, bytes: current.bytes, investigationFailures, sourceFiles };
 }
 
 export class CompactPlaywrightDiagnosticsReporter {
   constructor(options = {}) {
-    this.outputFile = options.outputFile ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_PATH ?? PRIVATE_OUTPUT;
-    this.writeInvestigationState = options.investigationStateFile !== false && (options.investigationStateFile !== undefined || this.outputFile === PRIVATE_OUTPUT);
-    this.investigationStateFile = typeof options.investigationStateFile === "string" ? options.investigationStateFile : undefined;
     this.repositoryRoot = options.repositoryRoot ?? process.cwd();
+    this.candidateIdentity = resolveInvestigationCandidateIdentity({ repositoryRoot: this.repositoryRoot });
+    this.executionId = options.executionId ?? process.env.CMM_PLAYWRIGHT_EXECUTION_ID ?? (process.env.GITHUB_RUN_ID
+      ? `gh-${process.env.GITHUB_RUN_ID}-a${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`
+      : `local-${process.pid}-${randomUUID()}`);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(this.executionId)) this.executionId = `run-${createHash("sha256").update(this.executionId).digest("hex").slice(0, 24)}`;
+    const candidateDirectory = /^[0-9a-f]{40}$/i.test(this.candidateIdentity.sha) ? this.candidateIdentity.sha : "unverified";
+    this.outputFile = options.outputFile ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_PATH ?? path.join(PRIVATE_OUTPUT_DIRECTORY, candidateDirectory, `${this.executionId}.json`);
+    this.writeInvestigationState = options.investigationStateFile !== false && (options.investigationStateFile !== undefined || !options.outputFile && !process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_PATH);
+    this.investigationStateFile = typeof options.investigationStateFile === "string" ? options.investigationStateFile : undefined;
     this.recordInvestigationStateInCi = options.recordInvestigationState === true;
     this.maxBytes = Number(options.maxBytes ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES) || DEFAULT_LIMIT_BYTES;
     this.i3EvidenceDirectory = options.i3EvidenceDirectory ?? process.env.CMM_I3_EVIDENCE_DIR;
     this.observedErrors = [];
+    this.suite = null;
   }
 
-  onTestEnd(test, result) {
-    for (const error of result.errors ?? (result.error ? [result.error] : [])) {
-      this.observedErrors.push({ error, phase: result.status, scenario: test.titlePath().join(" › "), file: test.location.file, line: test.location.line });
-    }
-  }
+  onBegin(_config, suite) { this.suite = suite; }
 
   onError(error) {
     this.observedErrors.push({ error, phase: "runner", scenario: "Playwright runner" });
   }
 
   onEnd(result) {
-    const { diagnostic, serialized, bytes, investigationFailures, sourceFiles } = buildCompactPlaywrightDiagnostic(result, { maxBytes: this.maxBytes, i3EvidenceDirectory: this.i3EvidenceDirectory, observedErrors: this.observedErrors });
+    const { diagnostic, serialized, bytes, investigationFailures, sourceFiles } = buildCompactPlaywrightDiagnostic(result, {
+      maxBytes: this.maxBytes,
+      i3EvidenceDirectory: this.i3EvidenceDirectory,
+      observedErrors: this.observedErrors,
+      suite: this.suite,
+      candidateIdentity: this.candidateIdentity,
+      executionId: this.executionId,
+    });
     const output = path.resolve(this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
-    writeFileSync(output, `${serialized}\n`, "utf8");
+    writeFileSync(output, serialized, "utf8");
     const failureCount = diagnostic.stats?.unexpected ?? diagnostic.failures.reduce((sum, failure) => sum + failure.occurrences, 0);
-    console.log(`[playwright-diagnostic] ${failureCount} failures; ${bytes} bytes; detail=${path.relative(process.cwd(), output)}`);
+    console.log(`[playwright-diagnostic] ${failureCount} final failures; ${bytes} bytes; execution=${this.executionId}; detail=${path.relative(process.cwd(), output)}`);
     const localStateAllowed = this.recordInvestigationStateInCi || (process.env.GITHUB_ACTIONS !== "true" && process.env.CI !== "true");
     if (this.writeInvestigationState && localStateAllowed && (diagnostic.outcome === "FAIL" || diagnostic.outcome === "INCOMPLETE")) {
       try {

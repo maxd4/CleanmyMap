@@ -7,6 +7,18 @@ médias et rapports présents sous `scripts/`.
 ## Intention des outils
 
 - ne jamais affaiblir un check uniquement pour obtenir un résultat vert ;
+- avant toute lecture de logs CI bruts, captures ou traces Playwright, consulter
+  d'abord le rapport de l'exécution sous
+  `artifacts/ci/playwright-diagnostics/<candidate-sha>/<execution-id>.json`
+  (l'ancien `artifacts/ci/playwright-diagnostic.json` reste lisible) ; utiliser
+  ensuite les preuves locales brutes uniquement pour les signatures qu'il ne
+  permet pas de trancher ;
+- `scripts/ci/playwright-compact-diagnostics.mjs` garde les rapports détaillés
+  sous leurs owners existants et écrit cette projection agent à 4 Ko maximum
+  par défaut, isolée par SHA candidat et identité d'exécution ;
+  `CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` l'étend explicitement et
+  `CMM_PLAYWRIGHT_DIAGNOSTIC_PATH` choisit une sortie locale distincte. Les
+  mesures I3 jointes doivent avoir le même SHA et la même identité ;
 - lorsqu'un garde-fou est modifié, conserver son intention et tester au moins
   un cas positif et un cas négatif lorsque cela est pertinent ;
 - distinguer les scripts d'audit ou read-only des scripts pouvant muter une
@@ -96,11 +108,6 @@ inclut découverte et lots parallèle/exclusif. Les métriques de
 preuve ; le pipeline c8 réunit encore l'exécution et la génération de rapports.
 Ne pas présenter son résidu comme la durée isolée de génération V8.
 
-Le reporter Playwright `scripts/ci/playwright-compact-diagnostics.mjs` conserve
-les rapports détaillés sous leurs owners existants et écrit le diagnostic agent
-sous `artifacts/ci/playwright-diagnostic.json`, limité à 4 Ko par défaut.
-`CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` étend explicitement ce plafond et
-`CMM_PLAYWRIGHT_DIAGNOSTIC_PATH` permet une sortie locale distincte.
 Les scripts de validation et de publication préservent les changements étrangers et ne les incluent jamais par simple présence au démarrage. Les décisions d'attribution sont injectées explicitement par l'appelant ; les scripts ne les infèrent pas à partir du seul état dirty.
 Les empreintes structurelles par fichier et par itération restent liées au candidat, à la base, aux sources, aux tests exécutés, à la configuration et à la politique exacts ; les dénominateurs V8 sont conservés dans la preuve composite. Le booléen canonique `COVERAGE_ENFORCEMENT_SUSPENDED` gouverne tous les producteurs, vérificateurs et exigences d'artefacts : `true` suspend uniquement les obligations V8, `false` les rétablit sans changer seuils ni ratchets. Les tests comportementaux, l'identité exacte du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes de V8 restent obligatoires dans les deux états.
 

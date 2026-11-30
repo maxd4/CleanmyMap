@@ -59,6 +59,10 @@ assert.deepEqual(exercisedFamilyIds, manifestedFamilyIds, "visual family matrix 
 const evidenceDirectory = process.env.CMM_I3_EVIDENCE_DIR
   ? path.resolve(process.env.CMM_I3_EVIDENCE_DIR)
   : path.resolve(process.cwd(), "artifacts/validation/design-system-i3");
+const evidenceExecutionId = process.env.CMM_PLAYWRIGHT_EXECUTION_ID;
+if (!evidenceExecutionId || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(evidenceExecutionId)) {
+  throw new Error("Visual evidence requires the Playwright execution identity from its run configuration.");
+}
 const verifiedRuntimePaths = [
   "apps/web",
   "apps/web/package.json",
@@ -357,7 +361,7 @@ for (const scenario of familyScenarios) {
     test.skip(testInfo.project.name.includes("mobile"), "One deterministic capture per matrix cell; primitive snapshots retain desktop/mobile projects.");
     test.skip(Boolean(scenario.protected) !== testInfo.project.name.includes("authenticated"), "Use the matching public or official authenticated browser state.");
     await mkdir(evidenceDirectory, { recursive: true });
-    await writeFile(path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`), `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, scenario: { id: scenario.id }, stage: "SCENARIO_STARTED" })}\n`, "utf8");
+    await writeFile(path.join(evidenceDirectory, `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.json`), `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, executionId: evidenceExecutionId, scenario: { id: scenario.id }, stage: "SCENARIO_STARTED" })}\n`, "utf8");
     await prepareFamilyScenario(page, scenario);
     let authorizedRoleLabel: string | null = null;
     if (scenario.adminRequired && scenario.route !== "/admin") {
@@ -422,8 +426,8 @@ for (const scenario of familyScenarios) {
     // failure cannot discard the numerical evidence needed for diagnosis.
     await mkdir(evidenceDirectory, { recursive: true });
     await writeFile(
-      path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`),
-      `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, scenario: { id: scenario.id, route: scenario.route, viewport: scenario.viewport }, stage: "MEASUREMENTS_CAPTURED", viewport: dimensions, contrast }, null, 2)}\n`,
+      path.join(evidenceDirectory, `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.json`),
+      `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, executionId: evidenceExecutionId, scenario: { id: scenario.id, route: scenario.route, viewport: scenario.viewport }, stage: "MEASUREMENTS_CAPTURED", viewport: dimensions, contrast }, null, 2)}\n`,
       "utf8",
     );
     expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
@@ -443,11 +447,12 @@ for (const scenario of familyScenarios) {
 
     await mkdir(evidenceDirectory, { recursive: true });
     expect(resolveVerifiedCandidateSha(), "runtime source stayed on the verified committed candidate").toBe(evidenceCandidateSha);
-    const screenshotName = `${evidenceCandidateSha}-${scenario.id}.png`;
+    const screenshotName = `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.png`;
     await page.screenshot({ path: path.join(evidenceDirectory, screenshotName), animations: "disabled" });
     const evidence = {
       schemaVersion: 1,
       candidateSha: evidenceCandidateSha,
+      executionId: evidenceExecutionId,
       runtimeIdentity: {
         source: "git rev-parse HEAD",
         candidateSha: evidenceCandidateSha,
@@ -471,7 +476,7 @@ for (const scenario of familyScenarios) {
       contrast,
       accessibility,
     };
-    const evidencePath = path.join(evidenceDirectory, `${evidenceCandidateSha}-${scenario.id}.json`);
+    const evidencePath = path.join(evidenceDirectory, `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.json`);
     await writeFile(evidencePath, `${JSON.stringify({ ...evidence, screenshot: screenshotName }, null, 2)}\n`, "utf8");
   });
 }

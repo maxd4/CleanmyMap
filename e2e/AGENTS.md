@@ -12,9 +12,14 @@ la source de vérité des procédures, commandes et contrats E2E.
 - Ne jamais publier de `storageState`, cookies, tokens, traces/HAR ou vidéos
   contenant des données sensibles.
 - Avant d'ouvrir les logs Playwright bruts, captures ou traces, lire d'abord
-  `artifacts/ci/playwright-diagnostic.json` s'il existe ; consulter ensuite
+  le fichier de l'exécution concernée sous
+  `artifacts/ci/playwright-diagnostics/<candidate-sha>/<execution-id>.json` ;
+  consulter ensuite
   seulement les éléments locaux strictement liés aux signatures encore
   inexpliquées. Le diagnostic compact ne remplace pas les preuves détaillées.
+  Son identité vient du SHA du candidat et de `CMM_PLAYWRIGHT_EXECUTION_ID`
+  (GitHub run ID + tentative en CI ; UUID local par défaut). Les mesures I3 ne
+  sont jointes que si leur SHA et leur identité d'exécution correspondent.
   Le plafond est de 4 Ko ; une analyse plus large peut définir
   `CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` et conserver sa sortie locale dans un
   chemin distinct avec `CMM_PLAYWRIGHT_DIAGNOSTIC_PATH`.
