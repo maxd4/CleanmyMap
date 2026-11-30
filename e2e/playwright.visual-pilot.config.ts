@@ -20,7 +20,7 @@ export default defineConfig({
   snapshotPathTemplate: "visual-snapshots/{arg}-{projectName}{ext}",
   reporter: [
     ["line"],
-    ["./scripts/ci/playwright-compact-diagnostics.mjs", {
+    ["../scripts/ci/playwright-compact-diagnostics.mjs", {
       i3EvidenceDirectory: "artifacts/validation/design-system-i3",
     }],
   ],
