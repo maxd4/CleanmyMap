@@ -16,8 +16,6 @@ if (existsSync(timingPath)) {
     timingSummary = {
       count: parsed.count ?? 0,
       totalDurationMs: parsed.totalDurationMs ?? 0,
-      slowest: Array.isArray(parsed.slowest) ? parsed.slowest : [],
-      regressions: Array.isArray(parsed.regressions) ? parsed.regressions : [],
     };
   } catch {
     timingSummary = null;
@@ -31,7 +29,6 @@ const safeSummary = {
   outcome: process.env.E2E_OUTCOME ?? "unknown",
   ...(process.env.SPOGOMI_OUTCOME ? { spogomiOutcome: process.env.SPOGOMI_OUTCOME } : {}),
   ...(process.env.E2E_SELECTION_REASON ? { selectionReason: process.env.E2E_SELECTION_REASON } : {}),
-  ...(process.env.E2E_PLAYWRIGHT_PROJECTS ? { playwrightProjects: process.env.E2E_PLAYWRIGHT_PROJECTS } : {}),
   ...(timingSummary ? { timingSummary } : {}),
   rawPlaywrightArtifactsPublished: false,
 };
