@@ -18,6 +18,12 @@ set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"service-role"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
 
+-- Fixture preparation uses the database owner so trigger dependencies do not
+-- require broader direct table grants for service_role. API assertions below
+-- continue to execute with the intended service_role or browser role.
+reset role;
+set local role postgres;
+
 insert into public.actions (id, created_by_clerk_id, action_date, location_label, status) values
   ('a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', current_date, 'Synthetic chat event one', 'pending'),
   ('a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', current_date, 'Synthetic chat event two', 'pending'),
@@ -34,6 +40,7 @@ insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, loc
   ('b1000000-0000-4000-8000-000000000003', 'a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', 'Chat draft event', 'Lyon', 'casual', 'draft', now(), 'chat-v1', 'private'),
   ('b1000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', 'Chat cancelled event', 'Lyon', 'casual', 'cancelled', now(), 'chat-v1', 'private'),
   ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'archived', now(), 'chat-v1', 'private');
+
 insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000002', 'chat-e2-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
@@ -42,6 +49,8 @@ insert into public.spogomi_participants (event_id, external_reference, display_n
   ('b1000000-0000-4000-8000-000000000005', 'chat-archived-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-unlinked', 'Unlinked', 'registered', 'unlinked', null),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'verified', 'chat-fixture-member');
+
+set local role service_role;
 
 select is(jsonb_array_length(public.list_spogomi_chat_events_for_server('chat-fixture-member', null)->'events'), 4, 'directory lists two active and two terminal read-only events but excludes drafts');
 select is(public.spogomi_chat_event_for_server('chat-fixture-admin', 'b1000000-0000-4000-8000-000000000001'), null, 'admin has no implicit event access');
