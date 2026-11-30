@@ -89,6 +89,7 @@ pas une seconde source de vérité.
 ## Documents complémentaires
 
 - [Moteur technique](./GAMIFICATION_ENGINE.md)
+- [Calibration de l'économie XP et des badges (PLAN)](./calibration-economie-xp.md) : étude comparative versionnée, scénarios synthétiques et arbitrages avant toute évolution économique.
 - [Spécification fonctionnelle canonique](../../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md)
 - [Gamification non compétitive](../../product/gamification-non-competitive.md)
 - [Inventaire gamification](../../product/gamification-inventory.md)
