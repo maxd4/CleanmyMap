@@ -3,12 +3,15 @@ set -eu
 
 # A publisher owns the lock across commit and push; otherwise release the lock
 # acquired by pre-commit after this Git commit has completed.
-if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
-  node scripts/ci/publish-commit-attribution.mjs --recover-post-commit
-  exit 0
+if node scripts/ci/publish-commit-attribution.mjs --recover-post-commit; then
+  recovery_status=0
+else
+  recovery_status=$?
 fi
 
-node scripts/ci/publish-commit-attribution.mjs --recover-post-commit
+if [ -n "${CMM_FINALIZATION_LOCK_TOKEN:-}" ]; then
+  exit "$recovery_status"
+fi
 
 hook_shell_pid=$$
 case "$(uname -s 2>/dev/null || printf unknown)" in
@@ -16,4 +19,13 @@ case "$(uname -s 2>/dev/null || printf unknown)" in
     hook_shell_pid=$(ps -W | awk -v pid="$$" '$1 == pid { print $4; exit }')
     ;;
 esac
-CMM_GIT_HOOK_SHELL_PID="$hook_shell_pid" exec node scripts/ci/run-powershell.mjs scripts/ci/release-finalization-lock.ps1
+if CMM_GIT_HOOK_SHELL_PID="$hook_shell_pid" node scripts/ci/run-powershell.mjs scripts/ci/release-finalization-lock.ps1; then
+  release_status=0
+else
+  release_status=$?
+fi
+
+if [ "$recovery_status" -ne 0 ]; then
+  exit "$recovery_status"
+fi
+exit "$release_status"
