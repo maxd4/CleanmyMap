@@ -783,10 +783,12 @@ timeout est plafonné à 30 minutes et termine le processus enfant.
 
 Pour comparer les workers sur une sélection historique attestée, utiliser
 `scripts/ci/benchmark-vitest-workers.mjs` dans un `DYNAMIC_CANDIDATE` créé par
-`run-dynamic-candidate-check.mjs`. Le benchmark refuse un candidat, une base,
-un rapport, un nombre de suites ou un nombre de tests incohérent ; il exécute
-les tests sans provider de couverture et conserve le rapport JSON et la mesure
-par nombre de workers.
+`run-dynamic-candidate-check.mjs`, avec `--workers=2,4,6,11` afin de comparer
+les réglages dans le même snapshot et sans réinstaller les dépendances à chaque
+passage. Il relance `vitest related` sur les chemins runtime attestés puis
+exige les mêmes compteurs de suites et de tests ; il conserve le rapport JSON
+et les mesures séparées. Aucun chemin de test n'est passé en argument un à un,
+ce qui évite la limite de longueur de commande Windows.
 
 Pour raccourcir une itération locale après modification d'un module très
 central, `scripts/ci/run-vitest-graph-focus.mjs` dérive les tests candidats du
