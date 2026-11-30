@@ -21,6 +21,7 @@ export const EXCLUSIVE_SCRIPT_TEST_FILES = new Set([
   "scripts/ci/coverage-publication.test.mjs",
   "scripts/ci/pre_push_guard.test.mjs",
   "scripts/reports/generate-coverage-reference.test.mjs",
+  "scripts/ci/run_validation_mode.test.mjs",
 ]);
 
 const SCRIPT_TEST_EXTENSIONS = Object.freeze([".mjs", ".js", ".cjs", ".mts", ".ts", ".cts", ".tsx", ".json"]);

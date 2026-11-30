@@ -112,10 +112,13 @@ Ne pas présenter son résidu comme la durée isolée de génération V8. En
 imports locaux statiques transitifs jusqu'aux tests ; un graphe incomplet,
 une base absente ou un type de changement non démontré rétablit la suite
 complète. `FULL` conserve toujours l'inventaire intégral. La sélection partielle
-reste désactivée si le gate V8 Node est réactivé. Les cinq suites exclusives
+reste désactivée si le gate V8 Node est réactivé. Les suites Git exclusives
 restent séparées des suites parallèles et s'exécutent séquentiellement ; leur
 batch autonome retire les variables `CMM_DYNAMIC_CANDIDATE_*` qui contaminent
-les dépôts Git temporaires. Le cache npm de `actions/setup-node` est une
+les dépôts Git temporaires. Il inclut `run_validation_mode.test.mjs`, qui échoue
+lorsque ces variables transforment ses scénarios `WORKTREE` en candidats
+dynamiques. Le nombre de suites exclusives suit `EXCLUSIVE_SCRIPT_TEST_FILES`
+et ne constitue pas un invariant. Le cache npm de `actions/setup-node` est une
 réutilisation du cache, pas une installation supprimée ; comparer les étapes
 `npm ci`, restauration cache, lots et job complet séparément sur des campagnes
 de même SHA/protocole avant d'annoncer un gain.

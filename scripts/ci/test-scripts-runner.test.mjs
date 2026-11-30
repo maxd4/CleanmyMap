@@ -229,6 +229,8 @@ test("exclusive Git suites do not inherit DYNAMIC_CANDIDATE identity", () => {
   });
   assert.deepEqual(environment, { KEEP_ME: "yes" });
   assert.equal(environmentForBatch("parallel", { CMM_DYNAMIC_CANDIDATE_SHA: "candidate" }).CMM_DYNAMIC_CANDIDATE_SHA, "candidate");
+  assert.ok(EXCLUSIVE_SCRIPT_TEST_FILES.has("scripts/ci/run_validation_mode.test.mjs"));
+  assert.ok(partitionScriptTestFiles(discoverScriptTestFiles()).exclusiveFiles.includes("scripts/ci/run_validation_mode.test.mjs"));
 });
 
 test("discoverScriptTestFiles matches an independent inventory of the four historical globs without duplicates", () => {
