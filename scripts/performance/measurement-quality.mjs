@@ -31,6 +31,13 @@ export function didMapApiReachQuietPeriod({ sawActivity, pendingRequests, lastAc
     && Number.isFinite(now) && now - lastActivityAt >= quietMs;
 }
 
+export function servedAssetsMatchBuildManifest(observedAssetPaths, manifestAssetPaths, minimumMatches = 2) {
+  if (!Array.isArray(observedAssetPaths) || !Array.isArray(manifestAssetPaths)) return false;
+  const observed = [...new Set(observedAssetPaths)];
+  const expected = new Set(manifestAssetPaths);
+  return observed.length >= minimumMatches && observed.every((assetPath) => expected.has(assetPath));
+}
+
 export function summarizeSamples(samples, metricNames, quantile) {
   const valid = samples.filter((sample) => sample?.validity?.valid === true);
   const excluded = samples.filter((sample) => sample?.validity?.valid !== true);

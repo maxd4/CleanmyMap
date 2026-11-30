@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyResourceTransfer, didMapApiReachQuietPeriod, summarizeSamples, validateSample } from "./measurement-quality.mjs";
+import { classifyResourceTransfer, didMapApiReachQuietPeriod, servedAssetsMatchBuildManifest, summarizeSamples, validateSample } from "./measurement-quality.mjs";
 
 test("resource timing keeps transfer, encoded and decoded byte counts independent", () => {
   assert.deepEqual(classifyResourceTransfer({ transferSize: 0, encodedBodySize: 820, decodedBodySize: 1600 }), {
@@ -28,6 +28,13 @@ test("map quiet period requires completed requests and elapsed inactivity", () =
   assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 1, lastActivityAt: 0, now: 2000 }), false);
   assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 0, lastActivityAt: 1000, now: 1499 }), false);
   assert.equal(didMapApiReachQuietPeriod({ sawActivity: true, pendingRequests: 0, lastActivityAt: 1000, now: 1500 }), true);
+});
+
+test("served build assets must belong to its attested manifests", () => {
+  const manifest = ["/_next/static/chunks/a.js", "/_next/static/chunks/b.js"];
+  assert.equal(servedAssetsMatchBuildManifest(manifest, manifest), true);
+  assert.equal(servedAssetsMatchBuildManifest([manifest[0]], manifest), false);
+  assert.equal(servedAssetsMatchBuildManifest([...manifest, "/_next/static/chunks/foreign.js"], manifest), false);
 });
 
 test("summary excludes invalid samples and preserves zero versus unavailable", () => {

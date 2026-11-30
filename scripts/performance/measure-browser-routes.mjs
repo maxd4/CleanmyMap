@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chromium, firefox, webkit } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "../../e2e/browser-validation-consent.mjs";
-import { summarizeSamples, validateSample, didMapApiReachQuietPeriod } from "./measurement-quality.mjs";
+import { summarizeSamples, validateSample, didMapApiReachQuietPeriod, servedAssetsMatchBuildManifest } from "./measurement-quality.mjs";
 import { isVerifiedDynamicCandidateEvidence, verifyDynamicCandidateMaterialization } from "../ci/validation-evidence.mjs";
 
 const origin = process.env.CMM_PERF_BASE_URL ?? "http://localhost:3000";
@@ -86,6 +86,21 @@ const syntheticMapFixtureBytes = Buffer.byteLength(JSON.stringify(syntheticMapPa
 const requireAuth = process.env.CMM_PERF_REQUIRE_AUTH === "1";
 const buildDirectory = path.resolve(process.env.CMM_PERF_BUILD_DIR ?? path.join(root, "apps/web/.next"));
 const serverBuildId = (await readFile(path.join(buildDirectory, "BUILD_ID"), "utf8")).trim();
+const buildAssetPaths = new Set();
+for (const filename of ["build-manifest.json", "app-build-manifest.json"]) {
+  const manifest = JSON.parse(await readFile(path.join(buildDirectory, filename), "utf8"));
+  const collectAssets = (value) => {
+    if (Array.isArray(value)) {
+      for (const entry of value) collectAssets(entry);
+    } else if (typeof value === "string" && value.startsWith("static/")) {
+      buildAssetPaths.add(`/_next/${value}`);
+    } else if (value && typeof value === "object") {
+      for (const entry of Object.values(value)) collectAssets(entry);
+    }
+  };
+  collectAssets(manifest);
+}
+if (buildAssetPaths.size === 0) throw new Error("Attested build manifests contain no static assets to verify served pages.");
 const buildFingerprint = createHash("sha256");
 for (const filename of ["BUILD_ID", "build-manifest.json", "app-build-manifest.json", "app-path-routes-manifest.json", "prerender-manifest.json", "routes-manifest.json", "required-server-files.json"]) {
   const contents = await readFile(path.join(buildDirectory, filename)).catch(() => null);
@@ -134,8 +149,8 @@ async function sample(browser, engineName, route, mode, iteration) {
   await context.addInitScript(instrumentation, mode);
   const page = await context.newPage();
   const requests = [];
-  const observedBuildIds = new Set();
-  let currentNavigationBuildIdSeen = false;
+  const observedBuildAssets = new Set();
+  let currentNavigationBuildAssetsSeen = false;
   const mapResponses = [];
   let latestMapItemCount = null;
   const inFlightMapRequests = new Set();
@@ -145,11 +160,7 @@ async function sample(browser, engineName, route, mode, iteration) {
   page.on("request", (request) => {
     requests.push(request);
     const url = new URL(request.url());
-    const buildAssetMatch = url.pathname.match(/\/_next\/static\/([^/]+)\//u);
-    if (buildAssetMatch) {
-      observedBuildIds.add(buildAssetMatch[1]);
-      if (buildAssetMatch[1] === serverBuildId) currentNavigationBuildIdSeen = true;
-    }
+    if (url.origin === origin && url.pathname.startsWith("/_next/static/")) observedBuildAssets.add(url.pathname);
     if (url.origin === origin && url.pathname.startsWith("/api/actions/map")) {
       inFlightMapRequests.add(request);
       lastMapNetworkActivityAt = Date.now();
@@ -259,7 +270,7 @@ async function sample(browser, engineName, route, mode, iteration) {
 
   const readSample = async (cacheState) => {
     latestMapItemCount = null;
-    currentNavigationBuildIdSeen = false;
+    currentNavigationBuildAssetsSeen = false;
     let navigationResponse = null;
     let navigationError = null;
     const navigationStartedAt = performance.now();
@@ -360,6 +371,7 @@ async function sample(browser, engineName, route, mode, iteration) {
         jsHeapLimitBytes: memory?.jsHeapSizeLimit ?? null,
       };
     }).catch(() => null);
+    currentNavigationBuildAssetsSeen = servedAssetsMatchBuildManifest([...observedBuildAssets], [...buildAssetPaths]);
     const interactionStartedAt = performance.now();
     const interaction = await measureMapInteraction();
     const interactionDurationMs = route === "/actions/map" ? Math.round((performance.now() - interactionStartedAt) * 10) / 10 : null;
@@ -374,12 +386,12 @@ async function sample(browser, engineName, route, mode, iteration) {
       mapItemCount: latestMapItemCount,
       mapApiQuietPeriodReached,
       interaction,
-      servedBuildIdMatches: currentNavigationBuildIdSeen,
+      servedBuildAssetsMatchManifest: currentNavigationBuildAssetsSeen,
     };
     const validity = validateSample(sampleRecord, { route, mode, requireAuth });
-    if (!sampleRecord.servedBuildIdMatches) {
+    if (!sampleRecord.servedBuildAssetsMatchManifest) {
       validity.valid = false;
-      validity.exclusionReasons.push("served-build-id-does-not-match-attested-build");
+      validity.exclusionReasons.push("served-static-assets-do-not-match-attested-build-manifests");
     }
     return {
       cacheState,
@@ -388,7 +400,7 @@ async function sample(browser, engineName, route, mode, iteration) {
       interactionDurationMs,
       httpStatus: navigationResponse?.status() ?? null,
       navigationError,
-      servedBuildIdMatches: currentNavigationBuildIdSeen,
+      servedBuildAssetsMatchManifest: currentNavigationBuildAssetsSeen,
       requestsStarted: requests.length - requestStart,
       apiRequestCount: apiResponses.length,
       apiResponseSummary,
@@ -424,7 +436,7 @@ for (const engineName of engineNames) {
     for (const route of routes) for (const mode of displayModes) for (let iteration = 1; iteration <= repetitions; iteration += 1) {
       const result = await sample(browser, engineName, route, mode, iteration);
       results.push(result);
-      console.log(`PERF_SAMPLE: ${engineName} ${route} ${mode} ${iteration}/${repetitions} status=${result.cold.httpStatus ?? result.cold.navigationError ?? "NO_RESPONSE"} final=${result.cold.finalPath ?? "unavailable"} coldLcp=${result.cold.lcpMs ?? "NA"} coldCLS=${result.cold.cls ?? "NA"}`);
+      console.log(`PERF_SAMPLE: ${engineName} ${route} ${mode} ${iteration}/${repetitions} status=${result.cold.httpStatus ?? result.cold.navigationError ?? "NO_RESPONSE"} final=${result.cold.finalPath ?? "unavailable"} valid=${result.cold.validity.valid} excluded=${result.cold.validity.exclusionReasons.join(",") || "none"} coldLcp=${result.cold.lcpMs ?? "NA"} coldCLS=${result.cold.cls ?? "NA"}`);
     }
   } finally {
     await browser.close();
