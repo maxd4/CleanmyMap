@@ -233,13 +233,21 @@ audits distants restent également hors DEVELOPMENT. Un contrôle différé est
 `SKIPPED_BY_POLICY`, jamais `PASS`.
 
 Pour un changement exécutable, la séquence de gouvernance de couverture est
-explicite : changement exécutable → tests adaptés → rapport de couverture →
-correction d'une violation → validation → commit/push. Le pré-push normal ne
-relance pas une mesure coûteuse ; il exige toutefois toute preuve valide d'un
-domaine `ENFORCE`. Le flux de publication peut préparer cette preuve dans un
-`DYNAMIC_CANDIDATE` éphémère, puis le publisher la vérifie sur le SHA exact
-juste avant l'envoi. Une preuve absente, non exécutée, invalide ou en échec
-reste `FAIL`/`BLOCKED`, jamais `PASS`.
+explicite : changement exécutable → tests adaptés → preuve comportementale et
+rapport V8 selon la politique → correction d'une violation → validation →
+commit/push. Le runner Web conserve une preuve comportementale liée au candidat
+et à sa base exacts, à l'arbre, aux tests réussis et aux empreintes de leurs
+sources. Le publisher et le hook pre-push vérifient cette preuve ; ils ne
+relancent Vitest que si elle est absente, invalide ou d'un mode insuffisant.
+Le contrôle V8 reste séparé et suit `COVERAGE_ENFORCEMENT_SUSPENDED` : suspendu,
+il n'est pas requis ; réactivé, le gate exige sa preuve exacte en plus de la
+preuve comportementale. Les validations longues s'exécutent sur candidat
+immuable avant le verrou `publication-finalization`. Sous verrou, le publisher
+rafraîchit les refs, confirme HEAD et origin/main, puis pousse. Si l'une avance
+de manière compatible, le candidat est recalculé et seules ses preuves
+dépendantes sont réexécutées ; une divergence reste bloquante. Une preuve
+absente, non exécutée, invalide ou en échec reste `FAIL`/`BLOCKED`, jamais
+`PASS`.
 
 La sélection est dérivée du diff Git du candidat : une modification
 documentaire seule ne déclenche pas de couverture ; le Web, le mobile, Node et
@@ -346,7 +354,6 @@ environnement comparables.
 Dans la CI GitHub, `workflow_dispatch` avec `validation_mode=FULL` sélectionne
 explicitement tous les domaines et ne dérive aucun périmètre à partir d'un
 diff ; le checkout et les preuves restent liés à `github.sha`. Les événements
-`push` utilisent `before`/`sha` et les `pull_request` utilisent les SHA base/head
 pour le ciblage DEVELOPMENT. Un `workflow_dispatch` DEVELOPMENT ne disposant
 pas de référence de base conserve un périmètre vide explicite et ne devient pas
 automatiquement FULL. La détection considère comme couverture Web les fichiers
@@ -378,6 +385,28 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
   Chromium existante ; le projet `compat chromium` reste local seulement pour
   éviter de répéter la campagne Chromium. L'exécution produit des durées
   Playwright par projet/scénario pour suivre le coût réel.
+
+Pour une réception navigateur ciblée, le workflow E2E accepte en
+`workflow_dispatch`/`DEVELOPMENT` l'entrée `target_e2e_files` avec un ou
+plusieurs fichiers E2E actifs, de premier niveau et mappés au catalogue CI :
+
+```bash
+gh workflow run e2e-supabase.yml --ref main \
+  -f validation_mode=DEVELOPMENT \
+  -f target_e2e_files=e2e/authenticated-enterprise-organization.test.ts
+```
+
+Le planificateur choisit seulement les projets associés aux fichiers et ne
+lance pas la lane SQL. Sans cette entrée, un dispatch manuel DEVELOPMENT n'a
+pas de diff fiable et reste conservateur (E2E/SQL complet) ; ne pas l'utiliser
+pour exécuter un scénario isolé. L'entrée cible est invalide hors DEVELOPMENT.
+Avant le dispatch, lire les runs actifs et l'état de la candidate ; ne pas
+relancer un scénario identique sans changement pertinent. Un échec avant le
+setup ou le scénario ne prouve pas son comportement. Après l'échec, lire les
+logs d'étapes et l'artefact autorisé avant un nouveau dispatch pour localiser
+le premier point de rupture. Un `ECONNRESET`, un HTTP 500 ou un timeout sans
+trace causale établit le symptôme, pas la cause racine ; la classer comme
+inconnue plutôt que d'inférer un crash applicatif.
 
   Sur un snapshot du checkout Windows avant le correctif final du renderer PDF
   et les adaptations E2E clavier, la campagne complète du 29 novembre 2026 a
@@ -672,6 +701,17 @@ step et l'environnement avec un run antérieur pertinent.
 Les classes `PREEXISTING_CI_FAILURE` et `HOST_ENVIRONMENT` décrivent la preuve
 du blocage ; elles ne rendent pas la validation courante verte et doivent
 rester distinctes de `PASS`, `FAIL` et `NOT_RUN`.
+
+Pour toute famille de validation, y compris couverture, Vitest, Playwright sur
+Chromium/Firefox/WebKit, PostgreSQL, E2E, CI et intégration, créer d'abord un
+commit local attribué après les contrôles rapides. Exécuter ensuite la preuve
+sur le candidat immuable. Un échec exige diagnostic, correction attribuée,
+commit de correction et revalidation ; il ne justifie ni l'abandon d'un lot
+cohérent non commité ni un `PARTIEL` de convenance. Un obstacle externe
+insoluble après les voies autorisées laisse les acquis cohérents sauvegardés,
+mais le candidat qui échoue à un contrôle obligatoire ne doit pas être poussé.
+Les résultats historiques Firefox/WebKit ci-dessus ne changent pas de statut
+avant qu'une nouvelle campagne réelle soit exécutée sur le candidat courant.
 
 ## Commandes ciblées
 

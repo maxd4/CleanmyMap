@@ -27,6 +27,8 @@ const forbiddenAgentFiles = new Set([
   "apps/web/src/components/AGENTS.md",
 ]);
 
+const candidateArtifactAgentPath = /^documentation\/specs\/[^/]+\/candidates\/.+\/AGENTS\.md$/;
+
 const skippedDirectories = new Set([
   ".git",
   ".next",
@@ -173,6 +175,10 @@ function validateAgentLocations(view, findings) {
   const canonical = new Set(canonicalAgentFiles);
 
   for (const relativePath of agentFiles) {
+    // Candidate payloads may contain a future owner file; they are data, not
+    // active repository instructions until the candidate is explicitly applied.
+    if (candidateArtifactAgentPath.test(relativePath)) continue;
+
     if (relativePath.startsWith(".codex/skills/")) {
       findings.push(
         `Manual AGENTS.md copy under .codex/skills is forbidden: ${relativePath}. Edit .agents/skills/ only and use the governed mirror mechanism.`,

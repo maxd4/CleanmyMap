@@ -60,6 +60,18 @@ describe("AGENTS hierarchy governance", () => {
     }
   });
 
+  it("does not treat an AGENTS file inside a durable candidate payload as an active boundary", () => {
+    const fixture = createValidFixture();
+    const candidateAgent = path.join(fixture, "documentation", "specs", "mobile-strava-like", "candidates", "apps", "mobile", "AGENTS.md");
+    fs.mkdirSync(path.dirname(candidateAgent), { recursive: true });
+    fs.writeFileSync(candidateAgent, "Candidate payload owner guidance; not active checkout policy.\n");
+    try {
+      assert.deepEqual(validateAgentGovernance(fixture), []);
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it("reuses the candidate inspection supplied for the current repository view", () => {
     const fixture = createValidFixture();
     try {

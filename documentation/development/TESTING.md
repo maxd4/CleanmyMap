@@ -103,6 +103,43 @@ préexistant hors périmètre ne bloque une publication incrémentale que si la 
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.
 
+### Cycle de validation et sauvegarde locale
+
+Après les contrôles rapides bloquants du pre-commit, chaque sous-ensemble
+cohérent attribué est sauvegardé par un commit local avant les validations
+longues : Vitest, V8, Playwright (Chromium, Firefox et WebKit), PostgreSQL,
+E2E, CI et intégration. Cette sauvegarde n'est ni un `PASS`, ni une autorisation
+de publication. Sur le candidat immuable, tout échec déclenche la collecte du
+diagnostic, une correction attribuée, un nouveau commit et la revalidation des
+preuves affectées. Ne pas abandonner un lot cohérent non commité au seul motif
+qu'une validation échoue. Pousser uniquement après réussite des contrôles
+obligatoires de publication ; publier les sous-ensembles indépendants dès que
+leur candidat et leurs contrôles sont conformes. Si un obstacle externe est
+démontré insoluble après les solutions autorisées, commiter les acquis
+cohérents et conserver le candidat non publiable tant que ses contrôles
+obligatoires échouent. La suspension V8 ne modifie pas ce cycle et ne suspend
+aucun contrôle comportemental, de sécurité, d'intégrité, AuthZ ou d'intégration.
+
+### Comparer un contrôle en échec à la base
+
+Avant de qualifier un échec de préexistant, fetcher `origin/main`, geler le SHA
+de base et le SHA candidat, puis exécuter le **même contrôle** sur les deux
+arbres immuables avec leurs codes de sortie et findings. Vérifier l'ancestry du
+commit ou du fichier allégué ; un auteur, un nom de branche ou un ancien
+compte rendu ne prouve pas qu'un changement est local ou distant. L'échec est
+indépendant uniquement si la même violation existe sur la base, n'est ni
+introduite ni aggravée par les commits candidats, et si les chemins et
+consommateurs montrent qu'elle ne dépend pas du lot. Conserver les deux
+commandes, SHA, résultats et owner dans le diagnostic compact.
+
+Cette qualification ne neutralise pas un hook obligatoire : si le contrôle
+canonique s'exécute sur la candidate et renvoie toujours un code non nul,
+`PUSH_READY` n'est pas atteint. Vérifier si le publisher possède explicitement
+un traitement de baseline pour ce contrôle ; en son absence, ne pas pousser
+pour « confirmer » l'échec ni contourner le hook. Coordonner avec l'owner du
+contrôle pour corriger la base ou attendre une procédure canonique qui
+conserve le même niveau de protection.
+
 Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED` est basculé à `false`, la voie de
 publication ciblée applique l'incrémentalité Web : première mesure de tous les
 fichiers runtime instrumentables du lot, conservation des fichiers conformes ou
