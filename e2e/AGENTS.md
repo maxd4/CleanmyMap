@@ -18,8 +18,9 @@ la source de vérité des procédures, commandes et contrats E2E.
   seulement les éléments locaux strictement liés aux signatures encore
   inexpliquées. Le diagnostic compact ne remplace pas les preuves détaillées.
   Son identité vient du SHA du candidat et de `CMM_PLAYWRIGHT_EXECUTION_ID`
-  (GitHub run ID + tentative en CI ; UUID local par défaut). Les mesures I3 ne
-  sont jointes que si leur SHA et leur identité d'exécution correspondent.
+  (GitHub run ID + tentative et nonce propre à chaque lancement en CI ; UUID
+  local par défaut). Les mesures I3 ne sont jointes que si leur SHA et leur
+  identité d'exécution correspondent.
   Le plafond est de 4 Ko ; une analyse plus large peut définir
   `CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` et conserver sa sortie locale dans un
   chemin distinct avec `CMM_PLAYWRIGHT_DIAGNOSTIC_PATH`.

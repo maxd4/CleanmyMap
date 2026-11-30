@@ -214,6 +214,32 @@ test("reporter writes compact output to a private local path and keeps the defau
   assert.match(reporter.outputFile, /artifacts[\\/]ci[\\/]playwright-diagnostics/);
 });
 
+test("default execution identity stays unique for multiple campaigns in one GitHub run", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-run-identity-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const previous = {
+    runId: process.env.GITHUB_RUN_ID,
+    attempt: process.env.GITHUB_RUN_ATTEMPT,
+    executionId: process.env.CMM_PLAYWRIGHT_EXECUTION_ID,
+  };
+  process.env.GITHUB_RUN_ID = "synthetic-run-42";
+  process.env.GITHUB_RUN_ATTEMPT = "2";
+  delete process.env.CMM_PLAYWRIGHT_EXECUTION_ID;
+  context.after(() => {
+    if (previous.runId === undefined) delete process.env.GITHUB_RUN_ID;
+    else process.env.GITHUB_RUN_ID = previous.runId;
+    if (previous.attempt === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
+    else process.env.GITHUB_RUN_ATTEMPT = previous.attempt;
+    if (previous.executionId === undefined) delete process.env.CMM_PLAYWRIGHT_EXECUTION_ID;
+    else process.env.CMM_PLAYWRIGHT_EXECUTION_ID = previous.executionId;
+  });
+  const first = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory });
+  const second = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory });
+  assert.match(first.executionId, /^gh-synthetic-run-42-a2-[0-9a-f-]{36}$/);
+  assert.notEqual(first.executionId, second.executionId);
+  assert.notEqual(first.outputFile, second.outputFile);
+});
+
 test("reporter captures runner errors missing from incomplete JSON reports", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-runner-error-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
