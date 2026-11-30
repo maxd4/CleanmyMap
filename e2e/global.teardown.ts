@@ -3,8 +3,8 @@ import { rmdir, unlink, readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test as teardown } from "@playwright/test";
-import { assertClerkDevelopmentEnvironment, parseManagedUserMetadata, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
-import { deleteManagedTemporaryUserIfOwned } from "./clerk-managed-user-cleanup.mjs";
+import { assertClerkDevelopmentEnvironment, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
+import { CLERK_CLEANUP_STATUS, deleteManagedTemporaryCampaignUsers, isCampaignCleanupConfirmed, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
 import { parseClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const campaignId = process.env.CMM_E2E_CLERK_CAMPAIGN_ID ?? "";
@@ -49,40 +49,52 @@ teardown("delete only this campaign's managed Clerk users and artifacts", async 
     return;
   }
 
-  await loadWebEnvironment();
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  if (secretKey && identity.lifecycle === "TEMPORARY") {
-    try {
-      assertClerkDevelopmentEnvironment();
-      const client = createClerkClient({ secretKey });
-      await deleteManagedTemporaryUserIfOwned({
-        client,
-        markerPath: clerkArtifacts.managedUser,
-        expectedRunId: identity.runId,
-        expectedCampaignId: identity.campaignId,
-        expectedUserId: identity.userId,
-      });
-
-      const memberMetadata = parseManagedUserMetadata(await readFile(clerkArtifacts.managedMember, "utf8").catch(() => ""));
-      if (memberMetadata?.campaignId === identity.campaignId) {
-        await deleteManagedTemporaryUserIfOwned({
-          client,
-          markerPath: clerkArtifacts.managedMember,
-          expectedRunId: memberMetadata.runId,
-          expectedCampaignId: identity.campaignId,
-          expectedUserId: memberMetadata.userId,
-        });
-      }
-    } catch {
-      // Cleanup is best effort and remains restricted to verified temporary identities.
-    }
+  if (identity.lifecycle !== "TEMPORARY") {
+    // Persistent development identities are never sent to the delete API.
+    await Promise.all([
+      unlink(clerkArtifacts.authState).catch(() => undefined),
+      unlink(clerkArtifacts.runtimeUser).catch(() => undefined),
+    ]);
+    await rmdir(clerkArtifacts.directory).catch(() => undefined);
+    return;
   }
 
-  await Promise.all([
-    unlink(clerkArtifacts.managedUser).catch(() => undefined),
-    unlink(clerkArtifacts.managedMember).catch(() => undefined),
-    unlink(clerkArtifacts.authState).catch(() => undefined),
-    unlink(clerkArtifacts.runtimeUser).catch(() => undefined),
-  ]);
-  await rmdir(clerkArtifacts.directory).catch(() => undefined);
+  await loadWebEnvironment();
+  let cleanup = {
+    managedUser: { status: CLERK_CLEANUP_STATUS.CLEANUP_BLOCKED },
+    managedMember: null,
+  };
+  try {
+    const secretKey = process.env.CLERK_SECRET_KEY;
+    if (!secretKey) throw new Error("Clerk Development credentials are unavailable.");
+    assertClerkDevelopmentEnvironment();
+    const client = createClerkClient({ secretKey });
+    cleanup = await deleteManagedTemporaryCampaignUsers({
+      client,
+      userMarkerPath: clerkArtifacts.managedUser,
+      memberMarkerPath: clerkArtifacts.managedMember,
+      expectedRunId: identity.runId,
+      expectedCampaignId: identity.campaignId,
+      expectedUserId: identity.userId,
+    });
+  } catch {
+    // Keep campaign markers and report a non-secret status so cleanup can be retried.
+  }
+
+  console.log(`CLERK_TEMPORARY_CLEANUP_MANAGED_USER=${cleanup.managedUser.status}`);
+  if (cleanup.managedMember) console.log(`CLERK_TEMPORARY_CLEANUP_MANAGED_MEMBER=${cleanup.managedMember.status}`);
+  await removeConfirmedManagedUserMarkers({
+    userMarkerPath: clerkArtifacts.managedUser,
+    memberMarkerPath: clerkArtifacts.managedMember,
+    results: cleanup,
+  });
+  await unlink(clerkArtifacts.authState).catch(() => undefined);
+
+  if (isCampaignCleanupConfirmed(cleanup)) {
+    await unlink(clerkArtifacts.runtimeUser).catch(() => undefined);
+    await rmdir(clerkArtifacts.directory).catch(() => undefined);
+    return;
+  }
+  const statuses = [cleanup.managedUser, ...(cleanup.managedMember ? [cleanup.managedMember] : [])].map((result) => result.status);
+  throw new Error(`Temporary Clerk cleanup remains recoverable: ${statuses.join(",")}.`);
 });
