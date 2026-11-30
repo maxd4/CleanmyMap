@@ -138,7 +138,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     ],
   },
   {
-    name: "dashboard clerk validation",
+    name: "gamification clerk acceptance",
     requiresAuth: true,
     specPatterns: [/^e2e\/dashboard-clerk-validation\.(?:spec|test)\.ts$/],
     dependencyPrefixes: [

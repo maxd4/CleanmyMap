@@ -100,6 +100,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "gamification clerk acceptance",
+      testMatch: /dashboard-clerk-validation\.(?:spec|test)\.ts/,
+      grep: /validates gamification privacy|persists reconciliation and rules acknowledgements on ephemeral Supabase/,
+      dependencies: ["global setup"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "chromium",
       testMatch: /public-first-campaign\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },

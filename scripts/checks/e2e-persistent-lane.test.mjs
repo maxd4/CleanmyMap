@@ -91,6 +91,12 @@ test("SPOGOMI business checks run before the Clerk-dependent Cachan integration"
   assert.ok(businessIndex >= 0 && cachanIndex > businessIndex && persistentE2eIndex > cachanIndex);
   assert.match(workflow.slice(persistentE2eIndex), /PLAYWRIGHT_PROJECTS: \$\{\{ needs\.plan\.outputs\.playwright_projects \}\}/);
   assert.match(workflow.slice(persistentE2eIndex), /UNMAPPED_E2E_FILES: \$\{\{ needs\.plan\.outputs\.unmapped_e2e_files \}\}/);
+  assert.match(
+    workflow.slice(persistentE2eIndex),
+    /E2E_CLERK_USER_EMAIL: \$\{\{ inputs\.target_e2e_files == 'e2e\/dashboard-clerk-validation\.test\.ts' && secrets\.E2E_CLERK_USER_EMAIL \|\| '' \}\}/,
+    "only the explicitly targeted privileged Clerk campaign may receive the persistent test identity",
+  );
+  assert.doesNotMatch(workflow, /cmm-e2e-admin\+clerk_test@example\.com/i);
   for (const path of [
     "src/lib/spogomi/preparation/preparation-service.gpx.test.ts",
     "src/lib/spogomi/preparation/preparation-migration.contract.test.ts",

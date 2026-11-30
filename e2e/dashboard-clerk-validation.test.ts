@@ -600,7 +600,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       const me = await meResponse.json() as GamificationMePayload;
       expect(me.status).toBe("ok");
       const identity = readClerkWorkerIdentity();
-      expect(identity?.lifecycle).toBe("PERSISTENT_DEVELOPMENT");
+      expect(["TEMPORARY", "PERSISTENT_DEVELOPMENT"]).toContain(identity?.lifecycle);
       expect(me.progression.userId).toBe(identity?.userId);
       const clientIdentity = await page.evaluate(() => {
         const clerk = (window as Window & {
@@ -609,7 +609,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
         return { userId: clerk?.user?.id ?? null, role: clerk?.user?.publicMetadata?.role ?? null };
       });
       expect(clientIdentity.userId).toBe(identity?.userId);
-      expect(clientIdentity.role).toBe("admin");
+      expect(clientIdentity.role === "admin").toBe(identity?.lifecycle === "PERSISTENT_DEVELOPMENT");
       expect(Array.isArray(me.progression.summary.progressions)).toBe(true);
       expect(Array.isArray(me.progression.summary.milestones)).toBe(true);
       expect(Number.isInteger(me.progression.summary.rulesMigration.currentAppliedRulesRevision)).toBe(true);
@@ -770,12 +770,18 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       await openProtectedRoute(page, "/sections/gamification#spogomi-collection");
       await expect(page.locator("#spogomi-collection")).toBeFocused();
 
-      // The persistent development identity also proves the privileged server surfaces.
-      await openProtectedRoute(page, "/admin");
-      await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
-      await expect(page.locator("#main-content")).toContainText("Administrateur");
-      await openProtectedRoute(page, "/partners/dashboard");
-      await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
+      if (identity?.lifecycle === "PERSISTENT_DEVELOPMENT") {
+        await openProtectedRoute(page, "/admin");
+        await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
+        await expect(page.locator("#main-content")).toContainText("Administrateur");
+        await openProtectedRoute(page, "/partners/dashboard");
+        await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
+      } else {
+        await openProtectedRoute(page, "/admin");
+        await expect(page.getByText("Accès administrateur requis", { exact: true })).toBeVisible();
+        await openProtectedRoute(page, "/partners/dashboard");
+        await expect(page.getByText("Accès de gouvernance refusé", { exact: true })).toBeVisible();
+      }
     } finally {
       await context.close();
     }
@@ -826,11 +832,14 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
     const page = await context.newPage();
     try {
       await openProtectedRoute(page, `/sections/gamification?receipt=${notificationId}`);
+      const notice = page.getByTestId("gamification-reconciliation-notice");
+      await expect(notice).toBeVisible();
+      await expect(notice.getByRole("heading", { name: "Votre progression a été recalculée" })).toBeVisible();
       const acknowledgeResponsePromise = page.waitForResponse((response) =>
         new URL(response.url()).pathname === "/api/gamification/me/acknowledge-reconciliation" &&
         response.request().method() === "POST",
       );
-      await page.getByRole("button", { name: "Compris", exact: true }).click();
+      await notice.getByRole("button", { name: /^(Compris|Got it)$/ }).click();
       const acknowledgeResponse = await acknowledgeResponsePromise;
       expect(acknowledgeResponse.status()).toBe(200);
 
@@ -855,7 +864,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       expect(persistedRules.error).toBeNull();
       expect(persistedRules.data?.last_acknowledged_rules_revision).toBe(rulesPayload.rulesRevision);
     } finally {
-      await context.close();
+      await context.close().catch(() => undefined);
       const removed = await supabase.from("app_notifications").delete().eq("id", notificationId).eq("user_id", identity.userId);
       if (removed.error) throw new Error("Unable to remove the isolated gamification receipt fixture.");
     }

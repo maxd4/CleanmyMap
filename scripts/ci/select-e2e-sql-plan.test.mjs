@@ -525,13 +525,13 @@ test("Clerk gamification acceptance runs in the ephemeral persistent E2E lane", 
   const spec = "e2e/dashboard-clerk-validation.test.ts";
   const file = "apps/web/src/proxy.ts";
 
-  assert.deepEqual(matchCiProjectsForFile(spec), ["dashboard clerk validation"]);
+  assert.deepEqual(matchCiProjectsForFile(spec), ["gamification clerk acceptance"]);
   assert.equal(isLocalOnlyE2eSpec(spec), false);
 
   for (const eventName of ["push", "pull_request"]) {
     const plan = planE2eAndSql({ eventName, changedFiles: [spec, file] });
     assert.equal(plan.run_persistent_e2e, true, `${eventName} must run authenticated gamification checks`);
-    assert.equal(plan.playwright_projects.includes("dashboard clerk validation"), true);
+    assert.equal(plan.playwright_projects.includes("gamification clerk acceptance"), true);
   }
 
   const manual = planE2eAndSql({
@@ -542,7 +542,7 @@ test("Clerk gamification acceptance runs in the ephemeral persistent E2E lane", 
     targetE2eFiles: [spec],
   });
   assert.equal(manual.run_persistent_e2e, true);
-  assert.equal(manual.playwright_projects, "dashboard clerk validation");
+  assert.equal(manual.playwright_projects, "gamification clerk acceptance");
   assert.equal(manual.sql_should_run, false);
 });
 

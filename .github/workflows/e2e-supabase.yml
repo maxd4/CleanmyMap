@@ -539,6 +539,7 @@ jobs:
         env:
           CMM_E2E_CLERK_DEV_BACKEND_TOKEN: ${{ secrets.CMM_E2E_CLERK_DEV_BACKEND_TOKEN }}
           CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY: ${{ secrets.CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY }}
+          E2E_CLERK_USER_EMAIL: ${{ inputs.target_e2e_files == 'e2e/dashboard-clerk-validation.test.ts' && secrets.E2E_CLERK_USER_EMAIL || '' }}
           PLAYWRIGHT_PROJECTS: ${{ needs.plan.outputs.playwright_projects }}
           UNMAPPED_E2E_FILES: ${{ needs.plan.outputs.unmapped_e2e_files }}
         run: npm run test:e2e:persistent:ci
