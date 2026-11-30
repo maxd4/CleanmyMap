@@ -858,6 +858,143 @@ test("local commit saves a runtime lot when quick pre-commit checks pass without
   }
 });
 
+test("rejects an isolated index whose complete diff exceeds its authorized paths before hooks or commit", () => {
+  const root = fixtureRepository();
+  try {
+    const page = path.join(root, "apps", "web", "src", "page.tsx");
+    const foreignRelative = "e2e/action-reconciliation-concurrency.mjs";
+    const foreignPath = path.join(root, ...foreignRelative.split("/"));
+    fs.mkdirSync(path.dirname(foreignPath), { recursive: true });
+    fs.writeFileSync(page, "export default null;\n");
+    fs.writeFileSync(foreignPath, "const setup = true;\n");
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    execFileSync("git", ["add", "--", foreignRelative], { cwd: root, env: candidate.indexEnv });
+    candidate.candidateTreeSha = execFileSync("git", ["write-tree"], { cwd: root, env: candidate.indexEnv, encoding: "utf8" }).trim();
+    let hookCalled = false;
+
+    assert.throws(
+      () => commitCandidate({ repositoryRoot: root, candidate, runCommand: () => { hookCalled = true; return { status: 0 }; } }),
+      /DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID.*e2e\/action-reconciliation-concurrency\.mjs/,
+    );
+    assert.equal(hookCalled, false);
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
+    candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("serializes a second writer during pre-commit and prevents the historical foreign-path restoration", async () => {
+  const root = fixtureRepository();
+  let competitor;
+  try {
+    const foreignRelative = "e2e/action-reconciliation-concurrency.mjs";
+    const foreignAbsolute = path.join(root, ...foreignRelative.split("/"));
+    fs.mkdirSync(path.dirname(foreignAbsolute), { recursive: true });
+    fs.writeFileSync(foreignAbsolute, "const setup = true;\nconst serverRole = true;\nconst unrelated = true;\n");
+    execFileSync("git", ["add", "--", foreignRelative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "fixture concurrent test setup"], { cwd: root });
+    const sharedParent = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+
+    fs.writeFileSync(foreignAbsolute, "const setup = true;\nconst unrelated = true;\n");
+    const ownedAbsolute = path.join(root, "apps", "web", "src", "page.tsx");
+    fs.writeFileSync(ownedAbsolute, "export default null;\n");
+    const parentCandidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const moduleUrl = new URL("./publish-main.mjs", import.meta.url).href;
+    const childSource = `
+      import { captureWorktreeCandidate, commitCandidate } from ${JSON.stringify(moduleUrl)};
+      const repositoryRoot = process.argv[1];
+      const candidate = captureWorktreeCandidate({ repositoryRoot, candidateFiles: ["e2e/action-reconciliation-concurrency.mjs"] });
+      process.stdout.write(JSON.stringify({ ready: true, baseSha: candidate.baseSha }) + "\\n");
+      for await (const _chunk of process.stdin) break;
+      try {
+        const result = commitCandidate({ repositoryRoot, candidate, commitMessage: "foreign action test candidate", runPreCommit: false });
+        process.stdout.write(JSON.stringify({ result: result.commitSha }) + "\\n");
+      } catch (error) {
+        process.stdout.write(JSON.stringify({ error: error.code ?? "UNKNOWN", baseSha: candidate.baseSha, message: error.message }) + "\\n");
+      } finally { candidate.cleanup(); }
+    `;
+    const competitorEnv = { ...process.env };
+    delete competitorEnv.CMM_FINALIZATION_LOCK_TOKEN;
+    competitor = spawn(process.execPath, ["--input-type=module", "-e", childSource, root], { cwd: root, env: competitorEnv, stdio: ["pipe", "pipe", "inherit"] });
+    let childOutput = "";
+    const childReady = new Promise((resolve, reject) => {
+      competitor.once("error", reject);
+      competitor.stdout.on("data", (chunk) => {
+        childOutput += chunk.toString();
+        if (childOutput.includes('"ready":true')) resolve();
+      });
+    });
+    await childReady;
+
+    const parentResult = commitCandidate({
+      repositoryRoot: root,
+      candidate: parentCandidate,
+      commitMessage: "attributed web candidate",
+      runCommand: () => {
+        competitor.stdin.end("go\n");
+        return { status: 0, stdout: "multiprocess competitor started", stderr: "" };
+      },
+    });
+    const child = await new Promise((resolve, reject) => {
+      competitor.stdout.on("data", (chunk) => { childOutput += chunk.toString(); });
+      competitor.once("error", reject);
+      competitor.once("close", (code) => code === 0 ? resolve(childOutput) : reject(new Error(`competitor exited ${code}: ${childOutput}`)));
+    });
+    const childResult = child.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)).at(-1);
+
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), parentResult.commitSha);
+    assert.equal(execFileSync("git", ["rev-list", "--parents", "-n", "1", parentResult.commitSha], { cwd: root, encoding: "utf8" }).trim().split(/\s+/)[1], sharedParent);
+    assert.deepEqual(execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", parentResult.commitSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/), ["apps/web/src/page.tsx"]);
+    assert.match(execFileSync("git", ["show", `${parentResult.commitSha}:${foreignRelative}`], { cwd: root, encoding: "utf8" }), /const serverRole = true;/);
+    assert.equal(childResult.error, "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE");
+    assert.equal(childResult.baseSha, sharedParent);
+    assert.deepEqual(execFileSync("git", ["diff", "--cached", "--name-only", "--", foreignRelative], { cwd: root, encoding: "utf8" }).trim(), "");
+    assert.equal(execFileSync("git", ["diff", "--name-only", "--", foreignRelative], { cwd: root, encoding: "utf8" }).trim(), foreignRelative);
+  } finally {
+    if (competitor?.exitCode === null && competitor?.signalCode === null) {
+      competitor.kill();
+      await new Promise((resolve) => competitor.once("close", resolve));
+    }
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("revalidates the parent after a foreign commit lands inside the pre-commit hook", () => {
+  const root = fixtureRepository();
+  try {
+    const foreignRelative = "e2e/action-reconciliation-concurrency.mjs";
+    const foreignPath = path.join(root, ...foreignRelative.split("/"));
+    fs.mkdirSync(path.dirname(foreignPath), { recursive: true });
+    fs.writeFileSync(foreignPath, "const setup = true;\nconst serverRole = true;\nconst unrelated = true;\n");
+    execFileSync("git", ["add", "--", foreignRelative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "foreign action baseline"], { cwd: root });
+    fs.writeFileSync(foreignPath, "const setup = true;\nconst unrelated = true;\n");
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    let foreignCommitSha = "";
+
+    assert.throws(() => commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      runCommand: () => {
+        execFileSync("git", ["add", "--", foreignRelative], { cwd: root });
+        execFileSync("git", ["commit", "--quiet", "-m", "concurrent foreign deletion"], { cwd: root });
+        foreignCommitSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+        return { status: 0, stdout: "foreign process advanced main", stderr: "" };
+      },
+    }), (error) => error.code === "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE");
+
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), foreignCommitSha);
+    assert.deepEqual(execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", foreignCommitSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/), [foreignRelative]);
+    assert.doesNotMatch(execFileSync("git", ["show", `${foreignCommitSha}:${foreignRelative}`], { cwd: root, encoding: "utf8" }), /const serverRole = true;/);
+    assert.throws(() => execFileSync("git", ["cat-file", "-e", `${foreignCommitSha}:apps/web/src/page.tsx`], { cwd: root, stdio: "ignore" }));
+    candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("commits attributed files without consuming another writer's staged changes", () => {
   const root = fixtureRepository();
   try {

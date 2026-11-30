@@ -23,9 +23,11 @@ import { acquirePublicationFinalizationLock } from "./publication-finalization-l
 import { writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import {
+  assertCandidateFilesStable,
   assertWorktreeCandidateStable,
   captureWorktreeCandidate,
   commitCandidate,
+  makeCandidateRevalidationError,
   publishMain,
 } from "./publish-main.mjs";
 import {
@@ -457,7 +459,7 @@ function printReport({
   return verdict;
 }
 
-export async function runValidationMode(
+async function runValidationModeAttempt(
   options = parseArgs(process.argv.slice(2)),
   runtime = {},
 ) {
@@ -697,6 +699,16 @@ export async function runValidationMode(
 
     const elapsedSeconds = (performance.now() - startedAt) / 1000;
     const completionSha = getCandidateSha(candidateContentRoot);
+    if (plan.mode === "DEPLOY" && options.autoPublish && publicationCandidate && completionSha !== publicationCandidate.baseSha) {
+      assertCandidateFilesStable(publicationCandidate);
+      throw makeCandidateRevalidationError(
+        repositoryRoot,
+        publicationCandidate.baseSha,
+        completionSha,
+        publicationCandidate.candidateFiles,
+        "during deployment validation",
+      );
+    }
     const completionDynamicCandidate = effectiveOptions.candidateScope === "DYNAMIC_CANDIDATE"
       ? verifyDynamicCandidateMaterialization({
         repositoryRoot: provenanceRoot,
@@ -904,6 +916,7 @@ export async function runValidationMode(
         log(`PUBLISHED_TREE_SHA: ${finalTreeSha}`);
         return 0;
       } catch (error) {
+        if (error?.code === "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE") throw error;
         log(`DEPLOY_PUBLICATION_BLOCKED: ${error instanceof Error ? error.message : String(error)}`);
         return 1;
       }
@@ -967,6 +980,22 @@ export async function runValidationMode(
     releaseFullValidationLock();
     restorePublicationIndex();
     publicationCandidate?.cleanup?.();
+  }
+}
+
+export async function runValidationMode(options = parseArgs(process.argv.slice(2)), runtime = {}) {
+  const maximumCandidateRebuilds = 2;
+  for (let rebuild = 0; ; rebuild += 1) {
+    try {
+      return await runValidationModeAttempt(options, runtime);
+    } catch (error) {
+      if (error?.code !== "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE") throw error;
+      if (rebuild >= maximumCandidateRebuilds) {
+        (runtime.log ?? console.log)(`DEPLOY_PUBLICATION_REVALIDATION_EXHAUSTED: ${error.message}`);
+        return 1;
+      }
+      (runtime.log ?? console.log)(`DEPLOY_PUBLICATION_REVALIDATING: ${error.message}`);
+    }
   }
 }
 

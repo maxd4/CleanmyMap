@@ -16,7 +16,7 @@ import {
   removePathWithRetry,
   VALIDATION_EVIDENCE_RELATIVE_ROOT,
 } from "./validation-evidence.mjs";
-import { captureWorktreeCandidate, commitCandidate } from "./publish-main.mjs";
+import { captureWorktreeCandidate, commitCandidate, makeCandidateRevalidationError } from "./publish-main.mjs";
 import {
   resolveValidationCommand,
   resolveWindowsSystemExecutable,
@@ -1189,6 +1189,63 @@ test("refuses publication when origin/main advances after the validated capture"
     // The race is installed after the validated candidate has been committed.
     assert.equal(fixture.result, 1);
     assert.equal(published, false);
+  } finally {
+    removeFixture(fixture.root);
+  }
+});
+
+test("rebuilds and fully revalidates a candidate after a concurrent disjoint parent commit", async () => {
+  let commitCalls = 0;
+  let validationChecks = 0;
+  const publishedParents = [];
+  const fixture = await runAutoPublicationFixture({
+    productionLag: true,
+    runCheck: async () => {
+      validationChecks += 1;
+      return { status: "PASS", exitCode: 0 };
+    },
+    commitCandidate: async (options) => {
+      commitCalls += 1;
+      if (commitCalls === 1) {
+        const racedFile = "e2e/action-reconciliation-concurrency.mjs";
+        const racedPath = path.join(options.repositoryRoot, ...racedFile.split("/"));
+        fs.mkdirSync(path.dirname(racedPath), { recursive: true });
+        fs.writeFileSync(racedPath, "const setup = true;\nconst serverRole = true;\nconst unrelated = true;\n");
+        const raceIndex = path.join(options.repositoryRoot, ".git", "concurrent-writer-index");
+        const env = { ...process.env, GIT_INDEX_FILE: raceIndex };
+        execFileSync("git", ["read-tree", "HEAD"], { cwd: options.repositoryRoot, env });
+        execFileSync("git", ["add", "--", racedFile], { cwd: options.repositoryRoot, env });
+        const treeSha = execFileSync("git", ["write-tree"], { cwd: options.repositoryRoot, env, encoding: "utf8" }).trim();
+        const parentSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: options.repositoryRoot, encoding: "utf8" }).trim();
+        const racedSha = execFileSync("git", ["commit-tree", treeSha, "-p", parentSha, "-m", "concurrent action reconciliation writer"], { cwd: options.repositoryRoot, encoding: "utf8" }).trim();
+        execFileSync("git", ["update-ref", "refs/heads/main", racedSha, parentSha], { cwd: options.repositoryRoot });
+        execFileSync("git", ["update-ref", "refs/remotes/origin/main", racedSha], { cwd: options.repositoryRoot });
+        throw makeCandidateRevalidationError(
+          options.repositoryRoot,
+          options.candidate.baseSha,
+          racedSha,
+          options.candidate.candidateFiles,
+          "during multiprocess commit preparation",
+        );
+      }
+      return commitCandidate(options);
+    },
+    publishMain: async ({ expectedRemoteSha }) => {
+      publishedParents.push(expectedRemoteSha);
+      return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    },
+  });
+
+  try {
+    assert.equal(fixture.result, 0);
+    assert.equal(commitCalls, 2);
+    assert.ok(validationChecks >= 2, "validation checks must run again on the rebuilt candidate");
+    const published = execFileSync("git", ["rev-parse", "HEAD"], { cwd: fixture.root, encoding: "utf8" }).trim();
+    assert.equal(publishedParents.length, 1);
+    assert.equal(publishedParents[0], execFileSync("git", ["rev-parse", "origin/main"], { cwd: fixture.root, encoding: "utf8" }).trim());
+    assert.deepEqual(execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", published], { cwd: fixture.root, encoding: "utf8" }).trim().split(/\r?\n/), ["apps/web/src/page.tsx"]);
+    assert.match(execFileSync("git", ["show", `${published}:e2e/action-reconciliation-concurrency.mjs`], { cwd: fixture.root, encoding: "utf8" }), /const serverRole = true;/);
+    assert.equal(execFileSync("git", ["rev-list", "--parents", "-n", "1", published], { cwd: fixture.root, encoding: "utf8" }).trim().split(/\s+/)[1], publishedParents[0]);
   } finally {
     removeFixture(fixture.root);
   }

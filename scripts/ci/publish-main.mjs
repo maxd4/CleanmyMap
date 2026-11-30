@@ -71,12 +71,12 @@ function hasGeneratedPath(file) {
   return GENERATED_CANDIDATE_PATHS.some((pattern) => pattern.test(normalizePath(file)));
 }
 
-function createTemporaryIndex(repositoryRoot) {
+function createTemporaryIndex(repositoryRoot, baseSha) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-deploy-index-"));
   const indexPath = path.join(directory, "index");
   const env = { ...process.env, GIT_INDEX_FILE: indexPath, GIT_OPTIONAL_LOCKS: "0" };
   try {
-    runGitAt(repositoryRoot, ["read-tree", "HEAD"], { env });
+    runGitAt(repositoryRoot, ["read-tree", baseSha], { env });
     return { directory, indexPath, env };
   } catch (error) {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -182,33 +182,70 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
     throw new Error(`DEPLOY_PUBLICATION_GENERATED_ARTIFACT: ${generatedFiles.join(", ")}`);
   }
 
-  const index = createTemporaryIndex(repositoryRoot);
+  const baseSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
+  const index = createTemporaryIndex(repositoryRoot, baseSha);
   const callerIndexEnv = { ...process.env };
   try {
+    const sourceFingerprintBeforeStage = candidateFingerprint(repositoryRoot, attributedFiles);
     const candidate = stageCandidateIntoIndex(repositoryRoot, index, attributedFiles);
+    const worktreeFingerprint = candidateFingerprint(repositoryRoot, attributedFiles);
+    if (worktreeFingerprint !== sourceFingerprintBeforeStage) {
+      const error = new Error("DEPLOY_PUBLICATION_CANDIDATE_FILES_CHANGED_DURING_CAPTURE: attributed worktree files changed while constructing the temporary index.");
+      error.code = "DEPLOY_PUBLICATION_CANDIDATE_FILES_CHANGED_DURING_CAPTURE";
+      throw error;
+    }
+    const currentSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
+    if (currentSha !== baseSha) {
+      fs.rmSync(index.directory, { recursive: true, force: true });
+      throw makeCandidateRevalidationError(repositoryRoot, baseSha, currentSha, attributedFiles, "during candidate capture");
+    }
     return {
       repositoryRoot,
-      baseSha: gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]),
+      baseSha,
       callerIndexEnv,
       candidateFiles: attributedFiles,
       candidateTreeSha: candidate.treeSha,
-      worktreeFingerprint: candidateFingerprint(repositoryRoot, attributedFiles),
+      worktreeFingerprint,
       indexPath: index.indexPath,
       indexEnv: index.env,
       cleanup: () => fs.rmSync(index.directory, { recursive: true, force: true }),
     };
   } catch (error) {
-    fs.rmSync(index.directory, { recursive: true, force: true });
+    if (fs.existsSync(index.directory)) fs.rmSync(index.directory, { recursive: true, force: true });
     throw error;
   }
 }
 
+export function makeCandidateRevalidationError(repositoryRoot, baseSha, currentSha, candidateFiles, phase = "finalization") {
+  const commits = gitTextAt(repositoryRoot, ["rev-list", "--reverse", `${baseSha}..${currentSha}`]).split(/\r?\n/).filter(Boolean);
+  const advancedPaths = new Set();
+  for (const commitSha of commits) {
+    const paths = gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "-m", commitSha]).split("\0").filter(Boolean);
+    for (const file of paths) advancedPaths.add(file);
+  }
+  const overlaps = sortedUnique(candidateFiles).filter((file) => advancedPaths.has(file));
+  const error = new Error(overlaps.length > 0
+    ? `DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT: ${phase}; parent advanced ${baseSha} -> ${currentSha} and touched attributed paths ${overlaps.join(", ")}.`
+    : `DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE: ${phase}; rebuild and revalidate candidate from ${currentSha} (previous parent ${baseSha}).`);
+  error.code = overlaps.length > 0 ? "DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT" : "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE";
+  error.baseSha = baseSha;
+  error.currentSha = currentSha;
+  error.candidateFiles = sortedUnique(candidateFiles);
+  error.advancedPaths = sortedUnique([...advancedPaths]);
+  return error;
+}
+
 export function assertWorktreeCandidateStable(candidate) {
-  const currentFingerprint = candidateFingerprint(candidate.repositoryRoot, candidate.candidateFiles);
-  const stable = currentFingerprint === candidate.worktreeFingerprint
-    && gitTextAt(candidate.repositoryRoot, ["rev-parse", "HEAD"]) === candidate.baseSha;
-  if (!stable) {
-    throw new Error("DEPLOY_PUBLICATION_CANDIDATE_CHANGED: worktree, attribution or HEAD changed after validation.");
+  assertCandidateFilesStable(candidate);
+  if (gitTextAt(candidate.repositoryRoot, ["rev-parse", "HEAD"]) !== candidate.baseSha) {
+    throw new Error("DEPLOY_PUBLICATION_CANDIDATE_CHANGED: parent changed after candidate validation.");
+  }
+  return true;
+}
+
+export function assertCandidateFilesStable(candidate) {
+  if (candidateFingerprint(candidate.repositoryRoot, candidate.candidateFiles) !== candidate.worktreeFingerprint) {
+    throw new Error("DEPLOY_PUBLICATION_CANDIDATE_CHANGED: attributed worktree files changed after candidate validation.");
   }
   return true;
 }
@@ -233,33 +270,57 @@ export function commitCandidate({
   ),
 } = {}) {
   if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_CANDIDATE_EMPTY");
-  assertWorktreeCandidateStable(candidate);
-  const commitEnv = { ...process.env, ...candidate.indexEnv, GIT_INDEX_FILE: candidate.indexPath };
-  const parentSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
-  if (parentSha !== candidate.baseSha) throw new Error("DEPLOY_PUBLICATION_PARENT_CHANGED: HEAD no longer matches the candidate base.");
-  const stagedTreeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: commitEnv });
-  if (stagedTreeSha !== candidate.candidateTreeSha) {
-    throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: expected ${candidate.candidateTreeSha}, got ${stagedTreeSha}.`);
+  const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+  const finalizationLock = acquirePublicationFinalizationLock({ repositoryRoot, candidateSha: candidate.candidateTreeSha });
+  if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+  try {
+    const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
+    const assertFinalizationCandidate = (phase) => {
+      const headSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
+      const mainSha = gitTextAt(repositoryRoot, ["rev-parse", "refs/heads/main"]);
+      if (headSha !== candidate.baseSha || mainSha !== candidate.baseSha) {
+        assertCandidateFilesStable(candidate);
+        throw makeCandidateRevalidationError(repositoryRoot, candidate.baseSha, headSha !== candidate.baseSha ? headSha : mainSha, candidate.candidateFiles, phase);
+      }
+      assertWorktreeCandidateStable(candidate);
+      const currentTreeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: commitEnv });
+      if (currentTreeSha !== candidate.candidateTreeSha) {
+        throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: ${phase}; expected ${candidate.candidateTreeSha}, got ${currentTreeSha}.`);
+      }
+      const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
+      const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
+      if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
+        throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
+      }
+    };
+
+    assertFinalizationCandidate("before pre-commit guard");
+    if (runPreCommit) {
+      const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
+      if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
+    }
+    assertFinalizationCandidate("after pre-commit guard");
+    const parentSha = candidate.baseSha;
+    prepareCommitAttributionIntent({ repositoryRoot, parentSha, files: candidate.candidateFiles, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
+    const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
+    const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
+    const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", `${commitSha}^{tree}`], { env: candidate.callerIndexEnv });
+    if (committedTreeSha !== candidate.candidateTreeSha) {
+      throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
+    }
+    const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
+    if (committedParent !== parentSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${parentSha}, got ${committedParent || "none"}.`);
+    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
+    const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
+    if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
+    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
+    synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
+    return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
+  } finally {
+    if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
+    if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+    else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousLockToken;
   }
-  if (runPreCommit) {
-    const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
-    if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
-  }
-  prepareCommitAttributionIntent({ repositoryRoot, parentSha, files: candidate.candidateFiles, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
-  const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
-  const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: commitEnv });
-  const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD^{tree}"], { env: commitEnv });
-  if (committedTreeSha !== candidate.candidateTreeSha) {
-    throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
-  }
-  const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
-  if (committedParent !== parentSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${parentSha}, got ${committedParent || "none"}.`);
-  const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
-  const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
-  if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
-  finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
-  synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
-  return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
 }
 
 function runGit(args) {
