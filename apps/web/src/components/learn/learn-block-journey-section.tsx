@@ -78,7 +78,7 @@ export function LearnBlockJourneySection({
             {locale === "fr" ? "Vous êtes sur" : "You are on"}
           </p>
           <p className="mt-1 truncate text-base font-black text-slate-900">{currentCard.title}</p>
-          <p className="cmm-text-body mt-1 max-w-2xl">{currentCard.detail}</p>
+          <p className="cmm-text-body mt-1 max-w-2xl !text-slate-900">{currentCard.detail}</p>
         </div>
         <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
           <CmmButton

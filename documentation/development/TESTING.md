@@ -475,8 +475,8 @@ non staged, des sources Web, de son setup/configuration et de ses scripts de
 lancement ; les changements de worktree sans rapport à ces chemins ne changent
 pas l'identité du runtime. La variable `CMM_I3_CANDIDATE_SHA` ne peut que
 provoquer un rejet si elle diverge de `HEAD`. Le serveur dédié est lancé par
-Playwright avec `reuseExistingServer: false` et un port strict. Les captures
-et rapports I3 restent sous
+Playwright dans un répertoire Next isolé et propre au SHA, avec
+`reuseExistingServer: false` et un port strict. Les captures et rapports I3 restent sous
 `artifacts/validation/design-system-i3/` et ne sont pas versionnés.
 
 Les seuls snapshots de référence vivent dans `e2e/visual-snapshots/`, séparés

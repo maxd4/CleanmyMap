@@ -1,9 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 
 const baseURL = process.env.CMM_VISUAL_PILOT_BASE_URL ?? "http://localhost:3000";
 const clerkState = path.resolve("artifacts/playwright/clerk/user.json");
+const runtimeSha = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim();
+if (!/^[0-9a-f]{40}$/i.test(runtimeSha)) throw new Error("Visual pilot server requires an exact Git HEAD SHA.");
+const webServerProfile = `visual-pilot-${runtimeSha}`;
 
 export default defineConfig({
   testDir: ".",
@@ -67,7 +71,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `node ../scripts/dev/playwright-next-validation.mjs --profile visual-pilot --port ${new URL(baseURL).port || "80"}`,
+    command: `node ../scripts/dev/playwright-next-validation.mjs --profile ${webServerProfile} --port ${new URL(baseURL).port || "80"}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
