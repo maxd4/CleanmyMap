@@ -319,10 +319,11 @@ sans distinction de casse puis réduit à l'allowlist consommée par la carte :
 `plastiqueKg`, `verreKg`, `metalKg`, `mixteKg`, `triQuality`). Le marqueur
 `[google-sheet-sync]`, les identifiants, les coordonnées d'organisateur, les
 notes logistiques et toutes les clés inconnues sont retirés. La colonne SQL
-`observed_coverage` est elle aussi reconstruite par allowlist (type, coordonnées,
-compteur, distances individuelles, sources `gpx_import`/`gps_tracking` et
-version) ; les clés privées imbriquées ne transitent donc pas dans la réponse
-brute.
+`observed_coverage` est elle aussi reconstruite par allowlist (type, paires de
+coordonnées longitude/latitude valides, compteur, distances individuelles,
+sources `gpx_import`/`gps_tracking` et version canonique `observed-traces-v1`).
+Les composantes supplémentaires des tuples, lignes et points malformés ainsi
+que les clés privées imbriquées sont retirées avant le retour SQL.
 
 La préparation cartographique reste projetée par
 `public_action_map_preparation`; `observedCoverage` n'est renvoyé que sous sa

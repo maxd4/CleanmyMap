@@ -42,7 +42,7 @@ insert into public.actions (
   timezone('utc', now()), 'real', 'citizen', 'explicit', 20, 100, 10, 2, 7, 1, 30,
   48.8566, 2.3522,
   E'Texte public de collecte\n[CMM-META]{"associationName":"Association publique","groupJoinEnabled":true,"placeType":"park","departureLocationLabel":"Départ public","routeStyle":"direct","routeAdjustmentMessage":"Passage public","submissionMode":"complete","wasteMeasurementMethod":"balance_au_sol","cigaretteButtsKg":1.2,"wasteBreakdown":{"recyclablesKg":2.5,"privateWaste":"private-breakdown"},"createdByClerkId":"private-notes-identity","organizerEmail":"private-organizer@example.test","logisticsNotes":"private-logistics","invite_link":"private-invite","hidden":"private-hidden","test":"private-test","internal":"private-internal"}',
-   '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85],[2.36,48.86]]],"traceCount":1,"sources":["gps_tracking","private-source"],"privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb
+   '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85,"private-coordinate-metadata"],[2.36,48.86,{"private":"private-coordinate-object"}], ["private-malformed-line"]]],"traceCount":1.5,"individualDistancesKm":[1.25,-2,"private-distance"],"sources":["gps_tracking","private-source"],"coverageVersion":"private-coverage-version","privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb
 );
 
 insert into public.trash_spotter_spots (
@@ -128,7 +128,10 @@ select ok(
 );
 select ok(
   (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+     and not (observed_coverage ? 'traceCount')
+     and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
      and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
+     and observed_coverage ->> 'coverageVersion' = 'observed-traces-v1'
      and observed_coverage::text not like '%private-%'
    from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
@@ -192,7 +195,10 @@ select ok(
 );
 select ok(
   (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+     and not (observed_coverage ? 'traceCount')
+     and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
      and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
+     and observed_coverage ->> 'coverageVersion' = 'observed-traces-v1'
      and observed_coverage::text not like '%private-%'
    from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),

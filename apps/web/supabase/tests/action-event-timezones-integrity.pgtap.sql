@@ -183,6 +183,12 @@ select is(
   'Papeete future action uses its persisted instant'
 );
 
+-- Service role intentionally has no direct INSERT privilege on organization
+-- identity relations. Prepare this synthetic organization with the runner's
+-- database-owner role, then return to service_role for the behavior checks.
+reset role;
+set local role postgres;
+
 insert into public.partner_onboarding_requests (
   id, submitted_by_user_id, organization_name, organization_type, legal_identity,
   contact_name, contact_channel, contact_details, motivation, status, creator_state
@@ -251,6 +257,8 @@ insert into public.action_needs (
   ('90000000-0000-4000-8000-000000000223', '90000000-0000-4000-8000-000000000203', 'timezone-contract-owner', 'materiel', 'Internal need', 'Internal fixture', now(), now() + interval '2 hours'),
   ('90000000-0000-4000-8000-000000000224', '90000000-0000-4000-8000-000000000204', 'timezone-contract-owner', 'materiel', 'Invite need', 'Invite fixture', now(), now() + interval '2 hours'),
   ('90000000-0000-4000-8000-000000000225', '90000000-0000-4000-8000-000000000201', 'timezone-contract-owner', 'materiel', 'Expired need', 'Expired fixture', now() - interval '2 hours', now() - interval '1 hour');
+
+set local role service_role;
 
 select is(
   public.is_public_open_action_need('90000000-0000-4000-8000-000000000221'),
