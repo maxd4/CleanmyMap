@@ -587,6 +587,66 @@ test("fast-forward reconciliation updates checkout and index while preserving un
   assert.equal(fake.calls.some((args) => args[0] === "merge" && args[1] === "--ff-only"), false);
 });
 
+test("recovers checkout and index when the main ref CAS loses to a compatible concurrent advance", async () => {
+  const root = fixtureRepository();
+  const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-cas-origin-"));
+  const bare = path.join(remoteRoot, "origin.git");
+  const remoteClone = path.join(remoteRoot, "writer");
+  try {
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", bare]);
+    execFileSync("git", ["remote", "add", "origin", bare], { cwd: root });
+    execFileSync("git", ["push", "origin", "main"], { cwd: root });
+    execFileSync("git", ["clone", "--quiet", bare, remoteClone]);
+    execFileSync("git", ["config", "user.name", "Remote writer"], { cwd: remoteClone });
+    execFileSync("git", ["config", "user.email", "remote@example.invalid"], { cwd: remoteClone });
+    fs.writeFileSync(path.join(remoteClone, "remote.md"), "compatible remote change\n");
+    execFileSync("git", ["add", "--", "remote.md"], { cwd: remoteClone });
+    execFileSync("git", ["commit", "--quiet", "-m", "remote fast-forward"], { cwd: remoteClone });
+    execFileSync("git", ["push", "origin", "main"], { cwd: remoteClone });
+
+    let raced = false;
+    let concurrentSha = "";
+    const runGitCommand = (args) => {
+      try {
+        if (args[0] === "update-ref" && args[1] === "refs/heads/main" && !raced) {
+          raced = true;
+          execFileSync("git", ["fetch", "origin"], { cwd: root, stdio: "ignore" });
+          const indexDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-cas-index-"));
+          const indexPath = path.join(indexDirectory, "index");
+          const gitEnv = { ...process.env, GIT_INDEX_FILE: indexPath };
+          execFileSync("git", ["read-tree", args[2]], { cwd: root, env: gitEnv });
+          const blobSha = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "compatible concurrent local advance\n", encoding: "utf8" }).trim();
+          execFileSync("git", ["update-index", "--add", "--cacheinfo", "100644", blobSha, "cas-race.md"], { cwd: root, env: gitEnv });
+          const treeSha = execFileSync("git", ["write-tree"], { cwd: root, env: gitEnv, encoding: "utf8" }).trim();
+          concurrentSha = execFileSync("git", ["commit-tree", treeSha, "-p", args[2], "-m", "concurrent compatible local advance"], { cwd: root, encoding: "utf8" }).trim();
+          removePathWithRetry(indexDirectory, { recursive: true });
+          execFileSync("git", ["update-ref", "refs/heads/main", concurrentSha, args[3]], { cwd: root });
+        }
+        return { status: 0, stdout: execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" };
+      } catch (error) {
+        return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" };
+      }
+    };
+
+    await assert.rejects(publishMain({
+      repositoryRoot: root,
+      runGitCommand,
+      acquireFinalizationLock: () => ({ token: "cas-recovery-test", nested: false, release() {} }),
+    }), /Local main advanced during fast-forward; checkout and index were reconciled to/);
+
+    assert.ok(raced, "the ref must advance after checkout materialization and before the expected-old-value update");
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), concurrentSha);
+    assert.equal(execFileSync("git", ["rev-parse", "refs/heads/main"], { cwd: root, encoding: "utf8" }).trim(), concurrentSha);
+    assert.equal(execFileSync("git", ["write-tree"], { cwd: root, encoding: "utf8" }).trim(), execFileSync("git", ["rev-parse", `${concurrentSha}^{tree}`], { cwd: root, encoding: "utf8" }).trim());
+    assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "compatible remote change\n");
+    assert.equal(fs.readFileSync(path.join(root, "cas-race.md"), "utf8").replaceAll("\r\n", "\n"), "compatible concurrent local advance\n");
+    assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).trim(), "");
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+    removePathWithRetry(remoteRoot, { recursive: true });
+  }
+});
+
 test("fast-forward reconciliation refuses to mutate the shared checkout without its finalization lock", async () => {
   const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
   await assert.rejects(
