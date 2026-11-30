@@ -125,6 +125,24 @@ test("runner plumbing keeps contract smokes targeted while cross-cutting setup r
   ]);
   assert.deepEqual(runnerPlan.playwright_projects.split(",").sort(), ["action sharing", "local public"]);
 
+  const wiredRunnerPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: ["e2e/run-github-actions-persistent.mjs", ".github/workflows/e2e-supabase.yml"],
+    activeE2eFiles: active,
+  });
+  assert.deepEqual(wiredRunnerPlan.playwright_test_files.split(",").sort(), [
+    "e2e/action-sharing.spec.ts",
+    "e2e/smoke-public.spec.ts",
+  ]);
+
+  const workflowOnlyPlan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: [".github/workflows/e2e-supabase.yml"],
+    activeE2eFiles: active,
+  });
+  assert.equal(workflowOnlyPlan.playwright_test_files, "");
+  assert.deepEqual(workflowOnlyPlan.playwright_projects.split(",").sort(), [...ALL_CI_E2E_PROJECTS].sort());
+
   const setupPlan = planE2eAndSql({
     eventName: "push",
     changedFiles: ["e2e/global.setup.ts"],

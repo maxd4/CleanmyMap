@@ -313,10 +313,13 @@ export function planE2eAndSql({
     files.filter(isSharedSupabaseSchemaFile).every((file) => recognizedDomainMigrations.has(file)) &&
     !files.some((file) => SHARED_SQL_INFRA_FILES.has(file) || SHARED_E2E_INFRA_FILES.has(file));
   const hasSharedAuth = files.some(isSharedAuthOrRuntimeFile);
-  const hasSharedE2eInfra = files.some(
-    (file) => SHARED_E2E_INFRA_FILES.has(file) || file.startsWith("e2e/fixtures/") || file.startsWith("scripts/dev/"),
-  );
   const hasE2eRunnerContractChange = files.some((file) => E2E_RUNNER_CONTRACT_FILES.has(file));
+  const hasSharedE2eInfra = files.some(
+    (file) =>
+      (SHARED_E2E_INFRA_FILES.has(file) && !(file === ".github/workflows/e2e-supabase.yml" && hasE2eRunnerContractChange)) ||
+      file.startsWith("e2e/fixtures/") ||
+      file.startsWith("scripts/dev/"),
+  );
   const hasSharedSqlInfra = files.some((file) => SHARED_SQL_INFRA_FILES.has(file));
 
   if ((hasSharedSchema && !hasOnlyRecognizedDomainSchema) || hasSharedAuth || hasSharedE2eInfra) {
