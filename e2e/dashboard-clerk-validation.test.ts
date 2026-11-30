@@ -36,6 +36,15 @@ type GamificationMePayload = {
     summary: {
       progressions: GamificationSummaryItem[];
       milestones: GamificationSummaryItem[];
+      engagementCollections?: Array<{
+        id: string;
+        label: string;
+        count: number;
+        currentBadge: { id: string; label: string } | null;
+        nextBadge: { id: string; label: string };
+        remaining: number;
+        xpRecorded: number;
+      }>;
       terrainSpecializations?: Array<{ id: string; label: string }>;
       rulesMigration: {
         currentAppliedRulesRevision: number;
@@ -624,12 +633,14 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       expect(authenticatedRequests.some((request) => request.endsWith("/api/parcours/brigade-verte"))).toBe(false);
       expect(authenticatedRequests.some((request) => request.endsWith("/api/gamification/spogomi/collection"))).toBe(false);
 
+      const engagementCollections = me.progression.summary.engagementCollections ?? [];
+      expect(engagementCollections).toHaveLength(9);
       const views = [
-        { id: "acquired", label: "Mes acquis", progressions: me.progression.summary.progressions.filter((item) => item.currentBadge || item.currentTier?.achieved || item.previousTiers?.some((tier) => tier.achieved)), milestones: me.progression.summary.milestones.filter((item) => item.state === "completed") },
-        { id: "active", label: "En cours", progressions: me.progression.summary.progressions.filter((item) => item.state === "in_progress"), milestones: me.progression.summary.milestones.filter((item) => item.state === "in_progress") },
-        { id: "discover", label: "À débloquer", progressions: me.progression.summary.progressions.filter((item) => item.state === "not_started"), milestones: me.progression.summary.milestones.filter((item) => item.state === "not_started") },
-        { id: "community", label: "Communauté", progressions: [], milestones: [] },
-        { id: "badges", label: "Badges", progressions: me.progression.summary.progressions, milestones: me.progression.summary.milestones },
+        { id: "acquired", label: "Mes acquis", progressions: me.progression.summary.progressions.filter((item) => item.currentBadge || item.currentTier?.achieved || item.previousTiers?.some((tier) => tier.achieved)), milestones: me.progression.summary.milestones.filter((item) => item.state === "completed"), engagementCollections: engagementCollections.filter((item) => item.currentBadge !== null) },
+        { id: "active", label: "En cours", progressions: me.progression.summary.progressions.filter((item) => item.state === "in_progress"), milestones: me.progression.summary.milestones.filter((item) => item.state === "in_progress"), engagementCollections: engagementCollections.filter((item) => item.count > 0) },
+        { id: "discover", label: "À débloquer", progressions: me.progression.summary.progressions.filter((item) => item.state === "not_started"), milestones: me.progression.summary.milestones.filter((item) => item.state === "not_started"), engagementCollections: engagementCollections.filter((item) => item.count === 0) },
+        { id: "community", label: "Communauté", progressions: [], milestones: [], engagementCollections: [] },
+        { id: "badges", label: "Badges", progressions: me.progression.summary.progressions, milestones: me.progression.summary.milestones, engagementCollections },
       ] as const;
       for (const [index, view] of views.entries()) {
         await tabs.nth(index).click();
@@ -639,6 +650,18 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
         await expect(tabs.nth(index)).toContainText(view.label);
         for (const item of [...(view.progressions ?? []), ...(view.milestones ?? [])]) {
           await expect(panel.getByText(item.label, { exact: true }).first(), `${view.id}: API item ${item.id}`).toBeVisible();
+        }
+        for (const collection of engagementCollections) {
+          const slug = collection.id.split(":").at(-1);
+          const card = panel.locator(`[id="engagement-collection-${slug}"]`);
+          if (view.engagementCollections.some((item) => item.id === collection.id)) {
+            await expect(card, `${view.id}: collection ${collection.id}`).toBeVisible();
+            await expect(card).toContainText(`${collection.count} preuves qualifiées`);
+            if (view.id !== "acquired") await expect(card).toContainText(collection.nextBadge.label);
+            if (collection.currentBadge) await expect(card).toContainText(collection.currentBadge.label);
+          } else {
+            await expect(card, `${view.id}: collection ${collection.id} excluded`).toHaveCount(0);
+          }
         }
         if (view.id === "community") {
           await expect(panel.getByText("Légendes territoriales", { exact: true })).toBeVisible();
