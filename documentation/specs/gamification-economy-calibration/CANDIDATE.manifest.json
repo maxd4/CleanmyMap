@@ -147,7 +147,7 @@
     {
       "file": "candidates/apps/web/src/lib/gamification/progression/badge-catalog.ts",
       "kind": "file",
-      "sha256": "ba3e5b4df05a779e6ca21af97ad12a7cdc6eae89c91758814a334b730c5af67a",
+      "sha256": "3157ea2753dbeabb12761946edbefcacc207797c5369501f839e4d24e69fd70f",
       "targetPaths": [
         "apps/web/src/lib/gamification/progression/badge-catalog.ts"
       ],
@@ -155,7 +155,7 @@
         "apps/web/src/lib/gamification/progression/badge-catalog.ts": "4364c725c61f47418ff3a979f30c4a6b75b0b30e2e1ae851478d1e962af44151"
       },
       "targetFingerprints": {
-        "apps/web/src/lib/gamification/progression/badge-catalog.ts": "ba3e5b4df05a779e6ca21af97ad12a7cdc6eae89c91758814a334b730c5af67a"
+        "apps/web/src/lib/gamification/progression/badge-catalog.ts": "3157ea2753dbeabb12761946edbefcacc207797c5369501f839e4d24e69fd70f"
       }
     },
     {
@@ -259,7 +259,7 @@
     {
       "file": "candidates/apps/web/src/lib/gamification/progression/economy-calibration.ts",
       "kind": "file",
-      "sha256": "58ed20c11864b6bd6d02f299256b66547550dbd29754c852a3c2cd789c7532e1",
+      "sha256": "52c2f4ef1ff9dbfeaa38cceff313957f70b7bfab1803cbf6dd40281534c064af",
       "targetPaths": [
         "apps/web/src/lib/gamification/progression/economy-calibration.ts"
       ],
@@ -267,7 +267,7 @@
         "apps/web/src/lib/gamification/progression/economy-calibration.ts": null
       },
       "targetFingerprints": {
-        "apps/web/src/lib/gamification/progression/economy-calibration.ts": "58ed20c11864b6bd6d02f299256b66547550dbd29754c852a3c2cd789c7532e1"
+        "apps/web/src/lib/gamification/progression/economy-calibration.ts": "52c2f4ef1ff9dbfeaa38cceff313957f70b7bfab1803cbf6dd40281534c064af"
       }
     },
     {
@@ -413,7 +413,7 @@
     {
       "file": "candidates/apps/web/src/lib/gamification/progression/gamification-summary.ts",
       "kind": "file",
-      "sha256": "60246abe6f2d25fb369cc6ba76d58170127d1c012945e5d07592dbe7df7e25b1",
+      "sha256": "337c9c947d0cdb5ffbdb2d60b814d3a84423e7facaf2196a3ffe4432fbddcba4",
       "targetPaths": [
         "apps/web/src/lib/gamification/progression/gamification-summary.ts"
       ],
@@ -421,7 +421,7 @@
         "apps/web/src/lib/gamification/progression/gamification-summary.ts": "784825c860b496e923022fbc2f4ea200412eb6e3a1bbaf2c927476f22e603fd6"
       },
       "targetFingerprints": {
-        "apps/web/src/lib/gamification/progression/gamification-summary.ts": "60246abe6f2d25fb369cc6ba76d58170127d1c012945e5d07592dbe7df7e25b1"
+        "apps/web/src/lib/gamification/progression/gamification-summary.ts": "337c9c947d0cdb5ffbdb2d60b814d3a84423e7facaf2196a3ffe4432fbddcba4"
       }
     },
     {
