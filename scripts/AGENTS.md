@@ -123,6 +123,16 @@ réutilisation du cache, pas une installation supprimée ; comparer les étapes
 `npm ci`, restauration cache, lots et job complet séparément sur des campagnes
 de même SHA/protocole avant d'annoncer un gain.
 
+Le runner affiche `discovery_seconds` pour l'inventaire des tests,
+`selection_seconds` pour le choix du profil, le graphe d'import et la partition,
+puis `runner_overhead_seconds` pour l'écart entre la durée totale et les lots
+parallèle/exclusif. Ce dernier inclut les démarrages de processus et la
+finalisation des rapports ; il ne s'ajoute pas aux temps muraux des lots. Les
+scripts dépendants sont analysés une fois chacun par calcul de sélection. Le
+préflight du candidat, l'installation npm, la restauration du cache et la
+matérialisation/nettoyage du candidat restent mesurés séparément par leurs
+étapes canoniques.
+
 Référence avant correction : le run CI 46407394560 sur
 `5b6c4b6052d7821827f4c933b71cde6e618a7fac` a restauré le cache npm, installé
 1 432 paquets en 30 s, puis passé 254,7 s dans Node : 52,5 s pour les 204

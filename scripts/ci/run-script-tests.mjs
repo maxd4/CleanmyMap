@@ -139,6 +139,7 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
   }
   try {
     const changed = new Set(normalizedChangedFiles);
+    const dependencyCache = new Map();
     const affected = [];
     for (const testFile of allFiles) {
       const visited = new Set();
@@ -151,7 +152,8 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
           affected.push(testFile);
           break;
         }
-        pending.push(...staticLocalDependencies(file, root));
+        if (!dependencyCache.has(file)) dependencyCache.set(file, staticLocalDependencies(file, root));
+        pending.push(...dependencyCache.get(file));
       }
     }
     if (!affected.length) return { files: [...allFiles], reason: "no affected test proven; full suite fallback" };
