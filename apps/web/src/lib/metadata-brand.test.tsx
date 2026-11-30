@@ -50,15 +50,42 @@ describe("CleanMyMap SEO brand identity", () => {
     expect(pageMetadata.alternates?.canonical).toBe("/actions/map");
     expect(pageMetadata.openGraph).toMatchObject({
       url: "/actions/map",
+      title: "Carte des actions",
+      description: "Explorer les actions publiques.",
       images: metadata.openGraph && "images" in metadata.openGraph
         ? metadata.openGraph.images
         : undefined,
     });
     expect(pageMetadata.twitter).toMatchObject({
       card: "summary_large_image",
+      title: "Carte des actions",
+      description: "Explorer les actions publiques.",
       images: metadata.twitter && "images" in metadata.twitter
         ? metadata.twitter.images
         : undefined,
     });
+  });
+
+  it("preserves explicitly supplied social metadata and defaults for omitted text", () => {
+    const page = buildPageMetadata("/reports", {
+      title: "Rapports",
+      description: "Analyse des données.",
+      openGraph: { title: "Rapports publics", description: "Données publiques." },
+      twitter: { title: "Rapports CleanMyMap" },
+    });
+    expect(page.openGraph).toMatchObject({
+      title: "Rapports publics",
+      description: "Données publiques.",
+      url: "/reports",
+    });
+    expect(page.twitter).toMatchObject({
+      title: "Rapports CleanMyMap",
+      description: "Analyse des données.",
+    });
+    const fallback = buildPageMetadata("/contact", {});
+    expect(fallback.openGraph?.title).toEqual(metadata.openGraph?.title);
+    expect(fallback.openGraph?.description).toEqual(metadata.openGraph?.description);
+    expect(fallback.twitter?.title).toEqual(metadata.twitter?.title);
+    expect(fallback.twitter?.description).toEqual(metadata.twitter?.description);
   });
 });

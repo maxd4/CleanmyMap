@@ -40,7 +40,7 @@ Ce document définit la stratégie de visibilité web pour CleanMyMap, la diffé
 ## Fichiers clés
 
 ### Métadonnées
-- `apps/web/src/lib/metadata.ts` - Métadonnées globales et mots-clés
+- `apps/web/src/lib/metadata.ts` - Métadonnées globales et helper de page. Le titre et la description textuels de la page alimentent Open Graph et Twitter sauf surcharge explicite ; les images de marque restent le fallback.
 - `apps/web/src/app/**/layout.tsx` - Métadonnées par section
 - `apps/web/src/app/**/page.tsx` - Métadonnées par page
 
@@ -49,14 +49,9 @@ Ce document définit la stratégie de visibilité web pour CleanMyMap, la diffé
   défini dans l'index maître des pages ; les anciens repères de 16 ou 27 URLs
   ne sont pas un contrat durable et ne doivent plus être cités comme état
   cible.
-- `apps/web/src/app/robots.ts` - Directives de crawl, découverte des moteurs de recherche et exclusions des chemins privés
-- `apps/web/public/llms.txt` - Sommaire éditorial public vérifié contre les routes canoniques du sitemap
-
-La découverte par `OAI-SearchBot`, `Claude-SearchBot` et `PerplexityBot` ne
-change pas les règles d'entraînement : les groupes `GPTBot`, `ClaudeBot` et
-`Google-Extended` conservent leur politique dédiée. Les routes privées, dont
-les espaces SPOGOMI à segments dynamiques, restent exclues du crawl ; ces
-directives ne sont pas un contrôle d'accès et ne remplacent pas AuthN/AuthZ.
+- `apps/web/src/app/robots.ts` - Directives crawl + robots IA. Les robots de recherche OAI-SearchBot, Claude-SearchBot et PerplexityBot sont explicitement autorisés sur les surfaces publiques ; les exclusions privées sont maintenues, dont les espaces et la gestion SPOGOMI. La politique d'entraînement est indépendante et n'est pas modifiée.
+- `apps/web/public/llms.txt` - Sommaire éditorial sélectif des routes publiques canoniques, vérifié contre le sitemap. Convention facultative, sans garantie d'indexation ou de citation par les IA. Google Search ne l'utilise pas comme signal dédié.
+- `apps/web/src/app/api/manifest/route.ts` - Manifeste web déjà déclaré dans les métadonnées globales ; ne pas dupliquer.
 
 Le sitemap n'expose `lastModified` que lorsqu'une date réelle de modification
 par page est disponible ; aucune date de génération ne doit servir de date de

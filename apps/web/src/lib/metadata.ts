@@ -129,16 +129,29 @@ export function buildPageMetadata(
       ? pageMetadata.alternates
       : {};
 
+  // A page with its own title/description should not share the homepage's
+  // social preview text. Explicit per-network overrides still take priority.
+  const socialTitle = typeof pageMetadata.title === "string"
+    ? { title: pageMetadata.title }
+    : {};
+  const socialDescription = typeof pageMetadata.description === "string"
+    ? { description: pageMetadata.description }
+    : {};
+
   return {
     ...metadata,
     ...pageMetadata,
     openGraph: {
       ...(metadata.openGraph ?? {}),
+      ...socialTitle,
+      ...socialDescription,
       ...pageOpenGraph,
       url: canonical,
     },
     twitter: {
       ...(metadata.twitter ?? {}),
+      ...socialTitle,
+      ...socialDescription,
       ...pageTwitter,
     },
     alternates: {

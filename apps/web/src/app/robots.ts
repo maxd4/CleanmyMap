@@ -13,7 +13,9 @@ const PRIVATE_ROBOTS_PATHS = [
   ...PRIVATE_APP_ROUTE_PREFIXES,
   ...getPrivateSectionRoutes(),
   // SPOGOMI public events remain crawlable; account and event management do not.
+
   ...PRIVATE_SPOGOMI_ROBOTS_PATHS,
+
   "/api/",
 ];
 

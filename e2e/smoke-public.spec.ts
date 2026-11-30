@@ -2,6 +2,26 @@ import { expect, test } from "@playwright/test";
 import { startWithoutCookieConsent } from "./browser-validation-consent.mjs";
 
 test.describe("public smoke", () => {
+  test("serves public discovery documents without authentication or HTML fallback", async ({ request }) => {
+    for (const [path, type, marker] of [
+      ["/llms.txt", /^text\/plain\b/i, /^# CleanMyMap\b/],
+      ["/robots.txt", /^text\/plain\b/i, /^User-agent:/m],
+      ["/sitemap.xml", /^(application|text)\/xml\b/i, /<urlset\b/],
+      ["/.well-known/security.txt", /^text\/plain\b/i, /^Contact:/m],
+    ] as const) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"], path).toMatch(type);
+      const body = await response.text();
+      expect(body, path).toMatch(marker);
+      expect(body, path).not.toMatch(/<!doctype html|<html\b/i);
+      if (path === "/robots.txt") {
+        expect(body).toContain("OAI-SearchBot");
+        expect(body).toContain("Sitemap:");
+      }
+    }
+  });
+
   test("local browser starts with rejected consent and analytics disabled", async ({ page }) => {
     await page.goto("/");
     const consent = await page.evaluate(() =>

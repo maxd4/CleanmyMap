@@ -9,7 +9,8 @@
 | `ACCESS / SEARCH / DISCOVERY / CANONICAL` | [pages_site/INDEX.md](../pages_site/INDEX.md) | Fiches route-first protégées |
 | Indexabilité, noindex, redirects | `apps/web/src/lib/seo/indexability.ts` | Tests SEO |
 | Sitemap et robots | `apps/web/src/app/sitemap.ts`, `apps/web/src/app/robots.ts` | Runtime de crawl |
-| Sommaire de découverte éditoriale | `apps/web/public/llms.txt` | Liens canoniques sélectionnés, vérifiés contre le sitemap |
+| Sommaire public pour LLM | `apps/web/public/llms.txt` et `apps/web/src/app/llms-discovery.test.ts` | Index éditorial sélectif, vérifié contre le sitemap |
+| Manifeste d'installation web | `apps/web/src/app/api/manifest/route.ts`, `apps/web/src/lib/metadata.ts` | Navigateur, `/api/manifest` |
 | Metadata et JSON-LD | Layout/page et `apps/web/src/components/seo/structured-data/` | HTML et contenu visible |
 
 ## Ajouter une page
@@ -19,13 +20,6 @@
 3. Vérifier metadata, canonical, robots, redirects, H1, maillage interne et protections AuthN/AuthZ des mutations sur les pages hybrides.
 4. JSON-LD seulement si le même contenu est visible. `WebSiteJsonLd` est le schéma global documenté, pas `Organization` tant que le statut juridique ne le justifie pas. Aucun FAQ/HowTo/avis synthétique.
 5. Valider tests d'indexabilité, sitemap et metadata ; l'inspection Search Console après publication est manuelle.
-
-`/llms.txt` est un sommaire éditorial sélectif, pas un inventaire alternatif :
-ses liens doivent être canoniques, publics, indexables et présents dans le
-sitemap. Les règles de découverte des crawlers de recherche restent distinctes
-des règles d'entraînement des modèles. Les motifs robots sur une route privée
-ne remplacent jamais AuthN/AuthZ ; les chemins dynamiques privés SPOGOMI doivent
-rester exclus sans bloquer les événements publics.
 
 `/en` redirige vers `/` sans `hreflang en-US` canonique. `/learn` n'est pas une page canonique.
 
