@@ -19,7 +19,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 09 REPORTS-BASE | Réceptionné ; candidat supprimé | Fiches canoniques Rapports |
 | 10 PIL / 11 DASH / 12 ACC | Intégrés et réceptionnés selon les preuves existantes | Fiches canoniques des pages |
 | 13 MAP | Runtime intégré ; réception à établir | Source cartographique canonique |
-| 14 GAME | Réception navigateur authentifiée et tests de contrats exécutés ; écriture/relecture d’acquittements à confirmer dans la lane Supabase éphémère avant clôture | Sources canoniques Gamification |
+| 14 GAME | Réceptionné ; campagne Clerk Development et persistance des acquittements vérifiées sur Supabase éphémère (run 46380713706) ; candidat consommé | [Contrats et preuves Gamification](../features/gamification/README.md) |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
 | 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |

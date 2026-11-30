@@ -43,6 +43,24 @@ administratives sont protégées par leurs contrôles AuthN/AuthZ, notamment
 `/admin/gamification/xp-audit`. Les composants lisent les contrats exposés ;
 ils ne recalculent pas les niveaux, badges ou seuils.
 
+### Réception navigateur et preuves
+
+La réception du lot 14 vérifie les cinq vues depuis la réponse authentifiée
+`/api/gamification/me`, les lectures communautaires différées à leur vue, la
+collection SPOGOMI et les spécialisations terrain. Les comptes sans contribution
+et les états limites de progression restent couverts par les tests à fixtures ;
+ces fixtures ne prouvent aucune écriture persistée.
+
+La campagne Playwright `gamification clerk acceptance` a été exécutée sur le
+compte Clerk Development privilégié autorisé et sur Supabase éphémère. Elle
+vérifie l'identité Clerk côté client et `/api/gamification/me` côté serveur,
+l'accès positif Administration et Partenaires, les vues FR/EN, thèmes et modes
+d'affichage, clavier, réduction des animations, liens profonds et isolation des
+lectures privées. Son second scénario écrit puis relit un reçu de réconciliation
+et l'acquittement de migration des règles dans la base éphémère ; aucun progrès
+n'est fabriqué et aucune donnée de production n'est modifiée. Le compte Clerk
+persistant n'est ni élevé automatiquement ni supprimé.
+
 ## SPOGOMI et compatibilités
 
 SPOGOMI réutilise les propriétaires CURRENT et ajoute les distinctions
