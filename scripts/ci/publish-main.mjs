@@ -350,20 +350,52 @@ function assertLocalMainMatchesCandidate(runGitCommand, phase) {
   return local.head;
 }
 
-function reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha) {
-  assertCandidateIsCurrent(runGitCommand, candidateSha, "before remote fast-forward reconciliation");
-  // Move only the ref. `merge --ff-only` also rewrites the shared index and
-  // worktree, which may contain another writer's staged or unstaged changes.
-  const fastForward = runGitCommand(["update-ref", "refs/heads/main", remoteSha, candidateSha]);
-  if (fastForward.status !== 0) throw new Error(`Local main advanced during fast-forward reconciliation: ${(fastForward.stderr || fastForward.stdout).trim()}`);
-  const reconciledSha = gitText(runGitCommand, ["rev-parse", "refs/heads/main"]);
-  if (!isAncestor(runGitCommand, candidateSha, reconciledSha) || !isAncestor(runGitCommand, remoteSha, reconciledSha)) {
-    throw new Error(
-      `Remote fast-forward reconciliation produced an unexpected local SHA ${reconciledSha}; `
-        + "resolve the refs explicitly before publishing.",
-    );
+function reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha, acquireFinalizationLock) {
+  if (!acquireFinalizationLock) throw new Error("PUBLISH_FINALIZATION_LOCK_REQUIRED: fast-forward reconciliation updates the shared checkout and index.");
+  const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+  const finalizationLock = acquireFinalizationLock({ candidateSha: remoteSha });
+  if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+  try {
+    assertCandidateIsCurrent(runGitCommand, candidateSha, "before remote fast-forward reconciliation");
+    moveMainAndCheckout(runGitCommand, candidateSha, remoteSha, "fast-forward");
+    const reconciledSha = gitText(runGitCommand, ["rev-parse", "refs/heads/main"]);
+    if (!isAncestor(runGitCommand, candidateSha, reconciledSha) || !isAncestor(runGitCommand, remoteSha, reconciledSha)) {
+      throw new Error(
+        `Remote fast-forward reconciliation produced an unexpected local SHA ${reconciledSha}; `
+          + "resolve the refs explicitly before publishing.",
+      );
+    }
+    return reconciledSha;
+  } finally {
+    if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
+    if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+    else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousLockToken;
   }
-  return reconciledSha;
+}
+
+function moveMainAndCheckout(runGitCommand, currentSha, targetSha, description) {
+  const checkout = runGitCommand(["read-tree", "-m", "-u", currentSha, targetSha]);
+  if (checkout.status !== 0) {
+    throw new Error(`PUBLISH_CHECKOUT_RECONCILIATION_FAILED: ${description} could not update index/worktree without overwriting local changes: ${(checkout.stderr || checkout.stdout).trim()}`);
+  }
+  const update = runGitCommand(["update-ref", "refs/heads/main", targetSha, currentSha]);
+  if (update.status !== 0) {
+    const branchSha = gitText(runGitCommand, ["rev-parse", "refs/heads/main"]);
+    const recoveryTarget = branchSha === currentSha ? currentSha : branchSha;
+    const recovery = runGitCommand(["read-tree", "-m", "-u", targetSha, recoveryTarget]);
+    if (recovery.status !== 0) {
+      throw new Error(`PUBLISH_CHECKOUT_RECOVERY_FAILED: main advanced to ${branchSha} while reconciling ${description}; preserved local state could not be rebased onto that ref: ${(recovery.stderr || recovery.stdout).trim()}`);
+    }
+    if (branchSha === currentSha) {
+      throw new Error(`PUBLISH_MAIN_REF_UPDATE_FAILED: ${description} checkout/index were restored because refs/heads/main did not advance: ${(update.stderr || update.stdout).trim()}`);
+    }
+    throw new Error(`Local main advanced during ${description}; checkout and index were reconciled to ${branchSha}.`);
+  }
+  const headSha = gitText(runGitCommand, ["rev-parse", "HEAD"]);
+  const branchSha = gitText(runGitCommand, ["rev-parse", "refs/heads/main"]);
+  if (headSha !== targetSha || branchSha !== targetSha) {
+    throw new Error(`PUBLISH_CHECKOUT_IDENTITY_MISMATCH: expected HEAD and main ${targetSha}, received HEAD=${headSha}, main=${branchSha}.`);
+  }
 }
 
 function runMergePreCommitHook(repositoryRoot, treeSha) {
@@ -472,7 +504,7 @@ export async function publishMain({
         throw new Error(`origin/main is not the validated DEPLOY base ${expectedRemoteSha}; publication is blocked.`);
       }
       if (isAncestor(runGitCommand, candidateSha, remoteSha)) {
-        candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha);
+        candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha, acquireFinalizationLock);
         continue;
       } else {
         const localSha = candidateSha;
@@ -492,10 +524,13 @@ export async function publishMain({
           }
           const provenance = finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, files: [], owner: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
           if (provenance.treeSha !== treeSha || JSON.stringify(provenance.parentShas) !== JSON.stringify([localSha, remoteSha])) throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
-          const update = runGitCommand(["update-ref", "refs/heads/main", mergeSha, localSha]);
-          if (update.status !== 0) {
-            log("Local main advanced during merge finalization; rebuilding from the current refs.");
-            continue;
+          try { moveMainAndCheckout(runGitCommand, localSha, mergeSha, "merge finalization"); }
+          catch (error) {
+            if (/Local main advanced during merge finalization/.test(error instanceof Error ? error.message : String(error))) {
+              log("Local main advanced during merge finalization; rebuilding from the current refs.");
+              continue;
+            }
+            throw error;
           }
           runMergePostCommitHook(repositoryRoot);
         } finally {
@@ -574,7 +609,7 @@ export async function publishMain({
       }
 
       if (isAncestor(runGitCommand, candidateSha, publishedSha)) {
-        candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha);
+        candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha, acquireFinalizationLock);
         if (candidateSha === publishedSha) {
           log(`Published candidate ${candidateSha}; remote advanced compatibly and was reconciled explicitly.`);
           return candidateSha;

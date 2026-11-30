@@ -9,7 +9,7 @@ import process from "node:process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
-import { computeConfigurationFingerprint, validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
+import { computeConfigurationFingerprint, computeCoverageEnvironmentFingerprint, validateCoverageEvidence, writeCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { runCoverageCheck } from "../checks/check-coverage.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "../checks/prepare-sonarqube-coverage.mjs";
@@ -102,6 +102,17 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
     status: result.status,
     telemetry: result.metrics,
     args,
+    execution: {
+      status: result.status === "PASS" && result.exitCode === 0 ? "PASS" : result.status,
+      exitCode: result.exitCode,
+      elapsedMs,
+      command: "node",
+      args: [vitestCli, ...args.slice(1)],
+      cwd: "apps/web",
+      candidateTreeSha: gitText(["rev-parse", `${candidateSha}^{tree}`]),
+      selectedRuntimeFiles: fullSuite ? [] : files.map((file) => `apps/web/${file}`).sort((a, b) => a.localeCompare(b, "en")),
+      environmentFingerprint: computeCoverageEnvironmentFingerprint({ environment: { ...process.env, CI: "true" } }),
+    },
     priorReportStats,
     coverageGenerated: coverageEnabled
       && isFreshReport(path.join(webRoot, "coverage/coverage-summary.json"), { priorReportStats, startedAt })
@@ -109,10 +120,12 @@ async function runVitest({ fullSuite, files, coverageEnabled = true, argv = proc
   };
 }
 
-export function createTestManifest({ reportPath, candidateSha, baseSha, method, repositoryRoot: root = repositoryRoot, blobHashFn = blobHash }) {
-  const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+export function createTestManifest({ reportPath, candidateSha, baseSha, method, execution, repositoryRoot: root = repositoryRoot, blobHashFn = blobHash }) {
+  const reportText = fs.readFileSync(reportPath, "utf8");
+  const report = JSON.parse(reportText);
   if (report.success !== true || !Number.isInteger(report.numTotalTests) || report.numTotalTests < 1
-    || !Array.isArray(report.testResults) || report.testResults.length === 0) {
+    || !Array.isArray(report.testResults) || report.testResults.length === 0
+    || execution?.status !== "PASS" || execution.exitCode !== 0 || !Number.isFinite(execution.elapsedMs) || execution.elapsedMs <= 0) {
     throw new Error("Vitest did not return a successful, non-empty behavioral test report.");
   }
   const testFiles = report.testResults.map((result) => {
@@ -133,6 +146,10 @@ export function createTestManifest({ reportPath, candidateSha, baseSha, method, 
     testCount: report.numPassedTests,
     testFileCount: testFiles.length,
     testFiles,
+    execution: {
+      ...execution,
+      reportSha256: createHash("sha256").update(reportText).digest("hex"),
+    },
   };
   const manifestPath = path.join(root, "apps/web/coverage/coverage-targeted-tests.json");
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
@@ -425,7 +442,7 @@ export async function runTargetedWebCoverage({
     const vitest = await runVitestFn({ fullSuite, files: context.files, coverageEnabled, argv });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
     try {
-      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: root, blobHashFn });
     } catch (error) {
       console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -459,7 +476,7 @@ export async function runTargetedWebCoverage({
       return context;
     }
     if (!context.testManifest) {
-      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: root, blobHashFn });
     }
     const evidenceStartedAt = performance.now();
     env.CMM_COVERAGE_BASE_SHA = baseSha;
@@ -486,7 +503,7 @@ export async function runTargetedWebCoverage({
         if (iteration > 1) {
           const retry = await runVitestFn({ fullSuite: false, files: iterationFiles, coverageEnabled: true, argv });
           if (!captureVitestExecution(context, retry, { root, persist: persistDiagnosticFn })) return context;
-          context.testManifest = createTestManifestFn({ reportPath: retry.reportPath, candidateSha, baseSha, method, repositoryRoot: root });
+          context.testManifest = createTestManifestFn({ reportPath: retry.reportPath, candidateSha, baseSha, method, execution: retry.execution, repositoryRoot: root, blobHashFn });
           const deficient = new Set(iterationFiles);
           for (let index = measurements.length - 1; index >= 0; index -= 1) {
             measurements[index].files = measurements[index].files.filter((entry) => !deficient.has(entry.path.replace(/^apps\/web\//, "")));

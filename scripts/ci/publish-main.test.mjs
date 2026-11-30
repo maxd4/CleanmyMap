@@ -108,6 +108,7 @@ function fakeGit({
       state.branch = state.remote;
       return { status: 0, stdout: "", stderr: "" };
     }
+    if (args[0] === "read-tree" && args[1] === "-m" && args[2] === "-u") return { status: 0, stdout: "", stderr: "" };
     if (args[0] === "update-ref" && args[1] === "refs/heads/main") {
       if (state.branch !== args[3]) return { status: 1, stdout: "", stderr: "reference changed" };
       state.local = args[2];
@@ -561,12 +562,84 @@ test("reports content conflicts for divergent main without force-pushing", async
   assert.equal(fake.calls.some((args) => args.includes("--force")), false);
 });
 
-test("fast-forward reconciliation moves only main ref, preserving shared index and worktree", async () => {
+test("fast-forward reconciliation updates checkout and index while preserving unrelated work", async () => {
   const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
-  await publishMain({ runGitCommand: fake.runGitCommand, attributedCommits: [{ commitSha: "remote", files: ["AGENTS.md"] }] });
+  let lockAcquisitions = 0;
+  await publishMain({
+    runGitCommand: fake.runGitCommand,
+    attributedCommits: [{ commitSha: "remote", files: ["AGENTS.md"] }],
+    acquireFinalizationLock: () => { lockAcquisitions += 1; return { token: "fast-forward-test", nested: false, release() {} }; },
+  });
+  assert.equal(lockAcquisitions, 1);
   assert.deepEqual(fake.state, { local: "remote", branch: "remote", remote: "remote" });
+  assert.ok(fake.calls.some((args) => args[0] === "read-tree" && args[1] === "-m" && args[2] === "-u" && args[3] === "base" && args[4] === "remote"));
   assert.ok(fake.calls.some((args) => args[0] === "update-ref" && args[1] === "refs/heads/main"));
-  assert.equal(fake.calls.some((args) => args[0] === "merge"), false);
+  assert.equal(fake.calls.some((args) => args[0] === "merge" && args[1] === "--ff-only"), false);
+});
+
+test("fast-forward reconciliation refuses to mutate the shared checkout without its finalization lock", async () => {
+  const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
+  await assert.rejects(
+    publishMain({ runGitCommand: fake.runGitCommand }),
+    /PUBLISH_FINALIZATION_LOCK_REQUIRED/,
+  );
+  assert.deepEqual(fake.state, { local: "base", branch: "base", remote: "remote" });
+  assert.equal(fake.calls.some((args) => args[0] === "read-tree"), false);
+});
+
+test("fast-forward materializes remote-only files without disturbing dirty local state or the next commit", async () => {
+  const root = fixtureRepository();
+  const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-ff-origin-"));
+  const bare = path.join(remoteRoot, "origin.git");
+  const remoteClone = path.join(remoteRoot, "writer");
+  try {
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", bare]);
+    execFileSync("git", ["remote", "add", "origin", bare], { cwd: root });
+    execFileSync("git", ["push", "origin", "main"], { cwd: root });
+    execFileSync("git", ["clone", "--quiet", bare, remoteClone]);
+    execFileSync("git", ["config", "user.name", "Remote writer"], { cwd: remoteClone });
+    execFileSync("git", ["config", "user.email", "remote@example.invalid"], { cwd: remoteClone });
+    fs.writeFileSync(path.join(remoteClone, "remote.md"), "remote fast-forward lot\n");
+    execFileSync("git", ["add", "remote.md"], { cwd: remoteClone });
+    execFileSync("git", ["commit", "--quiet", "-m", "remote fast-forward lot"], { cwd: remoteClone });
+    execFileSync("git", ["push", "origin", "main"], { cwd: remoteClone });
+    fs.writeFileSync(path.join(root, "staged.txt"), "staged foreign\n");
+    execFileSync("git", ["add", "--", "staged.txt"], { cwd: root });
+    fs.writeFileSync(path.join(root, "README.md"), "unstaged foreign\n");
+    fs.writeFileSync(path.join(root, "untracked.txt"), "untracked foreign\n");
+    const runGitCommand = (args) => {
+      try { return { status: 0, stdout: execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
+      catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
+    };
+
+    const reconciled = await publishMain({
+      repositoryRoot: root,
+      runGitCommand,
+      acquireFinalizationLock: () => ({ token: "fast-forward-integration-test", nested: false, release() {} }),
+    });
+    const remoteSha = execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim();
+    assert.equal(reconciled, remoteSha);
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), remoteSha);
+    assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "remote fast-forward lot\n");
+    const stagedPaths = execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    const unstagedPaths = execFileSync("git", ["diff", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    assert.deepEqual(stagedPaths, ["staged.txt"]);
+    assert.deepEqual(unstagedPaths, ["README.md"]);
+    assert.equal(execFileSync("git", ["ls-files", "--error-unmatch", "remote.md"], { cwd: root, encoding: "utf8" }).trim(), "remote.md");
+    assert.equal(fs.readFileSync(path.join(root, "untracked.txt"), "utf8"), "untracked foreign\n");
+
+    fs.writeFileSync(path.join(root, "follow-up.md"), "next local lot\n");
+    const followUpIndex = path.join(root, ".git", "follow-up-index");
+    const followUpEnv = { ...process.env, GIT_INDEX_FILE: followUpIndex };
+    execFileSync("git", ["read-tree", "HEAD"], { cwd: root, env: followUpEnv });
+    execFileSync("git", ["add", "--", "follow-up.md"], { cwd: root, env: followUpEnv });
+    execFileSync("git", ["commit", "--quiet", "-m", "follow up after fast-forward"], { cwd: root, env: followUpEnv });
+    assert.equal(execFileSync("git", ["show", "HEAD:remote.md"], { cwd: root, encoding: "utf8" }).replaceAll("\r\n", "\n"), "remote fast-forward lot\n");
+    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).includes("staged.txt"));
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+    removePathWithRetry(remoteRoot, { recursive: true });
+  }
 });
 
 test("publishes a clean two-parent merge without consuming staged, unstaged, or untracked work", async () => {
@@ -595,8 +668,6 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     execFileSync("git", ["add", "staged.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "README.md"), "unstaged foreign\n");
     fs.writeFileSync(path.join(root, "untracked.txt"), "untracked foreign\n");
-    const indexPath = path.join(root, ".git", "index");
-    const indexBefore = fs.readFileSync(indexPath);
     const runGitCommand = (args) => {
       try { return { status: 0, stdout: execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
       catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
@@ -613,11 +684,27 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), published);
     assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), published);
     assert.deepEqual(execFileSync("git", ["rev-list", "--parents", "-n", "1", published], { cwd: root, encoding: "utf8" }).trim().split(/\s+/).slice(1), [localSha, remoteSha]);
-    assert.deepEqual(fs.readFileSync(indexPath), indexBefore);
+    assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "remote lot\n");
+    const remoteIndexEntry = execFileSync("git", ["ls-files", "--stage", "--", "remote.md"], { cwd: root, encoding: "utf8" }).trim();
+    const remoteTreeEntry = execFileSync("git", ["ls-tree", published, "--", "remote.md"], { cwd: root, encoding: "utf8" }).trim();
+    assert.ok(remoteIndexEntry.includes(remoteTreeEntry.split(/\s+/)[2]), "remote.md is present in the checkout index at the merge blob");
     assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), "unstaged foreign\n");
     assert.equal(fs.readFileSync(path.join(root, "untracked.txt"), "utf8"), "untracked foreign\n");
-    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).includes("staged.txt"));
-    assert.equal(execFileSync("git", ["show", `${published}:remote.md`], { cwd: root, encoding: "utf8" }), "remote lot\n");
+    const stagedPaths = execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    const unstagedPaths = execFileSync("git", ["diff", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    assert.ok(stagedPaths.includes("staged.txt"));
+    assert.ok(!stagedPaths.includes("remote.md"), "remote content must not appear as a staged deletion or addition");
+    assert.deepEqual(unstagedPaths, ["README.md"]);
+    assert.equal(execFileSync("git", ["show", `${published}:remote.md`], { cwd: root, encoding: "utf8" }).replaceAll("\r\n", "\n"), "remote lot\n");
+
+    fs.writeFileSync(path.join(root, "follow-up.md"), "next local lot\n");
+    const followUpIndex = path.join(root, ".git", "follow-up-index");
+    const followUpEnv = { ...process.env, GIT_INDEX_FILE: followUpIndex };
+    execFileSync("git", ["read-tree", "HEAD"], { cwd: root, env: followUpEnv });
+    execFileSync("git", ["add", "--", "follow-up.md"], { cwd: root, env: followUpEnv });
+    execFileSync("git", ["commit", "--quiet", "-m", "follow up after reconciliation"], { cwd: root, env: followUpEnv });
+    assert.equal(execFileSync("git", ["show", "HEAD:remote.md"], { cwd: root, encoding: "utf8" }).replaceAll("\r\n", "\n"), "remote lot\n", "the next commit must not revert a remote-only file");
+    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).includes("staged.txt"), "the foreign shared index entry remains staged");
   } finally {
     removePathWithRetry(root, { recursive: true });
     removePathWithRetry(remoteRoot, { recursive: true });
