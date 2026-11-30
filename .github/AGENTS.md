@@ -108,6 +108,10 @@ rester explicitement `SKIPPED_BY_POLICY` ou `NOT_RUN`.
 `mobile-validation` dédiée sur le SHA dispatché. Elle exécute sécurité,
 typecheck, Vitest et lint Mobile ; la mesure V8 suit toujours la suspension
 canonique et ne déclenche ni les jobs FULL ni une campagne Web globale.
+Les sélecteurs `DEVELOPMENT` restent transitoires par dépendances et criticité
+avec fallback conservateur; ils ne dupliquent pas manuellement les mêmes cibles
+déjà sélectionnées automatiquement. Appliquer les objectifs de durée de R09
+dans `AGENTS.md`, sans modifier les obligations `FULL`/`RELEASE`.
 Le binaire `apps/mobile/vendor/image-size/bin/image-size.js` est suivi en mode
 exécutable `100755`, conformément à sa déclaration npm `bin` et à son shebang.
 `npm ci` conserve ainsi l'identité exacte du candidat sans mutation de mode.

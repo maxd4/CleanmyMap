@@ -129,6 +129,14 @@ durée, pas une preuve verte ni un décompte valide. Aucun gain après correctio
 n'est revendiqué avant une campagne verte dans le même environnement et avec
 le même protocole.
 
+L'analyse du coût complet suit les objectifs de durée et la boucle de diagnostic
+de R09 dans `AGENTS.md`. Utiliser les phases et compteurs déjà produits par les
+runners, publishers et rapports CI : durée murale par job/étape, durées des cas,
+attentes et commandes parallèles restent des mesures distinctes. Ne pas sommer
+des durées parallèles comme si elles étaient murales ni inférer une génération
+V8 isolée du pipeline c8 combiné. Un test local rapide vérifie une hypothèse ;
+le coût et le résultat de la campagne finale restent rattachés au SHA exact.
+
 Les scripts de validation et de publication préservent les changements étrangers et ne les incluent jamais par simple présence au démarrage. Les décisions d'attribution sont injectées explicitement par l'appelant ; les scripts ne les infèrent pas à partir du seul état dirty.
 Les empreintes structurelles par fichier et par itération restent liées au candidat, à la base, aux sources, aux tests exécutés, à la configuration et à la politique exacts ; les dénominateurs V8 sont conservés dans la preuve composite. Le booléen canonique `COVERAGE_ENFORCEMENT_SUSPENDED` gouverne tous les producteurs, vérificateurs et exigences d'artefacts : `true` suspend uniquement les obligations V8, `false` les rétablit sans changer seuils ni ratchets. Les tests comportementaux, l'identité exacte du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes de V8 restent obligatoires dans les deux états.
 

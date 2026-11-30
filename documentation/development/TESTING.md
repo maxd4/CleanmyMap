@@ -120,6 +120,31 @@ cohérents et conserver le candidat non publiable tant que ses contrôles
 obligatoires échouent. La suspension V8 ne modifie pas ce cycle et ne suspend
 aucun contrôle comportemental, de sécurité, d'intégrité, AuthZ ou d'intégration.
 
+### Réduire les relances sans réduire la preuve
+
+Avant toute correction, lire le résultat complet de la campagne, ses diagnostics
+compacts et les entrées pertinentes du registre anti-relance. Regrouper les
+assertions apparentées, inspecter leurs fixtures, callers et contrats, puis
+exécuter le plus petit test discriminant. Une campagne inchangée n'est pas
+relancée sans nouvelle hypothèse et indice; après deux échecs de même signature,
+respecter strictement le protocole de `AGENTS.md` et `scripts/AGENTS.md`.
+
+Planifier une campagne sensible à partir de toutes les preuves requises avant
+son lancement. Une campagne SQL `DEVELOPMENT` peut sélectionner ensemble les
+cibles indépendantes. Le préflight lié accepte plusieurs artefacts authentifiés
+avec un argument `--evidence=<chemin>` répété ; chaque provenance, stage,
+statut et empreinte est vérifié séparément, et seules les entrées exactes
+concordantes couvrent l'obligation. Il expose l'ensemble des entrées manquantes
+à la fois. `SKIPPED`, `NOT_RUN`, artefact invalide ou digest divergent ne sont
+jamais assimilés à `PASS`.
+
+Mesurer le cycle entier avec les reporters existants et distinguer la durée
+murale du temps des cas, du démarrage, des installations, des attentes et du
+travail parallèle. Comparer uniquement des candidats et protocoles équivalents ;
+les objectifs de durée et le budget FAST sont gouvernés par R09 dans
+`AGENTS.md`. Une preuve locale rapide guide l'itération mais ne remplace jamais
+le gate final obligatoire sur le candidat immuable.
+
 ### Itération diagnostique après un échec
 
 Lire d'abord le diagnostic compact et grouper par signature. Suivre le premier

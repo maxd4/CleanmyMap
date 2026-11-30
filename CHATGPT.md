@@ -41,6 +41,9 @@ Ce document gouverne **ChatGPT comme analyste et contributeur direct** au dépô
 `AGENTS.md` est l'autorité unique des règles universelles d'exécution et de
 livraison, y compris l'attribution, les validations, les états de livraison,
 les protections GitHub et les blocages. Ce document ne les redéfinit pas.
+Pour réduire le temps de contribution, appliquer les objectifs de durée et la
+boucle de diagnostic/réutilisation définis en R09 ; ne pas créer un registre,
+reporter ou gate parallèle.
 ChatGPT applique ces règles à toute contribution directe, aux commits créés
 via l'API GitHub et aux artefacts candidats. Une capacité technique à écrire
 ou à bypasser un ruleset ne suffit pas à autoriser l'opération : l'identité et

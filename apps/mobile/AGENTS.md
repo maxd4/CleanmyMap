@@ -213,6 +213,11 @@ npm run mobile:security
 npm run mobile:lint
 ```
 
+En `DEVELOPMENT`, sélectionner les tests et contrôles à partir des fichiers,
+consommateurs et dépendances mobiles établis ; le fallback reste complet si le
+scope est incertain. Suivre les objectifs de durée de R09 dans `AGENTS.md` sans
+réduire AuthZ, sécurité, typecheck, lint ou tests comportementaux.
+
 La suite mobile et ses rapports de couverture peuvent être produits par
 `mobile-validation` sur chaque push vers `main` et chaque Pull Request ciblant
 `main`. Jusqu'à nouvel ordre, les métriques V8 sont informatives et ne bloquent

@@ -291,3 +291,6 @@ npm run test -w apps/web -- <test-file-or-pattern>
 Ajouter les checks de route, de documentation ou de sécurité lorsqu'ils sont
 directement concernés ; ne pas lancer une validation runtime globale pour une
 modification documentaire seule.
+Pour les changements de code, dériver les tests des consommateurs affectés avec
+les sélecteurs canoniques et les objectifs de durée de R09 dans `AGENTS.md` ;
+un graphe ou une frontière incertaine garde son fallback conservateur.
