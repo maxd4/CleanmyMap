@@ -1,11 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { gitExecutable } from "./git-executable.mjs";
 import { resolvePathWithinRoot } from "./safe-paths.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
+import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
 
 export const VALIDATION_INVESTIGATION_RELATIVE_PATH = "artifacts/validation/investigation-state.json";
 const MAX_EVENTS = 200;
@@ -13,7 +12,6 @@ const MAX_FILES = 100;
 const MAX_STATE_BYTES = 256 * 1024;
 const STATE_LOCK_TIMEOUT_MS = 10_000;
 const STALE_LOCK_AGE_MS = 60_000;
-const CANDIDATE_SCOPES = new Set(["WORKTREE_LIVE", "STAGED", "COMMITTED_SNAPSHOT", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE"]);
 function sanitizedText(value, limit = 500) {
   return redactDiagnosticSecrets(value)
     .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[REDACTED_ID]")
@@ -129,27 +127,41 @@ function mutateState(repositoryRoot, requestedPath, mutate) {
 }
 
 export function resolveInvestigationCandidateIdentity({ repositoryRoot = process.cwd(), candidateSha, candidateScope } = {}) {
-  let sha = String(candidateSha ?? process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CMM_VALIDATION_CANDIDATE_SHA ?? "").trim();
-  if (!sha) {
-    try { sha = execFileSync(gitExecutable(), ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
-    catch { sha = "UNVERIFIED"; }
+  const root = path.resolve(repositoryRoot);
+  const dynamicRoot = String(process.env.CMM_DYNAMIC_CANDIDATE_ROOT ?? "").trim();
+  const sha = String(candidateSha ?? process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CMM_VALIDATION_CANDIDATE_SHA ?? "").trim();
+  const requestedScope = String(candidateScope ?? process.env.CMM_VALIDATION_SCOPE ?? process.env.CMM_CANDIDATE_SCOPE
+    ?? (dynamicRoot ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE")).trim().toUpperCase();
+  if (requestedScope === "DYNAMIC_CANDIDATE" && dynamicRoot && /^[0-9a-f]{40}$/i.test(sha)) {
+    const canonicalRoot = path.resolve(process.env.CMM_CANONICAL_REPO_ROOT ?? root);
+    const proof = verifyDynamicCandidateMaterialization({ repositoryRoot: canonicalRoot, candidateRoot: dynamicRoot, candidateSha: sha });
+    if (proof.verified) return {
+      sha,
+      treeSha: proof.candidateTreeSha,
+      scope: "DYNAMIC_CANDIDATE",
+      attestable: true,
+      sourceRoot: path.resolve(dynamicRoot),
+      attestationMethod: proof.method,
+    };
+    return { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, sourceRoot: root, attestationReason: proof.reason };
   }
-  const scope = String(candidateScope ?? process.env.CMM_CANDIDATE_SCOPE ?? (process.env.CMM_DYNAMIC_CANDIDATE_ROOT ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE")).trim().toUpperCase();
-  let treeSha = "UNVERIFIED";
-  if (/^[0-9a-f]{40}$/i.test(sha)) {
-    try { treeSha = execFileSync(gitExecutable(), ["rev-parse", `${sha}^{tree}`], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
-    catch { /* retain the SHA and mark its tree identity as unavailable */ }
-  }
-  return { sha: /^[0-9a-f]{40}$/i.test(sha) ? sha : "UNVERIFIED", treeSha, scope: CANDIDATE_SCOPES.has(scope) ? scope : "UNVERIFIED" };
+  return {
+    sha: "UNVERIFIED",
+    treeSha: "UNVERIFIED",
+    scope: "WORKTREE_LIVE",
+    attestable: false,
+    sourceRoot: root,
+    attestationReason: requestedScope === "WORKTREE_LIVE" ? "MUTABLE_WORKTREE" : "IMMUTABLE_SOURCE_NOT_VERIFIED",
+  };
 }
 
-export function fingerprintRelevantFiles({ repositoryRoot = process.cwd(), files = [] } = {}) {
+export function fingerprintRelevantFiles({ repositoryRoot = process.cwd(), sourceRoot = repositoryRoot, files = [] } = {}) {
   const rawFiles = files.map((file) => String(file ?? "").trim()).filter(Boolean);
   const normalizedFiles = rawFiles.map(normalizedRelativeFile);
   if (normalizedFiles.some((file) => !file)) throw new Error("Investigation inputs must be repository-relative paths without traversal.");
   const unique = [...new Set(normalizedFiles)].sort((a, b) => a.localeCompare(b, "en")).slice(0, MAX_FILES);
   const entries = unique.map((relative) => {
-    const absolute = resolvePathWithinRoot(repositoryRoot, relative, { label: "validation investigation input" });
+    const absolute = resolvePathWithinRoot(sourceRoot, relative, { label: "validation investigation input" });
     if (!existsSync(absolute)) return { path: relative, sha256: "MISSING" };
     const bytes = readFileSync(absolute);
     return { path: relative, sha256: createHash("sha256").update(bytes).digest("hex") };
@@ -180,16 +192,34 @@ function safeSignature(signature = {}) {
   ]));
 }
 
+function stateCandidateIdentity(identity) {
+  return {
+    sha: identity?.attestable === true ? identity.sha : "UNVERIFIED",
+    treeSha: identity?.attestable === true ? identity.treeSha : "UNVERIFIED",
+    scope: identity?.attestable === true ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE",
+    attestable: identity?.attestable === true,
+  };
+}
+
 export function recordInvestigationAttempts({
-  repositoryRoot = process.cwd(), stateFile, candidateIdentity, failures = [], relevantFiles = [], result = "FAIL", nextAction = "Read the compact diagnostic and reproduce the minimal failing scenario.",
+  repositoryRoot = process.cwd(), sourceRoot, stateFile, candidateIdentity, failures = [], relevantFiles = [], result = "FAIL", nextAction = "Read the compact diagnostic and reproduce the minimal failing scenario.",
 } = {}) {
+  const requestedScope = String(candidateIdentity?.scope ?? "").toUpperCase();
+  const canAttestDynamic = candidateIdentity?.attestable === true && requestedScope === "DYNAMIC_CANDIDATE"
+    && /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? "")) && sourceRoot;
+  const proof = canAttestDynamic
+    ? verifyDynamicCandidateMaterialization({ repositoryRoot, candidateRoot: sourceRoot, candidateSha: candidateIdentity.sha })
+    : { verified: false, reason: "MUTABLE_OR_UNVERIFIED_SOURCE" };
   const safeIdentity = {
-    sha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? "")) ? candidateIdentity.sha : "UNVERIFIED",
-    treeSha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.treeSha ?? "")) ? candidateIdentity.treeSha : "UNVERIFIED",
-    scope: CANDIDATE_SCOPES.has(String(candidateIdentity?.scope ?? "").toUpperCase()) ? String(candidateIdentity.scope).toUpperCase() : "UNVERIFIED",
+    sha: proof.verified ? candidateIdentity.sha : "UNVERIFIED",
+    treeSha: proof.verified && proof.candidateTreeSha === candidateIdentity.treeSha ? candidateIdentity.treeSha : "UNVERIFIED",
+    scope: proof.verified && proof.candidateTreeSha === candidateIdentity.treeSha ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE",
+    attestable: proof.verified && proof.candidateTreeSha === candidateIdentity?.treeSha,
   };
   const selectedFailures = failures.length > 0 ? failures : [{ signature: { category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }, signatureId: createInvestigationSignatureId({ category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }) }];
-  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
+  const attested = safeIdentity.attestable;
+  const fingerprintRoot = attested ? sourceRoot : repositoryRoot;
+  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, sourceRoot: fingerprintRoot, files: relevantFiles });
   const added = selectedFailures.map((failure) => {
     const signature = safeSignature(failure.signature ?? failure);
     const signatureId = /^[0-9a-f]{64}$/i.test(String(failure.signatureId ?? ""))
@@ -202,6 +232,7 @@ export function recordInvestigationAttempts({
       signature,
       candidate: safeIdentity,
       relevantFingerprint: fingerprint,
+      fingerprintScope: attested ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE_UNATTESTED",
       relevantFiles: files,
       hypothesisVerified: [],
       corrections: [],
@@ -214,10 +245,10 @@ export function recordInvestigationAttempts({
 }
 
 export function assessInvestigationRetry({
-  repositoryRoot = process.cwd(), stateFile, signatureId, relevantFiles = [], hypothesis = "", evidence = "", correction = "", result = "", nextAction = "",
+  repositoryRoot = process.cwd(), sourceRoot = repositoryRoot, stateFile, signatureId, relevantFiles = [], hypothesis = "", evidence = "", correction = "", result = "", nextAction = "",
 } = {}) {
   if (!/^[0-9a-f]{64}$/i.test(String(signatureId ?? ""))) throw new Error("A compact diagnostic signatureId is required.");
-  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
+  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, sourceRoot, files: relevantFiles });
   const distinctHypothesis = sanitizedText(hypothesis, 500).trim();
   const hasEvidence = sanitizedText(evidence, 500).trim().length > 0;
   return mutateState(repositoryRoot, stateFile, (state) => {
@@ -232,7 +263,7 @@ export function assessInvestigationRetry({
     const hasInvestigationNote = Boolean(distinctHypothesis || evidence || correction || result || nextAction);
     if (priorAttempts.length >= 2 || hasInvestigationNote) {
       state.diagnoses.push({ kind: priorAttempts.length >= 2 ? "causal-diagnosis" : "investigation-note", timestamp: new Date().toISOString(), signatureId,
-        candidate: resolveInvestigationCandidateIdentity({ repositoryRoot }), relevantFingerprint: fingerprint, relevantFiles: files, hypothesis: distinctHypothesis,
+        candidate: stateCandidateIdentity(resolveInvestigationCandidateIdentity({ repositoryRoot })), relevantFingerprint: fingerprint, relevantFiles: files, hypothesis: distinctHypothesis,
         evidence: sanitizedText(evidence), correction: sanitizedText(correction), result: sanitizedText(result || "HYPOTHESIS_UNRESOLVED", 80), nextAction: sanitizedText(nextAction) });
       if (distinctHypothesis) state.attempts = state.attempts.map((entry) => entry.kind === "attempt" && entry.signatureId === signatureId && entry.relevantFingerprint === fingerprint && !entry.hypothesisVerified.includes(distinctHypothesis)
         ? { ...entry, hypothesisVerified: [...entry.hypothesisVerified, distinctHypothesis] } : entry);

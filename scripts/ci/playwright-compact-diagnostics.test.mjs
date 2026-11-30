@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 import { buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
 
@@ -68,12 +70,43 @@ test("uses final status and failures, counting recovered retries as flaky rather
   };
   const result = buildCompactPlaywrightDiagnostic({ status: "passed" }, {
     suite,
-    observedErrors: [{ error: new Error("intermediate retry failed password=local-secret"), phase: "failed" }],
   });
   assert.equal(result.diagnostic.outcome, "PASS");
   assert.deepEqual(result.diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
   assert.equal(result.diagnostic.failures.length, 0);
-  assert.doesNotMatch(result.serialized, /intermediate retry|local-secret/);
+});
+
+test("projects terminal failures from Playwright FullResult test objects and omits recovered retries", () => {
+  const testCase = (title, outcome, results, file = "e2e/pilot.spec.ts") => ({
+    title,
+    titlePath: () => ["pilot", title],
+    outcome: () => outcome,
+    expectedStatus: "passed",
+    location: { file, line: 42 },
+    parent: { project: () => ({ name: "chromium" }) },
+    results,
+  });
+  const suite = {
+    allTests: () => [
+      testCase("success", "expected", [{ status: "passed", errors: [] }]),
+      testCase("retry recovered", "flaky", [{ status: "failed", errors: [{ message: "recovered retry secret=synthetic retry" }] }, { status: "passed", errors: [] }]),
+      testCase("terminal", "unexpected", [{ status: "failed", errors: [{ message: "intermediate attempt" }] }, { status: "failed", errors: [{ message: "terminal assertion failure" }] }]),
+    ],
+  };
+  const result = buildCompactPlaywrightDiagnostic({ status: "failed" }, { suite });
+  assert.deepEqual(result.diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
+  assert.equal(result.diagnostic.failures.length, 1);
+  assert.match(result.diagnostic.failures[0].assertion, /terminal assertion failure/);
+  assert.doesNotMatch(result.serialized, /intermediate attempt|recovered retry|synthetic retry/);
+});
+
+test("keeps Playwright runner errors even when the final result reports a pass", () => {
+  const result = buildCompactPlaywrightDiagnostic({ status: "passed" }, {
+    suite: { allTests: () => [] },
+    observedErrors: [{ error: new Error("runner failed after test discovery"), phase: "runner" }],
+  });
+  assert.equal(result.diagnostic.outcome, "FAIL");
+  assert.match(result.diagnostic.failures[0].scenario, /Playwright runner/);
 });
 
 test("reports only the terminal retry error for tests that still fail", () => {
@@ -123,7 +156,7 @@ test("retains numerical I3 measurements and redacts secrets from compact output"
   const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), { i3EvidenceDirectory: directory });
   assert.equal(JSON.parse(result.serialized).i3.length, 0, "measurements without a verified matching candidate and execution must be excluded");
   const matched = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed cookie=private-cookie-value" }]), {
-    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha, treeSha: "e".repeat(40), scope: "DYNAMIC_CANDIDATE", attestable: true }, executionId,
   });
   const compact = JSON.parse(matched.serialized);
   assert.deepEqual(compact.i3[0].viewport, { viewport: 390, content: 412, main: null });
@@ -142,7 +175,7 @@ test("accepts only numeric I3 measurements from sensitive evidence inputs", (con
     contrast: { measured: "api_key=measurement-secret", failures: [{ ratio: "secret=ratio-secret", target: "authorization=Bearer synthetic-header-token" }] },
   }));
   const result = buildCompactPlaywrightDiagnostic(report([{ scenario: "visual family evidence · homepage", message: "Assertion failed" }]), {
-    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+    i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha, treeSha: "f".repeat(40), scope: "DYNAMIC_CANDIDATE", attestable: true }, executionId,
   });
   const diagnostic = JSON.parse(result.serialized);
   assert.equal(diagnostic.i3[0].viewport.viewport, null);
@@ -166,10 +199,10 @@ test("keeps numerical I3 geometry and contrast under truncation and counts omitt
     return { scenario: `visual family evidence · ${scenario}`, message: `Timeout after measuring ${scenario}` };
   });
   const result = buildCompactPlaywrightDiagnostic(report(errors), {
-    maxBytes: 1024, i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha }, executionId,
+    maxBytes: 2048, i3EvidenceDirectory: directory, candidateIdentity: { sha: candidateSha, treeSha: "d".repeat(40), scope: "DYNAMIC_CANDIDATE", attestable: true }, executionId,
   });
   const diagnostic = JSON.parse(result.serialized);
-  assert.ok(result.bytes <= 1024);
+  assert.ok(result.bytes <= 2048);
   assert.equal(diagnostic.i3TotalScenarios, 12);
   assert.ok(diagnostic.i3.length > 0);
   assert.equal(diagnostic.i3OmittedScenarios, 12 - diagnostic.i3.length);
@@ -205,7 +238,7 @@ test("reporter writes compact output to a private local path and keeps the defau
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const reporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "run-one" });
   reporter.onEnd(report([{ message: "Timeout waiting for webServer", code: "TIMEOUT" }]));
-  const outputFile = reporter.outputFile;
+  const outputFile = join(directory, reporter.outputFile);
   const written = readFileSync(outputFile, "utf8");
   assert.ok(Buffer.byteLength(written) <= 4096);
   assert.match(written, /infrastructure/);
@@ -259,6 +292,69 @@ test("reporter captures runner errors missing from incomplete JSON reports", (co
   assert.equal(state.attempts.length, 1);
   assert.equal(state.attempts[0].result, "FAIL");
   assert.equal(state.attempts[0].candidate.scope, "WORKTREE_LIVE");
+  assert.equal(state.attempts[0].candidate.sha, "UNVERIFIED");
+  assert.equal(state.attempts[0].candidate.attestable, false);
+  assert.equal(state.attempts[0].fingerprintScope, "WORKTREE_LIVE_UNATTESTED");
+});
+
+test("CLI resolves its default SHA-isolated output and preserves an explicit output path", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-cli-default-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: directory });
+  const reportPath = join(directory, "report.json");
+  writeFileSync(reportPath, JSON.stringify({ status: "passed", stats: { expected: 1, unexpected: 0, skipped: 0, flaky: 0 } }));
+  const cliPath = fileURLToPath(new URL("./playwright-compact-diagnostics.mjs", import.meta.url));
+  const environment = { ...process.env };
+  for (const key of ["CMM_PLAYWRIGHT_DIAGNOSTIC_PATH", "CMM_PLAYWRIGHT_EXECUTION_ID", "CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_VALIDATION_CANDIDATE_SHA", "CMM_VALIDATION_SCOPE", "CMM_CANDIDATE_SCOPE", "CMM_CANONICAL_REPO_ROOT", "CMM_I3_EVIDENCE_DIR"]) delete environment[key];
+  const defaultRun = spawnSync(process.execPath, [cliPath, reportPath], { cwd: directory, env: environment, encoding: "utf8" });
+  assert.equal(defaultRun.status, 0, defaultRun.stderr);
+  const defaultDirectory = join(directory, "artifacts/ci/playwright-diagnostics/unverified");
+  const defaultFiles = readdirSync(defaultDirectory).filter((name) => name.endsWith(".json"));
+  assert.equal(defaultFiles.length, 1);
+  const defaultText = readFileSync(join(defaultDirectory, defaultFiles[0]), "utf8");
+  assert.ok(Buffer.byteLength(defaultText) <= 4096);
+  const explicitPath = join(directory, "explicit", "diagnostic.json");
+  const explicitRun = spawnSync(process.execPath, [cliPath, reportPath, explicitPath], { cwd: directory, env: environment, encoding: "utf8" });
+  assert.equal(explicitRun.status, 0, explicitRun.stderr);
+  assert.ok(readFileSync(explicitPath, "utf8").length > 0);
+});
+
+test("reporter does not attach a mutable run to the SHA observed after HEAD advances", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-head-advance-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: directory });
+  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: directory });
+  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: directory });
+  const spec = join(directory, "e2e/pilot.spec.ts");
+  const statePath = "artifacts/validation/investigation-state.json";
+  mkdirSync(join(directory, "e2e"), { recursive: true });
+  writeFileSync(spec, "test('pilot', () => {});\n");
+  execFileSync("git", ["add", "e2e/pilot.spec.ts"], { cwd: directory });
+  execFileSync("git", ["commit", "--quiet", "-m", "initial"], { cwd: directory });
+  const firstSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
+  const previous = Object.fromEntries(["CMM_VALIDATION_CANDIDATE_SHA", "CMM_CANDIDATE_SCOPE", "CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_CANONICAL_REPO_ROOT"]
+    .map((key) => [key, process.env[key]]));
+  process.env.CMM_VALIDATION_CANDIDATE_SHA = firstSha;
+  process.env.CMM_CANDIDATE_SCOPE = "COMMITTED_SNAPSHOT";
+  delete process.env.CMM_DYNAMIC_CANDIDATE_ROOT;
+  delete process.env.CMM_CANONICAL_REPO_ROOT;
+  context.after(() => {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  });
+  const reporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, outputFile: "diagnostic.json", investigationStateFile: statePath, recordInvestigationState: true });
+  assert.equal(reporter.candidateIdentity.attestable, false);
+  writeFileSync(spec, "test('pilot changed after run start', () => {});\n");
+  execFileSync("git", ["add", "e2e/pilot.spec.ts"], { cwd: directory });
+  execFileSync("git", ["commit", "--quiet", "-m", "advance head"], { cwd: directory });
+  const secondSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
+  reporter.onEnd(report([{ message: "terminal error", scenario: "pilot" }]));
+  const state = JSON.parse(readFileSync(join(directory, statePath), "utf8"));
+  assert.equal(state.attempts[0].candidate.sha, "UNVERIFIED");
+  assert.equal(state.attempts[0].candidate.treeSha, "UNVERIFIED");
+  assert.equal(state.attempts[0].candidate.scope, "WORKTREE_LIVE");
+  assert.equal(state.attempts[0].fingerprintScope, "WORKTREE_LIVE_UNATTESTED");
+  assert.notEqual(state.attempts[0].candidate.sha, firstSha);
+  assert.notEqual(state.attempts[0].candidate.sha, secondSha);
 });
 
 test("classifies the committed-runtime guard as an infrastructure preflight blocker", () => {

@@ -9,6 +9,7 @@ import {
 } from "./validation-investigation-state.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
+import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
@@ -40,6 +41,37 @@ function classify(text) {
 
 function errorRecords(report) {
   const records = [];
+  if (report?.suite && typeof report.suite.allTests === "function") {
+    for (const test of report.suite.allTests()) {
+      const outcome = typeof test.outcome === "function" ? test.outcome() : test.status;
+      if (outcome !== "unexpected") continue;
+      const finalResult = Array.isArray(test.results) ? test.results.at(-1) : null;
+      if (!finalResult) continue;
+      const errors = Array.isArray(finalResult.errors) && finalResult.errors.length
+        ? finalResult.errors : finalResult.error ? [finalResult.error] : [];
+      const projectName = test.parent?.project?.()?.name;
+      const titlePath = typeof test.titlePath === "function" ? test.titlePath() : [test.title].filter(Boolean);
+      for (const error of errors) {
+        const message = String(error.message ?? error.value ?? error.name ?? "Playwright test failed");
+        const locationMatch = String(error.stack ?? "").match(/(?:^|\n)\s*at .*?\((?:.*?[\\/])?([^\\/:\s]+\.[cm]?[jt]sx?):(\d+):(\d+)\)/);
+        records.push({
+          phase: "test",
+          scenario: clean([...titlePath, projectName].filter(Boolean).join(" › ")),
+          file: clean(test.location?.file ?? locationMatch?.[1] ?? "unknown"),
+          line: Number.isInteger(test.location?.line) ? test.location.line : locationMatch ? Number(locationMatch[2]) : null,
+          assertion: clean(message.split("\n")[0]),
+          expected: clean(error.expected ?? message.match(/Expected:\s*(.+)/)?.[1]),
+          actual: clean(error.actual ?? message.match(/Received:\s*(.+)/)?.[1]),
+          code: clean(error.code ?? error.name ?? "TEST_FAILURE"),
+          category: classify(`${message} ${error.stack ?? ""}`),
+          detail: clean(message.split("\n")[0], 240),
+          _sourceFile: test.location?.file,
+          _text: `${message} ${error.stack ?? ""}`,
+        });
+      }
+    }
+    return records;
+  }
   for (const suite of Array.isArray(report?.suites) ? report.suites : []) {
     const visit = (node, parents = []) => {
       const suites = Array.isArray(node?.suites) ? node.suites : [];
@@ -50,7 +82,8 @@ function errorRecords(report) {
           const finalResult = results.at(-1);
           if (["expected", "flaky", "skipped"].includes(outcome) || (finalResult?.status === "passed" && outcome !== "unexpected")) continue;
           for (const result of finalResult ? [finalResult] : []) {
-            const errors = [...(Array.isArray(result.errors) ? result.errors : []), ...(result.error ? [result.error] : [])];
+            const errors = Array.isArray(result.errors) && result.errors.length
+              ? result.errors : result.error ? [result.error] : [];
             for (const error of errors) {
               const expectedMatch = String(error.message ?? "").match(/Expected:\s*(.+)/);
               const actualMatch = String(error.message ?? "").match(/Received:\s*(.+)/);
@@ -224,15 +257,15 @@ function fitsWithin(output, maxBytes) {
 
 export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [], suite, candidateIdentity, executionId } = {}) {
   const finalStatus = report?.status;
-  const validFinalPass = finalStatus === "passed";
-  const useObservedErrors = finalStatus === undefined || !validFinalPass;
-  const records = [...errorRecords(report), ...(useObservedErrors ? observedErrors.map(observedErrorRecord) : [])];
+  const records = [...errorRecords({ ...report, suite }), ...observedErrors.map(observedErrorRecord)];
   const { groups, sourceFiles, firstSignal } = compactGroups(records);
   const investigationFailures = groups.map(({ signatureId, ...signature }) => ({ signatureId, signature }));
   const stats = summaryStats(report, suite);
-  const i3 = i3EvidenceDirectory ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity?.sha, executionId }) : [];
+  const i3 = i3EvidenceDirectory && candidateIdentity?.attestable === true
+    ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity.sha, executionId })
+    : [];
   const outcome = finalStatus !== undefined
-    ? finalStatus === "passed" ? "PASS" : "FAIL"
+    ? finalStatus === "passed" && observedErrors.length === 0 ? "PASS" : "FAIL"
     : records.length > 0 || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false
       ? "FAIL"
       : report?.status === "passed" || stats ? "PASS" : "INCOMPLETE";
@@ -240,7 +273,13 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
     schemaVersion: 1,
     kind: "playwright-compact-diagnostic",
     outcome,
-    execution: { id: executionId ?? null, candidateSha: candidateIdentity?.sha ?? null },
+    execution: {
+      id: executionId ?? null,
+      candidateSha: candidateIdentity?.attestable ? candidateIdentity.sha : null,
+      candidateTreeSha: candidateIdentity?.attestable ? candidateIdentity.treeSha : null,
+      scope: candidateIdentity?.scope ?? "UNVERIFIED",
+      attestable: candidateIdentity?.attestable === true,
+    },
     stats,
     failures: groups,
     totalSignatures: groups.length,
@@ -309,8 +348,9 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
 
 export class CompactPlaywrightDiagnosticsReporter {
   constructor(options = {}) {
-    this.repositoryRoot = options.repositoryRoot ?? process.cwd();
+    this.repositoryRoot = path.resolve(options.repositoryRoot ?? process.env.CMM_CANONICAL_REPO_ROOT ?? process.cwd());
     this.candidateIdentity = resolveInvestigationCandidateIdentity({ repositoryRoot: this.repositoryRoot });
+    this.candidateSourceRoot = this.candidateIdentity.sourceRoot ?? this.repositoryRoot;
     const executionBase = options.executionId ?? process.env.CMM_PLAYWRIGHT_EXECUTION_ID ?? (process.env.GITHUB_RUN_ID
       ? `gh-${process.env.GITHUB_RUN_ID}-a${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`
       : `local-${process.pid}`);
@@ -334,32 +374,44 @@ export class CompactPlaywrightDiagnosticsReporter {
   }
 
   onEnd(result) {
+    let candidateIdentity = this.candidateIdentity;
+    if (candidateIdentity.attestable) {
+      const currentProof = verifyDynamicCandidateMaterialization({
+        repositoryRoot: this.repositoryRoot,
+        candidateRoot: this.candidateSourceRoot,
+        candidateSha: candidateIdentity.sha,
+      });
+      if (!currentProof.verified || currentProof.candidateTreeSha !== candidateIdentity.treeSha) {
+        candidateIdentity = { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, attestationReason: currentProof.reason ?? "CANDIDATE_TREE_CHANGED" };
+      }
+    }
     const { diagnostic, serialized, bytes, investigationFailures, sourceFiles } = buildCompactPlaywrightDiagnostic(result, {
       maxBytes: this.maxBytes,
       i3EvidenceDirectory: this.i3EvidenceDirectory,
       observedErrors: this.observedErrors,
       suite: this.suite,
-      candidateIdentity: this.candidateIdentity,
+      candidateIdentity,
       executionId: this.executionId,
     });
-    const output = path.resolve(this.outputFile);
+    const output = path.resolve(this.repositoryRoot, this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, serialized, "utf8");
     const failureCount = diagnostic.stats?.unexpected ?? diagnostic.failures.reduce((sum, failure) => sum + failure.occurrences, 0);
-    console.log(`[playwright-diagnostic] ${failureCount} final failures; ${bytes} bytes; execution=${this.executionId}; detail=${path.relative(process.cwd(), output)}`);
+    console.log(`[playwright-diagnostic] ${failureCount} final failures; ${bytes} bytes; execution=${this.executionId}; detail=${path.relative(this.repositoryRoot, output)}`);
     const localStateAllowed = this.recordInvestigationStateInCi || (process.env.GITHUB_ACTIONS !== "true" && process.env.CI !== "true");
     if (this.writeInvestigationState && localStateAllowed && (diagnostic.outcome === "FAIL" || diagnostic.outcome === "INCOMPLETE")) {
       try {
         const observedFiles = [...sourceFiles, ...this.observedErrors.map(({ file }) => file)].map((file) => {
           if (!file) return null;
-          const relative = path.isAbsolute(file) ? path.relative(this.repositoryRoot, file) : file;
+          const relative = path.isAbsolute(file) ? path.relative(this.candidateSourceRoot, file) : file;
           return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
         }).filter(Boolean);
         const configuredFiles = String(process.env.CMM_VALIDATION_RELEVANT_FILES ?? "").split(path.delimiter).filter(Boolean);
         recordInvestigationAttempts({
           repositoryRoot: this.repositoryRoot,
           stateFile: this.investigationStateFile,
-          candidateIdentity: resolveInvestigationCandidateIdentity({ repositoryRoot: this.repositoryRoot }),
+          candidateIdentity,
+          sourceRoot: this.candidateSourceRoot,
           failures: investigationFailures,
           relevantFiles: [...observedFiles, ...configuredFiles],
           result: diagnostic.outcome,
@@ -378,7 +430,7 @@ export default CompactPlaywrightDiagnosticsReporter;
 
 function main() {
   const reportPath = process.argv[2] ?? "artifacts/playwright/results.json";
-  const outputFile = process.argv[3] ?? PRIVATE_OUTPUT;
+  const outputFile = process.argv[3];
   const maxBytes = Number(process.argv[4]) || DEFAULT_LIMIT_BYTES;
   const report = JSON.parse(readFileSync(reportPath, "utf8"));
   new CompactPlaywrightDiagnosticsReporter({ outputFile, maxBytes, i3EvidenceDirectory: process.env.CMM_I3_EVIDENCE_DIR }).onEnd(report);

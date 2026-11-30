@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   assessInvestigationRetry,
   createInvestigationSignatureId,
   recordInvestigationAttempts,
+  resolveInvestigationCandidateIdentity,
   VALIDATION_INVESTIGATION_RELATIVE_PATH,
 } from "./validation-investigation-state.mjs";
+import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
 
 const signature = { phase: "test", scenario: "route › loads", file: "e2e/route.spec.ts", line: 42, assertion: "Expected: 200", expected: "200", actual: "500", code: "ASSERTION", category: "assertion" };
 
@@ -83,7 +86,8 @@ test("allows a minimal reproduction after one failure, then requires a new causa
 
   const state = JSON.parse(readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8"));
   assert.equal(state.attempts.length, 2);
-  assert.equal(state.attempts[0].candidate.sha, "a".repeat(40));
+  assert.equal(state.attempts[0].candidate.sha, "UNVERIFIED");
+  assert.equal(state.attempts[0].candidate.attestable, false);
   assert.deepEqual(state.attempts[0].hypothesisVerified, [
     "The test may be starting before the local API setup is ready.",
     "The API route reads stale authorization state before validation.",
@@ -110,6 +114,58 @@ test("relevant edits change the fingerprint but do not waive the two-failure dia
   const state = JSON.parse(readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8"));
   assert.notEqual(state.diagnoses.at(-1).relevantFingerprint, state.attempts[0].relevantFingerprint);
   assert.equal(state.attempts.every((attempt) => attempt.hypothesisVerified.length === 0), true);
+});
+
+test("fingerprints the immutable executed candidate when canonical HEAD advances", (t) => {
+  const root = fixture(t);
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: root });
+  const source = "export const status = 'candidate-source';\n";
+  writeFileSync(path.join(root, "apps/web/src/page.tsx"), source);
+  execFileSync("git", ["add", "e2e/route.spec.ts", "apps/web/src/page.tsx"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "candidate source"], { cwd: root });
+  const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const materialization = createCandidateMaterialization({ repositoryRoot: root, family: CANDIDATE_FAMILIES.PREPUSH, key: candidateSha, purpose: "dynamic-validation" });
+  const candidateRoot = path.join(materialization.materializedRoot, "tree");
+  const previous = Object.fromEntries(["CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_CANONICAL_REPO_ROOT", "CMM_VALIDATION_SCOPE"]
+    .map((key) => [key, process.env[key]]));
+  try {
+    execFileSync("git", ["worktree", "add", "--quiet", "--detach", candidateRoot, candidateSha], { cwd: root });
+    process.env.CMM_DYNAMIC_CANDIDATE_ROOT = candidateRoot;
+    process.env.CMM_DYNAMIC_CANDIDATE_SHA = candidateSha;
+    process.env.CMM_CANONICAL_REPO_ROOT = root;
+    process.env.CMM_VALIDATION_SCOPE = "DYNAMIC_CANDIDATE";
+    const identity = resolveInvestigationCandidateIdentity({ repositoryRoot: root });
+    assert.equal(identity.attestable, true);
+    assert.equal(identity.sha, candidateSha);
+
+    writeFileSync(path.join(root, "apps/web/src/page.tsx"), "export const status = 'advanced-head';\n");
+    execFileSync("git", ["add", "apps/web/src/page.tsx"], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "advance canonical head"], { cwd: root });
+    const advancedSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    assert.notEqual(advancedSha, candidateSha);
+
+    recordInvestigationAttempts({
+      repositoryRoot: root,
+      sourceRoot: identity.sourceRoot,
+      candidateIdentity: identity,
+      failures: [{ signature, signatureId: createInvestigationSignatureId(signature) }],
+      relevantFiles: ["e2e/route.spec.ts", "apps/web/src/page.tsx"],
+      result: "FAIL",
+    });
+    const state = JSON.parse(readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8"));
+    const attempt = state.attempts[0];
+    assert.equal(attempt.candidate.sha, candidateSha);
+    assert.equal(attempt.candidate.attestable, true);
+    assert.equal(attempt.fingerprintScope, "DYNAMIC_CANDIDATE");
+    assert.equal(attempt.relevantFiles.find((entry) => entry.path === "apps/web/src/page.tsx").sha256,
+      createHash("sha256").update(readFileSync(path.join(candidateRoot, "apps/web/src/page.tsx"))).digest("hex"));
+  } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    try { execFileSync("git", ["worktree", "remove", "--force", candidateRoot], { cwd: root, stdio: "ignore" }); } catch { /* isolated fixture cleanup owns any interrupted worktree */ }
+    materialization.cleanup();
+  }
 });
 
 test("serializes concurrent writers and leaves a complete atomically replaced registry", async (t) => {
