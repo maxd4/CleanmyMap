@@ -21,6 +21,21 @@ identique déjà réussie sur le même SHA sans justification liée au candidat 
 réserver les audits globaux aux changements transversaux. La relecture de
 `main`, des règles scoped, du code et des tests concernés reste obligatoire.
 
+Après un échec CI/Playwright/SQL, utiliser d'abord le diagnostic structuré et
+rejouer le plus petit scénario sélectionné par les owners E2E/SQL existants,
+avec son setup et ses dépendances requis. Les échecs de démarrage, de DB,
+d'authentification ou de découverte de tests sont traités avant les assertions
+métier. Les reporters Playwright et SQL ajoutent les tentatives locales à
+`artifacts/validation/investigation-state.json` ; les échecs CI peuvent être
+consignés par `validation-investigation-state.mjs record-failure`. Avant une
+nouvelle tentative, `retry-check` compare signature, entrées pertinentes et
+nombre d'échecs. À partir de deux échecs identiques, fournir une hypothèse
+causale distincte et son indice avant toute relance. Le registre est local,
+ignoré par Git, et ne remplace aucune preuve ni aucun contrôle du hook ou de la
+CI. Étendre la campagne après réussite ciblée, puis valider les obligations
+finales sur le candidat exact. Maintenir la politique V8 canonique sans
+modifier assertions, seuils, AuthN/AuthZ ni codes de sortie.
+
 ### Modularité préventive des scripts
 
 Avant d'ajouter un traitement substantiel à un script, décider

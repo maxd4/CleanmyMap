@@ -1,0 +1,265 @@
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { gitExecutable } from "./git-executable.mjs";
+import { resolvePathWithinRoot } from "./safe-paths.mjs";
+
+export const VALIDATION_INVESTIGATION_RELATIVE_PATH = "artifacts/validation/investigation-state.json";
+const MAX_EVENTS = 200;
+const MAX_FILES = 100;
+const MAX_STATE_BYTES = 256 * 1024;
+const SECRET = /\b((?:authorization|cookie|set-cookie|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role|password|secret))\s*[:=]\s*[^\s,;]+/gi;
+const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
+
+function sanitizedText(value, limit = 500) {
+  return String(value ?? "")
+    .replace(/\bbearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(SECRET, "$1=[REDACTED]")
+    .replace(JWT, "[REDACTED_JWT]")
+    .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[REDACTED_ID]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, limit);
+}
+
+function normalizedRelativeFile(file) {
+  const value = String(file ?? "").trim().replaceAll("\\", "/").replace(/^\.\//, "");
+  if (!value || path.isAbsolute(value) || path.posix.isAbsolute(value) || path.win32.isAbsolute(value) || value.split("/").some((part) => part === "..")) return null;
+  return value;
+}
+
+function statePath(repositoryRoot, requestedPath) {
+  const relative = normalizedRelativeFile(requestedPath ?? VALIDATION_INVESTIGATION_RELATIVE_PATH);
+  if (!relative) throw new Error("Investigation state path must be relative to the repository.");
+  return resolvePathWithinRoot(repositoryRoot, relative, { label: "validation investigation state" });
+}
+
+function readState(repositoryRoot, requestedPath) {
+  const file = statePath(repositoryRoot, requestedPath);
+  if (!existsSync(file)) return { schemaVersion: 1, attempts: [], diagnoses: [] };
+  let state;
+  try { state = JSON.parse(readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`Validation investigation state is invalid: ${error instanceof Error ? error.message : String(error)}`); }
+  if (state?.schemaVersion !== 1 || !Array.isArray(state.attempts) || !Array.isArray(state.diagnoses)) {
+    throw new Error("Validation investigation state has an unsupported schema.");
+  }
+  return state;
+}
+
+function writeState(repositoryRoot, state, requestedPath) {
+  const file = statePath(repositoryRoot, requestedPath);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  const bounded = { ...state, attempts: state.attempts.slice(-MAX_EVENTS), diagnoses: state.diagnoses.slice(-MAX_EVENTS) };
+  let serialized = `${JSON.stringify(bounded, null, 2)}\n`;
+  while (Buffer.byteLength(serialized) > MAX_STATE_BYTES && (bounded.attempts.length || bounded.diagnoses.length)) {
+    const oldestAttempt = bounded.attempts[0]?.timestamp ?? "9999";
+    const oldestDiagnosis = bounded.diagnoses[0]?.timestamp ?? "9999";
+    if (oldestAttempt <= oldestDiagnosis) bounded.attempts.shift();
+    else bounded.diagnoses.shift();
+    serialized = `${JSON.stringify(bounded, null, 2)}\n`;
+  }
+  if (Buffer.byteLength(serialized) > MAX_STATE_BYTES) throw new Error("Validation investigation state exceeds its local size limit.");
+  writeFileSync(temporary, serialized, { encoding: "utf8", mode: 0o600 });
+  renameSync(temporary, file);
+}
+
+export function resolveInvestigationCandidateIdentity({ repositoryRoot = process.cwd(), candidateSha, candidateScope } = {}) {
+  let sha = String(candidateSha ?? process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CMM_VALIDATION_CANDIDATE_SHA ?? "").trim();
+  if (!sha) {
+    try { sha = execFileSync(gitExecutable(), ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+    catch { sha = "UNVERIFIED"; }
+  }
+  const scope = String(candidateScope ?? process.env.CMM_CANDIDATE_SCOPE ?? (process.env.CMM_DYNAMIC_CANDIDATE_ROOT ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE")).trim().toUpperCase();
+  let treeSha = "UNVERIFIED";
+  if (/^[0-9a-f]{40}$/i.test(sha)) {
+    try { treeSha = execFileSync(gitExecutable(), ["rev-parse", `${sha}^{tree}`], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+    catch { /* retain the SHA and mark its tree identity as unavailable */ }
+  }
+  return { sha, treeSha, scope };
+}
+
+export function fingerprintRelevantFiles({ repositoryRoot = process.cwd(), files = [] } = {}) {
+  const rawFiles = files.map((file) => String(file ?? "").trim()).filter(Boolean);
+  const normalizedFiles = rawFiles.map(normalizedRelativeFile);
+  if (normalizedFiles.some((file) => !file)) throw new Error("Investigation inputs must be repository-relative paths without traversal.");
+  const unique = [...new Set(normalizedFiles)].sort((a, b) => a.localeCompare(b, "en")).slice(0, MAX_FILES);
+  const entries = unique.map((relative) => {
+    const absolute = resolvePathWithinRoot(repositoryRoot, relative, { label: "validation investigation input" });
+    if (!existsSync(absolute)) return { path: relative, sha256: "MISSING" };
+    const bytes = readFileSync(absolute);
+    return { path: relative, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+  return {
+    files: entries,
+    fingerprint: createHash("sha256").update(JSON.stringify(entries)).digest("hex"),
+  };
+}
+
+export function createInvestigationSignatureId(signature) {
+  const sortObject = (value) => Array.isArray(value)
+    ? value.map(sortObject)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortObject(value[key])]))
+      : value;
+  const stable = JSON.stringify(sortObject(signature));
+  return createHash("sha256").update(stable).digest("hex");
+}
+
+function safeSignature(signature = {}) {
+  if (typeof signature === "string") return sanitizedText(signature);
+  return Object.fromEntries(Object.entries(signature).slice(0, 24).map(([key, value]) => [
+    sanitizedText(key, 80),
+    /authorization|cookie|token|session|password|secret|email|user/i.test(key)
+      ? "[REDACTED]"
+      : typeof value === "string" ? sanitizedText(value) : value === null || typeof value === "number" || typeof value === "boolean" ? value : sanitizedText(JSON.stringify(value), 240),
+  ]));
+}
+
+export function recordInvestigationAttempts({
+  repositoryRoot = process.cwd(), stateFile, candidateIdentity, failures = [], relevantFiles = [], result = "FAIL", nextAction = "Read the compact diagnostic and reproduce the minimal failing scenario.",
+} = {}) {
+  const state = readState(repositoryRoot, stateFile);
+  const safeIdentity = {
+    sha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? "")) ? candidateIdentity.sha : "UNVERIFIED",
+    treeSha: /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.treeSha ?? "")) ? candidateIdentity.treeSha : "UNVERIFIED",
+    scope: sanitizedText(candidateIdentity?.scope ?? "WORKTREE_LIVE", 40),
+  };
+  const selectedFailures = failures.length > 0 ? failures : [{ signature: { category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }, signatureId: createInvestigationSignatureId({ category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }) }];
+  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
+  const added = selectedFailures.map((failure) => {
+    const signature = safeSignature(failure.signature ?? failure);
+    const signatureId = /^[0-9a-f]{64}$/i.test(String(failure.signatureId ?? ""))
+      ? failure.signatureId
+      : createInvestigationSignatureId(signature);
+    return {
+      kind: "attempt",
+      timestamp: new Date().toISOString(),
+      signatureId,
+      signature,
+      candidate: safeIdentity,
+      relevantFingerprint: fingerprint,
+      relevantFiles: files,
+      hypothesisVerified: [],
+      corrections: [],
+      result: sanitizedText(result, 80),
+      nextAction: sanitizedText(nextAction),
+    };
+  });
+  state.attempts.push(...added);
+  writeState(repositoryRoot, state, stateFile);
+  return { recorded: added.length, stateFile: statePath(repositoryRoot, stateFile) };
+}
+
+export function assessInvestigationRetry({
+  repositoryRoot = process.cwd(), stateFile, signatureId, relevantFiles = [], hypothesis = "", evidence = "", correction = "", result = "", nextAction = "",
+} = {}) {
+  if (!/^[0-9a-f]{64}$/i.test(String(signatureId ?? ""))) throw new Error("A compact diagnostic signatureId is required.");
+  const state = readState(repositoryRoot, stateFile);
+  const { files, fingerprint } = fingerprintRelevantFiles({ repositoryRoot, files: relevantFiles });
+  const priorAttempts = state.attempts.filter((entry) => entry.kind === "attempt" && entry.signatureId === signatureId);
+  const sameInputs = priorAttempts.filter((entry) => entry.relevantFingerprint === fingerprint).length;
+  const priorDiagnoses = state.diagnoses.filter((entry) => entry.signatureId === signatureId);
+  const distinctHypothesis = sanitizedText(hypothesis, 500).trim();
+  const hasEvidence = sanitizedText(evidence, 500).trim().length > 0;
+  const hypothesisAlreadyUsed = priorDiagnoses.some((entry) => entry.hypothesis.toLowerCase() === distinctHypothesis.toLowerCase());
+
+  if (priorAttempts.length >= 2 && (!distinctHypothesis || !hasEvidence || hypothesisAlreadyUsed)) {
+    return {
+      outcome: "DIAGNOSIS_REQUIRED",
+      priorFailures: priorAttempts.length,
+      sameInputFailures: sameInputs,
+      identicalRelaunch: sameInputs > 0,
+      message: "Record a different causal hypothesis and the evidence that supports or rejects it before relaunching this signature.",
+    };
+  }
+
+  const hasInvestigationNote = Boolean(distinctHypothesis || evidence || correction || result || nextAction);
+  if (priorAttempts.length >= 2 || hasInvestigationNote) {
+    const diagnosis = {
+      kind: priorAttempts.length >= 2 ? "causal-diagnosis" : "investigation-note",
+      timestamp: new Date().toISOString(),
+      signatureId,
+      candidate: resolveInvestigationCandidateIdentity({ repositoryRoot }),
+      relevantFingerprint: fingerprint,
+      relevantFiles: files,
+      hypothesis: distinctHypothesis,
+      evidence: sanitizedText(evidence),
+      correction: sanitizedText(correction),
+      result: sanitizedText(result || "HYPOTHESIS_UNRESOLVED", 80),
+      nextAction: sanitizedText(nextAction),
+    };
+    state.diagnoses.push(diagnosis);
+    if (distinctHypothesis) {
+      state.attempts = state.attempts.map((entry) => entry.kind === "attempt" && entry.signatureId === signatureId && !entry.hypothesisVerified.includes(distinctHypothesis)
+        ? { ...entry, hypothesisVerified: [...entry.hypothesisVerified, distinctHypothesis] }
+        : entry);
+    }
+    writeState(repositoryRoot, state, stateFile);
+  }
+  return {
+    outcome: sameInputs > 0 ? "REPEAT_REPRODUCTION_ALLOWED" : "RETRY_ALLOWED",
+    priorFailures: priorAttempts.length,
+    sameInputFailures: sameInputs,
+    identicalRelaunch: sameInputs > 0,
+    diagnosisRecorded: priorAttempts.length >= 2,
+    investigationNoteRecorded: priorAttempts.length < 2 && hasInvestigationNote,
+  };
+}
+
+function parseCli(argv) {
+  const options = { _: [] };
+  for (const value of argv) {
+    if (!value.startsWith("--")) { options._.push(value); continue; }
+    const separator = value.indexOf("=");
+    if (separator === -1) options[value.slice(2)] = true;
+    else options[value.slice(2, separator)] = value.slice(separator + 1);
+  }
+  return options;
+}
+
+function main() {
+  const args = parseCli(process.argv.slice(2));
+  const repositoryRoot = process.cwd();
+  const relevantFiles = String(args.files ?? "").split(",").filter(Boolean);
+  const command = args._[0];
+  let result;
+  if (command === "record-failure") {
+    const signature = Object.fromEntries(["phase", "scenario", "file", "line", "assertion", "expected", "actual", "code", "category"]
+      .filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+    const signatureId = args["signature-id"] ?? createInvestigationSignatureId(signature);
+    result = recordInvestigationAttempts({
+      repositoryRoot,
+      stateFile: args.state,
+      candidateIdentity: resolveInvestigationCandidateIdentity({ repositoryRoot, candidateSha: args["candidate-sha"], candidateScope: args.scope }),
+      failures: [{ signatureId, signature }],
+      relevantFiles,
+      result: args.result ?? "FAIL",
+      nextAction: args["next-action"] ?? "Reproduce the minimal affected scenario after checking setup dependencies.",
+    });
+    result = { outcome: "RECORDED", signatureId, ...result };
+  } else if (command === "retry-check") {
+    result = assessInvestigationRetry({
+      repositoryRoot,
+      stateFile: args.state,
+      signatureId: args["signature-id"],
+      relevantFiles,
+      hypothesis: args.hypothesis,
+      evidence: args.evidence,
+      correction: args.correction,
+      result: args.result,
+      nextAction: args["next-action"],
+    });
+  } else {
+    throw new Error("Usage: validation-investigation-state.mjs record-failure|retry-check --signature-id=<sha256> --files=<comma-separated paths>");
+  }
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+  if (result.outcome === "DIAGNOSIS_REQUIRED") process.exitCode = 2;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  try { main(); }
+  catch (error) { console.error(`VALIDATION_INVESTIGATION: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; }
+}

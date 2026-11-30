@@ -120,6 +120,46 @@ cohérents et conserver le candidat non publiable tant que ses contrôles
 obligatoires échouent. La suspension V8 ne modifie pas ce cycle et ne suspend
 aucun contrôle comportemental, de sécurité, d'intégrité, AuthZ ou d'intégration.
 
+### Itération diagnostique après un échec
+
+Lire d'abord le diagnostic compact et grouper par signature. Suivre le premier
+signal causal observable : corriger ou établir le setup, le runner, la
+disponibilité DB ou l'authentification avant d'interpréter une cascade
+d'assertions métier. Reproduire d'abord un seul scénario pertinent avec ses
+dépendances obligatoires, en s'appuyant sur `select-e2e-sql-plan.mjs`, le
+catalogue de projets Playwright et les runners SQL/validation ciblée existants.
+Après réussite, élargir aux consommateurs liés puis aux campagnes obligatoires.
+
+Les reporters Playwright compact et Supabase SQL inscrivent les échecs locaux
+dans `artifacts/validation/investigation-state.json` (fichier ignoré, local,
+borné aux 200 dernières tentatives). L'entrée garde SHA/arbre/scope candidat,
+signature SHA-256, empreintes des fichiers pertinents, hypothèses, corrections,
+résultats et prochaine action. Pour un échec CI distant, l'agent peut créer la
+même entrée ainsi :
+
+```bash
+node scripts/ci/validation-investigation-state.mjs record-failure --signature-id=<id-du-diagnostic> --candidate-sha=<sha> --files=<chemin-test,chemin-runtime> --phase=<phase> --scenario=<scénario> --file=<fichier> --assertion=<assertion> --category=<catégorie>
+```
+
+Avant de relancer, vérifier l'état de la signature et des entrées pertinentes :
+
+```bash
+node scripts/ci/validation-investigation-state.mjs retry-check --signature-id=<id-du-diagnostic> --files=<chemin-test,chemin-runtime>
+```
+
+Après deux échecs de même signature, le contrôle retourne
+`DIAGNOSIS_REQUIRED` et le code 2. Une relance exige alors une hypothèse
+causale différente des précédentes et un indice observé, passés avec
+`--hypothesis=<cause> --evidence=<indice>` ; joindre aussi `--correction`,
+`--result` et `--next-action` lorsque ces éléments sont établis. Le contrôle
+note la décision mais n'exécute aucune commande de test. Un changement de
+fichier pertinent est mesuré, sans dispenser de l'hypothèse nouvelle après
+deux échecs. Une preuve déjà produite n'est réutilisable que par son gate
+canonique après vérification de son identité complète. Cette règle évite les
+passes répétées de diagnostique, mais ne supprime ni n'écourte une campagne
+finale requise sur le candidat exact. La politique V8 actuelle et tous les
+contrats, assertions, codes de sortie et protections restent inchangés.
+
 ### Comparer un contrôle en échec à la base
 
 Avant de qualifier un échec de préexistant, fetcher `origin/main`, geler le SHA

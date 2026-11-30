@@ -1,6 +1,11 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createInvestigationSignatureId,
+  recordInvestigationAttempts,
+  resolveInvestigationCandidateIdentity,
+} from "./validation-investigation-state.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT = "artifacts/ci/playwright-diagnostic.json";
@@ -64,6 +69,7 @@ function errorRecords(report) {
               code: clean(error.code ?? error.name),
               category: classify(`${error.message ?? ""} ${error.stack ?? ""}`),
               detail: clean(error.message?.split("\n")[0] ?? error.stack?.split("\n")[0], 240),
+              _sourceFile: spec.file ?? node.file,
               _text: `${error.message ?? ""} ${error.stack ?? ""}`,
               });
             }
@@ -95,6 +101,7 @@ function errorRecords(report) {
           code: "ASSERTION_FAILURE",
           category: classify(text),
           detail: clean(text.split("\n")[0], 240),
+          _sourceFile: fileResult.name,
           _text: text,
         });
       }
@@ -113,7 +120,21 @@ function compactGroups(records) {
   }
   const all = [...groups.values()];
   const first = all.find(({ category }) => category !== "assertion") ?? all[0] ?? null;
-  return { groups: all.map(({ _text, ...record }) => record), firstSignal: first ? { category: first.category, phase: first.phase, scenario: first.scenario, file: first.file, line: first.line, code: first.code } : null };
+  return {
+    groups: all.map(({ _text, _sourceFile, ...record }) => ({ ...record, signatureId: createInvestigationSignatureId({
+      phase: record.phase,
+      scenario: record.scenario,
+      file: record.file,
+      line: record.line,
+      assertion: record.assertion,
+      expected: record.expected,
+      actual: record.actual,
+      code: record.code,
+      category: record.category,
+    }) })),
+    sourceFiles: [...new Set(all.map(({ _sourceFile }) => _sourceFile).filter(Boolean))],
+    firstSignal: first ? { category: first.category, phase: first.phase, scenario: first.scenario, file: first.file, line: first.line, code: first.code } : null,
+  };
 }
 
 function readI3Evidence(directory, failures = []) {
@@ -163,13 +184,15 @@ function observedErrorRecord(entry) {
     code: clean(error.code ?? error.name ?? "RUNNER_ERROR"),
     category: classify(message + " " + (error.stack ?? "")),
     detail: clean(message.split("\n")[0], 240),
+    _sourceFile: entry.file,
     _text: message,
   };
 }
 
 export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [] } = {}) {
   const records = [...errorRecords(report), ...observedErrors.map(observedErrorRecord)];
-  const { groups, firstSignal } = compactGroups(records);
+  const { groups, sourceFiles, firstSignal } = compactGroups(records);
+  const investigationFailures = groups.map(({ signatureId, ...signature }) => ({ signatureId, signature }));
   const hasPlaywrightEnvelope = Array.isArray(report?.suites) && report?.stats && typeof report.stats === "object";
   const hasTestResultsEnvelope = Array.isArray(report?.testResults) && Number.isInteger(report?.numTotalTests);
   const output = {
@@ -197,12 +220,16 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       serialized = JSON.stringify(output);
     }
   }
-  return { diagnostic: output, serialized, bytes: Buffer.byteLength(serialized) };
+  return { diagnostic: output, serialized, bytes: Buffer.byteLength(serialized), investigationFailures, sourceFiles };
 }
 
 export class CompactPlaywrightDiagnosticsReporter {
   constructor(options = {}) {
     this.outputFile = options.outputFile ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_PATH ?? PRIVATE_OUTPUT;
+    this.writeInvestigationState = options.investigationStateFile !== false && (options.investigationStateFile !== undefined || this.outputFile === PRIVATE_OUTPUT);
+    this.investigationStateFile = typeof options.investigationStateFile === "string" ? options.investigationStateFile : undefined;
+    this.repositoryRoot = options.repositoryRoot ?? process.cwd();
+    this.recordInvestigationStateInCi = options.recordInvestigationState === true;
     this.maxBytes = Number(options.maxBytes ?? process.env.CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES) || DEFAULT_LIMIT_BYTES;
     this.i3EvidenceDirectory = options.i3EvidenceDirectory ?? process.env.CMM_I3_EVIDENCE_DIR;
     this.observedErrors = [];
@@ -219,12 +246,34 @@ export class CompactPlaywrightDiagnosticsReporter {
   }
 
   onEnd(result) {
-    const { diagnostic, serialized, bytes } = buildCompactPlaywrightDiagnostic(result, { maxBytes: this.maxBytes, i3EvidenceDirectory: this.i3EvidenceDirectory, observedErrors: this.observedErrors });
+    const { diagnostic, serialized, bytes, investigationFailures, sourceFiles } = buildCompactPlaywrightDiagnostic(result, { maxBytes: this.maxBytes, i3EvidenceDirectory: this.i3EvidenceDirectory, observedErrors: this.observedErrors });
     const output = path.resolve(this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, `${serialized}\n`, "utf8");
     const failureCount = diagnostic.stats?.unexpected ?? diagnostic.failures.reduce((sum, failure) => sum + failure.occurrences, 0);
     console.log(`[playwright-diagnostic] ${failureCount} failures; ${bytes} bytes; detail=${path.relative(process.cwd(), output)}`);
+    const localStateAllowed = this.recordInvestigationStateInCi || (process.env.GITHUB_ACTIONS !== "true" && process.env.CI !== "true");
+    if (this.writeInvestigationState && localStateAllowed && (diagnostic.outcome === "FAIL" || diagnostic.outcome === "INCOMPLETE")) {
+      try {
+        const observedFiles = [...sourceFiles, ...this.observedErrors.map(({ file }) => file)].map((file) => {
+          if (!file) return null;
+          const relative = path.isAbsolute(file) ? path.relative(this.repositoryRoot, file) : file;
+          return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? null : relative;
+        }).filter(Boolean);
+        const configuredFiles = String(process.env.CMM_VALIDATION_RELEVANT_FILES ?? "").split(path.delimiter).filter(Boolean);
+        recordInvestigationAttempts({
+          repositoryRoot: this.repositoryRoot,
+          stateFile: this.investigationStateFile,
+          candidateIdentity: resolveInvestigationCandidateIdentity({ repositoryRoot: this.repositoryRoot }),
+          failures: investigationFailures,
+          relevantFiles: [...observedFiles, ...configuredFiles],
+          result: diagnostic.outcome,
+          nextAction: `Diagnose ${diagnostic.firstSignal?.category ?? "unknown"} cause before rerunning the minimal affected scenario.`,
+        });
+      } catch (error) {
+        console.error(`[playwright-diagnostic] local investigation state unavailable: ${error instanceof Error ? error.message : "unknown error"}`);
+      }
+    }
   }
 }
 

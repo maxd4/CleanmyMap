@@ -9,6 +9,11 @@ import { fileURLToPath } from "node:url";
 import { formatTimingMarkdown, loadTimingBaseline, summarizeTimings } from "./ci-timing-report.mjs";
 import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
 import {
+  createInvestigationSignatureId,
+  recordInvestigationAttempts,
+  resolveInvestigationCandidateIdentity,
+} from "./validation-investigation-state.mjs";
+import {
   WORKFLOW_STAGES,
   createEvidenceReport,
   finalizeWorkflowEvidence,
@@ -633,6 +638,21 @@ export function attestProofResult(record, result, validate) {
   }
 }
 
+export function buildSqlInvestigationFailures(records = []) {
+  return records.filter((record) => record.outcome === "FAIL").map((record) => {
+    const signature = {
+      phase: record.failure?.phase ?? record.category ?? "sql-proof",
+      file: record.path,
+      category: record.failure?.category ?? "UNKNOWN",
+      sqlstate: record.failure?.sqlstate ?? null,
+      errorCode: record.failure?.errorCode ?? null,
+      constraint: record.failure?.constraint ?? null,
+      failedAssertions: record.failure?.failedAssertions ?? null,
+    };
+    return { signature, signatureId: createInvestigationSignatureId(signature) };
+  });
+}
+
 async function runProof(record, command, args, validate, commandRunner = runCommand) {
   const startedAt = Date.now();
   let result;
@@ -786,6 +806,21 @@ export async function runSupabaseSqlProof({ sha, run = true, commandRunner = run
   if (failures.length > 0) {
     report.outcome = "FAIL";
     writeReportImpl(report);
+    if (commandRunner === runCommand && process.env.GITHUB_ACTIONS !== "true" && process.env.CI !== "true") {
+      try {
+        const failedRecords = records.filter((record) => record.outcome === "FAIL");
+        recordInvestigationAttempts({
+          repositoryRoot,
+          candidateIdentity: resolveInvestigationCandidateIdentity({ repositoryRoot, candidateSha: candidate, candidateScope: "WORKTREE_LIVE" }),
+          failures: buildSqlInvestigationFailures(failedRecords),
+          relevantFiles: failedRecords.map((record) => record.path),
+          result: "FAIL",
+          nextAction: "Resolve database or environment setup failures first; then reproduce only the selected SQL proof.",
+        });
+      } catch (error) {
+        console.error(`[supabase-sql] local investigation state unavailable: ${error instanceof Error ? error.message : "unknown error"}`);
+      }
+    }
     throw failures[0];
   }
   report.outcome = "PASS";

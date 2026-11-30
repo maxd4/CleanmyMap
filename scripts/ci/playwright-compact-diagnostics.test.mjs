@@ -83,6 +83,8 @@ test("bounds agent output to the requested byte limit while retaining the full s
   const result = buildCompactPlaywrightDiagnostic(report(errors), { maxBytes: 2048 });
   assert.ok(result.bytes <= 2048);
   assert.equal(result.diagnostic.truncated, true);
+  assert.equal(result.investigationFailures.length, 40);
+  assert.equal(result.diagnostic.failures.length < result.investigationFailures.length, true);
 });
 
 test("reporter writes compact output to a private local path and keeps the default cap", (context) => {
@@ -100,12 +102,21 @@ test("reporter captures runner errors missing from incomplete JSON reports", (co
   const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-runner-error-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const outputFile = join(directory, "diagnostic.json");
-  const reporter = new CompactPlaywrightDiagnosticsReporter({ outputFile });
+  const reporter = new CompactPlaywrightDiagnosticsReporter({
+    outputFile,
+    investigationStateFile: "artifacts/validation/investigation-state.json",
+    repositoryRoot: directory,
+    recordInvestigationState: true,
+  });
   reporter.onError(new Error("Error: test discovery failed: no tests found"));
   reporter.onEnd({ status: "failed" });
   const diagnostic = JSON.parse(readFileSync(outputFile, "utf8"));
   assert.equal(diagnostic.outcome, "FAIL");
   assert.equal(diagnostic.failures[0].category, "infrastructure");
+  const state = JSON.parse(readFileSync(join(directory, "artifacts/validation/investigation-state.json"), "utf8"));
+  assert.equal(state.attempts.length, 1);
+  assert.equal(state.attempts[0].result, "FAIL");
+  assert.equal(state.attempts[0].candidate.scope, "WORKTREE_LIVE");
 });
 
 test("classifies the committed-runtime guard as an infrastructure preflight blocker", () => {

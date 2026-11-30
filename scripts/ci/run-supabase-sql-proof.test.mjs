@@ -6,6 +6,7 @@ import {
   extractPlan,
   inventorySqlProofs,
   attestProofResult,
+  buildSqlInvestigationFailures,
   main,
   parsePgTapOutput,
   reportMainRejection,
@@ -21,6 +22,19 @@ import {
   prioritizePaths,
   validateSqlContractMarkerPlacement,
 } from "./run-supabase-sql-proof.mjs";
+
+test("SQL investigation signatures keep failed proof identity and omit raw diagnostic details", () => {
+  const failures = buildSqlInvestigationFailures([
+    { path: "apps/web/supabase/tests/reports-contract.sql", category: "PGTAP", outcome: "FAIL", failure: { category: "POSTGRES_FAIL", phase: "sql-proof", sqlstate: "23514", failedAssertions: [4] }, reason: "private token=must-not-escape" },
+    { path: "apps/web/supabase/tests/passing-contract.sql", category: "PGTAP", outcome: "PASS" },
+  ]);
+
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].signature.file, "apps/web/supabase/tests/reports-contract.sql");
+  assert.equal(failures[0].signature.sqlstate, "23514");
+  assert.equal(failures[0].signatureId.length, 64);
+  assert.doesNotMatch(JSON.stringify(failures), /private token|must-not-escape/);
+});
 import { classifyDbResetFailure } from "./supabase-sql-proof-lifecycle.mjs";
 import { parseTerritorialRevisionNotice } from "../../e2e/territorial-legend-revision-concurrency.mjs";
 

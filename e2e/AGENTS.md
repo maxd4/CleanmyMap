@@ -18,6 +18,18 @@ la source de vérité des procédures, commandes et contrats E2E.
   Le plafond est de 4 Ko ; une analyse plus large peut définir
   `CMM_PLAYWRIGHT_DIAGNOSTIC_MAX_BYTES` et conserver sa sortie locale dans un
   chemin distinct avec `CMM_PLAYWRIGHT_DIAGNOSTIC_PATH`.
+- Après l'échec, traiter d'abord le premier signal d'infrastructure, de setup,
+  d'authentification ou de découverte avant l'assertion métier. Reproduire
+  ensuite un seul scénario ciblé avec ses dépendances requises, en réutilisant
+  les projets, fixtures et sélecteurs du catalogue E2E/SQL existant ; élargir
+  seulement après sa réussite. Les reporters locaux inscrivent les signatures
+  dans `artifacts/validation/investigation-state.json`. Avant une relance,
+  vérifier la signature et les empreintes pertinentes avec
+  `node scripts/ci/validation-investigation-state.mjs retry-check`. Après deux
+  échecs de la même signature, documenter une hypothèse causale distincte et
+  son indice avant une nouvelle exécution. Les campagnes E2E/SQL finales
+  requises restent exécutées sur le candidat exact et les preuves ne sont
+  réutilisées qu'après vérification canonique de leur identité.
 - Le global setup (`e2e/global.setup.ts`) charge `apps/web/.env.local`,
   exécute `clerkSetup({ dotenv: false })` puis `clerk.signIn({ page, emailAddress })`
   sans mot de passe (`E2E_CLERK_USER_PASSWORD` n'est jamais requis). Il déduit
