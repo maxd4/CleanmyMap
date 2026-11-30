@@ -138,6 +138,16 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     ],
   },
   {
+    name: "dashboard clerk validation",
+    requiresAuth: true,
+    specPatterns: [/^e2e\/dashboard-clerk-validation\.(?:spec|test)\.ts$/],
+    dependencyPrefixes: [
+      "apps/web/src/proxy.ts",
+      "apps/web/src/app/api/gamification/",
+      "apps/web/src/components/sections/rubriques/gamification/",
+    ],
+  },
+  {
     name: "homepage chromium",
     requiresAuth: false,
     specPatterns: [
@@ -156,7 +166,6 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
 // ephemeral CI persistent lane).
 export const LOCAL_ONLY_E2E_SPECS = Object.freeze([
   /^e2e\/local-authenticated\.spec\.ts$/,
-  /^e2e\/dashboard-clerk-validation\.(?:spec|test)\.ts$/,
   /^e2e\/messagerie-information-architecture\.spec\.ts$/,
   /^e2e\/mobile-header-authenticated\.test\.ts$/,
   /^e2e\/onboarding-progressive\.spec\.ts$/,

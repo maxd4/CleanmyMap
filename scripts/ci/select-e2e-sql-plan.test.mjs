@@ -521,6 +521,31 @@ test("catalog changes, separated domain projects, PR SHA digest, and Playwright 
   assert.ok(runnerSource.includes("UNMAPPED_E2E_FILES"), "persistent runner must enforce UNMAPPED_E2E_FILES coverage");
 });
 
+test("Clerk gamification acceptance runs in the ephemeral persistent E2E lane", () => {
+  const spec = "e2e/dashboard-clerk-validation.test.ts";
+  const file = "apps/web/src/proxy.ts";
+
+  assert.deepEqual(matchCiProjectsForFile(spec), ["dashboard clerk validation"]);
+  assert.equal(isLocalOnlyE2eSpec(spec), false);
+
+  for (const eventName of ["push", "pull_request"]) {
+    const plan = planE2eAndSql({ eventName, changedFiles: [spec, file] });
+    assert.equal(plan.run_persistent_e2e, true, `${eventName} must run authenticated gamification checks`);
+    assert.equal(plan.playwright_projects.includes("dashboard clerk validation"), true);
+  }
+
+  const manual = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    changedFiles: [],
+    activeE2eFiles: [spec],
+    targetE2eFiles: [spec],
+  });
+  assert.equal(manual.run_persistent_e2e, true);
+  assert.equal(manual.playwright_projects, "dashboard clerk validation");
+  assert.equal(manual.sql_should_run, false);
+});
+
 test("visual regression pilot remains local-only and does not schedule persistent E2E or SQL", () => {
   const spec = "e2e/visual-regression-primitives.spec.ts";
   assert.equal(isLocalOnlyE2eSpec(spec), true);
