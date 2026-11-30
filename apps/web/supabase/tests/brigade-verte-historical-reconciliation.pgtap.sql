@@ -38,32 +38,50 @@ insert into cmm_brigade_verte_fixture_targets values
 select is((select count(*)::integer from cmm_brigade_verte_fixture_targets), 5,
   'five complete synthetic reconciliation targets are staged');
 
-insert into public.actions (
-  id, created_by_clerk_id, actor_name, action_date, location_label,
-  waste_kg, cigarette_butts, volunteers_count, duration_minutes,
-  status, action_phase, moderation_visibility, organizer_type,
-  organizer_id, organizer_name, collectors_count, data_provenance, notes
-)
-select
-  fixture.action_id,
-  'synthetic-reconciliation-fixture',
-  'Synthetic fixture actor',
-  fixture.action_date,
-  'Synthetic public route ' || fixture.fixture_note,
-  fixture.waste_kg,
-  fixture.cigarette_butts,
-  fixture.volunteers_count,
-  90,
-  'approved',
-  'post_action_complete',
-  'visible',
-  null,
-  null,
-  null,
-  null,
-  'test',
-  '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"' || fixture.fixture_note || '"}' || E'\nSynthetic notes preserved.'
-from cmm_brigade_verte_fixture_targets as fixture;
+do $$
+declare
+  v_sqlstate text;
+  v_constraint text;
+  v_table text;
+begin
+  begin
+    insert into public.actions (
+      id, created_by_clerk_id, actor_name, action_date, location_label,
+      waste_kg, cigarette_butts, volunteers_count, duration_minutes,
+      status, action_phase, moderation_visibility, organizer_type,
+      organizer_id, organizer_name, collectors_count, data_provenance, notes
+    )
+    select
+      fixture.action_id,
+      'synthetic-reconciliation-fixture',
+      'Synthetic fixture actor',
+      fixture.action_date,
+      'Synthetic public route ' || fixture.fixture_note,
+      fixture.waste_kg,
+      fixture.cigarette_butts,
+      fixture.volunteers_count,
+      90,
+      'approved',
+      'post_action_complete',
+      'visible',
+      null,
+      null,
+      null,
+      null,
+      'test',
+      '[cmm-meta]{"associationName":"La Brigade Verte Paris","fixtureMarker":"' || fixture.fixture_note || '"}' || E'\nSynthetic notes preserved.'
+    from cmm_brigade_verte_fixture_targets as fixture;
+  exception when others then
+    get stacked diagnostics
+      v_sqlstate = returned_sqlstate,
+      v_constraint = constraint_name,
+      v_table = table_name;
+    raise notice 'BRIGADE_FIXTURE_INSERT_DIAGNOSTIC sqlstate=% constraint=% table=%',
+      v_sqlstate, coalesce(v_constraint, 'none'), coalesce(v_table, 'none');
+    raise;
+  end;
+end;
+$$;
 
 select is((select count(*)::integer from public.actions
   where id between 'd0000000-0000-4000-8000-000000000001'::uuid
