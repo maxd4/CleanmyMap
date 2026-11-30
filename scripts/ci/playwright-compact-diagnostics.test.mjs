@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
 
@@ -317,6 +317,54 @@ test("CLI resolves its default SHA-isolated output and preserves an explicit out
   const explicitRun = spawnSync(process.execPath, [cliPath, reportPath, explicitPath], { cwd: directory, env: environment, encoding: "utf8" });
   assert.equal(explicitRun.status, 0, explicitRun.stderr);
   assert.ok(readFileSync(explicitPath, "utf8").length > 0);
+});
+
+test("real Playwright smoke records one terminal failure, one recovered retry, and one pass without changing exit status", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-terminal-smoke-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const specDirectory = join(directory, "specs");
+  mkdirSync(specDirectory, { recursive: true });
+  const specFile = join(specDirectory, "reporter-smoke.spec.mjs");
+  const retryState = join(directory, "retry-count.txt");
+  const playwrightTestUrl = pathToFileURL(join(process.cwd(), "node_modules/@playwright/test/index.mjs")).href;
+  writeFileSync(specFile, `
+    import { test, expect } from ${JSON.stringify(playwrightTestUrl)};
+    import { readFileSync, writeFileSync } from 'node:fs';
+    test('terminal failure', () => { throw new Error('terminal {"password":"synthetic json phrase"} api_key=synthetic multi word key'); });
+    test('retry recovers', () => {
+      let count = 0;
+      try { count = Number(readFileSync(${JSON.stringify(retryState)}, 'utf8')); } catch {}
+      writeFileSync(${JSON.stringify(retryState)}, String(count + 1));
+      if (count === 0) throw new Error('recovered retry password=synthetic retry phrase');
+      expect(true).toBe(true);
+    });
+    test('success', () => expect(2 + 2).toBe(4));
+  `);
+  const configPath = join(directory, "playwright.config.mjs");
+  const reporterPath = fileURLToPath(new URL("./playwright-compact-diagnostics.mjs", import.meta.url));
+  const outputPath = join(directory, "diagnostic.json");
+  const statePath = "artifacts/validation/investigation-state.json";
+  writeFileSync(configPath, `export default {
+    testDir: ${JSON.stringify(specDirectory)},
+    testMatch: '**/*.spec.mjs', workers: 1, retries: 1, forbidOnly: true,
+    outputDir: ${JSON.stringify(join(directory, "test-output"))},
+    reporter: [[${JSON.stringify(reporterPath)}, { repositoryRoot: ${JSON.stringify(directory)}, outputFile: ${JSON.stringify(outputPath)}, investigationStateFile: ${JSON.stringify(statePath)}, recordInvestigationState: true, executionId: 'smoke-terminal-retry', maxBytes: 4096 }]],
+  };
+`);
+  const cliPath = join(process.cwd(), "node_modules/playwright/cli.js");
+  const result = spawnSync(process.execPath, [cliPath, "test", "--config", configPath], { cwd: directory, encoding: "utf8", timeout: 30_000 });
+  assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+  const serialized = readFileSync(outputPath, "utf8");
+  assert.ok(Buffer.byteLength(serialized) <= 4096);
+  const diagnostic = JSON.parse(serialized);
+  assert.equal(diagnostic.outcome, "FAIL");
+  assert.deepEqual(diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
+  assert.equal(diagnostic.failures.length, 1);
+  assert.match(diagnostic.failures[0].assertion, /terminal/);
+  assert.doesNotMatch(serialized, /synthetic json phrase|synthetic multi word key|synthetic retry phrase/);
+  const state = JSON.parse(readFileSync(join(directory, statePath), "utf8"));
+  assert.equal(state.attempts.length, 1);
+  assert.equal(state.attempts[0].signatureId, diagnostic.failures[0].signatureId);
 });
 
 test("reporter does not attach a mutable run to the SHA observed after HEAD advances", (context) => {
