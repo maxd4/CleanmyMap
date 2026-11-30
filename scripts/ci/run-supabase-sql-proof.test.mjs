@@ -81,6 +81,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/enterprise-action-creation-atomic-link.pgtap.sql",
     "apps/web/supabase/tests/enterprise-action-detach-audit.pgtap.sql",
     "apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql",
+    "apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql",
     "apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql",
     "apps/web/supabase/tests/external-action-sync-engine-state.pgtap.sql",
     "apps/web/supabase/tests/external-action-sync-integrity.pgtap.sql",
@@ -171,6 +172,11 @@ test("enterprise organization pgTAP plan matches its assertion count", () => {
   assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "enterprise organization foundation");
 });
 
+test("enterprise internal action pgTAP plan matches its assertion count", () => {
+  const path = new URL("../../apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "enterprise internal action access");
+});
+
 test("attendance claims and route-reference pgTAP plans match their assertions", () => {
   assertPgTapPlanMatchesAssertions(readFileSync(new URL("../../apps/web/supabase/tests/action-attendance-claims-visibility.pgtap.sql", import.meta.url), "utf8"), "attendance claims visibility");
   assertPgTapPlanMatchesAssertions(readFileSync(new URL("../../apps/web/supabase/tests/action-media-route-reference.pgtap.sql", import.meta.url), "utf8"), "route-reference media");
@@ -233,6 +239,7 @@ test("Knip declares the PostgreSQL multi-session scripts as explicit entrypoints
     "e2e/gamification-reconciliation-concurrency.mjs",
     "e2e/quiz-progression-concurrency.mjs",
     "e2e/reports-postgres-concurrency.mjs",
+    "e2e/enterprise-internal-action-concurrency.mjs",
   ]) {
     assert.equal(entries.has(entrypoint), true, `missing Knip entrypoint: ${entrypoint}`);
   }

@@ -35,8 +35,17 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.match(packageJson.scripts["precommit:guard"], /run-powershell\.mjs scripts\/ci\/pre_commit_guard\.ps1/);
   assert.match(packageJson.scripts["checks:staged:quick"], /run-powershell\.mjs scripts\/checks\/check_changed_quick\.ps1 -StagedOnly/);
   assert.match(guard, /check_changed_quick\.ps1 -StagedOnly/);
-  assert.doesNotMatch(guard, /run-staged-web-coverage\.mjs/);
-  assert.match(guard, /it does not block[\s\S]{0,100}local commits when that evidence is missing or insufficient/);
+  const invokedGuardCommands = [...guard.matchAll(/Invoke-GuardStep\s+"[^"]+"\s+\{([^}]*)\}/gs)]
+    .map(([, command]) => command);
+  assert.ok(invokedGuardCommands.some((command) => /check_changed_quick\.ps1 -StagedOnly/.test(command)),
+    "pre-commit must execute its staged quick-check command");
+  assert.ok(invokedGuardCommands.some((command) => /secret-audit\.mjs --staged-only/.test(command)),
+    "pre-commit must execute its staged secret audit");
+  assert.ok(invokedGuardCommands.every((command) => !/run-(?:staged-)?web-coverage\.mjs|run-targeted-web-coverage\.mjs/.test(command)),
+    "pre-commit must not execute the post-commit coverage gate");
+  const executableGuardSource = guard.replace(/^\s*#.*$/gm, "");
+  assert.doesNotMatch(executableGuardSource, /run-(?:staged-)?web-coverage\.mjs|run-targeted-web-coverage\.mjs/,
+    "coverage runner references in comments do not count as executed guard behavior");
   for (const qualityGuard of ["check-complexity-policy", "check-top-heavy-files", "quality:complexity", "quality:top-heavy"]) {
     assert.doesNotMatch(guard, new RegExp(qualityGuard.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\$&")));
   }

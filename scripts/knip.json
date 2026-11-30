@@ -22,6 +22,7 @@
         "e2e/quiz-progression-concurrency.mjs",
         "e2e/reports-postgres-concurrency.mjs",
         "e2e/action-media-route-reference-concurrency.mjs",
+        "e2e/enterprise-internal-action-concurrency.mjs",
         "scripts/ci/run-static-candidate-check.mjs",
         "scripts/ci/run-dynamic-candidate-check.mjs",
         "scripts/checks/check-canonical-workspaces.mjs",
