@@ -128,8 +128,9 @@ function migrationNameIsValid(name) {
   return /^\d{14}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$/.test(name);
 }
 
-function testNameIsValid(name) {
-  return /^.+\.test\.(?:ts|tsx)$/.test(name);
+function testNameIsValid(name, file) {
+  return /^.+\.test\.(?:ts|tsx)$/.test(name)
+    || (normalizePath(file).startsWith("e2e/") && /^.+\.spec\.ts$/.test(name));
 }
 
 export function findNamingViolations(trackedFiles) {
@@ -145,7 +146,7 @@ export function findNamingViolations(trackedFiles) {
     } else if (category === "test support" && isTypeScriptFile(file)) {
       const observedStyle = classifyStyle(stem);
       if (observedStyle !== "kebab-case") violations.push({ path: file, rule: "test-support-kebab-case", observedStyle });
-    } else if (category === "tests" && isTypeScriptFile(file) && !testNameIsValid(name)) {
+    } else if (category === "tests" && isTypeScriptFile(file) && !testNameIsValid(name, file)) {
       violations.push({ path: file, rule: "test-suffix", observedStyle: "legacy-test-name" });
     } else if (category === "Python" && !pythonNameIsValid(stem)) {
       violations.push({ path: file, rule: "python-snake-case", observedStyle: classifyStyle(stem) });

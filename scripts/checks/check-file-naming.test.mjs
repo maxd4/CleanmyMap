@@ -101,8 +101,14 @@ test("Playwright specs remain executable inside fixture and support directories"
     "src/route.test.helpers.ts",
   ]);
   assert.deepEqual(result, [
-    { path: "e2e/fixtures/smoke-public.spec.ts", rule: "test-suffix", observedStyle: "legacy-test-name" },
-    { path: "e2e/support/smoke-public.spec.ts", rule: "test-suffix", observedStyle: "legacy-test-name" },
+  ]);
+  assert.deepEqual(findNamingViolations([
+    "e2e/learn-sentrainer-authenticated.spec.ts",
+    "e2e/learn-vulgarisation-browser.spec.ts",
+    "e2e/visual-regression-primitives.spec.ts",
+  ]), []);
+  assert.deepEqual(findNamingViolations(["tests/smoke-public.spec.ts"]), [
+    { path: "tests/smoke-public.spec.ts", rule: "test-suffix", observedStyle: "legacy-test-name" },
   ]);
 });
 
