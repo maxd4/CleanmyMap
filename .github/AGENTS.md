@@ -108,9 +108,9 @@ rester explicitement `SKIPPED_BY_POLICY` ou `NOT_RUN`.
 `mobile-validation` dédiée sur le SHA dispatché. Elle exécute sécurité,
 typecheck, Vitest et lint Mobile ; la mesure V8 suit toujours la suspension
 canonique et ne déclenche ni les jobs FULL ni une campagne Web globale.
-Chaque installation `npm ci` restaure aussi le mode Git suivi du binaire
-`image-size`, que npm rend exécutable dans le checkout; le contenu reste soumis
-aux contrôles d'identité exacts.
+Le binaire `apps/mobile/vendor/image-size/bin/image-size.js` est suivi en mode
+exécutable `100755`, conformément à sa déclaration npm `bin` et à son shebang.
+`npm ci` conserve ainsi l'identité exacte du candidat sans mutation de mode.
 
 Le planificateur publie également `web_only` et `mobile_only`. Un diff limité
 à `apps/mobile/` déclenche la lane mobile et évite la lane Web applicative ; un

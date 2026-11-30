@@ -162,11 +162,10 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const mobileJob = extractJob(workflow, "mobile-validation");
   assert.match(mobileJob, /^    needs: scope$/m);
   assert.match(mobileJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'.*inputs\.validation_mode == 'MOBILE'/);
-  const dependencyInstallLines = workflow.split(/\r?\n/).filter((line) => /run: npm ci --ignore-scripts/.test(line));
-  assert.ok(dependencyInstallLines.length > 0);
-  assert.ok(
-    dependencyInstallLines.every((line) => line.includes("&& chmod 644 apps/mobile/vendor/image-size/bin/image-size.js")),
-    "every npm ci must restore the tracked bin mode before exact candidate consumers run",
+  assert.doesNotMatch(
+    workflow,
+    /chmod 644 apps\/mobile\/vendor\/image-size\/bin\/image-size\.js/,
+    "CI must preserve the tracked executable mode of the declared npm bin",
   );
   for (const command of ["npm run mobile:security", "npm run mobile:typecheck", "npm run mobile:coverage", "node scripts/checks/check-coverage.mjs --scope=mobile --from-existing-summary", "npm run mobile:lint"]) {
     assert.match(mobileJob, new RegExp(command.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")), command);
