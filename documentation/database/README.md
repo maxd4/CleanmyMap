@@ -38,6 +38,10 @@ La table est protégée par RLS et aucun rôle navigateur (`anon` ou
 un service serveur authentifié et autorisé ; les routes communautaires
 réutilisent cette représentation sans créer une seconde table ou un second
 statut effectif.
+La lecture publique d'un besoin ouvert est limitée à son action parente
+publiée, visible, approuvée et explicitement `access_mode = public`. Son
+éligibilité temporelle utilise l'instant canonique UTC `actions.event_start_at`;
+les actions `internal` et `invite_link` restent exclues.
 
 Pour le classement des sources de stockage (Git, navigateur, Supabase, cache/ISR, Storage), voir **uniquement** `../architecture/data-governance.md` : aucun second tableau n'est maintenu ici. Les familles de tables sont inventoriées dans cette source et dans les migrations, pas dans cet index.
 

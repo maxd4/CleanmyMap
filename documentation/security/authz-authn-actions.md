@@ -302,6 +302,37 @@ exclue de la RPC et de l'API tant qu'aucune projection géographique publique
 généralisée et sécurisée n'existe ; ses coordonnées ne sont donc pas exposées.
 Une action scolaire approuvée et finalisée suit la projection publique normale.
 
+État distant constaté le 30 novembre : la RPC `SECURITY DEFINER` est exécutable
+par `anon` et `authenticated` et renvoie les notes brutes. Le client Web les
+nettoie après réception ; ce parsing n'est pas une frontière de confidentialité.
+Le candidat forward-only `20261130000001_public_map_notes_projection.sql`
+conserve l'exécution publique bornée, mais applique
+`public_action_map_notes` au SQL avant le retour RPC : le texte public et le
+marqueur de dessin restent disponibles ; le marqueur `[cmm-meta]` est reconnu
+sans distinction de casse puis réduit à l'allowlist consommée par la carte :
+`associationName`, `groupJoinEnabled`, `placeType`, `departureLocationLabel`,
+`arrivalLocationLabel`, `routeStyle`, `routeAdjustmentMessage`, `submissionMode`,
+`wasteMeasurementMethod`, `cigaretteButtsKg` et les clés publiques bornées de
+`wasteBreakdown` (`recyclablesKg`, `glassKg`, `householdWasteKg`,
+`otherWasteKg`, `unusualObjects`, `specialHandlingWaste`,
+`characterizationKg` par matière, `megotsKg`, `megotsCondition`,
+`plastiqueKg`, `verreKg`, `metalKg`, `mixteKg`, `triQuality`). Le marqueur
+`[google-sheet-sync]`, les identifiants, les coordonnées d'organisateur, les
+notes logistiques et toutes les clés inconnues sont retirés. La colonne SQL
+`observed_coverage` est elle aussi reconstruite par allowlist (type, coordonnées,
+compteur, distances individuelles, sources `gpx_import`/`gps_tracking` et
+version) ; les clés privées imbriquées ne transitent donc pas dans la réponse
+brute.
+
+La préparation cartographique reste projetée par
+`public_action_map_preparation`; `observedCoverage` n'est renvoyé que sous sa
+forme cartographique publique. Les filtres de visibilité, provenance `test`,
+`invite_link`, géométrie, dates, types, impact et limite de zoom de la RPC
+restent inchangés dans le candidat. Aucun droit direct sur les vues
+statistiques n'est accordé. La migration et ses tests décrivent le candidat ;
+ils ne prouvent pas son application au projet lié. Son activation distante est
+rattachée à la convergence B/02.
+
 Les projections publiques de `GET /api/actions`, `GET /api/actions/map` et
 `GET /api/actions/map/initial-nearest` ne contiennent aucun identifiant interne
 de propriétaire ou d'utilisateur, y compris dans un contrat imbriqué. Les

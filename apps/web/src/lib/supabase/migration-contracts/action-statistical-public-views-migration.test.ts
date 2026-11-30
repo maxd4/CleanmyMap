@@ -40,7 +40,7 @@ describe("secure public statistical views migration", () => {
 
   it("declares transactional browser, revocation and historical-snapshot coverage", () => {
     expect(contract).toContain("begin;");
-    expect(contract).toContain("select plan(30);");
+    expect(contract).toContain("select plan(45);");
     expect(contract).toContain("has_table_privilege('anon'");
     expect(contract).toContain("action_statistical_versions limit 1");
     expect(contract).toContain("moderation_visibility = 'hidden'");

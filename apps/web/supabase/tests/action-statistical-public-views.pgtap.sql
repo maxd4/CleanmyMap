@@ -1,6 +1,6 @@
 begin;
 
-select plan(30);
+select plan(45);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -34,13 +34,35 @@ insert into public.actions (
   department_name, status, action_phase, moderation_visibility, access_mode,
   review_state, published_at, data_provenance, action_context, action_context_source,
   waste_kg, cigarette_butts, volunteers_count, children_count, adult_count,
-  retired_count, duration_minutes, latitude, longitude
+  retired_count, duration_minutes, latitude, longitude, notes, preparation_data
 ) values (
   '00000000-0000-0000-0000-000000000705', 'statistical-public-views-test',
   current_date - 1, 'Public statistical view', '75', 'Paris', 'approved',
   'post_action_complete', 'visible', 'public', 'approved',
   timezone('utc', now()), 'real', 'citizen', 'explicit', 20, 100, 10, 2, 7, 1, 30,
-  48.8566, 2.3522
+  48.8566, 2.3522,
+  E'Texte public de collecte\n[CMM-META]{"associationName":"Association publique","groupJoinEnabled":true,"placeType":"park","departureLocationLabel":"Départ public","routeStyle":"direct","routeAdjustmentMessage":"Passage public","submissionMode":"complete","wasteMeasurementMethod":"balance_au_sol","cigaretteButtsKg":1.2,"wasteBreakdown":{"recyclablesKg":2.5,"privateWaste":"private-breakdown"},"createdByClerkId":"private-notes-identity","organizerEmail":"private-organizer@example.test","logisticsNotes":"private-logistics","invite_link":"private-invite","hidden":"private-hidden","test":"private-test","internal":"private-internal"}',
+   '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85],[2.36,48.86]]],"traceCount":1,"sources":["gps_tracking","private-source"],"privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb
+);
+
+insert into public.trash_spotter_spots (
+  id, created_by_clerk_id, user_id, label, spot_type, latitude, longitude, status, notes
+) values (
+  '00000000-0000-0000-0000-000000000707', 'private-spot-identity', 'private-spot-user',
+  'Public synthetic spot', 'spot', 48.857, 2.353, 'validated',
+  E'Texte public du lieu\n[cmm-meta]{"associationName":"Association publique","organizerPhone":"private-organizer-phone","internal":"private-internal","invite_link":"private-invite","hidden":"private-hidden","test":"private-test"}'
+);
+
+select ok(
+  (select notes like '%private-notes-identity%' and preparation_data::text like '%private-preparation%'
+   from public.actions where id = '00000000-0000-0000-0000-000000000705'),
+  'synthetic source fixture contains private notes and preparation metadata before projection'
+);
+select ok(
+  (select notes like '%private-organizer-phone%' and created_by_clerk_id = 'private-spot-identity'
+    and user_id = 'private-spot-user'
+   from public.trash_spotter_spots where id = '00000000-0000-0000-0000-000000000707'),
+  'synthetic spot fixture contains private organizer and identity data before projection'
 );
 
 -- Cancellation is a terminal tombstone, so keep its exclusion check on a
@@ -85,6 +107,42 @@ select ok(
   ),
   'anon can use the filtered map RPC for the public action'
 );
+select ok(has_function_privilege('anon', 'public.actions_map_feed(double precision,double precision,double precision,double precision,integer,text,date,text[],text,integer)', 'execute'), 'anon retains public map RPC access');
+select ok(not has_function_privilege('anon', 'public.public_action_map_notes(text)', 'execute'), 'anon cannot call the private notes projection helper');
+select ok(not has_function_privilege('anon', 'public.public_action_map_observed_coverage(jsonb)', 'execute'), 'anon cannot call the private observed-coverage projection helper');
+select ok(
+  (select notes like '%Texte public de collecte%' and notes like '%"associationName": "Association publique"%'
+    and notes like '%"groupJoinEnabled": true%' and notes like '%"routeStyle": "direct"%'
+    and notes not like '%private-%' and notes not like '%organizerEmail%' and notes not like '%"internal"%'
+    and notes not like '%"invite_link"%' and notes not like '%"hidden"%' and notes not like '%"test"%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'anon RPC retains public text and allowlisted fields while excluding private metadata'
+);
+select ok(
+  (select public_preparation_data = '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5}'::jsonb
+     and public_preparation_data::text not like '%private-%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'anon RPC retains allowlisted preparation fields and excludes private preparation metadata'
+);
+select ok(
+  (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+     and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
+     and observed_coverage::text not like '%private-%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'anon RPC retains observed geometry and allowed sources without private coverage metadata'
+);
+select ok(
+  (select notes like '%Texte public du lieu%' and notes like '%Association publique%'
+    and notes not like '%private-%' and notes not like '%organizerPhone%'
+    and notes not like '%"internal"%' and notes not like '%"invite_link"%'
+    and notes not like '%"hidden"%' and notes not like '%"test"%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['spot'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000707'),
+  'anon spot RPC retains public text while excluding private metadata'
+);
 select ok(
   (select eligible_action_count from public.action_pollution_score_references_v2()
    where scope = 'global') >
@@ -120,6 +178,33 @@ select ok(
     ) where id = '00000000-0000-0000-0000-000000000705'
   ),
   'authenticated can use the filtered map RPC'
+);
+select ok(has_function_privilege('authenticated', 'public.actions_map_feed(double precision,double precision,double precision,double precision,integer,text,date,text[],text,integer)', 'execute'), 'authenticated retains public map RPC access');
+select ok(not has_function_privilege('authenticated', 'public.public_action_map_notes(text)', 'execute'), 'authenticated cannot call the private notes projection helper');
+select ok(not has_function_privilege('authenticated', 'public.public_action_map_observed_coverage(jsonb)', 'execute'), 'authenticated cannot call the private observed-coverage projection helper');
+select ok(
+  (select notes like '%Texte public de collecte%' and notes not like '%private-%'
+    and notes not like '%organizerEmail%' and notes not like '%"internal"%'
+    and notes not like '%"invite_link"%' and notes not like '%"hidden"%' and notes not like '%"test"%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'authenticated RPC excludes private action note metadata'
+);
+select ok(
+  (select observed_coverage -> 'coordinates' = '{[[[2.35,48.85],[2.36,48.86]]]}'::jsonb
+     and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
+     and observed_coverage::text not like '%private-%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'authenticated RPC retains observed geometry and allowed sources without private coverage metadata'
+);
+select ok(
+  (select notes like '%Texte public du lieu%' and notes not like '%private-%'
+    and notes not like '%organizerPhone%' and notes not like '%"internal"%'
+    and notes not like '%"invite_link"%' and notes not like '%"hidden"%' and notes not like '%"test"%'
+   from public.actions_map_feed(null, null, null, null, 12, null, null, array['spot'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000707'),
+  'authenticated RPC excludes private spot note metadata'
 );
 
 set local role service_role;
