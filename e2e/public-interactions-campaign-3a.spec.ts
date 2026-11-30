@@ -372,10 +372,10 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await expect(page.locator("main")).toContainText(/Aucun point|indisponible|éléments visibles/i);
       return;
     }
-    const zone = page.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
-    const period = page.locator("select").filter({ has: page.locator("option[value='current_year']") }).first();
-    const reset = page.getByRole("button", { name: "Réinitialiser" }).last();
     const filterPanel = page.getByRole("region", { name: "Filtres de la carte" });
+    const zone = filterPanel.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
+    const period = filterPanel.locator("select").filter({ has: page.locator("option[value='current_year']") }).first();
+    const reset = filterPanel.getByRole("button", { name: "Réinitialiser" });
     await test.step("open map filters and wait for controls", async () => {
       await filterButton.click();
       await expect(filterPanel).toBeVisible();
@@ -397,6 +397,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await category.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
       await category.click();
       await expect(category).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+      await reset.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
       await reset.click();
       await expect(zone).toHaveValue("");
       await expect(period).toHaveValue("current_year");
