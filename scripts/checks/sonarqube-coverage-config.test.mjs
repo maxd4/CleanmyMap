@@ -12,14 +12,13 @@ const workflow = () => yaml.load(read(".github/workflows/sonarqube-manual.yml"))
 const ciWorkflow = () => yaml.load(read(".github/workflows/ci.yml"));
 const step = (steps, name) => steps.find((candidate) => candidate.name === name);
 
-test("CI isolates manual FULL runs from cancellable DEVELOPMENT runs", () => {
+test("CI isolates manual FULL runs and preserves active DEVELOPMENT validation", () => {
   const parsed = ciWorkflow();
   assert.match(parsed.concurrency.group, /github\.event_name == 'workflow_dispatch'/);
   assert.match(parsed.concurrency.group, /inputs\.validation_mode == 'FULL'/);
   assert.match(parsed.concurrency.group, /'FULL'/);
   assert.match(parsed.concurrency.group, /'DEVELOPMENT'/);
-  assert.match(parsed.concurrency["cancel-in-progress"], /workflow_dispatch/);
-  assert.match(parsed.concurrency["cancel-in-progress"], /validation_mode == 'FULL'/);
+  assert.equal(parsed.concurrency["cancel-in-progress"], false);
 });
 
 test("Vitest keeps JSON summaries and emits LCOV for both workspaces", () => {

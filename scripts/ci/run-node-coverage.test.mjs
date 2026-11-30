@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 
@@ -26,7 +27,8 @@ test("Node coverage preflight runs before c8 and publication with the canonical 
   if (process.platform === "win32") {
     const [defaultCommand] = nodeCoverageCommands();
     assert.equal(defaultCommand.executable, process.execPath);
-    assert.equal(defaultCommand.args[0], path.resolve(import.meta.dirname, "../../node_modules/c8/bin/c8.js"));
+    const require = createRequire(import.meta.url);
+    assert.equal(defaultCommand.args[0], path.join(path.dirname(require.resolve("c8/package.json")), "bin", "c8.js"));
   }
 });
 

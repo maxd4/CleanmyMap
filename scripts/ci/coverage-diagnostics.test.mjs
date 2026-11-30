@@ -70,7 +70,7 @@ test("prioritizes per-file deficits, additional test counts, and uncovered LCOV 
       riskFamily: "business", metric: "lines", covered: 10, total: 20, threshold: 80, additionalToPass: 6, affectedFiles: [],
     }]);
     assert.deepEqual(diagnostic.tests.suites, [{
-      path: "apps/web/src/lib/session.test.ts", status: "FAILED", passed: null, failed: null,
+      path: "apps/web/src/lib/session.test.ts", status: "FAILED", passed: null, failed: null, durationMs: null,
     }]);
   } finally {
     fs.rmSync(repositoryRoot, { recursive: true, force: true });
