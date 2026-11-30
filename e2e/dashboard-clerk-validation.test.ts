@@ -698,7 +698,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
           window.dispatchEvent(new HashChangeEvent("hashchange"));
         }, deepLink.target);
         await expect(tabs.nth(deepLink.tabIndex)).toHaveAttribute("aria-selected", "true");
-        await expect(page.locator(`#${deepLink.focusedTarget}`)).toBeFocused();
+        await expect(page.locator(`[id="${deepLink.focusedTarget}"]`)).toBeFocused();
       }
 
       const historicalReceipt = me.reconciliationHistory[0];
