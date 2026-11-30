@@ -309,6 +309,7 @@ export async function runTargetedWebCoverage({
   const candidateSha = gitTextFn(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/i.test(candidateSha)) throw new Error("Targeted Web coverage requires an exact committed candidate.");
   const fullSuite = argv.includes("--full-suite");
+  const method = fullSuite ? "vitest-full" : "vitest-related";
   const context = {
     repositoryRoot: root, candidateSha, baseSha, files: [], method,
     reportRoot: path.join(env.CMM_COVERAGE_PUBLICATION_ROOT ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT) : path.join(root, "artifacts/coverage-publication"), candidateSha, "web"),
