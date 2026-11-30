@@ -5,12 +5,20 @@ export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
 const VALIDATION_ROOT = ["artifacts", "validation"];
 export const CANDIDATE_FAMILIES = Object.freeze({
   PREPUSH: "prepush-candidate",
+  PLAYWRIGHT_NEXT: "playwright-next",
 });
 
 function assertCandidateKey(family, key) {
   if (family === CANDIDATE_FAMILIES.PREPUSH) {
     if (!/^[0-9a-f]{40}$/i.test(key)) {
       throw new Error("prepush-candidate key must be a 40-character commit SHA.");
+    }
+    return;
+  }
+
+  if (family === CANDIDATE_FAMILIES.PLAYWRIGHT_NEXT) {
+    if (!/^[a-f0-9-]{36}$/i.test(key)) {
+      throw new Error("playwright-next key must be a UUID run ID.");
     }
     return;
   }
@@ -77,6 +85,7 @@ export function createCandidateMaterialization({
     family,
     key: normalizedKey,
     purpose: purpose ?? "candidate-validation",
+    owner: { pid: process.pid, hostname: requireHostname() },
     repositoryRoot: normalizedRepositoryRoot,
     materializedRoot,
     createdAt: new Date().toISOString(),
@@ -135,6 +144,11 @@ export function createCandidateMaterialization({
       }
     },
   };
+}
+
+function requireHostname() {
+  // Lazy require keeps the lifecycle helper otherwise dependency-free.
+  return process.env.COMPUTERNAME || process.env.HOSTNAME || "unknown";
 }
 
 export function installCandidateSignalCleanup(materialization, exit = process.exit) {
