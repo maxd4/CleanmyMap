@@ -32,6 +32,27 @@ describe("engagement expansion policy", () => {
     }
     for (const count of [-1, 1.1, Infinity, NaN, 100001]) assert.throws(() => engagementThresholds(count));
   });
+  it("keeps open collection tiers economical and caps recurring collection XP per action", () => {
+    const proofs = Array.from({ length: 1000 }, (_, index) => [
+      proof("mobilized", `m${index}`, `a${index}`),
+      proof("measured", `v${index}`, `a${index}`),
+      proof("sorted", `s${index}`, `a${index}`),
+    ]).flat();
+    const result = build(proofs);
+    const collectionFacts = result.facts.filter((fact) => fact.eventType === "engagement_collection_tier");
+    assert.equal(collectionFacts.filter((fact) => fact.xpAwarded > 0).length, 102);
+    assert.equal(collectionFacts.reduce((sum, fact) => sum + fact.xpAwarded, 0), 51);
+    assert.ok(result.collections.filter((row) => row.count === 1000).every((row) => row.nextTier === 1010));
+    const complete = build([
+      proof("participation", "p", "action"), proof("cartography", "c", "action"),
+      proof("learning_balance", "q"), proof("measured", "m", "action"),
+      proof("sorted", "s", "action"), proof("documented_route", "r", "action"),
+      proof("clean_zone", "z"), proof("organization", "o", "action"),
+      proof("feedback_bug", "b"), proof("feedback_idea", "i"), proof("feedback_improvement", "f"),
+    ]);
+    assert.equal(complete.facts.filter((fact) => fact.mechanicId.startsWith("engagement_milestone:") && fact.xpAwarded > 0)
+      .reduce((sum, fact) => sum + fact.xpAwarded, 0), 2.5);
+  });
   it("rejects foreign and incomplete snapshots, foreign proofs, missing actions and impossible dates", () => {
     assert.throws(() => buildEngagementExpansion(ownerId, { ownerId: "other", completeKinds: PROOF_KINDS, proofs: [] }), /Foreign/);
     assert.throws(() => buildEngagementExpansion(ownerId, { ownerId, completeKinds: [], proofs: [] }), /Incomplete/);

@@ -63,11 +63,11 @@ begin
   v_result := public.apply_gamification_reconciliation(
     '${userId}',
     '[]'::jsonb,
-    '[{"event_type":"action_declare_validation","source_table":"actions","source_id":"${sourceId}","status_phase":"validated","weight":1,"xp_base":1,"xp_awarded":1,"occurred_on":"2026-10-26","metadata":{"gamificationEngine":"CURRENT_RECONCILABLE","logicalId":"${userId}:organisation:actions:${sourceId}::validated","mechanicId":"organisation","rulesVersion":"gamification-2026.10-v1"}}]'::jsonb,
+    '[{"event_type":"engagement_milestone_unlock","source_table":"engagement_composite","source_id":"engagement_milestone:terrain_cartographie:once","status_phase":"validated","weight":1,"xp_base":0.5,"xp_awarded":0.5,"occurred_on":"2026-10-26","metadata":{"gamificationEngine":"CURRENT_RECONCILABLE","logicalId":"${userId}:engagement_milestone:terrain_cartographie:engagement_composite:engagement_milestone:terrain_cartographie:once::validated","mechanicId":"engagement_milestone:terrain_cartographie","policyVersion":"engagement-expansion-v1","proofs":[{"kind":"participation","sourceTable":"action_participants","sourceId":"${sourceId}-participant","occurredOn":"2026-10-25"},{"kind":"cartography","sourceTable":"action_geometry_contributions","sourceId":"${sourceId}-geometry","occurredOn":"2026-10-26"}]}}]'::jsonb,
     '[]'::jsonb,
     '{}'::bigint[],
     null,
-    '{"xp_total":1,"xp_pending":0,"xp_validated":1,"current_level":1,"potential_level":2,"current_applied_rules_revision":16}'::jsonb,
+    '{"xp_total":0.5,"xp_pending":0,"xp_validated":0.5,"current_level":1,"potential_level":1,"current_applied_rules_revision":18}'::jsonb,
     '{"reconciliationId":"m7c-concurrent-receipt","occurredAt":"2026-10-26T12:00:00Z","hasUserVisibleChanges":true}'::jsonb,
     null
   );
@@ -106,7 +106,7 @@ async function main() {
 
   const finalState = await runQuery(`
 select json_build_object(
-  'events', (select count(*) from public.progression_events where user_id = '${userId}' and source_id = '${sourceId}'),
+  'events', (select count(*) from public.progression_events where user_id = '${userId}' and event_type = 'engagement_milestone_unlock' and source_table = 'engagement_composite' and source_id = 'engagement_milestone:terrain_cartographie:once'),
   'profiles', (select count(*) from public.progression_profiles where user_id = '${userId}'),
   'receipts', (select count(*) from public.app_notifications where user_id = '${userId}' and type = 'gamification_reconciliation'),
   'xp_validated', (select xp_validated from public.progression_profiles where user_id = '${userId}')
@@ -115,7 +115,7 @@ select json_build_object(
   assert.match(finalState.stdout, /"events"\s*:\s*1/);
   assert.match(finalState.stdout, /"profiles"\s*:\s*1/);
   assert.match(finalState.stdout, /"receipts"\s*:\s*1/);
-  assert.match(finalState.stdout, /"xp_validated"\s*:\s*1/);
+  assert.match(finalState.stdout, /"xp_validated"\s*:\s*0\.5/);
 
   await runQuery(cleanupSql);
   console.log("EXECUTED_DB_CONTRACT: Gamification reconciliation two-session lock, CAS, atomicity and idempotence passed.");

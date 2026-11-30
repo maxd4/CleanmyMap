@@ -38,11 +38,17 @@ modération`, `Première validation de participation`, `Première correction
 d’impact justifiée` et `Modérateur polyvalent`. Les autres idées de cet
 inventaire restent descriptives et ne sont pas des mécanismes CURRENT.
 
-L'extension `engagement-expansion-v1` ajoute neuf collections CURRENT
-(mobilisation, mesures, tri, formalités, parcours, parrainage, bugs, idées,
-améliorations) et neuf jalons transversaux one-shot. Leurs preuves sont
-qualifiées par les owners métier existants et ne sont pas exposées dans la
-projection privée. La continuation Participation (40, 50, …), Exploration
+L'extension runtime `engagement-expansion-v1` est `CURRENT` pour ses neuf
+collections (`mobilisation`, `mesures`, `tri`, `formalites`, `parcours`,
+`parrainage`, `bugs`, `idees`, `ameliorations`) et ses neuf jalons one-shot
+(`terrain_cartographie`, `terrain_apprentissage`, `bilan_complet`,
+`mobilisation_responsable`, `terrain_produit`, `feedback_polyvalent`,
+`parrain_actif`, `terrain_zones_propres`, `contributeur_complet`). Leurs faits
+sont calculés côté serveur par la politique pure, qualifiés par les owners
+métier existants et persistés par la réconciliation canonique ; l'extension ne
+crée ni solde XP ni permission distincts. Le catalogue privé expose les
+collections depuis la projection `progression.summary`. La continuation
+Participation (40, 50, …), Exploration
 (60, 70, …) et Zones propres (50, 60, …) est CURRENT. L'extension XP
 Apprentissage au-delà des seuils existants reste `PLAN`, faute de preuve
 individuelle serveur anti-rejeu. Les mécaniques conditionnelles du tableau

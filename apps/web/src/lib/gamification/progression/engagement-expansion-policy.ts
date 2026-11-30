@@ -1,4 +1,4 @@
-/** Candidate policy for the existing gamification registry and ledger. No I/O. */
+/** CURRENT policy for the existing gamification registry and ledger. No I/O. */
 export const ENGAGEMENT_POLICY_VERSION = "engagement-expansion-v1";
 export const PROOF_KINDS = [
   "mobilized", "measured", "sorted", "formalities", "documented_route",

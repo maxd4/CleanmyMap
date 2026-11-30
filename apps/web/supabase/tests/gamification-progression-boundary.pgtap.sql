@@ -1,6 +1,6 @@
 begin;
 
-select plan(57);
+select plan(65);
 
 -- The projection is server-owned. The assertions below verify the effective
 -- grants first, then use the real reconciliation RPC for producer behavior.
@@ -265,6 +265,34 @@ set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select set_config('request.jwt.claim.role', 'anon', true);
 select throws_ok($$select public.apply_gamification_reconciliation('m7c-owner-a', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '{}'::bigint[], null, null, null, null)$$, '42501', null, 'anon cannot invoke reconciliation');
+
+-- Expansion mechanics are qualified in the server TypeScript policy. PostgreSQL
+-- owns the authenticated boundary and atomic persistence of those composite
+-- facts; it does not reimplement their eligibility rules.
+reset role;
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role","sub":"system"}', true);
+select set_config('request.jwt.claim.role', 'service_role', true);
+select is((public.apply_gamification_reconciliation(
+  'm7c-expansion-owner', '[]'::jsonb,
+  '[{"event_type":"engagement_milestone_unlock","source_table":"engagement_composite","source_id":"engagement_milestone:terrain_cartographie:once","status_phase":"validated","weight":1,"xp_base":0.5,"xp_awarded":0.5,"occurred_on":"2026-10-26","metadata":{"gamificationEngine":"CURRENT_RECONCILABLE","logicalId":"m7c-expansion-owner:engagement_milestone:terrain_cartographie:engagement_composite:engagement_milestone:terrain_cartographie:once::validated","mechanicId":"engagement_milestone:terrain_cartographie","policyVersion":"engagement-expansion-v1","proofs":[{"kind":"participation","sourceTable":"action_participants","sourceId":"participant-1","occurredOn":"2026-10-25"},{"kind":"cartography","sourceTable":"action_geometry_contributions","sourceId":"geometry-1","occurredOn":"2026-10-26"}]}}]'::jsonb,
+  '[]'::jsonb, '{}'::bigint[], null,
+  '{"xp_total":0.5,"xp_pending":0,"xp_validated":0.5,"current_level":1,"potential_level":1,"current_applied_rules_revision":18}'::jsonb,
+  '{"reconciliationId":"m7c-expansion-receipt","occurredAt":"2026-10-26T12:00:00Z","hasUserVisibleChanges":true}', null
+) ->> 'status'), 'applied', 'the trusted expansion projection is applied through the existing ledger RPC');
+select is((select count(*)::integer from public.progression_events where user_id = 'm7c-expansion-owner' and event_type = 'engagement_milestone_unlock' and source_table = 'engagement_composite' and source_id = 'engagement_milestone:terrain_cartographie:once' and status_phase = 'validated'), 1, 'composite expansion identity persists exactly once for its owner');
+select is((select xp_validated::numeric from public.progression_profiles where user_id = 'm7c-expansion-owner'), 0.5::numeric, 'expansion XP is reflected once in the profile projection');
+select is((select current_applied_rules_revision from public.progression_profiles where user_id = 'm7c-expansion-owner'), 18::bigint, 'expansion projection records the current rules revision');
+select is((select count(*)::integer from public.app_notifications where user_id = 'm7c-expansion-owner' and type = 'gamification_reconciliation' and payload ->> 'reconciliationId' = 'm7c-expansion-receipt'), 1, 'expansion application stores its deterministic reconciliation receipt');
+select is((public.apply_gamification_reconciliation(
+  'm7c-expansion-owner',
+  (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'event_type', event_type, 'source_table', source_table, 'source_id', source_id, 'status_phase', status_phase, 'weight', weight, 'xp_base', xp_base, 'xp_awarded', xp_awarded, 'occurred_on', occurred_on, 'metadata', metadata) order by id), '[]'::jsonb) from public.progression_events where user_id = 'm7c-expansion-owner'),
+  '[]'::jsonb, '[]'::jsonb, '{}'::bigint[], (select updated_at from public.progression_profiles where user_id = 'm7c-expansion-owner'),
+  '{"xp_total":0,"xp_pending":0,"xp_validated":0,"current_level":1,"potential_level":1,"current_applied_rules_revision":18}'::jsonb,
+  '{"reconciliationId":"m7c-expansion-receipt","occurredAt":"2026-10-26T12:00:00Z","hasUserVisibleChanges":true}', null
+) ->> 'status'), 'applied', 'revoking an invalidated expansion proof reconciles normally');
+select is((select count(*)::integer from public.progression_events where user_id = 'm7c-expansion-owner' and event_type = 'engagement_milestone_unlock'), 0, 'revoked expansion proof removes the stale reward event');
+select is((select xp_total::numeric from public.progression_profiles where user_id = 'm7c-expansion-owner'), 0::numeric, 'revoking an expansion proof removes its XP from the profile');
 
 select * from finish();
 rollback;
