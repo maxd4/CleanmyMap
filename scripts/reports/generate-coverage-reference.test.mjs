@@ -259,7 +259,7 @@ function writePublicationProof(scopeRoot, scope, { candidate = auditedSha, candi
       targeted.fingerprint = createHash("sha256").update(JSON.stringify(targeted)).digest("hex");
       return targeted;
     })() } : {}),
-    ...(scope === "node" || scope === "python" ? {
+    ...(scope === "node" || scope === "python" || scope === "mobile" ? {
       candidateIdentity: {
         version: 1,
         method: "git-tree-v1",
