@@ -105,7 +105,7 @@
     {
       "file": "candidates/apps/mobile/features/account/account.tsx",
       "kind": "file",
-      "sha256": "12cda5a355c6e1b3792a5cea0286e818836c49170fad65d59ad698816ada708a",
+      "sha256": "dd4d1d94f6cf9b91b2001117d48af8c51a90677550e07082f02aa75977d88210",
       "targetPaths": [
         "apps/mobile/features/account/account.tsx"
       ],
@@ -113,7 +113,7 @@
         "apps/mobile/features/account/account.tsx": "11233ac6976e52c2d2b5a1ff46f8ba301942ece63eb1356937e72a4d7b8986d2"
       },
       "targetFingerprints": {
-        "apps/mobile/features/account/account.tsx": "12cda5a355c6e1b3792a5cea0286e818836c49170fad65d59ad698816ada708a"
+        "apps/mobile/features/account/account.tsx": "dd4d1d94f6cf9b91b2001117d48af8c51a90677550e07082f02aa75977d88210"
       }
     },
     {
@@ -259,7 +259,7 @@
     {
       "file": "candidates/apps/mobile/features/discovery/public-action-detail.tsx",
       "kind": "file",
-      "sha256": "3a0d30fd7630f0a8d336546ab06822bd4db078dc4402a0e9847b272a019ae8d5",
+      "sha256": "2897405bc360c5a7413e44f599e155f9628ba0355018c64dd1a0eaca3ed17f70",
       "targetPaths": [
         "apps/mobile/features/discovery/public-action-detail.tsx"
       ],
@@ -267,7 +267,7 @@
         "apps/mobile/features/discovery/public-action-detail.tsx": null
       },
       "targetFingerprints": {
-        "apps/mobile/features/discovery/public-action-detail.tsx": "3a0d30fd7630f0a8d336546ab06822bd4db078dc4402a0e9847b272a019ae8d5"
+        "apps/mobile/features/discovery/public-action-detail.tsx": "2897405bc360c5a7413e44f599e155f9628ba0355018c64dd1a0eaca3ed17f70"
       }
     },
     {
@@ -968,6 +968,90 @@
       },
       "targetFingerprints": {
         "apps/mobile/tests/harvest-contract.test.ts": "f500d8510df8e1fa6681af9c6b52f281d24ba4775bce5f0282ef85a606ac8b79"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/actions/action-participation-contract.ts",
+      "kind": "file",
+      "sha256": "cb9de9bef54069f8cd1139edd0043c55406763fa7a9d45696300add4373a9d27",
+      "targetPaths": [
+        "apps/mobile/features/actions/action-participation-contract.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/actions/action-participation-contract.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/actions/action-participation-contract.ts": "cb9de9bef54069f8cd1139edd0043c55406763fa7a9d45696300add4373a9d27"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/actions/public-action-participation-panel.tsx",
+      "kind": "file",
+      "sha256": "76dd8bc38105f475d9fa9e542f876119d4d80ef09fc15bb5dccc9b0caff18263",
+      "targetPaths": [
+        "apps/mobile/features/actions/public-action-participation-panel.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/actions/public-action-participation-panel.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/actions/public-action-participation-panel.tsx": "76dd8bc38105f475d9fa9e542f876119d4d80ef09fc15bb5dccc9b0caff18263"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/action-participation-contract.test.ts",
+      "kind": "test",
+      "sha256": "38d1e83c5375d680ade5b917138e2d98378022203eedc15f819c9b036afd327c",
+      "targetPaths": [
+        "apps/mobile/tests/action-participation-contract.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/action-participation-contract.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/action-participation-contract.test.ts": "38d1e83c5375d680ade5b917138e2d98378022203eedc15f819c9b036afd327c"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/account/progression-view.ts",
+      "kind": "file",
+      "sha256": "f80844384d763021e31ee8c707fc713d96f759178e219159698a32a090be1ea7",
+      "targetPaths": [
+        "apps/mobile/features/account/progression-view.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/account/progression-view.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/account/progression-view.ts": "f80844384d763021e31ee8c707fc713d96f759178e219159698a32a090be1ea7"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/features/account/progression-screen.tsx",
+      "kind": "file",
+      "sha256": "21c775b9418aa8462ad84caa28c3591a50680e925f24ada0ad5c1621fa00f026",
+      "targetPaths": [
+        "apps/mobile/features/account/progression-screen.tsx"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/features/account/progression-screen.tsx": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/features/account/progression-screen.tsx": "21c775b9418aa8462ad84caa28c3591a50680e925f24ada0ad5c1621fa00f026"
+      }
+    },
+    {
+      "file": "candidates/apps/mobile/tests/progression-view.test.ts",
+      "kind": "test",
+      "sha256": "f6b612fabfd2a4b00914217ab8b5adcaf3ba5918c2d332e6bc0cd3064cfa3e4d",
+      "targetPaths": [
+        "apps/mobile/tests/progression-view.test.ts"
+      ],
+      "sourceFingerprints": {
+        "apps/mobile/tests/progression-view.test.ts": null
+      },
+      "targetFingerprints": {
+        "apps/mobile/tests/progression-view.test.ts": "f6b612fabfd2a4b00914217ab8b5adcaf3ba5918c2d332e6bc0cd3064cfa3e4d"
       }
     }
   ]
