@@ -36,10 +36,10 @@ insert into public.profiles (id, display_name, role_label) values
 on conflict (id) do nothing;
 insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, location_label, mode, state, starts_at, regulation_version, public_visibility) values
   ('b1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', 'Chat event one', 'Paris', 'casual', 'registration_open', now(), 'chat-v1', 'published'),
-  ('b1000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', 'Chat event two', 'Lyon', 'casual', 'certified', now(), 'chat-v1', 'published'),
+  ('b1000000-0000-4000-8000-000000000002', 'a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', 'Chat event two', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'published'),
   ('b1000000-0000-4000-8000-000000000003', 'a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', 'Chat draft event', 'Lyon', 'casual', 'draft', now(), 'chat-v1', 'private'),
-  ('b1000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', 'Chat cancelled event', 'Lyon', 'casual', 'cancelled', now(), 'chat-v1', 'private'),
-  ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'archived', now(), 'chat-v1', 'private');
+  ('b1000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', 'Chat cancelled event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private'),
+  ('b1000000-0000-4000-8000-000000000005', 'a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', 'Chat archived event', 'Lyon', 'casual', 'registration_open', now(), 'chat-v1', 'private');
 
 insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
@@ -49,6 +49,19 @@ insert into public.spogomi_participants (event_id, external_reference, display_n
   ('b1000000-0000-4000-8000-000000000005', 'chat-archived-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-unlinked', 'Unlinked', 'registered', 'unlinked', null),
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-withdrawn', 'Withdrawn', 'withdrawn', 'unlinked', null);
+
+update public.spogomi_events
+set state = case id
+  when 'b1000000-0000-4000-8000-000000000002' then 'certified'
+  when 'b1000000-0000-4000-8000-000000000004' then 'cancelled'
+  when 'b1000000-0000-4000-8000-000000000005' then 'archived'
+  else state
+end
+where id in (
+  'b1000000-0000-4000-8000-000000000002',
+  'b1000000-0000-4000-8000-000000000004',
+  'b1000000-0000-4000-8000-000000000005'
+);
 
 set local role service_role;
 

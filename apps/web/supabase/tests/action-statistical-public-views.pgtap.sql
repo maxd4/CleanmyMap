@@ -1,6 +1,6 @@
 begin;
 
-select plan(51);
+select plan(63);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -171,16 +171,39 @@ select ok(
    where id = '00000000-0000-0000-0000-000000000705'),
   'anon RPC retains allowlisted preparation fields and excludes private preparation metadata'
 );
-select ok(
-  (select observed_coverage -> 'coordinates' = '[[[2.35,48.85],[2.36,48.86]]]'::jsonb
-     and not (observed_coverage ? 'traceCount')
-     and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
-     and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
-     and observed_coverage ->> 'coverageVersion' = 'observed-traces-v1'
-     and observed_coverage::text not like '%private-%'
-   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+select is(
+  (select observed_coverage -> 'coordinates' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  'anon RPC retains observed geometry and allowed sources without private coverage metadata'
+  '[[[2.35,48.85],[2.36,48.86]]]'::jsonb,
+  'anon RPC retains only public numeric coordinate pairs'
+);
+select ok(
+  (select not (observed_coverage ? 'traceCount') from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'anon RPC omits non-integer trace counts'
+);
+select is(
+  (select observed_coverage -> 'individualDistancesKm' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  '[1.25]'::jsonb,
+  'anon RPC retains only non-negative numeric distances'
+);
+select is(
+  (select observed_coverage -> 'sources' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  '["gps_tracking"]'::jsonb,
+  'anon RPC retains allowlisted geometry sources'
+);
+select is(
+  (select observed_coverage ->> 'coverageVersion' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'observed-traces-v1',
+  'anon RPC forces the canonical coverage version'
+);
+select ok(
+  (select observed_coverage::text not like '%private-%' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'anon RPC excludes nested private coverage metadata'
 );
 select ok(
   (select notes like '%Texte public du lieu%' and notes like '%Association publique%'
@@ -238,16 +261,39 @@ select ok(
    where id = '00000000-0000-0000-0000-000000000705'),
   'authenticated RPC excludes private action note metadata'
 );
-select ok(
-  (select observed_coverage -> 'coordinates' = '[[[2.35,48.85],[2.36,48.86]]]'::jsonb
-     and not (observed_coverage ? 'traceCount')
-     and observed_coverage -> 'individualDistancesKm' = '[1.25]'::jsonb
-     and observed_coverage -> 'sources' = '["gps_tracking"]'::jsonb
-     and observed_coverage ->> 'coverageVersion' = 'observed-traces-v1'
-     and observed_coverage::text not like '%private-%'
-   from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+select is(
+  (select observed_coverage -> 'coordinates' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
    where id = '00000000-0000-0000-0000-000000000705'),
-  'authenticated RPC retains observed geometry and allowed sources without private coverage metadata'
+  '[[[2.35,48.85],[2.36,48.86]]]'::jsonb,
+  'authenticated RPC retains only public numeric coordinate pairs'
+);
+select ok(
+  (select not (observed_coverage ? 'traceCount') from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'authenticated RPC omits non-integer trace counts'
+);
+select is(
+  (select observed_coverage -> 'individualDistancesKm' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  '[1.25]'::jsonb,
+  'authenticated RPC retains only non-negative numeric distances'
+);
+select is(
+  (select observed_coverage -> 'sources' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  '["gps_tracking"]'::jsonb,
+  'authenticated RPC retains allowlisted geometry sources'
+);
+select is(
+  (select observed_coverage ->> 'coverageVersion' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'observed-traces-v1',
+  'authenticated RPC forces the canonical coverage version'
+);
+select ok(
+  (select observed_coverage::text not like '%private-%' from public.actions_map_feed(null, null, null, null, 12, null, null, array['action'], null, 80)
+   where id = '00000000-0000-0000-0000-000000000705'),
+  'authenticated RPC excludes nested private coverage metadata'
 );
 select ok(
   (select notes like '%Texte public du lieu%' and notes not like '%private-%'
@@ -370,9 +416,15 @@ set status = 'approved', action_phase = 'post_action_complete', review_state = '
 where id = '00000000-0000-0000-0000-000000000705';
 select is(
   (select count(*) from public.action_statistical_versions
+   where action_id = '00000000-0000-0000-0000-000000000705' and is_current),
+  1::bigint,
+  'rehabilitation leaves exactly one authoritative statistical snapshot'
+);
+select is(
+  (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
   1::bigint,
-  'rehabilitation with the same published payload does not create a snapshot'
+  'rehabilitation with the same published payload does not create a historical duplicate'
 );
 
 set local role anon;
@@ -413,9 +465,15 @@ select is(
 set local role service_role;
 select is(
   (select count(*) from public.action_statistical_versions
+   where action_id = '00000000-0000-0000-0000-000000000705' and is_current),
+  1::bigint,
+  'revocation preserves one authoritative current snapshot'
+);
+select is(
+  (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
   1::bigint,
-  'revocation preserves the authoritative snapshot and its historical values'
+  'revocation preserves the original snapshot without adding a historical duplicate'
 );
 
 select * from finish();
