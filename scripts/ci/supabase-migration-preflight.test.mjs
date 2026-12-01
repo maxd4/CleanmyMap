@@ -310,6 +310,62 @@ test("selects map projection proofs by modified contract, not shared table refer
   ]);
 });
 
+test("readLocalMigrations includes GRANT, REVOKE and TRIGGER targets before selecting proofs", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-supabase-modified-privilege-targets-"));
+  try {
+    writeFileSync(resolve(directory, "20261201000001_map_projection.sql"), `
+      create or replace function public.actions_map_feed()
+      returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
+    `);
+    writeFileSync(resolve(directory, "20261201000002_mixed_map_grant.sql"), `
+      create or replace function public.actions_map_feed()
+      returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
+      grant select on table private.organizer_notes to anon;
+      revoke update on table public.actions from anon;
+    `);
+    writeFileSync(resolve(directory, "20261201000003_trigger_targets.sql"), `
+      create trigger organizer_notes_audit before update on private.organizer_notes
+        for each row execute function private.audit_organizer_notes();
+      alter trigger organizer_notes_audit on private.organizer_notes rename to organizer_notes_audit_v2;
+      drop trigger if exists organizer_notes_audit_v2 on private.organizer_notes;
+    `);
+    writeFileSync(resolve(directory, "20261201000004_unresolved_grant.sql"), `
+      grant select on all tables in schema private to anon;
+    `);
+    writeFileSync(resolve(directory, "20261201000005_unresolved_trigger.sql"), `
+      do $$ begin
+        execute format('create trigger %I before update on %I.%I for each row execute function private.audit_row()', 'dynamic_audit', 'private', 'organizer_notes');
+      end $$;
+    `);
+
+    const analyses = readLocalMigrations(directory);
+    const projection = analyses.find(({ id }) => id === "20261201000001");
+    const mixed = analyses.find(({ id }) => id === "20261201000002");
+    const trigger = analyses.find(({ id }) => id === "20261201000003");
+    const unresolvedGrant = analyses.find(({ id }) => id === "20261201000004");
+    const unresolvedTrigger = analyses.find(({ id }) => id === "20261201000005");
+
+    assert.deepEqual(proofFilesForMigration(projection).sort(), [
+      "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+      "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
+    ]);
+    assert.ok(mixed.modifiedObjects.includes("private.organizer_notes"));
+    assert.ok(mixed.modifiedObjects.includes("public.actions"));
+    assert.equal(mixed.grantChanges, true);
+    assert.equal(mixed.riskClass, "SENSITIVE");
+    assert.ok(proofFilesForMigration(mixed).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
+    assert.ok(trigger.modifiedObjects.includes("private.organizer_notes"));
+    assert.equal(trigger.triggerChanges, true);
+    assert.ok(proofFilesForMigration(trigger).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
+    assert.ok(unresolvedGrant.modifiedObjects.includes("__unresolved_modified_object__"));
+    assert.ok(proofFilesForMigration(unresolvedGrant).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
+    assert.ok(unresolvedTrigger.modifiedObjects.includes("__unresolved_modified_object__"));
+    assert.ok(proofFilesForMigration(unresolvedTrigger).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("classifies effective migration changes instead of risk words in comments", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "cmm-migration-risk-"));
   try {

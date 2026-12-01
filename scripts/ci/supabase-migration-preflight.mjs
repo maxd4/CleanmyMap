@@ -113,12 +113,46 @@ function extractReferencedObjects(sql) {
   return [...new Set(references)];
 }
 
+const UNRESOLVED_MODIFIED_OBJECT = "__unresolved_modified_object__";
+
+function extractPrivilegeTargets(statement) {
+  const onClause = statement.match(/\bon\s+([\s\S]+)$/i)?.[1];
+  if (!onClause) return [UNRESOLVED_MODIFIED_OBJECT];
+  const objectKind = onClause.match(/^(?:all\s+)?(tables?|sequences?|functions?|procedures?|routines?|types?|domains?|schemas?|databases?|languages?|large\s+objects?|foreign\s+data\s+wrappers?|foreign\s+servers?)\s+/i);
+  if (!objectKind) return [UNRESOLVED_MODIFIED_OBJECT];
+  const kind = objectKind[1].toLowerCase();
+  const targets = onClause.slice(objectKind[0].length).split(/\s+(?:to|from|granted\s+by|cascade|restrict)\b/i, 1)[0].trim();
+  if (/^all\b/i.test(onClause) || ["schemas", "schema", "databases", "database", "languages", "large objects", "foreign data wrappers", "foreign servers"].includes(kind)) {
+    return [UNRESOLVED_MODIFIED_OBJECT];
+  }
+  const targetList = targets.match(/^((?:(?:(?:[a-z_][a-z0-9_$]*)\.)?[a-z_][a-z0-9_$]*(?:\s*\([^)]*\))?)(?:\s*,\s*(?:(?:[a-z_][a-z0-9_$]*)\.)?[a-z_][a-z0-9_$]*(?:\s*\([^)]*\))?)*)$/i)?.[1];
+  if (!targetList) return [UNRESOLVED_MODIFIED_OBJECT];
+  return targetList.split(/\s*,\s*/).map((target) => {
+    const name = target.match(/^(?:(?<schema>[a-z_][a-z0-9_$]*)\.)?(?<object>[a-z_][a-z0-9_$]*)/i);
+    if (!name) return UNRESOLVED_MODIFIED_OBJECT;
+    return `${(name.groups.schema ?? "public").toLowerCase()}.${name.groups.object.toLowerCase()}`;
+  });
+}
+
+function extractTriggerTargets(statement) {
+  if (!/\b(?:create|drop|alter)\s+(?:constraint\s+)?trigger\b/i.test(statement)) return [];
+  const target = statement.match(/\b(?:create\s+(?:constraint\s+)?trigger\s+[a-z_][a-z0-9_$]*[\s\S]*?\bon|(?:drop|alter)\s+(?:constraint\s+)?trigger\s+(?:if\s+exists\s+)?[a-z_][a-z0-9_$]*\s+on)\s+(?:only\s+)?(?:(?<schema>[a-z_][a-z0-9_$]*)\.)?(?<object>[a-z_][a-z0-9_$]*)\b/i);
+  if (!target) return [UNRESOLVED_MODIFIED_OBJECT];
+  return [`${(target.groups.schema ?? "public").toLowerCase()}.${target.groups.object.toLowerCase()}`];
+}
+
 function extractModifiedObjects(sql) {
   const objects = new Set(extractCreatedObjects(sql));
   const ddl = /\b(?:alter|drop)\s+(?:table|function|procedure|view|materialized\s+view|type|sequence)\s+(?:if\s+exists\s+)?(?:(public|private)\.)?([a-z0-9_]+)/gi;
   for (const match of sql.matchAll(ddl)) objects.add(`${(match[1] ?? "public").toLowerCase()}.${match[2].toLowerCase()}`);
   const policyTarget = /\b(?:create|alter|drop)\s+policy\s+[a-z0-9_]+\s+on\s+(?:(public|private)\.)?([a-z0-9_]+)/gi;
   for (const match of sql.matchAll(policyTarget)) objects.add(`${(match[1] ?? "public").toLowerCase()}.${match[2].toLowerCase()}`);
+  for (const statement of splitSqlStatements(sql)) {
+    if (/^\s*(?:grant|revoke)\b/i.test(statement)) {
+      for (const target of extractPrivilegeTargets(statement)) objects.add(target);
+    }
+    for (const target of extractTriggerTargets(statement)) objects.add(target);
+  }
   return [...objects];
 }
 
