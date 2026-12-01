@@ -16,4 +16,11 @@ describe('participation from an exact action', () => {
     expect(verifyParticipationMutation({ participationStatus: 'pending' }, 'claim')).toBe('pending')
     expect(() => verifyParticipationMutation({ participationStatus: 'confirmed' }, 'cancel')).toThrow()
   })
+  it('refuses foreign history, malformed capabilities and invalid statuses', () => {
+    expect(() => decodeActionParticipation({ ...projection, participation: { id: 'b' } }, 'a', 'result')).toThrow()
+    expect(() => decodeActionParticipation({ ...projection, canJoin: 'true' }, 'a', 'invitation')).toThrow()
+    expect(() => decodeActionParticipation({ ...projection, action: { ...projection.action, participationStatus: 1 } }, 'a', 'invitation')).toThrow()
+    expect(verifyParticipationMutation({ participationStatus: 'cancelled' }, 'cancel')).toBe('cancelled')
+    expect(() => verifyParticipationMutation({}, 'join')).toThrow()
+  })
 })

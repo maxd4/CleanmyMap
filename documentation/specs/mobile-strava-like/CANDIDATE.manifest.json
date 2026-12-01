@@ -427,7 +427,7 @@
     {
       "file": "candidates/apps/mobile/tests/notification-inbox-contract.test.ts",
       "kind": "file",
-      "sha256": "bfa3c3fe82047d5239679033bb6de067048466bae2c21d9ff12ef7e03348be2e",
+      "sha256": "075b6d31c999a689440d22c714e70efa231581fec915065c2cac47d862b018b0",
       "targetPaths": [
         "apps/mobile/tests/notification-inbox-contract.test.ts"
       ],
@@ -435,7 +435,7 @@
         "apps/mobile/tests/notification-inbox-contract.test.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/tests/notification-inbox-contract.test.ts": "bfa3c3fe82047d5239679033bb6de067048466bae2c21d9ff12ef7e03348be2e"
+        "apps/mobile/tests/notification-inbox-contract.test.ts": "075b6d31c999a689440d22c714e70efa231581fec915065c2cac47d862b018b0"
       }
     },
     {
@@ -567,7 +567,7 @@
     {
       "file": "candidates/apps/mobile/tests/geometry-preview.test.ts",
       "kind": "file",
-      "sha256": "1a9d93e624b3fc5dfe1528513b20982ce1b79818e58ce84e16fc47108dd9be47",
+      "sha256": "1f07467a59d7698f3c7cdeb50ba0b38d3f1406c9223c32f4c201ad989ac8bbc4",
       "targetPaths": [
         "apps/mobile/tests/geometry-preview.test.ts"
       ],
@@ -575,7 +575,7 @@
         "apps/mobile/tests/geometry-preview.test.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/tests/geometry-preview.test.ts": "1a9d93e624b3fc5dfe1528513b20982ce1b79818e58ce84e16fc47108dd9be47"
+        "apps/mobile/tests/geometry-preview.test.ts": "1f07467a59d7698f3c7cdeb50ba0b38d3f1406c9223c32f4c201ad989ac8bbc4"
       }
     },
     {
@@ -1001,7 +1001,7 @@
     {
       "file": "candidates/apps/mobile/tests/action-participation-contract.test.ts",
       "kind": "test",
-      "sha256": "38d1e83c5375d680ade5b917138e2d98378022203eedc15f819c9b036afd327c",
+      "sha256": "3abe9411bf7d2013299dc46105acf86ec4a242910172987a36ac5784b6d8eeef",
       "targetPaths": [
         "apps/mobile/tests/action-participation-contract.test.ts"
       ],
@@ -1009,7 +1009,7 @@
         "apps/mobile/tests/action-participation-contract.test.ts": null
       },
       "targetFingerprints": {
-        "apps/mobile/tests/action-participation-contract.test.ts": "38d1e83c5375d680ade5b917138e2d98378022203eedc15f819c9b036afd327c"
+        "apps/mobile/tests/action-participation-contract.test.ts": "3abe9411bf7d2013299dc46105acf86ec4a242910172987a36ac5784b6d8eeef"
       }
     },
     {
