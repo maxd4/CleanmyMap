@@ -143,7 +143,7 @@ function staticResourceDependencies(file, root) {
     ts.forEachChild(node, collectInitializers);
   };
   collectInitializers(source);
-  const resourceExtensions = /\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?)$/i;
+  const resourceExtensions = /\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?|ps1)$/i;
   const executableExtensions = /\.(?:[cm]?[jt]sx?|ps1)$/i;
   const addPath = (value, relativeToImporter, extensions = resourceExtensions) => {
     if (typeof value !== "string" || !extensions.test(value)) return;
@@ -187,8 +187,9 @@ function staticResourceDependencies(file, root) {
       if (["spawn", "spawnSync", "execFile", "execFileSync", "fork"].includes(calledName)) {
         const inspectCommandArgument = (argument) => {
           const visitArgument = (child) => {
-            if ((ts.isStringLiteralLike(child) || ts.isNoSubstitutionTemplateLiteral(child)) && executableExtensions.test(child.text)) {
-              addPath(child.text, false, executableExtensions);
+            if (ts.isStringLiteralLike(child) || ts.isNoSubstitutionTemplateLiteral(child)) {
+              const value = child.text.startsWith("--script=") ? child.text.slice("--script=".length) : child.text;
+              if (executableExtensions.test(value)) addPath(value, false, executableExtensions);
             }
             ts.forEachChild(child, visitArgument);
           };
@@ -215,7 +216,7 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
   if (normalizedChangedFiles.some((file) => /(?:^|\/)(?:package(?:-lock)?|tsconfig(?:\.[^/]*)?)\.json$/i.test(file))) {
     return { files: [...allFiles], reason: "configuration change requires full suite" };
   }
-  if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file) && !/\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?)$/i.test(file))) {
+  if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file) && !/\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?|ps1)$/i.test(file))) {
     return { files: [...allFiles], reason: "non-source change requires full suite" };
   }
   try {

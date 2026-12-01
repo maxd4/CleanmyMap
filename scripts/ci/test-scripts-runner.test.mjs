@@ -234,7 +234,7 @@ test("DEVELOPMENT selects hook-policy for a mixed AGENTS.md and independent-scri
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-mixed-governance-fixture-"));
   try {
     const files = {
-      "scripts/ci/hook-policy.test.mjs": 'import { spawnSync } from "node:child_process";\nasync function readRepoFile(path) { return await import("node:fs/promises").then(({ readFile }) => readFile(path, "utf8")); }\nawait readRepoFile("AGENTS.md");\nspawnSync(process.execPath, ["scripts/ci/pre_push_guard.ps1"]);\n',
+      "scripts/ci/hook-policy.test.mjs": 'import { spawnSync } from "node:child_process";\nasync function readRepoFile(path) { return await import("node:fs/promises").then(({ readFile }) => readFile(path, "utf8")); }\nawait readRepoFile("AGENTS.md");\nspawnSync(process.execPath, ["--script=scripts/ci/pre_push_guard.ps1"]);\n',
       "scripts/ci/independent.test.mjs": 'import "./independent.mjs";\n',
       "scripts/ci/independent.mjs": "export const value = true;\n",
       "scripts/ci/pre_push_guard.ps1": "fixture guard\n",
@@ -251,8 +251,8 @@ test("DEVELOPMENT selects hook-policy for a mixed AGENTS.md and independent-scri
       reason: "transitive imports and statically consumed resources",
     });
     assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/pre_push_guard.ps1"], root: fixtureRoot }), {
-      files: allFiles,
-      reason: "non-source change requires full suite",
+      files: ["scripts/ci/hook-policy.test.mjs"],
+      reason: "transitive imports and statically consumed resources",
     });
   } finally {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
