@@ -227,6 +227,18 @@ describe("server identity resolution", () => {
     await expect(getCurrentUserIdentity()).resolves.toMatchObject({ userId: "user-1", currentLevel: 1 });
   });
 
+  it("supports strict read-only identity resolution for reconciliation", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user-1" });
+    mocks.clerkClient.mockResolvedValue({ users: { getUser: vi.fn().mockResolvedValue(clerkUser()) } });
+    await expect(getCurrentUserIdentity({ userId: "user-1", strict: true, readOnly: true }))
+      .resolves.toMatchObject({ userId: "user-1", role: "admin" });
+    expect(mocks.syncClerkUserToSupabase).not.toHaveBeenCalled();
+
+    installSupabaseReads({ profile: { data: null, error: new Error("profile unavailable") } });
+    await expect(getCurrentUserIdentity({ userId: "user-1", strict: true, readOnly: true }))
+      .rejects.toThrow("profile unavailable");
+  });
+
   it("uses the explicit local bypass identity without consulting Clerk", async () => {
     mocks.shouldUseDevAuthBypass.mockReturnValue(true);
     mocks.getDevAuthBypassRole.mockReturnValue("admin");

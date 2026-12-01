@@ -105,16 +105,18 @@ export async function getClerkUser(
   }
 }
 
-async function loadUserCurrentLevel(userId: string): Promise<number> {
+async function loadUserCurrentLevel(userId: string, strict: boolean): Promise<number> {
   try {
     const supabase = getSupabaseServerClient(true);
     const result = await supabase.from("progression_profiles").select("current_level").eq("user_id", userId).maybeSingle();
+    if (result.error && strict) throw result.error;
     if (result.error) {
       return 1;
     }
     const level = Number((result.data as { current_level?: unknown } | null)?.current_level ?? 1);
     return Number.isFinite(level) && level >= 1 ? Math.trunc(level) : 1;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return 1;
   }
 }
@@ -125,7 +127,7 @@ type StoredProfileRow = {
   handle: string | null;
 };
 
-async function loadStoredProfile(userId: string): Promise<StoredProfileRow | null> {
+async function loadStoredProfile(userId: string, strict: boolean): Promise<StoredProfileRow | null> {
   try {
     const supabase = getSupabaseServerClient(true);
     const result = await supabase
@@ -134,10 +136,12 @@ async function loadStoredProfile(userId: string): Promise<StoredProfileRow | nul
       .eq("id", userId)
       .maybeSingle();
     if (result.error) {
+      if (strict) throw result.error;
       return null;
     }
     return (result.data as StoredProfileRow | null) ?? null;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   }
 }
@@ -352,21 +356,21 @@ function buildResolvedIdentity(params: {
 
 async function buildAuthenticatedIdentity(
   userId: string,
-  options: { syncActiveRole?: boolean } = {},
+  options: { syncActiveRole?: boolean; readOnly?: boolean; strict?: boolean } = {},
 ): Promise<UserIdentity | null> {
   try {
     const client = await clerkClient();
     const [fetchedUser, currentLevel, storedProfile] = await Promise.all([
       getClerkUser(client, userId),
-      loadUserCurrentLevel(userId),
-      loadStoredProfile(userId),
+      loadUserCurrentLevel(userId, options.strict === true),
+      loadStoredProfile(userId, options.strict === true),
     ]);
     if (fetchedUser.id !== userId) {
       throw new Error("Clerk returned a different user than the authenticated session.");
     }
     if (options.syncActiveRole) {
       await syncActiveRoleProjectionToSupabase(fetchedUser);
-    } else {
+    } else if (!options.readOnly) {
       syncClerkUserToSupabase(fetchedUser, { allowServiceRoleFallback: false }).catch((err) => {
         console.warn(`[Authz] Background sync skipped for ${userId}: ${describeUnknownError(err)}`);
       });
@@ -379,15 +383,16 @@ async function buildAuthenticatedIdentity(
       storedProfile,
     });
   } catch (error) {
+    if (options.strict) throw error;
     console.error("Current user identity resolution failed", error);
     return buildFallbackIdentity(userId);
   }
 }
 
 export async function getCurrentUserIdentity(
-  options?: { userId?: string | null; syncActiveRole?: boolean },
+  options?: { userId?: string | null; syncActiveRole?: boolean; readOnly?: boolean; strict?: boolean },
 ): Promise<UserIdentity | null> {
-  const devBypass = await getDevAuthBypassSession();
+  const devBypass = options?.strict ? null : await getDevAuthBypassSession();
   if (devBypass) {
     return buildDevBypassIdentity(devBypass);
   }

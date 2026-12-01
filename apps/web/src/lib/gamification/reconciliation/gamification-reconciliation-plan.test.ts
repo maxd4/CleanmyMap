@@ -81,6 +81,30 @@ describe("gamification reconciliation plan", () => {
     expect(plan.milestonesRemoved).toEqual(["milestone-a"]);
   });
 
+  it("preserves persisted rights and revision for an unavailable evidence family", () => {
+    const currentRules = rules("v2", "XP_MILESTONE", 2);
+    const preservedFacts: GamificationFacts = {
+      ...facts,
+      preservedMechanicIds: ["mechanic-a"],
+    };
+    const plan = buildGamificationReconciliationPlan({
+      userId: "user-1",
+      rules: currentRules,
+      expected: computeExpectedGamificationState("user-1", preservedFacts, currentRules),
+      persisted: persisted("v1", 1),
+      profile: { xp_total: 1, xp_validated: 1, current_level: 1, potential_level: 1, current_applied_rules_revision: 1 },
+    });
+
+    expect(plan.xpExpected).toBe(1);
+    expect(plan.xpDelta).toBe(0);
+    expect(plan.eventsToAdd).toEqual([]);
+    expect(plan.eventsToUpdate).toEqual([]);
+    expect(plan.eventsToRemove).toEqual([]);
+    expect(plan.rulesRevisionAfter).toBe(1);
+    expect(plan.badgesRemoved).toEqual([]);
+    expect(plan.milestonesRemoved).toEqual([]);
+  });
+
   it("returns a zero diff for a user without facts or persisted events", () => {
     const currentRules = rules("v1", "XP_MILESTONE");
     const emptyFacts: GamificationFacts = { userId: "empty-user", sourceFacts: [] };

@@ -66,6 +66,7 @@ async function loadCurrentGamificationInputs(
 async function loadCurrentGamificationFacts(
   supabase: SupabaseClient,
   userId: string,
+  options: { readOnlyAuthorization?: boolean } = {},
 ): Promise<GamificationFacts> {
   const {
     actions,
@@ -79,6 +80,10 @@ async function loadCurrentGamificationFacts(
     territorialLegendAwardFacts,
   } = await loadCurrentGamificationInputs(supabase, userId);
 
+  const identity = options.readOnlyAuthorization
+    ? await getCurrentUserIdentity({ userId, readOnly: true, strict: true }).catch(() => null)
+    : await getCurrentUserIdentity({ userId }).catch(() => null);
+  const moderationApplicable = canViewModerationProgression(identity, userId);
   const { facts, actionState, quizState, engagementCollections } =
     await buildCurrentGamificationFactState(supabase, userId, {
       actions,
@@ -90,10 +95,7 @@ async function loadCurrentGamificationFacts(
       productFeedback,
       terrainSpecializationEvidence,
       territorialLegendAwardFacts,
-    });
-
-  const identity = await getCurrentUserIdentity({ userId }).catch(() => null);
-  const moderationApplicable = canViewModerationProgression(identity, userId);
+    }, moderationApplicable);
   const applicableMechanicIds = [...new Set(
     GAMIFICATION_REGISTRY
       .filter((mechanic) => mechanic.category !== "NON_GAMIFIED")
@@ -116,6 +118,10 @@ async function loadCurrentGamificationFacts(
       product_feedback: productFeedback.count,
     },
     applicableMechanicIds,
+    preservedMechanicIds: [
+      "learning",
+      ...(moderationApplicable ? [] : ["moderation"]),
+    ],
     engagementCollections,
   };
 }
@@ -124,6 +130,7 @@ async function buildCurrentGamificationFactState(
   supabase: SupabaseClient,
   userId: string,
   inputs: Awaited<ReturnType<typeof loadCurrentGamificationInputs>>,
+  moderationApplicable: boolean,
 ) {
   const {
     actions,
@@ -157,7 +164,7 @@ async function buildCurrentGamificationFactState(
   facts.push(...quizState.facts);
   const communityFacts = await buildParticipationReferralFacts(supabase, userId, participantRows);
   facts.push(...communityFacts);
-  facts.push(...await loadModerationFacts(supabase, userId));
+  if (moderationApplicable) facts.push(...await loadModerationFacts(supabase, userId));
   const engagementProofs = buildEngagementProofSnapshot({
     userId,
     actionProofs: actionState.engagementProofs,

@@ -278,10 +278,16 @@ function diffCurrentAndExpectedEvents(
   persisted: readonly PersistedGamificationEvent[],
 ) {
   const currentPersisted = persisted.filter((event) => isCurrentOwnedEvent(event, rules));
+  const preservedMechanics = new Set(expected.preservedMechanicIds);
   const byIdentity = new Map<string, PersistedGamificationEvent>();
   const eventsToRemove: GamificationEventChange[] = [];
 
   for (const event of currentPersisted) {
+    const metadata = asGamificationMetadata(event.metadata);
+    const mechanicId = typeof metadata.mechanicId === "string"
+      ? metadata.mechanicId
+      : rules.mechanics.find((rule) => rule.eventType === event.event_type)?.mechanicId;
+    if (mechanicId && preservedMechanics.has(mechanicId)) continue;
     const identity = eventIdentity(userId, event);
     if (byIdentity.has(identity)) {
       eventsToRemove.push(changeFromPersisted(userId, event));
@@ -293,6 +299,7 @@ function diffCurrentAndExpectedEvents(
   const eventsToAdd: GamificationEventChange[] = [];
   const eventsToUpdate: GamificationEventChange[] = [];
   for (const expectedEvent of expected.events) {
+    if (preservedMechanics.has(expectedEvent.mechanicId)) continue;
     const existing = byIdentity.get(expectedEvent.logicalId);
     if (!existing) {
       eventsToAdd.push(changeFromExpected(expectedEvent));
@@ -308,6 +315,22 @@ function diffCurrentAndExpectedEvents(
   }
 
   return { currentPersisted, eventsToAdd, eventsToUpdate, eventsToRemove };
+}
+
+function preservedEvents(
+  expected: ExpectedGamificationState,
+  current: readonly PersistedGamificationEvent[],
+  rules: GamificationRulesV1,
+): PersistedGamificationEvent[] {
+  if (expected.preservedMechanicIds.length === 0) return [];
+  const preserved = new Set(expected.preservedMechanicIds);
+  return current.filter((event) => {
+    const metadata = asGamificationMetadata(event.metadata);
+    const mechanicId = typeof metadata.mechanicId === "string"
+      ? metadata.mechanicId
+      : rules.mechanics.find((rule) => rule.eventType === event.event_type)?.mechanicId;
+    return mechanicId !== undefined && preserved.has(mechanicId);
+  });
 }
 
 /** Builds a deterministic, read-only diff. It never touches Supabase. */
@@ -332,10 +355,14 @@ export function buildGamificationReconciliationPlan(params: {
   );
 
   const legacy = params.persisted.filter((event) => !isCurrentOwnedEvent(event, params.rules));
+  const preserved = preservedEvents(params.expected, params.persisted, params.rules);
+  const activeExpected = params.expected.events.filter((event) =>
+    !params.expected.preservedMechanicIds.includes(event.mechanicId),
+  );
   const xpBefore = sumEvents(params.persisted);
-  const xpExpected = sumEvents(legacy) + params.expected.events.reduce((sum, event) => sum + event.xpAwarded, 0);
+  const xpExpected = sumEvents(legacy) + sumEvents(preserved) + activeExpected.reduce((sum, event) => sum + event.xpAwarded, 0);
   const validatedBefore = sumEvents(params.persisted, true);
-  const validatedExpected = sumEvents(legacy, true) + params.expected.events
+  const validatedExpected = sumEvents(legacy, true) + sumEvents(preserved, true) + activeExpected
     .filter((event) => event.statusPhase === "validated")
     .reduce((sum, event) => sum + event.xpAwarded, 0);
   const { levelBefore, levelAfter } = levelsForPlan(
@@ -344,16 +371,24 @@ export function buildGamificationReconciliationPlan(params: {
     validatedExpected,
   );
   const beforeBadges = persistedBadgeIds(currentPersisted, params.rules);
-  const afterBadges = [...params.expected.expectedBadges].sort(compareCanonicalStrings);
+  const afterBadges = [...new Set([
+    ...params.expected.expectedBadges,
+    ...persistedBadgeIds(preserved, params.rules),
+  ])].sort(compareCanonicalStrings);
   const beforeMilestones = persistedMilestoneIds(currentPersisted, params.rules);
-  const afterMilestones = expectedMilestoneIds(params.expected);
+  const afterMilestones = [...new Set([
+    ...expectedMilestoneIds(params.expected),
+    ...persistedMilestoneIds(preserved, params.rules),
+  ])].sort(compareCanonicalStrings);
 
   return {
     userId: params.userId,
     rulesVersionBefore: versionsBefore(currentPersisted),
     rulesVersionAfter: params.rules.version,
     rulesRevisionBefore: params.profile?.current_applied_rules_revision ?? null,
-    rulesRevisionAfter: params.rules.rulesRevision,
+    rulesRevisionAfter: preserved.length > 0
+      ? params.profile?.current_applied_rules_revision ?? params.rules.rulesRevision
+      : params.rules.rulesRevision,
     xpBefore,
     xpExpected,
     xpDelta: xpExpected - xpBefore,
@@ -407,7 +442,7 @@ export async function loadGamificationReconciliationSnapshot(
   rules: GamificationRulesV1 = GAMIFICATION_RULES_V1,
 ): Promise<GamificationReconciliationSnapshot> {
   const [facts, persisted, profile, stats] = await Promise.all([
-    loadCurrentGamificationFacts(supabase, userId),
+    loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true }),
     loadPersistedGamificationEvents(supabase, userId),
     loadProfile(supabase, userId),
     loadUserProgressionStats(supabase, userId),

@@ -204,7 +204,7 @@ async function prepareReconciliationAttempt(
   reasonCategory: GamificationReconciliationReasonCategory | undefined,
   reconciliationId: string | undefined,
 ) {
-  const canonicalFacts = facts ?? await loadCurrentGamificationFacts(supabase, userId);
+  const canonicalFacts = facts ?? await loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true });
   const expected = computeExpectedGamificationState(userId, canonicalFacts, rules);
   const [persisted, profileBefore, stats] = await Promise.all([
     loadPersistedGamificationEvents(supabase, userId),

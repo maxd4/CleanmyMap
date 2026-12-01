@@ -99,6 +99,7 @@ function plan(overrides: Partial<GamificationReconciliationPlan> = {}): Gamifica
       expectedBadges: ["badge-sapphire"],
       progressionCounters: {},
       applicableMechanicIds: ["mechanic-a"],
+      preservedMechanicIds: [],
     } satisfies ExpectedGamificationState,
     currentPersisted: [currentEvent],
     ...overrides,

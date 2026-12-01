@@ -28,10 +28,20 @@ async function loadEnvironment() {
   const filePath = join(APP_DIR, ".env.local");
   const fileValues = existsSync(filePath) ? parseDotEnv(await readFile(filePath, "utf8")) : {};
   const value = (key) => process.env[key]?.trim() || fileValues[key]?.trim() || "";
+  for (const key of [
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "CLERK_SECRET_KEY",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+    "CLERK_IMU_OWNER_USER_ID",
+  ]) {
+    if (!process.env[key] && fileValues[key]) process.env[key] = fileValues[key];
+  }
   const url = value("NEXT_PUBLIC_SUPABASE_URL");
   const serviceRoleKey = value("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceRoleKey) {
-    throw new Error("NEXT_PUBLIC_SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont requis.");
+  if (!url || !serviceRoleKey || !value("CLERK_SECRET_KEY")) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY et CLERK_SECRET_KEY sont requis.");
   }
   return createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -106,6 +116,8 @@ async function main() {
     help();
     return;
   }
+  // Load dotenv before importing application modules that snapshot env.ts.
+  const supabase = await loadEnvironment();
   const { appendAdminOperationAudit } = await import("../src/lib/admin/audit/operation-audit.ts");
   const { GAMIFICATION_RULES_V1 } = await import("../src/lib/gamification/progression/gamification-rules.ts");
   const { loadGamificationReconciliationSnapshot } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-plan.ts");
@@ -113,12 +125,12 @@ async function main() {
   const {
     previewScientificImpactGamification,
     reconcileScientificImpactGamification,
-  } = await import("../src/lib/gamification/scientific-impact-gamification-reconciliation.ts");
+  } = await import("../src/lib/gamification/reconciliation/scientific-impact-gamification-reconciliation.ts");
   const { buildGamificationReconciliationReceipt } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-receipt.ts");
   const { parseGamificationReconcileArgs, runGamificationReconcile } = await import("../src/lib/gamification/reconciliation/gamification-reconcile-runner.ts");
   const args = parseGamificationReconcileArgs(argv);
   const actorUserId = optionValue(argv, "--actor") || "system:gamification-reconcile";
-  const supabase = await loadEnvironment();
+  const previewPlans = [];
   const checkpointFile = args.target === "all" && args.mode === "apply"
     ? checkpointPath(args.resumePath || `${args.runId || `run-${Date.now()}`}.json`)
     : null;
@@ -150,6 +162,7 @@ async function main() {
         });
       return { plan: reconciled.plan, receipt: reconciled.receipt, inserted: reconciled.inserted, updated: reconciled.updated, removed: reconciled.removed };
     },
+    onUserPlan: (plan) => previewPlans.push(publicPlan(plan, null)),
     listUsers: async ({ afterUserId, limit }) => {
       let query = supabase.from("profiles").select("id").order("id", { ascending: true }).limit(limit);
       if (afterUserId) query = query.gt("id", afterUserId);
@@ -190,6 +203,19 @@ async function main() {
     aggregate: initialCheckpoint.aggregate,
   } : undefined);
 
+  let dryRunReport = null;
+  if (args.mode === "dry-run" && args.target === "all") {
+    const reportName = `dry-run-${Date.now()}.json`;
+    const reportPath = join(CHECKPOINT_DIR, reportName);
+    await mkdir(CHECKPOINT_DIR, { recursive: true });
+    await writeFile(reportPath, `${JSON.stringify({
+      rulesVersion: GAMIFICATION_RULES_V1.version,
+      aggregate: result.aggregate,
+      accounts: previewPlans,
+    }, null, 2)}\n`, "utf8");
+    dryRunReport = relative(APP_DIR, reportPath);
+  }
+
   const output = {
     command: "gamification:reconcile",
     mode: args.mode,
@@ -207,8 +233,12 @@ async function main() {
           ),
         }
       : { aggregate: result.aggregate }),
+    ...(dryRunReport ? { dryRunReport } : {}),
   };
   console.log(JSON.stringify(output, null, 2));
+  if (result.aggregate.errors.length > 0) {
+    process.exitCode = 1;
+  }
 }
 
 main().catch((error) => {

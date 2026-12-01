@@ -54,6 +54,7 @@ export type GamificationReconcileDependencies = {
   rulesVersion: string;
   previewUser: (userId: string) => Promise<GamificationReconciliationPlan>;
   applyUser: (userId: string) => Promise<GamificationReconcileUserResult>;
+  onUserPlan?: (plan: GamificationReconciliationPlan) => void | Promise<void>;
   listUsers: (params: { afterUserId: string | null; limit: number }) => Promise<string[]>;
   writeCheckpoint: (checkpoint: GamificationReconcileCheckpoint) => Promise<void>;
   auditApply: (params: {
@@ -223,6 +224,7 @@ async function processUser(
     const result = args.mode === "dry-run"
       ? { plan: await dependencies.previewUser(userId) }
       : await dependencies.applyUser(userId);
+    await dependencies.onUserPlan?.(result.plan);
     addPlanToAggregate(aggregate, result.plan);
     if (args.mode === "apply") {
       await dependencies.auditApply({ runId, userId, plan: result.plan });
@@ -247,6 +249,7 @@ async function runSingleUser(
   const userId = args.userId!;
   if (args.mode === "dry-run") {
     const plan = await dependencies.previewUser(userId);
+    await dependencies.onUserPlan?.(plan);
     addPlanToAggregate(aggregate, plan);
     return { plan };
   }

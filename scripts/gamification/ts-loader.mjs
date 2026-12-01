@@ -65,10 +65,19 @@ export async function load(url, context, nextLoad) {
       shortCircuit: true,
     };
   }
-  if (url.endsWith(".ts") || url.endsWith(".tsx")) {
+  if (url.endsWith(".json")) {
+    const parsed = JSON.parse(await readFile(fileURLToPath(url), "utf8"));
     return {
       format: "module",
-      source: stripTypeScriptTypes(await readFile(fileURLToPath(url), "utf8"), { mode: "strip" }),
+      source: `export default ${JSON.stringify(parsed)};`,
+      shortCircuit: true,
+    };
+  }
+  if (url.endsWith(".ts") || url.endsWith(".tsx")) {
+    const mode = url.endsWith(".tsx") ? "strip" : "transform";
+    return {
+      format: "module",
+      source: stripTypeScriptTypes(await readFile(fileURLToPath(url), "utf8"), { mode }),
       shortCircuit: true,
     };
   }

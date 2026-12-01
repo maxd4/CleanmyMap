@@ -22,6 +22,8 @@ export type GamificationFacts = {
   progressionCounters?: Readonly<Record<string, number>>;
   /** Applicable CURRENT mechanics, including mechanics with no source fact yet. */
   applicableMechanicIds?: readonly string[];
+  /** Mechanics whose evidence is intentionally unavailable; persisted rights must remain untouched. */
+  preservedMechanicIds?: readonly string[];
   engagementCollections?: readonly { id: string; label: string; count: number; currentTier: number; nextTier: number }[];
 };
 
@@ -53,6 +55,7 @@ export type ExpectedGamificationState = {
   expectedBadges: string[];
   progressionCounters: Record<string, number>;
   applicableMechanicIds: string[];
+  preservedMechanicIds: string[];
 };
 
 function safeAmount(value: unknown): number {
@@ -220,5 +223,6 @@ export function computeExpectedGamificationState(
     expectedBadges: [...expectedBadges].sort((left, right) => left < right ? -1 : left > right ? 1 : 0),
     progressionCounters,
     applicableMechanicIds,
+    preservedMechanicIds: [...new Set(facts.preservedMechanicIds ?? [])].sort((a, b) => a.localeCompare(b)),
   };
 }
