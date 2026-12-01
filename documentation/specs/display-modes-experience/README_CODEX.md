@@ -28,18 +28,18 @@ Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DI
    Clerk ni d'un endpoint Supabase; la carte utilisait 200 éléments
    synthétiques. Le rapport n'établit ni comportement authentifié ni
    équivalence avec la production.
-3. **Convergence visuelle — FAIL.** Le pilote public complet sur le
-   `DYNAMIC_CANDIDATE` attesté `4f4d91b0f4d6d2001806f032e7ff3efd43c6cc73`
-   (`treeSha 212ccd0db86f6006fe3c5c182460fde2dec96a7b`) a terminé avec 13
-   PASS, 15 FAIL, 16 SKIP. Diagnostic compact :
-   `artifacts/ci/playwright-diagnostics/4f4d91b0f4d6d2001806f032e7ff3efd43c6cc73/local-16076-9dd89bda-0a92-431c-9c12-45db11f50b42.json`.
-   Les assertions ont détecté des contrastes AA insuffisants sur plusieurs
-   surfaces des familles publiques et du texte dégradé dont le contraste reste
-   non mesurable. Le serveur candidate n'avait pas de configuration Supabase;
+3. **Convergence visuelle — FAIL.** Le pilote desktop public sur le
+   `DYNAMIC_CANDIDATE` attesté `8352ce94fcb3633cf4b3d64f7575a52da36f6a73`
+   (`treeSha dad5b106f050b9f60ce34cdac2a05c8c9cfc131a`) a terminé avec 7
+   PASS, 15 FAIL, 0 SKIP sur 22 cas. Diagnostic compact :
+   `artifacts/ci/playwright-diagnostics/8352ce94fcb3633cf4b3d64f7575a52da36f6a73/local-24064-c1f1d248-8601-4615-aa66-aa7c651ea565.json`.
+   Les assertions montrent des contrastes AA insuffisants dans les familles
+   publiques, du texte dégradé non mesurable, et un débordement horizontal du
+   scénario explorateur à 390 px (5 éléments, contenu à 415 px). La tentative
+   complète précédente `4f4d91b` a terminé à 13 PASS, 15 FAIL et 16 SKIP sur
+   desktop/mobile. Les deux serveurs n'avaient pas de configuration Supabase;
    les routes ont affiché leurs états de repli, donc les données métier ne
-   représentent pas un environnement branché. Les skips sont ceux prévus par
-   le projet mobile pour ces scénarios; les primitives responsive y sont
-   exécutées séparément.
+   représentent pas un environnement branché.
 
    Le run protégé local sur `5206baaed036dd06eb24550bde1d04fca677743e` a
    terminé avec 4 PASS, 6 FAIL, 0 SKIP; il n'est pas attesté comme candidat
