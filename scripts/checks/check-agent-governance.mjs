@@ -132,11 +132,28 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "tous les chemins tracked staged/unstaged et untracked du snapshot initial",
     "sans filtrage d'attribution", "sans filtrage d’attribution",
     "sans push tant que le mode reste actif",
+    "commit local attribué de sauvegarde → tests comportementaux sur candidat commité",
+    "créer d'abord un commit local attribué après les contrôles rapides. exécuter ensuite la preuve",
+    "commit local attribué de sauvegarde → tests comportementaux",
+  ];
+  const governedWorkflowFiles = [
+    "AGENTS.md", "scripts/AGENTS.md", "CHATGPT.md",
+    "documentation/development/TESTING.md",
+    "documentation/development/testing-quality-coverage.md",
+    "documentation/development/testing-execution.md",
+    ".agents/skills/cleanmymap-repo/SKILL.md",
+    ".agents/skills/cleanmymap-release-ci/SKILL.md",
   ];
   for (const phrase of forbiddenPhrases) {
-    for (const relativePath of ["AGENTS.md", "scripts/AGENTS.md", "CHATGPT.md", "documentation/development/TESTING.md"]) {
+    for (const relativePath of governedWorkflowFiles) {
       const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "").toLocaleLowerCase("fr-FR");
       if (content.includes(phrase.toLocaleLowerCase("fr-FR"))) findings.push(`${relativePath}: contradictory delivery rule remains: ${phrase}.`);
+    }
+  }
+  for (const relativePath of governedWorkflowFiles) {
+    const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "").toLocaleLowerCase("fr-FR");
+    if (/commit local attribu[ée].{0,80}(?:→|puis|ensuite|après).{0,50}(?:test|preuve|validation)/is.test(content)) {
+      findings.push(`${relativePath}: long validation must not be scheduled after a backup commit.`);
     }
   }
   const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").toLocaleLowerCase("fr-FR");

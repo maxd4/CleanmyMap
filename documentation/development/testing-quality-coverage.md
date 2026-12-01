@@ -673,10 +673,18 @@ exécute toujours la comparaison globale `quality:coverage` ; une preuve ciblée
 ne la remplace jamais. Les tests des moteurs de politique et du gate restent
 obligatoires lorsqu'ils changent, indépendamment du besoin de V8 runtime.
 
-Le flux durable est donc : implémentation → contrôles rapides pre-commit →
-commit local attribué de sauvegarde → tests comportementaux sur candidat
-commité → publication après contrôles obligatoires. Pendant la suspension,
-la mesure ciblée peut servir au diagnostic, sans exiger une boucle de seuils.
+Le flux durable est donc : implémentation → index isolé et candidat immuable →
+contrôles rapides et validations longues pré-commit sur ce candidat → commit
+exact → gates canoniques dépendant du SHA avant push → publication immédiate et
+vérification du SHA distant.
+Seuls les changements affectés par un défaut obligatoire démontré et non
+résolu restent dirty/hors staging ; les sous-ensembles indépendants conformes
+sont publiés même si une campagne globale reste incomplète. Avant une clôture
+partielle, inventorier les changements restants et démontrer leurs dépendances
+bloquantes. Ni absence V8, ni divergence globale, ni worktree dirty, ni
+attribution historique inconnue ne bloque un lot conforme. Pendant la
+suspension, la mesure ciblée peut servir au diagnostic, sans exiger une boucle
+de seuils.
 `OBSERVE` reste un diagnostic
 historique chiffré ; il ne peut pas être présenté comme une conformité.
 `ENFORCE` est bloquant avant l'envoi normal. `NOT_MEASURED` n'est jamais PASS ;

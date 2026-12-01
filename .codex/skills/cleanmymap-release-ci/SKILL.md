@@ -32,12 +32,18 @@ techniques de CI/release.
 3. Remonter au garde-fou et au scénario réel avant de changer un seuil, une baseline, un timeout ou une exclusion. Ne jamais rendre vert en affaiblissant le contrôle.
 4. Pour les intégrations externes, séparer Git publié, build terminé, déploiement actif et comportement de production observé.
 5. Tester les changements de garde-fou avec cas qui doit réussir et cas qui doit échouer, selon la gouvernance scoped.
-6. Après les contrôles rapides du pre-commit, valider chaque sous-ensemble sur son index/candidat isolé avant son commit. Corriger les échecs résolvables ; si le défaut reste, préserver ce lot dirty et hors candidat et publier les lots indépendants validés. Pour un historique déjà commité, publier le préfixe validé et laisser les descendants du premier échec locaux. Le commit n'est pas une preuve de conformité ni une autorisation de push. Jusqu'à nouvel ordre, V8 est informatif ; tests comportementaux, sécurité, intégrité, AuthZ et preuves d'intégration requises restent actifs.
+6. Exécuter les contrôles rapides et toutes les validations longues obligatoires avant commit sur le candidat immuable issu de l'index isolé. Si elles passent, commiter exactement l'arbre validé, puis pousser et vérifier immédiatement. Diagnostiquer les échecs ; seuls les changements touchés par un défaut obligatoire démontré et non résolu restent dirty/non commis. Un chantier global incomplet n'arrête pas les lots indépendants conformes. Pour un historique déjà commité, publier le préfixe validé et retenir les descendants seulement si leur dépendance au premier échec est établie. V8 reste informatif pendant sa suspension ; les tests comportementaux, la sécurité, l'intégrité, AuthZ et les preuves d'intégration requises restent actifs.
 7. Au pre-push, vérifier chaque commit envoyé; réutiliser uniquement une preuve de lot dont l'arbre, le parent, les sources/tests, dépendances, configuration et politique sont encore identiques. Remesurer les preuves absentes ou invalides. Ne jamais mesurer le worktree partagé comme scope d'un writer.
 8. Le verrou `publication-finalization` ne sérialise que les opérations finales prévues par le protocole. Le développement et les validations de candidats immuables restent parallèles.
 
 Ne pousser que lorsque les contrôles obligatoires de publication réussissent.
-Publier les sous-ensembles indépendants dès qu'ils sont sûrs. Si un obstacle
+Publier chaque lot conforme dès que ses contrôles exacts passent ; une absence
+de V8, un worktree dirty, une divergence globale ou une attribution historique
+inconnue ne sont pas des blocages. Avant toute clôture partielle, inventaire des
+modifications restantes, preuve de leurs dépendances bloquantes, publication
+des sous-ensembles indépendants. Aucun compte rendu ne laisse un lot conforme
+non commité/non poussé sans tentative de publication et justification factuelle.
+Si un obstacle
 externe demeure insoluble après les solutions autorisées, sauvegarder les
 acquis cohérents en commits attribués et garder le candidat qui échoue hors
 publication. Le statut de clôture et les preuves exécutées suivent R03, R05,

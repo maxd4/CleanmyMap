@@ -56,22 +56,34 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
 });
 
-test("each publication lot is validated before commit and remains independently publishable", async () => {
+test("each publication lot validates an isolated candidate before commit and publishes independently", async () => {
   const root = await readRepoFile("AGENTS.md");
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
+  const coverageGuide = await readRepoFile("documentation/development/testing-quality-coverage.md");
+  const executionGuide = await readRepoFile("documentation/development/testing-execution.md");
   const chatgpt = await readRepoFile("CHATGPT.md");
-  const skill = await readRepoFile(".codex/skills/cleanmymap-release-ci/SKILL.md");
+  const repoSkill = await readRepoFile(".agents/skills/cleanmymap-repo/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
-  for (const document of [root, scripts, testing, skill, skillMirror]) {
-    assert.match(document, /valider chaque lot|valider chaque sous-ensemble|valider chaque sous-ensemble cohérent|valider chaque lot sur son index/i);
+  const runner = await readRepoFile("scripts/ci/run_validation_mode.mjs");
+  const documents = [root, scripts, testing, coverageGuide, executionGuide, chatgpt, repoSkill, skillMirror];
+  for (const document of documents) {
+    assert.match(document, /avant commit|avant le commit|pré-commit/i);
+    assert.match(document, /pousser.{0,30}immédiatement|publication immédiate|immédiatement.{0,30}(?:publication|publier|publisher)/i);
+    assert.match(document, /indépendant(?:e|s)? conformes?/i);
+    assert.match(document, /défaut obligatoire démontré/i);
   }
-  for (const document of [root, scripts, testing, chatgpt, skill, skillMirror]) assert.match(document, /dirty|hors staging|hors candidat/i);
+  for (const document of documents) assert.match(document, /dirty|hors staging|hors candidat/i);
   assert.match(root, /suspend uniquement V8, pas les tests comportementaux/);
   assert.match(root, /diff Git exact du candidat/);
+  assert.match(root, /Tout compte rendu final.*lot conforme non commité ou non poussé/s);
   assert.match(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.match(publisher, /Final candidate behavioral and V8 validation/);
+  assert.ok(runner.indexOf("runChecksWithScheduler({") < runner.indexOf("runtime.commitCandidate ?? commitCandidate"),
+    "mandatory candidate checks must complete before candidate commit");
+  assert.ok(runner.indexOf("runtime.commitCandidate ?? commitCandidate") < runner.indexOf("runtime.publishMain ?? publishMain"),
+    "publication must follow the exact validated candidate commit");
 });
 
 function extractJob(workflow, jobId) {
@@ -407,8 +419,8 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
   assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
   assert.match(r09, /Chaque rapport est rattaché au SHA exact/);
-  assert.match(r12, /Ne jamais clore `PARTIEL` au seul motif d'un échec localisé/s);
-  assert.match(r12, /La clôture d'un lot indépendant exige son commit.*mais ni worktree propre, ni `HEAD = origin\/main`, ni ahead\/behind `0\/0`/);
+  assert.match(r12, /Ne jamais clore `PARTIEL` tant que les changements restants n'ont pas été inventoriés/s);
+  assert.match(r12, /La clôture d'un lot indépendant exige son commit.*worktree propre.*`HEAD = origin\/main`/);
   assert.match(scriptsAgents, /WORKTREE_LIVE.*STAGED.*COMMITTED_SNAPSHOT.*PUSH_CANDIDATE/);
   assert.match(rootAgents, /Chaque writer peut travailler simultanément sur `main`/);
   assert.match(rootAgents, /un worktree dirty ne bloque jamais les opérations indépendantes/i);
@@ -424,7 +436,8 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(chatgpt, /hors du commit de ChatGPT sauf attribution et validation explicites/);
   assert.match(chatgpt, /commits en avance depuis Git, indépendamment de leur auteur/);
   assert.match(chatgpt, /attribution\s+de lot inconnue reste informative/);
-  assert.match(scriptsAgents, /Les contrôles de commit portent sur le staged attribué.*publish-main\.mjs` peut publier le préfixe historique validé/s);
+  assert.match(scriptsAgents, /contrôles de commit portent sur le lot attribué/);
+  assert.match(scriptsAgents, /publish-main\.mjs` peut publier le préfixe historique validé/);
   assert.match(scriptsAgents, /si aucun commit n'est en avance, constater la convergence sans push/);
   assert.match(testingGuide, /périmètre d'un commit.*périmètre d'un push/s);
   assert.match(testingGuide, /si aucun commit n'est en avance, constater la convergence sans lancer de push/);

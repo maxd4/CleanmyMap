@@ -79,16 +79,24 @@ contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 (R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
 `PASS`.
 
-Le pre-commit contrôle le diff `STAGED` attribué et conserve les validations
-rapides obligatoires (intégrité, sécurité, syntaxe, gouvernance et historique
-des migrations). Il ne lance pas Vitest/V8 et ne bloque pas un commit sur une
-preuve de couverture absente ou insuffisante. Chaque lot cohérent qui satisfait
-ces contrôles est commité localement comme sauvegarde, sans que ce commit
-atteste sa conformité ni autorise sa publication. Après commit, les tests
-comportementaux requis s'exécutent sur le candidat exact. Jusqu'à nouvel ordre,
-les mesures V8 restent informatives pour tous les lots : leur absence,
-invalidité ou niveau sous cible ne bloque ni commit ni publication. Les
-invariants critiques restent obligatoires.
+Le hook pre-commit contrôle rapidement le diff `STAGED` attribué (intégrité,
+sécurité, syntaxe, gouvernance et historique des migrations). Les contrôles
+comportementaux ciblés et validations longues pré-commit sont exécutés sur le
+candidat immuable construit depuis un index isolé. Si ces contrôles passent,
+commiter exactement son arbre. Tout contrôle canonique exigeant le SHA commité
+reste obligatoire avant le push ; après sa réussite, pousser et vérifier
+immédiatement le lot. Un commit conforme ne reste pas local en attente d'une
+campagne globale. Un échec obligatoire est diagnostiqué et corrigé avant
+commit ; seules les modifications touchées par un défaut obligatoire démontré
+et non résolu restent dirty, hors staging. Avant une clôture partielle,
+inventorier les changements restants, démontrer leurs dépendances bloquantes et
+publier chaque sous-ensemble indépendant conforme. Un chantier global
+incomplet, l'absence V8, un worktree dirty, une divergence globale ou une
+attribution historique inconnue ne bloque pas un lot conforme. Un rapport final
+justifie factuellement tout lot conforme sans commit/push tenté. Jusqu'à nouvel
+ordre, les mesures V8 restent informatives pour
+tous les lots : leur absence, invalidité ou niveau sous cible ne bloque ni
+commit ni publication. Les invariants critiques restent obligatoires.
 
 La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
 sources et tests exécutés, arbre des dépendances, configuration, politique,
@@ -110,18 +118,27 @@ dépendance affectée non validée ou preuve ciblée manquante bloque.
 
 ### Cycle de validation et publication indépendante
 
-Après les contrôles rapides bloquants du pre-commit, valider chaque sous-ensemble
-cohérent sur son index isolé ou candidat immuable avant de le commiter. Si un
-contrôle long échoue, diagnostiquer et corriger le lot ; si le défaut ne peut
-pas être résolu, laisser ses modifications dirty, hors staging/candidat. Les
-changements étrangers staged, unstaged et untracked sont préservés. Pousser
-immédiatement chaque lot indépendant après réussite des contrôles obligatoires.
+Construire un index isolé et un candidat immuable par sous-ensemble cohérent.
+Exécuter sur cet arbre les contrôles rapides bloquants et toutes les validations
+longues pré-commit obligatoires. Tout gate qui requiert le SHA commité reste
+exécuté sur ce commit exact et doit réussir avant le push. Si un contrôle échoue, diagnostiquer et
+corriger le lot ; si un défaut obligatoire demeure démontré et non résolu,
+laisser uniquement les changements concernés dirty, hors staging/candidat.
+Les changements étrangers staged, unstaged et untracked sont préservés. Après
+réussite, commiter exactement le candidat puis pousser immédiatement chaque lot
+indépendant et vérifier son SHA distant.
 Pour un historique déjà commité, publier le préfixe validé ; le premier préfixe
 en échec bloque seulement ses descendants. Ne pas réécrire l'historique ; une
 correction ultérieure doit préserver tout son contenu. La convergence globale
 de `HEAD` et `origin/main` et un worktree propre ne conditionnent pas la clôture
 d'un lot publié. La suspension V8 ne suspend aucun contrôle comportemental,
 sécurité, intégrité, AuthZ ou d'intégration obligatoire.
+Avant toute clôture partielle, inventorier les changements restants, démontrer
+leurs dépendances bloquantes et publier tous les sous-ensembles indépendants
+conformes. L'absence V8, l'absence de convergence globale, un worktree dirty ou
+une attribution historique inconnue ne bloque pas. Un rapport final ne peut
+laisser un changement conforme non commité ou non poussé sans tentative de
+publication et justification factuelle.
 
 ### Réduire les relances sans réduire la preuve
 

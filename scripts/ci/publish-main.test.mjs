@@ -443,9 +443,9 @@ test("candidate gate stops at the first failing prefix and keeps later commits o
   assert.equal(result.publishCandidateSha, secondValid);
   assert.equal(result.blockedCandidateSha, tip);
   assert.equal(result.blockedAtSha, blocked);
-  assert.ok(checked.includes(valid));
   assert.ok(checked.includes(secondValid));
   assert.ok(checked.includes(blocked));
+  assert.equal(checked.includes(valid), false, "the newest passing prefix makes validation of its ancestors unnecessary");
   assert.equal(checked.filter((sha) => sha === tip).length, 2);
   assert.equal(git(["rev-parse", "HEAD"]), tip);
   fs.rmSync(root, { recursive: true, force: true });
@@ -1003,7 +1003,7 @@ test("recovers an interrupted post-commit attribution from the durable intent", 
   }
 });
 
-test("local commit saves a runtime lot when quick pre-commit checks pass without running V8", () => {
+test("the isolated commit primitive records its exact tree and leaves V8 to the caller's validation policy", () => {
   const root = fixtureRepository();
   try {
     const file = path.join(root, "apps", "web", "src", "undercovered.ts");

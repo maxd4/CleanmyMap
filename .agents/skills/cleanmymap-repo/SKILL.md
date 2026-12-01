@@ -40,6 +40,7 @@ Une ancienne conversation, un ancien SHA, un audit passé, QMD ou un snapshot ne
   explicitement.
 - Préserver tout changement local ou fichier utilisateur préexistant ; ne jamais le restaurer ou l'écraser par commodité.
 - Stager uniquement le candidat du lot ; ne jamais utiliser `git add -A`, `reset`, `clean`, `stash` ou `force-push` pour masquer un conflit.
+- Pour tout lot, exécuter les contrôles rapides et validations longues obligatoires sur un candidat immuable issu d'un index isolé avant commit. Après réussite, commiter exactement ce candidat et le pousser immédiatement ; seules les modifications touchées par un défaut obligatoire démontré et non résolu restent dirty. Un worktree sale, une absence V8, une divergence globale ou une attribution historique inconnue ne bloque pas un lot indépendant conforme.
 - Traiter une **responsabilité cohérente** : ne pas créer de micro-lots par finding ou fichier quand les conséquences appartiennent au même contrat.
 - Avant une nouvelle abstraction, table, helper, service, source de données ou document, rechercher l'owner existant et préférer la convergence.
 - Les symboles sont privés par défaut ; un export, barrel ou alias doit correspondre à un consommateur ou contrat réel.
@@ -54,7 +55,7 @@ N'activer un skill spécialisé que si son domaine est réellement concerné : s
 
 ## Validation
 
-Utiliser les commandes canoniques actuelles définies dans `scripts/AGENTS.md` et `documentation/development/TESTING.md`.
+Utiliser les commandes canoniques actuelles définies dans `scripts/AGENTS.md` et `documentation/development/TESTING.md`. Avant une clôture partielle, inventorier le dirty state, démontrer les dépendances des modifications conservées et publier tous les sous-ensembles indépendants conformes ; aucun compte rendu final ne laisse de changement conforme sans commit/push tenté et justification factuelle.
 Pour les corrections reproductibles et évolutions critiques couvertes par
 `TESTING.md`, définir les attentes métier avant le code et appliquer le cycle
 test-first qui y est décrit ; cette source reste l'unique owner de la méthode.

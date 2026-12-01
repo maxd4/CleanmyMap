@@ -725,14 +725,26 @@ Les classes `PREEXISTING_CI_FAILURE` et `HOST_ENVIRONMENT` décrivent la preuve
 du blocage ; elles ne rendent pas la validation courante verte et doivent
 rester distinctes de `PASS`, `FAIL` et `NOT_RUN`.
 
-Pour toute famille de validation, y compris couverture, Vitest, Playwright sur
-Chromium/Firefox/WebKit, PostgreSQL, E2E, CI et intégration, créer d'abord un
-commit local attribué après les contrôles rapides. Exécuter ensuite la preuve
-sur le candidat immuable. Un échec exige diagnostic, correction attribuée,
-commit de correction et revalidation ; il ne justifie ni l'abandon d'un lot
-cohérent non commité ni un `PARTIEL` de convenance. Un obstacle externe
-insoluble après les voies autorisées laisse les acquis cohérents sauvegardés,
-mais le candidat qui échoue à un contrôle obligatoire ne doit pas être poussé.
+Pour les validations pré-commit obligatoires, y compris couverture quand elle
+est bloquante, Vitest, Playwright sur Chromium/Firefox/WebKit, PostgreSQL, E2E,
+CI et intégration, construire un candidat immuable depuis un index isolé et
+exécuter la preuve avant commit. Après réussite, commiter exactement ce
+candidat. Les contrôles qui exigent son SHA commité doivent réussir sur ce SHA
+avant de pousser immédiatement et vérifier le SHA distant. Seules les
+modifications touchées par un défaut obligatoire démontré et non résolu restent
+dirty/hors staging. Avant une clôture partielle, inventorier les changements,
+démontrer les dépendances bloquantes et publier les lots indépendants conformes.
+Un worktree dirty, l'absence V8, une divergence globale ou une attribution
+historique inconnue ne bloque pas ; justifier factuellement toute publication
+non réalisée dans le rapport final. Un échec exige diagnostic et correction attribuée avant
+nouvelle validation ; seuls les changements affectés par un défaut obligatoire
+démontré et non résolu restent dirty/hors staging. Publier chaque sous-ensemble
+indépendant conforme, même si une campagne globale échoue ou reste incomplète.
+Avant toute clôture partielle, inventorier les changements restants, démontrer
+leurs dépendances bloquantes et publier les lots indépendants conformes. Un
+worktree dirty, une absence V8, une divergence globale ou une attribution
+historique inconnue ne bloque pas. Ne jamais contourner un hook, une protection
+GitHub ou un contrôle obligatoire.
 Les résultats historiques Firefox/WebKit ci-dessus ne changent pas de statut
 avant qu'une nouvelle campagne réelle soit exécutée sur le candidat courant.
 

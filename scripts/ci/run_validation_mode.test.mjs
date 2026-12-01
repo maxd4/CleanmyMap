@@ -1302,6 +1302,27 @@ test("auto-publishes only after a completely green DEPLOY candidate", async () =
   }
 });
 
+test("orders candidate validation, exact commit, final gates, then publication", async () => {
+  const events = [];
+  const fixture = await runAutoPublicationFixture({
+    runCheck: async () => { events.push("candidate-validation"); return { status: "PASS", exitCode: 0 }; },
+    commitCandidate: async (options) => { events.push("commit"); return commitCandidate(options); },
+    releaseGate: async () => { events.push("release-gate"); },
+    coverageGate: async () => { events.push("coverage-gate"); },
+    publishMain: async () => { events.push("publish"); return "published"; },
+  });
+  try {
+    assert.equal(fixture.result, 0);
+    assert.ok(events.indexOf("candidate-validation") >= 0);
+    assert.ok(events.indexOf("candidate-validation") < events.indexOf("commit"));
+    assert.ok(events.indexOf("commit") < events.indexOf("release-gate"));
+    assert.ok(events.indexOf("release-gate") < events.indexOf("coverage-gate"));
+    assert.ok(events.indexOf("coverage-gate") < events.indexOf("publish"));
+  } finally {
+    removeFixture(fixture.root);
+  }
+});
+
 test("a failed DEPLOY check never creates or pushes the candidate commit", async () => {
   let published = false;
   const fixture = await runAutoPublicationFixture({

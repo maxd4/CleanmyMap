@@ -190,6 +190,20 @@ describe("AGENTS hierarchy governance", () => {
     }
   });
 
+  it("rejects the old commit-then-test backup sequence in a current validation guide", () => {
+    const fixture = createValidFixture();
+    const guide = path.join(fixture, "documentation", "development", "testing-quality-coverage.md");
+    fs.mkdirSync(path.dirname(guide), { recursive: true });
+    fs.writeFileSync(guide, "Le flux durable : commit local attribué de sauvegarde → tests comportementaux sur candidat commité.\n");
+    try {
+      const findings = validateAgentGovernance(fixture);
+      assert.ok(findings.some((finding) => finding.includes("contradictory delivery rule remains")));
+      assert.ok(findings.some((finding) => finding.includes("long validation must not be scheduled after a backup commit")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it("requires scoped ChatGPT guidance to defer universal rules", () => {
     const fixture = createValidFixture();
     const chatgptPath = path.join(fixture, "CHATGPT.md");
