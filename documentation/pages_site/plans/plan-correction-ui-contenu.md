@@ -12,10 +12,10 @@
 Ce plan conserve les corrections envisagées par lots. Pour un nouveau chantier,
 les références responsables sont :
 
-- [`INDEX.md`](./INDEX.md) et les fiches de [`routes/`](./routes/) pour les routes et les usages ;
-- [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md) et le resolver runtime pour les familles ;
-- [`BLOC_COLOR_SYSTEM_PREMIUM.md`](../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md) et les contrats du design system pour le rendu ;
-- [`charte-pages-hors-blocs.md`](./charte-pages-hors-blocs.md) seulement pour l'historique des arbitrages.
+- [`INDEX.md`](../INDEX.md) et les fiches de [`routes/`](../routes/) pour les routes et les usages ;
+- [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md) et le resolver runtime pour les familles ;
+- [`BLOC_COLOR_SYSTEM_PREMIUM.md`](../../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md) et les contrats du design system pour le rendu ;
+- [`charte-pages-hors-blocs.md`](../audits/charte-pages-hors-blocs.md) seulement pour l'historique des arbitrages.
 
 ## Condition d'ouverture d'un lot
 
@@ -686,7 +686,7 @@ Avant chaque lot:
 
 - vérifier la fiche canonique correspondante dans `documentation/pages_site/routes/`
 - vérifier le scope dans `INDEX.md`
-- vérifier les exceptions validées dans `charte-pages-hors-blocs.md`
+- consulter l'historique des exceptions dans `../audits/charte-pages-hors-blocs.md` ; vérifier le contrat CURRENT dans `../PAGE_FAMILIES.md`
 - éviter toute modification sur les pages terminées ou hors scope
 
 Ordre global conseillé:

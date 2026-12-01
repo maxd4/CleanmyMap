@@ -327,9 +327,11 @@ quadrantChart
 
 ---
 
-## Règle de maintenance
+## Règle de maintenance historique (non applicable)
 
-Quand un bloc change, mettre à jour ce fichier en même temps que :
-- `documentation/liberte-UX-UI/AUDIT_BLOCS_RUBRIQUES.md`
+Le texte d'origine prescrivait de mettre à jour ce fichier lorsque les blocs évoluaient, avec les références suivantes :
+- [Audit historique des blocs](./audits/AUDIT_BLOCS_RUBRIQUES.md) (ancien emplacement : `documentation/liberte-UX-UI/`)
 - `documentation/product/matrice-rubriques.md`
 - `apps/web/src/lib/navigation.ts`
+
+Pour le présent, appliquer la matrice produit, le registre de navigation et les fiches `CURRENT` concernées ; ne pas actualiser cette photographie historique.

@@ -11,23 +11,23 @@ Les rôles principaux sont :
 | `README.md` | `CURRENT` — conventions locales |
 | `INDEX.md` | `CURRENT` — inventaire maître |
 | `PAGE_FAMILIES.md` | `CURRENT` — contrat des familles de pages |
-| `charte-pages-hors-blocs.md` | `AUDIT` — charte historique et propositions, sans autorité CURRENT |
-| `PAGE_FAMILIES_PLAN.md` | `PLAN` — décisions encore ouvertes |
-| `plan-correction-ui-contenu.md` | `PLAN` — travail UI/contenu résiduel |
-| `visual_transformation_plan.md` | `PLAN` — backlog de transformations visuelles non exécuté |
-| `AUDIT_BLOCS_RUBRIQUES.md` | `AUDIT` |
-| `AUDIT_PAGES_SITE_CODE.md` | `AUDIT` |
+| `audits/charte-pages-hors-blocs.md` | `AUDIT` — charte historique et propositions, sans autorité CURRENT |
+| `plans/PAGE_FAMILIES_PLAN.md` | `PLAN` — décisions encore ouvertes |
+| `plans/plan-correction-ui-contenu.md` | `PLAN` — travail UI/contenu résiduel |
+| `plans/visual_transformation_plan.md` | `PLAN` — backlog de transformations visuelles non exécuté |
+| `audits/AUDIT_BLOCS_RUBRIQUES.md` | `AUDIT` |
+| `audits/AUDIT_PAGES_SITE_CODE.md` | `AUDIT / HISTORY` — orientation vers l'audit daté conservé intégralement |
 | `rubriques_utilite_impact_.md` | `HISTORY` — photographie historique de l'organisation produit |
 | `generate-canonical-pages.mjs` | `TOOLING` — registre et audit non destructifs |
 | `screen/` | `TOOLING` — scripts de capture ; les sorties sont des `SNAPSHOT` |
 | `routes/` | `CURRENT` — documentation fonctionnelle canonique page par page |
 
-Les audits, historiques, plans et outils peuvent rester à la racine tant que
-leur statut est explicite. Le classeur Excel historique n'est pas une source
+Les plans actifs ou à requalifier sont rangés dans `plans/` ; les audits
+historiques et leur index de lecture restent dans `audits/`. Les documents
+`HISTORY` et les outils gardent leur emplacement lorsque leur rôle est explicite. Le classeur Excel historique n'est pas une source
 fonctionnelle et ne doit pas être modifié dans le cadre de cette clarification.
 Les sorties de `screen/` relèvent du pipeline d'artefacts et ne constituent pas
-une source fonctionnelle `CURRENT`. Il n'est pas nécessaire de créer une
-hiérarchie supplémentaire uniquement pour les ranger.
+une source fonctionnelle `CURRENT`. Les familles et fiches propriétaires sous `routes/` ne changent pas d'emplacement.
 
 ## Documentation canonique — `routes/`
 
@@ -164,7 +164,7 @@ un nombre artificiel de compagnons.
 - invariants ;
 - contrôles de dérive.
 
-[`PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md) contient uniquement le travail
+[`PAGE_FAMILIES_PLAN.md`](./plans/PAGE_FAMILIES_PLAN.md) contient uniquement le travail
 encore ouvert. Il peut être supprimé lorsque ce travail est fermé.
 
 Une fiche de route ne doit pas devenir une seconde source du mécanisme global de
@@ -266,5 +266,5 @@ Elle ne doit pas dériver en restructuration ou nettoyage global de `routes/`.
 
 - [`INDEX.md`](./INDEX.md)
 - [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md)
-- [`PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md)
-- [`charte-pages-hors-blocs.md`](./charte-pages-hors-blocs.md)
+- [`PAGE_FAMILIES_PLAN.md`](./plans/PAGE_FAMILIES_PLAN.md)
+- [`charte-pages-hors-blocs.md`](./audits/charte-pages-hors-blocs.md)

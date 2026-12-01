@@ -9,10 +9,10 @@
 > ne crée aucune obligation dans le projet actuel.
 >
 > **Contrats à lire pour un nouveau chantier :**
-> [`INDEX.md`](./INDEX.md), [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md),
-> les fiches de [`routes/`](./routes/),
-> [`BLOC_COLOR_SYSTEM_PREMIUM.md`](../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md),
-> [`DISPLAY_MODES_CANONICAL.md`](../design-system/DISPLAY_MODES_CANONICAL.md),
+> [`INDEX.md`](../INDEX.md), [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md),
+> les fiches de [`routes/`](../routes/),
+> [`BLOC_COLOR_SYSTEM_PREMIUM.md`](../../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md),
+> [`DISPLAY_MODES_CANONICAL.md`](../../design-system/DISPLAY_MODES_CANONICAL.md),
 > puis les composants et tests réellement consommés dans le runtime.
 >
 > **Ne pas réutiliser directement les prompts de ce document.** Ils contiennent

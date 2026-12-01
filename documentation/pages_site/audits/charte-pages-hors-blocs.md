@@ -6,9 +6,9 @@
 > propositions de classification. Elle ne constitue pas un contrat `CURRENT`
 > pour les familles ou les palettes et ne doit pas être maintenue comme une
 > seconde source de vérité. Les contrats courants sont portés par
-> [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md), [`INDEX.md`](./INDEX.md) et le
+> [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md), [`INDEX.md`](../INDEX.md) et le
 > design system spécialisé ; les décisions encore ouvertes restent dans
-> [`PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md).
+> [`PAGE_FAMILIES_PLAN.md`](../plans/PAGE_FAMILIES_PLAN.md).
 
 Ce document propose une charte documentaire pour les pages qui ne rentrent pas dans les 5 blocs principaux deja documentes et pour les familles autonomes de la taxonomie 11 types.
 
@@ -22,12 +22,12 @@ propositions qui ne doivent pas être interprétées comme `CURRENT`.
 
 ## Sources de reference deja en place
 
-- [`documentation/design-system/BLOC_COLOR_SYSTEM_PREMIUM.md`](../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md)
-- [`documentation/design-system/UI_EXCEPTION_PAGES.md`](../design-system/UI_EXCEPTION_PAGES.md)
-- [`documentation/design-system/theme-visibility-rules.md`](../design-system/theme-visibility-rules.md)
-- [`documentation/design-system/README.md`](../design-system/README.md)
-- [`documentation/pages_site/INDEX.md`](./INDEX.md)
-- [`documentation/pages_site/PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md)
+- [`documentation/design-system/BLOC_COLOR_SYSTEM_PREMIUM.md`](../../design-system/BLOC_COLOR_SYSTEM_PREMIUM.md)
+- [`documentation/design-system/UI_EXCEPTION_PAGES.md`](../../design-system/UI_EXCEPTION_PAGES.md)
+- [`documentation/design-system/theme-visibility-rules.md`](../../design-system/theme-visibility-rules.md)
+- [`documentation/design-system/README.md`](../../design-system/README.md)
+- [`documentation/pages_site/INDEX.md`](../INDEX.md)
+- [`documentation/pages_site/plans/PAGE_FAMILIES_PLAN.md`](../plans/PAGE_FAMILIES_PLAN.md)
 
 ## Taxonomie de reference
 
@@ -51,7 +51,7 @@ Les types 00 et 06 à 10 sont les familles autonomes les plus directement concer
 
 ## Limites connues et solutions proposees
 
-Le plan `PAGE_FAMILIES_PLAN.md` documente deja les limites du modele `page-families`. Cette charte reprend ici les points utiles pour les pages hors blocs.
+Le plan `../plans/PAGE_FAMILIES_PLAN.md` documente deja les limites du modele `page-families`. Cette charte reprend ici les points utiles pour les pages hors blocs.
 
 | Limite | Impact sur les pages hors blocs | Solution retenue |
 |---|---|---|

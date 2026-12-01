@@ -14,7 +14,7 @@ globalement sans un lot explicitement autorisé.
 
 Backlog d’hypothèses d’amélioration visuelle à requalifier par page sur le runtime actuel, indépendamment du modèle d’agent utilisé.
 
-Ce plan ne doit pas être exécuté comme une refonte globale. Il complète `documentation/pages_site/plan-correction-ui-contenu.md` et ne le remplace pas.
+Ce plan ne doit pas être exécuté comme une refonte globale. Il complète `documentation/pages_site/plans/plan-correction-ui-contenu.md` et ne le remplace pas.
 
 ## Objectif
 
