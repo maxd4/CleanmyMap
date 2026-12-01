@@ -38,8 +38,9 @@ ces corrections) :
   ajoutent Firefox/WebKit seulement ; Chromium est déjà dans la liste CI.
 - `npm run test:e2e:compat` : 33 min 20 s, 88/120 réussis, 32 échecs sur le
   snapshot antérieur à la correction finale du renderer PDF et aux adaptations
-  E2E clavier. Les
-  cas carte filtres/réinitialisation passent sur les trois moteurs. Les erreurs
+  E2E clavier. L'assertion carte filtres/réinitialisation de ce snapshot ne
+  prouve pas les interactions : le test pouvait retourner avant les assertions
+  si les contrôles étaient absents. Les erreurs
   restantes observées se répartissent entre : contenu/contrôles dont le DOM ne
   correspond pas aux sélecteurs E2E (annuaire, formulaire d'action, rapports),
   requêtes/chargements absents ou interrompus (homepage, carte Firefox, chunks
@@ -51,6 +52,22 @@ ces corrections) :
   Le rapport complet initial 78/120 n'avait pas d'artefact JSON conservé ; les
   42 échecs de cette exécution initiale ne peuvent donc pas être reliés un à un
   aux résultats courants.
+- Réception ciblée, 1 décembre 2026 : le scénario carte utilise maintenant une
+  réponse API synthétique et exige filtres, réinitialisation et sélection ; le
+  scénario carte vide reste distinct. Sur le checkout local propre observé au
+  SHA `535280fb81fb279237052728672421b611f487c0`, Chromium et WebKit passent.
+  Firefox n'atteint pas l'interception API : le processus Next dev quitte après
+  readiness et le diagnostic compact relève aussi des traces Playwright absentes
+  (`ENOENT`). C'est un échec d'infrastructure, pas une preuve d'échec métier.
+  La télémétrie compacte de cette exécution reste `WORKTREE_LIVE`, non attestée
+  par le runner dynamique ; aucun résultat publié n'est revendiqué.
+- Navigation ciblée : la recherche clavier globale passe localement sous
+  Chromium. Le test des libellés de compte localisés attend maintenant leur
+  présence après reload et passe en français/anglais, y compris au viewport
+  390 px et au zoom testé. Ces résultats locaux ne remplacent pas la campagne
+  publiée sur trois moteurs. Les anciens diagnostics compacts de la carte
+  Firefox, du chunk Annuaire, d'`ECONNRESET` et de SPOGOMI ne sont pas disponibles
+  dans les artefacts vérifiés ici ; leurs causes restent `UNKNOWN`.
 - PDF : le vrai binaire `%PDF-` reste testé uniquement sous Chromium. HTML,
   CSS A4, sécurité et impression simulée sont communs ; aucune preuve
   d'impression système/native n'est revendiquée. Une incompatibilité WebKit
