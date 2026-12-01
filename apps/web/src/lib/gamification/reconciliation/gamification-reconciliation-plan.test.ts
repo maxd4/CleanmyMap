@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildGamificationReconciliationPlan,
 } from "./gamification-reconciliation-plan";
+import { buildGamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
+import { buildGamificationProfileUpdate } from "./gamification-reconciliation";
 import {
   computeExpectedGamificationState,
   type GamificationFacts,
@@ -103,6 +105,88 @@ describe("gamification reconciliation plan", () => {
     expect(plan.rulesRevisionAfter).toBe(1);
     expect(plan.badgesRemoved).toEqual([]);
     expect(plan.milestonesRemoved).toEqual([]);
+  });
+
+  it("keeps LEGACY and CURRENT preserved events disjoint when they share a mechanic", () => {
+    const currentRules = rules("v2", "XP_MILESTONE", 2);
+    const legacy = {
+      ...persisted("legacy-v0", 4)[0]!,
+      id: 99,
+      source_table: "historical_progression",
+      source_id: "old-credit",
+      metadata: { mechanicId: "mechanic-a", badgeId: "legacy-badge" },
+    };
+    const plan = buildGamificationReconciliationPlan({
+      userId: "user-1",
+      rules: currentRules,
+      expected: computeExpectedGamificationState("user-1", {
+        ...facts,
+        preservedMechanicIds: ["mechanic-a"],
+      }, currentRules),
+      persisted: [...persisted("v1", 3), legacy],
+      profile: { xp_total: 7, xp_validated: 7, current_level: 1, potential_level: 1, current_applied_rules_revision: 1 },
+    });
+
+    expect(plan.finalProjection.legacyPreserved).toHaveLength(1);
+    expect(plan.finalProjection.currentPreserved).toHaveLength(1);
+    expect(plan.finalProjection.currentRebuilt).toEqual([]);
+    expect(plan.finalProjection.xp).toEqual({ total: 7, pending: 0, validated: 7 });
+    expect(plan.xpExpected).toBe(7);
+    expect(plan.rulesRevisionAfter).toBe(1);
+  });
+
+  it("does not project badges or milestones from facts whose family is preserved without persisted proof", () => {
+    const currentRules = rules("v2", "XP_MILESTONE", 2);
+    const preservedFacts = { ...facts, preservedMechanicIds: ["mechanic-a"] };
+    const plan = buildGamificationReconciliationPlan({
+      userId: "user-1",
+      rules: currentRules,
+      expected: computeExpectedGamificationState("user-1", preservedFacts, currentRules),
+      persisted: [],
+      profile: { xp_total: 0, xp_validated: 0, current_level: 1, potential_level: 1, current_applied_rules_revision: 4 },
+    });
+    const receipt = buildGamificationReconciliationReceipt(plan, { rules: currentRules });
+
+    expect(plan.expected.expectedBadges).toContain("badge-a");
+    expect(plan.finalProjection.currentRebuilt).toEqual([]);
+    expect(plan.finalProjection.badges).toEqual([]);
+    expect(plan.finalProjection.milestones).toEqual([]);
+    expect(plan.badgesAdded).toEqual([]);
+    expect(plan.milestonesAdded).toEqual([]);
+    expect(plan.rulesRevisionAfter).toBe(4);
+    expect(receipt.badges.unlocked).toEqual([]);
+    expect(receipt.milestones.unlocked).toEqual([]);
+    expect(receipt.hasUserVisibleChanges).toBe(false);
+  });
+
+  it("retains positive CURRENT XP exactly once and produces an idempotent preserved projection", () => {
+    const currentRules = rules("v2", "XP_MILESTONE", 2);
+    const preservedFacts = { ...facts, preservedMechanicIds: ["mechanic-a"] };
+    const expected = computeExpectedGamificationState("user-1", preservedFacts, currentRules);
+    const current = persisted("v1", 3);
+    const makePlan = () => buildGamificationReconciliationPlan({
+      userId: "user-1",
+      rules: currentRules,
+      expected,
+      persisted: current,
+      profile: { xp_total: 3, xp_validated: 3, current_level: 1, potential_level: 1, current_applied_rules_revision: 1 },
+    });
+    const first = makePlan();
+    const second = makePlan();
+    const receipt = buildGamificationReconciliationReceipt(first, { rules: currentRules });
+
+    expect(first.finalProjection.xp).toEqual({ total: 3, pending: 0, validated: 3 });
+    expect(first.finalProjection.currentPreserved).toHaveLength(1);
+    expect(first.finalProjection.currentRebuilt).toEqual([]);
+    expect(first.xpDelta).toBe(0);
+    expect(first.eventsToAdd).toEqual([]);
+    expect(first.eventsToUpdate).toEqual([]);
+    expect(first.eventsToRemove).toEqual([]);
+    expect(first.finalProjection).toEqual(second.finalProjection);
+    expect(receipt.xp).toMatchObject({ before: 3, after: 3, delta: 0 });
+    expect(buildGamificationProfileUpdate(first)).toMatchObject({ xp_total: receipt.xp.after, xp_validated: receipt.xp.after });
+    expect(receipt.badges.unlocked).toEqual([]);
+    expect(receipt.hasUserVisibleChanges).toBe(false);
   });
 
   it("returns a zero diff for a user without facts or persisted events", () => {

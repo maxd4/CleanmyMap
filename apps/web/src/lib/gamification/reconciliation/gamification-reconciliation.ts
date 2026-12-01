@@ -75,32 +75,10 @@ function eventPayload(event: ReturnType<typeof computeExpectedGamificationState>
   }));
 }
 
-function sumProjectedEvents(
-  legacy: readonly PersistedGamificationEvent[],
-  expected: ReturnType<typeof computeExpectedGamificationState>["events"],
-): { total: number; pending: number; validated: number } {
-  const rows = [
-    ...legacy.map((event) => ({ status_phase: event.status_phase, xp_awarded: Number(event.xp_awarded) || 0 })),
-    ...expected.map((event) => ({ status_phase: event.statusPhase, xp_awarded: event.xpAwarded })),
-  ];
-  return rows.reduce(
-    (totals, row) => {
-      totals.total += row.xp_awarded;
-      if (row.status_phase === "pending") totals.pending += row.xp_awarded;
-      if (row.status_phase === "validated") totals.validated += row.xp_awarded;
-      return totals;
-    },
-    { total: 0, pending: 0, validated: 0 },
-  );
-}
-
-function profileUpdate(
+export function buildGamificationProfileUpdate(
   plan: GamificationReconciliationPlan,
-  persisted: readonly PersistedGamificationEvent[],
 ): Record<string, number> {
-  const currentIds = new Set(plan.currentPersisted.map((event) => String(event.id)));
-  const legacy = persisted.filter((event) => !currentIds.has(String(event.id)));
-  const totals = sumProjectedEvents(legacy, plan.expected.events);
+  const totals = plan.finalProjection.xp;
   return {
     xp_total: totals.total,
     xp_pending: totals.pending,
@@ -155,7 +133,7 @@ function buildReconciliationRpcInput(
       .map((change) => Number(change.id))
       .filter((id) => Number.isSafeInteger(id)),
     p_expected_profile_updated_at: refreshProfile ? profileBefore?.updated_at ?? null : null,
-    p_profile_update: refreshProfile ? profileUpdate(plan, persisted) : null,
+    p_profile_update: refreshProfile ? buildGamificationProfileUpdate(plan) : null,
     p_receipt: persistReceipt && receipt.hasUserVisibleChanges ? receipt : null,
     // Proactive notices are emitted once per UTC day from the final receipt.
     // Keep level changes in the detailed receipt; do not create a second row.
@@ -323,7 +301,7 @@ export async function reconcileUserGamification(
       options.reasonCategory,
       stableReconciliationId,
     );
-    const { expected, persisted, profileBefore, plan, receipt } = prepared;
+    const { persisted, profileBefore, plan, receipt } = prepared;
     stableReconciliationId ??= receipt.reconciliationId;
 
     try {
@@ -356,8 +334,8 @@ export async function reconcileUserGamification(
       return {
         ...applied,
         preservedLegacy: plan.legacyEventCountPreserved,
-        expectedEvents: expected.events.length,
-        expectedBadges: expected.expectedBadges,
+        expectedEvents: plan.finalProjection.currentRebuilt.length,
+        expectedBadges: plan.finalProjection.badges,
         plan,
         receipt: options.persistReceipt !== false && receipt.hasUserVisibleChanges ? receipt : null,
         dailyCelebrationPending,

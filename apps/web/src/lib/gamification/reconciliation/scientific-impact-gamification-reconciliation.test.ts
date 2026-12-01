@@ -64,6 +64,10 @@ function plan() {
     legacyEventCountPreserved: 1,
     expected: {} as never,
     currentPersisted: [],
+    finalProjection: {
+      legacyPreserved: [], currentPreserved: [], currentRebuilt: [], eventsAfter: [], eventsBefore: [],
+      xp: { total: 2, pending: 0, validated: 2 }, badges: [], milestones: [],
+    },
   };
 }
 

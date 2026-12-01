@@ -139,6 +139,15 @@ et les identités de récompense restent inchangés.
   événements, jalons, badges et compteurs attendus à partir des faits métier ;
   `reconcileUserGamification` compare ensuite cet état au ledger et INSERT,
   UPDATE ou retire uniquement les événements CURRENT qu'il possède.
+- Le plan de réconciliation construit une projection finale unique en trois
+  ensembles disjoints : lignes LEGACY conservées, lignes CURRENT conservées
+  pour les familles de preuves incomplètes, et événements CURRENT reconstruits
+  depuis les familles complètes. Les totaux `progression_profiles`, les badges,
+  jalons et reçus sont calculés depuis cette projection ; un fait attendu d'une
+  famille préservée ne devient pas un crédit ni une acquisition affichée tant
+  que sa persistance n'est pas démontrée. Toute famille incomplète maintient la
+  révision appliquée existante, même sans ligne CURRENT persistée. La RPC
+  atomique reçoit les mêmes totaux que le ledger projeté et le reçu.
 - La célébration quotidienne est postérieure à la transaction de réconciliation
   et ne fait pas partie de son succès. Elle n'est tentée que si le reçu final
   est demandé (`persistReceipt !== false`) et qu'il contient un changement

@@ -43,8 +43,20 @@ export type GamificationEventChange = {
   sourceId: string;
   eventType: string;
   xpAwarded: number;
+  statusPhase?: "pending" | "validated" | "rejected";
   rulesVersion?: string;
   metadata?: Record<string, unknown>;
+};
+
+export type GamificationFinalProjection = {
+  legacyPreserved: GamificationEventChange[];
+  currentPreserved: GamificationEventChange[];
+  currentRebuilt: GamificationEventChange[];
+  eventsAfter: GamificationEventChange[];
+  eventsBefore: GamificationEventChange[];
+  xp: { total: number; pending: number; validated: number };
+  badges: string[];
+  milestones: string[];
 };
 
 export type GamificationReconciliationPlan = {
@@ -69,6 +81,7 @@ export type GamificationReconciliationPlan = {
   legacyEventCountPreserved: number;
   expected: ExpectedGamificationState;
   currentPersisted: PersistedGamificationEvent[];
+  finalProjection: GamificationFinalProjection;
   /** Optional impact projection diff attached by the scientific reconciler. */
   scientificImpact?: {
     methodVersion: string;
@@ -168,6 +181,7 @@ function changeFromExpected(event: ExpectedGamificationEvent): GamificationEvent
     sourceId: event.sourceId,
     eventType: event.eventType,
     xpAwarded: event.xpAwarded,
+    statusPhase: event.statusPhase,
     rulesVersion: typeof event.metadata.rulesVersion === "string"
       ? event.metadata.rulesVersion
       : undefined,
@@ -187,6 +201,7 @@ function changeFromPersisted(
     sourceId: event.source_id,
     eventType: event.event_type,
     xpAwarded: finiteNumber(event.xp_awarded),
+    statusPhase: event.status_phase,
     rulesVersion: typeof metadata.rulesVersion === "string" ? metadata.rulesVersion : undefined,
     metadata,
   };
@@ -209,12 +224,8 @@ function compareCanonicalStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function expectedMilestoneIds(expected: ExpectedGamificationState): string[] {
-  return [...new Set(expected.expectedMilestones.map((event) => event.milestoneId ?? event.mechanicId))].sort(compareCanonicalStrings);
-}
-
 function persistedBadgeIds(
-  current: readonly PersistedGamificationEvent[],
+  current: readonly (PersistedGamificationEvent | GamificationEventChange)[],
   rules: GamificationRulesV1,
 ): string[] {
   const ids = new Set<string>();
@@ -222,20 +233,22 @@ function persistedBadgeIds(
     const metadata = asGamificationMetadata(event.metadata);
     const badgeId = metadata.badgeId;
     if (typeof badgeId === "string" && badgeId.length > 0) ids.add(badgeId);
-    const rule = rules.mechanics.find((candidate) => candidate.eventType === event.event_type);
+    const eventType = "event_type" in event ? event.event_type : event.eventType;
+    const rule = rules.mechanics.find((candidate) => candidate.eventType === eventType);
     if (rule?.badgeId) ids.add(rule.badgeId);
   }
   return [...ids].sort(compareCanonicalStrings);
 }
 
 function persistedMilestoneIds(
-  current: readonly PersistedGamificationEvent[],
+  current: readonly (PersistedGamificationEvent | GamificationEventChange)[],
   rules: GamificationRulesV1,
 ): string[] {
   const ids = new Set<string>();
   for (const event of current) {
     const metadata = asGamificationMetadata(event.metadata);
-    const rule = rules.mechanics.find((candidate) => candidate.eventType === event.event_type);
+    const eventType = "event_type" in event ? event.event_type : event.eventType;
+    const rule = rules.mechanics.find((candidate) => candidate.eventType === eventType);
     const milestoneId = metadata.milestoneId;
     if (typeof milestoneId === "string" && milestoneId.length > 0) {
       ids.add(milestoneId);
@@ -244,7 +257,7 @@ function persistedMilestoneIds(
     if (rule?.category !== "XP_MILESTONE" && rule?.category !== "BADGE_ONLY") continue;
     ids.add(typeof milestoneId === "string" && milestoneId.length > 0
       ? milestoneId
-      : rule?.milestoneId ?? rule?.mechanicId ?? event.event_type);
+      : rule?.milestoneId ?? rule?.mechanicId ?? eventType);
   }
   return [...ids].sort(compareCanonicalStrings);
 }
@@ -355,38 +368,55 @@ export function buildGamificationReconciliationPlan(params: {
   );
 
   const legacy = params.persisted.filter((event) => !isCurrentOwnedEvent(event, params.rules));
-  const preserved = preservedEvents(params.expected, params.persisted, params.rules);
+  const preserved = preservedEvents(params.expected, currentPersisted, params.rules);
   const activeExpected = params.expected.events.filter((event) =>
     !params.expected.preservedMechanicIds.includes(event.mechanicId),
   );
+  const legacyProjection = legacy.map((event) => changeFromPersisted(params.userId, event));
+  const currentPreservedProjection = preserved.map((event) => changeFromPersisted(params.userId, event));
+  const currentRebuiltProjection = activeExpected.map(changeFromExpected);
+  const projectedEvents = [
+    ...legacyProjection,
+    ...currentPreservedProjection,
+    ...currentRebuiltProjection,
+  ];
+  const projectionXp = projectedEvents.reduce((totals, event) => {
+    totals.total += event.xpAwarded;
+    if (event.statusPhase === "pending") totals.pending += event.xpAwarded;
+    if (event.statusPhase === "validated") totals.validated += event.xpAwarded;
+    return totals;
+  }, { total: 0, pending: 0, validated: 0 });
   const xpBefore = sumEvents(params.persisted);
-  const xpExpected = sumEvents(legacy) + sumEvents(preserved) + activeExpected.reduce((sum, event) => sum + event.xpAwarded, 0);
+  const xpExpected = projectionXp.total;
   const validatedBefore = sumEvents(params.persisted, true);
-  const validatedExpected = sumEvents(legacy, true) + sumEvents(preserved, true) + activeExpected
-    .filter((event) => event.statusPhase === "validated")
-    .reduce((sum, event) => sum + event.xpAwarded, 0);
+  const validatedExpected = projectionXp.validated;
   const { levelBefore, levelAfter } = levelsForPlan(
     params,
     validatedBefore,
     validatedExpected,
   );
-  const beforeBadges = persistedBadgeIds(currentPersisted, params.rules);
-  const afterBadges = [...new Set([
-    ...params.expected.expectedBadges,
-    ...persistedBadgeIds(preserved, params.rules),
-  ])].sort(compareCanonicalStrings);
-  const beforeMilestones = persistedMilestoneIds(currentPersisted, params.rules);
-  const afterMilestones = [...new Set([
-    ...expectedMilestoneIds(params.expected),
-    ...persistedMilestoneIds(preserved, params.rules),
-  ])].sort(compareCanonicalStrings);
+  const eventsBefore = params.persisted.map((event) => changeFromPersisted(params.userId, event));
+  const beforeBadges = persistedBadgeIds(eventsBefore, params.rules);
+  const afterBadges = persistedBadgeIds(projectedEvents, params.rules);
+  const beforeMilestones = persistedMilestoneIds(eventsBefore, params.rules);
+  const afterMilestones = persistedMilestoneIds(projectedEvents, params.rules);
+  const finalProjection: GamificationFinalProjection = {
+    legacyPreserved: legacyProjection,
+    currentPreserved: currentPreservedProjection,
+    currentRebuilt: currentRebuiltProjection,
+    eventsAfter: projectedEvents,
+    eventsBefore,
+    xp: projectionXp,
+    badges: afterBadges,
+    milestones: afterMilestones,
+  };
 
   return {
     userId: params.userId,
     rulesVersionBefore: versionsBefore(currentPersisted),
     rulesVersionAfter: params.rules.version,
     rulesRevisionBefore: params.profile?.current_applied_rules_revision ?? null,
-    rulesRevisionAfter: preserved.length > 0
+    rulesRevisionAfter: params.expected.preservedMechanicIds.length > 0
       ? params.profile?.current_applied_rules_revision ?? params.rules.rulesRevision
       : params.rules.rulesRevision,
     xpBefore,
@@ -405,6 +435,7 @@ export function buildGamificationReconciliationPlan(params: {
     legacyEventCountPreserved: legacy.length,
     expected: params.expected,
     currentPersisted,
+    finalProjection,
   };
 }
 

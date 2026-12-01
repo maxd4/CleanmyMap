@@ -62,6 +62,24 @@ function plan(overrides: Partial<GamificationReconciliationPlan> = {}): Gamifica
       logicalId: expectedEvent.logicalId,
     },
   };
+  const persistedCurrent = {
+    logicalId: expectedEvent.logicalId,
+    sourceTable: expectedEvent.sourceTable,
+    sourceId: expectedEvent.sourceId,
+    eventType: expectedEvent.eventType,
+    xpAwarded: 1,
+    statusPhase: "validated" as const,
+    metadata: currentEvent.metadata,
+  };
+  const rebuiltCurrent = {
+    logicalId: expectedEvent.logicalId,
+    sourceTable: expectedEvent.sourceTable,
+    sourceId: expectedEvent.sourceId,
+    eventType: expectedEvent.eventType,
+    xpAwarded: 2,
+    statusPhase: "validated" as const,
+    metadata: expectedEvent.metadata,
+  };
   return {
     userId: "user-1",
     rulesVersionBefore: "v1",
@@ -102,6 +120,16 @@ function plan(overrides: Partial<GamificationReconciliationPlan> = {}): Gamifica
       preservedMechanicIds: [],
     } satisfies ExpectedGamificationState,
     currentPersisted: [currentEvent],
+    finalProjection: {
+      legacyPreserved: [],
+      currentPreserved: [],
+      currentRebuilt: [rebuiltCurrent],
+      eventsAfter: [rebuiltCurrent],
+      eventsBefore: [persistedCurrent],
+      xp: { total: 2, pending: 0, validated: 2 },
+      badges: ["badge-sapphire"],
+      milestones: ["milestone-a"],
+    },
     ...overrides,
   };
 }
@@ -116,6 +144,10 @@ function emptyPlan(): GamificationReconciliationPlan {
     levelAfter: 1,
     eventsToUpdate: [],
     currentPersisted: [],
+    finalProjection: {
+      legacyPreserved: [], currentPreserved: [], currentRebuilt: [], eventsAfter: [], eventsBefore: [],
+      xp: { total: 0, pending: 0, validated: 0 }, badges: [], milestones: [],
+    },
     expected: { ...base.expected, events: [], expectedBadges: [] },
     badgesAdded: [],
     badgesRemoved: [],

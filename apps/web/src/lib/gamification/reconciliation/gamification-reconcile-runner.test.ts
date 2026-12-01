@@ -29,6 +29,10 @@ function plan(userId: string, xpDelta = 0): GamificationReconciliationPlan {
     legacyEventCountPreserved: 0,
     expected: {} as GamificationReconciliationPlan["expected"],
     currentPersisted: [],
+    finalProjection: {
+      legacyPreserved: [], currentPreserved: [], currentRebuilt: [], eventsAfter: [], eventsBefore: [],
+      xp: { total: Math.max(0, 1), pending: 0, validated: Math.max(0, 1) }, badges: [], milestones: [],
+    },
   };
 }
 

@@ -1,9 +1,7 @@
 import type {
   GamificationEventChange,
   GamificationReconciliationPlan,
-  PersistedGamificationEvent,
 } from "./gamification-reconciliation-plan";
-import { asGamificationMetadata } from "./gamification-reconciliation-plan";
 import type { GamificationRulesV1 } from "../progression/gamification-rules";
 import type {
   GamificationReconciliationReasonCategory,
@@ -71,29 +69,6 @@ function progressionState(
     state.thresholds = [...new Set(state.thresholds)].sort((left, right) => left - right);
   }
   return states;
-}
-
-function currentEvents(plan: GamificationReconciliationPlan): GamificationEventChange[] {
-  return plan.currentPersisted.map((event) => persistedEventChange(plan.userId, event));
-}
-
-function persistedEventChange(
-  userId: string,
-  event: PersistedGamificationEvent,
-): GamificationEventChange {
-  const metadata = asGamificationMetadata(event.metadata);
-  return {
-    id: event.id,
-    logicalId: typeof metadata.logicalId === "string"
-      ? metadata.logicalId
-      : `${userId}:${event.event_type}:${event.source_table}:${event.source_id}`,
-    sourceTable: event.source_table,
-    sourceId: event.source_id,
-    eventType: event.event_type,
-    xpAwarded: Number(event.xp_awarded) || 0,
-    rulesVersion: typeof metadata.rulesVersion === "string" ? metadata.rulesVersion : undefined,
-    metadata,
-  };
 }
 
 function receiptId(plan: GamificationReconciliationPlan): string {
@@ -217,16 +192,8 @@ function isVisible(receipt: Omit<GamificationReconciliationReceipt, "hasUserVisi
 }
 
 function buildReceiptEventViews(plan: GamificationReconciliationPlan) {
-  const beforeEvents = currentEvents(plan);
-  const afterEvents = plan.expected.events.map((event) => ({
-    logicalId: event.logicalId,
-    sourceTable: event.sourceTable,
-    sourceId: event.sourceId,
-    eventType: event.eventType,
-    xpAwarded: event.xpAwarded,
-    rulesVersion: plan.rulesVersionAfter,
-    metadata: event.metadata,
-  }));
+  const beforeEvents = plan.finalProjection.eventsBefore;
+  const afterEvents = plan.finalProjection.eventsAfter;
   return { beforeEvents, afterEvents };
 }
 
@@ -248,13 +215,15 @@ function buildReceiptProgressionViews(
 }
 
 function buildReceiptXpAndLevel(plan: GamificationReconciliationPlan) {
+  const after = plan.finalProjection.xp.total;
+  const delta = after - plan.xpBefore;
   return {
     xp: {
       before: plan.xpBefore,
-      after: plan.xpExpected,
-      delta: plan.xpDelta,
-      gained: Math.max(plan.xpDelta, 0),
-      removed: Math.max(-plan.xpDelta, 0),
+      after,
+      delta,
+      gained: Math.max(delta, 0),
+      removed: Math.max(-delta, 0),
     },
     level: {
       before: plan.levelBefore,
