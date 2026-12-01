@@ -1,6 +1,6 @@
 begin;
 
-select plan(68);
+select plan(72);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -356,6 +356,11 @@ select is(
   (select eligible_action_count from pollution_reference_before where scope = 'global'),
   'hidden actions are excluded from pollution references without deleting snapshots'
 );
+select is(
+  (select eligible_action_count from public.action_collection_reference_averages_v2()),
+  (select eligible_action_count from collection_reference_before),
+  'hidden actions are excluded from collection references without deleting snapshots'
+);
 
 set local role service_role;
 update public.actions
@@ -376,6 +381,11 @@ select is(
   (select eligible_action_count from pollution_reference_before where scope = 'global'),
   'invite-link actions are excluded from pollution references'
 );
+select is(
+  (select eligible_action_count from public.action_collection_reference_averages_v2()),
+  (select eligible_action_count from collection_reference_before),
+  'invite-link actions are excluded from collection references'
+);
 
 set local role service_role;
 update public.actions
@@ -395,6 +405,11 @@ select is(
    where scope = 'global'),
   (select eligible_action_count from pollution_reference_before where scope = 'global'),
   'rejected actions are excluded from pollution references'
+);
+select is(
+  (select eligible_action_count from public.action_collection_reference_averages_v2()),
+  (select eligible_action_count from collection_reference_before),
+  'rejected actions are excluded from collection references'
 );
 
 set local role service_role;
@@ -497,6 +512,11 @@ select is(
    where scope = 'global'),
   (select eligible_action_count from pollution_reference_before where scope = 'global'),
   'test provenance is excluded from pollution references'
+);
+select is(
+  (select eligible_action_count from public.action_collection_reference_averages_v2()),
+  (select eligible_action_count from collection_reference_before),
+  'test provenance is excluded from collection references'
 );
 set local role service_role;
 select is(
