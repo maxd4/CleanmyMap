@@ -134,13 +134,20 @@ describe("EnterpriseCommunicationPanel", () => {
   });
 
   it("fails closed for missing or unknown access modes and after permission loss", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ action: { locationLabel: "No mode" } }), { status: 200 })));
+    const responseState: { accessMode?: unknown } = {};
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ action: { accessMode: responseState.accessMode, locationLabel: "No mode" } }), { status: 200 })));
     await act(async () => root.render(createElement(EnterpriseCommunicationPanel, { workspace, locale: "fr" })));
     const select = host.querySelector("select")!;
     await act(async () => { select.value = publicId; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(host.querySelector("textarea")).toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Mode d’accès inconnu");
     expect([...host.querySelectorAll("button")].find(button => button.textContent?.includes("Copier"))?.getAttribute("disabled")).not.toBeNull();
+
+    responseState.accessMode = "mystery";
+    await act(async () => { select.value = privateId; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { select.value = publicId; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Mode d’accès inconnu");
 
     await act(async () => root.render(createElement(EnterpriseCommunicationPanel, { workspace: { ...workspace, actions: workspace.actions.map(item => ({ ...item, can_manage: item.id !== publicId })) }, locale: "fr" })));
     expect(host.querySelector("textarea")).toBeNull();
