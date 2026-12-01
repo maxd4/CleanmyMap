@@ -52,9 +52,12 @@ reste une donnée distincte ; s'il est inconnu, il n'est pas inféré et cette
 absence seule ne bloque pas la publication.
 Avant chaque décision de publication, fetcher puis vérifier la divergence ;
 si aucun commit n'est en avance, constater la convergence sans lancer de push.
-La clôture suit validation du candidat exact, commit attribué, push des commits
-validés en avance et vérification post-fetch de la convergence. Les hooks,
-contrôles de sécurité, protections et fast-forward ne sont pas contournables.
+La clôture d'un lot suit validation du candidat exact, commit attribué, push et
+vérification post-fetch de son SHA publié. Un worktree dirty, des commits locaux
+bloqués ou une divergence globale ne bloquent pas ce lot indépendant. Le
+compte-rendu distingue les lots publiés, modifications dirty préservées,
+commits non publiables, dépendances bloquantes et validations manquantes. Les
+hooks, contrôles de sécurité, protections et fast-forward restent obligatoires.
 
 Les provenances sont distinctes et doivent être affichées : `WORKTREE_LIVE`
 pour le checkout mouvant, `STAGED` pour l'index exact, `COMMITTED_SNAPSHOT`
@@ -70,8 +73,8 @@ Les états `COMMIT_READY`, `PUSH_READY`, `PUBLISHED`, `INTEGRATION_VALIDATED`,
 R03. Les scopes ci-dessus décrivent la provenance d'une preuve, pas l'état de
 livraison. `PUBLISHED` exige un push conforme; un bypass est recevable uniquement
 pour l'update explicitement autorisé par le ruleset à l'identité courante, puis
-un fetch qui prouve la convergence de `HEAD` et `origin/main`; il ne signifie ni intégration
-runtime, ni release, ni réception finale. Un statut `BLOCKED` contient le
+un fetch qui prouve le SHA de la candidate effectivement poussée ; il ne signifie
+ni convergence globale, intégration runtime, release, ni réception finale. Un statut `BLOCKED` contient le
 contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
 (R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
 `PASS`.
@@ -105,22 +108,20 @@ préexistant hors périmètre ne bloque une publication incrémentale que si la 
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.
 
-### Cycle de validation et sauvegarde locale
+### Cycle de validation et publication indépendante
 
-Après les contrôles rapides bloquants du pre-commit, chaque sous-ensemble
-cohérent attribué est sauvegardé par un commit local avant les validations
-longues : Vitest, V8, Playwright (Chromium, Firefox et WebKit), PostgreSQL,
-E2E, CI et intégration. Cette sauvegarde n'est ni un `PASS`, ni une autorisation
-de publication. Sur le candidat immuable, tout échec déclenche la collecte du
-diagnostic, une correction attribuée, un nouveau commit et la revalidation des
-preuves affectées. Ne pas abandonner un lot cohérent non commité au seul motif
-qu'une validation échoue. Pousser uniquement après réussite des contrôles
-obligatoires de publication ; publier les sous-ensembles indépendants dès que
-leur candidat et leurs contrôles sont conformes. Si un obstacle externe est
-démontré insoluble après les solutions autorisées, commiter les acquis
-cohérents et conserver le candidat non publiable tant que ses contrôles
-obligatoires échouent. La suspension V8 ne modifie pas ce cycle et ne suspend
-aucun contrôle comportemental, de sécurité, d'intégrité, AuthZ ou d'intégration.
+Après les contrôles rapides bloquants du pre-commit, valider chaque sous-ensemble
+cohérent sur son index isolé ou candidat immuable avant de le commiter. Si un
+contrôle long échoue, diagnostiquer et corriger le lot ; si le défaut ne peut
+pas être résolu, laisser ses modifications dirty, hors staging/candidat. Les
+changements étrangers staged, unstaged et untracked sont préservés. Pousser
+immédiatement chaque lot indépendant après réussite des contrôles obligatoires.
+Pour un historique déjà commité, publier le préfixe validé ; le premier préfixe
+en échec bloque seulement ses descendants. Ne pas réécrire l'historique ; une
+correction ultérieure doit préserver tout son contenu. La convergence globale
+de `HEAD` et `origin/main` et un worktree propre ne conditionnent pas la clôture
+d'un lot publié. La suspension V8 ne suspend aucun contrôle comportemental,
+sécurité, intégrité, AuthZ ou d'intégration obligatoire.
 
 ### Réduire les relances sans réduire la preuve
 

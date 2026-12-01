@@ -627,24 +627,32 @@ export async function publishMain({
 
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
     const attributionStartedAt = performance.now();
-    const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
+    let publishSha = candidateSha;
+    if (coverageGate) {
+      const coverageStartedAt = performance.now();
+      const coverage = coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
+      if (coverage?.publishCandidateSha) {
+        if (coverage.publishCandidateSha === remoteSha || !isAncestor(runGitCommand, remoteSha, coverage.publishCandidateSha) || !isAncestor(runGitCommand, coverage.publishCandidateSha, candidateSha)) {
+          throw new Error("PUBLISH_VALIDATED_PREFIX_INVALID: selected candidate is not a non-empty prefix of the current push range.");
+        }
+        publishSha = coverage.publishCandidateSha;
+        log(`A later local commit is blocked at ${coverage.blockedAtSha ?? candidateSha}: ${coverage.blockedReason ?? "required validation failed"}; publishing validated prefix ${publishSha} and preserving the remaining commits locally.`);
+      }
+      logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
+      log(`Required validation passed for publication candidate ${publishSha}.`);
+    }
+    const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${publishSha}`]);
     if (rangeResult.status !== 0) throw new Error("PUBLISH_QUEUE_UNVERIFIED: cannot inventory the current publication range.");
     const range = new Set(rangeResult.stdout.split(/\r?\n/).map((sha) => sha.trim().toLowerCase()).filter(Boolean));
     const currentAttributions = (rawAttributedCommits ?? []).filter((entry) => range.has(String(entry?.commitSha ?? "").toLowerCase()));
-    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha, attributedCommits: currentAttributions, runGitCommand });
+    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha: publishSha, attributedCommits: currentAttributions, runGitCommand });
     logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
-    if (coverageGate) {
-      const coverageStartedAt = performance.now();
-      coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
-      logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
-      log(`Coverage publication gate passed for candidate ${candidateSha}.`);
-    }
     const pushUrl = resolveSinglePushDestination(runGitCommand);
     const authorizationStartedAt = performance.now();
-    const publisherAuthorization = await verifyAuthorization({ pushUrl, candidateSha, remoteSha, targetRef: "refs/heads/main" });
+    const publisherAuthorization = await verifyAuthorization({ pushUrl, candidateSha: publishSha, remoteSha, targetRef: "refs/heads/main" });
     logElapsed("PUBLISH_AUTHORIZATION", authorizationStartedAt);
     const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
-    const finalizationLock = acquireFinalizationLock?.({ candidateSha });
+    const finalizationLock = acquireFinalizationLock?.({ candidateSha: publishSha });
     if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
     let retryAfterFinalization = false;
     try {
@@ -670,7 +678,7 @@ export async function publishMain({
         throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
       }
       const pushStartedAt = performance.now();
-      const push = runGitCommand(["push", "origin", `${candidateSha}:refs/heads/main`]);
+      const push = runGitCommand(["push", "origin", `${publishSha}:refs/heads/main`]);
       logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
       const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
       const authorizedUpdateBypass = validatePushBypassAcknowledgement(pushOutput);
@@ -685,13 +693,21 @@ export async function publishMain({
 
       assertCandidateIsCurrent(runGitCommand, candidateSha, "after push verification");
       const publishedSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
-      if (publishedSha === candidateSha) {
-        recordPublicationProvenance({ repositoryRoot, candidateSha, commitShas: [...range], publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" });
-        log(`Published main at candidate ${candidateSha}.`);
-        return candidateSha;
+      if (publishedSha === publishSha) {
+        recordPublicationProvenance({ repositoryRoot, candidateSha: publishSha, commitShas: [...range], publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" });
+        if (publishSha !== candidateSha) {
+          log(`Published validated prefix ${publishSha}; later commits remain local for diagnosis and repair.`);
+        } else {
+          log(`Published main at candidate ${publishSha}.`);
+        }
+        return publishSha;
       }
 
-      if (isAncestor(runGitCommand, candidateSha, publishedSha)) {
+      if (isAncestor(runGitCommand, publishSha, publishedSha)) {
+        if (publishSha !== candidateSha) {
+          log(`A compatible writer advanced origin/main after prefix ${publishSha}; re-fetch before another publication decision.`);
+          continue;
+        }
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha, acquireFinalizationLock);
         if (candidateSha === publishedSha) {
           log(`Published candidate ${candidateSha}; remote advanced compatibly and was reconciled explicitly.`);
@@ -724,7 +740,7 @@ export async function publishMain({
 
 export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot = process.cwd(), runCommand = spawnSync } = {}) {
   if (!candidateSha || !baseRef) throw new Error("PUBLISH_COVERAGE_IDENTITY_REQUIRED: candidate and base refs are required.");
-  const runNode = (args, label) => {
+  const runNode = (args, label, sha = candidateSha) => {
     const result = runCommand(process.execPath, args, {
       cwd: repositoryRoot,
       env: {
@@ -736,36 +752,61 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
       encoding: "utf8",
       windowsHide: true,
     });
-    if ((result.status ?? 1) !== 0) throw new Error(`${label} failed for candidate ${candidateSha} on base ${baseRef}.`);
+    if ((result.status ?? 1) !== 0) throw new Error(`${label} failed for candidate ${sha} on base ${baseRef}.`);
     return result;
   };
-  const scope = runNode([
-    "scripts/ci/coverage-publication.mjs",
-    `--candidate-ref=${candidateSha}`,
-    `--base-ref=${baseRef}`,
-    "--print-web-runtime-files",
-  ], "Coverage scope derivation");
-  const scopeOutput = String(scope.stdout ?? "").trim().split(/\r?\n/).at(-1) ?? "";
-  const files = JSON.parse(scopeOutput);
-  if (!Array.isArray(files)) throw new Error("PUBLISH_COVERAGE_SCOPE_INVALID: expected a JSON file list.");
-  if (files.length > 0) {
-    runNode([
-      "scripts/ci/run-dynamic-candidate-check.mjs",
-      `--ref=${candidateSha}`,
-      "--command=node",
-      "--dependency-mode=reuse",
-      "--",
-      "scripts/ci/run-targeted-web-coverage.mjs",
-      `--base-ref=${baseRef}`,
-    ], "Final candidate behavioral and V8 validation");
-  } else {
-    runNode([
+  const validate = (sha) => {
+    const scope = runNode([
       "scripts/ci/coverage-publication.mjs",
-      `--candidate-ref=${candidateSha}`,
+      `--candidate-ref=${sha}`,
       `--base-ref=${baseRef}`,
-    ], "Coverage publication gate");
+      "--print-web-runtime-files",
+    ], "Coverage scope derivation", sha);
+    const scopeOutput = String(scope.stdout ?? "").trim().split(/\r?\n/).at(-1) ?? "";
+    const files = JSON.parse(scopeOutput);
+    if (!Array.isArray(files)) throw new Error("PUBLISH_COVERAGE_SCOPE_INVALID: expected a JSON file list.");
+    if (files.length > 0) {
+      runNode([
+        "scripts/ci/run-dynamic-candidate-check.mjs",
+        `--ref=${sha}`,
+        "--command=node",
+        "--dependency-mode=reuse",
+        "--",
+        "scripts/ci/run-targeted-web-coverage.mjs",
+        `--base-ref=${baseRef}`,
+      ], "Final candidate behavioral and V8 validation", sha);
+    } else {
+      runNode([
+        "scripts/ci/coverage-publication.mjs",
+        `--candidate-ref=${sha}`,
+        `--base-ref=${baseRef}`,
+      ], "Coverage publication gate", sha);
+    }
+    return files;
+  };
+  try {
+    return { candidateSha, baseRef, files: validate(candidateSha) };
+  } catch (candidateError) {
+    const inventory = spawnSync(gitExecutable(), ["rev-list", "--reverse", `${baseRef}..${candidateSha}`], { cwd: repositoryRoot, encoding: "utf8", windowsHide: true });
+    if ((inventory.status ?? 1) !== 0) throw candidateError;
+    const commits = String(inventory.stdout ?? "").split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
+    let publishCandidateSha = null;
+    let publishFiles = [];
+    let blockedAtSha = candidateSha;
+    let blockedReason = candidateError instanceof Error ? candidateError.message : String(candidateError);
+    for (const sha of commits.slice(0, -1)) {
+      try {
+        publishFiles = validate(sha);
+        publishCandidateSha = sha;
+      } catch (error) {
+        blockedAtSha = sha;
+        blockedReason = error instanceof Error ? error.message : String(error);
+        break;
+      }
+    }
+    if (!publishCandidateSha) throw candidateError;
+    return { candidateSha, baseRef, files: publishFiles, publishCandidateSha, blockedCandidateSha: candidateSha, blockedAtSha, blockedReason };
   }
-  return { candidateSha, baseRef, files };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

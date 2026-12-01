@@ -56,19 +56,19 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
 });
 
-test("coverage is a post-commit publication gate, while attributed local commits remain saveable", async () => {
+test("each publication lot is validated before commit and remains independently publishable", async () => {
   const root = await readRepoFile("AGENTS.md");
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
-  const quality = await readRepoFile("documentation/development/testing-quality-coverage.md");
   const chatgpt = await readRepoFile("CHATGPT.md");
   const skill = await readRepoFile(".codex/skills/cleanmymap-release-ci/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
-  for (const document of [root, scripts, testing, quality, chatgpt, skill, skillMirror]) {
-    assert.match(document, /sauvegardé par un commit local|sauvegarder.{0,160}commit local|commit est une sauvegarde attribuée|commit local.{0,160}(?:sauvegarde|sauvegarder)|commité localement comme sauvegarde|commit local attribué de sauvegarde|commité localement même si/i);
+  for (const document of [root, scripts, testing, skill, skillMirror]) {
+    assert.match(document, /valider chaque lot|valider chaque sous-ensemble|valider chaque sous-ensemble cohérent|valider chaque lot sur son index/i);
   }
-  assert.match(root, /suspend uniquement les obligations V8, pas les tests comportementaux/);
+  for (const document of [root, scripts, testing, chatgpt, skill, skillMirror]) assert.match(document, /dirty|hors staging|hors candidat/i);
+  assert.match(root, /suspend uniquement V8, pas les tests comportementaux/);
   assert.match(root, /diff Git exact du candidat/);
   assert.match(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.match(publisher, /Final candidate behavioral and V8 validation/);
@@ -402,32 +402,29 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const r05 = ruleSection(rootAgents, "R05", "BLOCAGE DÉMONTRÉ");
   const r09 = ruleSection(rootAgents, "R09", "VALIDATIONS PROPORTIONNÉES");
   const r12 = ruleSection(rootAgents, "R12", "CLÔTURE CONTRÔLÉE");
-  assert.match(r05, /échec de validation, seul, ne justifie jamais.*lot cohérent non commité/s);
-  assert.match(r05, /causes corrigeables.*diagnostic, correction, commit attribué et revalidation/s);
-  assert.match(r05, /obstacle externe.*épuisement des solutions autorisées.*coordination des writers concernés/i);
+  assert.match(r05, /échec localisé ne bloque que son lot et ses dépendants démontrés/s);
+  assert.match(r05, /causes corrigeables.*diagnostiquées et corrigées/s);
   assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
   assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
   assert.match(r09, /Chaque rapport est rattaché au SHA exact/);
-  assert.match(r12, /Ne jamais clore `PARTIEL` au seul motif d'un échec de validation/);
-  assert.match(r12, /solutions autorisées épuisées.*owners coordonnés/s);
-  assert.match(r12, /commit attribué.*push normal.*convergence `HEAD = origin\/main`, ahead\/behind `0\/0`/);
+  assert.match(r12, /Ne jamais clore `PARTIEL` au seul motif d'un échec localisé/s);
+  assert.match(r12, /La clôture d'un lot indépendant exige son commit.*mais ni worktree propre, ni `HEAD = origin\/main`, ni ahead\/behind `0\/0`/);
   assert.match(scriptsAgents, /WORKTREE_LIVE.*STAGED.*COMMITTED_SNAPSHOT.*PUSH_CANDIDATE/);
   assert.match(rootAgents, /Chaque writer peut travailler simultanément sur `main`/);
   assert.match(rootAgents, /un worktree dirty ne bloque jamais les opérations indépendantes/i);
   assert.match(rootAgents, /Chaque commit courant contient uniquement le staging attribué à son lot/);
-  assert.match(rootAgents, /absence d'attribution explicite d'un commit\/hunk historique n'est pas un contrôle bloquant/);
+  assert.match(rootAgents, /attribution inconnue, partielle ou historique au niveau des hunks ne bloque pas seule/);
   assert.match(rootAgents, /inventorie automatiquement chaque commit en avance/);
   assert.match(rootAgents, /changements étrangers staged, unstaged ou untracked sont préservés et exclus/);
   assert.match(rootAgents, /Plusieurs lots ne partagent un commit que si attribution et validation/);
-  assert.match(rootAgents, /Un push porte sur l'ensemble des commits locaux validés en avance.*quel que soit leur writer/s);
-  assert.match(rootAgents, /Avant chaque décision de publication, exécuter `git fetch origin main`/);
-  assert.match(rootAgents, /aucun commit à pousser, constater la convergence et ne pas lancer de push/);
-  assert.match(rootAgents, /valider le candidat exact, commiter uniquement le lot attribué, pousser les commits locaux validés en avance/s);
+  assert.match(rootAgents, /Chaque push vise le candidat exact d'un lot indépendant/);
+  assert.match(rootAgents, /si un préfixe est publié, vérifier le SHA distant correspondant sans exiger la convergence globale/);
+  assert.match(rootAgents, /La convergence globale est une étape de synchronisation, pas une condition de clôture d'un lot publié/);
   assert.match(rootAgents, /branche, clone, worktree supplémentaire, réécriture d'historique ou force-push/);
   assert.match(chatgpt, /hors du commit de ChatGPT sauf attribution et validation explicites/);
   assert.match(chatgpt, /commits en avance depuis Git, indépendamment de leur auteur/);
   assert.match(chatgpt, /attribution\s+de lot inconnue reste informative/);
-  assert.match(scriptsAgents, /contrôles de commit.*contrôles de push/s);
+  assert.match(scriptsAgents, /Les contrôles de commit portent sur le staged attribué.*publish-main\.mjs` peut publier le préfixe historique validé/s);
   assert.match(scriptsAgents, /si aucun commit n'est en avance, constater la convergence sans push/);
   assert.match(testingGuide, /périmètre d'un commit.*périmètre d'un push/s);
   assert.match(testingGuide, /si aucun commit n'est en avance, constater la convergence sans lancer de push/);

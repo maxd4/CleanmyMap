@@ -32,7 +32,7 @@ techniques de CI/release.
 3. Remonter au garde-fou et au scénario réel avant de changer un seuil, une baseline, un timeout ou une exclusion. Ne jamais rendre vert en affaiblissant le contrôle.
 4. Pour les intégrations externes, séparer Git publié, build terminé, déploiement actif et comportement de production observé.
 5. Tester les changements de garde-fou avec cas qui doit réussir et cas qui doit échouer, selon la gouvernance scoped.
-6. Après les contrôles rapides obligatoires du pre-commit, commiter localement chaque sous-ensemble cohérent avant les validations longues : couverture, Vitest, Playwright sur Chromium/Firefox/WebKit, PostgreSQL, E2E, CI et intégration. Le commit est une sauvegarde attribuée, pas un succès de validation ni une autorisation de push. Diagnostiquer chaque échec, corriger les défauts dans le périmètre autorisé, commiter les corrections puis revalider le candidat immuable. Aucun échec ne justifie à lui seul un lot cohérent laissé non commité. Jusqu'à nouvel ordre, V8 est informatif ; tests comportementaux, sécurité, intégrité, AuthZ et preuves d'intégration requises restent actifs.
+6. Après les contrôles rapides du pre-commit, valider chaque sous-ensemble sur son index/candidat isolé avant son commit. Corriger les échecs résolvables ; si le défaut reste, préserver ce lot dirty et hors candidat et publier les lots indépendants validés. Pour un historique déjà commité, publier le préfixe validé et laisser les descendants du premier échec locaux. Le commit n'est pas une preuve de conformité ni une autorisation de push. Jusqu'à nouvel ordre, V8 est informatif ; tests comportementaux, sécurité, intégrité, AuthZ et preuves d'intégration requises restent actifs.
 7. Au pre-push, vérifier chaque commit envoyé; réutiliser uniquement une preuve de lot dont l'arbre, le parent, les sources/tests, dépendances, configuration et politique sont encore identiques. Remesurer les preuves absentes ou invalides. Ne jamais mesurer le worktree partagé comme scope d'un writer.
 8. Le verrou `publication-finalization` ne sérialise que les opérations finales prévues par le protocole. Le développement et les validations de candidats immuables restent parallèles.
 
@@ -47,7 +47,8 @@ Si un test, lint, typecheck ou hook échoue dans le périmètre
 attribué, poursuivre le diagnostic et les corrections autorisées jusqu'à une
 nouvelle validation conforme ; un rejet du pre-push appelle une correction, un
 commit attribué et une nouvelle tentative avec les hooks normaux. La clôture
-normale après modification exige le push et la convergence `0/0`. Les règles
+d'un lot exige son push vérifié, sans exiger worktree propre ni convergence
+globale `0/0`. Les règles
 universelles de reprise, de blocage externe et de clôture restent définies par
 R05, R09 et R12 dans `AGENTS.md`.
 

@@ -380,6 +380,77 @@ test("publisher refuses a failed final candidate coverage run", () => {
   assert.equal(calls, 2);
 });
 
+test("publishes independent same-file hunks and leaves the failing descendant local", async () => {
+  const fake = fakeGit({
+    local: "tip",
+    parents: { first: "base", good: "first", blocked: "good", tip: "blocked" },
+    commitFiles: { first: ["apps/web/src/page.tsx"], good: ["apps/web/src/page.tsx"], blocked: ["apps/web/src/page.tsx"], tip: ["scripts/AGENTS.md"] },
+  });
+  const validated = [];
+  const published = await publishMainImpl({
+    runGitCommand: fake.runGitCommand,
+    attributedCommits: [
+      { commitSha: "first", files: ["apps/web/src/page.tsx"] },
+      { commitSha: "good", files: ["apps/web/src/page.tsx"] },
+      { commitSha: "blocked", files: ["apps/web/src/page.tsx"] },
+      { commitSha: "tip", files: ["CHATGPT.md"] },
+    ],
+    coverageGate: ({ candidateSha }) => {
+      validated.push(candidateSha);
+      if (candidateSha === "tip") return { publishCandidateSha: "good" };
+      throw new Error("must not revalidate a selected prefix");
+    },
+    verifyAuthorization: async ({ candidateSha }) => ({ login: "publisher", candidateSha }),
+    sleep: async () => {},
+  });
+
+  assert.equal(published, "good");
+  assert.deepEqual(validated, ["tip"]);
+  assert.deepEqual(pushCalls(fake), [["push", "origin", "good:refs/heads/main"]]);
+  assert.equal(fake.state.local, "tip");
+  assert.equal(fake.state.branch, "tip");
+  assert.equal(fake.state.remote, "good");
+});
+
+test("candidate gate stops at the first failing prefix and keeps later commits out", () => {
+  const root = fixtureRepository();
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const base = git(["rev-parse", "HEAD"]);
+  const commit = (file, contents, message) => {
+    const absolute = path.join(root, ...file.split("/"));
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    fs.writeFileSync(absolute, contents);
+    execFileSync("git", ["add", "--", file], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", message], { cwd: root });
+    return git(["rev-parse", "HEAD"]);
+  };
+  const valid = commit("docs.md", "valid\n", "valid lot");
+  const secondValid = commit("docs-2.md", "another valid lot\n", "second valid lot");
+  const blocked = commit("apps/web/src/page.tsx", "export const value = 'blocked';\n", "blocked lot");
+  const tip = commit("tail.md", "later\n", "later lot");
+  const checked = [];
+  const runCommand = (_executable, args) => {
+    const refArgument = args.find((argument) => argument.startsWith("--candidate-ref=") || argument.startsWith("--ref="));
+    const ref = refArgument.slice(refArgument.indexOf("=") + 1);
+    checked.push(ref);
+    const isScope = args.includes("--print-web-runtime-files");
+    if (isScope) return { status: 0, stdout: JSON.stringify(ref === valid ? [] : ["apps/web/src/page.tsx"]), stderr: "" };
+    const isBehavioral = args.includes("scripts/ci/run-dynamic-candidate-check.mjs");
+    return { status: isBehavioral && (ref === blocked || ref === tip) ? 1 : 0, stdout: "", stderr: "" };
+  };
+
+  const result = runCandidateCoverageGate({ candidateSha: tip, baseRef: base, repositoryRoot: root, runCommand });
+  assert.equal(result.publishCandidateSha, secondValid);
+  assert.equal(result.blockedCandidateSha, tip);
+  assert.equal(result.blockedAtSha, blocked);
+  assert.ok(checked.includes(valid));
+  assert.ok(checked.includes(secondValid));
+  assert.ok(checked.includes(blocked));
+  assert.equal(checked.filter((sha) => sha === tip).length, 2);
+  assert.equal(git(["rev-parse", "HEAD"]), tip);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test("accepts only the configured main update bypass and still verifies convergence", async () => {
   let authorizationCalls = 0;
   const fake = fakeGit({
@@ -846,6 +917,35 @@ test("excludes staged, unstaged, and untracked foreign files while preserving th
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("captures two independent valid files while preserving an unrelated failing dirty file", () => {
+  const root = fixtureRepository();
+  try {
+    const validA = "apps/web/src/valid-a.ts";
+    const validB = "apps/web/src/valid-b.ts";
+    const blocked = "apps/web/src/unresolved-issue.ts";
+    for (const [file, contents] of [
+      [validA, "export const validA = true;\n"],
+      [validB, "export const validB = true;\n"],
+      [blocked, "export const invalid = 'keep dirty';\n"],
+    ]) {
+      const absolute = path.join(root, ...file.split("/"));
+      fs.writeFileSync(absolute, contents);
+    }
+
+    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: [validA, validB] });
+    try {
+      const included = execFileSync("git", ["diff", "--name-only", candidate.baseSha, candidate.candidateTreeSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/).sort();
+      assert.deepEqual(included, [validA, validB].sort());
+      assert.equal(fs.readFileSync(path.join(root, ...blocked.split("/")), "utf8"), "export const invalid = 'keep dirty';\n");
+      assert.ok(execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).includes(blocked));
+    } finally {
+      candidate.cleanup();
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
