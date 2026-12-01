@@ -131,22 +131,103 @@ function staticLocalDependencies(file, root) {
   return [...dependencies];
 }
 
+function staticResourceDependencies(file, root) {
+  if (file.endsWith(".json")) return [];
+  const sourceText = fs.readFileSync(path.join(root, ...file.split("/")), "utf8");
+  const source = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  if (source.parseDiagnostics.length) throw new Error(`Cannot parse dependency source ${file}.`);
+  const resources = new Set();
+  const initializers = new Map();
+  const collectInitializers = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) initializers.set(node.name.text, node.initializer);
+    ts.forEachChild(node, collectInitializers);
+  };
+  collectInitializers(source);
+  const resourceExtensions = /\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?)$/i;
+  const executableExtensions = /\.(?:[cm]?[jt]sx?|ps1)$/i;
+  const addPath = (value, relativeToImporter, extensions = resourceExtensions) => {
+    if (typeof value !== "string" || !extensions.test(value)) return;
+    const candidates = value.startsWith(".")
+      ? [path.resolve(root, path.dirname(file), value)]
+      : [path.resolve(root, value), ...(relativeToImporter ? [path.resolve(root, path.dirname(file), value)] : [])];
+    for (const candidate of candidates) {
+      const relative = normalizePath(path.relative(root, candidate));
+      if (relative !== ".." && !relative.startsWith("../") && !path.isAbsolute(relative)) resources.add(relative);
+    }
+  };
+  const literalPathParts = (expression, seen = new Set()) => {
+    if (!expression) return [];
+    if (ts.isStringLiteralLike(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) return [expression.text];
+    if (ts.isIdentifier(expression) && initializers.has(expression.text) && !seen.has(expression.text)) {
+      return literalPathParts(initializers.get(expression.text), new Set(seen).add(expression.text));
+    }
+    if (ts.isNewExpression(expression) && ts.isIdentifier(expression.expression) && expression.expression.text === "URL") {
+      const first = expression.arguments?.[0];
+      return first ? literalPathParts(first, seen) : [];
+    }
+    if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression)
+      && ts.isIdentifier(expression.expression.expression) && expression.expression.expression.text === "path"
+      && ["join", "resolve"].includes(expression.expression.name.text)) {
+      return expression.arguments.flatMap((argument) => literalPathParts(argument));
+    }
+    return [];
+  };
+  const visit = (node) => {
+    if (ts.isCallExpression(node)) {
+      const calledName = ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.name)
+        ? node.expression.name.text
+        : ts.isIdentifier(node.expression) ? node.expression.text : null;
+      if (["readFile", "readFileSync", "createReadStream"].includes(calledName)) {
+        for (const value of literalPathParts(node.arguments[0])) addPath(value, true);
+      }
+      if (calledName === "readRepoFile") {
+        const resource = node.arguments[0];
+        if (resource && (ts.isStringLiteralLike(resource) || ts.isNoSubstitutionTemplateLiteral(resource))) addPath(resource.text, false);
+      }
+      if (["spawn", "spawnSync", "execFile", "execFileSync", "fork"].includes(calledName)) {
+        const inspectCommandArgument = (argument) => {
+          const visitArgument = (child) => {
+            if ((ts.isStringLiteralLike(child) || ts.isNoSubstitutionTemplateLiteral(child)) && executableExtensions.test(child.text)) {
+              addPath(child.text, false, executableExtensions);
+            }
+            ts.forEachChild(child, visitArgument);
+          };
+          visitArgument(argument);
+        };
+        for (const argument of node.arguments) inspectCommandArgument(argument);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...resources];
+}
+
 export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = REPO_ROOT }) {
   const allChangedFiles = [...new Set(changedFiles.map(normalizePath))];
-  const normalizedChangedFiles = allChangedFiles.filter((file) => !/\.(?:md|mdx)$/i.test(file));
+  const normalizedChangedFiles = allChangedFiles;
   if (!normalizedChangedFiles.length) {
     return {
       files: [...allFiles],
-      reason: allChangedFiles.length ? "no source changes remain after documentation filtering; full suite fallback" : "no changed-file proof; full suite fallback",
+      reason: "no changed-file proof; full suite fallback",
     };
   }
-  if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file))) {
+  if (normalizedChangedFiles.some((file) => /(?:^|\/)(?:package(?:-lock)?|tsconfig(?:\.[^/]*)?)\.json$/i.test(file))) {
+    return { files: [...allFiles], reason: "configuration change requires full suite" };
+  }
+  if (normalizedChangedFiles.some((file) => !/\.(?:[cm]?[jt]sx?)$/i.test(file) && !/\.(?:md|mdx|json|ya?ml|toml|sql|csv|txt|svg|html?)$/i.test(file))) {
     return { files: [...allFiles], reason: "non-source change requires full suite" };
   }
   try {
     const changed = new Set(normalizedChangedFiles);
     const dependencyCache = new Map();
-    const affected = [];
+    const affected = new Set();
+    for (const changedFile of normalizedChangedFiles) {
+      if (changedFile.startsWith("scripts/checks/fixtures/architecture-import-boundary/")) {
+        const consumer = "scripts/checks/architecture-import-boundary.test.mjs";
+        if (allFiles.includes(consumer)) affected.add(consumer);
+      }
+    }
     for (const testFile of allFiles) {
       const visited = new Set();
       const pending = [testFile];
@@ -155,15 +236,16 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
         if (visited.has(file)) continue;
         visited.add(file);
         if (changed.has(file)) {
-          affected.push(testFile);
+          affected.add(testFile);
           break;
         }
-        if (!dependencyCache.has(file)) dependencyCache.set(file, staticLocalDependencies(file, root));
+        if (!/\.(?:[cm]?[jt]sx?)$/i.test(file)) continue;
+        if (!dependencyCache.has(file)) dependencyCache.set(file, [...staticLocalDependencies(file, root), ...staticResourceDependencies(file, root)]);
         pending.push(...dependencyCache.get(file));
       }
     }
-    if (!affected.length) return { files: [...allFiles], reason: "no affected test proven; full suite fallback" };
-    return { files: [...new Set(affected)].sort((a, b) => a.localeCompare(b, "en")), reason: "transitive static imports" };
+    if (affected.size === 0) return { files: [...allFiles], reason: "no affected test proven; full suite fallback" };
+    return { files: [...affected].sort((a, b) => a.localeCompare(b, "en")), reason: "transitive imports and statically consumed resources" };
   } catch (error) {
     return { files: [...allFiles], reason: `dependency graph incomplete; full suite fallback: ${error instanceof Error ? error.message : String(error)}` };
   }

@@ -147,7 +147,7 @@ test("DEVELOPMENT selects tests through transitive static imports and falls back
 
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs", "scripts/ci/b.test.mjs"], changedFiles: ["scripts/checks/shared.mjs"], root: fixtureRoot }),
-      { files: ["scripts/ci/a.test.mjs"], reason: "transitive static imports" },
+      { files: ["scripts/ci/a.test.mjs"], reason: "transitive imports and statically consumed resources" },
     );
     assert.equal(selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs"], changedFiles: ["package-lock.json"], root: fixtureRoot }).files.length, 1);
     assert.equal(selectDevelopmentScriptTests({ allFiles: ["scripts/ci/a.test.mjs"], changedFiles: [], root: fixtureRoot }).reason, "no changed-file proof; full suite fallback");
@@ -174,19 +174,19 @@ test("DEVELOPMENT keeps directly changed tests and falls back for configuration 
 
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/changed.test.mjs"], root: fixtureRoot }),
-      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive static imports" },
+      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive imports and statically consumed resources" },
     );
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/changed.test.mjs", "scripts/AGENTS.md", "documentation/development/TESTING.md"], root: fixtureRoot }),
-      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive static imports" },
+      { files: ["scripts/ci/changed.test.mjs"], reason: "transitive imports and statically consumed resources" },
     );
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/AGENTS.md"], root: fixtureRoot }),
-      { files: allFiles, reason: "no source changes remain after documentation filtering; full suite fallback" },
+      { files: allFiles, reason: "no affected test proven; full suite fallback" },
     );
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["package.json"], root: fixtureRoot }),
-      { files: allFiles, reason: "non-source change requires full suite" },
+      { files: allFiles, reason: "configuration change requires full suite" },
     );
     assert.deepEqual(
       selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/runner-bootstrap.mjs"], root: fixtureRoot }),
@@ -195,6 +195,80 @@ test("DEVELOPMENT keeps directly changed tests and falls back for configuration 
   } finally {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
   }
+});
+
+test("DEVELOPMENT selects tests that statically consume changed documentation and data outside imports", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-resource-fixture-"));
+  try {
+    const files = {
+      "scripts/ci/docs.test.mjs": 'import { readFileSync } from "node:fs";\nconst contractPath = new URL("../../documentation/specs/contract.md", import.meta.url);\nreadFileSync(contractPath, "utf8");\n',
+      "scripts/ci/data.test.mjs": 'import fs from "node:fs";\nimport path from "node:path";\nfs.readFileSync(path.join(repoRoot, "apps/web/scripts/contract.json"), "utf8");\n',
+      "scripts/ci/unrelated.test.mjs": 'import "./helper.mjs";\n',
+      "scripts/ci/helper.mjs": "export const value = true;\n",
+      "documentation/specs/contract.md": "Current contract\n",
+      "apps/web/scripts/contract.json": "{}\n",
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const target = path.join(fixtureRoot, ...relative.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
+    const allFiles = ["scripts/ci/docs.test.mjs", "scripts/ci/data.test.mjs", "scripts/ci/unrelated.test.mjs"];
+    assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["documentation/specs/contract.md"], root: fixtureRoot }), {
+      files: ["scripts/ci/docs.test.mjs"], reason: "transitive imports and statically consumed resources",
+    });
+    fs.rmSync(path.join(fixtureRoot, "documentation/specs/contract.md"));
+    assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["documentation/specs/contract.md"], root: fixtureRoot }), {
+      files: ["scripts/ci/docs.test.mjs"], reason: "transitive imports and statically consumed resources",
+    });
+    assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["apps/web/scripts/contract.json"], root: fixtureRoot }), {
+      files: ["scripts/ci/data.test.mjs"], reason: "transitive imports and statically consumed resources",
+    });
+    assert.equal(selectDevelopmentScriptTests({ allFiles, changedFiles: ["documentation/unconsumed.md"], root: fixtureRoot }).reason, "no affected test proven; full suite fallback");
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("DEVELOPMENT selects hook-policy for a mixed AGENTS.md and independent-script change", () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-mixed-governance-fixture-"));
+  try {
+    const files = {
+      "scripts/ci/hook-policy.test.mjs": 'import { spawnSync } from "node:child_process";\nasync function readRepoFile(path) { return await import("node:fs/promises").then(({ readFile }) => readFile(path, "utf8")); }\nawait readRepoFile("AGENTS.md");\nspawnSync(process.execPath, ["scripts/ci/pre_push_guard.ps1"]);\n',
+      "scripts/ci/independent.test.mjs": 'import "./independent.mjs";\n',
+      "scripts/ci/independent.mjs": "export const value = true;\n",
+      "scripts/ci/pre_push_guard.ps1": "fixture guard\n",
+      "AGENTS.md": "Current rules\n",
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const target = path.join(fixtureRoot, ...relative.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
+    const allFiles = ["scripts/ci/hook-policy.test.mjs", "scripts/ci/independent.test.mjs"];
+    assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["AGENTS.md", "scripts/ci/independent.mjs"], root: fixtureRoot }), {
+      files: allFiles,
+      reason: "transitive imports and statically consumed resources",
+    });
+    assert.deepEqual(selectDevelopmentScriptTests({ allFiles, changedFiles: ["scripts/ci/pre_push_guard.ps1"], root: fixtureRoot }), {
+      files: allFiles,
+      reason: "non-source change requires full suite",
+    });
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+test("DEVELOPMENT selects the direct consumer of committed architecture fixtures", () => {
+  const allFiles = ["scripts/checks/architecture-import-boundary.test.mjs", "scripts/ci/unrelated.test.mjs"];
+  assert.deepEqual(selectDevelopmentScriptTests({
+    allFiles,
+    changedFiles: ["scripts/checks/fixtures/architecture-import-boundary/web/tsconfig.json"],
+    root: REPO_ROOT,
+  }), {
+    files: allFiles,
+    reason: "configuration change requires full suite",
+  });
 });
 
 test("DEVELOPMENT falls back to the full suite for non-literal dynamic and unresolved local imports", () => {

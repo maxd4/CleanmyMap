@@ -128,9 +128,10 @@ inclut découverte et lots parallèle/exclusif. Les métriques de
 preuve ; le pipeline c8 réunit encore l'exécution et la génération de rapports.
 Ne pas présenter son résidu comme la durée isolée de génération V8. En
 `DEVELOPMENT`, la sélection Node compare les SHA exacts fournis et suit les
-imports locaux statiques transitifs jusqu'aux tests ; un graphe incomplet,
-une base absente ou un type de changement non démontré rétablit la suite
-complète. `FULL` conserve toujours l'inventaire intégral. La sélection partielle
+imports locaux statiques transitifs, les ressources littérales lues et les
+scripts explicitement consommés jusqu'aux tests ; un graphe incomplet, une base
+absente ou un type de changement non démontré rétablit la suite complète.
+`FULL` conserve toujours l'inventaire intégral. La sélection partielle
 reste désactivée si le gate V8 Node est réactivé. Les suites Git exclusives
 restent séparées des suites parallèles et s'exécutent séquentiellement ; leur
 batch autonome retire les variables `CMM_DYNAMIC_CANDIDATE_*` qui contaminent
@@ -151,19 +152,29 @@ scripts dépendants sont analysés une fois chacun par calcul de sélection. Le
 préflight du candidat, l'installation npm, la restauration du cache et la
 matérialisation/nettoyage du candidat restent mesurés séparément par leurs
 étapes canoniques.
-Le sélecteur transitive des tests Node ignore les chemins `.md`/`.mdx` quand
-un même lot contient aussi du code, car ils n'ont pas d'arête de dépendance
-d'exécution. Un lot uniquement documentaire ne sélectionne aucun scope Node ;
-toute entrée inconnue ou tout graphe incomplet conserve le fallback complet.
+Le sélecteur transitive des tests Node suit les imports locaux et les chemins
+de ressources littéraux lus par `readFile`, `readFileSync` ou
+`createReadStream`, y compris Markdown/MDX, données JSON, SQL et fichiers de
+contrat. Une modification documentaire sélectionne donc uniquement les suites
+dont le graphe lit explicitement cette ressource. Un graphe incomplet conserve
+le fallback complet ; les manifests et configurations Node restent également
+des changements de suite complète.
 
-Référence avant correction : le run CI 46407394560 sur
+Référence historique avant correction : le run CI 46407394560 sur
 `5b6c4b6052d7821827f4c933b71cde6e618a7fac` a restauré le cache npm, installé
 1 432 paquets en 30 s, puis passé 254,7 s dans Node : 52,5 s pour les 204
 fichiers parallèles et 202,1 s pour les cinq exclusifs. Le run a échoué et son
 ancien parseur JUnit sous-comptait les cas ; ces chiffres sont un repère de
-durée, pas une preuve verte ni un décompte valide. Aucun gain après correction
-n'est revendiqué avant une campagne verte dans le même environnement et avec
-le même protocole.
+durée, pas une preuve verte ni un décompte valide. Le cycle de réception du
+1er décembre confirme, à partir des workflows publiés, un gain SQL de 241 s à
+69 s (−71,4 %) et un gain Node de 313 s à 61 s pour les jobs comparés. Le
+périmètre Node diffère : ce chiffre ne constitue pas un avant/après strict du
+coût total Node. Les jobs Web `web-tests` historiques observés ont duré 46–63 s
+et `web-static` 209–243 s ; une validation Mobile a pris 58 s sur un run
+réussi. Aucune base appariée n'établit un gain Web ou Mobile. Les coûts de
+publication concurrente ne sont pas instrumentés de façon comparable. Ne pas
+déduire un gain global depuis ces durées isolées, et ne pas relancer les
+références déjà acquises uniquement pour remplir la matrice.
 
 L'analyse du coût complet suit les objectifs de durée et la boucle de diagnostic
 de R09 dans `AGENTS.md`. Utiliser les phases et compteurs déjà produits par les
