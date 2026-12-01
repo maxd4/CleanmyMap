@@ -14,7 +14,7 @@ import {
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { prepareCommitAttributionIntent, readExplicitCommitAttributions, readPublicationQueue, recoverPostCommitAttribution, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { prepareCommitAttributionIntent, readCommitProvenance, readExplicitCommitAttributions, readPublicationQueue, recoverPostCommitAttribution, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -98,6 +98,12 @@ function fakeGit({
       const parent = graph.get(sha);
       return { status: 0, stdout: `${sha}${parent ? ` ${parent}` : ""}\n`, stderr: "" };
     }
+    if (args[0] === "show" && args[1] === "-s") {
+      const sha = args.at(-1);
+      const parent = graph.get(sha) ?? "";
+      return { status: 0, stdout: [sha, parent, `tree-${sha}`, "Git Writer", "writer@example.invalid", "Committer", "committer@example.invalid", "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"].join("\0"), stderr: "" };
+    }
+    if (args[0] === "show" && args[1] === "--remerge-diff") return { status: 0, stdout: "", stderr: "" };
     if (args[0] === "diff-tree") {
       const sha = args.at(-2);
       const paths = commitFiles[sha] ?? changedFiles;
@@ -158,12 +164,18 @@ test("publishes exactly the immutable candidate SHA with an explicit refspec", a
   assert.equal(fake.calls.some((args) => ["reset", "stash", "clean"].includes(args[0])), false);
 });
 
-test("requires explicit attribution for every commit and rejects foreign commit paths before push", async () => {
+test("publishes without prior lot attribution while preserving validation failures", async () => {
   const noAllowlist = fakeGit();
-  await assert.rejects(publishMainImpl({ runGitCommand: noAllowlist.runGitCommand }), /PUBLISH_ATTRIBUTION_REQUIRED/);
+  const published = await publishMainImpl({ runGitCommand: noAllowlist.runGitCommand, verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} });
+  assert.equal(published, "candidate");
+  assert.equal(pushCalls(noAllowlist).length, 1);
   const foreign = fakeGit({ commitFiles: { candidate: ["AGENTS.md", "foreign.txt"] } });
-  await assert.rejects(publishMainImpl({ runGitCommand: foreign.runGitCommand, attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }] }), /PUBLISH_FOREIGN_COMMIT_PATHS.*foreign.txt/);
-  assert.equal(pushCalls(foreign).length, 0);
+  const publishedForeign = await publishMainImpl({ runGitCommand: foreign.runGitCommand, attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }], verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} });
+  assert.equal(publishedForeign, "candidate");
+  assert.equal(pushCalls(foreign).length, 1);
+  const invalid = fakeGit();
+  await assert.rejects(publishMainImpl({ runGitCommand: invalid.runGitCommand, coverageGate: () => { throw new Error("SECURITY_VALIDATION_FAILED: fixture"); }, verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} }), /SECURITY_VALIDATION_FAILED/);
+  assert.equal(pushCalls(invalid).length, 0);
 });
 
 test("authenticates the effective push URL instead of the fetch URL", async () => {
@@ -257,20 +269,9 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
       { commitSha: lotASha, files: ["lot-a.md"] },
       { commitSha: lotBSha, files: ["lot-b.md", "foreign.txt"] },
     ];
-    await assert.rejects(publishMainImpl({
-      runGitCommand,
-      attributedCommits: incomplete,
-      verifyAuthorization: async () => ({ login: "publisher" }),
-      sleep: async () => {},
-    }), new RegExp(`PUBLISH_ATTRIBUTION_REQUIRED.*${foreignAddSha}`));
-    assert.equal(git(["rev-parse", "origin/main"]), remoteSha);
-
     const published = await publishMainImpl({
       runGitCommand,
-      attributedCommits: [
-        ...incomplete,
-        { commitSha: foreignAddSha, files: ["foreign.txt"] },
-      ],
+      attributedCommits: incomplete,
       verifyAuthorization: async () => ({ login: "publisher" }),
       sleep: async () => {},
     });
@@ -886,6 +887,7 @@ test("recovers an interrupted post-commit attribution from the durable intent", 
     execFileSync("git", ["commit", "--quiet", "-m", "interrupted"], { cwd: root });
     const recovered = recoverPostCommitAttribution({ repositoryRoot: root });
     assert.equal(recovered, execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim());
+    assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: recovered }).kind, "git-verified-commit-provenance");
     assert.deepEqual(readExplicitCommitAttributions({ repositoryRoot: root, commitSha: recovered }), ["apps/web/src/page.tsx"]);
     assert.equal(readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === recovered)?.owner, "interrupted-writer");
     candidate.cleanup();

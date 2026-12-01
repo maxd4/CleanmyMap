@@ -127,6 +127,7 @@ export function recoverPostCommitAttribution({ repositoryRoot = process.cwd(), r
   const head = runGitCommand(["rev-parse", "HEAD"]);
   if (head.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_FAILED: cannot resolve HEAD.");
   const commitSha = head.stdout.trim();
+  recordCommitProvenance({ repositoryRoot, commitSha, runGitCommand });
   const parents = runGitCommand(["rev-list", "--parents", "-n", "1", commitSha]);
   if (parents.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_FAILED: cannot resolve commit parent.");
   const parentSha = parents.stdout.trim().split(/\s+/)[1];
@@ -150,6 +151,50 @@ export function readPublicationQueue({ repositoryRoot = process.cwd() } = {}) {
   try { entries = fs.readdirSync(attributionRegistry(repositoryRoot)); }
   catch (error) { if (error?.code === "ENOENT") return []; throw error; }
   return entries.filter((name) => /^commit-[0-9a-f]{40,64}\.json$/i.test(name)).map((name) => JSON.parse(fs.readFileSync(path.join(attributionRegistry(repositoryRoot), name), "utf8")));
+}
+
+function runGitResult(repositoryRoot, args) {
+  try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
+  catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
+}
+
+function commitGitFacts({ repositoryRoot, commitSha, runGitCommand = (args) => runGitResult(repositoryRoot, args) }) {
+  const identity = runGitCommand(["show", "-s", "--format=%H%x00%P%x00%T%x00%an%x00%ae%x00%cn%x00%ce%x00%aI%x00%cI", commitSha]);
+  if (identity.status !== 0) throw new Error(`PUBLISH_PROVENANCE_UNVERIFIED: cannot inspect commit ${commitSha}.`);
+  const [sha, parentText, treeSha, authorName, authorEmail, committerName, committerEmail, authoredAt, committedAt] = identity.stdout.trimEnd().split("\0");
+  if (sha !== commitSha || !treeSha) throw new Error(`PUBLISH_PROVENANCE_UNVERIFIED: incomplete Git identity for ${commitSha}.`);
+  const parents = parentText ? parentText.split(" ") : [];
+  const paths = parents.length === 2
+    ? runGitCommand(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha])
+    : runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha, "--"]);
+  if (paths.status !== 0) throw new Error(`PUBLISH_PROVENANCE_UNVERIFIED: cannot inspect changed paths for ${commitSha}.`);
+  return { commitSha: sha, parents, treeSha, author: { name: authorName, email: authorEmail }, committer: { name: committerName, email: committerEmail }, authoredAt, committedAt, changedPaths: sortedUnique(paths.stdout.split("\0")) };
+}
+
+export function recordCommitProvenance({ repositoryRoot = process.cwd(), commitSha, runGitCommand } = {}) {
+  const facts = commitGitFacts({ repositoryRoot, commitSha, runGitCommand });
+  const root = attributionRegistry(repositoryRoot);
+  const record = { schemaVersion: 1, kind: "git-verified-commit-provenance", ...facts, lotOwner: null, publisher: null, recordedAt: new Date().toISOString() };
+  writeAtomicJson(root, `provenance-${commitSha.toLowerCase()}.json`, record);
+  return record;
+}
+
+export function readCommitProvenance({ repositoryRoot = process.cwd(), commitSha } = {}) {
+  const file = path.join(attributionRegistry(repositoryRoot), `provenance-${String(commitSha).toLowerCase()}.json`);
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+}
+
+export function recordPublicationProvenance({ repositoryRoot = process.cwd(), candidateSha, commitShas, publisher = "unknown" } = {}) {
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(candidateSha ?? ""))) return;
+  const root = attributionRegistry(repositoryRoot);
+  for (const commitSha of commitShas ?? []) {
+    if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(commitSha))) continue;
+    writeAtomicJson(root, `publication-${commitSha.toLowerCase()}-${candidateSha.toLowerCase()}.json`, {
+      schemaVersion: 1, kind: "git-publication-provenance", commitSha: commitSha.toLowerCase(), candidateSha: candidateSha.toLowerCase(),
+      publisher: String(publisher || "unknown"), publishedAt: new Date().toISOString(),
+    });
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes("--recover-post-commit")) {
@@ -203,47 +248,27 @@ export function readExplicitCommitAttributions({ repositoryRoot = process.cwd(),
 }
 
 export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, attributedCommits, runGitCommand, repositoryRoot = process.cwd() }) {
-  const attributions = normalizeCommitAttributions(attributedCommits);
+  // Explicit assignments remain reportable, but missing lot ownership never
+  // invalidates immutable Git provenance or blocks an otherwise valid push.
+  void attributedCommits;
   const commitsResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
   if (commitsResult.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate the commits being published.");
-  const seen = new Set();
+  const inventory = [];
   for (const commitSha of commitsResult.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean)) {
     const key = commitSha.toLowerCase();
-    const shared = readExplicitCommitAttributions({ repositoryRoot, commitSha });
-    if (shared.length > 0) {
-      const existing = attributions.get(key) ?? new Set();
-      for (const file of shared) existing.add(file);
-      attributions.set(key, existing);
+    const facts = commitGitFacts({ repositoryRoot, commitSha, runGitCommand });
+    const hasGitSha = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(commitSha);
+    const recorded = hasGitSha ? readCommitProvenance({ repositoryRoot, commitSha }) : null;
+    if (recorded && (recorded.commitSha !== facts.commitSha || recorded.treeSha !== facts.treeSha || JSON.stringify(recorded.parents) !== JSON.stringify(facts.parents)
+      || JSON.stringify(recorded.changedPaths) !== JSON.stringify(facts.changedPaths) || JSON.stringify(recorded.author) !== JSON.stringify(facts.author)
+      || JSON.stringify(recorded.committer) !== JSON.stringify(facts.committer) || recorded.authoredAt !== facts.authoredAt || recorded.committedAt !== facts.committedAt)) {
+      throw new Error(`PUBLISH_PROVENANCE_MISMATCH: recorded Git facts differ for ${commitSha}.`);
     }
-    const parentsResult = runGitCommand(["rev-list", "--parents", "-n", "1", commitSha]);
-    if (parentsResult.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect parents for ${commitSha}.`);
-    const parents = parentsResult.stdout.trim().split(/\s+/).slice(1);
-    const pathsResult = parents.length === 2
-      ? runGitCommand(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha])
-      : runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha, "--"]);
-    if (pathsResult.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect changed paths for ${commitSha}.`);
-    const changedFiles = sortedUnique(pathsResult.stdout.split("\0"));
-    seen.add(key);
-    if (parents.length === 2) {
-      const treeResult = runGitCommand(["rev-parse", `${commitSha}^{tree}`]);
-      if (treeResult.status !== 0) throw new Error(`PUBLISH_MERGE_PROVENANCE_UNVERIFIED: cannot inspect result tree for ${commitSha}.`);
-      const queueRecord = readPublicationQueue({ repositoryRoot }).find((entry) => entry.commitSha === key);
-      if (queueRecord && (JSON.stringify(queueRecord.parentShas) !== JSON.stringify(parents)
-        || queueRecord.treeSha !== treeResult.stdout.trim()
-        || queueRecord.provenance?.kind !== "merge-resolution"
-        || JSON.stringify(queueRecord.provenance.resolutionPaths) !== JSON.stringify(changedFiles))) {
-        throw new Error(`PUBLISH_MERGE_PROVENANCE_MISMATCH: recorded parents, tree, or resolution paths differ for ${commitSha}.`);
-      }
-      if (changedFiles.length > 0 && !queueRecord) throw new Error(`PUBLISH_MERGE_PROVENANCE_REQUIRED: merge ${commitSha} needs explicit parent, tree, and resolution provenance.`);
-    }
-    if (changedFiles.length === 0) continue;
-    const allowed = attributions.get(key);
-    if (!allowed) throw new Error(`PUBLISH_ATTRIBUTION_REQUIRED: commit ${commitSha} has no explicit lot attribution in the shared registry or publisher input.`);
-    const foreignFiles = changedFiles.filter((file) => !allowed.has(file));
-    if (foreignFiles.length > 0) {
-      throw new Error(`PUBLISH_FOREIGN_COMMIT_PATHS: commit ${commitSha} contains paths outside its explicitly attributed lots: ${foreignFiles.join(", ")}.`);
-    }
+    if (!recorded && hasGitSha) recordCommitProvenance({ repositoryRoot, commitSha, runGitCommand });
+    inventory.push({ ...facts, lotOwner: recorded?.lotOwner ?? null, provenanceRecorded: true });
+    const parents = facts.parents;
+    // Historical/partial hunk assignments remain untouched and informational;
+    // Git's commit object is the canonical source for author, parents, tree, paths.
   }
-  const extra = [...attributions.keys()].filter((sha) => !seen.has(sha) && runGitCommand(["merge-base", "--is-ancestor", sha, remoteSha]).status !== 0);
-  if (extra.length > 0) throw new Error(`PUBLISH_ATTRIBUTION_OUTSIDE_RANGE: attribution references commits outside ${remoteSha}..${candidateSha}: ${extra.join(", ")}.`);
+  return inventory;
 }

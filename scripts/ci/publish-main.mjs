@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -620,7 +620,7 @@ export async function publishMain({
     }
     const pushUrl = resolveSinglePushDestination(runGitCommand);
     const authorizationStartedAt = performance.now();
-    await verifyAuthorization({ pushUrl, candidateSha, remoteSha, targetRef: "refs/heads/main" });
+    const publisherAuthorization = await verifyAuthorization({ pushUrl, candidateSha, remoteSha, targetRef: "refs/heads/main" });
     logElapsed("PUBLISH_AUTHORIZATION", authorizationStartedAt);
     const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
     const finalizationLock = acquireFinalizationLock?.({ candidateSha });
@@ -665,6 +665,7 @@ export async function publishMain({
       assertCandidateIsCurrent(runGitCommand, candidateSha, "after push verification");
       const publishedSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
       if (publishedSha === candidateSha) {
+        recordPublicationProvenance({ repositoryRoot, candidateSha, commitShas: [...range], publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" });
         log(`Published main at candidate ${candidateSha}.`);
         return candidateSha;
       }

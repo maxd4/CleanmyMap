@@ -46,8 +46,10 @@ Les règles universelles R01–R12 ont une source unique dans la gouvernance
 racine. Le
 périmètre d'un commit (lot courant attribué) est distinct du périmètre d'un push
 (tous les commits locaux validés en avance sur `origin/main`, quel que soit
-leur writer). L'attribution de publication couvre explicitement les lots de
-tous ces commits ; elle ne se déduit jamais de la seule présence au démarrage.
+leur writer). Le publisher inventorie automatiquement les commits Git, leurs
+auteurs, parents, trees et chemins réellement modifiés. Le responsable du lot
+reste une donnée distincte ; s'il est inconnu, il n'est pas inféré et cette
+absence seule ne bloque pas la publication.
 Avant chaque décision de publication, fetcher puis vérifier la divergence ;
 si aucun commit n'est en avance, constater la convergence sans lancer de push.
 La clôture suit validation du candidat exact, commit attribué, push des commits
@@ -513,9 +515,9 @@ attesté. Voir [`testing-quality-coverage.md`](./testing-quality-coverage.md).
 Application opérationnelle de R05, R06, R07, R08, R09 et R12 :
 
 1. Au démarrage, fetcher main et relever HEAD, divergence, index et fichiers
-   étrangers. Si des commits locaux sont en avance, lire leur attribution et
-   leur diff individuel (par exemple `git log --reverse --oneline origin/main..HEAD`
-   puis `git show --stat <sha>`). Le candidat de publication est le tip final,
+   étrangers. Si des commits locaux sont en avance, vérifier l'inventaire Git
+   produit automatiquement pour chaque SHA (auteur, parents, tree et chemins).
+   Le candidat de publication est le tip final,
    pas le premier commit en attente ; le périmètre inclut l'union des chemins
    de la plage selon le moteur canonique. Un ancien rapport FAIL n'est pas une
    preuve d'échec du nouveau tip.
@@ -548,8 +550,9 @@ Application opérationnelle de R05, R06, R07, R08, R09 et R12 :
    V8 ne demande aucune itération ni ne bloque la publication pendant la
    suspension. Si une observation est produite, rattacher son origine au SHA
    exact et éviter de réutiliser des données périmées comme résultat mesuré.
-7. Publier normalement avec les attributions de tous les commits envoyés,
-   puis fetcher et vérifier 0/0. Une reprise réellement impossible applique
+7. Publier normalement après validation du candidat exact et des contrôles
+   obligatoires ; l'attribution inconnue ou incomplète reste informative.
+   Puis fetcher et vérifier 0/0. Une reprise réellement impossible applique
    R05 : obstacle externe démontré, chemins/owners concernés, solutions
    autorisées tentées et action externe nécessaire. Préserver les autres
    writers, sans amend/rebase/reset/force-push ni bypass de hook.
