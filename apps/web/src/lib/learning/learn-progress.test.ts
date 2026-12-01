@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { normalizeLearnProgressState } from "./learn-progress";
+import { normalizeLearnProgressState, recordLearnPageVisit } from "./learn-progress";
 
 describe("learn progress migration", () => {
   it("maps legacy hub and resources pages to the current learn pages", () => {
@@ -29,5 +29,50 @@ describe("learn progress migration", () => {
       visitedPages: ["comprendre"],
       lastUpdatedAt: "2026-06-05T12:00:00.000Z",
     });
+  });
+
+  it.each(["constructor", "__proto__", "toString", "inexistant"])(
+    "rejects invalid stored page identifier %s",
+    (pageId) => {
+      const valid = {
+        lastPage: "comprendre",
+        visitedPages: ["comprendre"],
+        lastUpdatedAt: "2026-06-05T12:00:00.000Z",
+      };
+      expect(normalizeLearnProgressState({ ...valid, lastPage: pageId })).toBeNull();
+      expect(normalizeLearnProgressState({ ...valid, visitedPages: [pageId] })).toBeNull();
+    },
+  );
+
+  it("includes the last visited page in incomplete stored history", () => {
+    const state = {
+      lastPage: "sentrainer",
+      visitedPages: ["hub", "comprendre"],
+      lastUpdatedAt: "2026-06-05T12:00:00.000Z",
+    };
+    expect(normalizeLearnProgressState(state)?.visitedPages).toEqual(["comprendre", "sentrainer"]);
+    expect(normalizeLearnProgressState({ ...state, visitedPages: [] })?.visitedPages).toEqual(["sentrainer"]);
+  });
+
+  it("records a valid visit without persisting corrupted identifiers", () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => JSON.stringify({
+          lastPage: "constructor",
+          visitedPages: ["constructor"],
+          lastUpdatedAt: "2026-06-05T12:00:00.000Z",
+        }),
+        setItem,
+      },
+    });
+    try {
+      const state = recordLearnPageVisit("sentrainer");
+      expect(state.visitedPages).toEqual(["sentrainer"]);
+      expect(state.lastPage).toBe("sentrainer");
+      expect(setItem).toHaveBeenLastCalledWith("cleanmymap.learn.progress", JSON.stringify(state));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

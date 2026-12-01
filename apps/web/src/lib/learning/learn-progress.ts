@@ -30,12 +30,12 @@ export const LEARN_PROGRESS_ORDER: LearnPageId[] = [
 function isStoredLearnPageId(value: unknown): value is StoredLearnPageId {
   return (
     typeof value === "string" &&
-    (LEARN_PROGRESS_ORDER.includes(value as LearnPageId) || value in LEGACY_PAGE_MIGRATIONS)
+    (LEARN_PROGRESS_ORDER.includes(value as LearnPageId) || Object.prototype.hasOwnProperty.call(LEGACY_PAGE_MIGRATIONS, value))
   );
 }
 
 function normalizeLearnPageId(value: StoredLearnPageId): LearnPageId {
-  return value in LEGACY_PAGE_MIGRATIONS
+  return Object.prototype.hasOwnProperty.call(LEGACY_PAGE_MIGRATIONS, value)
     ? LEGACY_PAGE_MIGRATIONS[value as LegacyLearnPageId]
     : (value as LearnPageId);
 }
@@ -59,12 +59,11 @@ export function normalizeLearnProgressState(value: unknown): LearnProgressState 
   }
 
   const lastPage = normalizeLearnPageId(value["lastPage"]);
-  const visitedPages = normalizeVisitedPages(value["visitedPages"]);
-  const normalizedVisitedPages = visitedPages.length > 0 ? visitedPages : [lastPage];
+  const visitedPages = normalizeVisitedPages([...value["visitedPages"], value["lastPage"]]);
 
   return {
     lastPage,
-    visitedPages: normalizedVisitedPages,
+    visitedPages,
     lastUpdatedAt: value["lastUpdatedAt"],
   };
 }
