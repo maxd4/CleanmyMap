@@ -379,7 +379,8 @@ async function inspectRenderedTextContrast(page: Page) {
       const controlText = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
         ? element.placeholder
         : element instanceof HTMLSelectElement ? element.selectedOptions[0]?.textContent ?? "" : "";
-      const text = (control ? controlText : element.textContent ?? "").replace(/\s+/g, " ").trim();
+      const directTextNodes = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()));
+      const text = (control ? controlText : directTextNodes.map((node) => node.textContent ?? "").join(" ")).replace(/\s+/g, " ").trim();
       if (!text) continue;
       if (element.closest(".sr-only") || (element.querySelector(".sr-only") && text === element.querySelector(".sr-only")?.textContent?.trim())) {
         add(exemptions, "WCAG_EXEMPTION", "visually-hidden-text", text);
@@ -398,9 +399,13 @@ async function inspectRenderedTextContrast(page: Page) {
         add(unavailable, "MEASUREMENT_UNAVAILABLE", foreground ? "gradient-text-foreground" : "unsupported-foreground-color", text);
         continue;
       }
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const sourceRects = control ? [element.getBoundingClientRect()] : [...range.getClientRects()];
+      const sourceRects = control
+        ? [element.getBoundingClientRect()]
+        : directTextNodes.flatMap((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()];
+        });
       const rects = sourceRects
         .filter((rect) => rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth)
         .map((rect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }));
@@ -423,8 +428,8 @@ async function inspectRenderedTextContrast(page: Page) {
 
   const maskedTextScreenshot = await page.screenshot({
     style: [
-      "main *, main *::before, main *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
-      "main input::placeholder, main textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
+      "body *, body *::before, body *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
+      "body input::placeholder, body textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
     ].join("\n"),
   });
   const { data, info } = await sharp(maskedTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
