@@ -24,7 +24,7 @@ select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.event_rsvps limit 1'),
   'event_rsvps owner read policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
-  'update public.event_rsvps set id = id'),
+  'update public.event_rsvps set status = status'),
   'event_rsvps owner write policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.quiz_srs limit 1'),

@@ -528,8 +528,8 @@ select is(
 select is(
   (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
-  2::bigint,
-  'revocation preserves both the original and geometry-normalized historical snapshots'
+  3::bigint,
+  'revocation preserves the original, geometry-normalized and rehabilitated historical snapshots'
 );
 
 select * from finish();

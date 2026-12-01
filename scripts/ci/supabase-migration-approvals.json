@@ -21,6 +21,16 @@
         { "path": "apps/web/supabase/tests/action-attendance-registry.pgtap.sql", "sha256": "cde4d55d936c9bf7ae915ad8c9d2aed4670d7d55ce2b3d375e0edc6f15ffd6c8" },
         { "path": "e2e/action-attendance-registry-concurrency.mjs", "sha256": "a137e3d2c7304a642d879301dcda869620f9e68c6cdc9d5b7d0d61a3d0a2813f" }
       ]
+    },
+    {
+      "id": "20261201000001",
+      "path": "apps/web/supabase/migrations/20261201000001_use_admissible_snapshots_for_collection_reference_v2.sql",
+      "sha256": "16227bb2d45ba4ca9c5f50c328d9d75810e83d72482cae550c99fbd83c59f4b7",
+      "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
+      "justification": "Backfills only each current statistical snapshot from the same action's canonical collectors_count when the values differ; historical collector counts are not inferred.",
+      "proofs": [
+        { "path": "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql", "sha256": "0640900c97be98056928693d95f1789d78f533671cec2b3bca2f6f11fa5c23e8" }
+      ]
     }
   ]
 }

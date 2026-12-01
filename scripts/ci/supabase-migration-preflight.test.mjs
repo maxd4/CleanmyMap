@@ -32,6 +32,24 @@ test("reads multiple explicitly supplied SQL evidence artifacts without falling 
   }
 });
 
+test("skips missing optional default evidence paths and de-duplicates the configured path", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-supabase-default-evidence-"));
+  try {
+    const payload = { schemaVersion: 2, candidateSha: "a".repeat(40) };
+    const configuredPath = resolve(directory, "evidence.json");
+    writeFileSync(configuredPath, JSON.stringify(payload));
+
+    assert.deepEqual(readEvidencePayload({
+      env: { CMM_SUPABASE_EVIDENCE_PATH: configuredPath },
+    }, directory), payload);
+    assert.equal(readEvidencePayload({
+      env: { CMM_SUPABASE_EVIDENCE_PATH: resolve(directory, "missing.json") },
+    }, directory), null);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("parses the single CLI JSON payload with human stdout and stderr diagnostics", () => {
   const payload = { migrations: [{ local: "20261114000001", remote: "" }] };
   assert.deepEqual(parseSupabaseJson({ status: 0, stdout: `Would push these migrations:\n${JSON.stringify(payload)}`, stderr: "Connecting to remote database..." }, "migration list"), payload);
@@ -87,6 +105,19 @@ test("approves only the exact attendance registry backfill and leaves destructiv
   ]);
   assert.equal(classifyMigrationSql(`${sql}\ndelete from public.actions;`, { id: "20261122000014", file }).dataMutation, true);
   assert.equal(classifyMigrationSql(sql.replace(/do nothing/i, "DO UPDATE SET revision = revision"), { id: "20261122000014", file }).dataMutation, true);
+});
+
+test("approves only the exact current-snapshot collector denominator backfill", () => {
+  const file = "20261201000001_use_admissible_snapshots_for_collection_reference_v2.sql";
+  const sql = readFileSync(resolve("apps/web/supabase/migrations", file), "utf8");
+  const approved = classifyMigrationSql(sql, { id: "20261201000001", file });
+  assert.equal(approved.dataMutation, false);
+  assert.equal(approved.reviewedDataMutation, "20261201000001");
+  assert.deepEqual(approved.approval.proofs.map(({ path: proofPath }) => proofPath), [
+    "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
+  ]);
+  assert.equal(classifyMigrationSql(`${sql}\ndelete from public.actions;`, { id: "20261201000001", file }).dataMutation, true);
+  assert.equal(classifyMigrationSql(sql.replace("v.collectors_count is distinct from a.collectors_count", "false"), { id: "20261201000001", file }).dataMutation, true);
 });
 
 test("requires review for SQL whose execution timing is indeterminate", () => {

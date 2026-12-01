@@ -400,15 +400,23 @@ export function buildSensitiveExpectedDigests(
 
 export function readEvidencePayload({ argv = [], env = {} } = {}, root = repoRoot) {
   const explicitPaths = argv.filter((arg) => arg.startsWith("--evidence=")).map((arg) => arg.slice("--evidence=".length)).filter(Boolean);
+  const configuredPath = String(env.CMM_SUPABASE_EVIDENCE_PATH ?? "").trim();
   const candidates = explicitPaths.length > 0
     ? explicitPaths
-    : [env.CMM_SUPABASE_EVIDENCE_PATH, "artifacts/ci/supabase-sql-evidence.json", "artifacts/ci-public-evidence/evidence/supabase-sql.json"].filter(Boolean);
+    : [configuredPath, "artifacts/ci/supabase-sql-evidence.json", "artifacts/ci-public-evidence/evidence/supabase-sql.json"].filter(Boolean);
   const payloads = [];
+  const seenPaths = new Set();
   for (const candidate of candidates) {
     const abs = path.isAbsolute(candidate) ? candidate : path.join(root, candidate);
-    if (!fs.existsSync(abs)) return null;
+    const resolved = path.resolve(abs);
+    if (seenPaths.has(resolved)) continue;
+    seenPaths.add(resolved);
+    if (!fs.existsSync(resolved)) {
+      if (explicitPaths.length > 0 || candidate === configuredPath) return null;
+      continue;
+    }
     try {
-      payloads.push(JSON.parse(fs.readFileSync(abs, "utf8")));
+      payloads.push(JSON.parse(fs.readFileSync(resolved, "utf8")));
     } catch {
       return null;
     }
