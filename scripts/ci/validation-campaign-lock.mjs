@@ -9,6 +9,7 @@ import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
 export const HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1_000;
 export const HEAVY_VALIDATION_CAMPAIGN_POLL_INTERVAL_MS = 250;
 const ORPHAN_MIN_AGE_MS = 1_000;
+const MAX_NPM_SCRIPT_ALIAS_DEPTH = 12;
 
 function campaignLockPath(repositoryRoot) {
   const artifactsRoot = path.join(path.resolve(repositoryRoot), "artifacts");
@@ -97,14 +98,55 @@ function releaseCampaignLock(repositoryRoot, lockPath, token) {
   });
 }
 
-export function isHeavyValidationCommand(command, commandArguments = []) {
-  const normalized = [command, ...commandArguments].join(" ").replaceAll("\\", "/");
-  return /(?:^|[\s/])playwright(?:\.cmd)?\s+test(?:\s|$)/i.test(normalized)
-    || /(?:^|[\s/])vitest(?:\.mjs)?\s+(?:run|related)(?:\s|$)/i.test(normalized)
+function normalizedCommand(command, commandArguments) {
+  return [command, ...commandArguments].join(" ").replaceAll("\\", "/");
+}
+
+function isHeavyCommandText(normalized) {
+  const playwrightTest = /(?:^|[\s/])playwright(?:\.cmd)?\s+test(?:\s|$)/i.test(normalized);
+  const playwrightListOnly = playwrightTest && /(?:^|\s)--list(?:\s|$)/i.test(normalized);
+  if (playwrightTest && !playwrightListOnly) return true;
+
+  return /(?:^|[\s/])vitest(?:\.mjs)?\s+(?:run|related)(?:\s|$)/i.test(normalized)
     || /scripts\/ci\/run-targeted-web-coverage\.mjs/i.test(normalized)
     || /scripts\/checks\/validation-policy\.mjs[^\n]*--run-vitest/i.test(normalized)
     || /\brun\s+(?:test|test:coverage)(?:\s|$)/i.test(normalized)
-    || /\bexec\s+--\s+playwright\s+test(?:\s|$)/i.test(normalized);
+    || /\bexec\s+--\s+playwright\s+test(?:\s|$)/i.test(normalized)
+    || /e2e\/run-github-actions-persistent\.mjs/i.test(normalized)
+    || /scripts\/ci\/run_validation_mode\.mjs[^\n]*--mode\s+(?:FULL|DEPLOY)(?:\s|$)/i.test(normalized)
+    || /scripts\/ci\/run_checks2\.ps1[^\n]*-IncludeE2E(?:\s|$)/i.test(normalized);
+}
+
+function npmRunScriptName(command, commandArguments) {
+  if (!/(?:^|[\\/])npm(?:\.cmd|\.exe)?$/i.test(String(command).replaceAll("\\", "/"))) return null;
+  const runIndex = commandArguments.findIndex((argument) => argument === "run" || argument === "run-script");
+  if (runIndex < 0) return null;
+  return commandArguments.slice(runIndex + 1).find((argument) => !String(argument).startsWith("-")) ?? null;
+}
+
+function isHeavyNpmScript(scriptName, repositoryRoot, seen = new Set(), depth = 0) {
+  if (!scriptName || seen.has(scriptName) || depth >= MAX_NPM_SCRIPT_ALIAS_DEPTH) return false;
+  seen.add(scriptName);
+  let scripts;
+  try {
+    scripts = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package.json"), "utf8")).scripts;
+  } catch {
+    return false;
+  }
+  const script = scripts?.[scriptName];
+  if (typeof script !== "string") return false;
+  const normalized = script.replaceAll("\\", "/");
+  if (isHeavyCommandText(normalized)) return true;
+
+  const aliases = [...normalized.matchAll(/\bnpm(?:\.cmd)?\s+run\s+([^\s;&|]+)/gi)].map((match) => match[1]);
+  return aliases.some((alias) => isHeavyNpmScript(alias, repositoryRoot, seen, depth + 1));
+}
+
+export function isHeavyValidationCommand(command, commandArguments = [], repositoryRoot = process.cwd()) {
+  const normalized = normalizedCommand(command, commandArguments);
+  const npmScript = npmRunScriptName(command, commandArguments);
+  if (npmScript && isHeavyNpmScript(npmScript, path.resolve(repositoryRoot))) return true;
+  return isHeavyCommandText(normalized);
 }
 
 export async function withHeavyValidationCampaign(repositoryRoot, {

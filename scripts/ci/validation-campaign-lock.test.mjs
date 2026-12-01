@@ -18,6 +18,21 @@ test("classifies Vitest and Playwright campaigns as heavy while leaving light ch
   assert.equal(isHeavyValidationCommand("node", ["scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=abc"]), true);
   assert.equal(isHeavyValidationCommand("npm", ["run", "test", "-w", "apps/web", "--", "src/a.test.ts"]), true);
   assert.equal(isHeavyValidationCommand("npm", ["exec", "--", "playwright", "test", "--project=chromium"]), true);
+  for (const script of [
+    "test:e2e",
+    "test:e2e:compat",
+    "test:e2e:visual-pilot",
+    "test:e2e:navigation:local",
+    "test:e2e:persistent:ci",
+    "checks:full",
+    "checks:changed:e2e",
+    "checks:global:e2e",
+    "checks:full:e2e",
+  ]) {
+    assert.equal(isHeavyValidationCommand("npm", ["run", script]), true, `${script} must be serialized`);
+  }
+  assert.equal(isHeavyValidationCommand("npm", ["run", "checks:global"]), true, "FULL aliases must be serialized");
+  assert.equal(isHeavyValidationCommand("npm", ["run", "test:e2e:list"]), false, "Playwright discovery must remain parallel");
   assert.equal(isHeavyValidationCommand("npm", ["run", "lint", "-w", "apps/web"]), false);
   assert.equal(isHeavyValidationCommand("node", ["scripts/checks/file-naming.mjs"]), false);
 });

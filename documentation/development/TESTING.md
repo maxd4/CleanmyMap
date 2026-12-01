@@ -244,6 +244,10 @@ restent mesurés. À 100 lignes ou plus, V8 est obligatoire. Cette règle ne
 s'applique pas pendant la suspension actuellement active et ne remplace jamais
 les campagnes globales `FULL`/`RELEASE`.
 
+## Coordination des campagnes lourdes
+
+Dans un `DYNAMIC_CANDIDATE`, `run-dynamic-candidate-check.mjs` résout les alias `npm run` depuis les scripts réels de `package.json`, puis acquiert une seule fois `validation-campaign-lock.mjs` autour de l'exécution. Sont sérialisés les tests Playwright complets, compatibilité, pilote visuel, navigation et persistants, ainsi que `checks:full` et ses alias. `test:e2e:list` reste une simple découverte et peut s'exécuter en parallèle. Le verrou de campagne n'est pas le verrou d'évidence `FULL`; les chemins qui n'entrent pas par ce runner ne doivent pas tenter une acquisition imbriquée. Les contrôles légers (lint, nommage et découverte Playwright) restent parallèles. La suite `validation-campaign-lock.test.mjs` protège la classification des commandes canoniques et la séparation avec les contrôles légers.
+
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :
