@@ -431,13 +431,21 @@ async function inspectRenderedTextContrast(page: Page) {
     return { candidates, exemptions, unavailable, numericTextCandidates, numericTextFilteredAsPictogram, viewport: { width: innerWidth, height: innerHeight } };
   });
 
-  const maskedTextScreenshot = await page.screenshot({
-    style: [
-      "body *, body *::before, body *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
-      "body input::placeholder, body textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
-    ].join("\n"),
-  });
+  const maskTextStyle = [
+    "body *, body *::before, body *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
+    "body input::placeholder, body textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
+  ].join("\n");
+  const markerTextStyle = [
+    "body *, body *::before, body *::after { color: rgb(1, 253, 17) !important; -webkit-text-fill-color: rgb(1, 253, 17) !important; text-shadow: none !important; }",
+    "body input::placeholder, body textarea::placeholder { color: rgb(1, 253, 17) !important; -webkit-text-fill-color: rgb(1, 253, 17) !important; }",
+  ].join("\n");
+  const maskedTextScreenshot = await page.screenshot({ style: maskTextStyle, animations: "disabled", caret: "hide" });
+  const markerTextScreenshot = await page.screenshot({ style: markerTextStyle, animations: "disabled", caret: "hide" });
   const { data, info } = await sharp(maskedTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data: markerData, info: markerInfo } = await sharp(markerTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (markerInfo.width !== info.width || markerInfo.height !== info.height || markerInfo.channels !== info.channels) {
+    throw new Error("Contrast screenshots have incompatible pixel dimensions.");
+  }
   const scaleX = info.width / inspection.viewport.width;
   const scaleY = info.height / inspection.viewport.height;
   const linear = (channel: number) => {
@@ -452,6 +460,8 @@ async function inspectRenderedTextContrast(page: Page) {
     let worstRatio = Number.POSITIVE_INFINITY;
     let worstBackground: { r: number; g: number; b: number } | null = null;
     let sampledPixels = 0;
+    let boundsPixels = 0;
+    let visibleGlyphPixels = 0;
     for (const rect of candidate.rects) {
       const left = Math.max(0, Math.floor(rect.x * scaleX));
       const top = Math.max(0, Math.floor(rect.y * scaleY));
@@ -463,6 +473,15 @@ async function inspectRenderedTextContrast(page: Page) {
         for (let x = left; x < right; x += stride) {
           const offset = (y * info.width + x) * info.channels;
           const background = { r: data[offset]!, g: data[offset + 1]!, b: data[offset + 2]! };
+          const marked = { r: markerData[offset]!, g: markerData[offset + 1]!, b: markerData[offset + 2]! };
+          boundsPixels += 1;
+          const markerDifference = Math.max(
+            Math.abs(marked.r - background.r),
+            Math.abs(marked.g - background.g),
+            Math.abs(marked.b - background.b),
+          );
+          if (markerDifference <= 8) continue;
+          visibleGlyphPixels += 1;
           const foreground = candidate.foreground;
           const alpha = foreground.a;
           const renderedForeground = {
@@ -481,8 +500,16 @@ async function inspectRenderedTextContrast(page: Page) {
         }
       }
     }
-    if (sampledPixels === 0 || !worstBackground) {
+    if (boundsPixels === 0) {
       inspection.unavailable.push({ classification: "MEASUREMENT_UNAVAILABLE", reason: "empty-rendered-text-bounds", count: 1, examples: [candidate.text.slice(0, 100)] });
+      continue;
+    }
+    if (visibleGlyphPixels === 0) {
+      inspection.exemptions.push({ classification: "WCAG_EXEMPTION", reason: "text-fully-occluded-in-viewport", count: 1, examples: [candidate.text.slice(0, 100)] });
+      continue;
+    }
+    if (sampledPixels === 0 || !worstBackground) {
+      inspection.unavailable.push({ classification: "MEASUREMENT_UNAVAILABLE", reason: "empty-visible-text-mask", count: 1, examples: [candidate.text.slice(0, 100)] });
       continue;
     }
     measured.push(candidate);
@@ -845,6 +872,31 @@ for (const mode of modes) {
     await expect(card).toHaveScreenshot(`learning-card-${mode}.png`, { animations: "disabled" });
   });
 }
+
+test("contrast sampling excludes text hidden under a fixed header", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "The contrast occlusion calibration runs once on the pinned browser.");
+  await page.setContent(`
+    <main>
+      <span style="position:absolute;top:4px;left:8px;color:#fff">Occluded low-contrast label</span>
+      <span style="position:absolute;top:60px;left:8px;color:#fff;background:#000">Visible high-contrast label</span>
+    </main>
+    <header style="position:fixed;inset:0 0 auto;height:40px;background:#21c7b0;z-index:10"></header>
+  `);
+  const layerCheck = await page.evaluate(() => ({
+    covered: document.elementFromPoint(12, 12)?.tagName,
+    visible: document.elementFromPoint(12, 68)?.textContent,
+  }));
+  expect(layerCheck.covered).toBe("HEADER");
+  expect(layerCheck.visible).toContain("Visible high-contrast label");
+
+  const contrast = await inspectRenderedTextContrast(page);
+  expect(contrast.failures).toEqual([]);
+  expect(contrast.measured).toBe(1);
+  expect(contrast.unmeasurable).toContainEqual(expect.objectContaining({
+    classification: "WCAG_EXEMPTION",
+    reason: "text-fully-occluded-in-viewport",
+  }));
+});
 
 test("visual pilot detects an intentional isolated difference", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "The isolated mismatch probe runs once on the pinned browser.");
