@@ -34,6 +34,19 @@ du flux browser public et authentifié sur le nouveau SHA reste requise. Les
 préfixes test ne prouvent pas l'appartenance à la même instance ; cette preuve
 viendra du parcours Clerk officiel atteignant une route rendue par Auth serveur.
 
+Réception actualisée au candidat `121dbbd30544166ba3e180d549110fe77e534038` :
+le helper charge le `.env.local` canonique en mémoire dans `DYNAMIC_CANDIDATE`;
+les tests du helper passent 4/4. Le test public homepage ciblé passe sur
+Chromium, Firefox et WebKit avec dépendances `isolated`. Le harness officiel
+Clerk termine et reçoit `/dashboard` avec HTTP 200 et surface authentifiée
+côté serveur. En revanche, la matrice I3 protégée n'est pas encore prouvée :
+le test Administration/Partenaires réutilisant l'état Clerk échouait sur son
+ancien chemin de fichier, corrigé ensuite avec `resolveClerkRunArtifacts()`.
+Le retest sur le prochain candidat reste requis. La campagne Web commune de
+compatibilité est `101/129 PASS`, `28 FAIL` ; elle n'est pas une preuve de
+réception I3 et ses échecs UI sont consignés dans
+`documentation/specs/cross-platform-compatibility/README_CODEX.md`.
+
 La réception finale reste ouverte tant que la couverture V8 ciblée, les preuves des six scénarios authentifiés, les captures représentatives de chaque famille et exception, et les mesures AA rendues ne sont pas obtenues sur un SHA candidat exact. L'exécution Clerk échouée reste une preuve `FAIL`, pas un succès ni une autorisation de contourner AuthN. Le board a été régénéré et son test de génération passe. Ne pas rejouer les candidats I1/I2 ou leurs patches documentaires consommés. Mettre à jour leurs owners canoniques dans le lot qui corrige un comportement durable.
 
 **STOP CONDITION :** consommateurs concernés cohérents avec les contrats canoniques, validations comportementales et couverture ciblée satisfaites pour les fichiers modifiés, preuves navigateur réelles et board régénéré, références documentaires contrôlées, publication vérifiée. Après réception complète, supprimer ce sous-dossier.

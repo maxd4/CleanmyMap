@@ -128,6 +128,37 @@ ces corrections) :
 - Le run CI `46686960927` reste `failure` avant les scénarios persistants et
   son issue de coordination #204 reste `OPEN` au 1 décembre 2026. Aucune
   nouvelle campagne CI ou persistance n'a été lancée.
+- Déblocage Clerk repris sur le candidat `121dbbd30544166ba3e180d549110fe77e534038`
+  : `next/package.json` se résout en Node depuis `apps/web` avec `reuse`, mais
+  le serveur Turbopack échoue avec `Could not find the Next.js package` et des
+  `ENOENT` de build manifest. Le même scénario public ciblé passe 3/3 moteurs
+  avec `isolated` ; les dépendances isolées sont donc requises pour ces preuves
+  navigateur actuelles. La variable `apps/web/.env.local`, absente de l'arbre
+  candidat et absente de l'environnement hérité, est chargée en mémoire depuis
+  le checkout canonique par le helper partagé. Le global setup Clerk officiel
+  atteint `/dashboard` avec HTTP 200 et surface serveur authentifiée sur ce
+  candidat. La paire clé/config fonctionne donc pour cette session, sans que
+  les préfixes des clés servent de preuve.
+- La campagne `npm run test:e2e:compat` a été exécutée sur le même SHA en mode
+  `isolated` : `101/129 PASS`, `28 FAIL` (Chromium 6, Firefox 14, WebKit 8).
+  Les échecs reproduits comprennent les sélecteurs Annuaire/Partenaires et
+  formulaire Terrain absents dans les tests publics, les interactions Feedback
+  et préférences, des navigations/consentements qui expirent, une comparaison
+  d'ordre de paramètres URL, un écart géométrique Firefox inférieur à
+  `0,00002 px`, trois chargements de chunk chat Firefox en MIME `text/plain`,
+  ainsi qu'une interaction de calque et consentement WebKit. Aucun défaut de
+  navigateur ne se déduit des seuls sélecteurs ou de la comparaison d'ordre ;
+  ces causes n'ont pas été corrigées dans ce lot. Aucun diagnostic compact
+  n'a été produit par le reporter local ; traces et captures restent des
+  artefacts locaux non publiés.
+- L'identité Development configurée est `admin` selon ses métadonnées publiques
+  lues sans afficher son adresse. La validation ciblée Administration/
+  Partenaires a ensuite échoué avant les assertions métier : le test
+  `dashboard-clerk-validation.test.ts` cherchait l'état dans l'ancien chemin
+  `artifacts/playwright/clerk/user.json`, alors que le global setup l'écrit
+  sous `artifacts/playwright/clerk/runs/<campaign-id>/user.json`. Le test a été
+  corrigé pour appeler `resolveClerkRunArtifacts()` ; la preuve sur le nouveau
+  candidat reste à exécuter.
 - PDF : le vrai binaire `%PDF-` reste testé uniquement sous Chromium. HTML,
   CSS A4, sécurité et impression simulée sont communs ; aucune preuve
   d'impression système/native n'est revendiquée. Une incompatibilité WebKit

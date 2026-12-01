@@ -1,14 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import {
   createRejectedCookieConsentStorageState,
   dismissRejectedCookieBanner,
 } from "./browser-validation-consent.mjs";
+import { resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
-const authFile = path.join(process.cwd(), "artifacts", "playwright", "clerk", "user.json");
+const authFile = resolveClerkRunArtifacts().authState;
 const displayModes = ["exhaustif", "minimaliste", "sobre"] as const;
 const viewports = [390, 320, 768, 1440] as const;
 const protectedRoutes = [
