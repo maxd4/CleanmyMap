@@ -133,12 +133,11 @@ n'est créé dans une base persistante pour compléter cette réception.
 
 ## Écart CURRENT et piste PLAN
 
-Le panneau Brigade Verte rendu dans cette rubrique contient un lien vers
-`/actions`, qui ne correspond à aucune route runtime ni redirection déclarée
-au SHA de l'audit de surface. Le lien ne fournit donc pas de destination
-fonctionnelle démontrée. `PLAN` : confirmer avec le propriétaire du parcours
-quelle entrée d'action est visée, puis remplacer la cible et couvrir ce CTA par
-un contrôle de lien. Le choix de destination n'est pas déduit ici.
+Le panneau Brigade Verte rendu dans cette rubrique propose « actions
+CleanMyMap » dans l'étape « Participer sur le terrain ». Ce CTA utilise
+`buildJoinActionHref()` et ouvre l'entrée canonique `/sections/rejoindre-une-action`
+du parcours de participation. Il conserve ainsi le flux d'inscription existant
+sans créer de route ni modifier les règles de qualification Brigade Verte.
 
 ## Documents complémentaires propriétaires
 

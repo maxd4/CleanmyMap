@@ -72,7 +72,7 @@ Le composant `GamificationBrigadeVertePanel` s'insère dans la section Gamificat
   3. *Engagement durable* : Condition externe d'implication citoyenne continue, non vérifiée dans CleanMyMap.
 - **Parcours guidé en 4 volets :**
   - *Découvrir :* Explication des opérations Quartier Propre et critères de participation.
-  - *Participer :* Liens vers les actions publiques (`/actions`) ou renvoi direct vers le site officiel (https://www.brigadeverteparis.fr/) si aucune opération n'est disponible.
+  - *Participer :* Le CTA « actions CleanMyMap » ouvre l'entrée canonique `/sections/rejoindre-une-action` via `buildJoinActionHref()`. Un lien distinct renvoie vers le site officiel (https://www.brigadeverteparis.fr/).
   - *Confirmer sa présence :* Rappel que l'inscription seule ne suffit pas ; la présence doit être confirmée sur le terrain par l'organisateur ou attestée par claim rétrospectif.
   - *Suivre ses preuves :* Liste détaillée des opérations retenues (dates, lieux, identifiants, dates de validation).
 - **Foire aux Questions (FAQ) :**

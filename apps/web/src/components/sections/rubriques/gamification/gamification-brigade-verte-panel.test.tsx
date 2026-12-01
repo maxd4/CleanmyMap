@@ -150,6 +150,12 @@ describe("GamificationBrigadeVertePanel", () => {
     expect(html).not.toContain("Ouvrir le relevé A4 imprimable");
   });
 
+  it("dirige le CTA actions CleanMyMap vers le parcours canonique d'inscription", () => {
+    const html = renderToStaticMarkup(<GamificationBrigadeVertePanel />);
+
+    expect(html).toMatch(/<a\b(?=[^>]*href="\/sections\/rejoindre-une-action")[^>]*>actions CleanMyMap<\/a>/);
+  });
+
   it("affiche correctement l'état 1/2 avec la preuve enregistrée", () => {
     mockSwrState.data = {
       status: "available",

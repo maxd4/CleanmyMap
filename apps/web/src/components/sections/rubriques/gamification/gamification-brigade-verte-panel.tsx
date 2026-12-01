@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CmmButton } from "@/components/ui/cmm-button";
+import { buildJoinActionHref } from "@/lib/sections/join-action-routes";
 import { GamificationPanelLoading, SectionLabel } from "./gamification-shell";
 import { useGamificationPrivateIdentity } from "./gamification-identity";
 
@@ -473,7 +474,7 @@ export function GamificationBrigadeVertePanel({
               </div>
               <p className="text-zinc-600 leading-relaxed">
                 Rejoignez une action via les{" "}
-                <Link href="/actions" className="text-emerald-700 font-semibold underline">
+                <Link href={buildJoinActionHref()} className="text-emerald-700 font-semibold underline">
                   actions CleanMyMap
                 </Link>{" "}
                 ou le site officiel{" "}
