@@ -4,7 +4,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { chromium } from "playwright";
-import { createRejectedCookieConsentStorageState } from "../../../e2e/browser-validation-consent.mjs";
+import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "../../../e2e/browser-validation-consent.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
 const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
@@ -134,15 +134,8 @@ async function clickFirstVisible(page, selectors, label) {
 export async function executeAction(page, action) {
   switch (action.type) {
     case "close-cookie-banner":
-      {
-        const banner = page.locator("[data-cmm-cookie-consent-banner]");
-        const rejectionName = /^(?:tout refuser|refuser tout|refuser|reject all|reject)$/i;
-        return clickFirstVisible(
-          page,
-          [banner.getByRole("button", { name: rejectionName })],
-          "close-cookie-banner",
-        );
-      }
+      await dismissRejectedCookieBanner(page);
+      return true;
     case "open-block-menu":
       return clickFirstVisible(
         page,

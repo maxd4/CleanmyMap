@@ -11,31 +11,17 @@ const indexEntries = extractIndexEntries(fs.readFileSync(path.join(pagesSiteRoot
 
 const DEFAULT_ACTIONS = [closeCookieBanner("pre")];
 
-const routeOverrides = new Map([
-  ["/", { actions: [closeCookieBanner("pre")] }],
-  ["/explorer", { actions: [closeCookieBanner("pre")] }],
-  ["/dashboard", { actions: [closeCookieBanner("pre")] }],
-  ["/profil", { actions: [closeCookieBanner("pre")] }],
-  ["/admin", { actions: [closeCookieBanner("pre")] }],
-  ["/admin/godmode", { actions: [closeCookieBanner("pre")] }],
-  ["/sign-in", { actions: [closeCookieBanner("pre")] }],
-  ["/sign-up", { actions: [closeCookieBanner("pre")] }],
-  ["/onboarding", { actions: [closeCookieBanner("pre")] }],
-  ["/onboarding/localisation", { actions: [closeCookieBanner("pre")] }],
-]);
-
 export const screenCaptureRoutes = indexEntries
-  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
+  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !/\bpermanent redirect\b/i.test(entry.pageType) && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
   .map((entry) => {
     const ownerDirectory = path.dirname(path.resolve(pagesSiteRoot, entry.readmePath));
     const [family, slug] = path.relative(routesRoot, ownerDirectory).split(path.sep);
-    const override = routeOverrides.get(entry.route);
 
     return {
       route: entry.route,
       slug,
       family,
-      actions: override?.actions ?? DEFAULT_ACTIONS,
+      actions: DEFAULT_ACTIONS,
       outputPath: path.join(screenRoot, family, slug, "desktop.png"),
     };
   });

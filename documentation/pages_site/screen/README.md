@@ -1,80 +1,31 @@
 # Captures screen
 
-> **Statut du dossier : `TOOLING`.** Les scripts de ce dossier orchestrent la
-> capture ; ils ne constituent pas une source fonctionnelle `CURRENT`. Les
-> sorties produites sont des `SNAPSHOT` conservés dans le périmètre d'artefacts
-> prévu par le pipeline.
+> **Statut : `TOOLING`.** Ces scripts vérifient le rendu automatisé de pages ; leurs PNG sont des artefacts QA, pas des captures documentaires `SNAPSHOT`.
 
-Ce dossier contient des outils de QA automatisée, distincts de la campagne documentaire demandée. Les références documentaires sont décrites dans [le contrat de captures](./CAPTURES_SCREENSHOTS.md) et [les conventions pages_site](../README.md). GoFullPage (desktop) et Chrome DevTools (mobile) sont requis pour la campagne réelle ; une sortie Playwright ne peut pas s'y substituer.
+La politique des captures documentaires, leur provenance et leur emplacement canonique sont décrits dans [les conventions `pages_site`](../README.md). Le format des sorties Playwright est précisé dans [le contrat des sorties QA](./CAPTURES_SCREENSHOTS.md).
 
-## Commande QA historique (à réparer avant exécution)
+## Sélecteur de routes
+
+`capture-routes.mjs` lit `documentation/pages_site/INDEX.md` avec le parseur partagé de dérive. Il retient les entrées ayant une fiche propriétaire et une route statique classée ; il écarte les alias et redirections, les entrées en attente de classification et les patterns dynamiques. La famille et le slug proviennent du dossier propriétaire de la fiche. Les onze clés documentaires de `PAGE_FAMILIES.md` sont conservées.
+
+Ce sélecteur transitoire ne couvre pas toutes les surfaces. Son extension à toutes les surfaces relève de PAGES-SITE-3B ; un résultat de ce pipeline ne doit pas être présenté comme un inventaire exhaustif.
+
+## Vérification ciblée
+
+```bash
+node --test documentation/pages_site/screen/capture-pages.test.mjs
+```
+
+Cette suite vérifie le sélecteur, les actions et le refus local du consentement avec un serveur de test. Elle ne lance pas `capture-pages.mjs` et ne produit pas une campagne d'images.
+
+## Campagne QA automatisée
 
 ```bash
 npm run screenshots:screen
 ```
 
-## Ce que fait la commande
+La commande capture toutes les routes retenues par le sélecteur. Elle suppose une application disponible à `http://localhost:3000` ; `BASE_URL` permet de viser une autre instance. Son exécution est distincte de la suite ciblée ci-dessus.
 
-- charge les routes canoniques de `INDEX.md` via le parseur commun de dérive
-  depuis [`capture-routes.mjs`](./capture-routes.mjs)
-- ouvre chaque route dans Playwright
-- attend le chargement, fait un auto-scroll et laisse la page se stabiliser
-- exécute les actions de pré-capture déclarées dans la configuration
-- capture un PNG desktop full page
-- écrit l'image dans `artifacts/screenshots/pages-site/<family>/<slug>/desktop.png`
+Le runner utilise `e2e/browser-validation-consent.mjs`. Sur une instance locale, il installe le refus des cookies avant les scripts de page et préserve l'état de session fourni par `SCREENSHOT_STORAGE_STATE`. Il n'injecte pas cet état synthétique sur une URL distante. N'enregistre jamais un fichier de session dans Git ni dans les artefacts publiés.
 
-## Contrôle sémantique complémentaire
-
-La capture écran ne suffit pas pour valider une page CleanMyMap.
-
-Pour chaque route modifiée, compléter la capture par un export manuel `.MD this page` dans Chrome via `Alt+M`, puis comparer l'extraction Markdown avec le PNG desktop.
-
-Ce contrôle sert à vérifier :
-
-- la hiérarchie des titres
-- les statistiques et leurs libellés
-- les CTA et cartes d'action
-- les sources ou statuts affichés
-- l'ordre de lecture DOM par rapport à l'ordre visuel
-- les `aria-label` et le texte accessible
-
-## Actions avant capture
-
-Les captures locales seedent le refus des cookies et la désactivation analytics
-avant la première navigation. Un `storageState` fourni reste chargé pour les
-sessions authentifiées ; seul le choix cookies est remplacé par le refus local.
-
-La configuration supporte des actions optionnelles avant capture :
-
-- refuser les cookies si le bandeau est présent
-- ouvrir un menu de bloc
-- ouvrir le menu de préférences
-- cliquer le menu profil
-- cliquer un sélecteur arbitraire
-- attendre quelques millisecondes
-
-Si l'une de ces routes doit être validée pour merge, refaire ensuite l'export `.MD this page` afin de comparer la version finale avec la capture.
-
-## Authentification
-
-Pour la photothèque documentaire, utiliser des comptes de test et données synthétiques autorisés dans Chrome ; aucun bypass de droits. Pour la QA automatisée locale, le paramètre `SCREENSHOT_STORAGE_STATE` désigne une session de test Playwright. Ne jamais versionner cet état ni le présenter comme une preuve de capture GoFullPage/DevTools.
-
-Le script historique `capture-routes.mjs` importe encore un export `entries` supprimé du générateur ; il doit être raccordé au parseur existant de INDEX avant de réutiliser la commande. L'ancien `capture-canonical-pages.mjs` lit un index obsolète et modifie des styles de visibilité : ne pas utiliser ses sorties comme preuve de rendu réel.
-
-## Notes
-
-- les captures sont desktop uniquement
-
-## Mode de capture déterministe
-
-Le pipeline ouvre chaque route avec le paramètre explicite `?cmmCapture=1`.
-Ce contrat active l'attribut `data-cmm-capture-mode="true"` sur la racine du
-document. Les composants de chrome qui portent `data-cmm-capture-sticky`
-restent alors dans le flux normal du document et les transitions marquées sont
-désactivées pendant la capture.
-
-En navigation normale, sans ce paramètre, le ruban global conserve son
-comportement `sticky`. Le même attribut permet d'intégrer d'autres surfaces
-sticky au pipeline sans leur imposer un comportement statique en production.
-- le format de sortie est PNG uniquement
-- l'ancien producteur `capture-pages2.mjs` n'alimente plus `artifacts/screenshots/legacy/`; les fichiers historiques de `documentation/liberte-UX-UI/` ne sont pas réécrits
+Le paramètre `?cmmCapture=1` active le mode de capture déterministe : les éléments marqués `data-cmm-capture-sticky` restent dans le flux du document et les transitions marquées sont désactivées. En navigation normale, sans ce paramètre, le ruban conserve son comportement sticky.

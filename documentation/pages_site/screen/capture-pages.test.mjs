@@ -110,36 +110,57 @@ test("local capture starts with rejected consent before page scripts and preserv
   }
 });
 
-test("the historical close-cookie-banner action selects a rejection button", async () => {
-  const requestedNames = [];
-  let clickedName;
-  const makeLocator = (name) => ({
-    first() { return this; },
-    async count() { return 1; },
-    async waitFor() {},
-    async click() { clickedName = name; },
-  });
-  const banner = {
-    getByRole(_role, { name }) {
-      requestedNames.push(name);
-      return makeLocator(name);
-    },
-  };
+test("the close-cookie-banner action uses the shared rejection flow", async () => {
+  const calls = [];
   const page = {
+    getByRole(role, options) {
+      assert.equal(role, "button");
+      if (options.name instanceof RegExp) {
+        return { async waitFor() { calls.push("shell"); } };
+      }
+      assert.deepEqual(options, { name: "Tout refuser", exact: true });
+      return { async click() { calls.push("reject"); } };
+    },
+    async waitForFunction(_predicate, key) {
+      assert.equal(key, "cleanmymap_cookie_consent");
+      calls.push("consent");
+    },
     locator(selector) {
       assert.equal(selector, "[data-cmm-cookie-consent-banner]");
-      return banner;
+      return {
+        async isVisible() { return true; },
+        async waitFor(options) { assert.equal(options.state, "hidden"); calls.push("hidden"); },
+      };
     },
   };
-
   assert.equal(await executeAction(page, { type: "close-cookie-banner" }), true);
-  assert.equal(clickedName, requestedNames[0]);
-  assert.equal(requestedNames[0].test("Tout refuser"), true);
-  assert.equal(requestedNames[0].test("Tout accepter"), false);
+  assert.deepEqual(calls, ["shell", "consent", "reject", "hidden"]);
 });
 
 test("capture routes load from the canonical pages-site index", () => {
   assert.ok(screenCaptureRoutes.some(({ route }) => route === "/"));
   assert.ok(screenCaptureRoutes.length > 0);
   assert.equal(screenCaptureRoutes.every(({ family, slug, outputPath }) => family && slug && outputPath), true);
+  assert.deepEqual(
+    [...new Set(screenCaptureRoutes.map(({ family }) => family))].sort(),
+    [
+      "00-homepage",
+      "01-accueil-pilotage",
+      "02-agir",
+      "03-cartographie-impact",
+      "04-reseau-discussions",
+      "05-apprendre",
+      "06-auth-onboarding",
+      "07-legal",
+      "08-systeme-utilitaires",
+      "09-admin-superadmin",
+      "10-print-export",
+    ],
+  );
+});
+
+test("static QA excludes permanent redirects without excluding compatibility renders", () => {
+  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/learn/empreinte-ia"), false);
+  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/profil"), true);
+  assert.equal(screenCaptureRoutes.some(({ route }) => /\[[^\]]+\]/.test(route)), false);
 });
