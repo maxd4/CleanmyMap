@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import pageFamiliesManifest from "../apps/web/src/lib/ui/page-families/page-families.manifest.json";
 import { resolvePageSurfacePalette } from "../apps/web/src/lib/ui/page-families/surface-palette";
 
@@ -118,7 +119,7 @@ async function prepareFamilyScenario(page: Page, scenario: FamilyScenario) {
   await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-async function inspectRenderedTextContrast(page: Page) {
+async function inspectComputedTextContrast(page: Page) {
   return page.evaluate(() => {
     type Color = { r: number; g: number; b: number; a: number };
     const colorCanvas = document.createElement("canvas");
@@ -330,6 +331,182 @@ async function inspectRenderedTextContrast(page: Page) {
       unmeasurable: [...unmeasurable.values()],
     };
   });
+}
+
+async function inspectRenderedTextContrast(page: Page) {
+  type Candidate = {
+    text: string;
+    tag: string;
+    className: string;
+    foreground: { r: number; g: number; b: number; a: number };
+    foregroundCss: string;
+    target: number;
+    numericText: boolean;
+    rects: Array<{ x: number; y: number; width: number; height: number }>;
+  };
+  type Unmeasurable = { classification: "WCAG_EXEMPTION" | "MEASUREMENT_UNAVAILABLE"; reason: string; count: number; examples: string[] };
+  const computedMetrics = await inspectComputedTextContrast(page);
+  const inspection = await page.evaluate(() => {
+    type Color = { r: number; g: number; b: number; a: number };
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const parseColor = (value: string): Color | null => {
+      if (!context || !CSS.supports("color", value)) return null;
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return { r: r!, g: g!, b: b!, a: a! / 255 };
+    };
+    const numeric = (value: string) => /\d/.test(value) && /^[\d\s.,%+\-]+$/.test(value);
+    const scope = document.querySelector("main") ?? document.body;
+    const candidates: Candidate[] = [];
+    const exemptions: Unmeasurable[] = [];
+    const unavailable: Unmeasurable[] = [];
+    const add = (target: Unmeasurable[], classification: Unmeasurable["classification"], reason: string, text: string) => {
+      const item = target.find((entry) => entry.reason === reason);
+      if (item) {
+        item.count += 1;
+        if (item.examples.length < 4) item.examples.push(text.slice(0, 100));
+      } else target.push({ classification, reason, count: 1, examples: [text.slice(0, 100)] });
+    };
+    for (const element of scope.querySelectorAll("*")) {
+      const control = element.matches("input:not([type=hidden]), textarea, select");
+      const directText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()));
+      if (!control && !directText) continue;
+      const controlText = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+        ? element.placeholder
+        : element instanceof HTMLSelectElement ? element.selectedOptions[0]?.textContent ?? "" : "";
+      const text = (control ? controlText : element.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      if (element.closest(".sr-only") || (element.querySelector(".sr-only") && text === element.querySelector(".sr-only")?.textContent?.trim())) {
+        add(exemptions, "WCAG_EXEMPTION", "visually-hidden-text", text);
+        continue;
+      }
+      if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s#*]+$/u.test(text) || element.closest('[aria-hidden="true"]')) {
+        add(exemptions, "WCAG_EXEMPTION", "decorative-content", text);
+        continue;
+      }
+      const style = getComputedStyle(element);
+      const foregroundCss = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+        ? getComputedStyle(element, "::placeholder").color
+        : element instanceof HTMLSelectElement ? style.color : style.webkitTextFillColor || style.color;
+      const foreground = parseColor(foregroundCss);
+      if (!foreground || foreground.a === 0 || style.backgroundClip === "text" || (style as CSSStyleDeclaration & { webkitBackgroundClip?: string }).webkitBackgroundClip === "text") {
+        add(unavailable, "MEASUREMENT_UNAVAILABLE", foreground ? "gradient-text-foreground" : "unsupported-foreground-color", text);
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const sourceRects = control ? [element.getBoundingClientRect()] : [...range.getClientRects()];
+      const rects = sourceRects
+        .filter((rect) => rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth)
+        .map((rect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }));
+      if (!rects.length) continue;
+      const fontSize = Number.parseFloat(style.fontSize);
+      const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
+      candidates.push({
+        text,
+        tag: element.tagName.toLowerCase(),
+        className: typeof element.className === "string" ? element.className.slice(0, 100) : "",
+        foreground,
+        foregroundCss,
+        target: fontSize >= 24 || (fontSize >= 18.67 && fontWeight >= 700) ? 3 : 4.5,
+        numericText: numeric(text),
+        rects,
+      });
+    }
+    return { candidates, exemptions, unavailable, viewport: { width: innerWidth, height: innerHeight } };
+  });
+
+  const maskedTextScreenshot = await page.screenshot({
+    style: [
+      "main *, main *::before, main *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
+      "main input::placeholder, main textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
+    ].join("\n"),
+  });
+  const { data, info } = await sharp(maskedTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const scaleX = info.width / inspection.viewport.width;
+  const scaleY = info.height / inspection.viewport.height;
+  const linear = (channel: number) => {
+    const normalized = channel / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (color: { r: number; g: number; b: number }) =>
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+  const measured: Candidate[] = [];
+  const failures: Array<{ text: string; ratio: number; target: number; tag: string; foreground: string; background: string; className: string; ancestors: string[] }> = [];
+  for (const candidate of inspection.candidates) {
+    let worstRatio = Number.POSITIVE_INFINITY;
+    let worstBackground: { r: number; g: number; b: number } | null = null;
+    let sampledPixels = 0;
+    for (const rect of candidate.rects) {
+      const left = Math.max(0, Math.floor(rect.x * scaleX));
+      const top = Math.max(0, Math.floor(rect.y * scaleY));
+      const right = Math.min(info.width, Math.ceil((rect.x + rect.width) * scaleX));
+      const bottom = Math.min(info.height, Math.ceil((rect.y + rect.height) * scaleY));
+      const area = Math.max(1, (right - left) * (bottom - top));
+      const stride = Math.max(1, Math.ceil(Math.sqrt(area / 50_000)));
+      for (let y = top; y < bottom; y += stride) {
+        for (let x = left; x < right; x += stride) {
+          const offset = (y * info.width + x) * info.channels;
+          const background = { r: data[offset]!, g: data[offset + 1]!, b: data[offset + 2]! };
+          const foreground = candidate.foreground;
+          const alpha = foreground.a;
+          const renderedForeground = {
+            r: foreground.r * alpha + background.r * (1 - alpha),
+            g: foreground.g * alpha + background.g * (1 - alpha),
+            b: foreground.b * alpha + background.b * (1 - alpha),
+          };
+          const lighter = Math.max(luminance(renderedForeground), luminance(background));
+          const darker = Math.min(luminance(renderedForeground), luminance(background));
+          const ratio = (lighter + 0.05) / (darker + 0.05);
+          if (ratio < worstRatio) {
+            worstRatio = ratio;
+            worstBackground = background;
+          }
+          sampledPixels += 1;
+        }
+      }
+    }
+    if (sampledPixels === 0 || !worstBackground) {
+      inspection.unavailable.push({ classification: "MEASUREMENT_UNAVAILABLE", reason: "empty-rendered-text-bounds", count: 1, examples: [candidate.text.slice(0, 100)] });
+      continue;
+    }
+    measured.push(candidate);
+    if (candidate.numericText) {
+      // Recount these as measured below; this branch keeps the classification tied to the exact rendered bounds.
+    }
+    if (worstRatio + 0.001 < candidate.target) {
+      failures.push({
+        text: candidate.text.slice(0, 100),
+        ratio: Number(worstRatio.toFixed(2)),
+        target: candidate.target,
+        tag: candidate.tag,
+        foreground: candidate.foregroundCss,
+        background: `rgb(${Math.round(worstBackground.r)}, ${Math.round(worstBackground.g)}, ${Math.round(worstBackground.b)})`,
+        className: candidate.className,
+        ancestors: [],
+      });
+    }
+  }
+  const numericTextCandidates = computedMetrics.numericTextCandidates;
+  const numericTextMeasured = measured.filter((candidate) => candidate.numericText).length;
+  const numericTextFilteredAsPictogram = computedMetrics.numericTextFilteredAsPictogram;
+  const numericTextUnmeasurable = Math.max(0, numericTextCandidates - numericTextMeasured - numericTextFilteredAsPictogram);
+  return {
+    inspectedTextNodes: measured.length + inspection.unavailable.reduce((sum, item) => sum + item.count, 0) + inspection.exemptions.reduce((sum, item) => sum + item.count, 0),
+    measured: measured.length,
+    numericTextCandidates,
+    numericTextMeasured,
+    numericTextUnmeasurable,
+    numericTextFilteredAsPictogram,
+    failures,
+    unmeasurable: [...inspection.exemptions, ...inspection.unavailable],
+    backgroundSampling: "rendered viewport pixels with text paint masked for measurement; CSS backgrounds, gradients and filters remain active",
+  };
 }
 
 type ContrastState = {
