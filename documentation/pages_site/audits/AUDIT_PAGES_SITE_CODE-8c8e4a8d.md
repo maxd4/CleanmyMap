@@ -11,9 +11,9 @@
 > par le seul constat de leur présence.
 >
 > Avant d'ouvrir une correction : reproduire le problème sur `main`, vérifier
-> le runtime et les tests, puis consulter [`INDEX.md`](./INDEX.md),
-> [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md), les fiches de
-> [`routes/`](./routes/) et la gouvernance documentaire. Ne pas relancer
+> le runtime et les tests, puis consulter [`INDEX.md`](../INDEX.md),
+> [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md), les fiches de
+> [`routes/`](../routes/) et la gouvernance documentaire. Ne pas relancer
 > les anciens lots par défaut ni réécrire automatiquement les fiches enrichies.
 > Le texte original est maintenu ci-dessous comme trace de l'audit.
 

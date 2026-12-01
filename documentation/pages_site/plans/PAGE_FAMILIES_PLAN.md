@@ -10,7 +10,7 @@ Ce fichier contient uniquement le **travail restant** autour de `page-families`.
 
 Le contrat courant, les sources runtime, la taxonomie, les exceptions et la
 méthode de maintenance sont définis dans
-[`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md).
+[`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md).
 
 ## Objectif de clôture
 
@@ -82,7 +82,7 @@ Le plan peut être fermé lorsque :
 Une fois ces critères remplis :
 
 - supprimer ce plan ;
-- conserver uniquement [`PAGE_FAMILIES.md`](./PAGE_FAMILIES.md) comme contrat
+- conserver uniquement [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md) comme contrat
   courant ;
 - ne pas créer de nouveau document de progression sauf nouveau chantier
   explicitement décidé.

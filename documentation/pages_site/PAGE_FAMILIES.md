@@ -4,7 +4,7 @@ Ce document décrit le contrat **courant** qui relie les routes CleanMyMap à
 leurs familles visuelles et documentaires.
 
 Il ne porte ni backlog ni historique de migration. Le travail restant est
-séparé dans [`PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md).
+séparé dans [`PAGE_FAMILIES_PLAN.md`](./plans/PAGE_FAMILIES_PLAN.md).
 
 ## Sources de vérité
 
@@ -219,4 +219,4 @@ Après une modification de route, de famille ou d'exception :
 5. lancer le contrôle de dérive pertinent.
 
 Ne pas recopier dans ce document l'état ponctuel d'une migration. Les décisions
-encore ouvertes vivent dans [`PAGE_FAMILIES_PLAN.md`](./PAGE_FAMILIES_PLAN.md).
+encore ouvertes vivent dans [`PAGE_FAMILIES_PLAN.md`](./plans/PAGE_FAMILIES_PLAN.md).
