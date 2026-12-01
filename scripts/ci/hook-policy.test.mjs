@@ -47,13 +47,27 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   }
   assert.doesNotMatch(guard, /workspace-coordination|CMM_WORKSPACE_RUN_ID|check-staged/);
   assert.match(guard, /node scripts\/checks\/secret-audit\.mjs --staged-only/);
-  assert.match(guard, /git diff --cached --check/);
+  assert.match(guard, /check-patch-whitespace\.mjs --staged/);
   assert.doesNotMatch(guard, /Remove-Item Env:GIT_INDEX_FILE/);
   assert.match(guard, /\$GitIndexFile = \$env:GIT_INDEX_FILE/);
   assert.doesNotMatch(guard, /npm run checks:changed:quick/);
   assert.doesNotMatch(guard, /npm run security:secrets\s*\}/);
   assert.doesNotMatch(guard, /git diff --check\s*\}/);
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
+});
+
+test("pre-commit and pre-push delegate ordinary and patch whitespace checks to the NUL-safe selector", async () => {
+  const selector = await readRepoFile("scripts/ci/check-patch-whitespace.mjs");
+  const preCommit = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
+  const prePush = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+
+  assert.match(selector, /--name-only", "-z"/);
+  assert.match(selector, /relativePath\.toLowerCase\(\)\.endsWith\("\.patch"\)/);
+  for (const hook of [preCommit, prePush]) {
+    assert.match(hook, /check-patch-whitespace\.mjs/);
+  }
+  assert.match(selector, /diff", "--cached", "--check"/);
+  assert.match(selector, /:\(literal\)\$\{relativePath\}/);
 });
 
 test("each publication lot validates an isolated candidate before commit and publishes independently", async () => {
@@ -243,7 +257,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
     "Get-PrePushRecords",
     "mode = push-protocol",
     "PUSH_CANDIDATE",
-    "git diff",
+    "check-patch-whitespace.mjs",
     "--candidate-ref=",
     "--candidate-range=",
     "run-static-candidate-check.mjs",

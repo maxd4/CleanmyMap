@@ -685,13 +685,6 @@ function Invoke-GuardStep {
 
     foreach ($range in $ranges) {
         Invoke-GuardStep "PUSH_CANDIDATE diff check ($range)" {
-            $rangeDiffPaths = @(& git diff --name-only --diff-filter=ACDMRTUXB $range --)
-            if ($LASTEXITCODE -ne 0) { return }
-            $regularDiffPaths = @($rangeDiffPaths | Where-Object { -not $_.EndsWith(".patch", [StringComparison]::OrdinalIgnoreCase) })
-            if ($regularDiffPaths.Count -gt 0) {
-                & git diff --check $range -- @regularDiffPaths
-                if ($LASTEXITCODE -ne 0) { return }
-            }
             node scripts/ci/check-patch-whitespace.mjs "--range=$range"
         }
     }

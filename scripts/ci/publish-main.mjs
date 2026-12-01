@@ -788,13 +788,19 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
   try {
     return { candidateSha, baseRef, files: validate(candidateSha) };
   } catch (candidateError) {
-    const inventory = spawnSync(gitExecutable(), ["rev-list", "--reverse", `${baseRef}..${candidateSha}`], { cwd: repositoryRoot, encoding: "utf8", windowsHide: true });
+    const inventory = spawnSync(gitExecutable(), ["rev-list", "--reverse", "--topo-order", `${baseRef}..${candidateSha}`], { cwd: repositoryRoot, encoding: "utf8", windowsHide: true });
     if ((inventory.status ?? 1) !== 0) throw candidateError;
     const commits = String(inventory.stdout ?? "").split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
+    const publishableCommits = commits.filter((sha) => {
+      const ancestry = spawnSync(gitExecutable(), ["merge-base", "--is-ancestor", baseRef, sha], { cwd: repositoryRoot, encoding: "utf8", windowsHide: true });
+      if (ancestry.status === 0) return true;
+      if (ancestry.status === 1) return false;
+      throw new Error(`PUBLISH_COVERAGE_ANCESTRY_UNVERIFIED: could not verify that ${sha} descends from ${baseRef}.`);
+    });
     let publishCandidateSha = null;
     let publishFiles = [];
     const failedPrefixes = new Map();
-    for (const sha of commits.slice(0, -1).reverse().slice(0, MAX_FALLBACK_COVERAGE_VALIDATIONS)) {
+    for (const sha of publishableCommits.filter((sha) => sha !== candidateSha).reverse().slice(0, MAX_FALLBACK_COVERAGE_VALIDATIONS)) {
       try {
         // The canonical coverage runner checks for a compatible persisted
         // proof before it starts a fresh behavioral/coverage run.
@@ -806,8 +812,8 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
       }
     }
     if (!publishCandidateSha) throw candidateError;
-    const publishedPrefixIndex = commits.indexOf(publishCandidateSha);
-    const blockedAtSha = commits[publishedPrefixIndex + 1] ?? candidateSha;
+    const publishedPrefixIndex = publishableCommits.indexOf(publishCandidateSha);
+    const blockedAtSha = publishableCommits[publishedPrefixIndex + 1] ?? candidateSha;
     const blockedReason = failedPrefixes.get(blockedAtSha)
       ?? (candidateError instanceof Error ? candidateError.message : String(candidateError));
     return { candidateSha, baseRef, files: publishFiles, publishCandidateSha, blockedCandidateSha: candidateSha, blockedAtSha, blockedReason };

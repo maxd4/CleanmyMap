@@ -273,7 +273,7 @@ test("docs-only push ignores a foreign web commit in HEAD", () => {
   assertNoCommand(result.log, "npm run test:scripts");
   assertNoCommand(result.log, "npm run checks:full");
   assertNoCommand(result.log, "npm run check:doc-visuals");
-  assert.match(result.log, /git diff --check refs\/docs-remote\.\.refs\/docs-local --/);
+  assertCommand(result.log, "node scripts/ci/check-patch-whitespace.mjs --range=refs/docs-remote..refs/docs-local");
 });
 
 test("web push keeps only quick candidate gates by default", () => {
@@ -289,7 +289,7 @@ test("web push keeps only quick candidate gates by default", () => {
   assert.match(result.output, /GUARD_STEP_SECONDS:/);
   assertCommand(result.log, candidateCheckCommand("refs/web-local"));
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/web-local --candidate-range=refs/web-remote..refs/web-local");
-  assertCommandPrefix(result.log, "git diff --check refs/web-remote..refs/web-local --");
+  assertCommand(result.log, "node scripts/ci/check-patch-whitespace.mjs --range=refs/web-remote..refs/web-local");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "lint"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "typecheck"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));
@@ -429,7 +429,7 @@ test("new ref uses an explicit remote-history fallback", () => {
   });
 
   assert.equal(result.status, 0, result.output);
-  assert.match(result.log, /git diff --check common-base\.\.refs\/new-local --/);
+  assertCommand(result.log, "node scripts/ci/check-patch-whitespace.mjs --range=common-base..refs/new-local");
   assertNoCommand(result.log, "npm run checks:full");
 });
 

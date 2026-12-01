@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "./git-executable.mjs";
@@ -40,19 +40,36 @@ export function findNestedPatchWhitespaceErrors(source, relativePath) {
 }
 
 export function checkPatchWhitespace(options, { root = repositoryRoot } = {}) {
-  const paths = changedPatchPathsAt(root, options);
-  return paths.flatMap((relativePath) => {
+  const paths = changedPathsAt(root, options);
+  const errors = checkOrdinaryWhitespaceAt(root, options, paths.filter((relativePath) => !isPatchPath(relativePath)));
+  const patchPaths = paths.filter(isPatchPath);
+  return [...errors, ...patchPaths.flatMap((relativePath) => {
     const content = readPatchAt(root, relativePath, options);
     return content === null ? [] : findNestedPatchWhitespaceErrors(content, relativePath);
-  });
+  })];
 }
 
-function changedPatchPathsAt(root, options) {
+function changedPathsAt(root, options) {
   const args = options.staged
-    ? ["diff", "--cached", "--name-only", "--diff-filter=ACMRT", "--"]
-    : ["diff", "--name-only", options.base, options.head, "--"];
+    ? ["diff", "--cached", "--name-only", "-z", "--"]
+    : ["diff", "--name-only", "-z", options.base, options.head, "--"];
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 })
-    .split(/\r?\n/).map((value) => value.trim()).filter((value) => value.endsWith(".patch"));
+    .split("\0").filter(Boolean);
+}
+
+function isPatchPath(relativePath) {
+  return relativePath.toLowerCase().endsWith(".patch");
+}
+
+function checkOrdinaryWhitespaceAt(root, options, ordinaryPaths) {
+  if (ordinaryPaths.length === 0) return [];
+  const args = options.staged
+    ? ["diff", "--cached", "--check", "--", ...ordinaryPaths.map((relativePath) => `:(literal)${relativePath}`)]
+    : ["diff", "--check", options.base, options.head, "--", ...ordinaryPaths.map((relativePath) => `:(literal)${relativePath}`)];
+  const result = spawnSync(gitExecutable(), args, { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+  if (result.status === 0) return [];
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  return output ? output.split(/\r?\n/) : [`git diff --check failed with exit code ${result.status ?? "unknown"}`];
 }
 
 function readPatchAt(root, relativePath, options) {
@@ -60,7 +77,7 @@ function readPatchAt(root, relativePath, options) {
   try {
     return execFileSync(gitExecutable(), ["show", object], { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
   } catch (error) {
-    if (!options.staged && /path .* does not exist in/i.test(String(error?.stderr ?? error?.message ?? error))) return null;
+    if (/path .* does not exist/i.test(String(error?.stderr ?? error?.message ?? error))) return null;
     throw error;
   }
 }
