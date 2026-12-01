@@ -185,7 +185,7 @@ export default async function ExplorerPage() {
                 className={`group relative flex min-h-[260px] h-fit w-full flex-col overflow-hidden rounded-[1rem] border ${t.border} p-6 ring-1 ${t.ring} shadow-[0_26px_56px_-30px_rgba(15,23,42,0.38)] transition-all duration-200 motion-reduce:transform-none motion-reduce:transition-none lg:hover:-translate-y-0.5 lg:hover:brightness-105 hover:border-opacity-100 hover:shadow-[0_32px_68px_-34px_rgba(15,23,42,0.48)] ${t.glow} active:translate-y-0 sm:p-7 lg:h-full lg:p-4`}
               >
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/14 to-transparent" />
-                <div className={`pointer-events-none absolute -right-14 -top-14 h-32 w-32 rounded-full ${t.dot} opacity-[0.16]`} />
+                <div className={`pointer-events-none absolute right-0 -top-14 h-32 w-32 rounded-full ${t.dot} opacity-[0.16]`} />
                 {/* Dot coin — identique aux piliers */}
                 <span className={`absolute right-5 top-5 h-2 w-2 rounded-full ${t.dot} opacity-75 transition-opacity group-hover:opacity-100`} />
 

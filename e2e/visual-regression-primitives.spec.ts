@@ -716,6 +716,9 @@ for (const scenario of familyScenarios) {
       "utf8",
     );
     expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    if (scenario.route === "/explorer" && scenario.viewport === 390) {
+      expect(dimensions.offenders, `${scenario.id} decorative elements stay within the mobile viewport`).toEqual([]);
+    }
     expect(contrast.measured, `${scenario.id} rendered text receives actual contrast measurements`).toBeGreaterThan(0);
     expect(
       contrast.unmeasurable.filter((item) => item.classification === "MEASUREMENT_UNAVAILABLE"),
