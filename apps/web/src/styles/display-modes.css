@@ -29,8 +29,8 @@
   --shadow-elevated: var(--shadow-soft);
   --shadow-vibrant: var(--shadow-soft);
   /* Désactiver glassmorphism par défaut */
-  --glass-bg: rgba(255, 255, 255, 0.95);
-  --glass-bg-dark: rgba(15, 23, 42, 0.95);
+  --glass-bg: var(--bg-elevated);
+  --glass-bg-dark: var(--slate-deep);
   --glass-blur: none;
 }
 

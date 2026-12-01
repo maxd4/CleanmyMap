@@ -315,8 +315,8 @@ html[data-theme="dark"] {
 
   /* Tokens sémantiques (canon) */
   --bg-canvas: var(--background);
-  --bg-elevated: rgba(2, 6, 23, 0.62);
-  --bg-muted: rgba(15, 23, 42, 0.62);
+  --bg-elevated: #0f172a;
+  --bg-muted: #0f172a;
   --text-primary: #f8fafc;
   --text-secondary: #e2e8f0;
   --text-muted: #94a3b8;
@@ -428,8 +428,8 @@ html[data-cmm-density="compact"] {
   --font-sans: var(--font-base);
   --font-display: var(--font-base);
 
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-bg-dark: rgba(15, 23, 42, 0.6);
+  --glass-bg: var(--bg-elevated);
+  --glass-bg-dark: var(--slate-deep);
   --glass-border: rgba(255, 255, 255, 0.4);
   --glass-border-dark: rgba(255, 255, 255, 0.08);
   --glass-blur: blur(16px);

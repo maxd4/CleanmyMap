@@ -184,7 +184,7 @@ async function inspectRenderedTextContrast(page: Page) {
     const scope = document.querySelector("main") ?? document.body;
     const elements: Array<{ element: Element; text: string; foregroundColor: string | null }> = [];
     const failures: { text: string; ratio: number; target: number; tag: string; foreground: string; background: string; className: string; ancestors: string[] }[] = [];
-    const unmeasurable = new Map<string, { count: number; examples: string[] }>();
+  const unmeasurable = new Map<string, { classification: "WCAG_EXEMPTION" | "MEASUREMENT_UNAVAILABLE"; reason: string; count: number; examples: string[] }>();
     let measured = 0;
     let numericTextCandidates = 0;
     let numericTextMeasured = 0;
@@ -196,10 +196,14 @@ async function inspectRenderedTextContrast(page: Page) {
         numericTextUnmeasurable += 1;
         if (reason === "decorative-pictogram") numericTextFilteredAsPictogram += 1;
       }
-      const entry = unmeasurable.get(reason) ?? { count: 0, examples: [] };
+      const classification = reason === "decorative-pictogram" || reason === "visually-hidden-text"
+        ? "WCAG_EXEMPTION"
+        : "MEASUREMENT_UNAVAILABLE";
+      const key = `${classification}:${reason}`;
+      const entry = unmeasurable.get(key) ?? { classification, reason, count: 0, examples: [] };
       entry.count += 1;
       if (entry.examples.length < 4) entry.examples.push(text.slice(0, 100));
-      unmeasurable.set(reason, entry);
+      unmeasurable.set(key, entry);
     };
 
     for (const candidate of scope.querySelectorAll("*")) {
@@ -323,7 +327,7 @@ async function inspectRenderedTextContrast(page: Page) {
       numericTextUnmeasurable,
       numericTextFilteredAsPictogram,
       failures,
-      unmeasurable: [...unmeasurable].map(([reason, value]) => ({ reason, ...value })),
+      unmeasurable: [...unmeasurable.values()],
     };
   });
 }
@@ -388,7 +392,7 @@ async function inspectContrastAcrossScrollableStates(page: Page) {
   await capture("keyboard-focus", 0);
 
   const failures = new Map<string, (typeof states)[number]["contrast"]["failures"][number]>();
-  const unmeasurable = new Map<string, { count: number; examples: string[] }>();
+  const unmeasurable = new Map<string, { classification: "WCAG_EXEMPTION" | "MEASUREMENT_UNAVAILABLE"; reason: string; count: number; examples: string[] }>();
   const aggregate = states.reduce((total, sample) => {
     const contrast = sample.contrast;
     total.measured += contrast.measured;
@@ -398,10 +402,12 @@ async function inspectContrastAcrossScrollableStates(page: Page) {
     total.numericTextFilteredAsPictogram += contrast.numericTextFilteredAsPictogram;
     for (const failure of contrast.failures) failures.set(JSON.stringify(failure), failure);
     for (const item of contrast.unmeasurable) {
-      const existing = unmeasurable.get(item.reason) ?? { count: 0, examples: [] };
+      const classification = item.classification;
+      const key = `${classification}:${item.reason}`;
+      const existing = unmeasurable.get(key) ?? { classification, reason: item.reason, count: 0, examples: [] };
       existing.count += item.count;
       for (const example of item.examples) if (existing.examples.length < 4 && !existing.examples.includes(example)) existing.examples.push(example);
-      unmeasurable.set(item.reason, existing);
+      unmeasurable.set(key, existing);
     }
     return total;
   }, { measured: 0, numericTextCandidates: 0, numericTextMeasured: 0, numericTextUnmeasurable: 0, numericTextFilteredAsPictogram: 0 });
@@ -410,7 +416,7 @@ async function inspectContrastAcrossScrollableStates(page: Page) {
       inspectedTextNodes: states.reduce((sum, state) => sum + state.contrast.inspectedTextNodes, 0),
       ...aggregate,
       failures: [...failures.values()],
-      unmeasurable: [...unmeasurable].map(([reason, value]) => ({ reason, ...value })),
+      unmeasurable: [...unmeasurable.values()],
       sampledStates: states.length,
     },
     states,
@@ -522,7 +528,11 @@ for (const scenario of familyScenarios) {
       "utf8",
     );
     expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
-    expect(contrast.measured > 0 || contrast.unmeasurable.length > 0, `${scenario.id} rendered text is measured or explicitly qualified as unmeasurable`).toBe(true);
+    expect(contrast.measured, `${scenario.id} rendered text receives actual contrast measurements`).toBeGreaterThan(0);
+    expect(
+      contrast.unmeasurable.filter((item) => item.classification === "MEASUREMENT_UNAVAILABLE"),
+      `${scenario.id} has no visible text whose contrast measurement is unavailable`,
+    ).toEqual([]);
     expect(contrast.numericTextFilteredAsPictogram, `${scenario.id} numeric KPI text is not discarded as a decorative pictogram`).toBe(0);
     expect(contrast.numericTextCandidates, `${scenario.id} all visible numeric text is either measured or qualified`).toBe(contrast.numericTextMeasured + contrast.numericTextUnmeasurable);
     if (scenario.route === "/partners/dashboard") {
