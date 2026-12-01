@@ -1,18 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
-import { buildClerkCampaignId, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
+import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
 
 const baseURL = process.env.CMM_VISUAL_PILOT_BASE_URL ?? "http://localhost:3000";
 const runtimeSha = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim();
 if (!/^[0-9a-f]{40}$/i.test(runtimeSha)) throw new Error("Visual pilot server requires an exact Git HEAD SHA.");
-const executionBase = process.env.CMM_PLAYWRIGHT_EXECUTION_ID ?? (process.env.GITHUB_RUN_ID
-  ? `gh-${process.env.GITHUB_RUN_ID}-a${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`
-  : `local-${process.pid}`);
-const executionId = `${executionBase}-${randomUUID()}`;
-if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(executionId)) throw new Error("Playwright execution identity must use safe identifier characters.");
+const executionId = resolveClerkExecutionId();
 process.env.CMM_PLAYWRIGHT_EXECUTION_ID = executionId;
 const clerkCampaignId = buildClerkCampaignId(executionId);
 process.env.CMM_E2E_CLERK_CAMPAIGN_ID = clerkCampaignId;

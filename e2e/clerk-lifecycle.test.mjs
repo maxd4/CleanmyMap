@@ -6,6 +6,7 @@ import {
   buildTemporaryEmail,
   buildTemporaryRunId,
   CLERK_LIFECYCLE,
+  resolveClerkExecutionId,
 } from "./clerk-lifecycle.mjs";
 
 test("buildTemporaryRunId uses the provided timestamp and entropy without weakening the format", () => {
@@ -32,6 +33,13 @@ test("temporary Clerk email stays unique and within the supported local-part len
   assert.match(first, /^cmm-e2e-[0-9a-f]{32}\+clerk_test@example\.com$/i);
   assert.notEqual(first, second);
   assert.ok(localPart.length <= 64);
+});
+
+test("worker config reuses an existing Playwright execution identity", () => {
+  assert.equal(
+    resolveClerkExecutionId({ CMM_PLAYWRIGHT_EXECUTION_ID: "local-1234-first-pass" }),
+    "local-1234-first-pass",
+  );
 });
 
 test("E2E provisioning preserves existing trusted role metadata while stamping the lifecycle", () => {
