@@ -39,11 +39,13 @@ le helper charge le `.env.local` canonique en mémoire dans `DYNAMIC_CANDIDATE`;
 les tests du helper passent 4/4. Le test public homepage ciblé passe sur
 Chromium, Firefox et WebKit avec dépendances `isolated`. Le harness officiel
 Clerk termine et reçoit `/dashboard` avec HTTP 200 et surface authentifiée
-côté serveur. En revanche, la matrice I3 protégée n'est pas encore prouvée :
-le test Administration/Partenaires réutilisant l'état Clerk échouait sur son
-ancien chemin de fichier, corrigé ensuite avec `resolveClerkRunArtifacts()`.
-Le retest sur le prochain candidat reste requis. La campagne Web commune de
-compatibilité est `101/129 PASS`, `28 FAIL` ; elle n'est pas une preuve de
+côté serveur, avec la session Clerk cliente active après navigation. Le test
+Administration/Partenaires réutilisant l'état Clerk échouait d'abord sur son
+ancien chemin de fichier ; `resolveClerkRunArtifacts()` l'a corrigé. Sa
+réexécution a ensuite échoué sur la persistance du thème, avant les assertions
+Admin/Partenaires. Ces assertions restent présentes et sont désormais un test
+indépendant ; sa preuve sur le candidat suivant reste requise. La campagne Web
+commune de compatibilité est `101/129 PASS`, `28 FAIL` ; elle n'est pas une preuve de
 réception I3 et ses échecs UI sont consignés dans
 `documentation/specs/cross-platform-compatibility/README_CODEX.md`.
 

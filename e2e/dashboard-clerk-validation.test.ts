@@ -792,19 +792,26 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await openProtectedRoute(page, "/sections/gamification#spogomi-collection");
       await expect(page.locator("#spogomi-collection")).toBeFocused();
+    } finally {
+      await context.close();
+    }
+  });
 
-      if (identity?.lifecycle === "PERSISTENT_DEVELOPMENT") {
-        await openProtectedRoute(page, "/admin");
-        await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
-        await expect(page.locator("#main-content")).toContainText("Administrateur");
-        await openProtectedRoute(page, "/partners/dashboard");
-        await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
-      } else {
-        await openProtectedRoute(page, "/admin");
-        await expect(page.getByRole("heading", { name: "Accès administrateur requis", exact: true })).toBeVisible();
-        await openProtectedRoute(page, "/partners/dashboard");
-        await expect(page.getByText("Accès de gouvernance refusé", { exact: true })).toBeVisible();
-      }
+  test("serves Administration and Partenaires to the authorized Clerk admin", async ({ browser }) => {
+    const identity = readClerkWorkerIdentity();
+    expect(identity?.lifecycle).toBe("PERSISTENT_DEVELOPMENT");
+    const context = await browser.newContext({ storageState: authFile });
+    const page = await context.newPage();
+
+    try {
+      await openProtectedRoute(page, "/admin");
+      await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
+      await expect(page.locator("#main-content")).toContainText("Administrateur");
+      await expect(page.locator("[data-auth-gate-card]")).toHaveCount(0);
+
+      await openProtectedRoute(page, "/partners/dashboard");
+      await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
+      await expect(page.locator("[data-partners-dashboard-access=denied]")).toHaveCount(0);
     } finally {
       await context.close();
     }
