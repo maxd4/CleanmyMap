@@ -30,22 +30,26 @@ test("la consultation zones lit un index offline, applique les filtres et n'appe
 
 test("la génération catalogue autonome ne requiert ni rapports quality ni agrégat all", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-zone-catalog-cli-"));
-  const outputPath = path.join(dir, "catalog.json");
+  const outputPath = path.join(dir, "artifacts", "catalog.json");
   const lines = [];
   const original = console.log;
+  const previousCanonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
   console.log = (line) => lines.push(line);
+  process.env.CMM_CANONICAL_REPO_ROOT = dir;
   try {
     await runQualityFileIndexCli({
-      args: ["--catalog", `--sha=${"a".repeat(40)}`, `--output=${outputPath}`, "--runtime=web"],
+      args: ["--catalog", `--sha=${"a".repeat(40)}`, "--output=artifacts/catalog.json", "--runtime=web"],
       generate: () => { throw new Error("full quality index must not run"); },
       generateCatalog: ({ candidateSha, filters }) => ({ kind: "cleanmymap-coverage-zone-catalog", candidateSha, filters }),
     });
     assert.deepEqual(JSON.parse(fs.readFileSync(outputPath, "utf8")), {
-      kind: "cleanmymap-coverage-zone-catalog", candidateSha: "a".repeat(40), filters: { runtime: "web" },
+      kind: "cleanmymap-coverage-zone-catalog", candidateSha: "a".repeat(40), filters: { runtime: "web", domain: null, subdomain: null, zone: null },
     });
     assert.match(lines[0], /Coverage zone catalog generated/);
   } finally {
     console.log = original;
+    if (previousCanonicalRoot === undefined) delete process.env.CMM_CANONICAL_REPO_ROOT;
+    else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

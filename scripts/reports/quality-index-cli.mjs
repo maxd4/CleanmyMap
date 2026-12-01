@@ -21,11 +21,17 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
       const catalog = generateCatalog({
         candidateSha,
         scope: option(args, "scope") ?? "all",
-        filters: { runtime: option(args, "runtime") },
+        filters: {
+          runtime: option(args, "runtime"),
+          domain: option(args, "domain"),
+          subdomain: option(args, "subdomain"),
+          zone: option(args, "zone"),
+        },
       });
       if (catalog.candidateSha !== candidateSha) throw new Error("Catalogue candidat incohérent avec le SHA demandé.");
       if (outputPath) {
-        const safeOutputPath = assertSafeExternalPath(outputPath, { label: "coverage zone catalog" });
+        const outputRoot = process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : process.cwd();
+        const safeOutputPath = assertSafeExternalPath(path.isAbsolute(outputPath) ? outputPath : path.resolve(outputRoot, outputPath), { label: "coverage zone catalog" });
         fs.mkdirSync(path.dirname(safeOutputPath), { recursive: true });
         fs.writeFileSync(safeOutputPath, `${JSON.stringify(catalog, null, 2)}\n`, { flag: "wx" });
         console.log(`Coverage zone catalog generated: ${safeOutputPath}`);
