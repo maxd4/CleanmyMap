@@ -50,7 +50,11 @@ leur writer). Le publisher inventorie automatiquement les commits Git, leurs
 auteurs, parents, trees et chemins réellement modifiés. Le responsable du lot
 reste une donnée distincte ; s'il est inconnu, il n'est pas inféré et cette
 absence seule ne bloque pas la publication.
-Avant chaque décision de publication, fetcher puis vérifier la divergence ;
+Appliquer les modalités MAIN-ONLY d'`AGENTS.md` : au début et à la fin du lot,
+fetcher puis vérifier la divergence, et reprendre la file avec `npm run publish:main`
+si les refs diffèrent, même sans nouveau commit. Un checkout seulement en retard
+est synchronisé par fast-forward compatible ; les fichiers dirty étrangers et
+leur staging restent intacts. Une fois le retard résorbé,
 si aucun commit n'est en avance, constater la convergence sans lancer de push.
 La clôture d'un lot suit validation du candidat exact, commit attribué, push et
 vérification post-fetch de son SHA publié. Un worktree dirty, des commits locaux
