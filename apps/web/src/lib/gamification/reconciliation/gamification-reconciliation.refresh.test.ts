@@ -82,7 +82,7 @@ describe("gamification reconciliation profile refresh boundary", () => {
       reasonCategory: "migration",
     });
 
-    expect(factsMock).toHaveBeenCalledWith(supabase, "user-1");
+    expect(factsMock).toHaveBeenCalledWith(supabase, "user-1", { readOnlyAuthorization: true });
     expect(territorialSnapshotMock).toHaveBeenCalledWith(supabase);
     expect(profileMock).toHaveBeenCalledWith(supabase, "user-1");
     expect(statsMock).toHaveBeenCalledWith(supabase, "user-1");
