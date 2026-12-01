@@ -33,6 +33,8 @@ export type GamificationReconciliationResult = {
   expectedBadges: string[];
   plan: GamificationReconciliationPlan;
   receipt: GamificationReconciliationReceipt | null;
+  /** True when the committed receipt still needs its idempotent daily notice. */
+  dailyCelebrationPending: boolean;
 };
 
 class GamificationReconciliationConflictError extends Error {
@@ -225,28 +227,52 @@ async function prepareReconciliationAttempt(
   return { canonicalFacts, expected, persisted, profileBefore, plan, receipt };
 }
 
-async function enqueueDailyCelebration(
+async function loadDailyCelebrationReceiptId(
   supabase: SupabaseClient,
   userId: string,
-  receipt: GamificationReconciliationReceipt | null,
-): Promise<void> {
-  if (!receipt?.hasUserVisibleChanges || receipt.userId !== userId || receipt.reasonCategory !== "other") return;
+  reconciliationId: string,
+): Promise<string> {
   const result = await supabase
     .from("app_notifications")
     .select("id")
     .eq("user_id", userId)
     .eq("type", "gamification_reconciliation")
     .eq("payload->>kind", "gamification_reconciliation_receipt")
-    .eq("payload->>reconciliationId", receipt.reconciliationId)
+    .eq("payload->>reconciliationId", reconciliationId)
     .limit(2);
   if (result.error) throw new Error(result.error.message);
   const rows = result.data ?? [];
   if (rows.length !== 1 || typeof rows[0]?.id !== "string") {
     throw new Error("Le reçu final de réconciliation est introuvable ou ambigu.");
   }
+  return rows[0].id;
+}
+
+async function enqueueDailyCelebration(
+  supabase: SupabaseClient,
+  userId: string,
+  receipt: GamificationReconciliationReceipt | null,
+): Promise<void> {
+  if (!receipt?.hasUserVisibleChanges || receipt.userId !== userId || receipt.reasonCategory !== "other") return;
+  const receiptNotificationId = await loadDailyCelebrationReceiptId(supabase, userId, receipt.reconciliationId);
   const celebration = await supabase.rpc("enqueue_gamification_daily_celebration", {
     p_user_id: userId,
-    p_receipt_notification_id: rows[0].id,
+    p_receipt_notification_id: receiptNotificationId,
+  });
+  if (celebration.error) throw new Error(celebration.error.message);
+}
+
+/** Retries only the daily notice for an existing owner-scoped receipt. */
+export async function retryGamificationDailyCelebration(
+  supabase: SupabaseClient,
+  userId: string,
+  reconciliationId: string,
+): Promise<void> {
+  if (!userId || !reconciliationId) throw new Error("Identité de reçu invalide.");
+  const receiptNotificationId = await loadDailyCelebrationReceiptId(supabase, userId, reconciliationId);
+  const celebration = await supabase.rpc("enqueue_gamification_daily_celebration", {
+    p_user_id: userId,
+    p_receipt_notification_id: receiptNotificationId,
   });
   if (celebration.error) throw new Error(celebration.error.message);
 }
@@ -316,7 +342,16 @@ export async function reconcileUserGamification(
         await reconcileAffectedTerritorialUsers(supabase, territorialSnapshot.affectedUserIds, userId, rules);
       }
 
-      await enqueueDailyCelebration(supabase, userId, receipt.hasUserVisibleChanges ? receipt : null);
+      let dailyCelebrationPending = false;
+      if (options.persistReceipt !== false && receipt.hasUserVisibleChanges) {
+        try {
+          await enqueueDailyCelebration(supabase, userId, receipt);
+        } catch {
+          // The reconciliation transaction has already committed. Keep its result
+          // successful and expose the persisted receipt as the retry handle.
+          dailyCelebrationPending = true;
+        }
+      }
 
       return {
         ...applied,
@@ -324,7 +359,8 @@ export async function reconcileUserGamification(
         expectedEvents: expected.events.length,
         expectedBadges: expected.expectedBadges,
         plan,
-        receipt: receipt.hasUserVisibleChanges ? receipt : null,
+        receipt: options.persistReceipt !== false && receipt.hasUserVisibleChanges ? receipt : null,
+        dailyCelebrationPending,
       };
     } catch (error) {
       if (!(error instanceof GamificationReconciliationConflictError) || attempt === 2) throw error;

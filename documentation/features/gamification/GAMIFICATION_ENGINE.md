@@ -139,6 +139,15 @@ et les identités de récompense restent inchangés.
   événements, jalons, badges et compteurs attendus à partir des faits métier ;
   `reconcileUserGamification` compare ensuite cet état au ledger et INSERT,
   UPDATE ou retire uniquement les événements CURRENT qu'il possède.
+- La célébration quotidienne est postérieure à la transaction de réconciliation
+  et ne fait pas partie de son succès. Elle n'est tentée que si le reçu final
+  est demandé (`persistReceipt !== false`) et qu'il contient un changement
+  visible. Un échec laisse la réconciliation appliquée et expose
+  `dailyCelebrationPending`; `retryGamificationDailyCelebration` reprend
+  uniquement la notification à partir de l'identifiant du reçu owner-scoped.
+  La RPC `enqueue_gamification_daily_celebration` reste l'autorité pour
+  l'ownership, `service_role`, l'éligibilité du reçu et l'unicité par jour UTC;
+  la reprise ne rejoue jamais les récompenses.
 - Les événements produits par la reconstruction portent dans `metadata` leur
   `rulesVersion`, `mechanicId`, `progressionId` ou `milestoneId`, source,
   `awardKind`, palier éventuel et `logicalId`. L'identité logique ne dépend pas

@@ -17,7 +17,7 @@ vi.mock("./gamification-reconciliation-plan", async () => {
   return { ...actual, loadPersistedGamificationEvents: persistedMock };
 });
 
-import { reconcileUserGamification } from "./gamification-reconciliation";
+import { reconcileUserGamification, retryGamificationDailyCelebration } from "./gamification-reconciliation";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,12 +49,13 @@ function createRpcSupabase() {
     data: { status: "applied", inserted: 1, updated: 0, removed: 0 },
     error: null,
   });
+  const filters = vi.fn();
   const query = {
-    eq: () => query,
+    eq: (field: string, value: string) => { filters(field, value); return query; },
     limit: async () => ({ data: [{ id: "receipt-1" }], error: null }),
   };
   const from = vi.fn(() => ({ select: () => query }));
-  return { rpc, from } as unknown as SupabaseClient & { rpc: typeof rpc; from: typeof from };
+  return { rpc, from, filters } as unknown as SupabaseClient & { rpc: typeof rpc; from: typeof from; filters: typeof filters };
 }
 
 describe("gamification reconciliation profile refresh boundary", () => {
@@ -98,7 +99,7 @@ describe("gamification reconciliation profile refresh boundary", () => {
     const supabase = createRpcSupabase();
     const result = await reconcileUserGamification(supabase, "user-1", {
       facts,
-      rules: rules("v1", "NON_GAMIFIED", 0, "mechanic-a"),
+      rules: rules("v1", "XP_MILESTONE", 1, "mechanic-a"),
       refreshProfile: false,
       persistReceipt: false,
     });
@@ -107,12 +108,56 @@ describe("gamification reconciliation profile refresh boundary", () => {
     expect(territorialSnapshotMock).not.toHaveBeenCalled();
     expect(profileMock).not.toHaveBeenCalled();
     expect(result.receipt).toBeNull();
+    expect(result.dailyCelebrationPending).toBe(false);
     expect(supabase.rpc).toHaveBeenCalledWith("apply_gamification_reconciliation", expect.objectContaining({
       p_expected_profile_updated_at: null,
       p_profile_update: null,
       p_level_up: null,
       p_receipt: null,
     }));
+    expect(supabase.from).not.toHaveBeenCalledWith("app_notifications");
+  });
+
+  it("keeps an applied reconciliation successful when its daily notification fails", async () => {
+    const supabase = createRpcSupabase();
+    supabase.rpc
+      .mockResolvedValueOnce({ data: { status: "applied", inserted: 1, updated: 0, removed: 0 }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "notification unavailable" } });
+
+    const result = await reconcileUserGamification(supabase, "user-1", {
+      facts,
+      rules: rules("v1", "XP_MILESTONE", 1, "mechanic-a"),
+      refreshProfile: false,
+      reasonCategory: "other",
+    });
+
+    expect(result.inserted).toBe(1);
+    expect(result.receipt?.reconciliationId).toBeTruthy();
+    expect(result.dailyCelebrationPending).toBe(true);
+    await retryGamificationDailyCelebration(supabase, "user-1", result.receipt!.reconciliationId);
+    expect(supabase.from).toHaveBeenCalledWith("app_notifications");
+    expect(supabase.rpc).toHaveBeenCalledTimes(3);
+    expect(supabase.rpc).toHaveBeenNthCalledWith(1, "apply_gamification_reconciliation", expect.anything());
+    expect(supabase.rpc).toHaveBeenNthCalledWith(3, "enqueue_gamification_daily_celebration", {
+      p_user_id: "user-1",
+      p_receipt_notification_id: "receipt-1",
+    });
+    expect(supabase.filters).toHaveBeenCalledWith("user_id", "user-1");
+    expect(supabase.filters).toHaveBeenCalledWith("payload->>reconciliationId", result.receipt!.reconciliationId);
+    expect(supabase.rpc.mock.calls.filter(([name]) => name === "apply_gamification_reconciliation")).toHaveLength(1);
+  });
+
+  it("refuses an ambiguous retry receipt without calling the celebration RPC", async () => {
+    const rpc = vi.fn();
+    const query = {
+      eq: () => query,
+      limit: async () => ({ data: [{ id: "receipt-1" }, { id: "receipt-2" }], error: null }),
+    };
+    const supabase = { rpc, from: vi.fn(() => ({ select: () => query })) } as unknown as SupabaseClient;
+
+    await expect(retryGamificationDailyCelebration(supabase, "user-1", "ambiguous-key"))
+      .rejects.toThrow("introuvable ou ambigu");
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("does not announce a stable profile and keeps pending legacy XP in the atomic profile payload", async () => {
