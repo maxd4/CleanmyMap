@@ -158,7 +158,7 @@ test("merge resolution attribution records both parents, result tree, and path p
   git(root, ["add", "shared.md"]);
   git(root, ["commit", "--quiet", "-m", "merge resolution"]);
   const merge = git(root, ["rev-parse", "HEAD"]);
-  const result = finalizeMergeCommitAttribution({ repositoryRoot: root, commitSha: merge, files: ["shared.md"], owner: "coordinated resolution" });
+  const result = finalizeMergeCommitAttribution({ repositoryRoot: root, commitSha: merge, files: ["shared.md"], publisher: "coordinated resolution" });
   assert.deepEqual(result.parentShas, [local, remote]);
   assert.equal(result.treeSha, git(root, ["rev-parse", `${merge}^{tree}`]));
   assert.deepEqual(result.resolutionPaths, ["shared.md"]);
@@ -166,6 +166,8 @@ test("merge resolution attribution records both parents, result tree, and path p
   assert.ok(git(root, ["diff-tree", "--no-commit-id", "--name-only", "-m", "-r", merge]).split(/\r?\n/).includes("shared.md"));
   const record = readPublicationQueue({ repositoryRoot: root }).find((entry) => entry.commitSha === merge);
   assert.deepEqual(record.parentShas, [local, remote]);
+  assert.equal(record.owner, "unknown");
+  assert.equal(record.publisher, "coordinated resolution");
   assert.deepEqual(record.provenance, { kind: "merge-resolution", inheritedPaths: [], resolutionPaths: ["shared.md"] });
   writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: local, files: ["shared.md"], recordedBy: "local owner" });
   verifyPublishedCommitAttributions({

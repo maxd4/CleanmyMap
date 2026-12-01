@@ -726,7 +726,12 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     execFileSync("git", ["config", "user.name", "Remote writer"], { cwd: remoteClone });
     execFileSync("git", ["config", "user.email", "remote@example.invalid"], { cwd: remoteClone });
     fs.writeFileSync(path.join(remoteClone, "remote.md"), "remote lot\n");
-    execFileSync("git", ["add", "remote.md"], { cwd: remoteClone });
+    const candidateDirectory = path.join(remoteClone, "documentation", "specs", "pages-site-capture");
+    fs.mkdirSync(path.join(candidateDirectory, "candidates"), { recursive: true });
+    fs.writeFileSync(path.join(candidateDirectory, "README_CODEX.md"), "received candidate\n");
+    fs.writeFileSync(path.join(candidateDirectory, "CANDIDATE.manifest.json"), "{}\n");
+    fs.writeFileSync(path.join(candidateDirectory, "candidates", "pages-site-1-tooling.patch"), "+ \n");
+    execFileSync("git", ["add", "--", "remote.md", "documentation/specs/pages-site-capture"], { cwd: remoteClone });
     execFileSync("git", ["commit", "--quiet", "-m", "remote lot"], { cwd: remoteClone });
     execFileSync("git", ["push", "origin", "main"], { cwd: remoteClone });
     fs.writeFileSync(path.join(root, "local.md"), "local lot\n");
@@ -747,6 +752,7 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     const published = await publishMain({
       repositoryRoot: root,
       runGitCommand,
+      mergeTreeDropPaths: ["documentation/specs/pages-site-capture"],
       coverageGate: () => {},
       verifyAuthorization: async () => ({ login: "fixture-publisher" }),
       acquireFinalizationLock: () => ({ token: "fixture-lock", release() {} }),
@@ -754,6 +760,7 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
 
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), published);
     assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), published);
+    assert.equal(execFileSync("git", ["ls-tree", "-r", "--name-only", published, "--", "documentation/specs/pages-site-capture"], { cwd: root, encoding: "utf8" }).trim(), "");
     assert.deepEqual(execFileSync("git", ["rev-list", "--parents", "-n", "1", published], { cwd: root, encoding: "utf8" }).trim().split(/\s+/).slice(1), [localSha, remoteSha]);
     assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "remote lot\n");
     const remoteIndexEntry = execFileSync("git", ["ls-files", "--stage", "--", "remote.md"], { cwd: root, encoding: "utf8" }).trim();

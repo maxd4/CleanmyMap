@@ -88,7 +88,7 @@ export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), comm
   return normalizedFiles;
 }
 
-export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, files, owner = "merge publisher", evidence = [] } = {}) {
+export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, files = [], publisher = "unknown", owner, evidence = [] } = {}) {
   const runRaw = (args) => execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const run = (args) => runRaw(args).trim();
   const identity = run(["rev-list", "--parents", "-n", "1", commitSha]).split(/\s+/);
@@ -96,11 +96,12 @@ export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(),
   const parentShas = identity.slice(1);
   const treeSha = run(["rev-parse", `${commitSha}^{tree}`]);
   const resolutionPaths = sortedUnique(runRaw(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha]).split("\0"));
-  const normalizedFiles = sortedUnique(files);
-  if (JSON.stringify(normalizedFiles) !== JSON.stringify(resolutionPaths)) throw new Error("PUBLISH_MERGE_ATTRIBUTION_INVALID: explicit paths must equal the merge resolution paths.");
+  // `files` is accepted for legacy callers, but Git is authoritative for the
+  // merge paths and no lot owner is inferred from a resolution.
+  void files;
+  const recordedPublisher = String(publisher || owner || "unknown");
   const inheritedPaths = sortedUnique(runRaw(["diff-tree", "--no-commit-id", "--name-only", "-z", "-m", "-r", commitSha, "--"]).split("\0"))
     .filter((file) => !resolutionPaths.includes(file));
-  if (resolutionPaths.length) writeExplicitCommitAttribution({ repositoryRoot, commitSha, files: resolutionPaths, recordedBy: owner });
   const root = attributionRegistry(repositoryRoot);
   writeAtomicJson(root, `commit-${commitSha.toLowerCase()}.json`, {
     schemaVersion: 1,
@@ -110,7 +111,8 @@ export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(),
     parentShas,
     treeSha,
     files: resolutionPaths,
-    owner: String(owner || "merge publisher"),
+    owner: "unknown",
+    publisher: recordedPublisher,
     evidence: Array.isArray(evidence) ? evidence : [],
     provenance: { kind: "merge-resolution", inheritedPaths, resolutionPaths },
     deliveryState: "PENDING_VALIDATION",

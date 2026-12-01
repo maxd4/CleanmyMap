@@ -481,14 +481,34 @@ function runMergePostCommitHook(repositoryRoot) {
   if ((result.status ?? 1) !== 0) throw new Error(`PUBLISH_MERGE_POSTCOMMIT_FAILED: ${(result.stderr || result.stdout || "existing post-commit hook failed").trim()}`);
 }
 
-function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand }) {
+function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths = [] }) {
   const merged = runGitCommand(["merge-tree", "--write-tree", localSha, remoteSha]);
   if (merged.status !== 0) {
     const conflicts = (merged.stdout || merged.stderr).trim().slice(0, 2000);
     throw new Error(`PUBLISH_CONTENT_CONFLICT: divergent main histories contain incompatible content; merge-tree reported: ${conflicts || "unknown conflict"}`);
   }
-  const treeSha = merged.stdout.trim().split(/\s+/)[0];
+  let treeSha = merged.stdout.trim().split(/\s+/)[0];
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(treeSha)) throw new Error("PUBLISH_MERGE_TREE_UNVERIFIED: merge-tree did not return a full tree SHA.");
+  if (mergeTreeDropPaths.length > 0) {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-merge-drop-index-"));
+    const indexPath = path.join(directory, "index");
+    const env = { ...process.env, GIT_INDEX_FILE: indexPath, GIT_OPTIONAL_LOCKS: "0" };
+    try {
+      runGitAt(repositoryRoot, ["read-tree", treeSha], { env });
+      const removals = new Set();
+      for (const rawPath of mergeTreeDropPaths) {
+        const relative = String(rawPath).replaceAll("\\", "/");
+        if (!relative.startsWith("documentation/specs/") || relative.split("/").some((part) => !part || part === "." || part === "..")) {
+          throw new Error(`PUBLISH_MERGE_DROP_PATH_INVALID: ${rawPath}`);
+        }
+        const listed = runGitAt(repositoryRoot, ["ls-files", "-z", "--", relative], { env });
+        for (const file of listed.stdout.split("\0").filter(Boolean)) removals.add(file);
+      }
+      if (removals.size === 0) throw new Error("PUBLISH_MERGE_DROP_PATH_EMPTY: explicit specification paths matched no tracked merge entries.");
+      runGitAt(repositoryRoot, ["update-index", "--force-remove", "--", ...removals], { env });
+      treeSha = gitTextAt(repositoryRoot, ["write-tree"], { env });
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  }
   runMergePreCommitHook(repositoryRoot, treeSha);
   const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", "Merge origin/main into main"]);
   if (commit.status !== 0) throw new Error(`PUBLISH_MERGE_COMMIT_FAILED: ${(commit.stderr || commit.stdout).trim()}`);
@@ -525,6 +545,7 @@ export async function publishMain({
   verifyAuthorization = verifyGitHubPushAuthorization,
   expectedRemoteSha = "",
   attributedCommits: rawAttributedCommits = null,
+  mergeTreeDropPaths = [],
   acquireFinalizationLock = null,
 } = {}) {
   assertMain(runGitCommand);
@@ -569,7 +590,7 @@ export async function publishMain({
         continue;
       } else {
         const localSha = candidateSha;
-        const { mergeSha, treeSha } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand });
+        const { mergeSha, treeSha } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths });
         if (!acquireFinalizationLock) throw new Error("PUBLISH_MERGE_FINALIZATION_LOCK_REQUIRED: cannot advance main to a merge candidate without the shared publication lock.");
         const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
         const finalizationLock = acquireFinalizationLock({ candidateSha: mergeSha });
@@ -583,7 +604,7 @@ export async function publishMain({
             log("A writer advanced a parent during merge preparation; rebuilding the isolated merge candidate.");
             continue;
           }
-          const provenance = finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, files: [], owner: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
+          const provenance = finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, publisher: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
           if (provenance.treeSha !== treeSha || JSON.stringify(provenance.parentShas) !== JSON.stringify([localSha, remoteSha])) throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
           try { moveMainAndCheckout(runGitCommand, localSha, mergeSha, "merge finalization"); }
           catch (error) {
@@ -749,8 +770,11 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const attributedCommits = JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]");
+  const mergeTreeDropPaths = [];
   for (let index = 2; index < process.argv.length; index += 1) {
     const argument = process.argv[index];
+    const dropPath = argument === "--merge-drop-spec-path" ? process.argv[++index] : argument.startsWith("--merge-drop-spec-path=") ? argument.slice("--merge-drop-spec-path=".length) : null;
+    if (dropPath !== null) { mergeTreeDropPaths.push(dropPath); continue; }
     const value = argument === "--publish-attribution" ? process.argv[++index] : argument.startsWith("--publish-attribution=") ? argument.slice("--publish-attribution=".length) : null;
     if (value === null) continue;
     const separator = value.indexOf("=");
@@ -761,6 +785,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
     backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
     attributedCommits,
+    mergeTreeDropPaths,
     coverageGate: ({ candidateSha, baseRef }) => runCandidateCoverageGate({ candidateSha, baseRef }),
     acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({ candidateSha }),
   }).catch((error) => {
