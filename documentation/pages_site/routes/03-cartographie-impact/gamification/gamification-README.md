@@ -81,8 +81,10 @@ avec sa clé `(user_id, event_id, badge_type_id)`, et propose des filtres par
 année, type et événement. Les progressions « Terrain SPOGOMI » et « Arbitrage
 SPOGOMI » comptent respectivement les événements actifs de collecte et
 d’arbitrage certifié, avec les paliers `1, 3, 5, 10, 25, 50, 75, 100`, puis
-`+25` indéfiniment ; elles ne produisent aucune XP. Le profil affiche un
-résumé distinct, sans modifier `badgeTotal`.
+`+25` indéfiniment ; ces deux compteurs de collection ne produisent aucune XP.
+Le jalon global distinct `spogomi_first_referee` attribue `+0,5 XP` une seule
+fois à la première mission d'arbitrage certifiée. Le profil affiche un résumé
+distinct, sans modifier `badgeTotal`.
 
 Les Légendes territoriales sont affichées dans `/sections/gamification` et sur
 les profils Web dynamiques (`/profil/[profile]`) à partir de la projection
@@ -128,6 +130,15 @@ le résumé et les reçus effectivement persistés pour le propriétaire courant
 elle ne prouve une écriture persistée que si une mutation est exécutée dans la
 lane Supabase éphémère autorisée et relue après coup. Aucun fait de progression
 n'est créé dans une base persistante pour compléter cette réception.
+
+## Écart CURRENT et piste PLAN
+
+Le panneau Brigade Verte rendu dans cette rubrique contient un lien vers
+`/actions`, qui ne correspond à aucune route runtime ni redirection déclarée
+au SHA de l'audit de surface. Le lien ne fournit donc pas de destination
+fonctionnelle démontrée. `PLAN` : confirmer avec le propriétaire du parcours
+quelle entrée d'action est visée, puis remplacer la cible et couvrir ce CTA par
+un contrôle de lien. Le choix de destination n'est pas déduit ici.
 
 ## Documents complémentaires propriétaires
 

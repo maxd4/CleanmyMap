@@ -104,8 +104,9 @@ exposés séparément par `spogomiAwardCount`,
 progressions spécialisées sans limite (`collector` et `referee`). Ils ne
 deviennent pas de nouvelles progressions XP CURRENT.
 
-Le seul XP supplémentaire est le jalon global `spogomi_first_referee` à `+1`
-une seule fois. Il est produit par `progression_events` depuis une mission
+Le seul XP supplémentaire des parcours SPOGOMI décrits ici est le jalon global
+`spogomi_first_referee` à `+0,5` une seule fois. Il est produit par
+`progression_events` depuis une mission
 d'arbitrage réellement certifiée ; les permissions, l'inscription et le rôle
 attribué ne sont pas des preuves. Le ramassage confirmé utilise uniquement la
 progression `participation` existante et les médailles sont `BADGE_ONLY`.

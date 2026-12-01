@@ -289,37 +289,25 @@ interprétées comme trois noms pour la même progression :
 
 ### Contrat CURRENT des règles de niveau
 
-Le contrat CURRENT versionné `ProgressionRulesV2` est exposé par
-`apps/web/src/lib/gamification/progression/progression-rules.ts` sous la version stable
-`progression-rules-v2`. Le contrat historique `progression-rules-v1` reposait
-sur `minValidatedActions` et n'est plus l'identité du runtime CURRENT. V2
-conserve le calcul XP triangulaire et remplace le
-garde-fou spécifique au créateur d'actions par des `verifiedContributions` :
-des faits métier canoniques, validés et dédupliqués. Les familles CURRENT
-vérifiables sont la participation confirmée, l'organisation validée, les Clean
-Zones validées, l'apprentissage vérifié et la modération effectivement
-résolue. Une même action organisée et participée ne compte qu'une seule fois
-comme contribution principale ; ses métriques spécialisées ne sont pas
-additionnées comme autant de contributions indépendantes.
-
-La diversité reste une condition distincte et peut inclure les familles de
-progression CURRENT démontrées, notamment exploration, régularité et
-polyvalence, sans transformer leurs événements en contributions principales.
-Les critères de qualité moyenne et de ratio de validation restent applicables
-aux contributions d'organisation ; ils ne bloquent pas artificiellement un
-participant, un apprenant ou un modérateur qui n'organise pas d'action.
-`computePotentialLevel`, `computeCurrentLevel` et `assessLevelRequirements`
-consomment cette même source.
+Le runtime expose actuellement la version `progression-rules-v3` depuis
+`apps/web/src/lib/gamification/progression/progression-rules.ts`. Le nom
+historique `ProgressionRulesV2` et l'export `PROGRESSION_RULES_V2` sont
+conservés pour compatibilité des consommateurs ; ils ne désignent pas la
+version exécutée. V3 utilise les seuils de niveau de
+`progression/economy-calibration.ts` (1,5 XP pour le niveau 2, 3,5 pour le
+niveau 3, 6 pour le niveau 4, puis +3 XP par niveau). Les exigences héritées de
+contributions, diversité, événements collectifs, qualité et validation sont
+non bloquantes dans cette version. Les faits de progression restent dérivés des
+owners métier canoniques et dédupliqués.
 
 L'évaluation d'un niveau expose l'XP actuelle et requise, les niveaux potentiel
 et réel, le nombre de contributions vérifiées, les familles vérifiées et les
 conditions satisfaites et manquantes sous forme d'identifiants et de valeurs.
 Les libellés traduits restent dans les surfaces UI ; ils ne font pas partie du
-calcul métier. Le niveau global mesure ainsi un engagement vérifié transversal,
-et non le seul nombre d'actions créées. V2 conserve les seuils numériques et
-les formules CURRENT ; le changement de version identifie une évolution de
-sémantique du contrat d'audit et de projection, pas une nouvelle monnaie XP ni
-un nouveau ledger.
+calcul métier. Le niveau global mesure ainsi l'XP du ledger selon les seuils
+CURRENT ; les conditions d'audit encore exposées par compatibilité ne bloquent
+pas le niveau en V3. Le changement de règles n'introduit ni une nouvelle
+monnaie XP ni un nouveau ledger.
 
 Le catalogue de badges porte une identité stable, une famille, le statut
 `CURRENT` ou `LEGACY`, l'échelle, la métrique, la source métier, la visibilité,
