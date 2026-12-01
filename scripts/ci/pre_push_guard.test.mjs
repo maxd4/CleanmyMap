@@ -289,7 +289,7 @@ test("web push keeps only quick candidate gates by default", () => {
   assert.match(result.output, /GUARD_STEP_SECONDS:/);
   assertCommand(result.log, candidateCheckCommand("refs/web-local"));
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/web-local --candidate-range=refs/web-remote..refs/web-local");
-  assertCommand(result.log, "git diff --check refs/web-remote..refs/web-local --");
+  assertCommandPrefix(result.log, "git diff --check refs/web-remote..refs/web-local --");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "lint"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "typecheck"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));

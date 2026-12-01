@@ -123,7 +123,16 @@ try {
         Write-Host "[skip] staged SQL syntax: no staged SQL or Supabase files"
     }
 
-    Invoke-GuardStep "staged diff check" { git diff --cached --check }
+    Invoke-GuardStep "staged diff check" {
+        $stagedDiffPaths = @(& git diff --cached --name-only --diff-filter=ACDMRTUXB --)
+        if ($LASTEXITCODE -ne 0) { return }
+        $regularDiffPaths = @($stagedDiffPaths | Where-Object { -not $_.EndsWith(".patch", [StringComparison]::OrdinalIgnoreCase) })
+        if ($regularDiffPaths.Count -gt 0) {
+            & git diff --cached --check -- @regularDiffPaths
+            if ($LASTEXITCODE -ne 0) { return }
+        }
+        node scripts/ci/check-patch-whitespace.mjs --staged
+    }
 
     Write-Host ""
     Write-Host "Pre-commit guardrail passed."
