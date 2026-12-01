@@ -611,6 +611,19 @@ administrateur effectif visible dans l'interface. Ils utilisent exclusivement
 le harness Clerk Development officiel et un compte déjà autorisé, sans
 élévation de rôle.
 
+Le helper `e2e/clerk-environment.mjs` charge les variables sans les afficher.
+Le Playwright config les charge avant de démarrer le serveur ; le global setup
+et le teardown réutilisent le même helper. En `DYNAMIC_CANDIDATE`, les fichiers
+`.env.local` ignorés ne font pas partie de l'arbre Git : si le candidat ne
+contient pas `apps/web/.env.local`, le helper lit celui du checkout canonique
+en mémoire après avoir vérifié que `CMM_DYNAMIC_CANDIDATE_ROOT` correspond au
+répertoire courant et que le scope est bien `DYNAMIC_CANDIDATE`. Il ne copie
+pas le fichier ni ses valeurs dans les artefacts. Une paire Clerk héritée est
+utilisée ensemble ; un seul override hérité provoque un refus au lieu d'un
+mélange avec le fichier. Les préfixes de clés vérifient le mode Development,
+mais seule la réussite du harness jusqu'à une requête authentifiée traitée par
+le serveur démontre que les clés publique et secrète fonctionnent ensemble.
+
 Avant de mesurer le contraste WCAG AA, le pilote fait défiler le document et
 les zones défilantes imbriquées pour activer les contenus différés. Il mesure
 les textes visibles hors viewport, les KPI numériques, les contrôles de

@@ -65,9 +65,69 @@ ces corrections) :
   Chromium. Le test des libellés de compte localisés attend maintenant leur
   présence après reload et passe en français/anglais, y compris au viewport
   390 px et au zoom testé. Ces résultats locaux ne remplacent pas la campagne
-  publiée sur trois moteurs. Les anciens diagnostics compacts de la carte
-  Firefox, du chunk Annuaire, d'`ECONNRESET` et de SPOGOMI ne sont pas disponibles
-  dans les artefacts vérifiés ici ; leurs causes restent `UNKNOWN`.
+  publiée sur trois moteurs.
+- Réception ciblée additionnelle, 1 décembre 2026, candidat immuable
+  `436242e03a6269fee9c72d55ad75630382c285c2` : le runner dynamique en mode
+  `reuse` n'a pas résolu `next/package.json` depuis l'arbre candidat et a émis
+  des `ENOENT` sur des manifestes Next générés ; ce résultat est
+  `BLOCKED`/infrastructure. Le même ciblage en mode `isolated` a installé les
+  dépendances puis démarré les projets, mais Next a rejeté la configuration
+  Clerk locale : les clés détectées sont des clés Development, toutefois
+  l'application ne les reconnaît pas comme provenant de la même instance. Le
+  rendu sur `/` échoue alors avant l'exécution des tests. La matrice carte et
+  navigation Chromium/Firefox/WebKit reste donc `NOT_RUN`; aucune
+  incompatibilité navigateur n'est établie par ces essais. Aucun processus
+  préexistant n'écoutait sur les ports 3000–3002 et aucun processus Next ou
+  Playwright préexistant correspondant n'a été trouvé avant le lancement.
+  Aucun processus étranger n'a été arrêté.
+- Les diagnostics compacts antérieurs `lot13-map-three-browsers.json` et
+  `lot13-map-three-browsers-retry.json` sont classés `unverified` et n'ont pas
+  de SHA candidat. Le premier rapporte que le port 3000 était déjà utilisé,
+  sans PID propriétaire enregistré. Le retry rapporte que Firefox n'a émis
+  aucune requête interceptée (`mapRequestCount = 0`), puis Playwright a échoué
+  avec `ENOENT` en copiant/ouvrant ses fichiers `.network` et `.trace`. Le
+  diagnostic ne permet pas de trancher si ces fichiers ont été retirés par un
+  arrêt du serveur, une fermeture de contexte ou le cycle de vie des artefacts;
+  la cause du `ENOENT` reste `UNKNOWN`. Il ne permet pas non plus de prouver
+  pourquoi le serveur s'est arrêté dans ce run antérieur. L'erreur Clerk du
+  candidat courant est une cause distinctement reproduite de l'échec local de
+  démarrage/rendu, pas une explication rétroactive démontrée de ce run Firefox.
+- Réponse de l'API cartographique réelle, requête anonyme de lecture seule vers
+  `https://cleanmymap.fr/api/actions/map`, 1 décembre 2026 : HTTP 200,
+  `application/json`, champs de premier niveau `status`, `count`,
+  `daysWindow`, `items`, `sourceHealth`, `isTruncated` et `partialSource` ;
+  `status=ok`, `count=0`, `daysWindow=30`, aucune troncature ni source partielle,
+  sources disponibles `actions` et `spots`, aucun avertissement. Cette réponse
+  confirme la forme de l'API déployée indépendamment de la fixture UI, mais le
+  tableau vide ne valide aucun DTO d'élément ni lecture de lignes PostgreSQL.
+  Le SHA du déploiement n'a pas été relié à ce checkout : preuve limitée au
+  contrat observé sur le domaine public.
+- Les nouveaux diagnostics vérifiés ne contiennent pas de preuve exploitable
+  pour le chunk Annuaire, `ECONNRESET`, SPOGOMI ou l'avertissement
+  d'hydratation. Les anciens fichiers locaux retrouvés sont classés
+  `unverified` ou portent sur d'autres suites; ils ne permettent pas d'attribuer
+  la cause de ces quatre signaux. Ces causes restent `UNKNOWN`.
+- Administration et Partenaires avec comptes authentifiés adaptés :
+  `BLOCKED` avant exécution. Le harness local ne peut pas démarrer ses routes
+  avec la paire Clerk Development actuellement configurée; aucune identité de
+  rôle vérifiée n'a été utilisée et aucun rôle n'a été élevé.
+- Diagnostic commun repris sur le candidat `2b14f08f3110116715ca319ccbc9fd2b1b74745c` :
+  `require.resolve("next/package.json", { paths: [<candidate>/apps/web] })`
+  réussit avec `--dependency-mode=reuse` et résout vers le `node_modules/next`
+  canonique. Le défaut de liens Next n'est donc pas reproduit sur ce SHA ; le
+  signal antérieur reste limité au candidat `436242e03a6269fee9c72d55ad75630382c285c2`.
+  Le runner transmet l'environnement hérité, mais ce processus n'a aucune des
+  variables Clerk attendues. `apps/web/.env.local` est ignoré par Git et absent
+  de l'arbre candidat ; le serveur Next et le global setup cherchaient donc le
+  fichier sous le candidat, tandis que le fichier canonique est présent. La
+  paire configurée n'est pas considérée appariée sur la seule base de ses
+  préfixes ; seul le flux officiel jusqu'à la lecture serveur authentifiée le
+  confirmera. Le helper partagé de chargement mémoire est ajouté, mais les
+  navigateurs et identités autorisées restent `NOT_RUN` jusqu'à l'exécution
+  ciblée sur son SHA publié.
+- Le run CI `46686960927` reste `failure` avant les scénarios persistants et
+  son issue de coordination #204 reste `OPEN` au 1 décembre 2026. Aucune
+  nouvelle campagne CI ou persistance n'a été lancée.
 - PDF : le vrai binaire `%PDF-` reste testé uniquement sous Chromium. HTML,
   CSS A4, sécurité et impression simulée sont communs ; aucune preuve
   d'impression système/native n'est revendiquée. Une incompatibilité WebKit

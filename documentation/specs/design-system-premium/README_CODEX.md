@@ -18,6 +18,22 @@ Le board dynamique a été régénéré depuis les sources courantes ; son test 
 
 ## Preuves manquantes et clôture
 
+### Diagnostic Clerk commun — 1 décembre 2026
+
+Sur le candidat `2b14f08f3110116715ca319ccbc9fd2b1b74745c`, le test dynamique
+`reuse` résout `next/package.json` depuis `apps/web` vers le paquet du checkout
+canonique ; aucun défaut de lien Next n'y est reproduit. Le processus candidat
+n'hérite d'aucune variable Clerk dans l'environnement local observé.
+`apps/web/.env.local` est ignoré par Git : il existe dans le checkout canonique
+mais pas dans l'arbre candidat. Le serveur Next et le setup Clerk résolvaient
+donc un fichier absent depuis le candidat. Le helper partagé
+`e2e/clerk-environment.mjs` charge désormais en mémoire le fichier canonique
+uniquement pour un `DYNAMIC_CANDIDATE` dont les chemins concordent et refuse une
+paire Clerk partiellement héritée. Ses tests unitaires passent 4/4 ; la reprise
+du flux browser public et authentifié sur le nouveau SHA reste requise. Les
+préfixes test ne prouvent pas l'appartenance à la même instance ; cette preuve
+viendra du parcours Clerk officiel atteignant une route rendue par Auth serveur.
+
 La réception finale reste ouverte tant que la couverture V8 ciblée, les preuves des six scénarios authentifiés, les captures représentatives de chaque famille et exception, et les mesures AA rendues ne sont pas obtenues sur un SHA candidat exact. L'exécution Clerk échouée reste une preuve `FAIL`, pas un succès ni une autorisation de contourner AuthN. Le board a été régénéré et son test de génération passe. Ne pas rejouer les candidats I1/I2 ou leurs patches documentaires consommés. Mettre à jour leurs owners canoniques dans le lot qui corrige un comportement durable.
 
 **STOP CONDITION :** consommateurs concernés cohérents avec les contrats canoniques, validations comportementales et couverture ciblée satisfaites pour les fichiers modifiés, preuves navigateur réelles et board régénéré, références documentaires contrôlées, publication vérifiée. Après réception complète, supprimer ce sous-dossier.

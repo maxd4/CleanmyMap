@@ -36,8 +36,16 @@ la source de vérité des procédures, commandes et contrats E2E.
   son indice avant une nouvelle exécution. Les campagnes E2E/SQL finales
   requises restent exécutées sur le candidat exact et les preuves ne sont
   réutilisées qu'après vérification canonique de leur identité.
-- Le global setup (`e2e/global.setup.ts`) charge `apps/web/.env.local`,
-  exécute `clerkSetup({ dotenv: false })` puis `clerk.signIn({ page, emailAddress })`
+- Le harness charge les variables par `e2e/clerk-environment.mjs` avant le
+  lancement du serveur Next et dans le global setup/teardown. En worktree, la
+  source est `apps/web/.env.local`. Dans un `DYNAMIC_CANDIDATE` dont le fichier
+  ignoré est absent, le helper lit en mémoire le fichier du checkout canonique
+  uniquement si le scope, le chemin du candidat et le chemin canonique fournis
+  par le runner concordent ; aucun secret n'est copié dans le candidat ou
+  affiché. Une paire Clerk complètement héritée est prioritaire ; une seule
+  clé héritée est refusée pour éviter de mélanger deux sources. Le global setup
+  exécute ensuite `clerkSetup({ dotenv: false })` puis
+  `clerk.signIn({ page, emailAddress })`
   sans mot de passe (`E2E_CLERK_USER_PASSWORD` n'est jamais requis). Il déduit
   `TEMPORARY` de l'absence de `E2E_CLERK_USER_EMAIL` et
   `PERSISTENT_DEVELOPMENT` de sa présence. Seul un utilisateur temporaire dont
@@ -59,7 +67,11 @@ la source de vérité des procédures, commandes et contrats E2E.
 - Interdiction de déclarer `AUTH_SESSION / BLOCKED` sur l'absence de mot de
   passe, sur l'absence de `E2E_CLERK_USER_EMAIL` pour un scénario compatible
   `TEMPORARY`, ou sur la simple inspection du terminal avant chargement effectif
-  de `apps/web/.env.local` et exécution réelle du harness (`npx playwright test --project=...`, jamais `--list` seul).
+  de la source d'environnement canonique et exécution réelle du harness
+  (`npx playwright test --project=...`, jamais `--list` seul). La paire de
+  clés réellement utilisée n'est démontrée correspondante qu'après réussite
+  du flux Clerk officiel jusqu'à la surface authentifiée côté serveur ; les
+  seuls préfixes `pk_test_`/`sk_test_` ne prouvent pas la même instance.
 - Les scénarios admin utilisent uniquement un compte déjà autorisé ou une
   session humaine préautorisée ; le setup n'élève aucun compte.
 - Respecter les projets Playwright et les fixtures existants ; ne pas créer une

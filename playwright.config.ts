@@ -1,7 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
+import { loadWebEnvironment } from "./e2e/clerk-environment.mjs";
 import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./e2e/clerk-lifecycle.mjs";
 
+const clerkEnvironmentSource = loadWebEnvironment();
+console.log(`CLERK_ENV_SOURCE=${clerkEnvironmentSource.envFileSource}; keyPair=${clerkEnvironmentSource.clerkKeySource}`);
 const clerkExecutionId = resolveClerkExecutionId();
 process.env.CMM_PLAYWRIGHT_EXECUTION_ID = clerkExecutionId;
 const clerkCampaignId = buildClerkCampaignId(clerkExecutionId);

@@ -2,8 +2,6 @@ import { createClerkClient } from "@clerk/backend";
 import { clerk, clerkSetup } from "@clerk/testing/playwright";
 import { test as setup } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import {
   assertClerkDevelopmentEnvironment,
   buildE2EPublicMetadata,
@@ -14,6 +12,7 @@ import {
   resolveClerkRunArtifacts,
   resolveClerkLifecycle,
 } from "./clerk-lifecycle.mjs";
+import { loadWebEnvironment } from "./clerk-environment.mjs";
 
 setup.describe.configure({ mode: "serial" });
 
@@ -22,37 +21,10 @@ const authDirectory = clerkArtifacts.directory;
 const authFile = clerkArtifacts.authState;
 const managedUserFile = clerkArtifacts.managedUser;
 
-function parseEnvAssignment(line: string): { key: string; value: string } | null {
-  let candidate = line.trimStart();
-  if (candidate.startsWith("export ")) candidate = candidate.slice("export ".length);
-  const separator = candidate.indexOf("=");
-  if (separator <= 0) return null;
-  const key = candidate.slice(0, separator).trim();
-  if (!key || [...key].some((character, index) => !(index === 0 ? /[A-Za-z_]/ : /[A-Za-z0-9_]/).test(character))) return null;
-  return { key, value: candidate.slice(separator + 1).trim() };
-}
-
-function loadWebEnvironment(): void {
-  const envFile = path.join(process.cwd(), "apps", "web", ".env.local");
-  let contents: string;
-  try {
-    contents = readFileSync(envFile, "utf8");
-  } catch {
-    throw new Error("apps/web/.env.local is required for the official Clerk E2E harness.");
-  }
-  for (const line of contents.split(/\r?\n/)) {
-    const assignment = parseEnvAssignment(line);
-    if (!assignment || process.env[assignment.key]) continue;
-    const rawValue = assignment.value;
-    process.env[assignment.key] = rawValue.length >= 2 && ((rawValue.startsWith('"') && rawValue.endsWith('"')) || (rawValue.startsWith("'") && rawValue.endsWith("'")))
-      ? rawValue.slice(1, -1)
-      : rawValue;
-  }
-}
-
 setup("global setup", async () => {
   const clerkSetupStartedAt = performance.now();
-  loadWebEnvironment();
+  const environmentSource = loadWebEnvironment();
+  console.log(`CLERK_ENV_SOURCE=${environmentSource.envFileSource}; keyPair=${environmentSource.clerkKeySource}`);
   assertClerkDevelopmentEnvironment();
   await clerkSetup({ dotenv: false });
 
