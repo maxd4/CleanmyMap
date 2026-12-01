@@ -261,6 +261,8 @@ test.describe("canonical classic navigation ribbon", () => {
         await page.reload({ waitUntil: "domcontentloaded" });
         await dismissCookies(page);
         await assertNoRibbonOverflow(page, width);
+        await expect(page.locator(`a[aria-label="${locale.signIn}"]`)).toBeAttached();
+        await expect(page.locator(`a[aria-label="${locale.signUp}"]`)).toBeAttached();
 
         const geometry = await page.evaluate(({ signInLabel, signUpLabel }) => {
           const find = (label: string) => [...document.querySelectorAll<HTMLElement>("a[aria-label]")].find((element) => element.getAttribute("aria-label") === label);
