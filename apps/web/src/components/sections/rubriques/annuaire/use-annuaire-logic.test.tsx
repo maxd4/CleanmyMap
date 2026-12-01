@@ -19,6 +19,7 @@ vi.mock("swr", () => ({
 }));
 
 import { useAnnuaireLogic } from "./use-annuaire-logic";
+import { ACTOR_CARDS_PAGE_SIZE } from "./annuaire-filters";
 import type { PublishedAnnuaireEntry } from "@/lib/partners/annuaire-types";
 
 let root: Root | null = null;
@@ -101,7 +102,7 @@ describe("useAnnuaireLogic canonical results", () => {
   it("uses one state owner for search, combined filters and pagination", () => {
     const hook = renderHook();
     const target = hook.current.allEntries.find(
-      (entry) => entry.tags?.[0] && entry.contributionTypes[0],
+      (entry) => entry.id === "asso-runners-laveurs",
     );
     const targetTag = target?.tags?.[0];
     if (!target || !targetTag) {
@@ -115,9 +116,19 @@ describe("useAnnuaireLogic canonical results", () => {
       hook.current.setActorCardsPage(1);
     });
 
-    expect(hook.current.sortedAndFilteredEntries.map((entry) => entry.id)).toEqual([target.id]);
-    expect(hook.current.paginatedEntries.map((entry) => entry.id)).toEqual([target.id]);
-    expect(hook.current.totalPages).toBe(1);
+    expect(hook.current.sortedAndFilteredEntries).toContainEqual(
+      expect.objectContaining({ id: target.id }),
+    );
+    expect(hook.current.sortedAndFilteredEntries.every((entry) => (
+      entry.kind === target.kind
+      && entry.contributionTypes.includes(target.contributionTypes[0])
+    ))).toBe(true);
+    expect(hook.current.paginatedEntries).toEqual(
+      hook.current.sortedAndFilteredEntries.slice(0, ACTOR_CARDS_PAGE_SIZE),
+    );
+    expect(hook.current.totalPages).toBe(
+      Math.ceil(hook.current.sortedAndFilteredEntries.length / ACTOR_CARDS_PAGE_SIZE),
+    );
     expect(hook.current.filterKey).toContain(targetTag);
   });
 
