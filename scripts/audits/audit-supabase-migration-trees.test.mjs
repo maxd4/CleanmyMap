@@ -218,6 +218,7 @@ it("approves only the exact repair for the published but unapplied Brigade Verte
   const source = readFileSync(auditScript, "utf8");
   assert.match(source, /20261129160000_reconcile_brigade_verte_historical_actions\.sql/);
   assert.match(source, /3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451/);
+  assert.match(source, /4db026bed48cf077d6a0659ae7f780cf3bdabef9129aa05b5e5ab03ca9fa9499/);
 });
 
 it("normalizes Buffer and UTF-8 string contents before comparing migrations", () => {

@@ -65,10 +65,13 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
   ["20261122000008_personal_ai_import_integrity.sql", new Set(["ee1c38cc5604ee07370a582caf5393d37deb17b520674f08715052ee392a4e3b"])],
   ["20261124000005_spogomi_team_referee_assignments.sql", new Set(["b1b574385b56eeb184c8d9faffe6a013c2f6ab6aa6141584648369d5129d88e1"])],
   ["20261126000006_harden_external_action_sync_mandates_and_snapshots.sql", new Set(["7ef08a705ede9ba2f0fbaae72e0d02ee245de156b53b20a6aac349f5585f34ac"])],
-  // This published migration was still pending remotely; an authorized push
-  // reproduced a failure on repeated, valid metadata whose duplicate keys had
-  // identical values. This exact repair merges those keys and rejects conflicts.
-  ["20261129160000_reconcile_brigade_verte_historical_actions.sql", new Set(["3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451"])],
+  // This published migration was still pending remotely; authorized SQL
+  // execution reproduced repeated metadata and then a non-idempotent note
+  // replacement. These exact repairs merge equal keys and remove old markers.
+  ["20261129160000_reconcile_brigade_verte_historical_actions.sql", new Set([
+    "3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451",
+    "4db026bed48cf077d6a0659ae7f780cf3bdabef9129aa05b5e5ab03ca9fa9499",
+  ])],
 ]);
 
 function normalizeMigrationContent(content) {

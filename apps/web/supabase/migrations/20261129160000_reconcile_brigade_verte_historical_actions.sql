@@ -161,6 +161,7 @@ begin
       v_nonmetadata_notes := regexp_replace(
         v_action.notes,
         '(?m)^\[cmm-meta\][^\r\n]*\r?\n?',
+        '',
         'g'
       );
       v_new_notes := concat_ws(
