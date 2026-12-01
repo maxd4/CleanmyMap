@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(28);
 
 set local role postgres;
 
@@ -16,6 +16,21 @@ select ok(
 select ok(
   not has_function_privilege('service_role', 'private.apply_brigade_verte_action_reconciliation(jsonb)', 'EXECUTE'),
   'service callers cannot execute the owner-only reconciliation helper'
+);
+
+select ok(
+  not has_function_privilege('anon', 'private.normalize_brigade_verte_action_metadata(uuid[])', 'EXECUTE'),
+  'anonymous callers cannot execute the metadata normalization helper'
+);
+
+select ok(
+  not has_function_privilege('authenticated', 'private.normalize_brigade_verte_action_metadata(uuid[])', 'EXECUTE'),
+  'authenticated callers cannot execute the metadata normalization helper'
+);
+
+select ok(
+  not has_function_privilege('service_role', 'private.normalize_brigade_verte_action_metadata(uuid[])', 'EXECUTE'),
+  'service callers cannot execute the metadata normalization helper'
 );
 
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"synthetic-reconciliation-fixture"}', true);
@@ -205,6 +220,84 @@ select results_eq(
     from cmm_brigade_verte_fixture_targets
     order by action_id$$,
   'all five legacy statistical snapshots remain unchanged and current'
+);
+
+update public.actions as action
+set notes = '[cmm-meta]' || jsonb_build_object(
+      'associationName', 'La Brigade Verte Paris',
+      'historicalUniqueFixtureKey', 'preserve-' || fixture.fixture_note
+    )::text || E'\n' || action.notes
+from cmm_brigade_verte_fixture_targets as fixture
+where fixture.action_id = action.id;
+
+update public.actions
+set notes = '[cmm-meta]' || jsonb_build_object(
+      'fixtureMarker', 'conflicting-value'
+    )::text || E'\n' || notes
+where id = 'd0000000-0000-4000-8000-000000000005';
+
+select throws_ok(
+  $$select private.normalize_brigade_verte_action_metadata(array[
+    'd0000000-0000-4000-8000-000000000001'::uuid,
+    'd0000000-0000-4000-8000-000000000002'::uuid,
+    'd0000000-0000-4000-8000-000000000003'::uuid,
+    'd0000000-0000-4000-8000-000000000004'::uuid,
+    'd0000000-0000-4000-8000-000000000005'::uuid
+  ])$$,
+  '23514',
+  'brigade_verte_metadata_conflict:d0000000-0000-4000-8000-000000000005:fixtureMarker',
+  'a contradictory historical metadata value aborts normalization'
+);
+
+select is(
+  (select count(*)::integer
+   from public.actions as action
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
+   where (length(action.notes) - length(replace(action.notes, '[cmm-meta]', ''))) / 10
+     = case when action.id = 'd0000000-0000-4000-8000-000000000005' then 3 else 2 end),
+  5,
+  'a conflicting batch leaves every source note unchanged'
+);
+
+update public.actions
+set notes = regexp_replace(notes, '^\[cmm-meta\][^\r\n]*\r?\n?', '', '')
+where id = 'd0000000-0000-4000-8000-000000000005';
+
+select is(
+  private.normalize_brigade_verte_action_metadata(array[
+    'd0000000-0000-4000-8000-000000000001'::uuid,
+    'd0000000-0000-4000-8000-000000000002'::uuid,
+    'd0000000-0000-4000-8000-000000000003'::uuid,
+    'd0000000-0000-4000-8000-000000000004'::uuid,
+    'd0000000-0000-4000-8000-000000000005'::uuid
+  ]),
+  5,
+  'normalization merges accepted aliases and preserves unique metadata keys'
+);
+
+select is(
+  (select count(*)::integer
+   from public.actions as action
+   join cmm_brigade_verte_fixture_targets as fixture on fixture.action_id = action.id
+   where (length(action.notes) - length(replace(action.notes, '[cmm-meta]', ''))) / 10 = 1
+     and (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'associationName' = 'Brigade Verte Paris'
+     and (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'collectorsCountProvenance' = 'historical_default_accepted'
+     and (regexp_match(action.notes, '(?m)^\[cmm-meta\]([^\r\n]*)'))[1]::jsonb ->> 'historicalUniqueFixtureKey' = 'preserve-' || fixture.fixture_note
+     and action.notes like '%Synthetic notes preserved.%'),
+  5,
+  'one canonical marker retains the union of metadata and original notes'
+);
+
+select is(
+  private.normalize_brigade_verte_action_metadata(array[
+    'd0000000-0000-4000-8000-000000000001'::uuid,
+    'd0000000-0000-4000-8000-000000000002'::uuid,
+    'd0000000-0000-4000-8000-000000000003'::uuid,
+    'd0000000-0000-4000-8000-000000000004'::uuid,
+    'd0000000-0000-4000-8000-000000000005'::uuid
+  ]),
+  0,
+  'repeating metadata normalization is idempotent'
 );
 
 select is(

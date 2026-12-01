@@ -31,6 +31,16 @@
       "proofs": [
         { "path": "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql", "sha256": "0640900c97be98056928693d95f1789d78f533671cec2b3bca2f6f11fa5c23e8" }
       ]
+    },
+    {
+      "id": "20261201000002",
+      "path": "apps/web/supabase/migrations/20261201000002_normalize_brigade_verte_historical_metadata.sql",
+      "sha256": "9dca8c67d89f29616e660c45b1a3bdb4cc69402e9aa9701e658bbc49a4df9b57",
+      "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
+      "justification": "Normalizes the five already-reconciled historical action metadata notes, preserves all unique non-conflicting keys and note text, rejects contradictory values, and is idempotent; exact migration and pgTAP content are pinned.",
+      "proofs": [
+        { "path": "apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql", "sha256": "6dbbdfa4faf01b8bbfbe718530e5ec43f34ae5ae06015e08533cac3cc6ee5245" }
+      ]
     }
   ]
 }
