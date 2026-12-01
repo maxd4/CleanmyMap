@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import { buildVitestArguments, escapeCoverageGlobPath } from "./targeted-web-coverage-command.mjs";
-import { normalizeVitestTestReportPaths, resolveVoluntaryZoneFiles } from "./run-targeted-web-coverage.mjs";
+import { createTestManifest, normalizeVitestTestReportPaths, resolveVoluntaryZoneFiles } from "./run-targeted-web-coverage.mjs";
 
 test("targeted Vitest paths and V8 includes use the derived src-relative file once", () => {
   const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/lib/reports/report.ts"] });
@@ -48,6 +51,51 @@ test("the dynamic candidate report uses canonical source paths for durable behav
   assert.equal(report.testResults[0].name, "C:/repo/apps/web/src/lib/actions/action.test.ts");
   assert.equal(report.testResults[1].name, "C:/repo/apps/web/node_modules/external.test.ts");
   assert.equal(report.testResults[2].name, "C:/external/foreign.test.ts");
+});
+
+test("the durable behavioral report stays available after its manifest is created", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-behavior-proof-"));
+  try {
+    const reportPath = path.join(root, "vitest-test-report.json");
+    fs.mkdirSync(path.join(root, "apps/web/coverage"), { recursive: true });
+    fs.writeFileSync(reportPath, JSON.stringify({
+      success: true,
+      numTotalTests: 1,
+      numPassedTests: 1,
+      numFailedTests: 0,
+      testResults: [{
+        name: path.join(root, "apps/web/src/actions/action.test.ts"),
+        status: "passed",
+      }],
+    }));
+
+    const manifest = createTestManifest({
+      reportPath,
+      candidateSha: "a".repeat(40),
+      baseSha: "b".repeat(40),
+      method: "vitest-related",
+      repositoryRoot: root,
+      outputRoot: root,
+      keepReport: true,
+      blobHashFn: () => "c".repeat(64),
+      execution: {
+        status: "PASS",
+        exitCode: 0,
+        elapsedMs: 1,
+        candidateTreeSha: "d".repeat(40),
+        args: ["node_modules/vitest/vitest.mjs", "related", "src/actions/action.ts", "--run"],
+        command: "node",
+        cwd: "apps/web",
+        selectedRuntimeFiles: ["apps/web/src/actions/action.ts"],
+        environmentFingerprint: "e".repeat(64),
+      },
+    });
+
+    assert.equal(manifest.testCount, 1);
+    assert.equal(fs.existsSync(reportPath), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("la mesure volontaire accepte uniquement des fichiers runtime Web présents au candidat", () => {

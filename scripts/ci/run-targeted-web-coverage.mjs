@@ -147,7 +147,7 @@ async function runVitest({ fullSuite, files, candidateSha, coverageEnabled = tru
   };
 }
 
-export function createTestManifest({ reportPath, candidateSha, baseSha, method, execution, repositoryRoot: root = repositoryRoot, blobHashFn = blobHash }) {
+export function createTestManifest({ reportPath, candidateSha, baseSha, method, execution, repositoryRoot: root = repositoryRoot, outputRoot = root, blobHashFn = blobHash, keepReport = false }) {
   const reportText = fs.readFileSync(reportPath, "utf8");
   const report = JSON.parse(reportText);
   if (report.success !== true || !Number.isInteger(report.numTotalTests) || report.numTotalTests < 1
@@ -178,9 +178,9 @@ export function createTestManifest({ reportPath, candidateSha, baseSha, method, 
       reportSha256: createHash("sha256").update(reportText).digest("hex"),
     },
   };
-  const manifestPath = path.join(root, "apps/web/coverage/coverage-targeted-tests.json");
+  const manifestPath = path.join(outputRoot, "apps/web/coverage/coverage-targeted-tests.json");
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  fs.rmSync(reportPath, { force: true });
+  if (!keepReport) fs.rmSync(reportPath, { force: true });
   return manifest;
 }
 
@@ -534,7 +534,7 @@ export async function runTargetedWebCoverage({
     const vitest = await runVitestFn({ fullSuite, files: context.files, candidateSha, coverageEnabled, argv });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
     try {
-      context.testManifest = createTestManifestFn({ reportPath: context.testReportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: proofRepositoryRoot, blobHashFn });
+      context.testManifest = createTestManifestFn({ reportPath: context.testReportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: proofRepositoryRoot, outputRoot: root, blobHashFn, keepReport: true });
     } catch (error) {
       console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
     }
