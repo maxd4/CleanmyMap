@@ -3,8 +3,8 @@
 <!-- PRODUCT_SURFACE_AUDIT:GENERATED:BEGIN -->
 ## En-tête
 
-`AUDIT_REF=77e6df76e4cdc7a2fb02cee28f3d57862a0801ef`
-`AUDIT_GENERATED_AT=2026-12-01T15:49:04.931Z`
+`AUDIT_REF=6fef0d6e41aaf5ada7d36d73f5023b19e61f0e37`
+`AUDIT_GENERATED_AT=2026-12-01T18:43:42.758Z`
 `AUDIT_STATUS=CURRENT_AT_GENERATION`
 
 Commande :
@@ -31,7 +31,7 @@ décision automatique de suppression.
 | UNKNOWN | 11 |
 | ROUTES_RUNTIME | 91 |
 | REVIEW_FINDING | 0 |
-| INVARIANT_ERROR | 1 |
+| INVARIANT_ERROR | 0 |
 
 ## Table principale
 
@@ -206,7 +206,7 @@ Aucun.
 
 ### Invariants certains
 
-- `/actions` — INVARIANT_ERROR — apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx.
+Aucun.
 
 ## Graphe détaillé
 
@@ -348,7 +348,7 @@ les sources SEO, ni les redirects, ni les baselines des contrôles qualité.
 | `/sections/climate` | La rubrique est inscrite dans le registre des sections et servie par le routeur dynamique `/sections/[sectionId]`. La classification `ORPHAN_CANDIDATE` vient de l'analyse des références littérales et ne prouve pas l'absence de surface utilisateur. | `apps/web/src/lib/sections-registry/config.ts`; rendu des rubriques et `climate-section.tsx`, qui lit les actions approuvées. | Conserver la fiche et vérifier le lien du registre dans la revue de navigation ; pas de nouvelle entrée proposée. |
 | `/spogomi/assistance` | Ce n'est pas une route de découverte générale : l'API d'invitation construit le lien privé contextualisé avec `eventId` et `token`. L'absence de caller dans le rapport est un faux négatif dû à l'URL construite côté serveur. | `apps/web/src/app/(app)/spogomi/assistance/page.tsx`, `SpogomiIdentityAssistanceInvitation` et `apps/web/src/app/api/spogomi/events/[eventId]/identity-assistance/invitation/route.ts`. | Prévisualiser uniquement avec des fixtures synthétiques ; ne jamais publier ou réutiliser un vrai token d'invitation. |
 | `/spogomi/demonstration/cachan` | Page publique directe, sans caller produit démontré ; lecture seule d'un scénario et d'une clôture synthétiques, sans écriture métier. L'absence de point d'entrée est un constat de découverte, pas une preuve d'inutilité. | `apps/web/src/app/(app)/spogomi/demonstration/cachan/page.tsx`; `SpogomiCachan*`, `SpogomiPublicEventNavigation`, `getSpogomiCachanDemoScenario()` et `getSpogomiCachanDemoClosureProjection()`. | La page sert déjà de prévisualisation QA sans donnée réelle. `PLAN` : décider si le catalogue SPOGOMI doit proposer ce lien ; ne pas l'ajouter à la navigation avant décision. |
-| CTA `/actions` de la carte Brigade Verte | Lien utilisateur non résolu ; aucun runtime `/actions` ni redirect canonique n'est déclaré. La carte est rendue dans la rubrique gamification. | `apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx`; confirmer avec l'owner fonctionnel quelle surface d'actions est visée avant correction. | Contrôle de lien statique requis ; `PLAN` : remplacer par une cible runtime validée. Aucun changement runtime dans ce lot documentaire. |
+| CTA actions CleanMyMap de la carte Brigade Verte | Résolu : le CTA utilise `buildJoinActionHref()` et ouvre l'entrée runtime canonique `/sections/rejoindre-une-action`. | `apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx`; `apps/web/src/lib/sections/join-action-routes.ts`. | Test comportemental `gamification-brigade-verte-panel.test.tsx` vérifie le href rendu ; l'audit courant rapporte `INVARIANT_ERROR=0`. |
 
 ### Candidats audités
 
