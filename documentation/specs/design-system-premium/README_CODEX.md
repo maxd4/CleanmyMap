@@ -39,13 +39,19 @@ le helper charge le `.env.local` canonique en mémoire dans `DYNAMIC_CANDIDATE`;
 les tests du helper passent 4/4. Le test public homepage ciblé passe sur
 Chromium, Firefox et WebKit avec dépendances `isolated`. Le harness officiel
 Clerk termine et reçoit `/dashboard` avec HTTP 200 et surface authentifiée
-côté serveur, avec la session Clerk cliente active après navigation. Le test
+côté serveur. Sur `fce248f228d96a0577ffe056455ad7d4bcfbcad1`, le client Clerk
+était chargé, avec un utilisateur et une session active ; le test
 Administration/Partenaires réutilisant l'état Clerk échouait d'abord sur son
 ancien chemin de fichier ; `resolveClerkRunArtifacts()` l'a corrigé. Sa
 réexécution a ensuite échoué sur la persistance du thème, avant les assertions
 Admin/Partenaires. Ces assertions restent présentes et sont désormais un test
-indépendant ; sa preuve sur le candidat suivant reste requise. La campagne Web
-commune de compatibilité est `101/129 PASS`, `28 FAIL` ; elle n'est pas une preuve de
+indépendant. Sur le candidat exact `e644815f`,
+le scénario Clerk officiel atteint `/dashboard` et le scénario autonome valide
+les accès Administration et Partenaires avec l'identité persistante autorisée
+(`4/4 PASS`, setup et teardown inclus). Le smoke public homepage passe également
+sur Chromium, Firefox et WebKit (`3/3 PASS`). La campagne Web commune de
+compatibilité reste `101/129 PASS`, `28 FAIL` sur son candidat
+`121dbbd30544166ba3e180d549110fe77e534038` ; elle n'est pas une preuve de
 réception I3 et ses échecs UI sont consignés dans
 `documentation/specs/cross-platform-compatibility/README_CODEX.md`.
 

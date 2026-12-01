@@ -157,13 +157,16 @@ ces corrections) :
   `dashboard-clerk-validation.test.ts` cherchait l'état dans l'ancien chemin
   `artifacts/playwright/clerk/user.json`, alors que le global setup l'écrit
   sous `artifacts/playwright/clerk/runs/<campaign-id>/user.json`. Le test a été
-  corrigé pour appeler `resolveClerkRunArtifacts()`. Sur le candidat suivant,
-  le harness officiel a alors attesté un Clerk client chargé, un utilisateur,
-  une session active et une surface serveur `/dashboard`; le test composite a
-  ensuite échoué sur la persistance du thème (`data-theme=dark`, observé
-  `mixed`) avant d'atteindre les assertions Admin/Partenaires. Ces assertions
-  sont maintenant isolées dans un test dédié, sans retirer le contrôle du thème;
-  le test dédié reste à exécuter sur son SHA exact.
+  corrigé pour appeler `resolveClerkRunArtifacts()`. Une tentative composite
+  ultérieure a échoué sur la persistance du thème (`data-theme=dark`, observé
+  `mixed`) avant d'atteindre les assertions Admin/Partenaires. Les assertions
+  originales ont été conservées dans un test autonome. Sur le candidat exact
+  `e644815f`, le projet officiel authentifié
+  passe 4/4 (setup, sign-in, accès Admin/Partenaires, teardown) avec
+  l'identité persistante `admin`; le scénario passe les titres Admin et
+  Partenaires et ne montre aucun panneau de refus. Le smoke public homepage
+  passe aussi 3/3 moteurs sur ce SHA. Le diagnostic Clerk commun est donc levé
+  pour ces parcours; la persistance du thème demeure un défaut distinct observé.
 - PDF : le vrai binaire `%PDF-` reste testé uniquement sous Chromium. HTML,
   CSS A4, sécurité et impression simulée sont communs ; aucune preuve
   d'impression système/native n'est revendiquée. Une incompatibilité WebKit
