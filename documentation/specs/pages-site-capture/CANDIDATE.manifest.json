@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "pages-site-capture",
+  "baseSha": "47d1e41410f4905b4df6162bff6850544c634c3c",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "candidates/pages-site-1-tooling.patch",
+      "kind": "patch",
+      "sha256": "4fcdcb9e2a8afda831981f45416cd38f7390f89f9c9e67092fecf8c8d1850625",
+      "targetPaths": [
+        "documentation/pages_site/screen/capture-routes.mjs",
+        "documentation/pages_site/screen/capture-pages.mjs",
+        "documentation/pages_site/screen/capture-pages.test.mjs",
+        "documentation/pages_site/screen/capture-canonical-pages.mjs",
+        "scripts/knip.json",
+        "documentation/pages_site/screen/README.md",
+        "documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md"
+      ],
+      "sourceFingerprints": {
+        "documentation/pages_site/screen/capture-routes.mjs": "ba9189f5ce3991ee7921ada7fee13b07988a106f1e6f66daadd49ff6ac0564d4",
+        "documentation/pages_site/screen/capture-pages.mjs": "2b3a1fed18d6764ed47d8d4452f733f00f2d97aa938ddc3aaed002df037b713a",
+        "documentation/pages_site/screen/capture-pages.test.mjs": "363d88fb25f4f78323701a5d76921eec49dea5589bcc266c6a1d2595c6c2065a",
+        "documentation/pages_site/screen/capture-canonical-pages.mjs": "634b4abda15a9b9ab076ce6c07b96081c97ffb9c62b846e7d0d3df09a1cc79cc",
+        "scripts/knip.json": "fe01da1f6deccc44c6670416b697b08873810533f56f4181d2b1af28c1e64ad1",
+        "documentation/pages_site/screen/README.md": "5b14badb5cba9766e6a6d0f03a01b91ec00d15337c603cf57924530ac054fd0d",
+        "documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md": "a10423e61ff69bb18384a2c0057734e5f3729a6f5a60722a136fc72378a12725"
+      },
+      "targetFingerprints": {
+        "documentation/pages_site/screen/capture-routes.mjs": "92b812ca7802a8b27f1ddeec629cd897db789d58f3329e3688cf0ab66c81f50e",
+        "documentation/pages_site/screen/capture-pages.mjs": "6a619d847e0f32a8e363c05fb52f403a3888f2cf19d6af3d8b8081f8266d99e3",
+        "documentation/pages_site/screen/capture-pages.test.mjs": "33a816c71b1e7570227a48d94c6d281249a2598e15c73cfb80549352c66aa0ed",
+        "documentation/pages_site/screen/capture-canonical-pages.mjs": null,
+        "scripts/knip.json": "d70fe90fd10ea0c2484d3e54d1ef1f7869bbb426c79fa56511853520150a6e29",
+        "documentation/pages_site/screen/README.md": "3ac9dac391904adf03875324fe06da203651d614d0f24d82335805e25bceb95e",
+        "documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md": "c0eba43b1eef6e26d0d210d0492298327f1f348d53b545b29323f9a2d2651a38"
+      }
+    }
+  ]
+}

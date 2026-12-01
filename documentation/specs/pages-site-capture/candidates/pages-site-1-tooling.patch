@@ -1,0 +1,653 @@
+diff --git a/documentation/pages_site/screen/capture-routes.mjs b/documentation/pages_site/screen/capture-routes.mjs
+--- a/documentation/pages_site/screen/capture-routes.mjs
++++ b/documentation/pages_site/screen/capture-routes.mjs
+@@ -11,31 +11,17 @@
+ 
+ const DEFAULT_ACTIONS = [closeCookieBanner("pre")];
+ 
+-const routeOverrides = new Map([
+-  ["/", { actions: [closeCookieBanner("pre")] }],
+-  ["/explorer", { actions: [closeCookieBanner("pre")] }],
+-  ["/dashboard", { actions: [closeCookieBanner("pre")] }],
+-  ["/profil", { actions: [closeCookieBanner("pre")] }],
+-  ["/admin", { actions: [closeCookieBanner("pre")] }],
+-  ["/admin/godmode", { actions: [closeCookieBanner("pre")] }],
+-  ["/sign-in", { actions: [closeCookieBanner("pre")] }],
+-  ["/sign-up", { actions: [closeCookieBanner("pre")] }],
+-  ["/onboarding", { actions: [closeCookieBanner("pre")] }],
+-  ["/onboarding/localisation", { actions: [closeCookieBanner("pre")] }],
+-]);
+-
+-export const screenCaptureRoutes = indexEntries
+-  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
+-  .map((entry) => {
+-    const ownerDirectory = path.dirname(path.resolve(pagesSiteRoot, entry.readmePath));
+-    const [family, slug] = path.relative(routesRoot, ownerDirectory).split(path.sep);
+-    const override = routeOverrides.get(entry.route);
+-
+-    return {
+-      route: entry.route,
+-      slug,
+-      family,
+-      actions: override?.actions ?? DEFAULT_ACTIONS,
++export const screenCaptureRoutes = indexEntries
++  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !/\bpermanent redirect\b/i.test(entry.pageType) && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
++  .map((entry) => {
++    const ownerDirectory = path.dirname(path.resolve(pagesSiteRoot, entry.readmePath));
++    const [family, slug] = path.relative(routesRoot, ownerDirectory).split(path.sep);
++
++    return {
++      route: entry.route,
++      slug,
++      family,
++      actions: DEFAULT_ACTIONS,
+       outputPath: path.join(screenRoot, family, slug, "desktop.png"),
+     };
+   });
+diff --git a/documentation/pages_site/screen/capture-pages.mjs b/documentation/pages_site/screen/capture-pages.mjs
+--- a/documentation/pages_site/screen/capture-pages.mjs
++++ b/documentation/pages_site/screen/capture-pages.mjs
+@@ -4,145 +4,138 @@
+ import { fileURLToPath } from "node:url";
+ import sharp from "sharp";
+ import { chromium } from "playwright";
+-import { createRejectedCookieConsentStorageState } from "../../../e2e/browser-validation-consent.mjs";
+-import { screenCaptureRoutes } from "./capture-routes.mjs";
+-
+-const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
+-const desktopViewport = { width: 1440, height: 1200 };
+-const stagingRoot = path.join(os.tmpdir(), "cmm-pages-site-screen-captures");
+-const storageStatePath = process.env.SCREENSHOT_STORAGE_STATE?.trim()
+-  || process.env.CAPTURE_STORAGE_STATE?.trim()
+-  || process.env.PLAYWRIGHT_STORAGE_STATE?.trim()
+-  || null;
+-
+-function resolveOutputPath(filePath) {
+-  return path.resolve(filePath);
+-}
+-
+-function ensureLeadingSlash(route) {
+-  return route.startsWith("/") ? route : `/${route}`;
+-}
+-
+-function escapeRegExp(value) {
+-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+-}
+-
+-async function ensureDir(dirPath) {
+-  await fs.mkdir(dirPath, { recursive: true });
+-}
+-
+-async function waitForFonts(page) {
+-  await page.evaluate(async () => {
+-    const fonts = document.fonts;
+-    if (fonts) {
+-      await fonts.ready;
+-    }
+-  });
+-}
+-
+-async function waitForPageReady(page) {
+-  await page.waitForLoadState("domcontentloaded");
+-  try {
+-    await page.waitForLoadState("networkidle", { timeout: 7000 });
+-  } catch {
+-    // Some pages keep background requests open; continue after the dom is ready.
+-  }
+-
+-  await waitForFonts(page);
+-  await page.waitForTimeout(900);
+-}
+-
+-async function autoScroll(page) {
+-  await page.evaluate(async () => {
+-    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+-    const maxDurationMs = 12000;
+-    const start = performance.now();
+-    let lastHeight = 0;
+-    let stableRounds = 0;
+-    const step = Math.max(480, Math.floor(window.innerHeight * 0.85));
+-
+-    while (performance.now() - start < maxDurationMs) {
+-      const height = Math.max(
+-        document.body.scrollHeight,
+-        document.documentElement.scrollHeight,
+-      );
+-
+-      if (height === lastHeight) {
+-        stableRounds += 1;
+-      } else {
+-        stableRounds = 0;
+-        lastHeight = height;
+-      }
+-
+-      window.scrollBy(0, step);
+-      await delay(180);
+-
+-      const bottomReached =
+-        window.scrollY + window.innerHeight >= height - 4;
+-      if (bottomReached && stableRounds >= 2) {
+-        break;
+-      }
+-    }
+-
+-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+-    await delay(220);
+-  });
+-
+-  await page.waitForTimeout(700);
+-}
+-
+-async function waitForStability(page) {
+-  await page.waitForTimeout(1200);
+-  await page.evaluate(async () => {
+-    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+-    const heights = [];
+-
+-    for (let index = 0; index < 3; index += 1) {
+-      heights.push(
+-        Math.max(
+-          document.body.scrollHeight,
+-          document.documentElement.scrollHeight,
+-        ),
+-      );
+-      await delay(220);
+-    }
+-
+-    return heights;
+-  });
+-}
+-
+-async function clickFirstVisible(page, selectors, label) {
+-  for (const locator of selectors) {
+-    try {
+-      const candidate = locator.first();
+-      if ((await candidate.count()) === 0) {
+-        continue;
+-      }
+-
+-      await candidate.waitFor({ state: "visible", timeout: 1500 });
+-      await candidate.click({ timeout: 2500 });
+-      return true;
+-    } catch {
+-      // Try the next selector.
+-    }
+-  }
+-
+-  console.warn(`[capture] action skipped: ${label}`);
+-  return false;
+-}
+-
+-export async function executeAction(page, action) {
+-  switch (action.type) {
+-    case "close-cookie-banner":
+-      {
+-        const banner = page.locator("[data-cmm-cookie-consent-banner]");
+-        const rejectionName = /^(?:tout refuser|refuser tout|refuser|reject all|reject)$/i;
+-        return clickFirstVisible(
+-          page,
+-          [banner.getByRole("button", { name: rejectionName })],
+-          "close-cookie-banner",
+-        );
+-      }
++import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "../../../e2e/browser-validation-consent.mjs";
++import { screenCaptureRoutes } from "./capture-routes.mjs";
++
++const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
++const desktopViewport = { width: 1440, height: 1200 };
++const stagingRoot = path.join(os.tmpdir(), "cmm-pages-site-screen-captures");
++const storageStatePath = process.env.SCREENSHOT_STORAGE_STATE?.trim()
++  || process.env.CAPTURE_STORAGE_STATE?.trim()
++  || process.env.PLAYWRIGHT_STORAGE_STATE?.trim()
++  || null;
++
++function resolveOutputPath(filePath) {
++  return path.resolve(filePath);
++}
++
++function ensureLeadingSlash(route) {
++  return route.startsWith("/") ? route : `/${route}`;
++}
++
++function escapeRegExp(value) {
++  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++}
++
++async function ensureDir(dirPath) {
++  await fs.mkdir(dirPath, { recursive: true });
++}
++
++async function waitForFonts(page) {
++  await page.evaluate(async () => {
++    const fonts = document.fonts;
++    if (fonts) {
++      await fonts.ready;
++    }
++  });
++}
++
++async function waitForPageReady(page) {
++  await page.waitForLoadState("domcontentloaded");
++  try {
++    await page.waitForLoadState("networkidle", { timeout: 7000 });
++  } catch {
++    // Some pages keep background requests open; continue after the dom is ready.
++  }
++
++  await waitForFonts(page);
++  await page.waitForTimeout(900);
++}
++
++async function autoScroll(page) {
++  await page.evaluate(async () => {
++    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++    const maxDurationMs = 12000;
++    const start = performance.now();
++    let lastHeight = 0;
++    let stableRounds = 0;
++    const step = Math.max(480, Math.floor(window.innerHeight * 0.85));
++
++    while (performance.now() - start < maxDurationMs) {
++      const height = Math.max(
++        document.body.scrollHeight,
++        document.documentElement.scrollHeight,
++      );
++
++      if (height === lastHeight) {
++        stableRounds += 1;
++      } else {
++        stableRounds = 0;
++        lastHeight = height;
++      }
++
++      window.scrollBy(0, step);
++      await delay(180);
++
++      const bottomReached =
++        window.scrollY + window.innerHeight >= height - 4;
++      if (bottomReached && stableRounds >= 2) {
++        break;
++      }
++    }
++
++    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
++    await delay(220);
++  });
++
++  await page.waitForTimeout(700);
++}
++
++async function waitForStability(page) {
++  await page.waitForTimeout(1200);
++  await page.evaluate(async () => {
++    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++    const heights = [];
++
++    for (let index = 0; index < 3; index += 1) {
++      heights.push(
++        Math.max(
++          document.body.scrollHeight,
++          document.documentElement.scrollHeight,
++        ),
++      );
++      await delay(220);
++    }
++
++    return heights;
++  });
++}
++
++async function clickFirstVisible(page, selectors, label) {
++  for (const locator of selectors) {
++    try {
++      const candidate = locator.first();
++      if ((await candidate.count()) === 0) {
++        continue;
++      }
++
++      await candidate.waitFor({ state: "visible", timeout: 1500 });
++      await candidate.click({ timeout: 2500 });
++      return true;
++    } catch {
++      // Try the next selector.
++    }
++  }
++
++  console.warn(`[capture] action skipped: ${label}`);
++  return false;
++}
++
++export async function executeAction(page, action) {
++  switch (action.type) {
++    case "close-cookie-banner":
++      await dismissRejectedCookieBanner(page);
++      return true;
+     case "open-block-menu":
+       return clickFirstVisible(
+         page,
+diff --git a/documentation/pages_site/screen/capture-pages.test.mjs b/documentation/pages_site/screen/capture-pages.test.mjs
+--- a/documentation/pages_site/screen/capture-pages.test.mjs
++++ b/documentation/pages_site/screen/capture-pages.test.mjs
+@@ -110,36 +110,41 @@
+   }
+ });
+ 
+-test("the historical close-cookie-banner action selects a rejection button", async () => {
+-  const requestedNames = [];
+-  let clickedName;
+-  const makeLocator = (name) => ({
+-    first() { return this; },
+-    async count() { return 1; },
+-    async waitFor() {},
+-    async click() { clickedName = name; },
+-  });
+-  const banner = {
+-    getByRole(_role, { name }) {
+-      requestedNames.push(name);
+-      return makeLocator(name);
+-    },
+-  };
+-  const page = {
+-    locator(selector) {
+-      assert.equal(selector, "[data-cmm-cookie-consent-banner]");
+-      return banner;
+-    },
+-  };
+-
+-  assert.equal(await executeAction(page, { type: "close-cookie-banner" }), true);
+-  assert.equal(clickedName, requestedNames[0]);
+-  assert.equal(requestedNames[0].test("Tout refuser"), true);
+-  assert.equal(requestedNames[0].test("Tout accepter"), false);
+-});
+-
+-test("capture routes load from the canonical pages-site index", () => {
+-  assert.ok(screenCaptureRoutes.some(({ route }) => route === "/"));
+-  assert.ok(screenCaptureRoutes.length > 0);
+-  assert.equal(screenCaptureRoutes.every(({ family, slug, outputPath }) => family && slug && outputPath), true);
++test("the close-cookie-banner action uses the shared rejection flow", async () => {
++  const calls = [];
++  const page = {
++    getByRole(role, options) {
++      assert.equal(role, "button");
++      if (options.name instanceof RegExp) {
++        return { async waitFor() { calls.push("shell"); } };
++      }
++      assert.deepEqual(options, { name: "Tout refuser", exact: true });
++      return { async click() { calls.push("reject"); } };
++    },
++    async waitForFunction(_predicate, key) {
++      assert.equal(key, "cleanmymap_cookie_consent");
++      calls.push("consent");
++    },
++    locator(selector) {
++      assert.equal(selector, "[data-cmm-cookie-consent-banner]");
++      return {
++        async isVisible() { return true; },
++        async waitFor(options) { assert.equal(options.state, "hidden"); calls.push("hidden"); },
++      };
++    },
++  };
++  assert.equal(await executeAction(page, { type: "close-cookie-banner" }), true);
++  assert.deepEqual(calls, ["shell", "consent", "reject", "hidden"]);
++});
++
++test("capture routes load from the canonical pages-site index", () => {
++  assert.ok(screenCaptureRoutes.some(({ route }) => route === "/"));
++  assert.ok(screenCaptureRoutes.length > 0);
++  assert.equal(screenCaptureRoutes.every(({ family, slug, outputPath }) => family && slug && outputPath), true);
++});
++
++test("static QA excludes permanent redirects without excluding compatibility renders", () => {
++  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/learn/empreinte-ia"), false);
++  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/profil"), true);
++  assert.equal(screenCaptureRoutes.some(({ route }) => /\[[^\]]+\]/.test(route)), false);
+ });
+diff --git a/documentation/pages_site/screen/capture-canonical-pages.mjs b/documentation/pages_site/screen/capture-canonical-pages.mjs
+deleted file mode 100644
+--- a/documentation/pages_site/screen/capture-canonical-pages.mjs
++++ /dev/null
+@@ -1,202 +0,0 @@
+-import fs from "node:fs/promises";
+-import path from "node:path";
+-import os from "node:os";
+-import { fileURLToPath } from "node:url";
+-import sharp from "sharp";
+-import { chromium } from "playwright";
+-
+-const rootDir = path.resolve("documentation/pages_site");
+-const captureOutputRoot = path.resolve("artifacts/screenshots/canonical");
+-const indexPath = path.join(rootDir, "README.md");
+-const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+-const stagingRoot = path.join(os.tmpdir(), "cmm-pages-site-captures");
+-const desktopViewport = { width: 1440, height: 1200 };
+-const mobileViewport = { width: 390, height: 844 };
+-
+-function decodeMarkdownLabel(value) {
+-  return value
+-    .replace(/`/g, "")
+-    .replace(/\s+/g, " ")
+-    .trim();
+-}
+-
+-function extractActualRoute(routeLabel) {
+-  const cleaned = decodeMarkdownLabel(routeLabel);
+-  const exampleIndex = cleaned.indexOf(" (ex.");
+-  return exampleIndex >= 0 ? cleaned.slice(0, exampleIndex).trim() : cleaned;
+-}
+-
+-function extractReadmeHref(cell) {
+-  const open = cell.indexOf("[");
+-  const close = open < 0 ? -1 : cell.indexOf("](", open + 1);
+-  if (close < 0) return null;
+-  const end = cell.indexOf(")", close + 2);
+-  return end > close + 2 ? cell.slice(close + 2, end) : null;
+-}
+-
+-function parseTableRows(markdown) {
+-  const rows = [];
+-  for (const line of markdown.split(/\r?\n/)) {
+-    if (!line.startsWith("|")) continue;
+-    if (/^\|[-\s:|]+\|$/.test(line)) continue;
+-
+-    const cells = line
+-      .split("|")
+-      .slice(1, -1)
+-      .map((cell) => cell.trim());
+-
+-    if (cells.length < 5) continue;
+-
+-    const route = decodeMarkdownLabel(cells[0]);
+-    const readmeHref = extractReadmeHref(cells[1]);
+-    if (!route || !readmeHref) continue;
+-
+-    rows.push({
+-      route,
+-      readmeHref,
+-      type: cells[2],
+-      exception: cells[3] === "oui",
+-      summary: cells[4],
+-    });
+-  }
+-  return rows;
+-}
+-
+-async function ensureDir(dir) {
+-  await fs.mkdir(dir, { recursive: true });
+-}
+-
+-async function freezeAnimations(page) {
+-  await page.addStyleTag({
+-    content: `
+-      *, *::before, *::after {
+-        animation-duration: 0s !important;
+-        animation-delay: 0s !important;
+-        transition-duration: 0s !important;
+-        transition-delay: 0s !important;
+-        scroll-behavior: auto !important;
+-      }
+-    `,
+-  });
+-}
+-
+-async function stabilizePage(page) {
+-  await freezeAnimations(page);
+-  await page.evaluate(() => {
+-    const nodes = Array.from(document.querySelectorAll("*"));
+-    for (const node of nodes) {
+-      const element = node;
+-      const styles = window.getComputedStyle(element);
+-      if (styles.visibility === "hidden") element.style.visibility = "visible";
+-      if (styles.opacity === "0") element.style.opacity = "1";
+-      if (styles.transform && styles.transform !== "none") element.style.transform = "none";
+-      if (styles.filter && styles.filter !== "none") element.style.filter = "none";
+-    }
+-  });
+-}
+-
+-async function convertToWebp(sourcePath, targetPath) {
+-  const image = sharp(sourcePath);
+-  const metadata = await image.metadata();
+-  const maxDimension = Math.max(metadata.width ?? 0, metadata.height ?? 0);
+-  const shouldResize = maxDimension > 3000;
+-  const pipeline = shouldResize
+-    ? image.resize({
+-        width: metadata.width && metadata.width > metadata.height ? 3000 : undefined,
+-        height: metadata.height && metadata.height >= metadata.width ? 3000 : undefined,
+-        fit: "inside",
+-        withoutEnlargement: true,
+-        kernel: sharp.kernel.lanczos3,
+-      })
+-    : image;
+-
+-  await pipeline.webp({ quality: 85 }).toFile(targetPath);
+-}
+-
+-async function captureRoute(page, entry) {
+-  const readmeAbsPath = path.resolve(rootDir, entry.readmeHref);
+-  const routeDir = path.dirname(readmeAbsPath);
+-  const stagedRouteDir = path.join(stagingRoot, path.relative(rootDir, routeDir));
+-  const pngDir = path.join(stagedRouteDir, "png");
+-  const webpDir = path.join(stagedRouteDir, "webp");
+-
+-  await ensureDir(pngDir);
+-  await ensureDir(webpDir);
+-
+-  const targetRoute = extractActualRoute(entry.route).startsWith("/")
+-    ? extractActualRoute(entry.route)
+-    : `/${extractActualRoute(entry.route)}`;
+-  const targetUrl = new URL(targetRoute, baseUrl).toString();
+-
+-  const shots = [
+-    { name: "desktop", viewport: desktopViewport },
+-    { name: "mobile", viewport: mobileViewport },
+-  ];
+-
+-  for (const shot of shots) {
+-    await page.setViewportSize(shot.viewport);
+-    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 120000 });
+-    await page.waitForTimeout(1200);
+-    await stabilizePage(page);
+-
+-    const pngPath = path.join(pngDir, `${shot.name}.png`);
+-    await page.screenshot({
+-      path: pngPath,
+-      fullPage: true,
+-      animations: "disabled",
+-      caret: "hide",
+-    });
+-
+-    const webpPath = path.join(webpDir, `${shot.name}-context.webp`);
+-    await convertToWebp(pngPath, webpPath);
+-  }
+-}
+-
+-async function copyStagedCaptureTree() {
+-  const stagedRoutesDir = path.join(stagingRoot, "routes");
+-  const destinationRoutesDir = path.join(captureOutputRoot, "routes");
+-  await ensureDir(destinationRoutesDir);
+-  await fs.cp(stagedRoutesDir, destinationRoutesDir, { recursive: true, force: true });
+-}
+-
+-async function main() {
+-  const indexMarkdown = await fs.readFile(indexPath, "utf8");
+-  const routes = parseTableRows(indexMarkdown);
+-
+-  if (!routes.length) {
+-    throw new Error(`Aucune route détectée dans ${indexPath}`);
+-  }
+-
+-  const browser = await chromium.launch({ headless: true });
+-  const context = await browser.newContext({
+-    baseURL: baseUrl,
+-    locale: "fr-FR",
+-    colorScheme: "light",
+-    viewport: desktopViewport,
+-  });
+-
+-  const page = await context.newPage();
+-
+-  try {
+-    for (const entry of routes) {
+-      console.log(`[capture] ${entry.route} -> ${entry.readmeHref}`);
+-      try {
+-        await captureRoute(page, entry);
+-      } catch (error) {
+-        console.error(`[capture][skip] ${entry.route}: ${error.message}`);
+-      }
+-    }
+-  } finally {
+-    await context.close();
+-    await browser.close();
+-  }
+-
+-  await copyStagedCaptureTree();
+-}
+-
+-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+-  main().catch((error) => {
+-    console.error(error);
+-    process.exit(1);
+-  });
+-}
+diff --git a/scripts/knip.json b/scripts/knip.json
+--- a/scripts/knip.json
++++ b/scripts/knip.json
+@@ -30,7 +30,6 @@
+         "scripts/cleanup/run-backup.js",
+         "scripts/cleanup/backup.ts",
+         "scripts/media/resize_homepage.js",
+-        "documentation/pages_site/screen/capture-canonical-pages.mjs",
+         "apps/web/scripts/backfill-route-style.mjs",
+         "apps/web/scripts/smoke-tests.mjs",
+         "scripts/checks/fixtures/architecture-import-boundary/web/src/**/*.ts"
+diff --git a/documentation/pages_site/screen/README.md b/documentation/pages_site/screen/README.md
+--- a/documentation/pages_site/screen/README.md
++++ b/documentation/pages_site/screen/README.md
+@@ -59,7 +59,7 @@
+ 
+ Pour la photothèque documentaire, utiliser des comptes de test et données synthétiques autorisés dans Chrome ; aucun bypass de droits. Pour la QA automatisée locale, le paramètre `SCREENSHOT_STORAGE_STATE` désigne une session de test Playwright. Ne jamais versionner cet état ni le présenter comme une preuve de capture GoFullPage/DevTools.
+ 
+-Le script historique `capture-routes.mjs` importe encore un export `entries` supprimé du générateur ; il doit être raccordé au parseur existant de INDEX avant de réutiliser la commande. L'ancien `capture-canonical-pages.mjs` lit un index obsolète et modifie des styles de visibilité : ne pas utiliser ses sorties comme preuve de rendu réel.
++`capture-routes.mjs` utilise le parseur canonique de `INDEX.md` et écarte les redirections permanentes, même si une fiche historique subsiste. Les patterns dynamiques restent hors de cette QA statique jusqu'au manifeste PAGES-SITE-3A. L'ancien `capture-canonical-pages.mjs` est retiré : ses transformations DOM et son parseur concurrent ne constituent pas une preuve de rendu réel. Le refus des cookies utilise `e2e/browser-validation-consent.mjs`. La campagne documentaire Playwright, distincte de cette QA, reste conditionnée à la réception de PAGES-SITE-3B.
+ 
+ ## Notes
+ 
+diff --git a/documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md b/documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md
+--- a/documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md
++++ b/documentation/pages_site/screen/CAPTURES_SCREENSHOTS.md
+@@ -112,10 +112,11 @@
+ Les routes sont lues depuis `documentation/pages_site/INDEX.md` par
+ `capture-routes.mjs`, via le parseur commun utilisé par l'audit de dérive des
+ pages. Les alias, redirections et patterns dynamiques ne sont pas capturés.
+-La branche publiée signale aussi un ancien état de QA où `capture-routes.mjs`
+-référençait l'export `entries` de `generate-canonical-pages.mjs`. Cet export a
+-été supprimé ; le registre canonique reste `INDEX.md`. Vérifier la voie QA avant
+-réutilisation et ne pas réintroduire de génération destructive.
++La QA statique exclut aussi les redirections permanentes conservant une fiche
++historique. Le registre canonique reste `INDEX.md`. La couverture des patterns
++dynamiques et des onglets relève du manifeste PAGES-SITE-3A. Le refus des cookies
++réutilise le helper partagé E2E ; aucun runner historique ne doit réintroduire
++un parseur concurrent ni une transformation artificielle du rendu.
+ 
+ ### Actions avant capture
+ Le pipeline supporte des actions optionnelles avant capture :
