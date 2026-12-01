@@ -121,7 +121,12 @@ begin
     v_org_snapshot #- '{snapshotMetadata,organizationScope}',
     v_org_snapshot #- '{snapshotMetadata,organizationScope,siteId}',
     v_org_snapshot #- '{snapshotMetadata,organizationScope,campaignId}',
-    jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,organizationId}', 'null'::jsonb)
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,organizationId}', 'null'::jsonb),
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,scope,kind}', '"site"'::jsonb),
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,scope,value}', '"another-organization"'::jsonb),
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,scope,label}', '"Forged organization"'::jsonb),
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,from}', '"2030-02-01"'::jsonb),
+    jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,to}', '"2030-11-30"'::jsonb)
   ];
   foreach v_invalid_snapshot in array v_invalid_snapshots loop
     v_rejected := false;
@@ -143,6 +148,62 @@ begin
       raise exception 'organization report accepted missing or null scope metadata: %', v_invalid_snapshot;
     end if;
   end loop;
+
+  -- The metadata constraint and composite foreign keys must reject references
+  -- that are internally consistent but point outside the current organization.
+  begin
+    insert into public.report_generations (
+      id, generated_at, created_by_clerk_id, title, filename, period_id,
+      scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+      organization_id, organization_site_id, organization_from, organization_to
+    ) values (
+      gen_random_uuid(), now(), 'reports-persistent-contract-owner', 'Foreign organization',
+      'foreign-organization.pdf', 'custom_range', 'organization', '10000000-0000-4000-8000-000000000099',
+      'Foreign organization', 'default', '{}'::jsonb,
+      jsonb_set(
+        jsonb_set(
+          jsonb_set(v_org_snapshot, '{snapshotMetadata,scope,value}', '"10000000-0000-4000-8000-000000000099"'::jsonb),
+          '{snapshotMetadata,organizationScope,organizationId}', '"10000000-0000-4000-8000-000000000099"'::jsonb
+        ),
+        '{snapshotMetadata,scope,label}', '"Foreign organization"'::jsonb
+      ),
+      '10000000-0000-4000-8000-000000000099', null, '2030-01-01', '2030-12-31'
+    );
+    raise exception 'organization report accepted a missing organization reference';
+  exception when foreign_key_violation then null;
+  end;
+
+  begin
+    insert into public.report_generations (
+      id, generated_at, created_by_clerk_id, title, filename, period_id,
+      scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+      organization_id, organization_site_id, organization_from, organization_to
+    ) values (
+      gen_random_uuid(), now(), 'reports-persistent-contract-owner', 'Foreign site',
+      'foreign-site.pdf', 'custom_range', 'organization', v_org_id::text,
+      'Synthetic organization', 'default', '{}'::jsonb,
+      jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,siteId}', '"10000000-0000-4000-8000-000000000098"'::jsonb),
+      v_org_id, '10000000-0000-4000-8000-000000000098', '2030-01-01', '2030-12-31'
+    );
+    raise exception 'organization report accepted a site reference outside its organization';
+  exception when foreign_key_violation then null;
+  end;
+
+  begin
+    insert into public.report_generations (
+      id, generated_at, created_by_clerk_id, title, filename, period_id,
+      scope_kind, scope_value, scope_label, detail_level, modules, snapshot,
+      organization_id, organization_campaign_id, organization_from, organization_to
+    ) values (
+      gen_random_uuid(), now(), 'reports-persistent-contract-owner', 'Foreign campaign',
+      'foreign-campaign.pdf', 'custom_range', 'organization', v_org_id::text,
+      'Synthetic organization', 'default', '{}'::jsonb,
+      jsonb_set(v_org_snapshot, '{snapshotMetadata,organizationScope,campaignId}', '"10000000-0000-4000-8000-000000000097"'::jsonb),
+      v_org_id, '10000000-0000-4000-8000-000000000097', '2030-01-01', '2030-12-31'
+    );
+    raise exception 'organization report accepted a campaign reference outside its organization';
+  exception when foreign_key_violation then null;
+  end;
 
   begin
     insert into public.report_generations (

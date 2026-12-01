@@ -249,6 +249,39 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(await response.json()).toMatchObject({ error: expect.stringContaining(message) });
   });
 
+  it.each(["recovery", "render", "delivery"] as const)("withholds organization PDF when access is revoked during %s", async (stage) => {
+    const scope = { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization", organizationScope: scope });
+    if (stage === "recovery") {
+      claimMock.mockResolvedValueOnce({ kind: "ready", artifact: { ...artifact, status: "ready", byteSize: 8 } });
+      downloadMock.mockResolvedValueOnce({ data: null, error: { statusCode: 404, code: "not_found" } });
+      reclaimMock.mockResolvedValueOnce({ kind: "owner", artifact });
+      revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(403));
+    } else if (stage === "render") {
+      claimMock.mockResolvedValueOnce({ kind: "owner", artifact });
+      revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(403));
+    } else {
+      claimMock.mockResolvedValueOnce({ kind: "ready", artifact: { ...artifact, status: "ready", byteSize: 8 } });
+      downloadMock.mockResolvedValueOnce({ data: new Blob(["%PDF-secret"], { type: "application/pdf" }), error: null });
+      revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(403));
+    }
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Content-Type")).not.toBe("application/pdf");
+    expect(await response.text()).not.toContain("%PDF-secret");
+    if (stage === "recovery") {
+      expect(reclaimMock).toHaveBeenCalledOnce();
+      expect(renderMock).not.toHaveBeenCalled();
+    }
+    if (stage === "render") {
+      expect(renderMock).toHaveBeenCalledOnce();
+      expect(downloadMock).not.toHaveBeenCalled();
+    }
+    if (stage === "delivery") expect(downloadMock).toHaveBeenCalledOnce();
+  });
+
   it("fails closed when current organization permissions cannot be revalidated", async () => {
     snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization", organizationScope: { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" } });
     revalidateMock.mockRejectedValueOnce(new OrganizationServiceError(503));

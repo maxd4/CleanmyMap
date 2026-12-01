@@ -78,6 +78,7 @@ test("two Clerk Development accounts share only their authorized organization wo
   const actionId = randomUUID();
   const otherActionId = randomUUID();
   let internalActionId = "";
+  let organizationGenerationId = "";
   let memberId = "";
   let foreignSiteId = "";
   let memberContext: BrowserContext | null = null;
@@ -270,6 +271,13 @@ test("two Clerk Development accounts share only their authorized organization wo
     const csvDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: /Exporter le CSV détaillé|Export detailed CSV/ }).click();
     expect((await csvDownload).suggestedFilename()).toBe("cleanmymap-bilan-entreprise.csv");
+    await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
+    const generationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/reports/generations");
+    await page.getByRole("button", { name: /Générer le PDF privé|Generate private PDF/ }).click();
+    const generated = await generationResponse;
+    expect(generated.status()).toBe(200);
+    organizationGenerationId = (await generated.json()).item.id as string;
+    expect(organizationGenerationId).toMatch(/^[0-9a-f-]{36}$/i);
 
     const workspaceTabs = [
       /Équipe|Team/, /Collectes|Collections/, /Établissements|Locations/, /Campagnes|Campaigns/,
@@ -333,6 +341,43 @@ test("two Clerk Development accounts share only their authorized organization wo
     expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(200);
     expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, orgId)).toBe(200);
     await expect(memberPage.getByText(/Mon équipe|My team/)).toBeVisible();
+    await memberPage.getByRole("tab", { name: /Bilans RSE|Impact reports/ }).click();
+    const sharedHistory = await memberPage.evaluate(async ({ generationId, organizationId }) => {
+      const history = await fetch(`/api/reports/generations?organizationId=${encodeURIComponent(organizationId)}`);
+      const payload = await history.json() as { rows?: Array<{ id: string }> };
+      return { status: history.status, containsGeneration: payload.rows?.some(item => item.id === generationId) ?? false };
+    }, { generationId: organizationGenerationId, organizationId: orgId });
+    expect(sharedHistory).toEqual({ status: 200, containsGeneration: true });
+    await expect(memberPage.getByRole("link", { name: /Exporter le CSV|Export CSV/ })).toBeVisible();
+    expect(await page.evaluate(async organizationId => (await fetch(`/api/reports/generations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(403);
+    // Both authorized managers request the same missing-object artifact at once;
+    // the database row keeps its original creator through recovery.
+    queryEphemeralDatabase(`update public.report_generation_pdf_artifacts set status='ready',storage_path=${quote(`missing-e2e/${organizationGenerationId}.pdf`)},byte_size=8 where generation_id=${quote(organizationGenerationId)}::uuid and theme='impact';`);
+    const simultaneousPdf = await Promise.all([page, memberPage].map(managerPage => managerPage.evaluate(async generationId => {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const response = await fetch(`/api/reports/generations/${generationId}/pdf?theme=impact`);
+        if (response.status === 202) { await new Promise(resolve => setTimeout(resolve, 300)); continue; }
+        const body = await response.arrayBuffer();
+        return { status: response.status, type: response.headers.get("Content-Type"), size: body.byteLength, prefix: new TextDecoder().decode(body.slice(0, 5)) };
+      }
+      return { status: 202, type: null, size: 0, prefix: "" };
+    }, organizationGenerationId)));
+    expect(simultaneousPdf).toEqual(expect.arrayContaining([
+      expect.objectContaining({ status: 200, type: "application/pdf", prefix: "%PDF-" }),
+      expect.objectContaining({ status: 200, type: "application/pdf", prefix: "%PDF-" }),
+    ]));
+    queryEphemeralDatabase(`do $$ begin if (select created_by_clerk_id from public.report_generation_pdf_artifacts where generation_id=${quote(organizationGenerationId)}::uuid and theme='impact') is distinct from ${quote(primary.userId)} then raise exception 'shared PDF recovery changed the original artifact owner'; end if; end $$;`);
+    const historyCsv = await memberPage.evaluate(async generationId => {
+      const response = await fetch(`/api/reports/generations/${generationId}/csv`);
+      return { status: response.status, type: response.headers.get("Content-Type"), body: await response.text() };
+    }, organizationGenerationId);
+    expect(historyCsv.status).toBe(200);
+    expect(historyCsv.type).toContain("text/csv");
+    const originalPdfOwner = await page.evaluate(async generationId => {
+      const response = await fetch(`/api/reports/generations/${generationId}/pdf?theme=impact`);
+      return response.status;
+    }, organizationGenerationId);
+    expect(originalPdfOwner).toBe(200);
     await expect(memberPage.locator('input[type="email"]')).toHaveCount(0);
     await expect(memberPage.getByText(new RegExp(memberId, "i"))).toHaveCount(0);
     await memberPage.getByRole("tab", { name: /Collectes|Collections/ }).click();
@@ -410,6 +455,14 @@ test("two Clerk Development accounts share only their authorized organization wo
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
       return response.status;
     }, orgId)).toBe(403);
+    expect(await memberPage.evaluate(async ({ generationId, organizationId }) => {
+      const responses = await Promise.all([
+        fetch(`/api/reports/generations?organizationId=${encodeURIComponent(organizationId)}`),
+        fetch(`/api/reports/generations/${generationId}/csv`),
+        fetch(`/api/reports/generations/${generationId}/pdf?theme=impact`),
+      ]);
+      return responses.map(response => response.status);
+    }, { generationId: organizationGenerationId, organizationId: orgId })).toEqual([403, 403, 403]);
     expect(await page.evaluate(async organizationId => {
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
       return response.status;

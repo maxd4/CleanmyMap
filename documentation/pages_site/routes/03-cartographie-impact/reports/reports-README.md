@@ -62,7 +62,7 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 ## `PLAN`
 
-- **Bilans RSE organisationnels — CANDIDATE Lot 03 :** le checkout relie un scope privé organisation/site/campagne/période au générateur, au quota, au snapshot et au renderer PDF Reports canoniques. L'historique est commun aux rôles actifs autorisés et revalide chaque périmètre; les routes publiques refusent ce scope. La migration `20261128000008` est `READY_TO_APPLY` mais pas appliquée (`REMOTE_WRITES: NONE`); la génération PDF et l'historique ne sont donc pas disponibles dans le runtime lié tant que la preuve DB et les parcours authentifiés restent absents.
+- **Bilans RSE organisationnels — implémentation intégrée, réception du LOT 03 en cours :** le scope privé organisation/site/campagne/période utilise le générateur, quota, snapshot et renderer PDF Reports canoniques. L'historique partagé selon les droits actuels propose les PDF et CSV du snapshot; les routes publiques refusent ce scope. La migration `20261129000001_reports_organization_metadata_strict.sql` est confirmée dans l'historique Supabase lié et ne doit pas être rejouée. Les tests unitaires ciblés du panneau et de la route PDF passent 37/37; les preuves PostgreSQL enrichies et E2E authentifiées du candidat courant restent `PENDING` jusqu'à leur exécution ciblée.
 - [Objectifs et progression](../../../../features/reports/impact-goals-and-progression.md) : **autre responsabilité métier**, objectifs persistants, progression collective et surface UX restant à arbitrer.
 - [Roadmap priorisée](../../../../product/roadmap-priorisee.md) : ordre et conditions de clôture des chantiers.
 

@@ -117,6 +117,7 @@ async function deliverReportPdfArtifact(params: {
   userId: string;
   theme: ReportPdfArtifactTheme;
   operationId: string;
+  revalidateOrganizationAccess: () => Promise<void>;
 }): Promise<PdfDeliveryResult> {
   let claim = await claimReportPdfArtifact({
     generationId: params.generation.id,
@@ -149,6 +150,7 @@ async function deliverReportPdfArtifact(params: {
         payload: params.generation.snapshot,
         theme: params.theme,
       });
+      await params.revalidateOrganizationAccess();
       claim = { kind: "ready", artifact };
       continue;
     }
@@ -165,6 +167,7 @@ async function deliverReportPdfArtifact(params: {
       rendererVersion: REPORT_PDF_ARTIFACT_RENDERER_VERSION,
     });
     artifact = claim.artifact;
+    await params.revalidateOrganizationAccess();
   }
   if (!downloaded?.data) throw new Error("PDF artifact recovery did not complete.");
   return downloaded;
@@ -216,6 +219,11 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
       userId: access.userId,
       theme,
       operationId,
+      revalidateOrganizationAccess: async () => {
+        if (generation.scopeKind === "organization" && generation.organizationScope) {
+          await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
+        }
+      },
     });
     if ("kind" in downloaded) {
       return NextResponse.json(
@@ -265,6 +273,12 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
       },
     });
   } catch (error) {
+    if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
+      return NextResponse.json(
+        { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la génération du PDF." },
+        { status: error.status, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     console.error("Report PDF generation or delivery failed", { operationId, generationId: generation.id, theme, error });
     await auditFailure({ operationId, actorUserId: access.userId, targetId: generation.id, code: "pdf_delivery_failed" });
     return NextResponse.json({ error: "Le PDF est indisponible pour le moment." }, { status: 503 });
