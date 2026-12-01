@@ -31,6 +31,18 @@ describe("metropolitan directory", () => {
     const result = await lookupMetropolitanContacts("31496",fetchImpl);
     expect(result.contacts[0]?.emails).toEqual(["contact@example.test"]);
   });
+  it("preserves supported punctuation in official service email local parts", async () => {
+    const email = "a.!#$%&'*+/=_~^+-@example.test";
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(payload([
+      { code_insee_commune: "31496", code_type_service_local: "mairie", id_service_local: [id] },
+    ])).mockResolvedValueOnce(payload([{
+      id, nom: "Mairie test", statut_de_diffusion: true,
+      url_service_public: `https://lannuaire.service-public.gouv.fr/occitanie/test/${id}`,
+      adresse_courriel: email,
+    }]));
+    const result = await lookupMetropolitanContacts("31496", fetchImpl);
+    expect(result.contacts[0]?.emails).toEqual([email]);
+  });
   it("uses newly published DILA service types without a local allowlist", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(payload([
       {code_insee_commune:"31496",code_type_service_local:"parc_naturel_regional",id_service_local:[id]},

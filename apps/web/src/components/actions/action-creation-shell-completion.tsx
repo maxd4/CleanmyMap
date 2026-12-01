@@ -24,8 +24,10 @@ function ActionFinalizationEntry({
 }) {
   const [action, setAction] = useState<ActionEditorRecord | null>(null);
   const [loadedActionId, setLoadedActionId] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const loading = Boolean(actionId && loadedActionId !== actionId);
 
   useEffect(() => {
@@ -34,21 +36,31 @@ function ActionFinalizationEntry({
     fetchActionById(actionId).then((record) => {
       if (active) {
         setAction(record);
-        setError(null);
+        setLoadError(null);
+        setMutationError(null);
         setLoadedActionId(actionId);
       }
     }).catch((cause: unknown) => {
       if (active) {
-        setError(cause instanceof Error ? cause.message : "Impossible de vérifier l’accès au bilan.");
+        setLoadError(cause instanceof Error ? cause.message : "Impossible de vérifier l’accès au bilan.");
         setLoadedActionId(actionId);
       }
     });
     return () => { active = false; };
-  }, [actionId]);
+  }, [actionId, loadAttempt]);
 
   if (!actionId) return <ActionDeclarationForm {...formProps} initialActionId={null} onActionPersisted={onActionPersisted} />;
   if (loading) return <p role="status" className="rounded-xl border border-emerald-200 bg-white p-4 text-sm text-emerald-900">Vérification de l’échéance de l’action…</p>;
-  if (error || !action) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error ?? "Cette action est indisponible."}</p>;
+  if (loadError || !action) return <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+    <p role="alert">{loadError ?? "Cette action est indisponible."}</p>
+    {loadError ? <CmmButton tone="secondary" variant="pill" size="sm" onClick={() => {
+      setAction(null);
+      setLoadError(null);
+      setMutationError(null);
+      setLoadedActionId(null);
+      setLoadAttempt((attempt) => attempt + 1);
+    }}>Réessayer</CmmButton> : null}
+  </div>;
 
   if (action.actionPhase === "post_action_complete") {
     return <ActionDeclarationForm {...formProps} initialActionId={actionId} onActionPersisted={onActionPersisted} />;
@@ -66,19 +78,19 @@ function ActionFinalizationEntry({
   const beginFinalization = async () => {
     if (pending) return;
     setPending(true);
-    setError(null);
+    setMutationError(null);
     try {
       const result = await updateAction(actionId, { actionPhase: "post_action_draft" });
       if (result.actionId !== actionId) throw new Error("La mise à jour a retourné une action différente.");
       setAction({ ...action, actionPhase: "post_action_draft" });
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Impossible d’ouvrir le bilan pour le moment.");
+      setMutationError(cause instanceof Error ? cause.message : "Impossible d’ouvrir le bilan pour le moment.");
     } finally {
       setPending(false);
     }
   };
 
-  return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3"><h2 className="text-lg font-black text-emerald-950">L’action est terminée</h2><p className="cmm-text-body cmm-text-primary">Les données déjà enregistrées seront reprises. Les mesures finales restent à renseigner explicitement.</p><CmmButton tone="primary" variant="pill" size="md" onClick={() => { void beginFinalization(); }} disabled={pending}>{pending ? "Ouverture…" : "Compléter le bilan"}</CmmButton>{error ? <p role="alert" className="text-sm font-semibold text-rose-700">{error}</p> : null}</div></CmmCard>;
+  return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3"><h2 className="text-lg font-black text-emerald-950">L’action est terminée</h2><p className="cmm-text-body cmm-text-primary">Les données déjà enregistrées seront reprises. Les mesures finales restent à renseigner explicitement.</p><CmmButton tone="primary" variant="pill" size="md" onClick={() => { void beginFinalization(); }} disabled={pending}>{pending ? "Ouverture…" : "Compléter le bilan"}</CmmButton>{mutationError ? <p role="alert" className="text-sm font-semibold text-rose-700">{mutationError}</p> : null}</div></CmmCard>;
 }
 
 export function AfterActionCreationView({

@@ -26,6 +26,7 @@ function createSupabase(rpcResult: unknown) {
 describe("action creation idempotency", () => {
   it("derives a stable UUID audit identity scoped to actor, organization and retry key", () => {
     const first = organizationLinkRequestId("actor-1", "org-1", "retry-1");
+    expect(first).toBe("79d2d3a1-fc86-5dd1-b04a-5db292e02984");
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(organizationLinkRequestId("actor-1", "org-1", "retry-1")).toBe(first);
     expect(organizationLinkRequestId("actor-1", "org-2", "retry-1")).not.toBe(first);

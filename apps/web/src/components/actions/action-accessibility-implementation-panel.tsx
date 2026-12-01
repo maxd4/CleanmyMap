@@ -16,7 +16,10 @@ export function ActionAccessibilityImplementationPanel({ actionId }: { actionId:
   const [evidenceKind, setEvidenceKind] = useState<ActionAccessibilityObservedMeasure["evidenceKind"]>("organizer_observation");
   const [observedAt, setObservedAt] = useState(new Date().toISOString().slice(0, 10));
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [refreshRequired, setRefreshRequired] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -27,20 +30,32 @@ export function ActionAccessibilityImplementationPanel({ actionId }: { actionId:
         if (!response.ok || typeof body.revision !== "string" || !Array.isArray(body.measures) || !Array.isArray(body.observations)) {
           throw new Error("Les attestations sont indisponibles.");
         }
-        if (active) setState({ revision: body.revision, measures: body.measures, observations: body.observations });
+        if (active) {
+          setState({ revision: body.revision, measures: body.measures, observations: body.observations });
+          setLoadError(null);
+          setRefreshRequired(false);
+        }
       })
-      .catch(() => { if (active) setError("Les attestations sont indisponibles."); });
+      .catch(() => { if (active) setLoadError("Les attestations sont indisponibles."); });
     return () => { active = false; };
-  }, [actionId]);
+  }, [actionId, loadAttempt]);
 
-  if (error) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{error}</p>;
+  if (loadError) return <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+    <p role="alert">{loadError}</p>
+    <button type="button" className="mt-2 min-h-11 rounded-lg border border-rose-300 px-3 font-semibold" onClick={() => {
+      setState(null);
+      setLoadError(null);
+      setLoadAttempt((attempt) => attempt + 1);
+    }}>Réessayer</button>
+  </div>;
   if (!state) return <p role="status" className="text-sm text-violet-900">Chargement des attestations…</p>;
 
   async function toggle(item: Measure, checked: boolean) {
     const currentState = state;
     if (!currentState) return;
     setBusy(true);
-    setError(null);
+    setMutationError(null);
+    setRefreshRequired(false);
     setMessage(null);
     try {
       const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/accessibility-observations`, {
@@ -56,14 +71,16 @@ export function ActionAccessibilityImplementationPanel({ actionId }: { actionId:
       });
       const body = await response.json() as StateResponse;
       if (!response.ok || typeof body.revision !== "string" || !Array.isArray(body.measures) || !Array.isArray(body.observations)) {
-        throw new Error(response.status === 409
-          ? "L’action ou la mesure a changé. Rechargez les attestations avant de réessayer."
-          : "L’attestation n’a pas été enregistrée.");
+        if (response.status === 409) {
+          setRefreshRequired(true);
+          throw new Error("L’action ou la mesure a changé. Rechargez les attestations avant de réessayer.");
+        }
+        throw new Error("L’attestation n’a pas été enregistrée.");
       }
       setState({ revision: body.revision, measures: body.measures, observations: body.observations });
       setMessage("Attestation enregistrée.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "L’attestation n’a pas été enregistrée. Réessayez.");
+      setMutationError(caught instanceof Error ? caught.message : "L’attestation n’a pas été enregistrée. Réessayez.");
     } finally {
       setBusy(false);
     }
@@ -84,6 +101,11 @@ export function ActionAccessibilityImplementationPanel({ actionId }: { actionId:
       return <li key={item.key} className="flex min-h-11 items-start gap-3 rounded-xl border border-violet-100 p-3"><input id={`observed-${item.key}`} type="checkbox" checked={Boolean(attestation)} disabled={busy || !observedAt} onChange={(event) => { void toggle(item, event.target.checked); }} className="mt-1 size-4 accent-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" /><label htmlFor={`observed-${item.key}`} className="min-w-0 text-sm"><span className="block font-semibold">{item.label}</span><span className="block text-xs text-slate-700">{attestation ? `OBSERVED · ${attestation.evidenceKind === "organizer_observation" ? "observation organisateur" : "retour participant"} · ${attestation.observedAt}` : "DECLARED · annoncé dans la préparation"}</span></label></li>;
     })}</ul>}
     {message ? <p role="status" className="mt-3 text-sm text-emerald-800">{message}</p> : null}
-    {error ? <p role="alert" className="mt-3 text-sm text-rose-800">{error}</p> : null}
+    {mutationError ? <p role="alert" className="mt-3 text-sm text-rose-800">{mutationError}</p> : null}
+    {refreshRequired ? <button type="button" className="mt-2 min-h-11 rounded-lg border border-violet-300 px-3 font-semibold" onClick={() => {
+      setState(null);
+      setMutationError(null);
+      setLoadAttempt((attempt) => attempt + 1);
+    }}>Recharger les attestations</button> : null}
   </section>;
 }

@@ -149,8 +149,12 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
           if (!text) return { ratio: 0 };
           const canvas = document.createElement("canvas");
           const context = canvas.getContext("2d");
+          if (!context) return { ratio: 0, invalidColorRetainedSentinel: false };
+          context.fillStyle = "#000";
+          const sentinel = context.fillStyle;
+          context.fillStyle = "not-a-valid-css-color";
+          const invalidColorRetainedSentinel = context.fillStyle === sentinel;
           const rgb = (value: string) => {
-            if (!context) return [];
             context.fillStyle = "#000";
             context.fillStyle = value;
             const normalized = context.fillStyle;
@@ -180,11 +184,12 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
             const textLum = luminance(textColor);
             return (Math.max(bgLum, textLum) + 0.05) / (Math.min(bgLum, textLum) + 0.05);
           }));
-          return { ratio };
+          return { ratio, invalidColorRetainedSentinel };
       });
       const ratio = measurement.ratio;
       ratios.push(ratio);
       expect(ratio, `rendered heading contrast ${theme}/${mode}`).toBeGreaterThanOrEqual(4.5);
+      expect(measurement.invalidColorRetainedSentinel, "invalid canvas colors must not reuse an uninitialized fillStyle").toBe(true);
     };
 
     for (const [mode, label] of [["exhaustif", "Exhaustif"], ["minimaliste", "Minimaliste"], ["sobre", "Sobre"]]) {

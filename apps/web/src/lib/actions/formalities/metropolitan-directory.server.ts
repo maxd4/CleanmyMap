@@ -104,7 +104,7 @@ function parseContact(raw: unknown, types: ServiceType[], commune: string, retri
     territorialRelation: "official_geographic_competence" as const,
     taskCompetence: "not_verified" as const,
     phones: values(row.telephone, v => /^[+0-9(). /-]{5,30}$/.test(v)),
-    emails: values(row.adresse_courriel, v => /^[A-Za-z0-9.!#$%&'*+/=_~^+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v)),
+    emails: values(row.adresse_courriel, v => /^[A-Za-z0-9.!#$%&'*/=_~^+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v)),
     websites: values(row.site_internet, v => Boolean(https(v))),
     formUrl: https(row.formulaire_contact) ?? values(row.formulaire_contact, v => Boolean(https(v)))[0] ?? null,
   };

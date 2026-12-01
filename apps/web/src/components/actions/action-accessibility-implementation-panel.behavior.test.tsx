@@ -71,4 +71,39 @@ describe("ActionAccessibilityImplementationPanel behavior", () => {
     expect(renderer.root.findAllByType("input")).toHaveLength(0);
     expect(renderer.root.findByProps({ role: "alert" })).toBeDefined();
   });
+
+  it("retries failed reads and reloads a conflicting revision before retrying an authorized write", async () => {
+    const measure = { key: "pause-plan", definitionHash: "c".repeat(64), label: "Modalités de pause prévues" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ error: "offline" }, 503))
+      .mockResolvedValueOnce(jsonResponse({ status: "ok", revision: "revision-1", measures: [measure], observations: [] }))
+      .mockResolvedValueOnce(jsonResponse({ error: "revision_conflict" }, 409))
+      .mockResolvedValueOnce(jsonResponse({ status: "ok", revision: "revision-2", measures: [measure], observations: [] }))
+      .mockResolvedValueOnce(jsonResponse({ status: "ok", revision: "revision-3", measures: [measure], observations: [{ ...measure, evidenceKind: "organizer_observation", observedAt: "2026-12-01" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<ActionAccessibilityImplementationPanel actionId="action-retry" />); });
+    await act(async () => { await settle(); });
+    expect(rendererText(renderer)).toContain("Les attestations sont indisponibles.");
+    await act(async () => {
+      renderer.root.findAllByType("button").find((button) => button.children.join("") === "Réessayer")?.props.onClick();
+      await settle();
+    });
+
+    const firstCheckbox = renderer.root.findAllByType("input").find((input) => input.props.type === "checkbox");
+    if (!firstCheckbox) throw new Error("attestation checkbox is missing after retry");
+    await act(async () => { await firstCheckbox.props.onChange({ target: { checked: true } }); });
+    expect(rendererText(renderer)).toContain("Rechargez les attestations avant de réessayer.");
+    expect(renderer.root.findAllByType("input")).toHaveLength(2);
+    await act(async () => {
+      renderer.root.findAllByType("button").find((button) => button.children.join("") === "Recharger les attestations")?.props.onClick();
+      await settle();
+    });
+
+    const refreshedCheckbox = renderer.root.findAllByType("input").find((input) => input.props.type === "checkbox");
+    if (!refreshedCheckbox) throw new Error("attestation checkbox is missing after conflict refresh");
+    await act(async () => { await refreshedCheckbox.props.onChange({ target: { checked: true } }); });
+    expect(rendererText(renderer)).toContain("Attestation enregistrée.");
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
 });

@@ -99,6 +99,8 @@ export class ActionCreationPersistenceError extends Error {
 }
 
 export function organizationLinkRequestId(actorId: string, organizationId: string, clientRequestId: string): string {
+  // Deterministic UUID-shaped idempotency/audit key scoped to actor, organization and retry key; this is not a password hash or authentication credential.
+  // codeql[js/insufficient-password-hash]
   const hex = createHash("sha256")
     .update(JSON.stringify(["organization-action-link-v1", actorId, organizationId, clientRequestId]))
     .digest("hex")

@@ -213,4 +213,42 @@ describe("action finalization access", () => {
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({ actionPhase: "post_action_draft" });
     expect(host.querySelector('[data-testid="declaration-form"]')?.getAttribute("data-action-id")).toBe("same-action");
   });
+
+  it("retries an access lookup failure and keeps a conflicting finalization mutation retryable", async () => {
+    let lookupAttempt = 0;
+    let mutationAttempt = 0;
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/attendance-registry")) return response({ actionId: "retry-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false });
+      if (init?.method === "PATCH") {
+        mutationAttempt += 1;
+        return mutationAttempt === 1
+          ? response({ error: "La révision a changé." }, 409)
+          : response({ actionId: "retry-action", actionPhase: "post_action_draft" });
+      }
+      lookupAttempt += 1;
+      return lookupAttempt === 1
+        ? response({ error: "Accès temporairement indisponible." }, 503)
+        : response({ status: "ok", action: { id: "retry-action", actionPhase: "pre_action", status: "approved", finalizationEligible: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root.render(<ActionBilanView formProps={formProps} actionId="retry-action" fr />));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Accès temporairement indisponible.");
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Réessayer"))?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const finalize = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Compléter le bilan"))?.click();
+    await act(async () => { finalize(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("La révision a changé.");
+    expect(host.textContent).toContain("Compléter le bilan");
+    await act(async () => { finalize(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector('[data-testid="declaration-form"]')?.getAttribute("data-action-id")).toBe("retry-action");
+    expect(mutationAttempt).toBe(2);
+  });
 });

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 
 const entryId = "00000000-0000-4000-8000-000000000201";
-const orgRequestId = "00000000-0000-4000-8000-000000000202";
 const bootstrapRequestId = "00000000-0000-4000-8000-000000000203";
 const inviteRequestId = "00000000-0000-4000-8000-000000000204";
 const acceptRequestId = "00000000-0000-4000-8000-000000000205";
