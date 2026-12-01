@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(14);
 
 create function pg_temp.policy_query_has_auth_initplan(p_query text)
 returns boolean
@@ -22,10 +22,16 @@ select ok(pg_temp.policy_query_has_auth_initplan(
   'action_media owner policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.event_rsvps limit 1'),
-  'event_rsvps owner policy evaluates its Clerk JWT through an initplan');
+  'event_rsvps owner read policy evaluates its Clerk JWT through an initplan');
+select ok(pg_temp.policy_query_has_auth_initplan(
+  'update public.event_rsvps set id = id'),
+  'event_rsvps owner write policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.quiz_srs limit 1'),
-  'quiz_srs owner policy evaluates its Clerk JWT through an initplan');
+  'quiz_srs owner read policy evaluates its Clerk JWT through an initplan');
+select ok(pg_temp.policy_query_has_auth_initplan(
+  'update public.quiz_srs set id = id'),
+  'quiz_srs owner write policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.quiz_type_progress limit 1'),
   'quiz_type_progress owner policy evaluates its Clerk JWT through an initplan');
@@ -39,14 +45,41 @@ select ok(pg_temp.policy_query_has_auth_initplan(
   'select * from public.personal_ai_declarations limit 1'),
   'personal_ai_declarations select policy evaluates its Clerk JWT through an initplan');
 select ok(pg_temp.policy_query_has_auth_initplan(
-  'insert into public.personal_ai_declarations (owner_clerk_id, period_start_utc, period_end_utc, declaration, snapshot, methodology_version, factor_version) values (''clerk:rls-plan-owner'', now(), now() + interval ''1 day'', ''{}''::jsonb, ''{}''::jsonb, ''test'', ''test'')'),
-  'personal_ai_declarations insert policy evaluates its Clerk JWT through an initplan');
-select ok(pg_temp.policy_query_has_auth_initplan(
-  'update public.personal_ai_declarations set status = status'),
-  'personal_ai_declarations update policy evaluates its Clerk JWT through an initplan');
-select ok(pg_temp.policy_query_has_auth_initplan(
   'delete from public.personal_ai_declarations'),
   'personal_ai_declarations delete policy evaluates its Clerk JWT through an initplan');
+
+select ok(
+  not has_table_privilege('authenticated', 'public.personal_ai_declarations', 'insert'),
+  'authenticated cannot reach the personal declaration insert policy'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.personal_ai_declarations', 'update'),
+  'authenticated cannot reach the personal declaration update policy'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'personal_ai_declarations'
+      and policyname = 'personal_ai_declarations_owner_insert'
+      and position('auth.jwt()' in with_check) > 0
+      and position('select' in lower(with_check)) > 0
+  ),
+  'ungranted personal declaration insert policy retains its scalar JWT wrapper'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'personal_ai_declarations'
+      and policyname = 'personal_ai_declarations_owner_update'
+      and position('auth.jwt()' in qual) > 0
+      and position('select' in lower(qual)) > 0
+      and position('auth.jwt()' in with_check) > 0
+      and position('select' in lower(with_check)) > 0
+  ),
+  'ungranted personal declaration update policy retains scalar JWT wrappers in USING and WITH CHECK'
+);
 
 select * from finish();
 rollback;
