@@ -115,6 +115,33 @@ function extractReferencedObjects(sql) {
 
 const UNRESOLVED_MODIFIED_OBJECT = "__unresolved_modified_object__";
 
+function splitPrivilegeTargetList(value) {
+  const targets = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index];
+    if (quote) {
+      if (character === quote && value[index + 1] === quote) index += 1;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "'" || character === '"') quote = character;
+    else if (character === "(") depth += 1;
+    else if (character === ")") {
+      depth -= 1;
+      if (depth < 0) return null;
+    } else if (character === "," && depth === 0) {
+      targets.push(value.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  if (quote || depth !== 0) return null;
+  targets.push(value.slice(start).trim());
+  return targets.every(Boolean) ? targets : null;
+}
+
 function extractPrivilegeTargets(statement) {
   const onClause = statement.match(/\bon\s+([\s\S]+)$/i)?.[1];
   if (!onClause) return [UNRESOLVED_MODIFIED_OBJECT];
@@ -125,13 +152,17 @@ function extractPrivilegeTargets(statement) {
   if (/^all\b/i.test(onClause) || ["schemas", "schema", "databases", "database", "languages", "large objects", "foreign data wrappers", "foreign servers"].includes(kind)) {
     return [UNRESOLVED_MODIFIED_OBJECT];
   }
-  const targetList = targets.match(/^((?:(?:(?:[a-z_][a-z0-9_$]*)\.)?[a-z_][a-z0-9_$]*(?:\s*\([^)]*\))?)(?:\s*,\s*(?:(?:[a-z_][a-z0-9_$]*)\.)?[a-z_][a-z0-9_$]*(?:\s*\([^)]*\))?)*)$/i)?.[1];
+  const targetList = splitPrivilegeTargetList(targets);
   if (!targetList) return [UNRESOLVED_MODIFIED_OBJECT];
-  return targetList.split(/\s*,\s*/).map((target) => {
-    const name = target.match(/^(?:(?<schema>[a-z_][a-z0-9_$]*)\.)?(?<object>[a-z_][a-z0-9_$]*)/i);
-    if (!name) return UNRESOLVED_MODIFIED_OBJECT;
-    return `${(name.groups.schema ?? "public").toLowerCase()}.${name.groups.object.toLowerCase()}`;
+  const functionKind = ["functions", "function", "procedures", "procedure", "routines", "routine"].includes(kind);
+  const parsed = targetList.map((target) => {
+    const match = target.match(/^(?:(?<schema>[a-z_][a-z0-9_$]*)\.)?(?<object>[a-z_][a-z0-9_$]*)(?<signature>\s*\([\s\S]*\))?$/i);
+    if (!match || (functionKind && !match.groups.signature) || (!functionKind && match.groups.signature)) return null;
+    if (match.groups.signature && match.groups.signature.slice(1, -1).trim() !== ""
+      && !splitPrivilegeTargetList(match.groups.signature.slice(1, -1))) return null;
+    return `${(match.groups.schema ?? "public").toLowerCase()}.${match.groups.object.toLowerCase()}`;
   });
+  return parsed.some((target) => !target) ? [UNRESOLVED_MODIFIED_OBJECT] : parsed;
 }
 
 function extractTriggerTargets(statement) {

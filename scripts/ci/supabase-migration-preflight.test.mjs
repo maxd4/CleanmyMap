@@ -368,6 +368,12 @@ test("readLocalMigrations includes GRANT, REVOKE and TRIGGER targets before sele
         execute format('create trigger %I before update on %I.%I for each row execute function private.audit_row()', 'dynamic_audit', 'private', 'organizer_notes');
       end $$;
     `);
+    writeFileSync(resolve(directory, "20261201000006_function_signature_grants.sql"), `
+      grant execute on function
+        public.actions_map_feed(text, numeric(12, 2)),
+        public.actions_map_feed(uuid)
+      to authenticated;
+    `);
 
     const analyses = readLocalMigrations(directory);
     const projection = analyses.find(({ id }) => id === "20261201000001");
@@ -375,6 +381,7 @@ test("readLocalMigrations includes GRANT, REVOKE and TRIGGER targets before sele
     const trigger = analyses.find(({ id }) => id === "20261201000003");
     const unresolvedGrant = analyses.find(({ id }) => id === "20261201000004");
     const unresolvedTrigger = analyses.find(({ id }) => id === "20261201000005");
+    const functionGrants = analyses.find(({ id }) => id === "20261201000006");
 
     assert.deepEqual(proofFilesForMigration(projection).sort(), [
       "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
@@ -392,6 +399,11 @@ test("readLocalMigrations includes GRANT, REVOKE and TRIGGER targets before sele
     assert.ok(proofFilesForMigration(unresolvedGrant).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
     assert.ok(unresolvedTrigger.modifiedObjects.includes("__unresolved_modified_object__"));
     assert.ok(proofFilesForMigration(unresolvedTrigger).includes("apps/web/supabase/tests/action-rides-transactions-contract.pgtap.sql"));
+    assert.deepEqual(functionGrants.modifiedObjects, ["public.actions_map_feed"]);
+    assert.deepEqual(proofFilesForMigration(functionGrants).sort(), [
+      "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+      "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
+    ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
