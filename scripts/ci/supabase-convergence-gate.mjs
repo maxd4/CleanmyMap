@@ -2,6 +2,7 @@
 
 import { execFileSync } from "node:child_process";
 import { reviewedMigrationApprovals } from "./supabase-migration-sql.mjs";
+import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
 
 const EXPECTED_REPOSITORY = "maxd4/CleanmyMap";
 const EXPECTED_WORKFLOW = "supabase-sql-proof-ephemeral";
@@ -138,6 +139,46 @@ export function validateEphemeralEvidence({
   const records = sources.flatMap((source) => source.records);
   const canonicalInputs = sources.flatMap((source) => Array.isArray(source.canonicalInputs) ? source.canonicalInputs : []);
   const missingInputs = [];
+
+  const expectedMigrationInputs = Object.entries(expectedDigests)
+    .filter(([targetPath]) => targetPath.startsWith("apps/web/supabase/migrations/"));
+  const expectedCanonicalInputs = CANONICAL_PROOF_INPUTS
+    .filter((targetPath) => Object.prototype.hasOwnProperty.call(expectedDigests, targetPath))
+    .map((targetPath) => [targetPath, expectedDigests[targetPath]]);
+  const incompatibleArtifacts = [];
+
+  for (const [index, source] of sources.entries()) {
+    if (!source.records.some((record) => record?.status === "INTEGRATION_PROOF" && record?.outcome === "PASS")) continue;
+    const artifactLabel = `ephemeral SQL evidence ${index + 1}`;
+    for (const [targetPath, expectedSha256] of expectedMigrationInputs) {
+      const matches = source.migrations.filter((entry) => entry?.path === targetPath);
+      if (matches.length !== 1 || String(matches[0]?.contentSha256 ?? "").toLowerCase() !== String(expectedSha256).toLowerCase()) {
+        incompatibleArtifacts.push(`${artifactLabel}: ${targetPath}`);
+      }
+    }
+    for (const [targetPath, expectedSha256] of expectedCanonicalInputs) {
+      const entries = Array.isArray(source.canonicalInputs) ? source.canonicalInputs : [];
+      const matches = entries.filter((entry) => entry?.path === targetPath);
+      if (matches.length !== 1 || String(matches[0]?.contentSha256 ?? "").toLowerCase() !== String(expectedSha256).toLowerCase()) {
+        incompatibleArtifacts.push(`${artifactLabel}: ${targetPath}`);
+      }
+    }
+    for (const record of source.records) {
+      const expectedSha256 = expectedDigests[record?.path];
+      if (expectedSha256 && String(record?.contentSha256 ?? "").toLowerCase() !== String(expectedSha256).toLowerCase()) {
+        incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
+      }
+    }
+  }
+  if (incompatibleArtifacts.length > 0) {
+    const uniqueIncompatibleArtifacts = [...new Set(incompatibleArtifacts)].sort();
+    const affectedInputs = [...new Set(uniqueIncompatibleArtifacts.map((entry) => entry.slice(entry.indexOf(": ") + 2)))].sort();
+    return {
+      ...blocked(`ephemeral SQL evidence artifacts do not attest the current required inputs: ${uniqueIncompatibleArtifacts.join(", ")}`),
+      missingInputs: affectedInputs,
+    };
+  }
+
   for (const approval of activeApprovals) {
     const migration = migrations.find((entry) => entry?.id === approval.id && entry?.path === approval.path && entry?.contentSha256 === approval.sha256);
     if (!migration) missingInputs.push(approval.path);

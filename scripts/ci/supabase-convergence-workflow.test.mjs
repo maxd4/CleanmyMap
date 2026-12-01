@@ -328,6 +328,65 @@ test("seed and runner fingerprints gate compatible reuse, and DIAGNOSTIC evidenc
   assert.match(diagnostic.reason, /diagnostic-only/);
 });
 
+test("each passing SQL artifact must attest its own compatible migrations and canonical inputs", () => {
+  const migrationPath = "apps/web/supabase/migrations/20261201000001_projection.sql";
+  const seedPath = "apps/web/supabase/seed.sql";
+  const firstProofPath = "apps/web/supabase/tests/projection-contract.pgtap.sql";
+  const secondProofPath = "apps/web/supabase/tests/private-access-contract.pgtap.sql";
+  const currentMigrationDigest = "1".repeat(64);
+  const currentSeedDigest = "2".repeat(64);
+  const firstProofDigest = "3".repeat(64);
+  const secondProofDigest = "4".repeat(64);
+  const expectedDigests = {
+    [migrationPath]: currentMigrationDigest,
+    [seedPath]: currentSeedDigest,
+    [firstProofPath]: firstProofDigest,
+    [secondProofPath]: secondProofDigest,
+  };
+  const makeArtifact = ({ runId, migrationDigest = currentMigrationDigest, seedDigest = currentSeedDigest, proofPath, proofDigest }) => passingEvidence({
+    githubActions: { ...passingEvidence().githubActions, runId },
+    migrations: [{ id: "20261201000001", path: migrationPath, contentSha256: migrationDigest }],
+    canonicalInputs: [{ path: seedPath, contentSha256: seedDigest }],
+    records: [{ path: proofPath, status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: proofDigest }],
+  });
+  const verifyGitHubRun = () => ({ ok: true });
+
+  const compatibleComplementaryArtifacts = validateEphemeralEvidence({
+    evidence: [
+      makeArtifact({ runId: "45578866721", proofPath: firstProofPath, proofDigest: firstProofDigest }),
+      makeArtifact({ runId: "45578866722", proofPath: secondProofPath, proofDigest: secondProofDigest }),
+    ],
+    expectedDigests,
+    pendingIds: [],
+    verifyGitHubRun,
+  });
+  assert.equal(compatibleComplementaryArtifacts.valid, true, compatibleComplementaryArtifacts.reason);
+
+  const oldTestWithNewMigration = validateEphemeralEvidence({
+    evidence: [
+      makeArtifact({ runId: "45578866723", migrationDigest: "5".repeat(64), proofPath: firstProofPath, proofDigest: firstProofDigest }),
+      makeArtifact({ runId: "45578866724", proofPath: secondProofPath, proofDigest: secondProofDigest }),
+    ],
+    expectedDigests,
+    pendingIds: [],
+    verifyGitHubRun,
+  });
+  assert.equal(oldTestWithNewMigration.valid, false);
+  assert.match(oldTestWithNewMigration.reason, /evidence 1: .*20261201000001_projection\.sql/);
+
+  const oldTestWithNewSeed = validateEphemeralEvidence({
+    evidence: [
+      makeArtifact({ runId: "45578866725", seedDigest: "6".repeat(64), proofPath: firstProofPath, proofDigest: firstProofDigest }),
+      makeArtifact({ runId: "45578866726", proofPath: secondProofPath, proofDigest: secondProofDigest }),
+    ],
+    expectedDigests,
+    pendingIds: [],
+    verifyGitHubRun,
+  });
+  assert.equal(oldTestWithNewSeed.valid, false);
+  assert.match(oldTestWithNewSeed.reason, /evidence 1: .*seed\.sql/);
+});
+
 test("preflight reports every incompatible evidence artifact in one pass", () => {
   const first = passingEvidence({
     githubActions: { ...passingEvidence().githubActions, runId: "45578866717" },
