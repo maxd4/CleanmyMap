@@ -1,3 +1,4 @@
+import { ECONOMY_FAMILIES } from "./economy-calibration";
 import {
   CURRENT_MILESTONES,
 } from "./current-milestones";
@@ -142,7 +143,7 @@ function buildEngagementRules(): GamificationRule[] {
     badgeId: `engagement_collection:${collection.id}`,
     sourceDomain: `engagement_expansion:${collection.proof}`,
     xpPolicy: collection.xp > 0
-      ? { kind: "engagement_collection_thresholds", version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 }
+      ? { kind: "engagement_collection_thresholds", version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: collection.id === "parrainage" ? 0.5 : collection.xp }
       : { kind: "none", reason: "Collection évolutive sans XP dédiée." },
     awardPolicy: { kind: "fact", field: "xpAwarded" },
     eligibility: { kind: "canonical_fact", factKey: `engagement_collection:${collection.id}` },
@@ -166,6 +167,21 @@ function buildEngagementRules(): GamificationRule[] {
     introducedInRulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
   }));
   return [...collections, ...milestones];
+}
+
+function buildEconomyRules(): GamificationRule[] {
+  return CURRENT_INFINITE_PROGRESSIONS.flatMap(definition =>
+    (["economy_base_credit", "economy_tier_unlock"] as const).map((eventType): GamificationRule => ({
+      mechanicId: definition.id, category: "XP_PROGRESSION", eventType,
+      progressionId: definition.id, milestoneId: null,
+      badgeId: eventType === "economy_tier_unlock" ? definition.badgeId : null,
+      sourceDomain: definition.sourceDomain,
+      xpPolicy: definition.xpPolicy, awardPolicy: { kind: "fact", field: "xpAwarded" },
+      eligibility: { kind: "canonical_fact", factKey: definition.metric },
+      thresholds: ECONOMY_FAMILIES[definition.id].schedule.first,
+      introducedInRulesRevision: definition.introducedInRulesRevision,
+    })),
+  );
 }
 
 function buildCurrentRules(): GamificationRulesV1 {
@@ -227,7 +243,7 @@ function buildCurrentRules(): GamificationRulesV1 {
   return {
     version: CURRENT_GAMIFICATION_RULES_VERSION,
     rulesRevision: CURRENT_GAMIFICATION_RULES_REVISION,
-    mechanics: [...eventRules, ...terrainSpecializationRules, ...territorialLegendRules, ...buildEngagementRules(), ...nonGamifiedRules],
+    mechanics: [...eventRules, ...buildEconomyRules(), ...terrainSpecializationRules, ...territorialLegendRules, ...buildEngagementRules(), ...nonGamifiedRules],
   };
 }
 

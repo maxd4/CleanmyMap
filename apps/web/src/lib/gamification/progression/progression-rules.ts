@@ -1,4 +1,6 @@
-const PROGRESSION_RULES_VERSION = "progression-rules-v2" as const;
+import { ECONOMY_MAX_LEVEL, economyLevelRequired } from "./economy-calibration";
+
+const PROGRESSION_RULES_VERSION = "progression-rules-v3" as const;
 
 export type ProgressionRulesVersion = typeof PROGRESSION_RULES_VERSION;
 
@@ -27,35 +29,24 @@ export type ProgressionRulesV2 = Readonly<{
   minValidationRatio: (level: number) => number | null;
 }>;
 
-/** CURRENT contract for global user levels. */
+/** Candidate v3; historical export name retained for callers. */
 export const PROGRESSION_RULES_V2: ProgressionRulesV2 = Object.freeze({
   version: PROGRESSION_RULES_VERSION,
-  maxLevel: 500,
+  maxLevel: ECONOMY_MAX_LEVEL,
   verifiedContributionFamilies: VERIFIED_CONTRIBUTION_FAMILIES,
   xpStep(level: number): number {
-    if (!Number.isFinite(level) || level < 1) return 1;
-    // Niveau n → nécessite n XP supplémentaires (système simple).
-    return Math.floor(level);
+    if (!Number.isFinite(level) || level < 1) return 1.5;
+    const n = Math.min(ECONOMY_MAX_LEVEL, Math.floor(level));
+    return n === ECONOMY_MAX_LEVEL ? 0 : economyLevelRequired(n + 1) - economyLevelRequired(n);
   },
   xpRequired(level: number): number {
     if (!Number.isFinite(level) || level <= 1) return 0;
-    const n = Math.floor(level) - 1;
-    // Cumul requis pour atteindre le niveau `level`: sum(k) pour k=1..n.
-    return (n * (n + 1)) / 2;
+    return economyLevelRequired(Math.min(ECONOMY_MAX_LEVEL, Math.floor(level)));
   },
-  minVerifiedContributions(level: number): number {
-    return Math.max(1, Math.floor(1.5 * level));
-  },
-  minDiversityTypes(level: number): number {
-    return Math.min(5, 1 + Math.floor((level - 1) / 3));
-  },
-  minCollectiveEvents(level: number): number {
-    return Math.floor(level / 4);
-  },
-  minQualityAverage(level: number): number | null {
-    return level >= 5 ? 70 : null;
-  },
-  minValidationRatio(level: number): number | null {
-    return level >= 5 ? 0.6 : null;
-  },
+  // These compatibility requirements are non-blocking in v3.
+  minVerifiedContributions(): number { return 0; },
+  minDiversityTypes(): number { return 0; },
+  minCollectiveEvents(): number { return 0; },
+  minQualityAverage(): null { return null; },
+  minValidationRatio(): null { return null; },
 });

@@ -116,7 +116,7 @@ const CURRENT_ENGAGEMENT_COLLECTION_MECHANICS = ENGAGEMENT_COLLECTIONS.map((coll
   progressionId: collection.xp > 0 ? collection.parent : null,
   subProgressionId: collection.id,
   xpPolicy: collection.xp > 0
-    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 as const }
+    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: collection.id === "parrainage" ? 0.5 : collection.xp }
     : { kind: "none" as const, reason: "Collection évolutive sans XP dédiée." },
   sourceDomain: `engagement_expansion:${collection.proof}`,
   badgeId: `engagement_collection:${collection.id}`,
@@ -329,6 +329,8 @@ const GAMIFICATION_EVENT_REGISTRY: Record<
     classification: "milestone",
     milestoneId: "spogomi_first_referee",
   },
+  economy_base_credit: { classification: "non_progression", reason: "Résolution par mechanicId via les règles économiques versionnées." },
+  economy_tier_unlock: { classification: "non_progression", reason: "Résolution par mechanicId via les règles économiques versionnées." },
   engagement_collection_tier: {
     classification: "non_progression",
     reason: "Les mécaniques de collection sont résolues par mechanicId depuis la politique d'engagement versionnée.",

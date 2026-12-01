@@ -36,26 +36,26 @@ function evidence(
 describe("terrain specializations", () => {
   it("uses deterministic infinite thresholds", () => {
     expect([0, 1, 2, 3, 5, 10, 20, 30, 40, 41, 100].map(specializationThresholdForCount)).toEqual([
-      1, 1, 1, 3, 5, 10, 20, 30, 40, 40, 100,
+      1, 1, 2, 3, 5, 8, 20, 28, 40, 40, 100,
     ]);
     expect([0, 1, 2, 3, 5, 10, 20, 30, 40].map(nextTerrainSpecializationThreshold)).toEqual([
-      1, 3, 3, 5, 10, 20, 30, 40, 50,
+      1, 2, 3, 5, 8, 12, 24, 32, 44,
     ]);
-    expect(thresholdsReachedByCount(45)).toEqual([1, 3, 5, 10, 20, 30, 40]);
+    expect(thresholdsReachedByCount(45)).toEqual([1, 2, 3, 5, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44]);
     expect(thresholdsReachedByCount(1000).at(-1)).toBe(1000);
   });
 
   it("keeps the seven canonical responsibilities and their versioned XP rates", () => {
     expect(TERRAIN_SPECIALIZATIONS.map((item) => [item.id, item.xpPerTier])).toEqual([
-      ["organizer_primary", 1],
-      ["coorganizer", 0.75],
-      ["group_lead", 0.5],
-      ["cigarette_butts", 0.4],
+      ["organizer_primary", 0.25],
+      ["coorganizer", 0.25],
+      ["group_lead", 0.25],
+      ["cigarette_butts", 0.25],
       ["recyclables", 0.25],
       ["household_waste", 0.25],
       ["glass", 0.25],
     ]);
-    expect(TERRAIN_SPECIALIZATION_RULES_VERSION).toBe("terrain-specializations-2026.10-v1");
+    expect(TERRAIN_SPECIALIZATION_RULES_VERSION).toBe("terrain-specializations-2026.11-v2");
     expect(CURRENT_INFINITE_PROGRESSIONS).toHaveLength(10);
     expect(GAMIFICATION_REGISTRY.filter((entry) => entry.id.startsWith("terrain_specialization:"))).toHaveLength(7);
     expect(GAMIFICATION_REGISTRY.filter((entry) => entry.id.startsWith("terrain_specialization:")).map((entry) => entry.progressionId)).toEqual([
@@ -63,7 +63,7 @@ describe("terrain specializations", () => {
     ]);
   });
 
-  it("counts each action/role once and retains all badges while crediting only the highest bonus per action", () => {
+  it("counts each action/role once and credits its V3 specialization while retaining all badges", () => {
     const facts = buildTerrainSpecializationFacts("user-1", [
       evidence("action-1", "organizer_primary", "2026-01-01"),
       evidence("action-1", "coorganizer", "2026-01-01"),
@@ -73,16 +73,16 @@ describe("terrain specializations", () => {
       evidence("action-3", "coorganizer", "2026-01-03"),
     ]);
 
-    expect(facts).toHaveLength(4);
-    expect(facts.map((fact) => fact.xpAwarded).sort((a, b) => b! - a!)).toEqual([1, 0.75, 0, 0]);
-    expect(facts.every((fact) => fact.sourceId.includes(TERRAIN_SPECIALIZATION_RULES_VERSION))).toBe(true);
+    expect(facts).toHaveLength(5);
+    expect(facts.map((fact) => fact.xpAwarded).sort((a, b) => b! - a!)).toEqual([0.25, 0.25, 0.25, 0.25, 0.25]);
+    expect(facts.every((fact) => fact.sourceId.startsWith("terrain-specialization:"))).toBe(true);
     expect(facts.find((fact) => fact.mechanicId === "terrain_specialization:organizer_primary")?.metadata).toMatchObject({
       specializedXpCredited: true,
       creditedSpecializationId: "organizer_primary",
     });
     expect(facts.find((fact) => fact.mechanicId === "terrain_specialization:coorganizer")?.metadata).toMatchObject({
-      specializedXpCredited: false,
-      creditedSpecializationId: "organizer_primary",
+      specializedXpCredited: true,
+      creditedSpecializationId: "coorganizer",
     });
   });
 
@@ -126,7 +126,7 @@ describe("terrain specializations", () => {
 
     expect(state.events.filter((event) => event.sourceTable === "actions")).toHaveLength(1);
     expect(state.events.find((event) => event.mechanicId === "organisation")?.xpAwarded).toBe(1);
-    expect(state.events.find((event) => event.mechanicId === "terrain_specialization:organizer_primary")?.xpAwarded).toBe(1);
+    expect(state.events.find((event) => event.mechanicId === "terrain_specialization:organizer_primary")?.xpAwarded).toBe(0.25);
   });
 
   it("retracts corrected or removed attestations without leaving a reward candidate", () => {

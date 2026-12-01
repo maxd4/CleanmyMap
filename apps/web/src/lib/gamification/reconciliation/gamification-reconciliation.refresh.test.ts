@@ -6,13 +6,11 @@ const factsMock = vi.hoisted(() => vi.fn());
 const persistedMock = vi.hoisted(() => vi.fn());
 const profileMock = vi.hoisted(() => vi.fn());
 const statsMock = vi.hoisted(() => vi.fn());
-const broadcastMock = vi.hoisted(() => vi.fn());
 const territorialSnapshotMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../progression/gamification-facts-loader", () => ({ loadCurrentGamificationFacts: factsMock }));
 vi.mock("../progression-data", () => ({ loadUserProgressionStats: statsMock }));
 vi.mock("./gamification-reconciliation-profile", () => ({ loadReconciliationProfile: profileMock }));
-vi.mock("./announcements", () => ({ broadcastGamificationAnnouncement: broadcastMock }));
 vi.mock("../territorial-legends/reconciliation", () => ({ reconcileTerritorialLegendSnapshot: territorialSnapshotMock }));
 vi.mock("./gamification-reconciliation-plan", async () => {
   const actual = await vi.importActual<typeof import("./gamification-reconciliation-plan")>("./gamification-reconciliation-plan");
@@ -23,6 +21,8 @@ import { reconcileUserGamification } from "./gamification-reconciliation";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The detailed receipt is inserted atomically by the RPC; the follow-up
+  // lookup supplies its owner-scoped notification id to the daily RPC.
   factsMock.mockResolvedValue(facts);
   persistedMock.mockResolvedValue([]);
   profileMock.mockResolvedValue({
@@ -49,10 +49,31 @@ function createRpcSupabase() {
     data: { status: "applied", inserted: 1, updated: 0, removed: 0 },
     error: null,
   });
-  return { rpc } as unknown as SupabaseClient & { rpc: typeof rpc };
+  const query = {
+    eq: () => query,
+    limit: async () => ({ data: [{ id: "receipt-1" }], error: null }),
+  };
+  const from = vi.fn(() => ({ select: () => query }));
+  return { rpc, from } as unknown as SupabaseClient & { rpc: typeof rpc; from: typeof from };
 }
 
 describe("gamification reconciliation profile refresh boundary", () => {
+  it("enqueues one owner-scoped daily celebration from a persisted ordinary receipt", async () => {
+    const supabase = createRpcSupabase();
+    await reconcileUserGamification(supabase, "user-1", {
+      facts,
+      rules: rules("v1", "XP_MILESTONE", 1, "mechanic-a"),
+      refreshProfile: false,
+      reasonCategory: "other",
+    });
+
+    expect(supabase.from).toHaveBeenCalledWith("app_notifications");
+    expect(supabase.rpc).toHaveBeenCalledWith("enqueue_gamification_daily_celebration", {
+      p_user_id: "user-1",
+      p_receipt_notification_id: "receipt-1",
+    });
+  });
+
   it("loads canonical facts and profile CAS inputs when refresh is enabled", async () => {
     const supabase = createRpcSupabase();
     const result = await reconcileUserGamification(supabase, "user-1", {
@@ -66,15 +87,11 @@ describe("gamification reconciliation profile refresh boundary", () => {
     expect(statsMock).toHaveBeenCalledWith(supabase, "user-1");
     expect(supabase.rpc).toHaveBeenCalledWith("apply_gamification_reconciliation", expect.objectContaining({
       p_expected_profile_updated_at: "2026-10-01T00:00:00.000Z",
-      p_profile_update: expect.objectContaining({ current_level: 2 }),
-      p_level_up: expect.objectContaining({ oldLevel: 0, newLevel: 2 }),
+      p_profile_update: expect.objectContaining({ current_level: 1 }),
+      p_level_up: null,
     }));
     expect(result.receipt).toEqual(expect.objectContaining({ reasonCategory: "migration" }));
-    expect(broadcastMock).toHaveBeenCalledWith(supabase, expect.objectContaining({
-      type: "level_up",
-      previousLevel: 0,
-      newLevel: 2,
-    }));
+    expect(supabase.rpc).not.toHaveBeenCalledWith("enqueue_gamification_daily_celebration", expect.anything());
   });
 
   it("accepts explicit facts and an existing reconciliation id without reloading facts", async () => {
@@ -125,7 +142,7 @@ describe("gamification reconciliation profile refresh boundary", () => {
       rules: rules("v1", "NON_GAMIFIED", 0, "mechanic-a"),
       reasonCategory: "account_rebuild",
     });
-    expect(broadcastMock).not.toHaveBeenCalled();
+    expect(supabase.rpc).not.toHaveBeenCalledWith("enqueue_gamification_daily_celebration", expect.anything());
     expect(supabase.rpc).toHaveBeenCalledWith("apply_gamification_reconciliation", expect.objectContaining({
       p_profile_update: expect.objectContaining({ xp_pending: 3, xp_validated: 0 }),
       p_level_up: null,

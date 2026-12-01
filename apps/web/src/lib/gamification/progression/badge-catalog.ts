@@ -1,3 +1,4 @@
+import { SPECIALIZATION_VISUALS, COLLECTION_VISUALS } from "./badge-visual-identity";
 import {
   CURRENT_MILESTONES,
   CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS,
@@ -60,7 +61,7 @@ function schoolCollectiveBadgeDefinition(
     family: `school-action:${recognition.id}`,
     status: "CURRENT",
     label: recognition.label,
-    scale: "learning",
+    scale: "one_shot",
     metric: recognition.factKey,
     sourceDomain: recognition.sourceDomain,
     visibility: recognition.visibility,
@@ -76,7 +77,7 @@ const CURRENT_TERRAIN_SPECIALIZATION_BADGE_DEFINITIONS = TERRAIN_SPECIALIZATIONS
   family: `terrain-specialization:${specialization.id}`,
   status: "CURRENT" as const,
   label: specialization.label,
-  scale: specialization.parentProgressionId === "organisation" ? "gem" as const : "participant" as const,
+  scale: SPECIALIZATION_VISUALS[specialization.id].scale,
   metric: "verified_role_attestation_actions",
   sourceDomain: specialization.sourceDomain,
   visibility: "current_user" as const,
@@ -96,7 +97,7 @@ const CURRENT_ENGAGEMENT_COLLECTION_BADGE_DEFINITIONS = ENGAGEMENT_COLLECTIONS.m
   family: `engagement:${collection.id}`,
   status: "CURRENT" as const,
   label: collection.label,
-  scale: "collection" as const,
+  scale: COLLECTION_VISUALS[collection.id].scale,
   metric: `${collection.proof}_count`,
   sourceDomain: `engagement_expansion:${collection.proof}`,
   visibility: "current_user" as const,
@@ -104,7 +105,7 @@ const CURRENT_ENGAGEMENT_COLLECTION_BADGE_DEFINITIONS = ENGAGEMENT_COLLECTIONS.m
   subProgressionId: collection.id,
   rule: { kind: "repeatable_collection" as const, description: `Progression évolutive selon ${collection.label}.` },
   xpPolicy: collection.xp > 0
-    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: 0 as const }
+    ? { kind: "engagement_collection_thresholds" as const, version: ENGAGEMENT_POLICY_VERSION, xpPerTier: collection.xp, firstTierXp: collection.id === "parrainage" ? 0.5 : collection.xp }
     : { kind: "none" as const, reason: "Collection sans XP dédiée." },
   aliases: [],
 }));

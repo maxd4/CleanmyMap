@@ -31,7 +31,7 @@ export type GamificationXpPolicy =
       kind: "engagement_collection_thresholds";
       version: string;
       xpPerTier: number;
-      firstTierXp: 0;
+      firstTierXp: number;
     }
   | {
       kind: "fixed_one_shot";
@@ -106,6 +106,8 @@ export type ProgressionEventType =
   | "moderation_multi_family"
   | "product_feedback_accepted"
   | "spogomi_first_referee_certified"
+  | "economy_base_credit"
+  | "economy_tier_unlock"
   | "engagement_collection_tier"
   | "engagement_milestone_unlock"
   | "terrain_specialization_tier_unlock"

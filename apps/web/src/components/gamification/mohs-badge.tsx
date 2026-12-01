@@ -1,6 +1,8 @@
+import { BadgeEmblem } from "./badge-emblem";
 import {
   getMohsGradeInfo,
   MOHS_GRADES,
+  getMohsThresholds,
   type MohsImpactFamily,
 } from "@/lib/gamification/progression/mohs-progression";
 
@@ -98,9 +100,10 @@ function MohsProgress({
   );
 }
 
-function MohsHistory({ value, stepPerGrade, locale, showHistory }: Pick<MohsBadgeProps, "value" | "locale" | "showHistory"> & { stepPerGrade: number }) {
+function MohsHistory({ value, family, locale, showHistory }: Pick<MohsBadgeProps, "value" | "family" | "locale" | "showHistory">) {
   if (!showHistory) return null;
-  const achievedGrades = MOHS_GRADES.slice(0, Math.min(9, Math.floor(value / stepPerGrade)));
+  const achieved = getMohsThresholds(family, value);
+  const achievedGrades = achieved.slice(0,-1).map(award => MOHS_GRADES[award.grade-1]!);
   if (achievedGrades.length === 0) return null;
   return (
     <div className="pt-3 border-t border-white/5">
@@ -132,18 +135,18 @@ export function MohsBadge({ family, value, locale, rawValue, equivalentSecValue,
         <span className={`text-xs font-black uppercase tracking-widest ${colors.text}`}>Grade {grade.current.grade} / 10</span>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-2xl">{grade.current.emoji}</span>
+        <BadgeEmblem missionId={`mohs_${family}`} label={`${label} · ${grade.current.name}`} acquired={grade.current.grade > 1} rank={grade.current.grade} />
         <div>
           <p className={`text-xl font-black tracking-tight ${colors.text}`}>{grade.current.name}</p>
           <p className="text-xs font-black text-slate-500 uppercase tracking-widest">{value.toLocaleString(locale)} {unit} attribués</p>
           <p className="mt-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500">
-            {locale === "fr" ? "Impact secondaire · distinct des 7 axes comportementaux" : "Secondary impact · distinct from the 7 behavioural axes"}
+            {locale === "fr" ? "Impact secondaire · distinct des progressions comportementales" : "Secondary impact · distinct from behavioural progressions"}
           </p>
           {family === "waste" && <MohsWasteDetails locale={locale} rawValue={rawValue} equivalentSecValue={equivalentSecValue} unknownConditionCount={unknownConditionCount} />}
         </div>
       </div>
       <MohsProgress family={family} locale={locale} colors={colors} grade={grade} />
-      <MohsHistory value={value} stepPerGrade={grade.stepPerGrade} locale={locale} showHistory={showHistory} />
+      <MohsHistory value={value} family={family} locale={locale} showHistory={showHistory} />
     </div>
   );
 }

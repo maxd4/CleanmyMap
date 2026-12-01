@@ -1,13 +1,14 @@
+import { projectEconomyVisualGrades, type VisualGrades } from "./economy-badge-grades";
+import { economyTiers, economyTierXp } from "./economy-calibration";
 import type { ActionFieldRoleCode } from "@/lib/actions/field-roles";
 import type { ActionRoleAttestationProvenance } from "@/lib/actions/role-attestations";
 import type { CurrentInfiniteProgressionId } from "./progression-types";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 
-export const TERRAIN_SPECIALIZATION_RULES_VERSION = "terrain-specializations-2026.10-v1" as const;
+export const TERRAIN_SPECIALIZATION_RULES_VERSION = "terrain-specializations-2026.11-v2" as const;
 export const TERRAIN_SPECIALIZATION_INTRODUCED_REVISION = 16 as const;
 export const TERRAIN_SPECIALIZATION_EVENT_TYPE = "terrain_specialization_tier_unlock" as const;
 
-const TERRAIN_SPECIALIZATION_THRESHOLDS = [1, 3, 5, 10, 20] as const;
 
 type TerrainSpecializationId =
   | "organizer_primary"
@@ -37,7 +38,7 @@ export const TERRAIN_SPECIALIZATIONS = [
     description: "Missions d’organisation effectivement exercées et attestées.",
     parentProgressionId: "organisation",
     badgeId: "terrain-specialization-organizer-primary",
-    xpPerTier: 1,
+    xpPerTier: 0.25,
     sourceDomain: "action_role_attestations.confirmed + action_organizers.is_primary + action_participants.confirmed",
   },
   {
@@ -47,7 +48,7 @@ export const TERRAIN_SPECIALIZATIONS = [
     description: "Missions de coorganisation effectivement exercées et attestées.",
     parentProgressionId: "organisation",
     badgeId: "terrain-specialization-coorganizer",
-    xpPerTier: 0.75,
+    xpPerTier: 0.25,
     sourceDomain: "action_role_attestations.confirmed + action_organizers + action_participants.confirmed",
   },
   {
@@ -57,7 +58,7 @@ export const TERRAIN_SPECIALIZATIONS = [
     description: "Coordination du groupe et du déroulé terrain attestée après l’action.",
     parentProgressionId: "participation",
     badgeId: "terrain-specialization-group-lead",
-    xpPerTier: 0.5,
+    xpPerTier: 0.25,
     sourceDomain: "action_role_attestations.confirmed + action_participants.confirmed",
   },
   {
@@ -67,7 +68,7 @@ export const TERRAIN_SPECIALIZATIONS = [
     description: "Mission de suivi des mégots effectivement exercée et attestée.",
     parentProgressionId: "participation",
     badgeId: "terrain-specialization-cigarette-butts",
-    xpPerTier: 0.4,
+    xpPerTier: 0.25,
     sourceDomain: "action_role_attestations.confirmed + action_participants.confirmed",
   },
   {
@@ -122,6 +123,9 @@ export type TerrainSpecializationProgression = {
   badgeId: string;
   verifiedActionCount: number;
   currentTier: number;
+  currentGrade: number;
+  nextGrade: number;
+  visualGrades?: VisualGrades;
   nextThreshold: number;
   actionsRemaining: number;
   xpObtained: number;
@@ -135,31 +139,14 @@ function compareEvidence(left: TerrainSpecializationEvidence, right: TerrainSpec
 }
 
 export function specializationThresholdForCount(count: number): number {
-  const normalized = Math.max(0, Math.trunc(count));
-  if (normalized < 1) return 1;
-  if (normalized <= 20) {
-    return [...TERRAIN_SPECIALIZATION_THRESHOLDS].reverse().find((threshold) => normalized >= threshold) ?? 1;
-  }
-  return 20 + Math.floor((normalized - 20) / 10) * 10;
+  return economyTiers("specialization", count).current || 1;
 }
-
 export function nextTerrainSpecializationThreshold(count: number): number {
-  const normalized = Math.max(0, Math.trunc(count));
-  if (normalized < 1) return 1;
-  if (normalized < 3) return 3;
-  if (normalized < 5) return 5;
-  if (normalized < 10) return 10;
-  if (normalized < 20) return 20;
-  return 20 + (Math.floor((normalized - 20) / 10) + 1) * 10;
+  return economyTiers("specialization", count).next;
 }
-
 export function thresholdsReachedByCount(count: number): number[] {
-  const normalized = Math.max(0, Math.trunc(count));
-  const thresholds: number[] = [...TERRAIN_SPECIALIZATION_THRESHOLDS].filter((threshold) => threshold <= normalized);
-  for (let threshold = 30; threshold <= normalized; threshold += 10) thresholds.push(threshold);
-  return thresholds;
+  return economyTiers("specialization", count).reached;
 }
-
 function dedupeEvidence(evidence: readonly TerrainSpecializationEvidence[]): TerrainSpecializationEvidence[] {
   const unique = new Map<string, TerrainSpecializationEvidence>();
   for (const row of evidence) {
@@ -180,38 +167,27 @@ export function buildTerrainSpecializationFacts(
     bySpecialization.set(row.specializationId, rows);
   }
 
-  const candidates = buildTerrainSpecializationCandidates(userId, bySpecialization);
-  creditTerrainSpecializationCandidates(candidates);
-  return candidates;
+  return buildTerrainSpecializationCandidates(userId, bySpecialization);
 }
 
-type TerrainSpecializationCandidate = GamificationSourceFact & {
-  specializationId: TerrainSpecializationId;
-  actionId: string;
-  xpCandidate: number;
-};
 
 function buildTerrainSpecializationCandidates(
   userId: string,
   bySpecialization: Map<TerrainSpecializationId, TerrainSpecializationEvidence[]>,
-): TerrainSpecializationCandidate[] {
-  const candidates: TerrainSpecializationCandidate[] = [];
+): GamificationSourceFact[] {
+  const candidates: GamificationSourceFact[] = [];
   for (const definition of TERRAIN_SPECIALIZATIONS) {
     const rows = bySpecialization.get(definition.id) ?? [];
-    rows.forEach((row, index) => {
-      const count = index + 1;
-      if (!thresholdsReachedByCount(count).includes(count)) return;
-      const threshold = count;
+    for (const threshold of thresholdsReachedByCount(rows.length)) {
+      const row = rows[threshold - 1]!;
+      const count = threshold;
       candidates.push({
-        specializationId: definition.id,
-        actionId: row.actionId,
-        xpCandidate: definition.xpPerTier,
         mechanicId: `terrain_specialization:${definition.id}`,
         eventType: TERRAIN_SPECIALIZATION_EVENT_TYPE,
         sourceTable: "action_role_attestations",
-        sourceId: `terrain-specialization:${definition.id}:${TERRAIN_SPECIALIZATION_RULES_VERSION}:tier-${threshold}:action-${row.actionId}`,
+        sourceId: `terrain-specialization:${definition.id}:tier-${threshold}`,
         occurredOn: row.actionDate || row.actionCreatedAt.slice(0, 10),
-        xpAwarded: definition.xpPerTier,
+        xpAwarded: economyTierXp("specialization", threshold),
         threshold,
         badgeId: definition.badgeId,
         metadata: {
@@ -224,33 +200,13 @@ function buildTerrainSpecializationCandidates(
           attestationRevision: row.attestationRevision,
           responsibilityProvenance: row.provenance,
           verifiedActionCount: count,
+          specializedXpCredited: true,
+          creditedSpecializationId: definition.id,
         },
       });
-    });
-  }
-  return candidates;
-}
-
-function creditTerrainSpecializationCandidates(candidates: TerrainSpecializationCandidate[]): void {
-  const candidatesByAction = new Map<string, TerrainSpecializationCandidate[]>();
-  for (const candidate of candidates) {
-    const rows = candidatesByAction.get(candidate.actionId) ?? [];
-    rows.push(candidate);
-    candidatesByAction.set(candidate.actionId, rows);
-  }
-  for (const rows of candidatesByAction.values()) {
-    const credited = [...rows].sort((left, right) =>
-      right.xpCandidate - left.xpCandidate || left.specializationId.localeCompare(right.specializationId),
-    )[0];
-    for (const row of rows) {
-      row.xpAwarded = row === credited ? row.xpCandidate : 0;
-      row.metadata = {
-        ...row.metadata,
-        specializedXpCredited: row === credited,
-        creditedSpecializationId: credited.specializationId,
-      };
     }
   }
+  return candidates;
 }
 
 export function buildTerrainSpecializationProgressions(
@@ -274,6 +230,9 @@ export function buildTerrainSpecializationProgressions(
       badgeId: definition.badgeId,
       verifiedActionCount,
       currentTier,
+      visualGrades: projectEconomyVisualGrades(`terrain_specialization:${definition.id}`, "specialization", verifiedActionCount),
+      currentGrade: economyTiers("specialization", verifiedActionCount).grade,
+      nextGrade: economyTiers("specialization", verifiedActionCount).nextGrade,
       nextThreshold,
       actionsRemaining: Math.max(0, nextThreshold - verifiedActionCount),
       xpObtained,

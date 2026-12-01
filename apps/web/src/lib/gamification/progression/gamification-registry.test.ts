@@ -129,6 +129,13 @@ describe("CURRENT gamification registry", () => {
         "engagement_milestone:terrain_apprentissage",
         "engagement_milestone:bilan_complet",
         "engagement_milestone:contributeur_complet",
+        "engagement_milestone:feedback_polyvalent",
+        "engagement_milestone:mobilisation_responsable",
+        "engagement_milestone:parrain_actif",
+        "engagement_milestone:terrain_produit",
+        "engagement_milestone:terrain_zones_propres",
+        "premiere_validation_participation",
+        "premiere_correction_impact_justifiee",
       ].sort());
   });
 

@@ -77,6 +77,7 @@ export function buildCurrentMilestones(input: {
     premiere_validation_participation: firstParticipationModerationEvent,
     premiere_correction_impact_justifiee: firstImpactCorrectionEvent,
     moderateur_polyvalent: versatileModeratorEvent,
+    spogomi_first_referee: recordedEvent(events, "spogomi_first_referee_certified"),
   };
 
   return CURRENT_MILESTONES.map((milestone) => {

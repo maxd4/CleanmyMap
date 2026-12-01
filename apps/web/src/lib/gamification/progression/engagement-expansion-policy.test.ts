@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "vitest";
 import { buildEngagementExpansion, engagementThresholds, ENGAGEMENT_COLLECTIONS, ENGAGEMENT_MILESTONES, PROOF_KINDS, type ProofKind, type QualifiedProof } from "./engagement-expansion-policy";
+import { economyTierXp, economyTiers } from "./economy-calibration";
 
 const ownerId = "user-1";
 function proof(kind: ProofKind, sourceId: string, actionId?: string, occurredOn = "2026-01-01"): QualifiedProof {
@@ -26,7 +27,7 @@ describe("engagement expansion policy", () => {
     assert.ok(result.collections.every((row) => row.count === 0 && row.nextTier === 1));
   });
   it("continues tiers beyond 20 and rejects invalid counts", () => {
-    for (const [count, next] of [[0, 1], [1, 3], [3, 5], [5, 10], [19, 20], [20, 30], [29, 30], [30, 40], [1000, 1010]]) {
+    for (const [count, next] of [[0, 1], [1, 2], [3, 5], [5, 8], [19, 20], [20, 24], [29, 32], [30, 32], [1000, 1004]]) {
       assert.equal(engagementThresholds(count!).next, next);
       assert.ok(engagementThresholds(count!).reached.every((value) => value <= count!));
     }
@@ -40,9 +41,10 @@ describe("engagement expansion policy", () => {
     ]).flat();
     const result = build(proofs);
     const collectionFacts = result.facts.filter((fact) => fact.eventType === "engagement_collection_tier");
-    assert.equal(collectionFacts.filter((fact) => fact.xpAwarded > 0).length, 102);
-    assert.equal(collectionFacts.reduce((sum, fact) => sum + fact.xpAwarded, 0), 51);
-    assert.ok(result.collections.filter((row) => row.count === 1000).every((row) => row.nextTier === 1010));
+    const reached = economyTiers("collection", 1000).reached;
+    assert.equal(collectionFacts.filter((fact) => fact.xpAwarded > 0).length, reached.length * 3);
+    assert.equal(collectionFacts.reduce((sum, fact) => sum + fact.xpAwarded, 0), reached.reduce((sum, tier) => sum + economyTierXp("collection", tier), 0) * 3);
+    assert.ok(result.collections.filter((row) => row.count === 1000).every((row) => row.nextTier === 1004));
     const complete = build([
       proof("participation", "p", "action"), proof("cartography", "c", "action"),
       proof("learning_balance", "q"), proof("measured", "m", "action"),
@@ -51,7 +53,7 @@ describe("engagement expansion policy", () => {
       proof("feedback_bug", "b"), proof("feedback_idea", "i"), proof("feedback_improvement", "f"),
     ]);
     assert.equal(complete.facts.filter((fact) => fact.mechanicId.startsWith("engagement_milestone:") && fact.xpAwarded > 0)
-      .reduce((sum, fact) => sum + fact.xpAwarded, 0), 2.5);
+      .reduce((sum, fact) => sum + fact.xpAwarded, 0), 3.25);
   });
   it("rejects foreign and incomplete snapshots, foreign proofs, missing actions and impossible dates", () => {
     assert.throws(() => buildEngagementExpansion(ownerId, { ownerId: "other", completeKinds: PROOF_KINDS, proofs: [] }), /Foreign/);
@@ -64,14 +66,14 @@ describe("engagement expansion policy", () => {
     const result = build([proof("sorted", "s1", "a"), proof("sorted", "s2", "a"), proof("sorted", "s1", "a")]);
     assert.equal(collection(result, "tri").count, 1);
     assert.equal(result.facts.length, 1);
-    assert.equal(result.facts[0]!.xpAwarded, 0);
+    assert.equal(result.facts[0]!.xpAwarded, 0.25);
   });
   it("credits only the highest new recurring bonus for an action and preserves all badges", () => {
     const rows = Array.from({ length: 5 }, (_, i) => ["mobilized", "measured", "sorted"].map((kind) => proof(kind as ProofKind, `p${i}`, `a${i}`))).flat();
     const result = build(rows);
     const tiers = result.facts.filter((row) => row.eventType === "engagement_collection_tier");
-    assert.equal(tiers.length, 9);
-    assert.equal(tiers.reduce((sum, row) => sum + row.xpAwarded, 0), 1);
+    assert.equal(tiers.length, 12);
+    assert.equal(tiers.reduce((sum, row) => sum + row.xpAwarded, 0), 3);
     assert.deepEqual(build([...rows].reverse()), result);
   });
   it("does not infer a same-action milestone from unrelated actions", () => {
@@ -88,13 +90,13 @@ describe("engagement expansion policy", () => {
     assert.deepEqual(first.facts.map((row) => row.sourceId), replacement.facts.map((row) => row.sourceId));
     assert.equal(build([proof("participation", "p", "a")]).facts.length, 0);
     const tri = build([proof("sorted", "s1", "a"), proof("sorted", "s2", "b"), proof("sorted", "s3", "c")]);
-    assert.deepEqual(tri.facts.map((row) => row.threshold), [1, 3]);
-    assert.deepEqual(build([proof("sorted", "s1", "a"), proof("sorted", "s2", "b")]).facts.map((row) => row.threshold), [1]);
+    assert.deepEqual(tri.facts.map((row) => row.threshold), [1, 2, 3]);
+    assert.deepEqual(build([proof("sorted", "s1", "a"), proof("sorted", "s2", "b")]).facts.map((row) => row.threshold), [1, 2]);
   });
-  it("recognizes accepted feedback categories and useful referral collections without additional XP", () => {
+  it("recognizes accepted feedback categories and useful referrals under V3 economy amounts", () => {
     const rows = [proof("feedback_bug", "b"), proof("feedback_idea", "i"), proof("feedback_improvement", "m"), proof("referral", "r")];
     const result = build(rows);
-    assert.equal(result.facts.reduce((sum, row) => sum + row.xpAwarded, 0), 0);
+    assert.equal(result.facts.reduce((sum, row) => sum + row.xpAwarded, 0), 1.5);
     assert.ok(milestones(result).includes("engagement_milestone:feedback_polyvalent"));
     assert.equal(collection(result, "parrainage").count, 1);
   });

@@ -1,3 +1,5 @@
+import { ECONOMY_IMPACT_THRESHOLDS } from "./economy-calibration";
+
 export const MOHS_GRADES = [
   { grade: 1, name: "Talc", emoji: "🪨" },
   { grade: 2, name: "Gypse", emoji: "🪨" },
@@ -14,14 +16,10 @@ export const MOHS_GRADES = [
 export const MOHS_IMPACT_FAMILIES = ["waste", "butts"] as const;
 export type MohsImpactFamily = (typeof MOHS_IMPACT_FAMILIES)[number];
 
-const MOHS_STEP_BY_FAMILY: Record<MohsImpactFamily, number> = {
-  waste: 20,
-  butts: 2_000,
-};
 
 const MOHS_XP_PER_GRADE = 0.25;
 export const MOHS_MAX_XP = 2.25;
-export const MOHS_PROGRESSION_VERSION = "mohs-impact-v1" as const;
+export const MOHS_PROGRESSION_VERSION = "mohs-impact-v2" as const;
 
 export const MOHS_EVENT_TYPE_BY_FAMILY = {
   waste: "infinite_waste_milestone",
@@ -54,12 +52,13 @@ export function getMohsGradeInfo(
   family: MohsImpactFamily,
 ): MohsGradeInfo {
   const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
-  const stepPerGrade = MOHS_STEP_BY_FAMILY[family];
-  const gradeIndex = Math.min(MOHS_GRADES.length - 1, Math.floor(safeValue / stepPerGrade));
-  const current = MOHS_GRADES[gradeIndex];
-  const next = gradeIndex < MOHS_GRADES.length - 1 ? MOHS_GRADES[gradeIndex + 1] : null;
-  const currentThreshold = gradeIndex * stepPerGrade;
-  const nextThreshold = (gradeIndex + 1) * stepPerGrade;
+  const thresholds = ECONOMY_IMPACT_THRESHOLDS[family];
+  const gradeIndex = thresholds.filter((threshold) => safeValue >= threshold).length;
+  const current = MOHS_GRADES[gradeIndex]!;
+  const next = MOHS_GRADES[gradeIndex + 1] ?? null;
+  const currentThreshold = gradeIndex === 0 ? 0 : thresholds[gradeIndex - 1]!;
+  const nextThreshold = next ? thresholds[gradeIndex]! : currentThreshold;
+  const stepPerGrade = next ? nextThreshold - currentThreshold : currentThreshold - (thresholds[gradeIndex - 2] ?? 0);
   const progressInGrade = safeValue - currentThreshold;
   const progressPct = next
     ? Math.min(100, (progressInGrade / stepPerGrade) * 100)
@@ -82,12 +81,12 @@ export function getMohsThresholds(
   value: number,
 ): MohsThreshold[] {
   const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
-  const step = MOHS_STEP_BY_FAMILY[family];
+  const thresholds = ECONOMY_IMPACT_THRESHOLDS[family];
   return MOHS_GRADES.slice(1)
     .map((grade) => ({
       family,
       grade: grade.grade,
-      threshold: (grade.grade - 1) * step,
+      threshold: thresholds[grade.grade - 2]!,
       xp: MOHS_XP_PER_GRADE,
       sourceId: `mohs:${family}:grade:${grade.grade}`,
     }))

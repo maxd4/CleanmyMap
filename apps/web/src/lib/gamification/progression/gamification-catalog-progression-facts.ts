@@ -1,3 +1,5 @@
+import { projectEconomyVisualGrades } from "./economy-badge-grades";
+import type { buildEconomyFacts } from "./economy-facts";
 import type { loadGamificationUserCounters } from "./counters";
 import { ACTION_BALANCE_GEM_CONFIG } from "./action-balance-calculation";
 import type { loadActionBalanceSummary } from "./action-balance";
@@ -158,4 +160,31 @@ export function buildModerationCatalogFact(currentValue: number): GamificationCa
     started: currentValue > 0,
     tiers: progressionTiersFromGemConfig(MODERATION_GEM_CONFIG, currentValue),
   };
+}
+
+/** V3 adapter: use the same complete, qualified counts that produced the facts.
+ * The legacy loader continues to use buildProgressionFacts until cutover.
+ * Historical grade reconciliation belongs to the transition, not this adapter.
+ */
+export function buildEconomyProgressionFacts(
+  projection: ReturnType<typeof buildEconomyFacts>,
+  legacy: Partial<Record<string, GamificationCatalogProgressionFact>> = {},
+): Partial<Record<(typeof CURRENT_INFINITE_PROGRESSION_IDS)[number], GamificationCatalogProgressionFact>> {
+  return Object.fromEntries(projection.progressions.map((row) => {
+    const visualGrades = projectEconomyVisualGrades(row.family, row.family, row.count);
+    const grades = [...visualGrades.previous, ...(visualGrades.current ? [visualGrades.current] : []), visualGrades.next];
+    const byThreshold = new Map(grades.map(grade => [grade.threshold,grade.label]));
+    const legacyIds = new Map((legacy[row.family]?.tiers ?? []).map(tier=>[tier.threshold,tier.id]));
+    return [row.family,{
+      currentValue: row.count,
+      started: row.count>0,
+      // Supply the authoritative next XP tier. normalizeTiers never invents +5.
+      tiers:[...row.reached,row.next].map(threshold=>({
+        id:legacyIds.get(threshold) ?? `economy:${row.family}:tier:${threshold}`,
+        title:byThreshold.get(threshold) ?? `Palier ${threshold}`,
+        threshold,
+      })),
+      visualGrades,
+    }];
+  }));
 }

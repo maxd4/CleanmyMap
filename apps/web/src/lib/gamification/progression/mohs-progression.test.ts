@@ -20,13 +20,13 @@ describe("Mohs impact progression", () => {
       { occurredOn: "2026-09-27", wasteValue: 0, buttsValue: 0 },
     ]);
 
-    expect(awards).toHaveLength(1);
-    expect(awards[0]).toMatchObject({
+    expect(awards).toHaveLength(3);
+    expect(awards.find((award) => award.threshold === 20)).toMatchObject({
       family: "waste",
-      grade: 2,
+      grade: 4,
       threshold: 20,
       xp: 0.25,
-      sourceId: "mohs:waste:grade:2",
+      sourceId: "mohs:waste:grade:4",
       occurredOn: "2026-09-26",
     });
   });

@@ -128,6 +128,31 @@ describe("Gamification catalog views", () => {
     expect(markup).toContain('href="/sections/feedback#bug"');
   });
 
+  it("separates the grade from the XP tier and keeps historical grades inspectable", () => {
+    const item = progression({
+      currentValue: 4,
+      currentTier: { id: "xp-4", label: "Palier 4", threshold: 4, achieved: true },
+      nextTier: { id: "xp-6", label: "Palier 6", threshold: 6, achieved: false },
+      visualGrades: {
+        current: { id: "visual-3", label: "Engagement", threshold: 3, rank: 2 },
+        next: { id: "visual-6", label: "Constance", threshold: 6, rank: 3 },
+        previous: [{ id: "visual-1", label: "Premier pas", threshold: 1, rank: 1 }],
+        historical: [{ id: "participant-3", label: "Éclaireur (historique)" }],
+      },
+    });
+    const markup=render("active",summary({progressions:[item]}));
+    expect(markup).toContain("Grade acquis : Engagement");
+    expect(markup).toContain("Prochain grade");
+    expect(markup).toContain("Palier 6");
+    expect(markup).toContain('data-badge-scale="participant"');
+    expect(markup).toContain('data-badge-variant="mission"');
+    const album=render("badges",summary({progressions:[item]}));
+    expect(album).toContain("Historique des grades");
+    expect(album).toContain("Engagement");
+    expect(album).toContain("Constance");
+    expect(album).not.toContain("Palier 4");
+  });
+
   it("does not produce a fake empty catalog during errors", () => {
     const markup = renderToStaticMarkup(createElement(GamificationCatalogPanel, { summary: undefined, loading: false, error: new Error("offline"), locale: "fr", view: "acquired" }));
     expect(markup).toContain("Progressions indisponibles");

@@ -1,3 +1,4 @@
+import type { VisualGrades } from "./economy-badge-grades";
 import {
   CURRENT_INFINITE_PROGRESSIONS,
   CURRENT_MILESTONES,
@@ -30,6 +31,8 @@ export type GamificationCatalogProgressionFact = {
   started: boolean;
   tiers: readonly CatalogTierInput[];
   continuationTitle?: (threshold: number) => string;
+  /** V3 only, from the complete qualified economy projection. */
+  visualGrades?: VisualGrades;
 };
 
 type GamificationCatalogMilestoneFact = {
@@ -61,6 +64,7 @@ export type GamificationCatalogItem = {
     nextThreshold: number;
     progressPercent: number;
     previousTiers: GamificationCatalogTier[];
+    visualGrades?: VisualGrades;
   };
   milestone?: {
     achieved: boolean;
@@ -186,7 +190,7 @@ function buildProgressionItem(
       nextThreshold: nextTier.threshold,
       progressPercent,
       previousTiers,
-    },
+      ...(fact.visualGrades ? { visualGrades: fact.visualGrades } : {}),    },
   };
 }
 

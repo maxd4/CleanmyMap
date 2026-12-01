@@ -3,7 +3,7 @@
 import { MapPinned, ShieldCheck, Trophy } from "lucide-react";
 import useSWR from "swr";
 
-import { BadgeSurface } from "@/components/gamification/badge-surface";
+import { BadgeEmblem } from "@/components/gamification/badge-emblem";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import type { TerritorialLegendOverview } from "@/lib/gamification/territorial-legends/overview";
@@ -73,6 +73,7 @@ function ConquestChallenges({ territories }: { territories: TerritorialLegendOve
           const status = getConquestStatus(territories, level);
           return (
             <div key={level} className={`flex min-h-24 flex-col justify-between rounded-2xl border p-3 ${statusClasses(status)}`} data-testid={`territorial-conquest-${level}`}>
+              <BadgeEmblem missionId={`territorial_legend:${level}`} label={TERRITORIAL_LEVEL_LABELS[level]} acquired={status === "acquis"} rank={1} compact />
               <span className="text-xs font-bold leading-5">{TERRITORIAL_LEVEL_LABELS[level]}</span>
               <StatusPill status={status} />
             </div>
@@ -112,7 +113,7 @@ function TerritoryCard({ territory, campaignYear }: { territory: TerritorialLege
     <CmmCard as="article" tone="rose" variant="outlined" size="sm" className="space-y-4" data-testid={`territorial-territory-${territory.level}-${territory.territoryCode}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <BadgeSurface icon="target" label={getTerritorialLevelLabel(territory.level)} tone="gamification" variant="pill" />
+          <div className="flex items-center gap-2"><BadgeEmblem missionId={`territorial_legend:${territory.level}`} label={getTerritorialLevelLabel(territory.level)} acquired={getTerritorialRewardStatus(territory, TERRITORIAL_REWARD_STEPS[0]!) === "acquis"} compact /><span className="text-xs font-bold">{getTerritorialLevelLabel(territory.level)}</span></div>
           <h3 className="mt-3 truncate text-base font-black text-[#2c1a17]">{territory.territoryLabel ?? `Territoire COG ${territory.territoryCode}`}</h3>
           <p className="mt-1 text-xs text-[#806b65]">{getTerritorialLevelLabel(territory.level)} · campagne {campaignYear}</p>
         </div>
@@ -137,9 +138,9 @@ function TerritoryCard({ territory, campaignYear }: { territory: TerritorialLege
         <h4 className="text-xs font-black uppercase tracking-[0.16em] text-[#806b65]">Six récompenses de détention et de saison</h4>
         <p className="mt-1 text-xs leading-5 text-[#806b65]">La campagne courante distingue la première conquête, quatre seuils de longévité et la fin de saison.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {TERRITORIAL_REWARD_STEPS.map((step) => {
+          {TERRITORIAL_REWARD_STEPS.map((step, index) => {
             const status = getTerritorialRewardStatus(territory, step);
-            return <div key={step.id} className="min-w-0" data-status={status}><BadgeSurface icon={status === "acquis" ? "badge-check" : "target"} label={`${step.label} — ${getTerritorialStatusLabel(status)}`} tone="gamification" variant="tile" className={statusClasses(status)} /></div>;
+            return <div key={step.id} className="min-w-0" data-status={status}><div className={`flex items-center gap-2 rounded-2xl border p-2 ${statusClasses(status)}`}><BadgeEmblem missionId={`territorial_legend:${territory.level}`} label={step.label} acquired={status === "acquis"} rank={index+1} compact /><div className="min-w-0 text-xs"><p className="font-bold">{step.label}</p><p>{getTerritorialStatusLabel(status)}</p></div></div></div>;
           })}
         </div>
       </div>

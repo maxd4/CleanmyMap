@@ -1,3 +1,4 @@
+import { PROGRESSION_VISUALS } from "./badge-visual-identity";
 import {
   CURRENT_GAMIFICATION_RULES_VERSION,
 } from "./progression-types";
@@ -8,6 +9,7 @@ import type {
 
 type CurrentProgressionInput = Omit<
   GamificationProgressionDefinition,
+  | "scale"
   | "category"
   | "progressionId"
   | "xpPolicy"
@@ -23,6 +25,7 @@ function defineCurrentProgression(
 ): GamificationProgressionDefinition {
   return {
     ...input,
+    scale: PROGRESSION_VISUALS[input.id].scale,
     category: "XP_PROGRESSION",
     progressionId: input.id,
     xpPolicy: { kind: "progression_paliers", rule: "common_current_scale" },
@@ -44,7 +47,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Participations confirmées",
     sourceDomain: "action_participants.confirmed",
     badgeFamily: "participant",
-    scale: "participant",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -55,7 +57,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Actions organisées validées",
     sourceDomain: "actions + action_organizers + validation post-action CURRENT",
     badgeFamily: "organisation",
-    scale: "gem",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -66,7 +67,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Lieux distincts visités",
     sourceDomain: "user_visited_places",
     badgeFamily: "explorer",
-    scale: "exploration",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -77,7 +77,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Zones propres éligibles",
     sourceDomain: "trash_spotter_spots / clean_zones",
     badgeFamily: "clean-zones",
-    scale: "atmosphere",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -88,7 +87,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Mois actifs consécutifs",
     sourceDomain: "actions par mois",
     badgeFamily: "regularity",
-    scale: "gem",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -99,7 +97,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Cycles de contextes validés",
     sourceDomain: "actions et contextes de contribution",
     badgeFamily: "versatility",
-    scale: "gem",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -110,7 +107,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Réponses justes validées",
     sourceDomain: "quiz_type_progress et contenus d'apprentissage",
     badgeFamily: "learning",
-    scale: "learning",
     infinite: true,
   }),
   defineCurrentProgression({
@@ -121,7 +117,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Dossiers résolus",
     sourceDomain: "admin_operations_audit (moderation/success)",
     badgeFamily: "moderation",
-    scale: "gem",
     infinite: true,
     visibility: "authorized_moderation",
     introducedInRulesRevision: 17,
@@ -134,7 +129,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Contributions cartographiques vérifiées",
     sourceDomain: "action_geometry_contributions.accepted.distinct(action_id)",
     badgeFamily: "cartography",
-    scale: "cartography",
     infinite: true,
     introducedInRulesRevision: 17,
   }),
@@ -146,7 +140,6 @@ export const CURRENT_INFINITE_PROGRESSIONS = [
     metricLabel: "Feedbacks acceptés",
     sourceDomain: "community_bug_reports.qualification_status=accepted.distinct(id)",
     badgeFamily: "product-feedback",
-    scale: "gem",
     infinite: true,
     introducedInRulesRevision: 17,
   }),

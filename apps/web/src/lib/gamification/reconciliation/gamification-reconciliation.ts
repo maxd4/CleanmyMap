@@ -3,7 +3,6 @@ import { loadCurrentGamificationFacts } from "../progression/gamification-facts-
 import { GAMIFICATION_RULES_V1, type GamificationRulesV1 } from "../progression/gamification-rules";
 import { loadUserProgressionStats } from "../progression-data";
 import { computePotentialLevel } from "../progression/progression-formulas";
-import { broadcastGamificationAnnouncement } from "./announcements";
 import {
   computeExpectedGamificationState,
   type GamificationFacts,
@@ -156,13 +155,9 @@ function buildReconciliationRpcInput(
     p_expected_profile_updated_at: refreshProfile ? profileBefore?.updated_at ?? null : null,
     p_profile_update: refreshProfile ? profileUpdate(plan, persisted) : null,
     p_receipt: persistReceipt && receipt.hasUserVisibleChanges ? receipt : null,
-    p_level_up: refreshProfile && (plan.levelAfter ?? 1) > (plan.levelBefore ?? 1)
-      ? {
-          oldLevel: plan.levelBefore ?? 1,
-          newLevel: plan.levelAfter ?? 1,
-          reconciliationId: receipt.reconciliationId,
-        }
-      : null,
+    // Proactive notices are emitted once per UTC day from the final receipt.
+    // Keep level changes in the detailed receipt; do not create a second row.
+    p_level_up: null,
   };
 }
 
@@ -230,24 +225,30 @@ async function prepareReconciliationAttempt(
   return { canonicalFacts, expected, persisted, profileBefore, plan, receipt };
 }
 
-async function announceLevelUpIfNeeded(
+async function enqueueDailyCelebration(
   supabase: SupabaseClient,
   userId: string,
-  plan: GamificationReconciliationPlan,
-  refreshProfile: boolean,
+  receipt: GamificationReconciliationReceipt | null,
 ): Promise<void> {
-  if (!refreshProfile || (plan.levelAfter ?? 1) <= (plan.levelBefore ?? 1)) return;
-  await broadcastGamificationAnnouncement(supabase, {
-    type: "level_up",
-    userId,
-    previousLevel: plan.levelBefore ?? 1,
-    newLevel: plan.levelAfter ?? 1,
-    title: "Niveau Supérieur ! 🏆",
-    message: `Félicitations ! Vous avez atteint le niveau ${plan.levelAfter}. Votre impact sur CleanMyMap grandit !`,
-    icon: "🏆",
-    source: "progression-tracking",
-    dedupeKey: `level_up:${userId}:${plan.levelAfter}`,
+  if (!receipt?.hasUserVisibleChanges || receipt.userId !== userId || receipt.reasonCategory !== "other") return;
+  const result = await supabase
+    .from("app_notifications")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("type", "gamification_reconciliation")
+    .eq("payload->>kind", "gamification_reconciliation_receipt")
+    .eq("payload->>reconciliationId", receipt.reconciliationId)
+    .limit(2);
+  if (result.error) throw new Error(result.error.message);
+  const rows = result.data ?? [];
+  if (rows.length !== 1 || typeof rows[0]?.id !== "string") {
+    throw new Error("Le reçu final de réconciliation est introuvable ou ambigu.");
+  }
+  const celebration = await supabase.rpc("enqueue_gamification_daily_celebration", {
+    p_user_id: userId,
+    p_receipt_notification_id: rows[0].id,
   });
+  if (celebration.error) throw new Error(celebration.error.message);
 }
 
 async function reconcileAffectedTerritorialUsers(
@@ -315,7 +316,7 @@ export async function reconcileUserGamification(
         await reconcileAffectedTerritorialUsers(supabase, territorialSnapshot.affectedUserIds, userId, rules);
       }
 
-      await announceLevelUpIfNeeded(supabase, userId, plan, refreshProfile);
+      await enqueueDailyCelebration(supabase, userId, receipt.hasUserVisibleChanges ? receipt : null);
 
       return {
         ...applied,

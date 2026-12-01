@@ -1,3 +1,5 @@
+import { projectEconomyVisualGrades, type VisualGrades } from "./economy-badge-grades";
+import { economyTiers } from "./economy-calibration";
 import {
   CURRENT_INFINITE_PROGRESSIONS,
   CURRENT_MILESTONES,
@@ -47,6 +49,7 @@ export type GamificationSummaryProgression = {
   currentTier?: GamificationSummaryTier;
   nextTier?: GamificationSummaryTier;
   previousTiers?: GamificationSummaryTier[];
+  visualGrades?: VisualGrades;
   progressPercent: number;
   state: GamificationCatalogState;
   introducedInRulesRevision: number;
@@ -87,6 +90,11 @@ export type GamificationSummary = {
     currentBadge: GamificationBadgeReference | null;
     nextBadge: GamificationBadgeReference;
     remaining: number;
+    currentGrade?: number;
+    nextGrade?: number;
+    visualGrades?: VisualGrades;
+    nextRewardThreshold?: number;
+    nextRewardRemaining?: number;
     xpRecorded: number;
   }>;
   terrainSpecializations?: TerrainSpecializationProgression[];
@@ -218,10 +226,13 @@ function buildSummaryProgression(
     metricLabel: CURRENT_INFINITE_PROGRESSIONS.find((definition) => definition.id === item.id)?.metricLabel ?? item.id,
     grantsXp: item.grantsXp,
     xpContribution,
-    currentBadge: progression.currentTierAchieved
-      ? badgeReference(progression.currentTier.id, progression.currentTier.title)
-      : null,
-    nextBadge: badgeReference(progression.nextTier.id, progression.nextTier.title),
+    ...(progression.visualGrades ? { visualGrades: progression.visualGrades } : {}),
+    currentBadge: progression.visualGrades
+      ? (progression.visualGrades.current ? badgeReference(progression.visualGrades.current.id, progression.visualGrades.current.label) : null)
+      : progression.currentTierAchieved ? badgeReference(progression.currentTier.id, progression.currentTier.title) : null,
+    nextBadge: progression.visualGrades
+      ? badgeReference(progression.visualGrades.next.id, progression.visualGrades.next.label)
+      : badgeReference(progression.nextTier.id, progression.nextTier.title),
     currentTier: tierReference(progression.currentTier),
     nextTier: tierReference(progression.nextTier),
     previousTiers: progression.previousTiers.map(tierReference),
@@ -265,6 +276,8 @@ function buildEngagementCollectionSummary(
   events: readonly GamificationLedgerEvent[],
 ) {
   return collections.map((collection) => {
+    const tiers = economyTiers("collection", collection.count);
+    const grades = projectEconomyVisualGrades(collection.id, collection.id === "engagement_collection:parrainage" ? "referral" : "collection", collection.count);
     const xpRecorded = events.reduce((total, event) => {
       const metadata = asMetadata(event.metadata);
       return metadata.mechanicId === collection.id ? total + asFiniteNumber(event.xp_awarded) : total;
@@ -273,9 +286,14 @@ function buildEngagementCollectionSummary(
       id: collection.id,
       label: collection.label,
       count: collection.count,
-      currentBadge: collection.currentTier > 0 ? badgeReference(collection.id, `${collection.label} — ${collection.currentTier}`) : null,
-      nextBadge: badgeReference(collection.id, `${collection.label} — ${collection.nextTier}`)!,
-      remaining: Math.max(0, collection.nextTier - collection.count),
+      currentBadge: grades.current ? badgeReference(collection.id, grades.current.label) : null,
+      nextBadge: badgeReference(collection.id, grades.next.label)!,
+      visualGrades: grades,
+      remaining: Math.max(0, tiers.nextGrade - collection.count),
+      currentGrade: tiers.grade,
+      nextGrade: tiers.nextGrade,
+      nextRewardThreshold: tiers.next,
+      nextRewardRemaining: Math.max(0, tiers.next - collection.count),
       xpRecorded,
     };
   });

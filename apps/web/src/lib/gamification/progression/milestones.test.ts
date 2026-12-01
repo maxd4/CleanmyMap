@@ -11,7 +11,7 @@ describe("CURRENT milestones", () => {
 
     expect(firstTrace).toMatchObject({ unlocked: false, xpAwarded: 1, recordedXp: 0 });
     expect(foundingTrace).toMatchObject({ unlocked: false, xpAwarded: 0, recordedXp: 0 });
-    expect(loop).toMatchObject({ unlocked: false, xpAwarded: 1, recordedXp: 0 });
+    expect(loop).toMatchObject({ unlocked: false, xpAwarded: 0.5, recordedXp: 0 });
     expect(referral).toMatchObject({ unlocked: false, xpAwarded: 2 });
   });
 
@@ -94,11 +94,11 @@ describe("CURRENT milestones", () => {
     expect(milestones.find((milestone) => milestone.id === "premiere_moderation"))
       .toMatchObject({ unlocked: true, xpAwarded: 0, recordedXp: 0 });
     expect(milestones.find((milestone) => milestone.id === "premiere_validation_participation"))
-      .toMatchObject({ unlocked: true, xpAwarded: 0, recordedXp: 0 });
+      .toMatchObject({ unlocked: true, xpAwarded: 0.25, recordedXp: 0 });
     expect(milestones.find((milestone) => milestone.id === "premiere_correction_impact_justifiee"))
-      .toMatchObject({ unlocked: true, xpAwarded: 0, recordedXp: 0 });
+      .toMatchObject({ unlocked: true, xpAwarded: 0.25, recordedXp: 0 });
     expect(milestones.find((milestone) => milestone.id === "moderateur_polyvalent"))
-      .toMatchObject({ unlocked: true, xpAwarded: 1, recordedXp: 1 });
+      .toMatchObject({ unlocked: true, xpAwarded: 0.5, recordedXp: 1 });
   });
 
   it("does not turn infinite or historical milestone events into CURRENT milestones", () => {

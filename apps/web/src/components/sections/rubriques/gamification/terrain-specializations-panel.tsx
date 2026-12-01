@@ -1,3 +1,4 @@
+import { BadgeEmblem } from "@/components/gamification/badge-emblem";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { GamificationSummary } from "@/lib/gamification/progression/gamification-summary";
 
@@ -32,7 +33,8 @@ export function TerrainSpecializationsPanel({
         {specializations.map((specialization) => (
           <article key={specialization.id} className={`rounded-2xl border p-4 ${specialization.started ? "border-[#f1c18c] bg-[#fffaf3]" : "border-[#eadfd9] bg-white"}`}>
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <BadgeEmblem missionId={`terrain_specialization:${specialization.id}`} label={specialization.label} acquired={specialization.started} rank={specialization.visualGrades?.current?.rank ?? specialization.visualGrades?.next.rank} compact />
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-black text-[#2c1a17]">{specialization.label}</h3>
                 <p className="mt-1 text-xs leading-5 text-[#806b65]">{specialization.description}</p>
               </div>
@@ -40,6 +42,7 @@ export function TerrainSpecializationsPanel({
                 {specialization.started ? (fr ? "En cours" : "Started") : (fr ? "À commencer" : "Not started")}
               </span>
             </div>
+            {specialization.visualGrades ? <div className="mt-3 space-y-1 text-xs cmm-text-secondary"><p>{fr ? "Grade acquis" : "Current grade"}: {specialization.visualGrades.current?.label ?? (fr ? "Aucun" : "None")}</p><p>{fr ? "Prochain grade" : "Next grade"}: {specialization.visualGrades.next.label} · {specialization.visualGrades.next.threshold}</p></div> : null}
             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
               <div><dt className="font-black uppercase tracking-[0.12em] text-[#a48d86]">{fr ? "Palier" : "Tier"}</dt><dd className="mt-1 font-black text-[#c51f1f]">{specialization.currentTier || "—"}</dd></div>
               <div><dt className="font-black uppercase tracking-[0.12em] text-[#a48d86]">{fr ? "Actions vérifiées" : "Verified actions"}</dt><dd className="mt-1 font-black text-[#2c1a17]">{specialization.verifiedActionCount}</dd></div>

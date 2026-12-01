@@ -5,6 +5,7 @@ import type {
 } from "./progression-types";
 import { findBadgeDefinition } from "./badge-catalog";
 import { PROGRESSION_RULES_V2 } from "./progression-rules";
+import { economyLevel } from "./economy-calibration";
 
 export {
   PROGRESSION_RULES_V2,
@@ -120,21 +121,11 @@ function assessContributionRequirements(
 }
 
 function computeCurrentLevelFromPotential(
-  xpTotal: number,
-  stats: UserProgressionStats,
+  _xpTotal: number,
+  _stats: UserProgressionStats,
   potentialLevel: number,
 ): number {
-  let current = 1;
-  for (let candidate = 2; candidate <= potentialLevel; candidate += 1) {
-    if (xpTotal < PROGRESSION_RULES_V2.xpRequired(candidate)) {
-      break;
-    }
-    if (!assessContributionRequirements(candidate, stats).met) {
-      break;
-    }
-    current = candidate;
-  }
-  return current;
+  return potentialLevel;
 }
 
 function addBadgeIfEligible(
@@ -203,7 +194,7 @@ export function assessLevelRequirements(
   return {
     rulesVersion: PROGRESSION_RULES_V2.version,
     level,
-    eligible: xpTotal >= requiredXp && contributionAssessment.met,
+    eligible: xpTotal >= requiredXp,
     met: contributionAssessment.met,
     xp: {
       current: xpTotal,
@@ -229,14 +220,7 @@ export function assessLevelRequirements(
 }
 
 export function computePotentialLevel(xpTotal: number): number {
-  let level = 1;
-  while (
-    xpTotal >= PROGRESSION_RULES_V2.xpRequired(level + 1) &&
-    level < PROGRESSION_RULES_V2.maxLevel
-  ) {
-    level += 1;
-  }
-  return level;
+  return economyLevel(xpTotal);
 }
 
 export function computeCurrentLevel(

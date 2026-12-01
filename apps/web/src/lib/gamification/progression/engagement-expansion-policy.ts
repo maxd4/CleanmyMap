@@ -1,5 +1,7 @@
+import { economyTiers, economyTierXp, ECONOMY_MILESTONE_XP } from "./economy-calibration";
+
 /** CURRENT policy for the existing gamification registry and ledger. No I/O. */
-export const ENGAGEMENT_POLICY_VERSION = "engagement-expansion-v1";
+export const ENGAGEMENT_POLICY_VERSION = "engagement-expansion-v2";
 export const PROOF_KINDS = [
   "mobilized", "measured", "sorted", "formalities", "documented_route",
   "referral", "feedback_bug", "feedback_idea", "feedback_improvement",
@@ -32,37 +34,34 @@ const SOURCE_TABLES: Record<ProofKind, string> = {
 };
 type Collection = { id: string; label: string; proof: ProofKind; parent: "organisation" | "product_feedback" | "cartography" | null; xp: number };
 export const ENGAGEMENT_COLLECTIONS = [
-  { id: "mobilisation", label: "Mobilisation", proof: "mobilized", parent: "organisation", xp: 0.5 },
+  { id: "mobilisation", label: "Mobilisation", proof: "mobilized", parent: "organisation", xp: 0.25 },
   { id: "mesures", label: "Mesures traçables", proof: "measured", parent: "organisation", xp: 0.25 },
   { id: "tri", label: "Tri documenté", proof: "sorted", parent: "organisation", xp: 0.25 },
-  { id: "formalites", label: "Formalités abouties", proof: "formalities", parent: null, xp: 0 },
-  { id: "parcours", label: "Parcours documentés", proof: "documented_route", parent: null, xp: 0 },
-  { id: "parrainage", label: "Parrainages utiles", proof: "referral", parent: null, xp: 0 },
-  { id: "bugs", label: "Chasseur de bugs", proof: "feedback_bug", parent: null, xp: 0 },
-  { id: "idees", label: "Force de proposition", proof: "feedback_idea", parent: null, xp: 0 },
-  { id: "ameliorations", label: "Amélioration continue", proof: "feedback_improvement", parent: null, xp: 0 },
+  { id: "formalites", label: "Formalités abouties", proof: "formalities", parent: "organisation", xp: 0.25 },
+  { id: "parcours", label: "Parcours documentés", proof: "documented_route", parent: "organisation", xp: 0.25 },
+  { id: "parrainage", label: "Parrainages utiles", proof: "referral", parent: null, xp: 0.25 },
+  { id: "bugs", label: "Chasseur de bugs", proof: "feedback_bug", parent: "product_feedback", xp: 0.25 },
+  { id: "idees", label: "Force de proposition", proof: "feedback_idea", parent: "product_feedback", xp: 0.25 },
+  { id: "ameliorations", label: "Amélioration continue", proof: "feedback_improvement", parent: "product_feedback", xp: 0.25 },
 ] as const satisfies readonly Collection[];
 const FEEDBACK_KINDS = ["feedback_bug", "feedback_idea", "feedback_improvement"] as const;
 type Milestone = { id: string; label: string; xp: number; requirements: readonly (readonly ProofKind[])[]; sameAction?: boolean };
 export const ENGAGEMENT_MILESTONES = [
-  { id: "terrain_cartographie", label: "Du terrain à la carte", xp: 0.5, requirements: [["participation"], ["cartography"]], sameAction: true },
-  { id: "terrain_apprentissage", label: "Savoir et agir", xp: 0.5, requirements: [["participation"], ["learning_balance"]] },
-  { id: "bilan_complet", label: "Bilan documenté", xp: 0.5, requirements: [["measured"], ["sorted"], ["documented_route"]], sameAction: true },
-  { id: "mobilisation_responsable", label: "Mobiliser et documenter", xp: 0, requirements: [["mobilized"], ["measured"], ["sorted"]], sameAction: true },
-  { id: "terrain_produit", label: "Du terrain au produit", xp: 0, requirements: [["participation"], FEEDBACK_KINDS] },
-  { id: "feedback_polyvalent", label: "Améliorateur polyvalent", xp: 0, requirements: FEEDBACK_KINDS.map((kind) => [kind]) },
-  { id: "parrain_actif", label: "Engagement partagé", xp: 0, requirements: [["participation"], ["referral"]] },
-  { id: "terrain_zones_propres", label: "Agir et préserver", xp: 0, requirements: [["participation"], ["clean_zone"]] },
-  { id: "contributeur_complet", label: "Contributeur complet", xp: 1, requirements: [["participation"], ["organization"], ["cartography"], ["clean_zone"], ["learning_balance"], FEEDBACK_KINDS] },
+  { id: "terrain_cartographie", label: "Du terrain à la carte", xp: ECONOMY_MILESTONE_XP["engagement_milestone:terrain_cartographie"], requirements: [["participation"], ["cartography"]], sameAction: true },
+  { id: "terrain_apprentissage", label: "Savoir et agir", xp: ECONOMY_MILESTONE_XP["engagement_milestone:terrain_apprentissage"], requirements: [["participation"], ["learning_balance"]] },
+  { id: "bilan_complet", label: "Bilan documenté", xp: ECONOMY_MILESTONE_XP["engagement_milestone:bilan_complet"], requirements: [["measured"], ["sorted"], ["documented_route"]], sameAction: true },
+  { id: "mobilisation_responsable", label: "Mobiliser et documenter", xp: ECONOMY_MILESTONE_XP["engagement_milestone:mobilisation_responsable"], requirements: [["mobilized"], ["measured"], ["sorted"]], sameAction: true },
+  { id: "terrain_produit", label: "Du terrain au produit", xp: ECONOMY_MILESTONE_XP["engagement_milestone:terrain_produit"], requirements: [["participation"], FEEDBACK_KINDS] },
+  { id: "feedback_polyvalent", label: "Améliorateur polyvalent", xp: ECONOMY_MILESTONE_XP["engagement_milestone:feedback_polyvalent"], requirements: FEEDBACK_KINDS.map((kind) => [kind]) },
+  { id: "parrain_actif", label: "Engagement partagé", xp: ECONOMY_MILESTONE_XP["engagement_milestone:parrain_actif"], requirements: [["participation"], ["referral"]] },
+  { id: "terrain_zones_propres", label: "Agir et préserver", xp: ECONOMY_MILESTONE_XP["engagement_milestone:terrain_zones_propres"], requirements: [["participation"], ["clean_zone"]] },
+  { id: "contributeur_complet", label: "Contributeur complet", xp: ECONOMY_MILESTONE_XP["engagement_milestone:contributeur_complet"], requirements: [["participation"], ["organization"], ["cartography"], ["clean_zone"], ["learning_balance"], FEEDBACK_KINDS] },
 ] as const satisfies readonly Milestone[];
 
-const BASE_THRESHOLDS = [1, 3, 5, 10, 20] as const;
 const MAX_SOURCE_ROWS = 100_000;
 export function engagementThresholds(count: number): { reached: number[]; next: number } {
-  if (!Number.isSafeInteger(count) || count < 0 || count > MAX_SOURCE_ROWS) throw new Error("Invalid engagement count");
-  const reached: number[] = BASE_THRESHOLDS.filter((threshold) => threshold <= count);
-  for (let threshold = 30; threshold <= count; threshold += 10) reached.push(threshold);
-  return { reached, next: BASE_THRESHOLDS.find((threshold) => threshold > count) ?? (Math.floor(count / 10) + 1) * 10 };
+  const { reached, next } = economyTiers("collection", count);
+  return { reached, next };
 }
 function compareProof(a: QualifiedProof, b: QualifiedProof): number {
   return a.occurredOn < b.occurredOn ? -1 : a.occurredOn > b.occurredOn ? 1 :
@@ -147,25 +146,17 @@ function makeFact(id: string, eventType: EngagementFact["eventType"], table: str
 }
 /** Pure expected awards; persistence and actual XP are owned by the existing reconciler. */
 function buildCollectionAwards(byKind: Map<ProofKind, QualifiedProof[]>, facts: EngagementFact[]) {
-  const creditByAction = new Map<string, EngagementFact>();
   const collections = ENGAGEMENT_COLLECTIONS.map((definition) => {
     const rows = byKind.get(definition.proof) ?? [];
     const { reached, next } = engagementThresholds(rows.length);
     const mechanicId = `engagement_collection:${definition.id}`;
     for (const threshold of reached) {
       const proof = rows[threshold - 1]!;
-      const fact = makeFact(mechanicId, "engagement_collection_tier", SOURCE_TABLES[definition.proof], [proof], 0, threshold);
-      facts.push(fact);
-      const xp = threshold === 1 ? 0 : definition.xp;
-      if (xp === 0 || !proof.actionId) continue;
-      const previous = creditByAction.get(proof.actionId);
-      if (!previous || xp > previous.xpAwarded || (xp === previous.xpAwarded && fact.mechanicId < previous.mechanicId)) {
-        if (previous) previous.xpAwarded = 0;
-        fact.xpAwarded = xp;
-        creditByAction.set(proof.actionId, fact);
-      }
+      const family = definition.id === "parrainage" ? "referral" : "collection";
+      facts.push(makeFact(mechanicId, "engagement_collection_tier", SOURCE_TABLES[definition.proof], [proof], economyTierXp(family, threshold), threshold));
     }
-    return { id: mechanicId, label: definition.label, count: rows.length, currentTier: reached.at(-1) ?? 0, nextTier: next };
+    const visual = economyTiers("collection", rows.length);
+    return { id: mechanicId, label: definition.label, count: rows.length, currentTier: reached.at(-1) ?? 0, nextTier: next, currentGrade: visual.grade, nextGrade: visual.nextGrade };
   });
   return collections;
 }

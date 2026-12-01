@@ -16,6 +16,41 @@ import {
  Users,
  Zap,
  SlidersHorizontal,
+ Footprints,
+ Compass,
+ CalendarDays,
+ Layers,
+ BookOpen,
+ ShieldCheck,
+ Route,
+ MessagesSquare,
+ UserRoundCheck,
+ Handshake,
+ Flag,
+ Cigarette,
+ Recycle,
+ Trash2,
+ Wine,
+ Megaphone,
+ Scale,
+ ListChecks,
+ FileCheck,
+ MapPinned,
+ UserPlus,
+ Bug,
+ Lightbulb,
+ Wrench,
+ MapPin,
+ Map,
+ Mountain,
+ Globe,
+ Repeat,
+ ClipboardCheck,
+ FilePen,
+ ChartNoAxesCombined,
+ HeartHandshake,
+ Star,
+ School,
 } from"lucide-react";
 
 export type BadgeIconName =
@@ -32,7 +67,42 @@ export type BadgeIconName =
  |"trophy"
  |"users"
  |"zap"
- |"sliders-horizontal";
+ |"sliders-horizontal"
+ |"footprints"
+ |"compass"
+ |"calendar-days"
+ |"layers"
+ |"book-open"
+ |"shield-check"
+ |"route"
+ |"messages-square"
+ |"user-round-check"
+ |"handshake"
+ |"flag"
+ |"cigarette"
+ |"recycle"
+ |"trash-2"
+ |"wine"
+ |"megaphone"
+ |"scale"
+ |"list-checks"
+ |"file-check"
+ |"map-pinned"
+ |"user-plus"
+ |"bug"
+ |"lightbulb"
+ |"wrench"
+ |"map-pin"
+ |"map"
+ |"mountain"
+ |"globe"
+ |"repeat"
+ |"clipboard-check"
+ |"file-pen"
+ |"chart-no-axes-combined"
+ |"heart-handshake"
+ |"star"
+ |"school";
 
 const ICONS: Record<BadgeIconName, LucideIcon> = {
  award: Award,
@@ -49,6 +119,41 @@ const ICONS: Record<BadgeIconName, LucideIcon> = {
  users: Users,
  zap: Zap,
 "sliders-horizontal": SlidersHorizontal,
+ "footprints": Footprints,
+ "compass": Compass,
+ "calendar-days": CalendarDays,
+ "layers": Layers,
+ "book-open": BookOpen,
+ "shield-check": ShieldCheck,
+ "route": Route,
+ "messages-square": MessagesSquare,
+ "user-round-check": UserRoundCheck,
+ "handshake": Handshake,
+ "flag": Flag,
+ "cigarette": Cigarette,
+ "recycle": Recycle,
+ "trash-2": Trash2,
+ "wine": Wine,
+ "megaphone": Megaphone,
+ "scale": Scale,
+ "list-checks": ListChecks,
+ "file-check": FileCheck,
+ "map-pinned": MapPinned,
+ "user-plus": UserPlus,
+ "bug": Bug,
+ "lightbulb": Lightbulb,
+ "wrench": Wrench,
+ "map-pin": MapPin,
+ "map": Map,
+ "mountain": Mountain,
+ "globe": Globe,
+ "repeat": Repeat,
+ "clipboard-check": ClipboardCheck,
+ "file-pen": FilePen,
+ "chart-no-axes-combined": ChartNoAxesCombined,
+ "heart-handshake": HeartHandshake,
+ "star": Star,
+ "school": School,
 };
 
 const GAMIFICATION_LABEL_ICON_KEYS: Record<string, BadgeIconName> = {
@@ -126,6 +231,6 @@ export function BadgePictogram({
  className?: string;
  size?: number;
 }) {
- const Icon = ICONS[(name as BadgeIconName) in ICONS ? (name as BadgeIconName) :"award"];
+ const Icon = ICONS[Object.prototype.hasOwnProperty.call(ICONS, name) ? (name as BadgeIconName) :"award"];
  return <Icon size={size} className={className} strokeWidth={2.25} />;
 }

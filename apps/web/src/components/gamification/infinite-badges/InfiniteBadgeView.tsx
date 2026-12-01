@@ -3,9 +3,10 @@
 import { motion } from "framer-motion";
 import { GamificationStatePill } from "@/components/gamification/badge-ui";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
+import { BadgeEmblem } from "@/components/gamification/badge-emblem";
 import { BadgeSurface } from "@/components/gamification/badge-surface";
 import { BadgeModal } from "./BadgeModal";
-import { formatCompactNumber, type BadgeFamily } from "./utils";
+import { canonicalBadgeFamily, formatCompactNumber, type BadgeFamily } from "./utils";
 import type { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
 
 type BadgeModel = ReturnType<typeof buildInfiniteBadgeModel>;
@@ -34,6 +35,8 @@ export function InfiniteBadgeView({
   onClose,
 }: InfiniteBadgeViewProps) {
   const { locale } = useSitePreferences();
+  const canonical = canonicalBadgeFamily(family);
+  const missionId = canonical === "explorer" ? "exploration" : canonical === "participant" ? "participation" : canonical === "clean-zones" ? "clean_zones" : canonical;
 
   return (
     <>
@@ -51,13 +54,13 @@ export function InfiniteBadgeView({
 
           <div className="relative z-10 flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <BadgeSurface
+              {missionId ? <div className="flex items-center gap-2"><BadgeEmblem missionId={missionId} label={model.displayTitle} acquired={model.level > 0} compact /><span className={`text-sm font-bold ${model.styles.text}`}>{model.displayTitle}</span></div> : <BadgeSurface
                 icon={model.displayIcon}
                 label={model.displayTitle}
                 tone="gamification"
                 variant="pill"
                 className="inline-flex shadow-md"
-              />
+              />}
               <p className={`mt-3 text-xs font-bold ${model.styles.text} opacity-90`}>{description}</p>
             </div>
             <div className="shrink-0 text-right">
