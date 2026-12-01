@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Link2, RefreshCw, Shield, X } from "lucide-react";
 import type { ActionAccessMode } from "@/lib/actions/types";
 import { CmmButton } from "@/components/ui/cmm-button";
@@ -42,21 +42,42 @@ function PrivateActionAccessSectionState({
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const readController = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!actionId || accessMode !== "invite_link") return;
-    void fetch(`/api/actions/${encodeURIComponent(actionId)}/invite-link`, { cache: "no-store" })
+    const request = ++requestId.current;
+    if (!actionId || accessMode !== "invite_link") {
+      onInvitationUrlChange?.("");
+      return;
+    }
+    const controller = new AbortController();
+    readController.current = controller;
+    let active = true;
+    void fetch(`/api/actions/${encodeURIComponent(actionId)}/invite-link`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const body = await response.json().catch(() => null) as InviteLinkState | null;
         if (!response.ok) throw new Error(en ? "Unable to read invitation link status." : "Impossible de lire l’état du lien d’invitation.");
-        setLink(body);
-        if (body?.url) onInvitationUrlChange?.(body.url);
+        if (!body || typeof body.active !== "boolean" || (body.active && typeof body.url !== "string")) throw new Error(en ? "Invitation status is invalid." : "L’état du lien d’invitation est invalide.");
+        if (active && request === requestId.current) {
+          setLink(body);
+          onInvitationUrlChange?.(body.active ? body.url ?? "" : "");
+        }
       })
-      .catch((cause) => setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue.")));
+      .catch((cause) => { if (active && !controller.signal.aborted && request === requestId.current) { setLink(null); onInvitationUrlChange?.(""); setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue.")); } });
+    return () => { active = false; requestId.current += 1; controller.abort(); if (readController.current === controller) readController.current = null; };
   }, [accessMode, actionId, onInvitationUrlChange, en]);
 
+  function beginMutation() {
+    requestId.current += 1;
+    readController.current?.abort();
+    readController.current = null;
+    return requestId.current;
+  }
+
   async function generateLink() {
-    if (!actionId) return;
+    if (!actionId || accessMode !== "invite_link") return;
+    const request = beginMutation();
     setQrOpen(false);
     setBusy(true);
     setError(null);
@@ -66,30 +87,29 @@ function PrivateActionAccessSectionState({
         headers: { "Content-Type": "application/json" },
       });
       const body = await response.json().catch(() => null) as InviteLinkState | null;
-      if (!response.ok || !body?.url) throw new Error(en ? "Unable to generate invitation link." : "Impossible de générer le lien d’invitation.");
-      setLink(body);
-      onInvitationUrlChange?.(body.url);
+      if (!response.ok || body?.active !== true || typeof body.url !== "string") throw new Error(en ? "Unable to generate invitation link." : "Impossible de générer le lien d’invitation.");
+      if (request === requestId.current) { setLink(body); onInvitationUrlChange?.(body.url); }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue."));
+      if (request === requestId.current) setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue."));
     } finally {
-      setBusy(false);
+      if (request === requestId.current) setBusy(false);
     }
   }
 
   async function revokeLink() {
-    if (!actionId) return;
+    if (!actionId || accessMode !== "invite_link") return;
+    const request = beginMutation();
     setQrOpen(false);
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/invite-link`, { method: "DELETE" });
       if (!response.ok) throw new Error(en ? "Unable to revoke invitation link." : "Impossible de révoquer le lien d’invitation.");
-      setLink({ active: false, revokedAt: new Date().toISOString() });
-      onInvitationUrlChange?.("");
+      if (request === requestId.current) { setLink({ active: false, revokedAt: new Date().toISOString() }); onInvitationUrlChange?.(""); }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue."));
+      if (request === requestId.current) setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue."));
     } finally {
-      setBusy(false);
+      if (request === requestId.current) setBusy(false);
     }
   }
 

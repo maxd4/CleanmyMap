@@ -8,6 +8,9 @@ export type { PublicActionPracticalInformation } from "./group-participation-pub
 export { ActionParticipationOperationError } from "./group-participation-contract";
 export {
   isVisibleInGroupForms,
+  loadPublicRegistrationOpportunityPage,
+  type PublicRegistrationOpportunity,
+  type PublicRegistrationOpportunityPage,
   loadJoinableActions,
   loadUserParticipationHistory,
 } from "./group-participation-read";

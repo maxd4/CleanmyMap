@@ -158,7 +158,7 @@ test("two Clerk Development accounts share only their authorized organization wo
         status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
       ) values (
         ${quote(otherActionId)}::uuid,${quote(primary.userId)},'E2E other-site collection',date '2030-06-11',time '11:00',
-        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible','company',${quote(organizerRef)}
+        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','invite_link','visible','company',${quote(organizerRef)}
       );
       insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
       values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
@@ -256,6 +256,29 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByText("E2E organization collection")).toBeVisible();
 
     await page.getByRole("tab", { name: /Opportunités|Opportunities/ }).click();
+    const opportunityProjection = await page.evaluate(async ({ eligibleId, privateId }) => {
+      let cursor: string | null = null;
+      const ids: string[] = [];
+      let hasMore = true;
+      let pages = 0;
+      while (hasMore && pages < 20) {
+        const query = new URLSearchParams({ view: "registration_opportunities", limit: "100" });
+        if (cursor) query.set("cursor", cursor);
+        const response = await fetch(`/api/actions/group-join?${query}`);
+        if (!response.ok) return { status: response.status, eligible: false, private: false, partial: false };
+        const page = await response.json() as { items: Array<{ id: string }>; nextCursor: string | null; hasMore: boolean; partialSource: boolean };
+        ids.push(...page.items.map(item => item.id));
+        cursor = page.nextCursor;
+        hasMore = page.hasMore;
+        pages += 1;
+        if (page.partialSource) break;
+      }
+      return { status: 200, eligible: ids.includes(eligibleId), private: ids.includes(privateId), partial: hasMore };
+    }, { eligibleId: actionId, privateId: otherActionId });
+    expect(opportunityProjection).toEqual({ status: 200, eligible: true, private: false, partial: false });
+    await page.getByRole("button", { name: "E2E Synthetic Organization" }).click();
+    await expect(page.getByRole("dialog")).toContainText("E2E Synthetic Organization");
+    await page.getByRole("button", { name: /Fermer la fiche|Close profile/ }).click();
     await page.getByRole("button", { name: /Actualiser|Refresh/ }).click();
     await expect(page.getByText("E2E organization collection")).toBeVisible();
     await page.getByRole("tab", { name: /^Communication$/ }).click();
@@ -263,6 +286,20 @@ test("two Clerk Development accounts share only their authorized organization wo
     await communicationCollection.selectOption({ label: /E2E organization collection/ });
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
+    await page.getByRole("button", { name: /Afficher le QR code|Show QR code/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: /Fermer|Close/ }).last().click();
+    await communicationCollection.selectOption({ label: /E2E other-site collection/ });
+    await page.getByRole("button", { name: /Générer le lien|Generate link/ }).click();
+    const privateInvitation = page.locator("text=/^https?:\\/\\//").last();
+    await expect(privateInvitation).toBeVisible();
+    const privateInvitationUrl = await privateInvitation.textContent();
+    expect(privateInvitationUrl).toContain("/sections/rejoindre-une-action");
+    const revokedInvitationResponse = page.waitForResponse(response => response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/actions/${otherActionId}/invite-link`);
+    await page.getByRole("button", { name: /Révoquer|Revoke/ }).click();
+    expect((await revokedInvitationResponse).status()).toBe(200);
+    await expect(page.getByText(privateInvitationUrl!, { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).not.toHaveValue(new RegExp(privateInvitationUrl!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     await page.getByRole("tab", { name: /Bilans RSE|Impact reports/ }).click();
     await page.getByLabel(/^Du$|^From$/).fill("2026-01-01");
     await page.getByLabel(/^Au$|^To$/).fill("2026-12-31");

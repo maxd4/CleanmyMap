@@ -73,6 +73,93 @@ export function isVisibleInGroupForms(
   return action.access_mode === "public" && isJoinableFuturePreAction(action, metadata, now);
 }
 
+export type PublicRegistrationOpportunity = {
+  id: string;
+  title: string | null;
+  actionDate: string;
+  locationLabel: string;
+};
+
+export type PublicRegistrationOpportunityPage = {
+  items: PublicRegistrationOpportunity[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  partialSource: boolean;
+};
+
+const OPPORTUNITY_SCAN_PAGE_SIZE = 100;
+const OPPORTUNITY_MAX_SCAN_PER_REQUEST = 1000;
+
+function parseOpportunityCursor(value: string | null | undefined): { offset: number; skipEligible: number } | null {
+  if (!value) return { offset: 0, skipEligible: 0 };
+  const match = /^(0|[1-9]\d{0,8}):(0|[1-9]\d{0,5})$/.exec(value);
+  if (!match) return null;
+  return { offset: Number(match[1]), skipEligible: Number(match[2]) };
+}
+
+/**
+ * Public opportunities use the same eligibility owner as the registration
+ * forms. Candidates are scanned in bounded pages so ineligible rows never
+ * consume the caller's result limit; cursors expose when another scan is due.
+ */
+export async function loadPublicRegistrationOpportunityPage(
+  supabase: SupabaseClient,
+  params: { limit: number; cursor?: string | null; now?: Date },
+): Promise<PublicRegistrationOpportunityPage> {
+  const cursor = parseOpportunityCursor(params.cursor);
+  if (!cursor || !Number.isInteger(params.limit) || params.limit < 1 || params.limit > 100) {
+    throw new Error("Invalid public registration opportunity pagination.");
+  }
+  const now = params.now ?? new Date();
+  let offset = cursor.offset;
+  let skipEligible = cursor.skipEligible;
+  let scanned = 0;
+  const items: PublicRegistrationOpportunity[] = [];
+
+  while (scanned < OPPORTUNITY_MAX_SCAN_PER_REQUEST && items.length <= params.limit) {
+    const batchOffset = offset;
+    const batch = await runActionQuery<ActionPreviewRow>(supabase, (query) =>
+      configureJoinableActionQuery(query, now, null, null, "public")
+        .order("action_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(batchOffset, batchOffset + OPPORTUNITY_SCAN_PAGE_SIZE - 1),
+    );
+    if (batch.length === 0) return { items, nextCursor: null, hasMore: false, partialSource: false };
+
+    let eligibleReturnedFromBatch = 0;
+    const skipAtBatchStart = skipEligible;
+    for (const action of batch) {
+      offset += 1;
+      scanned += 1;
+      const metadata = extractActionMetadataFromNotes(action.notes);
+      if (!isVisibleInGroupForms(action, metadata, now)) continue;
+      if (skipEligible > 0) { skipEligible -= 1; continue; }
+      if (items.length === params.limit) {
+        const alreadyReturned = skipAtBatchStart + eligibleReturnedFromBatch;
+        return { items, nextCursor: `${batchOffset}:${alreadyReturned}`, hasMore: true, partialSource: false };
+      }
+      items.push({
+        id: action.id,
+        title: getActionTitle(action),
+        actionDate: action.action_date,
+        locationLabel: action.location_label,
+      });
+      eligibleReturnedFromBatch += 1;
+    }
+    if (batch.length < OPPORTUNITY_SCAN_PAGE_SIZE) {
+      return { items, nextCursor: null, hasMore: false, partialSource: false };
+    }
+  }
+
+  return {
+    items: items.slice(0, params.limit),
+    nextCursor: `${offset}:0`,
+    hasMore: true,
+    partialSource: scanned >= OPPORTUNITY_MAX_SCAN_PER_REQUEST,
+  };
+}
+
 /** The agenda lists eligible public actions even when their registration form is closed. */
 function isVisibleInFutureActions(
   action: Pick<

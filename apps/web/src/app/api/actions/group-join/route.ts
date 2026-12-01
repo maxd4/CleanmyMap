@@ -6,6 +6,7 @@ import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import {
   joinActionParticipation,
   loadJoinableActions,
+  loadPublicRegistrationOpportunityPage,
   loadUserParticipationHistory,
 } from "@/lib/actions/participation/group-participation";
 import {
@@ -23,13 +24,17 @@ export const dynamic = "force-dynamic";
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(8),
+  view: z.enum(["future", "registration_opportunities"]).default("future"),
+  cursor: z.string().regex(/^(0|[1-9]\d{0,8}):(0|[1-9]\d{0,5})$/).optional(),
   historyLimit: z.coerce.number().int().min(1).max(200).default(8),
   actionId: z.string().trim().min(1).optional(),
   actionIds: z.string().max(3699).transform((value) => value.split(",")).pipe(z.array(z.string().uuid()).min(1).max(100)).optional(),
   organizationId: z.string().uuid().optional(),
 }).refine((query) => !(query.actionId && query.actionIds), "Use either actionId or actionIds")
   .refine((query) => !query.organizationId || (!query.actionId && !query.actionIds), "Organization requests resolve action IDs from the authorized workspace")
-  .refine((query) => Boolean(query.actionIds) || Boolean(query.organizationId) || query.limit <= 24, "Unfiltered action lists are limited to 24");
+  .refine((query) => query.view === "registration_opportunities" || !query.cursor, "Cursor is only available for registration opportunities")
+  .refine((query) => query.view !== "registration_opportunities" || (!query.organizationId && !query.actionId && !query.actionIds), "Registration opportunities are public and unfiltered")
+  .refine((query) => query.view === "registration_opportunities" || Boolean(query.actionIds) || Boolean(query.organizationId) || query.limit <= 24, "Unfiltered action lists are limited to 24");
 
 const joinSchema = z.object({
   actionId: z.string().trim().min(1),
@@ -52,6 +57,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const parsed = listQuerySchema.safeParse({
     limit: url.searchParams.get("limit") ?? undefined,
+    view: url.searchParams.get("view") ?? undefined,
+    cursor: url.searchParams.get("cursor") ?? undefined,
     historyLimit: url.searchParams.get("historyLimit") ?? undefined,
     actionId: url.searchParams.get("actionId") ?? undefined,
     actionIds: url.searchParams.get("actionIds") ?? undefined,
@@ -60,6 +67,18 @@ export async function GET(request: Request) {
 
   if (!parsed.success) {
     return validationErrorResponse(parsed.error.flatten().fieldErrors);
+  }
+
+  if (parsed.data.view === "registration_opportunities") {
+    try {
+      const page = await loadPublicRegistrationOpportunityPage(getSupabaseServerClient(true), {
+        limit: parsed.data.limit,
+        cursor: parsed.data.cursor,
+      });
+      return NextResponse.json({ status: "ok", count: page.items.length, ...page });
+    } catch (error) {
+      return handleApiError(error, "GET /api/actions/group-join registration opportunities");
+    }
   }
 
   try {

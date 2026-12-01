@@ -62,11 +62,18 @@ calendrier des Actions rattachées est chargé à la demande via
 manager.
 
 Les opportunités réutilisent le catalogue public canonique de l'annuaire et
-la lecture des collectes publiques ouvertes; les demandes privées et
-coordonnées non publiées n'y sont pas projetées. Communication ne propose que
-les collectes que le compte peut gérer. Pour une collecte publique, le lien
-canonique d'inscription sert au partage et au QR téléchargeable; pour une
-collecte `invite_link`, le lien, sa révocation, son expiration et son QR
+la projection `registration_opportunities` de `/api/actions/group-join`. Cette
+projection applique `isJoinableFuturePreAction` avant la limite et la
+pagination; son curseur permet de parcourir les résultats admissibles et
+`partialSource` signale qu'une tranche reste à scanner. Les demandes privées
+et les collectes publiques sans inscription admissible n'y sont pas projetées.
+Communication ne propose que les collectes que le compte peut gérer; ses
+lectures, rapports et callbacks d'invitation restent liés à la collecte et au
+périmètre organisation/site courant. Un changement de contexte invalide les
+résultats tardifs. Les modes `public`, `invite_link` et `internal` restent
+distincts; un mode inconnu ne fournit aucun lien. Pour une collecte publique,
+le lien canonique d'inscription sert au partage et au QR téléchargeable; pour
+une collecte `invite_link`, le lien, sa révocation, son expiration et son QR
 continuent de passer par le propriétaire d'invitations Actions. Les ressources
 de préparation sont dérivées des consignes renseignées. Après clôture, le
 support est généré par Reports avec son périmètre et les valeurs réellement
@@ -78,5 +85,5 @@ disponibles; la vue Communication ne fabrique ni indicateur ni certification.
 - Une organisation suspendue est refusée par les lectures et mutations métier; une surface administrateur pour visualiser l’état suspendu et réactiver une organisation n’est pas disponible.
 - La création, le rattachement atomique et le détachement audité possèdent des preuves PostgreSQL ciblées. Pour Reports, la migration stricte est appliquée; la réception du contrat SQL enrichi et du parcours authentifié PDF/CSV/historique, y compris la révocation pendant une livraison partagée, reste `PENDING` sur le candidat du présent lot. Les assertions roster 59, 62 et 66 ainsi que les comparaisons d'ensemble 60, 64 et 69 sont corrigées; le contrat de fondation a passé 83/83 assertions PostgreSQL sur `bf7b599aa7917ade285d9c75ca5204edb14c10ee` (run `46280839816`). L'annulation d'un rattachement campagne-action reste indisponible dans l'interface.
 - Les challenges restent `PLAN` tant qu’un besoin distinct des campagnes et une décision produit ne sont pas établis. Les extensions commerciales, la certification ESG et le reporting CSRD automatique restent hors périmètre.
-- Les valeurs de couverture ciblée sont liées au SHA exact et aux fichiers instrumentés; elles ne valent ni couverture Web globale, ni preuve SQL, ni E2E. Les preuves PostgreSQL et navigateur doivent rester attribuées au SHA exact; une dispatch ciblée en cours ou une tentative échouée ne vaut pas réception navigateur.
+- Les tests comportementaux locaux de pagination admissible, états d'opportunités, réponses désordonnées, PDF tardif, modes d'accès, révocation de lien et partage natif sont exécutés sur le candidat local du lot; ils ne valent ni preuve PostgreSQL, ni E2E authentifié. La campagne Clerk Development de réception de l'Annuaire, l'inscription, l'invitation/révocation, le QR et Reports reste `PENDING` jusqu'à son exécution sur le SHA publié. Les valeurs de couverture ciblée sont liées au SHA exact et aux fichiers instrumentés; elles ne valent ni couverture Web globale, ni preuve SQL, ni E2E. Les preuves PostgreSQL et navigateur doivent rester attribuées au SHA exact; une dispatch ciblée en cours ou une tentative échouée ne vaut pas réception navigateur.
 - Aucun test mutatif n’est lancé sur la base liée ou en production. La vérification liée a été strictement en lecture seule (`REMOTE_WRITES: NONE`).

@@ -111,4 +111,57 @@ describe("PrivateActionAccessSection embedded controls", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Unable to revoke invitation link.");
     expect(host.textContent).toContain("https://example.test/private");
   });
+
+  it("does not let a delayed status read overwrite a newly generated invitation", async () => {
+    let resolveRead!: (response: Response) => void;
+    const callbacks: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST"
+      ? Promise.resolve(new Response(JSON.stringify({ active: true, url: "https://example.test/new" }), { status: 200 }))
+      : new Promise<Response>(resolve => { resolveRead = resolve; })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: url => callbacks.push(url) })));
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Generate link"))?.click());
+    await act(async () => resolveRead(new Response(JSON.stringify({ active: true, url: "https://example.test/stale" }), { status: 200 })));
+    expect(host.textContent).toContain("https://example.test/new");
+    expect(host.textContent).not.toContain("https://example.test/stale");
+    expect(callbacks).toContain("https://example.test/new");
+    expect(callbacks).not.toContain("https://example.test/stale");
+  });
+
+  it("ignores a pending invitation mutation after the access context changes", async () => {
+    let resolveRenew!: (response: Response) => void;
+    const callbacks: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST"
+      ? new Promise<Response>(resolve => { resolveRenew = resolve; })
+      : init?.method === "DELETE"
+        ? Promise.resolve(new Response("{}", { status: 200 }))
+        : Promise.resolve(new Response(JSON.stringify({ active: true, url: "https://example.test/revoked" }), { status: 200 }))));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: url => callbacks.push(url) })));
+    const renew = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Renew link"));
+    await act(async () => renew?.click());
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "public", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: url => callbacks.push(url) })));
+    callbacks.length = 0;
+    await act(async () => resolveRenew(new Response(JSON.stringify({ active: true, url: "https://example.test/late-renewal" }), { status: 200 })));
+    expect(callbacks).not.toContain("https://example.test/late-renewal");
+    expect(host.textContent).not.toContain("https://example.test/late-renewal");
+  });
+
+  it("removes a revoked token from the component and its parent callback", async () => {
+    const changed = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "DELETE"
+      ? new Response("{}", { status: 200 })
+      : new Response(JSON.stringify({ active: true, url: "https://example.test/revoked-now" }), { status: 200 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: changed })));
+    expect(host.textContent).toContain("https://example.test/revoked-now");
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Revoke"))?.click());
+    expect(changed).toHaveBeenLastCalledWith("");
+    expect(host.textContent).not.toContain("https://example.test/revoked-now");
+  });
+
+  it("notifies parent that the URL is unavailable after server-side revocation", async () => {
+    const changed = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ active: false, url: "https://example.test/old-token", revokedAt: "2026-12-01T10:00:00Z" }), { status: 200 })));
+    await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange: vi.fn(), locale: "en", showModeControl: false, onInvitationUrlChange: changed })));
+    expect(changed).toHaveBeenLastCalledWith("");
+    expect(host.textContent).not.toContain("old-token");
+  });
 });
