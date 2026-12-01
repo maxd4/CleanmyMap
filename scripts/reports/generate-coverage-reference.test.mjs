@@ -492,8 +492,11 @@ test("atteste les quatre scopes lorsque chaque producteur publie une preuve CI e
     if (["node", "python"].includes(scope)) {
       assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, scope);
     } else {
-      assert.equal(reference.scopes.find((entry) => entry.scope === scope)?.state, "CI_EXACT_SHA", scope);
-      assert.equal(reference.provenance[scope]?.validation?.state, "CI_EXACT_SHA", scope);
+      const scopeResult = reference.scopes.find((entry) => entry.scope === scope);
+      const validation = reference.provenance[scope]?.validation;
+      const diagnostics = JSON.stringify(validation?.diagnostics ?? []);
+      assert.equal(scopeResult?.state, "CI_EXACT_SHA", `${scope}: ${diagnostics}`);
+      assert.equal(validation?.state, "CI_EXACT_SHA", `${scope}: ${diagnostics}`);
     }
   }
 });
