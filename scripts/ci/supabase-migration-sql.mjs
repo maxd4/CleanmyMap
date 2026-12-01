@@ -145,6 +145,30 @@ function topLevelMutation(statement) {
     || (/^do\b/i.test(statement) && MUTATION_PATTERN.test(statement));
 }
 
+function containsDynamicSqlExecution(statement) {
+  if (/^\s*(?:do\b|create\s+(?:or\s+replace\s+)?(?:function|procedure)\b)/i.test(statement)) {
+    return /\bexecute\s+(?!on\b)/i.test(statement);
+  }
+  return /\bexecute\s+(?:format\s*\(|replace\s*\(|['"]|\()/i.test(statement);
+}
+
+function declaredDollarQuotedText(statement, variable) {
+  const declaration = new RegExp(`\\b${variable}\\s+constant\\s+text\\s*:=\\s*\\$([a-z_][a-z0-9_]*)\\$([\\s\\S]*?)\\$\\1\\$`, "i");
+  return statement.match(declaration)?.[2] ?? null;
+}
+
+function replacesAuthorizationGuardDynamically(statement) {
+  const replacement = statement.match(/\bexecute\s+replace\s*\(\s*(?<definition>[a-z_][a-z0-9_]*)\s*,\s*(?<oldGuard>[a-z_][a-z0-9_]*)\s*,\s*(?<newGuard>[a-z_][a-z0-9_]*)\s*\)/i);
+  if (!replacement) return false;
+  const { definition, oldGuard, newGuard } = replacement.groups;
+  if (!new RegExp(`\\b${definition}\\s*:=\\s*pg_get_functiondef\\s*\\(`, "i").test(statement)) return false;
+  const oldText = declaredDollarQuotedText(statement, oldGuard);
+  const newText = declaredDollarQuotedText(statement, newGuard);
+  const authorizationPredicate = /(?:auth\.(?:role|uid)\s*\(|current_setting\s*\(\s*['"]request\.jwt\.claim(?:\.role)?['"])/i;
+  return Boolean(oldText && newText && oldText !== newText
+    && authorizationPredicate.test(oldText) && authorizationPredicate.test(newText));
+}
+
 const approvalManifest = JSON.parse(readFileSync(new URL("./supabase-migration-approvals.json", import.meta.url), "utf8"));
 if (approvalManifest.version !== 1 || !Array.isArray(approvalManifest.approvals)) {
   throw new Error("Supabase migration approval manifest has an unsupported schema.");
@@ -170,9 +194,19 @@ export function classifyMigrationSql(sql = "", migration = null) {
   let destructive = false;
   let embeddedDml = false;
   let reviewRequired = false;
+  let authorizationChanges = false;
   const classifications = [];
 
   for (const statement of statements) {
+    if (containsDynamicSqlExecution(statement)) {
+      if (replacesAuthorizationGuardDynamically(statement)) {
+        authorizationChanges = true;
+        classifications.push("DYNAMIC_AUTHORIZATION");
+      } else {
+        reviewRequired = true;
+        classifications.push("REVIEW_REQUIRED");
+      }
+    }
     if (functionStatement(statement)) {
       if (functionBodyMutation(statement)) {
         embeddedDml = true;
@@ -185,10 +219,6 @@ export function classifyMigrationSql(sql = "", migration = null) {
       destructive ||= DESTRUCTIVE_PATTERN.test(statement);
       classifications.push("EXECUTED_DML");
       continue;
-    }
-    if (/\b(?:execute\s+format|execute\s+'|execute\s*\()/i.test(statement)) {
-      reviewRequired = true;
-      classifications.push("REVIEW_REQUIRED");
     }
     if (DESTRUCTIVE_PATTERN.test(statement)) {
       destructive = true;
@@ -204,6 +234,7 @@ export function classifyMigrationSql(sql = "", migration = null) {
     destructive,
     embeddedDml,
     reviewRequired,
+    authorizationChanges,
     ...(approvedBackfill ? { reviewedDataMutation: approvedBackfill.id, approval: approvedBackfill } : {}),
     classification: [...new Set(classifications)],
   };

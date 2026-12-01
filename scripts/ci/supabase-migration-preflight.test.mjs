@@ -52,7 +52,7 @@ test("classifies RPC DML as embedded and migration DML as executed", () => {
   const rpc = classifyMigrationSql("create function public.write_row() returns void language plpgsql as $$ begin insert into public.rows(id) values (1); end $$;");
   assert.equal(rpc.dataMutation, false);
   assert.equal(rpc.embeddedDml, true);
-  assert.deepEqual(classifyMigrationSql("insert into public.rows(id) values (1); update public.rows set id = 2;"), { dataMutation: true, destructive: false, embeddedDml: false, reviewRequired: false, classification: ["EXECUTED_DML"] });
+  assert.deepEqual(classifyMigrationSql("insert into public.rows(id) values (1); update public.rows set id = 2;"), { dataMutation: true, destructive: false, embeddedDml: false, reviewRequired: false, authorizationChanges: false, classification: ["EXECUTED_DML"] });
   assert.equal(classifyMigrationSql("do $$ begin delete from public.rows; end $$;").dataMutation, true);
 });
 
@@ -426,9 +426,25 @@ test("classifies effective migration changes instead of risk words in comments",
   }
 });
 
+test("classifies dynamic EXECUTE replace of privileged function guards as sensitive", () => {
+  const migration = readLocalMigrations().find(({ id }) => id === "20261122000007");
+  assert.ok(migration, "the published service-role compatibility migration must be present");
+  assert.equal(migration.authorizationChanges, true);
+  assert.equal(migration.reviewRequired, false);
+  assert.ok(migration.classification.includes("DYNAMIC_AUTHORIZATION"));
+  assert.equal(migration.riskClass, "SENSITIVE");
+  assert.equal(migration.dataMutation, false);
+
+  const uncertainDynamicSql = classifyMigrationSql("do $$ begin execute v_generated_sql; end $$;");
+  assert.equal(uncertainDynamicSql.authorizationChanges, false);
+  assert.equal(uncertainDynamicSql.reviewRequired, true);
+  assert.ok(uncertainDynamicSql.classification.includes("REVIEW_REQUIRED"));
+});
+
 test("ordinary pending migrations reach READY_TO_APPLY without ephemeral PostgreSQL evidence", () => {
-  const pending = ["20261201000001"];
-  const ordinary = { id: pending[0], ...classifyMigrationSql("alter table public.actions add column if not exists note text;") };
+  const ordinary = readLocalMigrations().find(({ id }) => id === "20260913000001");
+  assert.ok(ordinary, "the real additive department-attribution migration must be present");
+  const pending = [ordinary.id];
   assert.equal(classifyMigrationRisk(ordinary), "ORDINARY");
   const summary = evaluatePreflight({
     ...readyContext,

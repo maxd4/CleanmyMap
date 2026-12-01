@@ -215,6 +215,7 @@ export function classifyMigrationRisk(analysis) {
   if (analysis?.reviewRequired || analysis?.destructive || analysis?.dataMutation
     || analysis?.forwardDependencies?.length || analysis?.sqlContractIssues?.length) return "REVIEW_REQUIRED";
   if (analysis?.reviewedDataMutation || analysis?.approval?.proofs?.length
+    || analysis?.authorizationChanges
     || analysis?.rlsPolicyChanges || analysis?.grantChanges || analysis?.triggerChanges
     || analysis?.securityDefinerChanges || analysis?.transactionLockChanges
     || analysis?.integrityChanges) return "SENSITIVE";
