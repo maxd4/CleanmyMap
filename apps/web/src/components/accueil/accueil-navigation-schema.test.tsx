@@ -11,7 +11,7 @@ describe("HomeNavigationSchema", () => {
     const html = renderToStaticMarkup(<HomeNavigationSchema />);
 
     expect(html).toContain('data-homepage-section="navigation"');
-    expect(html).toContain("bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-600 bg-clip-text");
+    expect(html).toContain("text-emerald-950");
     expect(html).toContain("L&#x27;union fait la force");
     expect(html).toContain("whitespace-nowrap");
     expect(html).toContain("text-black");

@@ -431,17 +431,32 @@ async function inspectRenderedTextContrast(page: Page) {
     return { candidates, exemptions, unavailable, numericTextCandidates, numericTextFilteredAsPictogram, viewport: { width: innerWidth, height: innerHeight } };
   });
 
-  const measurementStyle = await page.addStyleTag({
-    content: [
-      "body *, body *::before, body *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
-      "body input::placeholder, body textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
-    ].join("\n"),
+  await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      if (node.textContent?.trim() && node.parentElement?.namespaceURI === "http://www.w3.org/1999/xhtml") textNodes.push(node);
+    }
+    for (const node of textNodes) {
+      const mask = document.createElement("span");
+      mask.dataset.i3TextMask = "true";
+      mask.style.visibility = "hidden";
+      node.parentNode?.replaceChild(mask, node);
+      mask.appendChild(node);
+    }
   });
   let maskedTextScreenshot: Buffer;
   try {
     maskedTextScreenshot = await page.screenshot();
   } finally {
-    await measurementStyle.evaluate((style) => style.remove());
+    await page.evaluate(() => {
+      for (const mask of document.querySelectorAll<HTMLElement>("[data-i3-text-mask='true']")) {
+        const text = mask.firstChild;
+        if (text) mask.parentNode?.insertBefore(text, mask);
+        mask.remove();
+      }
+    });
   }
   const { data, info } = await sharp(maskedTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const scaleX = info.width / inspection.viewport.width;

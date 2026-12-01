@@ -282,7 +282,7 @@ export function HomeNavigationSchema() {
         <header className="mx-auto text-center">
           <h2
             id="home-navigation-title"
-            className="whitespace-nowrap bg-gradient-to-r from-emerald-500 via-sky-500 to-violet-600 bg-clip-text text-[clamp(2rem,4.4vw,5rem)] font-black leading-none tracking-[-0.03em] text-transparent"
+            className="whitespace-nowrap text-emerald-950 text-[clamp(2rem,4.4vw,5rem)] font-black leading-none tracking-[-0.03em]"
           >
             L&apos;union fait la force
           </h2>
