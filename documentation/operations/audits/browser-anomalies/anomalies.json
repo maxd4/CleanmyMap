@@ -11,7 +11,7 @@
         "firefox": 14,
         "webkit": 8
       },
-      "source": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+      "source": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
       "evidenceLimit": "Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé."
     }
   ],
@@ -86,7 +86,7 @@
         {
           "sha": "121dbbd30544166ba3e180d549110fe77e534038",
           "scenario": "npm run test:e2e:compat — campagne isolée",
-          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
           "signatureId": null
         }
       ],
@@ -212,7 +212,7 @@
         {
           "sha": "121dbbd30544166ba3e180d549110fe77e534038",
           "scenario": "npm run test:e2e:compat — campagne isolée",
-          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
           "signatureId": null
         }
       ],
@@ -270,7 +270,7 @@
         {
           "sha": "121dbbd30544166ba3e180d549110fe77e534038",
           "scenario": "npm run test:e2e:compat — campagne isolée",
-          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
           "signatureId": null
         }
       ],
@@ -328,7 +328,7 @@
         {
           "sha": "121dbbd30544166ba3e180d549110fe77e534038",
           "scenario": "npm run test:e2e:compat — campagne isolée",
-          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
           "signatureId": null
         }
       ],
@@ -764,7 +764,7 @@
         {
           "sha": "121dbbd30544166ba3e180d549110fe77e534038",
           "scenario": "npm run test:e2e:compat — campagne isolée",
-          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md",
           "signatureId": null
         }
       ],

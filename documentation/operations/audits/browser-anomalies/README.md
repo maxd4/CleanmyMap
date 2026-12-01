@@ -7,7 +7,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 ## Campagnes historiques importées
 
 - compatibility-2026-12-01-121dbbd — 101/129 PASS, 28 FAIL (Chromium 6, Firefox 14, WebKit 8).
-  - Source : documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign. Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé.
+  - Source : documentation/specs/cross-platform-compatibility/README_CODEX.md. Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé.
 
 ## Anomalies ouvertes et suivies
 
@@ -30,7 +30,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : Les assertions comparent les paramètres URL selon le contrat et tolèrent les écarts géométriques compatibles avec la précision mesurée.
 - Observé : Une comparaison d’ordre de paramètres URL et un écart géométrique inférieur à 0,00002 px ont échoué.
 - Diagnostic : hypothèse non prouvée — Ces échecs sont compatibles avec une assertion trop stricte ; aucun défaut navigateur n’est démontré.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-4B6E627EDC67 — OPEN · P2 · test
@@ -63,7 +63,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : Les chunks JavaScript du chat sont servis avec un type MIME exécutable.
 - Observé : Trois chargements de chunk chat Firefox ont été observés en MIME `text/plain`.
 - Diagnostic : hypothèse non prouvée — Le symptôme HTTP est rapporté, mais sa cause et son rattachement au runtime applicatif ou au serveur candidat ne sont pas établis.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-883741C7A015 — INVESTIGATING · P2 · test
@@ -74,7 +74,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : Les parcours ciblés utilisent des sélecteurs présents et des fixtures correspondant à l’état affiché.
 - Observé : Des sélecteurs Annuaire/Partenaires et du formulaire Terrain étaient absents dans les tests publics.
 - Diagnostic : hypothèse non prouvée — Le rapport historique ne permet pas de trancher entre dérive du test, fixture et contrat de surface.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-8A138724BD03 — INVESTIGATING · P2 · infrastructure
@@ -85,7 +85,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : La navigation et les interactions de consentement terminent dans les délais du scénario.
 - Observé : Des navigations et interactions de consentement ont expiré dans la campagne.
 - Diagnostic : hypothèse non prouvée — Un timeout est observé, mais les diagnostics disponibles ne permettent pas de distinguer lenteur du test, runner ou défaut runtime.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-8E3F08BBD7D8 — OPEN · P2 · test
@@ -195,7 +195,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.
 - Observé : Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.
 - Diagnostic : hypothèse non prouvée — Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ## Actualisation et sélection
