@@ -50,6 +50,9 @@ ou à bypasser un ruleset ne suffit pas à autoriser l'opération : l'identité 
 la permission explicite doivent correspondre à la règle concernée selon R11.
 Le worktree partagé peut contenir des changements d'autres writers : ils
 restent hors du commit de ChatGPT sauf attribution et validation explicites.
+Appliquer la protection des fichiers dirty et la reprise obligatoire des
+commits existants au début et à la fin de chaque lot selon R07/R09 et les
+modalités MAIN-ONLY d'`AGENTS.md`, sans confondre synchronisation et staging.
 Pour chaque lot, exécuter avant commit les contrôles rapides et longs requis sur
 un candidat immuable dérivé d'un index isolé. Si le candidat passe, le commiter
 et le pousser immédiatement ; une clôture partielle doit inventorier les
