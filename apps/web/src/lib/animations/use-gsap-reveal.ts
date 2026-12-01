@@ -1,6 +1,5 @@
 "use client";
 
-import type { Context } from "gsap";
 import type { RefObject } from "react";
 import { useEffect } from "react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
@@ -68,7 +67,7 @@ export function useGsapReveal(
       return;
     }
 
-    let ctx: Context | null = null;
+    let ctx: ReturnType<typeof import("gsap").default.context> | null = null;
     let disposed = false;
     let restoring = false;
     let frameId: number | null = null;
