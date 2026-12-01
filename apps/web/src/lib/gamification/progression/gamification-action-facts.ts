@@ -196,7 +196,7 @@ export async function buildActionFacts(
       if (fact.mechanicId !== "organisation" || fact.sourceTable !== "actions") return [];
       const action = validatedActions.find((row) => row.id === fact.sourceId);
       return action?.data_provenance === "real" && action.moderation_visibility !== "hidden"
-        ? [{ ownerId: userId, kind: "organization" as const, sourceId: action.id, occurredOn: fact.occurredOn, actionId: action.id }]
+        ? [{ ownerId: userId, kind: "organization" as const, sourceId: action.id, occurredOn: fact.occurredOn, actionId: action.id, organizerCount: Number(fact.metadata?.organizerCount) }]
         : [];
     }),
   ];

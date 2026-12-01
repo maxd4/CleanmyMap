@@ -138,6 +138,25 @@ describe("canonical action source facts", () => {
     ]));
   });
 
+  it("carries the canonical co-organizer count with the owned organization proof", async () => {
+    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1", "user-2", "user-3"]);
+    const row = action("shared-action", "2026-10-01", { data_provenance: "real" });
+    const result = await buildActionFacts(
+      supabaseWithoutParticipants() as never,
+      "user-1",
+      [row],
+      new Set([row.id]),
+    );
+
+    expect(result.engagementProofs).toContainEqual(expect.objectContaining({
+      ownerId: "user-1",
+      kind: "organization",
+      actionId: "shared-action",
+      organizerCount: 3,
+      occurredOn: "2026-10-01",
+    }));
+  });
+
   it("rejects missing organizer and participant evidence instead of returning partial facts", async () => {
     const row = action("action-1", "2026-10-01");
     mocks.loadCanonicalActionOrganizerIdsForAction.mockRejectedValueOnce(new Error("organizer unavailable"));

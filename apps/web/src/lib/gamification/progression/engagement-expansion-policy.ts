@@ -14,6 +14,8 @@ export type QualifiedProof = {
   sourceId: string;
   occurredOn: string;
   actionId?: string;
+  /** Exact canonical organizer cardinality for organization evidence. */
+  organizerCount?: number;
 };
 export type CompleteProofSnapshot = {
   ownerId: string;
