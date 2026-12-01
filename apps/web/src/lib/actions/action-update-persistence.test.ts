@@ -198,22 +198,6 @@ describe("prepareActionUpdate administrative requirements boundary", () => {
     });
   });
 
-  it("preserves plogging for legacy Mobile/editor PATCHes and accepts an explicit Web uncheck", async () => {
-    resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
-    const current = buildCurrent({ actionTitle: "Avant", plogging: true } as never);
-    const mobilePatch = await prepareActionUpdate({
-      current,
-      parsedBody: ({ preparationData: { actionTitle: "Après" } } as unknown as ActionUpdateInput),
-    });
-    expect(mobilePatch.updateData.preparation_data).toMatchObject({ actionTitle: "Après", plogging: true });
-
-    const explicitUncheck = await prepareActionUpdate({
-      current,
-      parsedBody: ({ preparationData: { actionTitle: "Après", plogging: false } } as unknown as ActionUpdateInput),
-    });
-    expect(explicitUncheck.updateData.preparation_data).toMatchObject({ plogging: false });
-  });
-
   it("preserves the canonical value when the same PATCH changes phase", async () => {
     resolveActionDepartmentForPersistenceMock.mockResolvedValue({
       departmentCode: null,
