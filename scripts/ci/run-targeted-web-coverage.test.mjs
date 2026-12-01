@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { buildVitestArguments, escapeCoverageGlobPath } from "./targeted-web-coverage-command.mjs";
-import { resolveVoluntaryZoneFiles } from "./run-targeted-web-coverage.mjs";
+import { normalizeVitestTestReportPaths, resolveVoluntaryZoneFiles } from "./run-targeted-web-coverage.mjs";
 
 test("targeted Vitest paths and V8 includes use the derived src-relative file once", () => {
   const arguments_ = buildVitestArguments({ fullSuite: false, files: ["src/lib/reports/report.ts"] });
@@ -31,6 +31,23 @@ test("suspended V8 still runs targeted behavioral tests without a coverage provi
   assert.deepEqual(arguments_.slice(0, 3), ["vitest", "related", "src/lib/reports/report.ts"]);
   assert.ok(!arguments_.includes("--coverage"));
   assert.ok(arguments_.includes("--reporter=json"));
+});
+
+test("the dynamic candidate report uses canonical source paths for durable behavioral proofs", () => {
+  const report = normalizeVitestTestReportPaths({
+    testResults: [
+      { name: "C:/repo/artifacts/candidate/tree/apps/web/src/lib/actions/action.test.ts", status: "passed" },
+      { name: "C:/repo/artifacts/candidate/tree/apps/web/node_modules/external.test.ts", status: "passed" },
+      { name: "C:/external/foreign.test.ts", status: "passed" },
+    ],
+  }, {
+    materializedRoot: "C:/repo/artifacts/candidate/tree",
+    canonicalRoot: "C:/repo",
+  });
+
+  assert.equal(report.testResults[0].name, "C:/repo/apps/web/src/lib/actions/action.test.ts");
+  assert.equal(report.testResults[1].name, "C:/repo/apps/web/node_modules/external.test.ts");
+  assert.equal(report.testResults[2].name, "C:/external/foreign.test.ts");
 });
 
 test("la mesure volontaire accepte uniquement des fichiers runtime Web présents au candidat", () => {

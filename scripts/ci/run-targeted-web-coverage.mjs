@@ -67,6 +67,21 @@ export function resolveVoluntaryZoneFiles({ requestedFiles, candidateSha, blobHa
   return files;
 }
 
+export function normalizeVitestTestReportPaths(report, { materializedRoot, canonicalRoot } = {}) {
+  if (!Array.isArray(report?.testResults)) throw new Error("VITEST_REPORT_TEST_RESULTS_REQUIRED");
+  const sourceRoot = path.resolve(materializedRoot ?? process.cwd());
+  const targetRoot = path.resolve(canonicalRoot ?? sourceRoot);
+  return {
+    ...report,
+    testResults: report.testResults.map((result) => {
+      const sourcePath = path.resolve(sourceRoot, String(result.name ?? ""));
+      const relativePath = path.relative(sourceRoot, sourcePath);
+      if (relativePath === ".." || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) return result;
+      return { ...result, name: path.resolve(targetRoot, relativePath).replaceAll("\\", "/") };
+    }),
+  };
+}
+
 async function runVitest({ fullSuite, files, candidateSha, coverageEnabled = true, argv = process.argv }) {
   const webRoot = path.join(repositoryRoot, "apps/web");
   const reportPath = path.join(webRoot, "coverage/coverage-related-results.json");
@@ -290,7 +305,11 @@ function captureVitestExecution(context, vitest, { root = repositoryRoot, persis
   if (context.testReport && context.reportRoot) {
     fs.mkdirSync(context.reportRoot, { recursive: true });
     const archivedReport = path.join(context.reportRoot, "vitest-test-report.json");
-    fs.copyFileSync(vitest.reportPath, archivedReport);
+    context.testReport = normalizeVitestTestReportPaths(context.testReport, {
+      materializedRoot: root,
+      canonicalRoot: process.env.CMM_CANONICAL_REPO_ROOT || root,
+    });
+    fs.writeFileSync(archivedReport, `${JSON.stringify(context.testReport)}\n`, "utf8");
     context.testReportPath = archivedReport;
     const reportHash = createHash("sha256").update(fs.readFileSync(archivedReport)).digest("hex");
     fs.writeFileSync(path.join(context.reportRoot, "vitest-test-report.identity.json"), `${JSON.stringify({
@@ -515,7 +534,7 @@ export async function runTargetedWebCoverage({
     const vitest = await runVitestFn({ fullSuite, files: context.files, candidateSha, coverageEnabled, argv });
     if (!captureVitestExecution(context, vitest, { root, persist: persistDiagnosticFn })) return context;
     try {
-      context.testManifest = createTestManifestFn({ reportPath: vitest.reportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: root, blobHashFn });
+      context.testManifest = createTestManifestFn({ reportPath: context.testReportPath, candidateSha, baseSha, method, execution: vitest.execution, repositoryRoot: proofRepositoryRoot, blobHashFn });
     } catch (error) {
       console.warn(`BEHAVIORAL_PROOF_NOT_RECORDED: ${error instanceof Error ? error.message : String(error)}`);
     }
