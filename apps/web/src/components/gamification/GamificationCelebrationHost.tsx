@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import confetti from "canvas-confetti";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { useEffect, useRef, useState } from "react";
 import GamificationToast from "./GamificationToast";
 import {
@@ -75,7 +75,7 @@ function playCelebrationTone(tone: GamificationCelebrationTone) {
   }
 }
 
-function fireConfetti(tone: GamificationCelebrationTone) {
+async function fireConfetti(tone: GamificationCelebrationTone, isActive: () => boolean) {
   if (typeof window === "undefined") {
     return;
   }
@@ -84,6 +84,9 @@ function fireConfetti(tone: GamificationCelebrationTone) {
   if (reducedMotion) {
     return;
   }
+
+  const { default: confetti } = await import("canvas-confetti");
+  if (!isActive() || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
   const colors = CONFETTI_COLORS[tone];
   const burst = {
@@ -120,7 +123,11 @@ function fireConfetti(tone: GamificationCelebrationTone) {
 
 export function GamificationCelebrationHost() {
   const [toast, setToast] = useState<CelebrationState | null>(null);
-  const soundPlayedRef = useRef<number | null>(null);
+  const { displayMode, hasResolvedClientPreferences } = useSitePreferences();
+  const reducedMotion = useReducedMotion();
+  const canCelebrate = hasResolvedClientPreferences && displayMode === "exhaustif" && !reducedMotion;
+  const staticToast = !hasResolvedClientPreferences || displayMode === "sobre" || Boolean(reducedMotion);
+  const handledToastRef = useRef<CelebrationState | null>(null);
   const recentKeysRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
@@ -166,16 +173,6 @@ export function GamificationCelebrationHost() {
       return;
     }
 
-    const shouldPlaySound = toast.sound !== false && soundPlayedRef.current !== toast.id;
-    if (shouldPlaySound) {
-      soundPlayedRef.current = toast.id;
-      playCelebrationTone(toast.tone ?? "generic");
-    }
-
-    if (toast.confetti !== false) {
-      fireConfetti(toast.tone ?? "generic");
-    }
-
     const timeout = window.setTimeout(
       () => setToast(null),
       toast.durationMs ?? 4200,
@@ -183,6 +180,20 @@ export function GamificationCelebrationHost() {
 
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  useEffect(() => {
+    if (!toast || handledToastRef.current === toast) return;
+    handledToastRef.current = toast;
+    if (!canCelebrate || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    let active = true;
+    if (toast.sound !== false) playCelebrationTone(toast.tone ?? "generic");
+    if (toast.confetti !== false) {
+      void fireConfetti(toast.tone ?? "generic", () => active).catch(() => {
+        console.warn("Animation de célébration indisponible.");
+      });
+    }
+    return () => { active = false; };
+  }, [toast, canCelebrate]);
 
   const renderedToast = toast;
 
@@ -195,10 +206,10 @@ export function GamificationCelebrationHost() {
       <motion.div
         key={renderedToast.id}
         data-motion-role="transient"
-        initial={{ opacity: 0, y: 18, scale: 0.96 }}
+        initial={staticToast ? false : canCelebrate ? { opacity: 0, y: 18, scale: 0.96 } : { opacity: 0 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 16, scale: 0.98 }}
-        transition={{ type: "spring", damping: 24, stiffness: 320 }}
+        exit={staticToast ? { opacity: 1 } : canCelebrate ? { opacity: 0, y: 16, scale: 0.98 } : { opacity: 0 }}
+        transition={staticToast ? { duration: 0 } : canCelebrate ? { type: "spring", damping: 24, stiffness: 320 } : { duration: 0.15 }}
         className="fixed bottom-4 right-4 z-[95] w-[min(24rem,calc(100vw-2rem))]"
       >
         <GamificationToast

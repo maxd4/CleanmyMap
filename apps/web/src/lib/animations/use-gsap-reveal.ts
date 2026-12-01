@@ -1,12 +1,9 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type gsap from "gsap";
 import type { RefObject } from "react";
 import { useEffect } from "react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
-
-gsap.registerPlugin(ScrollTrigger);
 
 type UseGsapRevealOptions = {
   selector?: string;
@@ -23,7 +20,6 @@ type UseGsapRevealOptions = {
 
 const LAYOUT_REFRESH_DELAY_FRAMES = 2;
 const REVEAL_FAILSAFE_DELAY_MS = 1800;
-const MINIMAL_REVEAL_MAX_DURATION = 0.2;
 
 function clearRevealStyles(targets: HTMLElement[]): void {
   for (const target of targets) {
@@ -36,7 +32,7 @@ export function useGsapReveal(
   scopeRef: RefObject<HTMLElement | null>,
   options: UseGsapRevealOptions = {},
 ) {
-  const { displayMode } = useSitePreferences();
+  const { displayMode, hasResolvedClientPreferences } = useSitePreferences();
   const {
     selector = "[data-gsap-reveal]",
     start = "top 80%",
@@ -49,16 +45,6 @@ export function useGsapReveal(
     ease = "power3.out",
     once = true,
   } = options;
-
-  const isMinimalDisplayMode = displayMode === "minimaliste";
-  const isStaticDisplayMode = displayMode === "sobre";
-  const revealDuration = isMinimalDisplayMode
-    ? Math.min(Math.max(duration, 0), MINIMAL_REVEAL_MAX_DURATION)
-    : duration;
-  const revealDelay = isMinimalDisplayMode ? 0 : delay;
-  const revealStagger = isMinimalDisplayMode ? 0 : stagger;
-  const revealX = isMinimalDisplayMode ? undefined : x;
-  const revealY = isMinimalDisplayMode ? undefined : y;
 
   useEffect(() => {
     const root = scopeRef.current;
@@ -76,7 +62,7 @@ export function useGsapReveal(
     clearRevealStyles(targets);
 
     if (
-      isStaticDisplayMode ||
+      !hasResolvedClientPreferences || displayMode !== "exhaustif" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
@@ -85,6 +71,7 @@ export function useGsapReveal(
     let ctx: gsap.Context | null = null;
     let disposed = false;
     let restoring = false;
+    let frameId: number | null = null;
     let refreshFrameId: number | null = null;
     let refreshFramesRemaining = LAYOUT_REFRESH_DELAY_FRAMES;
     let failsafeTimeoutId: number | null = null;
@@ -118,70 +105,81 @@ export function useGsapReveal(
       clearRevealStyles(targets);
     };
 
-    const requestLayoutRefresh = () => {
-      if (disposed) return;
-      if (refreshFramesRemaining > 0) {
-        refreshFramesRemaining -= 1;
-        refreshFrameId = window.requestAnimationFrame(requestLayoutRefresh);
-        return;
-      }
+    const startReveal = async () => {
+      const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
+        import("gsap"), import("gsap/ScrollTrigger"),
+      ]);
+      if (disposed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.registerPlugin(ScrollTrigger);
 
-      try {
-        // A single post-hydration refresh lets ScrollTrigger measure the
-        // final layout without introducing a permanent refresh loop.
-        ScrollTrigger.refresh(true);
-      } catch {
-        restoreVisible();
-      }
-    };
-
-    const frameId = window.requestAnimationFrame(() => {
-      if (disposed) return;
-
-      ctx = gsap.context(() => {
-        try {
-          gsap.fromTo(
-            targets,
-            {
-              opacity: 0,
-              ...(revealX === undefined ? {} : { x: revealX }),
-              ...(revealY === undefined ? {} : { y: revealY }),
-            },
-            {
-              opacity: 1,
-              ...(revealX === undefined ? {} : { x: 0 }),
-              ...(revealY === undefined ? {} : { y: 0 }),
-              duration: revealDuration,
-              delay: revealDelay,
-              ease,
-              stagger: revealStagger,
-              clearProps: "opacity,transform",
-              immediateRender: false,
-              onComplete: finishVisible,
-              onInterrupt: restoreVisible,
-              scrollTrigger: {
-                trigger: root,
-                start,
-                end,
-                once,
-              },
-            },
-          );
+      const requestLayoutRefresh = () => {
+        if (disposed) return;
+        if (refreshFramesRemaining > 0) {
+          refreshFramesRemaining -= 1;
           refreshFrameId = window.requestAnimationFrame(requestLayoutRefresh);
-          failsafeTimeoutId = window.setTimeout(() => {
-            if (targets.some((target) => target.style.opacity === "0")) {
-              restoreVisible();
-            }
-          }, REVEAL_FAILSAFE_DELAY_MS);
+          return;
+        }
+
+        try {
+          // A single post-hydration refresh lets ScrollTrigger measure the
+          // final layout without introducing a permanent refresh loop.
+          ScrollTrigger.refresh(true);
         } catch {
           restoreVisible();
         }
-      }, root);
+      };
+
+      frameId = window.requestAnimationFrame(() => {
+        if (disposed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        ctx = gsap.context(() => {
+          try {
+            gsap.fromTo(
+              targets,
+              {
+                opacity: 1,
+                ...(x === undefined ? {} : { x: x }),
+                ...(y === undefined ? {} : { y: y }),
+              },
+              {
+                opacity: 1,
+                ...(x === undefined ? {} : { x: 0 }),
+                ...(y === undefined ? {} : { y: 0 }),
+                duration: duration,
+                delay: delay,
+                ease,
+                stagger: stagger,
+                clearProps: "opacity,transform",
+                immediateRender: false,
+                onComplete: finishVisible,
+                onInterrupt: restoreVisible,
+                scrollTrigger: {
+                  trigger: root,
+                  start,
+                  end,
+                  once,
+                },
+              },
+            );
+            refreshFrameId = window.requestAnimationFrame(requestLayoutRefresh);
+            failsafeTimeoutId = window.setTimeout(() => {
+              if (targets.some((target) => target.style.opacity === "0")) {
+                restoreVisible();
+              }
+            }, REVEAL_FAILSAFE_DELAY_MS);
+          } catch {
+            restoreVisible();
+          }
+        }, root);
+      });
+    };
+    void startReveal().catch(() => {
+      if (!disposed) restoreVisible();
     });
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(frameId);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
       if (refreshFrameId !== null) {
         window.cancelAnimationFrame(refreshFrameId);
       }
@@ -191,13 +189,13 @@ export function useGsapReveal(
     displayMode,
     ease,
     end,
-    isStaticDisplayMode,
+    hasResolvedClientPreferences,
     once,
-    revealDelay,
-    revealDuration,
-    revealStagger,
-    revealX,
-    revealY,
+    delay,
+    duration,
+    stagger,
+    x,
+    y,
     scopeRef,
     selector,
     start,

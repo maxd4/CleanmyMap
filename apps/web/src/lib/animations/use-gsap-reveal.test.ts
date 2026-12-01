@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   activeCleanup: undefined as (() => void) | undefined,
+  ready: true,
   displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
   fromTo: vi.fn(),
   context: vi.fn((callback: () => void) => {
@@ -21,7 +22,7 @@ vi.mock("react", () => ({
 }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
-  useSitePreferences: () => ({ displayMode: mocks.displayMode }),
+  useSitePreferences: () => ({ displayMode: mocks.displayMode, hasResolvedClientPreferences: mocks.ready }),
 }));
 
 vi.mock("gsap", () => ({
@@ -76,12 +77,13 @@ function installWindow({ reducedMotion = false, runTimeouts = false } = {}) {
 function resetMocks() {
   vi.clearAllMocks();
   mocks.activeCleanup = undefined;
+  mocks.ready = true;
   mocks.displayMode = "exhaustif";
   mocks.fromTo.mockImplementation(() => undefined);
 }
 
 describe("useGsapReveal visibility contract", () => {
-  it("keeps the public reveal content visible without GSAP initialization", () => {
+  it("keeps the public reveal content visible without GSAP initialization", async () => {
     const baseCss = readFileSync(
       new URL("../../styles/base.css", import.meta.url),
       "utf8",
@@ -92,7 +94,7 @@ describe("useGsapReveal visibility contract", () => {
     );
   });
 
-  it("leaves content visible when reduced motion is requested", () => {
+  it("leaves content visible when reduced motion is requested", async () => {
     resetMocks();
     installWindow({ reducedMotion: true });
     const target = makeTarget();
@@ -102,12 +104,13 @@ describe("useGsapReveal visibility contract", () => {
       { current: makeRoot(target) },
       { x: 12, y: 20, stagger: 0.3, duration: 0.65, delay: 0.1, ease: "power2.out" },
     );
+    await vi.dynamicImportSettled();
 
     expect(target.style.opacity).toBe("");
     expect(mocks.fromTo).not.toHaveBeenCalled();
   });
 
-  it("keeps sobre mode static and never starts GSAP", () => {
+  it("keeps sobre mode static and never starts GSAP", async () => {
     resetMocks();
     mocks.displayMode = "sobre";
     installWindow();
@@ -115,22 +118,39 @@ describe("useGsapReveal visibility contract", () => {
     target.style.opacity = "0";
 
     useGsapReveal({ current: makeRoot(target) }, { x: 12, y: 20, stagger: 0.2 });
+    await vi.dynamicImportSettled();
 
     expect(target.style.opacity).toBe("");
     expect(mocks.fromTo).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the reveal scope has no target", () => {
+  it("does not register the engine before preferences resolve or after disposal", async () => {
+    resetMocks();
+    installWindow();
+    mocks.ready = false;
+    useGsapReveal({ current: makeRoot(makeTarget()) });
+    await vi.dynamicImportSettled();
+    expect(mocks.registerPlugin).not.toHaveBeenCalled();
+    mocks.ready = true;
+    useGsapReveal({ current: makeRoot(makeTarget()) });
+    mocks.activeCleanup?.();
+    await vi.dynamicImportSettled();
+    expect(mocks.registerPlugin).not.toHaveBeenCalled();
+    expect(mocks.fromTo).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the reveal scope has no target", async () => {
     resetMocks();
     installWindow();
 
     useGsapReveal({ current: makeRoot() });
+    await vi.dynamicImportSettled();
 
     expect(mocks.fromTo).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
-  it("takes possession only through GSAP and animates x/y back to visible", () => {
+  it("takes possession only through GSAP and animates x/y back to visible", async () => {
     resetMocks();
     installWindow();
     const target = makeTarget();
@@ -139,11 +159,12 @@ describe("useGsapReveal visibility contract", () => {
       { current: makeRoot(target) },
       { x: 12, y: 20, stagger: 0.3, duration: 0.65, delay: 0.1, ease: "power2.out" },
     );
+    await vi.dynamicImportSettled();
 
     expect(mocks.fromTo).toHaveBeenCalledTimes(1);
     const [targets, fromVars, toVars] = mocks.fromTo.mock.calls[0];
     expect(targets).toEqual([target]);
-    expect(fromVars).toMatchObject({ opacity: 0, x: 12, y: 20 });
+    expect(fromVars).toMatchObject({ opacity: 1, x: 12, y: 20 });
     expect(toVars).toMatchObject({
       opacity: 1,
       x: 0,
@@ -161,7 +182,7 @@ describe("useGsapReveal visibility contract", () => {
     expect(mocks.refresh).toHaveBeenCalledWith(true);
   });
 
-  it("keeps minimaliste motion short without displacement or decorative stagger", () => {
+  it("does not start decorative reveals in minimaliste", async () => {
     resetMocks();
     mocks.displayMode = "minimaliste";
     installWindow();
@@ -171,26 +192,20 @@ describe("useGsapReveal visibility contract", () => {
       { current: makeRoot(target) },
       { x: 120, y: 80, stagger: 0.4, duration: 0.65, delay: 0.3 },
     );
+    await vi.dynamicImportSettled();
 
-    const [, fromVars, toVars] = mocks.fromTo.mock.calls[0];
-    expect(fromVars).toEqual({ opacity: 0 });
-    expect(toVars).toMatchObject({
-      opacity: 1,
-      duration: 0.2,
-      delay: 0,
-      stagger: 0,
-    });
-    expect(toVars).not.toHaveProperty("x");
-    expect(toVars).not.toHaveProperty("y");
+    expect(mocks.fromTo).not.toHaveBeenCalled();
+    expect(mocks.registerPlugin).not.toHaveBeenCalled();
   });
 
-  it("restores visibility during cleanup and on remount", () => {
+  it("restores visibility during cleanup and on remount", async () => {
     resetMocks();
     installWindow();
     const target = makeTarget();
     const root = makeRoot(target);
 
     useGsapReveal({ current: root });
+    await vi.dynamicImportSettled();
     target.style.opacity = "0";
     mocks.activeCleanup?.();
 
@@ -198,29 +213,32 @@ describe("useGsapReveal visibility contract", () => {
     expect(target.style.removeProperty).toHaveBeenCalledWith("transform");
 
     useGsapReveal({ current: root });
+    await vi.dynamicImportSettled();
     expect(target.style.opacity).toBe("");
     expect(mocks.fromTo).toHaveBeenCalledTimes(2);
   });
 
-  it("cleans the previous reveal before a display mode change", () => {
+  it("cleans the previous reveal before a display mode change", async () => {
     resetMocks();
     installWindow();
     const target = makeTarget();
     const root = makeRoot(target);
 
     useGsapReveal({ current: root }, { x: 18, y: 18 });
+    await vi.dynamicImportSettled();
     target.style.opacity = "0";
     mocks.activeCleanup?.();
     expect(target.style.opacity).toBe("");
 
     mocks.displayMode = "sobre";
     useGsapReveal({ current: root }, { x: 18, y: 18 });
+    await vi.dynamicImportSettled();
 
     expect(target.style.opacity).toBe("");
     expect(mocks.fromTo).toHaveBeenCalledTimes(1);
   });
 
-  it("fails open when GSAP initialization throws", () => {
+  it("fails open when GSAP initialization throws", async () => {
     resetMocks();
     installWindow();
     const target = makeTarget();
@@ -230,11 +248,12 @@ describe("useGsapReveal visibility contract", () => {
     });
 
     useGsapReveal({ current: makeRoot(target) });
+    await vi.dynamicImportSettled();
 
     expect(target.style.opacity).toBe("");
   });
 
-  it("uses the failsafe when an animation leaves opacity at zero", () => {
+  it("uses the failsafe when an animation leaves opacity at zero", async () => {
     resetMocks();
     installWindow({ runTimeouts: true });
     const target = makeTarget();
@@ -243,6 +262,7 @@ describe("useGsapReveal visibility contract", () => {
     });
 
     useGsapReveal({ current: makeRoot(target) });
+    await vi.dynamicImportSettled();
 
     expect(target.style.opacity).not.toBe("0");
     expect(target.style.removeProperty).toHaveBeenCalledWith("opacity");

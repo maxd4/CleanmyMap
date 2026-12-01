@@ -1,3 +1,5 @@
+import { DISPLAY_MODE_DESCRIPTIONS, DISPLAY_MODE_LABELS, parseDisplayMode } from "@/lib/ui/preferences";
+
 type PersonalizationSnapshot = {
   localeLabel: string;
   themeLabel: string;
@@ -12,40 +14,14 @@ export function buildPersonalizationSnapshot(
 ): PersonalizationSnapshot {
   const fr = locale === "fr";
   const normalizedTheme = theme === "dark" ? "dark" : "mixed";
-  const normalizedDisplayMode =
-    displayMode === "minimaliste"
-      ? "minimaliste"
-      : displayMode === "sobre"
-        ? "sobre"
-        : "exhaustif";
+  const normalizedDisplayMode = parseDisplayMode(displayMode);
+  const language = fr ? "fr" : "en";
 
   return {
     localeLabel: fr ? "Français" : "English",
     themeLabel:
       normalizedTheme === "dark" ? (fr ? "Sombre" : "Dark") : fr ? "Mixte" : "Mixed",
-    displayModeLabel:
-      normalizedDisplayMode === "exhaustif"
-        ? fr
-          ? "Exhaustif"
-          : "Exhaustive"
-        : normalizedDisplayMode === "minimaliste"
-          ? fr
-            ? "Minimaliste"
-            : "Minimal"
-          : fr
-            ? "Sobre"
-            : "Calm",
-    displayModeHint:
-      normalizedDisplayMode === "exhaustif"
-        ? fr
-          ? "Charte premium complète active"
-          : "Full premium experience active"
-        : normalizedDisplayMode === "sobre"
-          ? fr
-            ? "Police système locale active"
-            : "Local system font active"
-          : fr
-            ? "Affichage simplifié actif"
-            : "Simplified display active",
+    displayModeLabel: DISPLAY_MODE_LABELS[normalizedDisplayMode][language],
+    displayModeHint: DISPLAY_MODE_DESCRIPTIONS[normalizedDisplayMode][language],
   };
 }

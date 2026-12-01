@@ -21,6 +21,18 @@ function matchingLabels(profile: AppProfile, query: string, displayMode?: "exhau
 }
 
 describe("global search matching", () => {
+  it("keeps discoverability and profile restrictions identical in the three modes", () => {
+    for (const profile of ["benevole", "coordinateur", "admin"] as const) {
+      for (const mode of ["minimaliste", "sobre"] as const) {
+        expect(itemsFor(profile, mode)).toEqual(itemsFor(profile));
+        expect(matchingLabels(profile, "plan du site", mode)).toContain("Sommaire");
+        expect(matchingLabels(profile, "back-office", mode)).toEqual(
+          matchingLabels(profile, "back-office"),
+        );
+      }
+    }
+  });
+
   it("matches non-visible site-map keywords in the accessible navigation index", () => {
     expect(matchingLabels("benevole", "plan du site")).toContain("Sommaire");
   });

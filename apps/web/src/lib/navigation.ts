@@ -123,49 +123,6 @@ type ProfileSpacePageMap = Record<
   Record<NavigationBlockId, NavigableRouteId[]>
 >;
 
-const SOBRE_ALLOWED_ROUTE_IDS = new Set<NavigableRouteId>([
-  "new",
-  "rejoindre-une-action",
-  "signalement",
-  "map",
-  "dashboard",
-  "feedback",
-  "methodologie",
-  "messagerie",
-  "annuaire",
-  "open-data",
-  "funding",
-  "reports",
-  "admin",
-  "pilotage",
-  "sponsor",
-  "elus",
-  "learn-comprendre",
-  "learn-sentrainer",
-  "learn-bonnes-pratiques",
-]);
-
-const MINIMALISTE_ALLOWED_ROUTE_IDS = new Set<NavigableRouteId>([
-  "new",
-  "rejoindre-une-action",
-  "signalement",
-  "map",
-  "dashboard",
-  "feedback",
-  "methodologie",
-  "messagerie",
-  "annuaire",
-  "open-data",
-  "funding",
-  "admin",
-  "pilotage",
-  "sponsor",
-  "elus",
-  "learn-comprendre",
-  "learn-sentrainer",
-  "learn-bonnes-pratiques",
-]);
-
 const ACT_VISIBLE_ROUTE_IDS: NavigableRouteId[] = [
   "rejoindre-une-action",
   "new",
@@ -222,19 +179,6 @@ function toNavItem(rubrique: Rubrique): NavigationItem {
   };
 }
 
-function isRouteAllowedByDisplayMode(
-  routeId: NavigableRouteId,
-  displayMode: DisplayMode,
-): boolean {
-  if (displayMode === "exhaustif") {
-    return true;
-  }
-  if (displayMode === "sobre") {
-    return SOBRE_ALLOWED_ROUTE_IDS.has(routeId);
-  }
-  return MINIMALISTE_ALLOWED_ROUTE_IDS.has(routeId);
-}
-
 function getDisplayModeLabel(displayMode: DisplayMode, locale: Locale): string {
   if (displayMode === "sobre") {
     return locale === "fr" ? "mode sobre" : "calm mode";
@@ -247,14 +191,12 @@ function getDisplayModeLabel(displayMode: DisplayMode, locale: Locale): string {
 
 function getMappedRubriquesForProfile(
   profile: AppProfile,
-  displayMode: DisplayMode,
   locale: Locale = "fr",
 ): Rubrique[] {
   const routeIds = new Set<NavigableRouteId>(
     Object.values(PARCOURS_SPACE_PAGE_MAP[profile]).flatMap((ids) => ids),
   );
   return [...routeIds]
-    .filter((id) => isRouteAllowedByDisplayMode(id, displayMode))
     .map((id) => RUBRIQUE_BY_ID.get(id))
     .filter((rubrique): rubrique is Rubrique => Boolean(rubrique))
     .filter((rubrique) => rubrique.availability === "available")
@@ -267,11 +209,12 @@ function getMappedRubriquesForProfile(
 
 export function getNavigationCategoriesForProfile(
   profile: AppProfile,
-  displayMode: DisplayMode = "exhaustif",
+  _displayMode: DisplayMode = "exhaustif",
   locale: Locale = "fr",
 ): NavigationCategory[] {
+  void _displayMode;
   const allowedRoutes = new Set(
-    getMappedRubriquesForProfile(profile, displayMode, locale).map(
+    getMappedRubriquesForProfile(profile, locale).map(
       (item) => item.route,
     ),
   );
@@ -294,11 +237,12 @@ export function getNavigationCategoriesForProfile(
 
 export function getNavigationSpacesForProfile(
   profile: AppProfile,
-  displayMode: DisplayMode = "exhaustif",
+  _displayMode: DisplayMode = "exhaustif",
   locale: Locale = "fr",
 ): NavigationSpace[] {
+  void _displayMode;
   const byId = new Map<RouteId, Rubrique>(
-    getMappedRubriquesForProfile(profile, displayMode, locale).map((item) => [
+    getMappedRubriquesForProfile(profile, locale).map((item) => [
       item.id,
       item,
     ]),
@@ -306,7 +250,6 @@ export function getNavigationSpacesForProfile(
 
   const spaces = FIXED_SPACE_ORDER.map((spaceId) => {
     const items = PARCOURS_SPACE_PAGE_MAP[profile][spaceId]
-      .filter((id) => isRouteAllowedByDisplayMode(id, displayMode))
       .map((id) => byId.get(id))
       .filter((rubrique): rubrique is Rubrique => Boolean(rubrique))
       .map((rubrique) => toNavItem(rubrique));
@@ -401,11 +344,11 @@ export function getNavigationLabels(
 
 export function getNavigationProfileOverview(
   profile: AppProfile,
-  displayMode: DisplayMode = "exhaustif",
+  _displayMode: DisplayMode = "exhaustif",
 ): NavigationProfileOverview {
+  void _displayMode;
   return {
     primaryCTA: getProfilePrimaryAction(profile),
-    secondaryCTA:
-      displayMode === "exhaustif" ? getProfileSecondaryAction(profile) : null,
+    secondaryCTA: getProfileSecondaryAction(profile),
   };
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { ChevronRight, Eye, Globe, Moon, Settings2 } from "lucide-react";
+import { ChevronRight, Globe, Moon, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildPersonalizationSnapshot } from "./personalization-panel";
 import { SectionLabel } from "./gamification-shell";
-import type { DisplayMode } from "@/lib/ui/preferences";
+import { DISPLAY_MODE_LABELS, ENABLED_DISPLAY_MODES, parseDisplayMode, type DisplayMode } from "@/lib/ui/preferences";
+import { CmmSelect } from "@/components/ui/cmm-field";
+import { useId } from "react";
 
 export function ProfileSettingsCard({
   locale,
@@ -20,6 +22,8 @@ export function ProfileSettingsCard({
   toggleTheme: () => void;
 }) {
   const fr = locale === "fr";
+  const modeId = useId();
+  const normalizedMode = parseDisplayMode(displayMode);
   const rows = [
     {
       icon: Globe,
@@ -40,7 +44,12 @@ export function ProfileSettingsCard({
   ];
 
   return (
-    <section className="rounded-[2.25rem] border border-[#ead8d2] bg-white p-6 shadow-[0_18px_60px_rgba(126,31,20,0.08)] lg:p-7">
+    <section className={cn(
+      "rounded-[2.25rem] border p-6 lg:p-7",
+      normalizedMode === "exhaustif"
+        ? "border-[#ead8d2] bg-white shadow-[0_18px_60px_rgba(126,31,20,0.08)]"
+        : "border-[color:var(--cmm-surface-border)] bg-[color:var(--cmm-surface-background)]",
+    )}>
       <SectionLabel
         icon={Settings2}
         title={fr ? "Réglages du profil" : "Profile settings"}
@@ -80,25 +89,21 @@ export function ProfileSettingsCard({
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => setDisplayMode(displayMode === "sobre" ? "exhaustif" : "sobre")}
-          className={cn(
-            "inline-flex items-center justify-center gap-2 rounded-[1.2rem] border px-4 py-3 text-[11px] font-black uppercase tracking-[0.22em] transition",
-            displayMode === "exhaustif"
-              ? "border-[#cf3b34] bg-[#fff7f5] text-[#bb362f]"
-              : "border-[#ead8d2] bg-white text-[#7a625d] hover:border-[#cf3b34] hover:text-[#bb362f]",
-          )}
-        >
-          <Eye size={14} />
-          {displayMode === "sobre"
-            ? fr
-              ? "Revenir en mode exhaustif"
-              : "Return to exhaustive mode"
-            : fr
-              ? "Passer en mode sobre"
-              : "Switch to calm mode"}
-        </button>
+        <div className="space-y-1">
+          <label htmlFor={modeId} className="block text-sm font-semibold cmm-text-primary">
+            {fr ? "Choisir le mode d'affichage" : "Choose display mode"}
+          </label>
+          <CmmSelect
+            id={modeId}
+            value={normalizedMode}
+            onChange={(event) => setDisplayMode(parseDisplayMode(event.target.value))}
+            className="min-h-11 w-full"
+          >
+            {ENABLED_DISPLAY_MODES.map((mode) => (
+              <option key={mode} value={mode}>{DISPLAY_MODE_LABELS[mode][fr ? "fr" : "en"]}</option>
+            ))}
+          </CmmSelect>
+        </div>
         <button
           type="button"
           onClick={toggleTheme}
@@ -109,15 +114,6 @@ export function ProfileSettingsCard({
         </button>
       </div>
 
-      <div className="mt-4 rounded-[1.45rem] border border-[#f0d9d2] bg-[#fff8f6] px-4 py-3 text-[12px] leading-6 text-[#8a716b]">
-        {fr
-          ? displayMode === "sobre"
-            ? "Mode sobre actif avec la police système canonique"
-            : "Charte premium complète active"
-          : displayMode === "sobre"
-            ? "Calm mode active with the canonical system font"
-            : "Active, fully premium card"}
-      </div>
     </section>
   );
 }

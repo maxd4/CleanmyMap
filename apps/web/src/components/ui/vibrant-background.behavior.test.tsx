@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 let mockPathname = "/dashboard";
+const preferences = vi.hoisted(() => ({ displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre", hasResolvedClientPreferences: true }));
+vi.mock("@/components/ui/site-preferences-provider", () => ({ useSitePreferences: () => preferences }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
@@ -22,6 +24,8 @@ describe("VibrantBackground palette lifecycle", () => {
 
   beforeEach(() => {
     mockPathname = "/dashboard";
+    preferences.displayMode = "exhaustif";
+    preferences.hasResolvedClientPreferences = true;
     delete document.body.dataset.cmmPagePalette;
     document.body.removeAttribute("style");
     container = document.createElement("div");
@@ -86,6 +90,26 @@ describe("VibrantBackground palette lifecycle", () => {
       expect(document.body.dataset.cmmPagePalette).toBeUndefined();
       expect(document.body.style.getPropertyValue("--cmm-family-primary")).toBe("");
     }
+  });
+
+  it("keeps family variables in reduced modes and omits only the legacy decorative backdrop", () => {
+    for (const mode of ["minimaliste", "sobre"] as const) {
+      preferences.displayMode = mode;
+      mockPathname = "/dashboard";
+      act(() => { root?.render(<VibrantBackground />); });
+      expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
+      expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
+      mockPathname = "/";
+      act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+      expect(container?.querySelector("[data-cmm-decorative-backdrop]")).toBeNull();
+    }
+    preferences.displayMode = "exhaustif";
+    preferences.hasResolvedClientPreferences = false;
+    act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+    expect(container?.querySelector("[data-cmm-decorative-backdrop]")).toBeNull();
+    preferences.hasResolvedClientPreferences = true;
+    act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+    expect(container?.querySelector("[data-cmm-decorative-backdrop]")).not.toBeNull();
   });
 
   it("cleans up body palette attributes and CSS variables on unmount", () => {

@@ -2,10 +2,17 @@ import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const confettiMock = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const { confettiMock, preferences } = vi.hoisted(() => ({
+  confettiMock: vi.fn(() => Promise.resolve()),
+  preferences: { displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre", hasResolvedClientPreferences: true, reduced: false },
+}));
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => preferences,
+}));
 
 vi.mock("canvas-confetti", () => ({ default: confettiMock }));
 vi.mock("framer-motion", () => ({
+  useReducedMotion: () => preferences.reduced,
   AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
   motion: { div: (props: Record<string, unknown>) => React.createElement("div", props) },
 }));
@@ -49,9 +56,12 @@ describe("GamificationCelebrationHost behavior", () => {
 
   beforeEach(() => {
     confettiMock.mockClear();
+    preferences.displayMode = "exhaustif";
+    preferences.hasResolvedClientPreferences = true;
+    preferences.reduced = false;
   });
 
-  it("deduplicates repeated announcements, allows explicit close and expires the terminal toast", () => {
+  it("deduplicates repeated announcements, allows explicit close and expires the terminal toast", async () => {
     const timers = installWindow();
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<GamificationCelebrationHost />); });
@@ -67,6 +77,7 @@ describe("GamificationCelebrationHost behavior", () => {
     });
     expect(renderer.root.findByProps({ "data-motion-role": "transient" })).toBeTruthy();
     expect(rendererText(renderer)).toContain("Première contribution confirmée");
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(confettiMock).toHaveBeenCalledTimes(2);
 
     act(() => {
@@ -90,6 +101,28 @@ describe("GamificationCelebrationHost behavior", () => {
     act(() => { timers.expireAll(); });
     expect(renderer.toJSON()).toBeNull();
     renderer.unmount();
+  });
+
+  it.each(["minimaliste", "sobre", "reduced", "unresolved"] as const)("keeps feedback without decorative effects in %s", async (mode) => {
+    installWindow();
+    if (mode === "reduced") preferences.reduced = true;
+    else if (mode === "unresolved") preferences.hasResolvedClientPreferences = false;
+    else preferences.displayMode = mode;
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<GamificationCelebrationHost />); });
+    act(() => {
+      dispatchGamificationCelebration({ title: "Palier", message: "Action confirmée", confetti: true, sound: true });
+    });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(rendererText(renderer)).toContain("Action confirmée");
+    expect(confettiMock).not.toHaveBeenCalled();
+    preferences.displayMode = "exhaustif";
+    preferences.hasResolvedClientPreferences = true;
+    preferences.reduced = false;
+    act(() => { renderer.update(<GamificationCelebrationHost />); });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(confettiMock).not.toHaveBeenCalled();
+    act(() => { renderer.unmount(); });
   });
 
   it("removes its event listener on unmount", () => {

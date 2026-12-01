@@ -42,6 +42,7 @@ type SitePreferencesContextValue = {
   displayMode: DisplayMode;
   setDisplayMode: (value: DisplayMode) => void;
   isDisplayModeExplicitlySet: boolean;
+  hasResolvedClientPreferences: boolean;
 };
 
 type SitePreferencesProviderProps = {
@@ -212,9 +213,11 @@ export function SitePreferencesProvider({
       displayMode,
       setDisplayMode,
       isDisplayModeExplicitlySet,
+      hasResolvedClientPreferences,
     }),
     [
       displayMode,
+      hasResolvedClientPreferences,
       isDisplayModeExplicitlySet,
       locale,
       setDisplayMode,

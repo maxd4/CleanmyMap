@@ -47,6 +47,7 @@ vi.mock("@/lib/analytics/navigation-client", () => ({
 }));
 
 import { RolePrimaryActions } from "./role-primary-actions";
+import { getProfileActions } from "@/lib/profiles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -139,29 +140,30 @@ describe("RolePrimaryActions behavior", () => {
     );
   });
 
-  it("reduces the surface to the primary action in minimal display mode", () => {
+  it.each(["minimaliste", "sobre"] as const)("preserves every CTA and its tracking in %s", (mode) => {
     mocks.locale = "en";
-    mocks.displayMode = "minimaliste";
+    mocks.displayMode = mode;
     render("scientifique");
-
-    const section = host.querySelector("section")!;
-    const grid = section.querySelector("div.mt-4")!;
-    const link = host.querySelector<HTMLAnchorElement>("a")!;
-
-    expect(host.querySelector("h2")?.textContent).toBe("Actions principales");
-    expect(grid.className).toContain("grid-cols-1");
-    expect(link.className).toContain("scale-105");
-    expect(host.querySelectorAll("a")).toHaveLength(1);
-    expect(link.getAttribute("href")).toBe("/reports");
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      getProfileActions("scientifique").map((action) => action.href),
+    );
+    expect(links[0]?.getAttribute("href")).toBe("/reports");
     expect(host.textContent).toContain("Analyze impact");
     expect(host.textContent).toContain("Priority");
+    expect(links.every((link) => !link.className.includes("scale-105"))).toBe(true);
+    act(() => { links.forEach((link) => link.click()); });
+    expect(mocks.trackRoleCtaClick.mock.calls.map(([payload]) => payload.href)).toEqual(
+      getProfileActions("scientifique").map((action) => action.href),
+    );
   });
 
-  it("keeps warm presentation and the explicit display mode for the business profile", () => {
+  it("uses a neutral token-based surface in sobre without removing business actions", () => {
     mocks.displayMode = "sobre";
     render("entreprise", { tone: "warm", title: "Partenariats" });
 
-    expect(host.querySelector("section")?.className).toContain("bg-[linear-gradient");
+    expect(host.querySelector("section")?.className).not.toContain("bg-[linear-gradient");
+    expect(host.querySelector("section")?.className).toContain("transition-none");
     expect(host.querySelector("h2")?.textContent).toBe("Partenariats");
     expect(host.querySelectorAll("a")).toHaveLength(4);
     expect(host.textContent).toContain("Ouvrir l’espace entreprise");

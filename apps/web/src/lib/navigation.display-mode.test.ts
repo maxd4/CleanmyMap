@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getNavigationLabels,
+  getActiveSpaceForPath,
   getNavigationCategoriesForProfile,
   getNavigationProfileOverview,
   getNavigationSpacesForProfile,
@@ -82,16 +83,27 @@ describe("navigation display modes", () => {
     ]);
   });
 
-  it("keeps exhaustive mode as the richest mode", () => {
-    const exhaustive = collectRouteIds("benevole", "exhaustif");
-    const minimaliste = collectRouteIds("benevole", "minimaliste");
-
-    expect(exhaustive.length).toBeGreaterThan(minimaliste.length);
-    expect(exhaustive).toContain("gamification");
-    expect(minimaliste).not.toContain("gamification");
+  it("preserves navigation and active space for every profile, locale and mode", () => {
+    for (const profile of PROFILES) {
+      for (const locale of ["fr", "en"] as const) {
+        const spaces = getNavigationSpacesForProfile(profile, "exhaustif", locale);
+        const categories = getNavigationCategoriesForProfile(profile, "exhaustif", locale);
+        for (const mode of DISPLAY_MODES) {
+          expect(getNavigationSpacesForProfile(profile, mode, locale)).toEqual(spaces);
+          expect(getNavigationCategoriesForProfile(profile, mode, locale)).toEqual(categories);
+          for (const space of spaces) {
+            for (const item of space.items) {
+              expect(getActiveSpaceForPath(profile, item.href, mode)).toBe(
+                getActiveSpaceForPath(profile, item.href, "exhaustif"),
+              );
+            }
+          }
+        }
+      }
+    }
   });
 
-  it("limits to essential sections in minimaliste mode", () => {
+  it("preserves profile-based exclusions in minimaliste mode", () => {
     const minimaliste = collectRouteIds("coordinateur", "minimaliste");
 
     expect(minimaliste).toContain("dashboard");
@@ -102,20 +114,14 @@ describe("navigation display modes", () => {
     expect(minimaliste).not.toContain("recycling");
   });
 
-  it("removes secondary CTA in non-exhaustive modes", () => {
-    const exhaustiveOverview = getNavigationProfileOverview(
-      "coordinateur",
-      "exhaustif",
-    );
-    const sobreOverview = getNavigationProfileOverview("coordinateur", "sobre");
-    const minimalisteOverview = getNavigationProfileOverview(
-      "coordinateur",
-      "minimaliste",
-    );
-
-    expect(exhaustiveOverview.secondaryCTA).not.toBeNull();
-    expect(sobreOverview.secondaryCTA).toBeNull();
-    expect(minimalisteOverview.secondaryCTA).toBeNull();
+  it("preserves primary and secondary actions for every profile and mode", () => {
+    for (const profile of PROFILES) {
+      const expected = getNavigationProfileOverview(profile, "exhaustif");
+      for (const mode of DISPLAY_MODES) {
+        expect(getNavigationProfileOverview(profile, mode)).toEqual(expected);
+      }
+    }
+    expect(getNavigationProfileOverview("coordinateur", "sobre").secondaryCTA).not.toBeNull();
   });
 
   it("mentions the active display mode in navigation labels", () => {

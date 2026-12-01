@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrentAccountIdentity } from "@/lib/account/current-account-identity";
 import { ImpactProfileAuthenticatedView } from "./impact-profile-authenticated-view";
 import { useImpactProfileActions } from "./use-impact-profile-actions";
@@ -20,6 +20,15 @@ const {
   logWarningMock: vi.fn(),
   shareMock: vi.fn(),
   abortMock: vi.fn((error: unknown) => error instanceof Error && error.name === "AbortError"),
+}));
+
+const preferences = vi.hoisted(() => ({
+  displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
+  hasResolvedClientPreferences: true,
+  reduced: false,
+}));
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => preferences,
 }));
 
 vi.mock("canvas-confetti", () => ({ default: confettiMock }));
@@ -66,8 +75,18 @@ function png() {
   };
 }
 
+beforeEach(() => {
+  preferences.displayMode = "exhaustif";
+  preferences.hasResolvedClientPreferences = true;
+  preferences.reduced = false;
+  vi.stubGlobal("window", {
+    location: { href: "http://localhost/" },
+    matchMedia: () => ({ matches: preferences.reduced }),
+  });
+});
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("useImpactProfileActions", () => {
@@ -130,6 +149,7 @@ describe("useImpactProfileActions", () => {
 
     expect(generateMock).toHaveBeenCalledWith("Élodie");
     expect(downloadMock).toHaveBeenCalledWith(card);
+    await vi.dynamicImportSettled();
     expect(confettiMock).toHaveBeenCalledWith(expect.objectContaining({ particleCount: 100, spread: 70 }));
     expect(harness.value).toMatchObject({
       activeCardAction: null,
@@ -170,11 +190,28 @@ describe("useImpactProfileActions", () => {
 
     expect(shareMock).toHaveBeenCalledOnce();
     expect(harness.value).toMatchObject({ activeCardAction: null, cardActionMessage: message, cardActionError: null });
+    await vi.dynamicImportSettled();
     if (result === "downloaded") {
       expect(confettiMock).toHaveBeenCalledOnce();
     } else {
       expect(confettiMock).not.toHaveBeenCalled();
     }
+  });
+
+  it.each(["minimaliste", "sobre", "reduced", "unresolved"] as const)("préserve le téléchargement sans confetti en %s", async (mode) => {
+    if (mode === "reduced") preferences.reduced = true;
+    else if (mode === "unresolved") preferences.hasResolvedClientPreferences = false;
+    else preferences.displayMode = mode;
+    const card = png();
+    generateMock.mockResolvedValueOnce(card);
+    const harness = createHarness();
+    await act(async () => { await harness.value.handleDownload(); });
+    await vi.dynamicImportSettled();
+    expect(downloadMock).toHaveBeenCalledWith(card);
+    expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
+    expect(harness.value.cardActionError).toBeNull();
+    expect(confettiMock).not.toHaveBeenCalled();
+    act(() => harness.renderer.unmount());
   });
 
   it("ignore une annulation utilisateur sans afficher une erreur", async () => {
@@ -245,6 +282,7 @@ describe("useImpactProfileActions", () => {
     });
 
     expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
+    await vi.dynamicImportSettled();
     expect(logWarningMock).toHaveBeenCalledWith("ImpactProfile", "Animation de célébration indisponible.", { errorName: "Error" });
   });
 });

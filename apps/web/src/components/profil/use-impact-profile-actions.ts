@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import confetti from "canvas-confetti";
+import { useEffect, useRef, useState } from "react";
+import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { logFailure, logWarning } from "@/lib/logging/failure-log";
 import {
   downloadImpactCardPng,
@@ -11,6 +11,12 @@ import {
 } from "@/components/profil/impact-card-export";
 
 export function useImpactProfileActions(displayName: string) {
+  const { displayMode, hasResolvedClientPreferences } = useSitePreferences();
+  const canCelebrateRef = useRef(false);
+  useEffect(() => {
+    canCelebrateRef.current = hasResolvedClientPreferences && displayMode === "exhaustif";
+    return () => { canCelebrateRef.current = false; };
+  }, [displayMode, hasResolvedClientPreferences]);
   const [activeCardAction, setActiveCardAction] = useState<"export" | "share" | null>(null);
   const [cardActionMessage, setCardActionMessage] = useState<string | null>(null);
   const [cardActionError, setCardActionError] = useState<string | null>(null);
@@ -21,13 +27,20 @@ export function useImpactProfileActions(displayName: string) {
   };
 
   const celebrateDownload = () => {
-    const animation = confetti({
-      particleCount: 100,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ["#ef4444", "#f87171", "#ffffff"],
-    });
-    void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ animation?.catch((error: unknown) => {
+    const canCelebrate = () => canCelebrateRef.current
+      && typeof window !== "undefined"
+      && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (!canCelebrate()) return;
+    void import("canvas-confetti").then(({ default: confetti }) => {
+      if (!canCelebrate()) return;
+      return confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ["#ef4444", "#f87171", "#ffffff"],
+        disableForReducedMotion: true,
+      });
+    }).catch((error: unknown) => {
       logWarning("ImpactProfile", "Animation de célébration indisponible.", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       });

@@ -19,6 +19,7 @@ type RolePrimaryActionsProps = {
   title?: string;
   tone?: "light" | "dark" | "warm";
   actionsOverride?: ProfileAction[];
+  /** @deprecated All available actions are preserved in every display mode. */
   preserveAll?: boolean;
 };
 
@@ -47,7 +48,7 @@ const TONE_THEMES: Record<NonNullable<RolePrimaryActionsProps["tone"]>, ToneThem
   light: {
     section: "border-slate-200 bg-white",
     heading: "cmm-text-primary decoration-emerald-500",
-    primaryCard: "border-emerald-500 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 [data-display-mode='minimaliste']_&:border-none [data-display-mode='minimaliste']_&:bg-emerald-600 [data-display-mode='minimaliste']_&:text-emerald-950",
+    primaryCard: "border-emerald-500 bg-emerald-50 text-emerald-950 hover:bg-emerald-100",
     secondaryCard: "border-slate-200 bg-white text-slate-900 hover:border-emerald-200 hover:bg-emerald-50",
     slotPrimary: "text-emerald-700",
     slotSecondary: "text-slate-500",
@@ -93,34 +94,42 @@ const TONE_THEMES: Record<NonNullable<RolePrimaryActionsProps["tone"]>, ToneThem
   },
 };
 
+const SIMPLE_TONE: ToneTheme = {
+  section: "border-[color:var(--border-default)] bg-[color:var(--cmm-surface-background)]",
+  heading: "cmm-text-primary",
+  primaryCard: "border-[color:var(--border-strong)] bg-[color:var(--cmm-surface-background)] cmm-text-primary",
+  secondaryCard: "border-[color:var(--border-default)] bg-[color:var(--cmm-surface-background)] cmm-text-primary",
+  slotPrimary: "cmm-text-primary",
+  slotSecondary: "cmm-text-secondary",
+  badgePrimary: "border-[color:var(--border-strong)] cmm-text-primary",
+  badgeSecondary: "border-[color:var(--border-default)] cmm-text-secondary",
+  titlePrimary: "cmm-text-primary",
+  titleSecondary: "cmm-text-primary",
+  detailPrimary: "cmm-text-secondary",
+  detailSecondary: "cmm-text-secondary",
+};
+
 export function RolePrimaryActions({
   profile,
   title = "Actions principales",
   tone = "light",
   actionsOverride,
-  preserveAll = false,
 }: RolePrimaryActionsProps) {
   const { locale, displayMode } = useSitePreferences();
-  const allActions = actionsOverride ?? getProfileActions(profile);
-  const compact = displayMode === "minimaliste" && !preserveAll;
-  const primaryAction = allActions[0];
-  const actions =
-    compact ? (primaryAction ? [primaryAction] : []) : allActions;
-
-  const gridClassName =
-    compact
-      ? "grid-cols-1"
-      : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
-
-  const theme = TONE_THEMES[tone];
+  const actions = actionsOverride ?? getProfileActions(profile);
+  const gridClassName = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
+  const theme = displayMode === "exhaustif" ? TONE_THEMES[tone] : SIMPLE_TONE;
+  const transition = displayMode === "sobre"
+    ? "transition-none"
+    : displayMode === "exhaustif" ? "transition-all duration-200 motion-reduce:transition-none" : "transition-colors duration-150 motion-reduce:transition-none";
 
   return (
     <section
-      className={cn("rounded-3xl border p-5 transition-all duration-500", theme.section)}
+      className={cn("rounded-3xl border p-5", theme.section, transition)}
     >
       {title && <h2
         className={cn(
-          "text-base font-semibold underline decoration-4 underline-offset-4 [data-display-mode='minimaliste']_&:text-2xl [data-display-mode='minimaliste']_&:font-bold",
+          "text-base font-semibold underline decoration-4 underline-offset-4",
           theme.heading,
         )}
       >
@@ -146,9 +155,9 @@ export function RolePrimaryActions({
                 })
               }
               className={cn(
-                "group flex h-full flex-col justify-between rounded-2xl border px-5 py-4 transition-all duration-200",
+                "group flex h-full flex-col justify-between rounded-2xl border px-5 py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transform-none",
                 isPrimary ? theme.primaryCard : theme.secondaryCard,
-                compact ? "scale-105 shadow-xl" : "",
+                transition,
               )}
             >
               <div className="flex items-start justify-between gap-3">
@@ -180,7 +189,7 @@ export function RolePrimaryActions({
                 <p
                   className={cn(
                     "font-bold",
-                    compact ? "text-xl" : "text-lg",
+                    "text-lg",
                     isPrimary ? theme.titlePrimary : theme.titleSecondary,
                   )}
                 >
@@ -189,9 +198,7 @@ export function RolePrimaryActions({
                 <p
                   className={cn(
                     "mt-1 font-medium",
-                    displayMode === "minimaliste"
-                      ? "text-base"
-                      : "text-sm",
+                    "text-sm",
                     isPrimary ? theme.detailPrimary : theme.detailSecondary,
                   )}
                 >

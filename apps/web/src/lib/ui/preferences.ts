@@ -14,21 +14,27 @@ export const DISPLAY_MODES = ["exhaustif", "minimaliste", "sobre"] as const;
 export type DisplayMode = (typeof DISPLAY_MODES)[number];
 export const ENABLED_DISPLAY_MODES = ["exhaustif", "minimaliste", "sobre"] as const;
 
+export const DISPLAY_MODE_LABELS: Record<DisplayMode, { fr: string; en: string }> = {
+  exhaustif: { fr: "Exhaustif", en: "Exhaustive" },
+  minimaliste: { fr: "Minimaliste", en: "Minimal" },
+  sobre: { fr: "Sobre", en: "Calm" },
+};
+
 export const DISPLAY_MODE_DESCRIPTIONS: Record<
   DisplayMode,
   { fr: string; en: string }
 > = {
   exhaustif: {
-    fr: "Présentation enrichie, avec les mêmes fonctionnalités et données.",
-    en: "An enhanced presentation with the same features and data.",
+    fr: "Découvrir et comprendre avec une présentation enrichie. Mêmes fonctionnalités et données.",
+    en: "Explore and understand with an enhanced presentation. Same features and data.",
   },
   minimaliste: {
-    fr: "Présentation épurée, avec les mêmes fonctionnalités et données.",
-    en: "A streamlined presentation with the same features and data.",
+    fr: "Aller à l’essentiel avec une présentation épurée. Mêmes fonctionnalités et données.",
+    en: "Focus on the task with a streamlined presentation. Same features and data.",
   },
   sobre: {
-    fr: "Présentation calme et lisible, avec les mêmes fonctionnalités et données.",
-    en: "A calm, readable presentation with the same features and data.",
+    fr: "Présentation calme, surfaces unies et police système. Mêmes fonctionnalités et données.",
+    en: "Calm presentation, solid surfaces and system font. Same features and data.",
   },
 };
 

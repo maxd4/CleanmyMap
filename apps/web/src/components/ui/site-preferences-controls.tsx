@@ -3,8 +3,8 @@
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import {
   DISPLAY_MODE_DESCRIPTIONS,
+  DISPLAY_MODE_LABELS,
   ENABLED_DISPLAY_MODES,
-  type DisplayMode,
 } from "@/lib/ui/preferences";
 import { ChevronDown, CheckCircle2, Info, Languages } from "lucide-react";
 import { CmmSelect } from "@/components/ui/cmm-field";
@@ -71,12 +71,6 @@ export function SitePreferencesControls({
   const { locale, setLocale, displayMode, setDisplayMode } =
     useSitePreferences();
   const copy = PREFERENCE_COPY[locale];
-
-  const displayModeLabels: Record<DisplayMode, { fr: string; en: string }> = {
-    exhaustif: { fr: "Exhaustif", en: "Exhaustive" },
-    minimaliste: { fr: "Minimaliste", en: "Minimal" },
-    sobre: { fr: "Sobre", en: "Calm" },
-  };
 
   if (variant === "locale") {
     const nextLocale = locale === "fr" ? "en" : "fr";
@@ -168,7 +162,7 @@ export function SitePreferencesControls({
                 />
                 <span className="min-w-0">
                   <span className={cn("block text-sm font-bold", styles.copy)}>
-                    {displayModeLabels[mode][locale]}
+                    {DISPLAY_MODE_LABELS[mode][locale]}
                   </span>
                   <span className={cn("mt-0.5 block text-xs", styles.secondaryCopy, isCompact ? "leading-snug" : "leading-relaxed")}>
                     {description}

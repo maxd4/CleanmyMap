@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import {
   BACKDROP_TONES,
   resolveBackdropToneKey,
@@ -16,6 +17,7 @@ export type VibrantBackgroundProps = {
 
 export function VibrantBackground({ initialToneKey = null }: VibrantBackgroundProps) {
   const pathname = usePathname();
+  const { displayMode, hasResolvedClientPreferences } = useSitePreferences();
   const toneKey = resolveBackdropToneKey(pathname) ?? initialToneKey;
   const paletteId = resolvePageSurfacePalette(pathname);
 
@@ -49,14 +51,15 @@ export function VibrantBackground({ initialToneKey = null }: VibrantBackgroundPr
     return <div aria-hidden="true" className="cmm-page-canvas pointer-events-none fixed inset-0 -z-10" />;
   }
 
-  if (!toneKey) {
+  // Palette and button variables remain active in every mode; only the legacy decorative layers are optional.
+  if (!toneKey || !hasResolvedClientPreferences || displayMode !== "exhaustif") {
     return null;
   }
 
   const tone = BACKDROP_TONES[toneKey];
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" data-cmm-decorative-backdrop className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="absolute inset-0" style={{ backgroundColor: tone.canvas }} />
       <div className="absolute inset-0" style={{ backgroundImage: tone.bloom }} />
       <div className="absolute inset-0" style={{ backgroundImage: tone.wash }} />
