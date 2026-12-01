@@ -131,11 +131,11 @@ Choisir l'index pour le prédicat réellement exécuté.
 Un index inutile augmente aussi les coûts d'écriture et de maintenance ; ne pas
 indexer chaque colonne par réflexe.
 
-### Advisors Performance — état CURRENT du 8 octobre 2026
+### Advisors Performance — photographie historique du 8 octobre 2026
 
 L'audit Performance linked observé le `2026-10-08`, avant application de la
 migration append-only `20261003000010_optimize_action_geometry_contributions_rls.sql`,
-rapporte :
+rapportait :
 
 ```text
 PERFORMANCE_ERROR: 0
@@ -148,11 +148,43 @@ OTHER_NEEDS_WORKLOAD_EVIDENCE: 73
 IMMEDIATE_INDEX_REMOVAL: 0
 ```
 
-Le seul WARN est `auth_rls_initplan` sur la policy
-`action_geometry_contributions_service_only`. La migration candidate remplace
-`auth.role()` par `(select auth.role())` sans changer la frontière service-only ;
-le finding reste donc visible sur l'environnement distant tant que cette
-migration n'a pas été appliquée.
+Le seul WARN de cette photographie était `auth_rls_initplan` sur la policy
+`action_geometry_contributions_service_only`. Ce résultat décrit l'état distant
+au 8 octobre 2026 ; il ne constitue pas un relevé de l'état actuel.
+
+#### Qualification RLS exécutée au 1 décembre 2026
+
+Sur le candidat `caff00654881110c13121ad7483cfab0ba5e8d64`, les preuves
+PostgreSQL ciblées du run GitHub Actions
+[`46686960723`](https://github.com/maxd4/CleanmyMap/actions/runs/46686960723)
+ont passé les deux suites concernées : 72/72 assertions des vues statistiques
+publiques et 14/14 assertions du contrat `auth_rls_initplan`.
+Les plans `EXPLAIN (FORMAT JSON)` exécutés pour dix lectures/écritures
+protégées contiennent un `InitPlan` pour les helpers JWT ; les quatre autres
+assertions contrôlent les policies et les privilèges de
+`personal_ai_declarations`. Le replay PostgreSQL complet du run
+[`46686968916`](https://github.com/maxd4/CleanMyMap/actions/runs/46686968916)
+a également passé ses 94 enregistrements sur le même SHA.
+
+Ces preuves valident le wrapping scalaire des helpers pour les requêtes
+testées. Elles ne constituent pas un nouvel audit Performance Advisor lié au
+projet distant et ne démontrent donc pas le nombre actuel de warnings distants.
+La migration `20261003000010_optimize_action_geometry_contributions_rls.sql`
+conserve la policy `action_geometry_contributions_service_only` limitée à
+`service_role` et enveloppe `auth.role()` dans un `SELECT` scalaire. Un warning
+résiduel concernant cette policy ne justifie pas à lui seul une autre migration
+RLS : les rôles navigateur ne peuvent pas l'activer, et la preuve disponible ne
+montre pas de régression de plan sur les requêtes couvertes. L'état de son
+application au projet distant reste non établi par ces runs ; aucune migration
+distante n'a été appliquée dans cette réception.
+
+Limite d'interprétation : les assertions `has_table_privilege` du test
+n'excluent que les privilèges de table `INSERT`/`UPDATE`. La migration
+`20261121000002_personal_ai_declarations.sql` accorde aussi des privilèges de
+colonnes pour ces opérations. Ces policies ne doivent donc pas être qualifiées
+d'inaccessibles sur la seule base de ces assertions. Leurs clauses observées
+utilisent déjà `(select auth.jwt() ...)`, et les droits de colonnes restent
+bornés à la liste explicitement accordée.
 
 Le finding `unindexed_foreign_keys` concerne
 `action_geometry_contributions_mission_id_fkey`. La table distante est vide,
