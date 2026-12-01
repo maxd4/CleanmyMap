@@ -669,11 +669,25 @@ function auditErrorResult(error) {
   return { status: "FAIL", error: { name: error?.name ?? "Error", message: error?.message ?? String(error), code: error?.code } };
 }
 
-function qualityAuditMemory(phase, event, before = null) {
-  if (process.env.CMM_QUALITY_AUDIT_MEMORY !== "1") return;
-  const current = process.memoryUsage();
-  const delta = before ? ` heapDelta=${current.heapUsed - before.heapUsed} rssDelta=${current.rss - before.rss}` : "";
-  console.log(`QUALITY_AUDIT_PHASE_${event} phase=${phase} rss=${current.rss} heapUsed=${current.heapUsed} heapTotal=${current.heapTotal} external=${current.external}${delta}`);
+function beginQualityAuditMemoryPhase(phase) {
+  if (process.env.CMM_QUALITY_AUDIT_MEMORY !== "1") return () => {};
+  const before = process.memoryUsage();
+  const peak = { rss: before.rss, heapUsed: before.heapUsed, external: before.external };
+  console.log(`QUALITY_AUDIT_PHASE_START phase=${phase} rss=${before.rss} heapUsed=${before.heapUsed} heapTotal=${before.heapTotal} external=${before.external}`);
+  const sample = () => {
+    const current = process.memoryUsage();
+    peak.rss = Math.max(peak.rss, current.rss);
+    peak.heapUsed = Math.max(peak.heapUsed, current.heapUsed);
+    peak.external = Math.max(peak.external, current.external);
+  };
+  const timer = setInterval(sample, 250);
+  timer.unref();
+  return (event = "END") => {
+    clearInterval(timer);
+    sample();
+    const current = process.memoryUsage();
+    console.log(`QUALITY_AUDIT_PHASE_${event} phase=${phase} rss=${current.rss} heapUsed=${current.heapUsed} heapTotal=${current.heapTotal} external=${current.external} peakRss=${peak.rss} peakHeapUsed=${peak.heapUsed} peakExternal=${peak.external} heapDelta=${current.heapUsed - before.heapUsed} rssDelta=${current.rss - before.rss}`);
+  };
 }
 
 function duplicationProjectionMetadata(result) {
@@ -713,8 +727,7 @@ function duplicationProjectionMetadata(result) {
 async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope = "all" }) {
   const results = [];
   for (const audit of audits) {
-    const before = process.memoryUsage();
-    if (process.env.CMM_QUALITY_AUDIT_MEMORY === "1") console.log(`QUALITY_AUDIT_PHASE_START audit=${audit} rss=${before.rss} heapUsed=${before.heapUsed} heapTotal=${before.heapTotal} external=${before.external}`);
+    const finishMemoryPhase = beginQualityAuditMemoryPhase(`audit:${audit}`);
     const previousResults = Object.fromEntries(results.map((entry) => [entry.audit, entry.result]));
     let raw;
     try {
@@ -747,8 +760,7 @@ async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope 
       attentionRequired: attention,
       ...(projection ?? {}),
     });
-    const after = process.memoryUsage();
-    if (process.env.CMM_QUALITY_AUDIT_MEMORY === "1") console.log(`QUALITY_AUDIT_PHASE_END audit=${audit} rss=${after.rss} heapUsed=${after.heapUsed} heapTotal=${after.heapTotal} external=${after.external} heapDelta=${after.heapUsed - before.heapUsed} rssDelta=${after.rss - before.rss}`);
+    finishMemoryPhase();
   }
   return results;
 }
@@ -772,8 +784,7 @@ function addRadarProjection(results) {
 function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, fsApi, scope = "all" }) {
   return results.map((entry) => {
     const phase = `write:${entry.audit}`;
-    const before = process.memoryUsage();
-    qualityAuditMemory(phase, "START");
+    const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
     const readProvenance = entry.result?.readProvenance ?? "WORKTREE_LIVE";
     const evidence = classifyEvidence({ readProvenance, status: entry.status });
     const paths = createAuditPaths({ root, auditedHead, audit: entry.audit, runId });
@@ -804,7 +815,7 @@ function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, f
       summary: makeSummary({ audit: entry.audit, manifest, result: entry.result, paths }),
       fsApi,
     });
-    qualityAuditMemory(phase, "END", before);
+    finishMemoryPhase();
     return { ...entry, paths, manifest, ...evidence };
   });
 }
@@ -816,8 +827,7 @@ function summarizeAuditStatus(manifests) {
 
 async function buildAggregateInputs({ root, auditedHead, runId, documentationRunner, architectureBuilder, structure }) {
   const phase = "aggregate-inputs";
-  const before = process.memoryUsage();
-  qualityAuditMemory(phase, "START");
+  const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
   let documentation;
   try {
     documentation = await documentationRunner({ root, auditedSha: auditedHead, runId });
@@ -834,7 +844,7 @@ async function buildAggregateInputs({ root, auditedHead, runId, documentationRun
     documentation,
     architecture: { ...architecture, structure: structure ?? null },
   };
-  qualityAuditMemory(phase, "END", before);
+  finishMemoryPhase();
   return result;
 }
 
@@ -890,14 +900,13 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
 
 async function buildQualityProjection({ root, auditedHead, runId, generatedAt, architecture, fsApi }) {
   const phase = "quality-index-projection";
-  const before = process.memoryUsage();
-  qualityAuditMemory(phase, "START");
+  const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
   try {
     const projection = await generateQualityFileIndex({ root, auditedSha: auditedHead, runId, mode: "ALL", generatedAt, includeBundle: true, architecture, fsApi });
-    qualityAuditMemory(phase, "END", before);
+    finishMemoryPhase();
     return { projectionPaths: projection.paths, projectionStatus: "PASS" };
   } catch (error) {
-    qualityAuditMemory(phase, "FAIL", before);
+    finishMemoryPhase("FAIL");
     return { projectionPaths: { error: error.message }, projectionStatus: "FAIL" };
   }
 }

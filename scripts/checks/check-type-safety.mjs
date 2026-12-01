@@ -114,11 +114,14 @@ function sourceFileEntries(root, sourceRoots) {
     .map((file) => ({
       path: file,
       absolutePath: path.join(root, file),
-      source: fs.readFileSync(path.join(root, file), "utf8"),
       workspace: workspaceForPath(file),
       tracked: trackedSet.has(file),
       gitStatus: statuses.get(file) ?? "",
     }));
+}
+
+function readSourceText(file, root) {
+  return typeof file.source === "string" ? file.source : fs.readFileSync(file.absolutePath ?? path.join(root, file.path), "utf8");
 }
 
 function resolveTypescriptVersion(workspaceRoot) {
@@ -345,7 +348,7 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
     const values = filesByWorkspace.get(file.workspace) ?? [];
     values.push(file);
     filesByWorkspace.set(file.workspace, values);
-    const suppressions = suppressionFindings(file);
+    const suppressions = suppressionFindings({ ...file, source: readSourceText(file, root) });
     findings.push(...suppressions.findings);
     exceptions.push(...suppressions.exceptions);
   }
@@ -397,7 +400,9 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
       ],
     });
     for (const file of workspaceFiles) {
-      const results = await eslint.lintText(file.source, { filePath: file.absolutePath ?? path.join(root, file.path) });
+      const source = readSourceText(file, root);
+      const sourceFile = { ...file, source };
+      const results = await eslint.lintText(source, { filePath: file.absolutePath ?? path.join(root, file.path) });
       const ignored = results.some((result) => result.ignored);
       const notAnalyzed = results.length === 0;
       const fatalMessages = results.flatMap((result) => result.messages ?? []).filter((message) => message.fatal);
@@ -418,13 +423,13 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
         entry.filesMeasured += 1;
         entry.measuredFilePaths.push(file.path);
       }
-      const functions = listFunctionMetadata(file.path, file.source);
-      const ast = parseSourceAst(file);
+      const functions = listFunctionMetadata(file.path, source);
+      const ast = parseSourceAst(sourceFile);
       for (const result of results) {
         for (const message of result.messages ?? []) {
           if (!message.fatal && RULES[message.ruleId]) {
             const finding = buildFinding(file, message, functions);
-            if (message.ruleId === "@typescript-eslint/no-floating-promises" && documentedFireAndForget(file, message, ast)) {
+            if (message.ruleId === "@typescript-eslint/no-floating-promises" && documentedFireAndForget(sourceFile, message, ast)) {
               exceptions.push({ ...finding, category: "documented-fire-and-forget", message: `Exception documentée: ${message.message}`, documentedException: true });
             } else {
               findings.push(finding);

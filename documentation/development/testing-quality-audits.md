@@ -29,9 +29,10 @@ npm run audit:quality -- all --scope=mobile
 ```
 
 Pour diagnostiquer la mémoire d'une exécution complète, définir
-`CMM_QUALITY_AUDIT_MEMORY=1`. Le runner journalise RSS, heap et mémoire externe
-avant/après chaque moteur, chaque sérialisation de rapport, l'agrégat et la
-projection d'index. Si Node s'arrête pendant une phase, son dernier marqueur
+`CMM_QUALITY_AUDIT_MEMORY=1`. Le runner échantillonne le RSS, le heap et la
+mémoire externe pendant chaque moteur, sérialisation de rapport, agrégat et
+projection d'index, puis journalise les pics observés et les deltas.
+Si Node s'arrête pendant une phase, son dernier marqueur
 `QUALITY_AUDIT_PHASE_START` localise l'étape active. Ces compteurs ne changent
 pas la limite mémoire configurée.
 

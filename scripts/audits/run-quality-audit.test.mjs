@@ -1704,8 +1704,8 @@ test("l'instrumentation mémoire opt-in marque le moteur et l'écriture par phas
     else process.env.CMM_QUALITY_AUDIT_MEMORY = previous;
     fs.rmSync(root, { recursive: true, force: true });
   }
-  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START audit=dead-code ")));
-  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END audit=dead-code ")));
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START phase=audit:dead-code ")));
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=audit:dead-code ")));
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START phase=write:dead-code ")));
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=write:dead-code ")));
 });

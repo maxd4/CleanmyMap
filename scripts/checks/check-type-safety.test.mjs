@@ -124,6 +124,25 @@ test("détecte TYPE_SAFETY et ASYNC_SAFETY sans confondre une promesse attendue"
   }
 });
 
+test("analyse les fichiers depuis le disque sans exiger une copie source conservée dans l'inventaire", async () => {
+  const project = fixtureProject();
+  try {
+    const file = fixtureFile(project);
+    delete file.source;
+    const report = await analyzeTypeSafetySources({
+      root: project.root,
+      files: [file],
+      projects: [{ workspace: "mobile", workspaceRoot: fixtureWorkspaceRoot(project, "5.9.3"), tsconfigPath: path.join(project.root, "tsconfig.json"), ruleIds: ["@typescript-eslint/no-floating-promises"] }],
+      eslintFactory: () => ({ lintText: async () => [{ ignored: false, messages: [] }] }),
+    });
+    assert.equal(report.summary.filesInScope, 1);
+    assert.equal(report.summary.filesMeasured, 1);
+    assert.equal(report.diagnostics.length, 0);
+  } finally {
+    fs.rmSync(project.root, { recursive: true, force: true });
+  }
+});
+
 test("une fixture linéaire et correctement attendue reste propre", async () => {
   const project = fixtureProject();
   project.source = `
