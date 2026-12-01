@@ -12,6 +12,35 @@ const evidenceDirectory = path.join(
 const evidenceFile = path.join(evidenceDirectory, "evidence.json");
 const evidence: Array<Record<string, unknown>> = [];
 
+const MAP_INTERACTION_FIXTURE = [
+  {
+    id: "e2e-map-interaction-paris",
+    action_date: "2026-11-18",
+    location_label: "Quai de test, Paris",
+    latitude: 48.8566,
+    longitude: 2.3522,
+    waste_kg: 12,
+    cigarette_butts: 200,
+    status: "approved",
+    created_by_clerk_id: null,
+    record_type: "action",
+    source: "actions",
+  },
+  {
+    id: "e2e-map-interaction-lyon",
+    action_date: "2026-11-17",
+    location_label: "Place de test, Lyon",
+    latitude: 45.764,
+    longitude: 4.8357,
+    waste_kg: 4,
+    cigarette_butts: 30,
+    status: "approved",
+    created_by_clerk_id: null,
+    record_type: "action",
+    source: "actions",
+  },
+] as const;
+
 async function resetBrowserPersistence(page: Page): Promise<void> {
   await page.context().clearCookies();
   await page.addInitScript(() => {
@@ -363,15 +392,38 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
   });
 
   test("map filters, selection and reset synchronize the public UI", async ({ page }) => {
+    let mapRequestCount = 0;
+    await page.route("**/api/actions/map**", async (route) => {
+      if (new URL(route.request().url()).pathname !== "/api/actions/map") {
+        await route.continue();
+        return;
+      }
+      mapRequestCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "ok",
+          count: MAP_INTERACTION_FIXTURE.length,
+          daysWindow: null,
+          items: MAP_INTERACTION_FIXTURE,
+          isTruncated: false,
+          partialSource: false,
+          sourceHealth: {
+            partial: false,
+            failedSources: [],
+            availableSources: ["actions"],
+            warnings: [],
+          },
+        }),
+      });
+    });
     await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect(page.getByRole("heading", { name: "Cartographie des actions", exact: true })).toBeVisible();
+    await expect.poll(() => mapRequestCount, { timeout: 30_000 }).toBeGreaterThan(0);
     const filterButton = page.getByRole("button", { name: "Filtrer", exact: true });
-    const hasFilterControls = await filterButton.waitFor({ state: "visible", timeout: 15_000 }).then(() => true).catch(() => false);
-    if (!hasFilterControls) {
-      await expect(page.locator("main")).toContainText(/Aucun point|indisponible|éléments visibles/i);
-      return;
-    }
+    await expect(filterButton).toBeVisible();
     const filterPanel = page.getByRole("region", { name: "Filtres de la carte" });
     const zone = filterPanel.getByRole("searchbox", { name: "Filtrer les éléments de cette vue" });
     const period = filterPanel.locator("select").filter({ has: page.locator("option[value='current_year']") }).first();
@@ -404,21 +456,12 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     });
 
     const journal = page.getByRole("button", { name: "Ouvrir le journal" });
-    const journalCount = await journal.count();
-    let selection = "NO_PUBLIC_ACTION_DATA";
-    if (journalCount > 0) {
-      await test.step("open action journal and select an available row", async () => {
-        await journal.click();
-        const row = page.getByRole("button", { name: /\./ }).first();
-        if (await row.count()) {
-          await row.click();
-          await expect(page).toHaveURL(/\/actions\/map\?[^#]*actionId=/);
-          selection = "SELECTED_AND_POPUP_OR_CARD_VISIBLE";
-        }
-      });
-    } else if (await page.getByText(/Aucun point visible avec ces filtres|Aucun point géolocalisé/).count()) {
-      selection = "EMPTY_STATE_EXPLICIT";
-    }
+    await expect(journal).toBeVisible();
+    await journal.click();
+    const selectParisAction = page.getByRole("button", { name: "Ouvrir le détail de Quai de test, Paris", exact: true });
+    await expect(selectParisAction).toBeVisible();
+    await selectParisAction.click();
+    await expect(page).toHaveURL(new RegExp(`/actions/map\\?[^#]*actionId=${MAP_INTERACTION_FIXTURE[0].id}(?:&|$)`));
 
     await assertNoClerkRedirect(page);
     await assertNoConsoleErrors(page, "map-interactions");
@@ -426,9 +469,9 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       id: "E2E-3A-MAP-INTERACTIONS",
       PAGE: "PAGE_OK",
       INTERACTION: "INTERACTION_OK",
-      END_TO_END: "BLOCKED_DATA",
+      END_TO_END: "END_TO_END_OK",
       filters: "zone, period, category, reset",
-      selection,
+      selection: MAP_INTERACTION_FIXTURE[0].id,
       exports: "NOT_REPLAYED_CAMPAIGN_1B_PROOF_PRESERVED",
     });
   });
