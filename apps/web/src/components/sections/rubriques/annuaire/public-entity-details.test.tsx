@@ -14,14 +14,15 @@ function content(ref: Parameters<typeof projectPublicEntity>[0]) {
   return el;
 }
 describe("public entity detail coverage",()=>{
-  it("renders every documented activity and equipment summary in each actor record",()=>{
-    for(const actor of PARIS_CLEANWALK_ACTORS){
+  it.each(PARIS_CLEANWALK_ACTORS.map((actor) => [actor.id, actor] as const))(
+    "renders documented activity and equipment summaries for %s",
+    (_actorId, actor) => {
       const el=content({networkActorId:actor.id});
       for(const activity of actor.activities)expect(el.textContent).toContain(activity);
       expect(el.textContent).toContain(actor.equipmentAvailability.summary);
       for(const item of actor.equipmentAvailability.items??[])expect(el.textContent).toContain(item);
-    }
-  });
+    },
+  );
   it("renders source-backed figures and limitations, not merely their counts",()=>{
     for(const actor of PARIS_CLEANWALK_ACTORS){
       const p=projectPublicEntity({networkActorId:actor.id})!;
