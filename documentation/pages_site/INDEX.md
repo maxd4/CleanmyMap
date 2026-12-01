@@ -404,7 +404,7 @@ figurent pas et le pattern ne possède donc pas de fiche de page propre.
 | Route | Fiche | Accès | Source |
 |---|---|---|---|
 | `/admin` | [Administration](./routes/09-admin-superadmin/admin/admin-README.md) | `protected` + permissions internes | `apps/web/src/app/(app)/admin/page.tsx` |
-| `/admin/forms` | [Administration des formulaires](./routes/09-admin-superadmin/admin-forms/admin-forms-README.md) | `protected` | `apps/web/src/app/(app)/admin/forms/page.tsx` |
+| `/admin/forms` | [Administration des formulaires](./routes/09-admin-superadmin/admin-forms/admin-forms-README.md) | `admin-like` ; capacité `canAccessAdminPage` | `apps/web/src/app/(app)/admin/forms/page.tsx` |
 | `/admin/gamification/xp-audit` | [XP Audit](./routes/09-admin-superadmin/admin-gamification-xp-audit/admin-gamification-xp-audit-README.md) | `protected` + permissions internes | `apps/web/src/app/admin/gamification/xp-audit/page.tsx` |
 | `/admin/godmode` | [Administration avancée](./routes/09-admin-superadmin/admin-godmode/admin-godmode-README.md) | `max-only` | `apps/web/src/app/(app)/admin/godmode/page.tsx` |
 | `/admin/quiz-bank` | [Banque de quiz](./routes/09-admin-superadmin/admin-quiz-bank/admin-quiz-bank-README.md) | `admin-like` | `apps/web/src/app/(app)/admin/quiz-bank/page.tsx` |

@@ -9,7 +9,7 @@
 - **Type fonctionnel** : administration
 - **Famille / bloc fonctionnel** : Admin & Super-admin (hors bloc)
 - **Statut** : technique
-- **Contexte nécessaire** : Compte connecté via le proxy ; cette page ne vérifie pas elle-même un rôle métier supplémentaire.
+- **Contexte nécessaire** : Compte autorisé par le garde serveur canonique `checkAdminAccess()` (`requireAdminAccess()`), qui exige la capacité `canAccessAdminPage` ; accès réservé aux comptes `admin` et `max`.
 - **Objectif utilisateur principal** : Consulter et ajuster les feature flags locaux réellement consommés par les parcours CURRENT.
 - **Action principale attendue** : Activer ou désactiver un flag local consommé par un parcours CURRENT.
 - **Palette attendue** : amber / brun sombre
@@ -48,4 +48,5 @@
 ## Notes d'audit
 
 - Cette fiche est la source de vérité canonique pour la page.
+- Le rendu appelle `checkAdminAccess()` avant d'afficher les contrôles de feature flags ; les flags et leurs consommateurs restent définis dans leurs owners existants.
 - Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.
