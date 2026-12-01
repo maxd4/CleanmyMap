@@ -12,8 +12,10 @@ import {
   resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
+type ManagedPrimary = ManagedUser & { email: string };
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const clerkArtifacts = resolveClerkRunArtifacts();
@@ -41,14 +43,19 @@ function queryEphemeralDatabase(sql: string): void {
   if (result.status !== 0) throw new Error("Synthetic organization fixture operation failed in ephemeral PostgreSQL.");
 }
 
-async function readManagedPrimary(): Promise<ManagedUser> {
+async function readManagedPrimary(): Promise<ManagedPrimary> {
+  const identity = readClerkWorkerIdentity();
+  if (!identity || identity.lifecycle !== "TEMPORARY") {
+    throw new Error("Organization E2E requires the worker-scoped temporary Clerk identity.");
+  }
   const raw = await readFile(clerkArtifacts.managedUser, "utf8");
   const parsed = JSON.parse(raw) as ManagedUser;
   if (
     parsed.version !== 2 || parsed.owner !== TEMPORARY_OWNER || parsed.lifecycle !== "TEMPORARY" ||
-    !parsed.userId || !parsed.runId || parsed.campaignId !== process.env.CMM_E2E_CLERK_CAMPAIGN_ID
+    !parsed.userId || parsed.userId !== identity.userId || parsed.runId !== identity.runId ||
+    parsed.campaignId !== identity.campaignId || parsed.campaignId !== process.env.CMM_E2E_CLERK_CAMPAIGN_ID
   ) throw new Error("Organization E2E requires the harness-owned temporary Clerk account.");
-  return parsed;
+  return { ...parsed, email: identity.email };
 }
 
 async function signIn(page: Page, emailAddress: string): Promise<void> {
@@ -66,7 +73,7 @@ test("two Clerk Development accounts share only their authorized organization wo
   const client = createClerkClient({ secretKey: backendToken });
   const secondRunId = `${primary.runId}-member-${randomUUID()}`;
   const memberEmail = buildTemporaryEmail(secondRunId);
-  const primaryEmail = buildTemporaryEmail(primary.runId);
+  const primaryEmail = primary.email;
   const orgId = randomUUID();
   const independentOrgId = randomUUID();
   const requestId = randomUUID();
