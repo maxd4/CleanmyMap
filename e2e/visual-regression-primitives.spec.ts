@@ -365,6 +365,8 @@ async function inspectRenderedTextContrast(page: Page) {
     const candidates: Candidate[] = [];
     const exemptions: Unmeasurable[] = [];
     const unavailable: Unmeasurable[] = [];
+    let numericTextCandidates = 0;
+    let numericTextFilteredAsPictogram = 0;
     const add = (target: Unmeasurable[], classification: Unmeasurable["classification"], reason: string, text: string) => {
       const item = target.find((entry) => entry.reason === reason);
       if (item) {
@@ -382,11 +384,14 @@ async function inspectRenderedTextContrast(page: Page) {
       const directTextNodes = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()));
       const text = (control ? controlText : directTextNodes.map((node) => node.textContent ?? "").join(" ")).replace(/\s+/g, " ").trim();
       if (!text) continue;
+      const isNumericText = numeric(text);
+      if (isNumericText) numericTextCandidates += 1;
       if (element.closest(".sr-only") || (element.querySelector(".sr-only") && text === element.querySelector(".sr-only")?.textContent?.trim())) {
         add(exemptions, "WCAG_EXEMPTION", "visually-hidden-text", text);
         continue;
       }
       if (/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s#*]+$/u.test(text) || element.closest('[aria-hidden="true"]')) {
+        if (isNumericText) numericTextFilteredAsPictogram += 1;
         add(exemptions, "WCAG_EXEMPTION", "decorative-content", text);
         continue;
       }
@@ -423,15 +428,21 @@ async function inspectRenderedTextContrast(page: Page) {
         rects,
       });
     }
-    return { candidates, exemptions, unavailable, viewport: { width: innerWidth, height: innerHeight } };
+    return { candidates, exemptions, unavailable, numericTextCandidates, numericTextFilteredAsPictogram, viewport: { width: innerWidth, height: innerHeight } };
   });
 
-  const maskedTextScreenshot = await page.screenshot({
-    style: [
+  const measurementStyle = await page.addStyleTag({
+    content: [
       "body *, body *::before, body *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }",
       "body input::placeholder, body textarea::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; }",
     ].join("\n"),
   });
+  let maskedTextScreenshot: Buffer;
+  try {
+    maskedTextScreenshot = await page.screenshot();
+  } finally {
+    await measurementStyle.evaluate((style) => style.remove());
+  }
   const { data, info } = await sharp(maskedTextScreenshot).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const scaleX = info.width / inspection.viewport.width;
   const scaleY = info.height / inspection.viewport.height;
@@ -497,9 +508,9 @@ async function inspectRenderedTextContrast(page: Page) {
       });
     }
   }
-  const numericTextCandidates = computedMetrics.numericTextCandidates;
+  const numericTextCandidates = inspection.numericTextCandidates;
   const numericTextMeasured = measured.filter((candidate) => candidate.numericText).length;
-  const numericTextFilteredAsPictogram = computedMetrics.numericTextFilteredAsPictogram;
+  const numericTextFilteredAsPictogram = inspection.numericTextFilteredAsPictogram;
   const numericTextUnmeasurable = Math.max(0, numericTextCandidates - numericTextMeasured - numericTextFilteredAsPictogram);
   return {
     inspectedTextNodes: measured.length + inspection.unavailable.reduce((sum, item) => sum + item.count, 0) + inspection.exemptions.reduce((sum, item) => sum + item.count, 0),
@@ -511,6 +522,7 @@ async function inspectRenderedTextContrast(page: Page) {
     failures,
     unmeasurable: [...inspection.exemptions, ...inspection.unavailable],
     backgroundSampling: "rendered viewport pixels with text paint masked for measurement; CSS backgrounds, gradients and filters remain active",
+    computedColorWalkDiagnostic: { measured: computedMetrics.measured, unmeasurable: computedMetrics.unmeasurable },
   };
 }
 
