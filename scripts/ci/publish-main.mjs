@@ -12,6 +12,7 @@ import { acquirePublicationFinalizationLock } from "./publication-finalization-l
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BACKOFF_MS = 1_000;
+const MAX_FALLBACK_COVERAGE_VALIDATIONS = 4;
 const GENERATED_CANDIDATE_PATHS = Object.freeze([
   /(^|\/)artifacts\//,
   /(^|\/)coverage\//,
@@ -792,19 +793,23 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
     const commits = String(inventory.stdout ?? "").split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
     let publishCandidateSha = null;
     let publishFiles = [];
-    let blockedAtSha = candidateSha;
-    let blockedReason = candidateError instanceof Error ? candidateError.message : String(candidateError);
-    for (const sha of commits.slice(0, -1)) {
+    const failedPrefixes = new Map();
+    for (const sha of commits.slice(0, -1).reverse().slice(0, MAX_FALLBACK_COVERAGE_VALIDATIONS)) {
       try {
+        // The canonical coverage runner checks for a compatible persisted
+        // proof before it starts a fresh behavioral/coverage run.
         publishFiles = validate(sha);
         publishCandidateSha = sha;
-      } catch (error) {
-        blockedAtSha = sha;
-        blockedReason = error instanceof Error ? error.message : String(error);
         break;
+      } catch (error) {
+        failedPrefixes.set(sha, error instanceof Error ? error.message : String(error));
       }
     }
     if (!publishCandidateSha) throw candidateError;
+    const publishedPrefixIndex = commits.indexOf(publishCandidateSha);
+    const blockedAtSha = commits[publishedPrefixIndex + 1] ?? candidateSha;
+    const blockedReason = failedPrefixes.get(blockedAtSha)
+      ?? (candidateError instanceof Error ? candidateError.message : String(candidateError));
     return { candidateSha, baseRef, files: publishFiles, publishCandidateSha, blockedCandidateSha: candidateSha, blockedAtSha, blockedReason };
   }
 }
