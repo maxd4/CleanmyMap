@@ -95,6 +95,7 @@ describe("ActionAccessibilityImplementationPanel behavior", () => {
     await act(async () => { await firstCheckbox.props.onChange({ target: { checked: true } }); });
     expect(rendererText(renderer)).toContain("Rechargez les attestations avant de réessayer.");
     expect(renderer.root.findAllByType("input")).toHaveLength(2);
+    expect(renderer.root.findAllByType("input").find((input) => input.props.type === "checkbox")?.props.disabled).toBe(true);
     await act(async () => {
       renderer.root.findAllByType("button").find((button) => button.children.join("") === "Recharger les attestations")?.props.onClick();
       await settle();
@@ -102,6 +103,7 @@ describe("ActionAccessibilityImplementationPanel behavior", () => {
 
     const refreshedCheckbox = renderer.root.findAllByType("input").find((input) => input.props.type === "checkbox");
     if (!refreshedCheckbox) throw new Error("attestation checkbox is missing after conflict refresh");
+    expect(refreshedCheckbox.props.disabled).toBe(false);
     await act(async () => { await refreshedCheckbox.props.onChange({ target: { checked: true } }); });
     expect(rendererText(renderer)).toContain("Attestation enregistrée.");
     expect(fetchMock).toHaveBeenCalledTimes(5);
