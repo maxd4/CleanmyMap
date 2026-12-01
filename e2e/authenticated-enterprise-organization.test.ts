@@ -297,16 +297,32 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: /Fermer|Close/ }).last().click();
     await communicationCollection.selectOption({ label: /E2E other-site collection/ });
+    let generatedInvitationWasCanonical = false;
+    const invitationEndpoint = `**/api/actions/${otherActionId}/invite-link`;
+    await page.route(invitationEndpoint, async route => {
+      const response = await route.fetch();
+      if (route.request().method() === "POST") {
+        const body = await response.json() as { active?: boolean; url?: string };
+        const actualUrl = typeof body.url === "string" ? new URL(body.url) : null;
+        generatedInvitationWasCanonical = response.status() === 201 && body.active === true
+          && Boolean(actualUrl && /^\/actions\/invite\/[A-Za-z0-9_-]{43}$/.test(actualUrl.pathname));
+        await route.fulfill({ response, body: JSON.stringify({ ...body, url: "https://invite.invalid/redacted" }) });
+      } else {
+        await route.fulfill({ response });
+      }
+    });
     await page.getByRole("button", { name: /Générer le lien|Generate link/ }).click();
     const privateInvitation = page.locator("text=/^https?:\\/\\//").last();
     await expect(privateInvitation).toBeVisible();
     const privateInvitationUrl = await privateInvitation.textContent();
-    expect(privateInvitationUrl).toContain("/sections/rejoindre-une-action");
+    expect(generatedInvitationWasCanonical).toBe(true);
+    expect(privateInvitationUrl).toBe("https://invite.invalid/redacted");
     const revokedInvitationResponse = page.waitForResponse(response => response.request().method() === "DELETE" && new URL(response.url()).pathname === `/api/actions/${otherActionId}/invite-link`);
     await page.getByRole("button", { name: /Révoquer|Revoke/ }).click();
     expect((await revokedInvitationResponse).status()).toBe(200);
     await expect(page.getByText(privateInvitationUrl!, { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).not.toHaveValue(new RegExp(privateInvitationUrl!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).not.toHaveValue(/invite\.invalid\/redacted/);
+    await page.unroute(invitationEndpoint);
     await page.getByRole("tab", { name: /Bilans RSE|Impact reports/ }).click();
     await page.getByLabel(/^Du$|^From$/).fill("2026-01-01");
     await page.getByLabel(/^Au$|^To$/).fill("2026-12-31");
