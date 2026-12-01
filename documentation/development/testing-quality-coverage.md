@@ -130,8 +130,24 @@ prouve pas l'absence de tests. La mesure volontaire exécute toujours le
 sélecteur Vitest réel et échoue explicitement si aucun test consommateur ne
 peut être exécuté.
 
+L'index qualité complet reste une projection des cinq rapports de gate, des
+rapports auxiliaires présents et de l'agrégat `all`. Son contrat de complétude
+ne change pas. Pour découvrir les zones sans exécuter `audit:quality all`, le
+producteur autonome réutilise l'inventaire Git, le graphe architectural exact
+et les rapports de couverture frais disponibles :
+
+```bash
+npm run report:quality-index -- --catalog --sha=<SHA> --output=artifacts/coverage-publication/<SHA>/web/zone-catalog.json --runtime=web
+```
+
+Le catalogue expose les provenances `inventory`, `architecture` et `coverage`.
+Une source absente ou non vérifiée reste explicitement indisponible ; les
+métriques sans rapport frais sont `NOT_MEASURED` et ne sont jamais reconstruites
+à partir d'un rapport partiel. Le catalogue est informatif et n'est pas un
+index qualité exhaustif.
+
 Après avoir produit un audit qualité qui inclut `coverage` et `architecture`,
-générer l'index offline puis consulter le catalogue sans lancer Vitest :
+générer l'index offline complet puis consulter son catalogue sans lancer Vitest :
 
 ```bash
 npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>

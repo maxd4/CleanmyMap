@@ -12,6 +12,7 @@
  */
 
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 
 import { evaluatePolicy } from "../checks/check-top-heavy-files.mjs";
 import { FILE_KIND_POLICY, isAboveHard, isAboveReview } from "../checks/top-heavy-policy.mjs";
@@ -45,12 +46,16 @@ import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 import { complexityFindingCategory, finalizeFiles } from "./quality-index-file-finalization.mjs";
 import { buildQualityAuditHistoryComparison } from "./quality-index-history-comparison.mjs";
 import { buildCoverageZoneCatalog } from "./coverage-zone-catalog.mjs";
+import { buildCoverageZoneIndex } from "./coverage-zone-catalog.mjs";
+import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
+import { gitExecutable } from "../ci/git-executable.mjs";
 
 export {
   readOfflineQualityRun,
   buildQualityFileIndexMarkdown,
   buildQualityFileIndexTriage,
   buildCoverageZoneCatalog,
+  buildCoverageZoneIndex,
 };
 
 const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
@@ -1156,8 +1161,31 @@ export async function generateQualityFileIndex({ root = REPOSITORY_ROOT, audited
   return { run, index, markdown, ...output };
 }
 
+export function generateCoverageZoneCatalog({ root = REPOSITORY_ROOT, candidateSha, scope = "all", filters = {}, architectureBuilder = buildArchitectureCouplingFromRepository, coverageBuilder = buildCoverageInsightsReport, inventoryBuilder = listCandidateSourceFiles } = {}) {
+  const inventory = inventoryBuilder({ root, candidateSha });
+  const architecture = architectureBuilder({ root, auditedSha: candidateSha });
+  const coverage = coverageBuilder({ root, auditedSha: candidateSha, scope, includeUncoveredElements: true });
+  const index = buildCoverageZoneIndex({
+    candidateSha,
+    architecture,
+    coverage,
+    inventory,
+    sources: {
+      inventory: { state: "PRESENT", source: "git ls-tree", candidateSha, files: inventory.length },
+      architecture: { state: architecture.state, source: "buildArchitectureCouplingFromRepository", gitSha: architecture.gitSha ?? null, verified: architecture.provenance?.verified === true },
+      coverage: { state: coverage.measurementStatus, detail: coverage.measurementStatus === "NOT_MEASURED" ? "NO_FRESH_COVERAGE_REPORT" : null, source: "buildCoverageInsightsReport", auditedSha: coverage.auditedSha ?? null, scopes: coverage.scopes?.map((entry) => ({ scope: entry.scope, state: entry.state, evidenceState: entry.provenance?.evidenceState ?? null })) ?? [] },
+    },
+  });
+  return buildCoverageZoneCatalog(index, filters);
+}
+
+function listCandidateSourceFiles({ root, candidateSha }) {
+  const output = execFileSync(gitExecutable(), ["ls-tree", "-r", "--name-only", "-z", candidateSha], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return output.split("\0").filter((file) => /^(?:apps\/web\/src|apps\/mobile\/src)\//.test(file));
+}
+
 export async function main(args = process.argv.slice(2)) {
-  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex, buildZones: buildCoverageZoneCatalog });
+  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex, generateCatalog: generateCoverageZoneCatalog, buildZones: buildCoverageZoneCatalog });
 }
 
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/scripts/reports/quality-file-index.mjs")) await main();

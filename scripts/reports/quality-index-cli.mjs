@@ -10,8 +10,30 @@ function option(args, name) {
   return value ? value.slice(prefix.length) : null;
 }
 
-export async function runQualityFileIndexCli({ args = process.argv.slice(2), generate, buildZones }) {
+export async function runQualityFileIndexCli({ args = process.argv.slice(2), generate, generateCatalog, buildZones }) {
   try {
+    if (args.includes("--catalog")) {
+      const candidateSha = option(args, "sha");
+      const outputPath = option(args, "output");
+      if (!candidateSha || !/^[0-9a-f]{40}$/i.test(candidateSha) || !generateCatalog) {
+        throw new Error("Usage: npm run report:quality-index -- --catalog --sha=<SHA> [--output=<catalog.json>] [--runtime=web|mobile]");
+      }
+      const catalog = generateCatalog({
+        candidateSha,
+        scope: option(args, "scope") ?? "all",
+        filters: { runtime: option(args, "runtime") },
+      });
+      if (catalog.candidateSha !== candidateSha) throw new Error("Catalogue candidat incohérent avec le SHA demandé.");
+      if (outputPath) {
+        const safeOutputPath = assertSafeExternalPath(outputPath, { label: "coverage zone catalog" });
+        fs.mkdirSync(path.dirname(safeOutputPath), { recursive: true });
+        fs.writeFileSync(safeOutputPath, `${JSON.stringify(catalog, null, 2)}\n`, { flag: "wx" });
+        console.log(`Coverage zone catalog generated: ${safeOutputPath}`);
+      } else {
+        console.log(JSON.stringify(catalog));
+      }
+      return;
+    }
     if (args.includes("--zones")) {
       const indexPath = option(args, "index");
       if (!indexPath || !buildZones) throw new Error("Usage: npm run report:quality-index -- --zones --index=<quality-index.json> [--runtime=web|mobile] [--domain=<domain>] [--subdomain=<name>] [--zone=<id>] [--json]");

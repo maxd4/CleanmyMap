@@ -27,3 +27,25 @@ test("la consultation zones lit un index offline, applique les filtres et n'appe
   assert.equal(generated, false);
   assert.deepEqual(JSON.parse(lines[0]), { schemaVersion: 1, candidateSha: "sha", filters: { runtime: "web", domain: "actions", subdomain: null, zone: null } });
 });
+
+test("la génération catalogue autonome ne requiert ni rapports quality ni agrégat all", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-zone-catalog-cli-"));
+  const outputPath = path.join(dir, "catalog.json");
+  const lines = [];
+  const original = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    await runQualityFileIndexCli({
+      args: ["--catalog", `--sha=${"a".repeat(40)}`, `--output=${outputPath}`, "--runtime=web"],
+      generate: () => { throw new Error("full quality index must not run"); },
+      generateCatalog: ({ candidateSha, filters }) => ({ kind: "cleanmymap-coverage-zone-catalog", candidateSha, filters }),
+    });
+    assert.deepEqual(JSON.parse(fs.readFileSync(outputPath, "utf8")), {
+      kind: "cleanmymap-coverage-zone-catalog", candidateSha: "a".repeat(40), filters: { runtime: "web" },
+    });
+    assert.match(lines[0], /Coverage zone catalog generated/);
+  } finally {
+    console.log = original;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

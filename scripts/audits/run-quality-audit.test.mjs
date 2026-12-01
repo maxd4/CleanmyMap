@@ -1689,4 +1689,25 @@ test("serializes metrics and diagnostic error fields", () => {
 
 test("executeAudit propagates malformed current registry errors", async () => { const root = tempRoot(); try { const malformed = "<!-- RADAR:HUMAN_DECISIONS:BEGIN -->\n| PATH | ARCHITECTURE_DECISION | PRIORITY | DEPENDENCY_OR_BLOCKER | NEXT_TRIGGER |\n| --- | --- | --- | --- | --- |\n<!-- RADAR:HUMAN_DECISIONS:END -->"; const view = { isFile: (file) => file === "documentation/architecture/modularity-decisions.md", readText: () => malformed }; await assert.rejects(() => executeAudit("top-heavy", root, { auditedHead: sha, topHeavyRunner: () => fixtureResult("top-heavy"), repositoryViewFactory: () => view }), /Registre canonique des décisions illisible/); } finally { fs.rmSync(root, { recursive: true, force: true }); } });
 
+test("l'instrumentation mémoire opt-in marque le moteur et l'écriture par phase", async () => {
+  const root = tempRoot();
+  const previous = process.env.CMM_QUALITY_AUDIT_MEMORY;
+  const lines = [];
+  const originalLog = console.log;
+  process.env.CMM_QUALITY_AUDIT_MEMORY = "1";
+  console.log = (line) => lines.push(line);
+  try {
+    await runQualityAudit("dead-code", { root, runId: "memory-phase-test", snapshot: () => stableSnapshot, engine: async () => fixtureResult("dead-code") });
+  } finally {
+    console.log = originalLog;
+    if (previous === undefined) delete process.env.CMM_QUALITY_AUDIT_MEMORY;
+    else process.env.CMM_QUALITY_AUDIT_MEMORY = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START audit=dead-code ")));
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END audit=dead-code ")));
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START phase=write:dead-code ")));
+  assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=write:dead-code ")));
+});
+
 // End-to-end engine execution belongs to the audit commands, not this plumbing suite.

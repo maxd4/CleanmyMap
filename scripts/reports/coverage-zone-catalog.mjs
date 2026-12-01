@@ -128,7 +128,59 @@ export function buildCoverageZoneCatalog(index, { runtime = null, domain = null,
   if (zone) zones = zones.filter((item) => item.id === zone);
   zones.sort((a, b) => severityRank(a) - severityRank(b) || b.criticalDeficits.length - a.criticalDeficits.length || a.id.localeCompare(b.id));
   const selectedPaths = new Set(zones.flatMap((entry) => entry.files.map((file) => file.path)));
-  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, testAttribution, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: { zones: zones.length, files: zones.reduce((sum, item) => sum + item.files.length, 0), measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0), unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0), outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0) } };
+  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, provenance: index.provenance ?? null, testAttribution, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: { zones: zones.length, files: zones.reduce((sum, item) => sum + item.files.length, 0), measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0), unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0), outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0) } };
+}
+
+export function buildCoverageZoneIndex({ candidateSha, architecture, coverage, inventory, sources = {} } = {}) {
+  if (!/^[0-9a-f]{40}$/i.test(candidateSha ?? "")) throw new Error("Le catalogue de zones exige un SHA candidat complet.");
+  if (!architecture || !Array.isArray(architecture.files) || !Array.isArray(architecture.domains)) {
+    throw new Error("Le catalogue de zones exige le graphe architectural du candidat.");
+  }
+  if (!Array.isArray(inventory)) throw new Error("Le catalogue de zones exige un inventaire de fichiers.");
+  const measuredFiles = new Map((coverage?.scopes ?? []).flatMap((scope) => (scope.files ?? []).map((file) => [file.path, { ...file, scope: scope.scope, scopeState: scope.state, scopeProvenance: scope.provenance }])));
+  const architectureFiles = new Map(architecture.files.map((file) => [file.path, file]));
+  return {
+    schemaVersion: 1,
+    kind: "coverage-zone-source-projection",
+    auditedHead: candidateSha,
+    architecture: {
+      ...architecture,
+      ...(architecture.gitSha === candidateSha && architecture.provenance?.verified === true
+        ? { state: "PRESENT" }
+        : { state: "UNVERIFIED" }),
+      files: architecture.files,
+      domains: architecture.domains,
+    },
+    files: inventory.map((filePath) => {
+      const measurement = measuredFiles.get(filePath) ?? null;
+      const architectureFile = architectureFiles.get(filePath) ?? null;
+      return {
+        path: filePath,
+        architecture: architectureFile,
+        instrumentable: isInstrumentableCoveragePath(filePath.replace(/^apps\/(?:web|mobile)\//, ""), { scope: filePath.startsWith("apps/mobile/") ? "mobile" : "web" }),
+        metrics: { coverage: measurement ? {
+          state: measurement.state,
+          items: [{
+            state: measurement.state,
+            metrics: measurement.metrics,
+            uncoveredBranches: measurement.uncoveredBranches,
+            uncoveredBranchLines: measurement.uncoveredBranchLines,
+            uncoveredLines: measurement.uncoveredLines ?? null,
+            uncoveredStatements: measurement.uncoveredStatements ?? null,
+            uncoveredFunctions: measurement.uncoveredDetailedFunctions ?? measurement.uncoveredFunctions ?? null,
+            uncoveredBranchesDetailed: measurement.uncoveredDetailedBranches ?? null,
+            provenance: { ...(measurement.provenance ?? {}), auditedSha: measurement.scopeProvenance?.auditedSha ?? coverage?.auditedSha ?? null },
+          }],
+        } : { state: "NOT_MEASURED", detail: sources.coverage?.detail ?? "NO_FRESH_COVERAGE_REPORT", items: [] } },
+      };
+    }),
+    provenance: {
+      candidateSha,
+      inventory: sources.inventory ?? { state: "UNSPECIFIED" },
+      architecture: sources.architecture ?? { state: "UNSPECIFIED" },
+      coverage: sources.coverage ?? { state: "NOT_MEASURED" },
+    },
+  };
 }
 
 function severityRank(zone) { return zone.state === "STALE_EVIDENCE" ? 0 : zone.state === "DEFICIT" ? 1 : zone.state === "UNMEASURED" ? 2 : 3; }

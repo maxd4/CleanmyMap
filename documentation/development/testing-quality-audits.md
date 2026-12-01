@@ -28,6 +28,13 @@ npm run audit:quality -- all --scope=web
 npm run audit:quality -- all --scope=mobile
 ```
 
+Pour diagnostiquer la mémoire d'une exécution complète, définir
+`CMM_QUALITY_AUDIT_MEMORY=1`. Le runner journalise RSS, heap et mémoire externe
+avant/après chaque moteur, chaque sérialisation de rapport, l'agrégat et la
+projection d'index. Si Node s'arrête pendant une phase, son dernier marqueur
+`QUALITY_AUDIT_PHASE_START` localise l'étape active. Ces compteurs ne changent
+pas la limite mémoire configurée.
+
 Le sélecteur `--scope=web|mobile|all` est commun aux audits applicatifs.
 Web et Mobile restent des rapports attribuables séparément ; `all` conserve le
 verdict monorepo historique. Les engines qui lisent une baseline monorepo ou

@@ -9,6 +9,7 @@ import {
   buildArchitectureCouplingProjection,
   buildQualityFileIndex,
   buildQualityFileIndexMarkdown,
+  generateCoverageZoneCatalog,
   generateQualityFileIndex,
   readOfflineQualityRun,
 } from "./quality-file-index.mjs";
@@ -21,6 +22,51 @@ const fileA = "apps/web/src/a.ts";
 const fileB = "apps/web/src/b.ts";
 const testFile = "apps/web/src/a.test.ts";
 const dataFile = "apps/web/src/data/config.ts";
+
+test("le catalogue ciblé réutilise inventaire, graphe et couverture sans lire un run quality complet", () => {
+  const file = "apps/web/src/components/actions/action.ts";
+  const catalog = generateCoverageZoneCatalog({
+    candidateSha: sha,
+    scope: "web",
+    inventoryBuilder: () => [file],
+    architectureBuilder: () => ({
+      state: "PRESENT", gitSha: sha,
+      provenance: { gitRef: sha, verified: true },
+      graphSummary: { unresolvedInternalImports: 0 },
+      files: [{ path: file, relations: { dependencies: [{ from: file, to: "apps/web/src/components/actions/action.test.ts", kind: "static", sourceKind: "test" }], dependents: [] } }],
+      domains: [{ domain: "components/actions", files: [file] }],
+    }),
+    coverageBuilder: () => ({
+      auditedSha: sha,
+      measurementStatus: "MEASURED",
+      scopes: [{ scope: "web", state: "MEASURED", provenance: { auditedSha: sha, evidenceState: "VERIFIED" }, files: [{
+        path: file, state: "MEASURED", metrics: { statements: { covered: 1, total: 2, pct: 50 }, branches: { covered: 0, total: 0, pct: null }, functions: { covered: 1, total: 1, pct: 100 }, lines: { covered: 1, total: 2, pct: 50 } },
+        provenance: { auditedSha: sha, evidenceState: "VERIFIED" },
+      }] }],
+    }),
+  });
+  assert.equal(catalog.candidateSha, sha);
+  assert.equal(catalog.provenance.architecture.gitSha, sha);
+  assert.equal(catalog.provenance.inventory.files, 1);
+  assert.equal(catalog.zones.length, 1);
+  assert.equal(catalog.zones[0].id, "web:components:actions");
+  assert.equal(catalog.zones[0].files[0].state, "PARTIAL");
+  assert.equal(catalog.zones[0].files[0].tests[0].path, "apps/web/src/components/actions/action.test.ts");
+});
+
+test("le catalogue indique chaque métrique indisponible sans fabriquer de mesure", () => {
+  const file = "apps/web/src/components/actions/unmeasured.ts";
+  const catalog = generateCoverageZoneCatalog({
+    candidateSha: sha,
+    inventoryBuilder: () => [file],
+    architectureBuilder: () => ({ state: "PRESENT", gitSha: sha, provenance: { gitRef: sha, verified: true }, graphSummary: { unresolvedInternalImports: 0 }, files: [{ path: file, relations: { dependencies: [], dependents: [] } }], domains: [{ domain: "components/actions", files: [file] }] }),
+    coverageBuilder: () => ({ auditedSha: sha, measurementStatus: "NOT_MEASURED", scopes: [] }),
+  });
+  const metrics = catalog.zones[0].files[0].deficits;
+  assert.ok(Object.values(metrics).every((metric) => metric.pct === null && metric.deficitPct === null));
+  assert.equal(catalog.zones[0].files[0].state, "UNMEASURED");
+  assert.equal(catalog.zones[0].files[0].provenance.evidenceState, "NO_FRESH_COVERAGE_REPORT");
+});
 
 function architectureProjectionFixture() {
   const ui = "apps/web/src/components/entry.tsx";
