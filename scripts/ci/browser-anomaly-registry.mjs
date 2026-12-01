@@ -1,0 +1,233 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+export const REGISTRY_DIRECTORY = "documentation/operations/audits/browser-anomalies";
+export const REGISTRY_FILE = `${REGISTRY_DIRECTORY}/anomalies.json`;
+export const README_FILE = `${REGISTRY_DIRECTORY}/README.md`;
+export const DIAGNOSTICS_DIRECTORY = "artifacts/ci/playwright-diagnostics";
+const STATUSES = new Set(["OPEN", "INVESTIGATING", "BLOCKED", "FIXED", "VERIFIED"]);
+const PRIORITIES = new Set(["P0", "P1", "P2", "P3"]);
+const CATEGORIES = new Set(["runtime", "compatibility", "accessibility", "responsive", "performance", "test", "infrastructure", "security"]);
+const TRANSITIONS = {
+  OPEN: new Set(["INVESTIGATING", "BLOCKED", "FIXED"]),
+  INVESTIGATING: new Set(["OPEN", "BLOCKED", "FIXED"]),
+  BLOCKED: new Set(["OPEN", "INVESTIGATING", "FIXED"]),
+  FIXED: new Set(["INVESTIGATING", "VERIFIED"]),
+  VERIFIED: new Set(["OPEN", "INVESTIGATING"]),
+};
+
+const safeText = (value, limit = 500) => {
+  if (typeof value !== "string") return null;
+  return value
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]")
+    .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[redacted-id]")
+    .replace(/(authorization|cookie|token|session|password|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/https?:\/\/[^\s)]+/g, (value) => {
+      try { const url = new URL(value); url.username = ""; url.password = ""; url.search = ""; url.hash = ""; return url.toString(); } catch { return "[redacted-url]"; }
+    })
+    .replace(/(?:[A-Z]:)?[\\/](?:[^\\/\s:]+[\\/])+([^\\/\s:]+\.(?:spec|test)\.[cm]?[jt]sx?)/gi, "$1")
+    .replace(/\s+/g, " ").trim().slice(0, limit);
+};
+
+function safeRelativePath(value) {
+  if (typeof value !== "string" || !value || value === "unknown") return null;
+  const basename = path.posix.basename(value.replaceAll("\\", "/"));
+  return /^[\w .()@+-]{1,160}$/u.test(basename) ? basename : null;
+}
+
+function domainFor(category, file) {
+  if (category === "infrastructure") return "browser-infrastructure";
+  const base = (file ?? "").toLowerCase();
+  if (base.includes("contrast") || base.includes("accessibility")) return "accessibility";
+  if (base.includes("compat")) return "browser-compatibility";
+  return "browser-tests";
+}
+
+function classify(failure) {
+  if (failure.phase === "runner" || failure.category === "infrastructure") return "infrastructure";
+  if (/security|csp|xss|csrf|permission|unauthori[sz]ed|forbidden/i.test(`${failure.scenario ?? ""} ${failure.detail ?? ""}`)) return "security";
+  // A failed assertion in a browser test is a test anomaly until runtime causality is demonstrated.
+  return "test";
+}
+
+function stableKey(failure) {
+  const scenario = safeText(failure.scenario ?? "unknown", 500)
+    .replace(/(?:desktop|mobile|tablet)-(?:chromium|firefox|webkit)(?:-authenticated)?/gi, "")
+    .replace(/\s*[›|]\s*/g, " ").replace(/\s+/g, " ").trim();
+  const basis = [classify(failure), failure.phase, safeRelativePath(failure.file), scenario, safeText(failure.code, 80), safeText(failure.expected, 240), safeText(failure.actual, 240), safeText(failure.detail, 240)].join("\u001f");
+  return createHash("sha256").update(basis).digest("hex");
+}
+
+function inferFeature(scenario) {
+  const value = safeText(scenario, 500) ?? "Fonctionnalité inconnue";
+  const family = value.match(/(?:family|exception)-[a-z0-9-]+/i)?.[0];
+  return family ?? value.split(/[›|]/).map((part) => part.trim()).filter(Boolean).at(-1) ?? "Fonctionnalité inconnue";
+}
+
+function getCommitTree(root, sha) {
+  try { return execFileSync("git", ["rev-parse", `${sha}^{tree}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+  catch { return null; }
+}
+
+export function diagnosticToAnomalies(diagnostic, proofReference, { repositoryRoot = ROOT } = {}) {
+  const execution = diagnostic?.execution;
+  if (diagnostic?.kind !== "playwright-compact-diagnostic" || execution?.attestable !== true || !/^[a-f0-9]{40}$/i.test(execution.candidateSha ?? "") || !/^[a-f0-9]{40}$/i.test(execution.candidateTreeSha ?? "")) return [];
+  if (getCommitTree(repositoryRoot, execution.candidateSha) !== execution.candidateTreeSha) return [];
+  if (!Array.isArray(diagnostic.failures)) return [];
+  return diagnostic.failures.filter((failure) => typeof failure.signatureId === "string" && /^[a-f0-9]{64}$/i.test(failure.signatureId))
+    .map((failure) => {
+      const category = classify(failure);
+      const file = safeRelativePath(failure.file);
+      const id = `BA-${stableKey(failure).slice(0, 12).toUpperCase()}`;
+      const scenario = safeText(failure.scenario ?? "unknown", 500);
+      const stableProofReference = `${DIAGNOSTICS_DIRECTORY}/${execution.candidateSha}/*.json#signatureId=${failure.signatureId}`;
+      const sourceFile = file;
+      return {
+        id,
+        status: category === "infrastructure" ? "BLOCKED" : "OPEN",
+        priority: "P3",
+        category,
+        domain: domainFor(category, file),
+        page: inferFeature(scenario),
+        feature: inferFeature(scenario),
+        component: sourceFile,
+        environments: [{ browser: scenario.match(/\b(chromium|firefox|webkit)\b/i)?.[1]?.toLowerCase() ?? null, os: null, viewport: null, locale: null, theme: null, displayMode: null }],
+        expected: safeText(failure.expected) ?? "Respecter le contrat du scénario Playwright.",
+        observed: safeText(failure.actual ?? failure.detail) ?? "Le scénario compact a signalé un échec.",
+        reproduction: [`Exécuter le scénario Playwright « ${scenario} » avec le sélecteur existant correspondant.`],
+        proofs: [{ sha: execution.candidateSha, scenario, reference: safeText(stableProofReference || proofReference, 300), signatureId: failure.signatureId }],
+        diagnosis: { kind: "HYPOTHESIS", cause: null, hypothesis: category === "infrastructure" ? "Un conflit local de ressource/runner est indiqué par le diagnostic ; la cause et son propriétaire ne sont pas établis." : "Le diagnostic établit un échec de scénario, mais pas une régression runtime." },
+        runtimeFiles: [],
+        proposedFix: "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+        firstSeenSha: execution.candidateSha,
+        lastSeenSha: execution.candidateSha,
+      };
+    });
+}
+
+export function mergeRegistry(previous, incoming) {
+  const map = new Map((previous?.anomalies ?? []).map((item) => [item.id, structuredClone(item)]));
+  for (const next of incoming) {
+    const current = map.get(next.id);
+    if (!current) { map.set(next.id, next); continue; }
+    current.lastSeenSha = next.lastSeenSha;
+    current.proofs = [...current.proofs];
+    for (const proof of next.proofs) {
+      const index = current.proofs.findIndex((old) => old.sha === proof.sha && old.signatureId === proof.signatureId);
+      if (index < 0) current.proofs.push(proof);
+      else current.proofs[index] = { ...current.proofs[index], ...proof };
+    }
+    current.environments = [...current.environments, ...next.environments.filter((env) => !current.environments.some((old) => JSON.stringify(old) === JSON.stringify(env)))];
+    // Missing from this campaign never closes or downgrades a durable anomaly.
+  }
+  const anomalies = [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
+  validateRegistry({ schemaVersion: 1, anomalies });
+  return { schemaVersion: 1, anomalies };
+}
+
+export function transitionStatus(registry, id, status, proof) {
+  if (!STATUSES.has(status)) throw new Error(`Unknown anomaly status: ${status}`);
+  const item = registry.anomalies.find((entry) => entry.id === id);
+  if (!item) throw new Error(`Unknown anomaly id: ${id}`);
+  if (!TRANSITIONS[item.status]?.has(status)) throw new Error(`Invalid status transition ${item.status} → ${status}`);
+  if (status === "VERIFIED") {
+    if (!proof || !/^[a-f0-9]{40}$/i.test(proof.sha ?? "") || !proof.scenario || !proof.reference || proof.behavioral !== true || proof.corrected !== true) {
+      throw new Error("VERIFIED requires a corrected=true behavioral proof for its SHA, scenario, and reference.");
+    }
+    item.proofs.push({ sha: proof.sha, scenario: safeText(proof.scenario), reference: safeText(proof.reference), signatureId: null, behavioral: true, corrected: true });
+  }
+  item.status = status;
+  return registry;
+}
+
+export function validateRegistry(registry) {
+  if (registry?.schemaVersion !== 1 || !Array.isArray(registry.anomalies)) throw new Error("Invalid browser anomaly registry schema.");
+  const ids = new Set();
+  for (const item of registry.anomalies) {
+    if (!/^BA-[A-F0-9]{12}$/.test(item.id) || ids.has(item.id)) throw new Error(`Invalid or duplicate anomaly id: ${item.id}`);
+    ids.add(item.id);
+    if (!STATUSES.has(item.status) || !PRIORITIES.has(item.priority) || !CATEGORIES.has(item.category)) throw new Error(`Invalid classification for ${item.id}.`);
+    if (item.status === "VERIFIED" && !item.proofs.some((proof) => proof.behavioral === true && proof.corrected === true && /^[a-f0-9]{40}$/i.test(proof.sha ?? "") && proof.scenario && proof.reference)) throw new Error(`VERIFIED anomaly ${item.id} has no qualifying correction proof.`);
+    if (JSON.stringify(item).match(/https?:\/\/[^\s"']+[?&](?:token|code|email|session)=|(?:cookie|authorization|access_token|refresh_token)\s*[:=]/i)) throw new Error(`Potential secret or personal data in ${item.id}.`);
+  }
+  return true;
+}
+
+export function renderReadme(registry) {
+  validateRegistry(registry);
+  const counts = Object.fromEntries([...STATUSES].map((status) => [status, registry.anomalies.filter((item) => item.status === status).length]));
+  const lines = ["# Anomalies navigateur", "", "Registre généré depuis les diagnostics Playwright compacts attestés et les anomalies conservées. Ne pas modifier ce fichier directement ; utiliser la commande de génération documentée.", "", `Total : **${registry.anomalies.length}** — ${[...STATUSES].map((status) => `${status} ${counts[status]}`).join(" · ")}.`, "", "## Anomalies ouvertes et suivies", ""];
+  if (!registry.anomalies.length) lines.push("Aucune anomalie enregistrée.");
+  for (const item of registry.anomalies) {
+    const browsers = [...new Set(item.environments.map((environment) => environment.browser).filter(Boolean))].join(", ") || "inconnu";
+    lines.push(`### ${item.id} — ${item.status} · ${item.priority} · ${item.category}`, "", `- Page / fonctionnalité : ${item.page} / ${item.feature}`, `- Domaine / composant : ${item.domain} / ${item.component ?? "inconnu"}`, `- Navigateurs : ${browsers}`, `- Attendu : ${item.expected}`, `- Observé : ${item.observed}`, `- Diagnostic : ${item.diagnosis.kind === "DEMONSTRATED" ? item.diagnosis.cause : `hypothèse non prouvée — ${item.diagnosis.hypothesis}`}`, `- Preuves : ${item.proofs.map((proof) => `${proof.scenario}, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json`).join("; ")}`, `- Correction envisagée : ${item.proposedFix}`, "");
+  }
+  lines.push("## Actualisation et sélection", "", "Après une campagne Playwright, importer les nouveaux diagnostics compacts attestés et régénérer ce résumé :", "", "```bash", "npm run browser:anomalies:generate", "```", "", "Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.", "", "Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.", "");
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function readDiagnostics(directory, repositoryRoot) {
+  const out = [];
+  if (!existsSync(directory)) return out;
+  for (const sha of readdirSync(directory)) {
+    if (!/^[a-f0-9]{40}$/i.test(sha)) continue;
+    const folder = path.join(directory, sha);
+    for (const name of readdirSync(folder)) {
+      if (!name.endsWith(".json")) continue;
+      const filename = path.join(folder, name);
+      try {
+        const diagnostic = JSON.parse(readFileSync(filename, "utf8"));
+        if (diagnostic.execution?.candidateSha !== sha) continue;
+        out.push(...diagnosticToAnomalies(diagnostic, `${DIAGNOSTICS_DIRECTORY}/${sha}/${name}`, { repositoryRoot }));
+      } catch { /* Invalid compact artifacts are ignored, never partially imported. */ }
+    }
+  }
+  return out;
+}
+
+export function generateRegistry({ repositoryRoot = ROOT, diagnosticsDirectory, registryPath, readmePath } = {}) {
+  const directory = diagnosticsDirectory ?? path.join(repositoryRoot, DIAGNOSTICS_DIRECTORY);
+  const jsonPath = registryPath ?? path.join(repositoryRoot, REGISTRY_FILE);
+  const markdownPath = readmePath ?? path.join(repositoryRoot, README_FILE);
+  const previous = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, "utf8")) : { schemaVersion: 1, anomalies: [] };
+  const registry = mergeRegistry(previous, readDiagnostics(directory, repositoryRoot));
+  mkdirSync(path.dirname(jsonPath), { recursive: true });
+  writeFileSync(jsonPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+  writeFileSync(markdownPath, renderReadme(registry), "utf8");
+  return registry;
+}
+
+function main(argv) {
+  const [command = "generate", ...args] = argv;
+  if (command === "generate") {
+    const registry = generateRegistry();
+    console.log(`Generated ${registry.anomalies.length} durable browser anomalies.`);
+    return;
+  }
+  if (command === "status") {
+    const [id, status, ...proofArgs] = args;
+    const registryPath = path.join(ROOT, REGISTRY_FILE);
+    const registry = JSON.parse(readFileSync(registryPath, "utf8"));
+    const proof = Object.fromEntries(proofArgs.map((arg) => { const index = arg.indexOf("="); return [arg.slice(0, index), arg.slice(index + 1)]; }));
+    if (proof.behavioral) proof.behavioral = proof.behavioral === "true";
+    if (proof.corrected) proof.corrected = proof.corrected === "true";
+    transitionStatus(registry, id, status, proof);
+    writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
+    writeFileSync(path.join(ROOT, README_FILE), renderReadme(registry), "utf8");
+    return;
+  }
+  if (command === "select") {
+    const [field, value] = args;
+    const registry = JSON.parse(readFileSync(path.join(ROOT, REGISTRY_FILE), "utf8"));
+    const rows = registry.anomalies.filter((item) => field === "browser" ? item.environments.some((env) => env.browser === value) : field === "cause" ? item.diagnosis.cause === value || item.diagnosis.hypothesis === value : item[field] === value);
+    console.log(JSON.stringify(rows, null, 2));
+    return;
+  }
+  throw new Error("Usage: node scripts/ci/browser-anomaly-registry.mjs generate | status <id> <status> [sha=… scenario=… reference=… corrected=true behavioral=true] | select <field> <value>");
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

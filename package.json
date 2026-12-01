@@ -22,6 +22,8 @@
     "artifacts:clean": "node scripts/dev/artifacts-lifecycle.mjs",
     "dev:clean": "node scripts/dev/clean-dev-cache.mjs && node scripts/dev/clean-local-temp.mjs && npm run dev",
     "report:local-dev-processes": "node scripts/dev/report-local-dev-processes.mjs",
+    "browser:anomalies:generate": "node scripts/ci/browser-anomaly-registry.mjs generate",
+    "browser:anomalies:test": "node --test scripts/ci/browser-anomaly-registry.test.mjs",
     "dev:strict": "node scripts/dev/dev-with-fallback-port.mjs --strict-port",
     "build": "npm run build -w apps/web",
     "lint": "npm run lint -w apps/web",

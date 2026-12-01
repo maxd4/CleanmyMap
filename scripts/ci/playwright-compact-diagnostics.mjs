@@ -10,6 +10,7 @@ import {
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import { generateRegistry } from "./browser-anomaly-registry.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
@@ -423,6 +424,8 @@ export class CompactPlaywrightDiagnosticsReporter {
     }
     try { pruneArtifactRetention({ root: this.repositoryRoot, apply: true, scope: "compact-diagnostics", logger: () => {} }); }
     catch (error) { console.error(`[artifact-retention] deferred: ${error.message}`); }
+    try { generateRegistry({ repositoryRoot: this.repositoryRoot }); }
+    catch (error) { console.error(`[browser-anomaly-registry] deferred: ${error instanceof Error ? error.message : "generation failed"}`); }
   }
 }
 

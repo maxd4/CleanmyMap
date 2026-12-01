@@ -1,0 +1,151 @@
+# Anomalies navigateur
+
+Registre généré depuis les diagnostics Playwright compacts attestés et les anomalies conservées. Ne pas modifier ce fichier directement ; utiliser la commande de génération documentée.
+
+Total : **12** — OPEN 11 · INVESTIGATING 0 · BLOCKED 1 · FIXED 0 · VERIFIED 0.
+
+## Anomalies ouvertes et suivies
+
+### BA-03A574E0954F — OPEN · P2 · test
+
+- Page / fonctionnalité : family-legal / family-legal
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-legal WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-4B6E627EDC67 — OPEN · P2 · test
+
+- Page / fonctionnalité : family-reseau-discussions / family-reseau-discussions
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-reseau-discussions WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-reseau-discussions › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-587FCA9B18D8 — OPEN · P2 · test
+
+- Page / fonctionnalité : family-homepage / family-homepage
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-homepage WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-homepage › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-8E3F08BBD7D8 — OPEN · P2 · test
+
+- Page / fonctionnalité : exception-explorer-sommaire / exception-explorer-sommaire
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: exception-explorer-sommaire WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · exception-explorer-sommaire › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-8FB364B61546 — OPEN · P2 · test
+
+- Page / fonctionnalité : desktop-chromium / desktop-chromium
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : [32m1.91[39m
+- Observé : [31m4.0041069566148515[39m
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-A4B34B8E5FBD — BLOCKED · P2 · infrastructure
+
+- Page / fonctionnalité : Playwright runner / Playwright runner
+- Domaine / composant : browser-infrastructure / inconnu
+- Navigateurs : inconnu
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: http://localhost:3000/ is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.
+- Diagnostic : hypothèse non prouvée — Un conflit local de ressource/runner est indiqué par le diagnostic ; la cause et son propriétaire ne sont pas établis.
+- Preuves : Playwright runner, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-B88CBBF6EB22 — OPEN · P2 · test
+
+- Page / fonctionnalité : exception-reports-impact / exception-reports-impact
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: exception-reports-impact WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · exception-reports-impact @protected › desktop-chromium-authenticated, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-C018C404153B — OPEN · P2 · test
+
+- Page / fonctionnalité : clerk-setup / clerk-setup
+- Domaine / composant : browser-tests / global.setup.ts
+- Navigateurs : inconnu
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: apps/web/.env.local is required for the official Clerk E2E harness.
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : clerk-setup › global.setup.ts › global setup › clerk-setup, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-C6708B6CC555 — OPEN · P2 · test
+
+- Page / fonctionnalité : family-auth-onboarding / family-auth-onboarding
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-auth-onboarding WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-auth-onboarding › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-D2869814D896 — OPEN · P2 · test
+
+- Page / fonctionnalité : family-apprendre / family-apprendre
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-apprendre WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-apprendre › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-DBFDB0FC8BF7 — OPEN · P2 · test
+
+- Page / fonctionnalité : family-administration / family-administration
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-administration WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · family-administration @protected › desktop-chromium-authenticated, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-EEC40F53EFFA — OPEN · P2 · test
+
+- Page / fonctionnalité : family-systeme / family-systeme
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Respecter le contrat du scénario Playwright.
+- Observé : Error: family-systeme WCAG AA contrast failures
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+## Actualisation et sélection
+
+Après une campagne Playwright, importer les nouveaux diagnostics compacts attestés et régénérer ce résumé :
+
+```bash
+npm run browser:anomalies:generate
+```
+
+Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.
+
+Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.

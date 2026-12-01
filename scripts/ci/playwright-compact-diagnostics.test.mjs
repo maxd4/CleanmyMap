@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
@@ -242,6 +242,8 @@ test("reporter writes compact output to a private local path and keeps the defau
   const written = readFileSync(outputFile, "utf8");
   assert.ok(Buffer.byteLength(written) <= 4096);
   assert.match(written, /infrastructure/);
+  assert.ok(existsSync(join(directory, "documentation/operations/audits/browser-anomalies/anomalies.json")));
+  assert.ok(existsSync(join(directory, "documentation/operations/audits/browser-anomalies/README.md")));
   const second = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "run-two" });
   assert.notEqual(second.outputFile, reporter.outputFile);
   assert.match(reporter.outputFile, /artifacts[\\/]ci[\\/]playwright-diagnostics/);

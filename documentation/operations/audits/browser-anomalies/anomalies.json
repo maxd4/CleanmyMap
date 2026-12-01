@@ -1,0 +1,509 @@
+{
+  "schemaVersion": 1,
+  "anomalies": [
+    {
+      "id": "BA-03A574E0954F",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-legal",
+      "feature": "family-legal",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-legal WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=e6d7244e3b2c7ed4e7e53c0277216cc2937bc2723b6a2571021b842774acb8a4",
+          "signatureId": "e6d7244e3b2c7ed4e7e53c0277216cc2937bc2723b6a2571021b842774acb8a4"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-4B6E627EDC67",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-reseau-discussions",
+      "feature": "family-reseau-discussions",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-reseau-discussions WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-reseau-discussions › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-reseau-discussions › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=440419f2e5ff3fde4f25f81710b9bb87c822f883dbd843c70c02819a282ff2ea",
+          "signatureId": "440419f2e5ff3fde4f25f81710b9bb87c822f883dbd843c70c02819a282ff2ea"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-587FCA9B18D8",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-homepage",
+      "feature": "family-homepage",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-homepage WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-homepage › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-homepage › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=48128dfee1ad6fa723ebcaac7365cbe30b554bd3c1653760bb0e4bbe958fd41e",
+          "signatureId": "48128dfee1ad6fa723ebcaac7365cbe30b554bd3c1653760bb0e4bbe958fd41e"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-8E3F08BBD7D8",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "exception-explorer-sommaire",
+      "feature": "exception-explorer-sommaire",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: exception-explorer-sommaire WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · exception-explorer-sommaire › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cde867ef004799343720028debed8bfdf0d24829",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · exception-explorer-sommaire › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=41c71037537ad1f245f37c00de982043df7439f98c5754d5121c657e2e961c12",
+          "signatureId": "41c71037537ad1f245f37c00de982043df7439f98c5754d5121c657e2e961c12"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cde867ef004799343720028debed8bfdf0d24829",
+      "lastSeenSha": "cde867ef004799343720028debed8bfdf0d24829"
+    },
+    {
+      "id": "BA-8FB364B61546",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "desktop-chromium",
+      "feature": "desktop-chromium",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "\u001b[32m1.91\u001b[39m",
+      "observed": "\u001b[31m4.0041069566148515\u001b[39m",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "19ed134be6ea12065525931a09198f9f6a13042f",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/19ed134be6ea12065525931a09198f9f6a13042f/*.json#signatureId=610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
+          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "19ed134be6ea12065525931a09198f9f6a13042f",
+      "lastSeenSha": "19ed134be6ea12065525931a09198f9f6a13042f"
+    },
+    {
+      "id": "BA-A4B34B8E5FBD",
+      "status": "BLOCKED",
+      "priority": "P2",
+      "category": "infrastructure",
+      "domain": "browser-infrastructure",
+      "page": "Playwright runner",
+      "feature": "Playwright runner",
+      "component": null,
+      "environments": [
+        {
+          "browser": null,
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: http://localhost:3000/ is already used, make sure that nothing is running on the port/url or set reuseExistingServer:true in config.webServer.",
+      "reproduction": [
+        "Exécuter le scénario Playwright « Playwright runner » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "9ec98f1155a99ef08929affb671988b9ab0f951d",
+          "scenario": "Playwright runner",
+          "reference": "artifacts/ci/playwright-diagnostics/9ec98f1155a99ef08929affb671988b9ab0f951d/*.json#signatureId=fd4bfa863a41a48fb9bb448e48ffd1ad6e93bcf4245f975b1533cc93a3e51a77",
+          "signatureId": "fd4bfa863a41a48fb9bb448e48ffd1ad6e93bcf4245f975b1533cc93a3e51a77"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Un conflit local de ressource/runner est indiqué par le diagnostic ; la cause et son propriétaire ne sont pas établis."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "9ec98f1155a99ef08929affb671988b9ab0f951d",
+      "lastSeenSha": "9ec98f1155a99ef08929affb671988b9ab0f951d"
+    },
+    {
+      "id": "BA-B88CBBF6EB22",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "exception-reports-impact",
+      "feature": "exception-reports-impact",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: exception-reports-impact WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · exception-reports-impact @protected › desktop-chromium-authenticated » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cde867ef004799343720028debed8bfdf0d24829",
+          "scenario": "desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · exception-reports-impact @protected › desktop-chromium-authenticated",
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=3234dbbb3800a4b1b92a0ac0cbff4e8a18ba9c1dc0bf9bb4876ed10c9f8897df",
+          "signatureId": "3234dbbb3800a4b1b92a0ac0cbff4e8a18ba9c1dc0bf9bb4876ed10c9f8897df"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cde867ef004799343720028debed8bfdf0d24829",
+      "lastSeenSha": "cde867ef004799343720028debed8bfdf0d24829"
+    },
+    {
+      "id": "BA-C018C404153B",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "clerk-setup",
+      "feature": "clerk-setup",
+      "component": "global.setup.ts",
+      "environments": [
+        {
+          "browser": null,
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: apps/web/.env.local is required for the official Clerk E2E harness.",
+      "reproduction": [
+        "Exécuter le scénario Playwright « clerk-setup › global.setup.ts › global setup › clerk-setup » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "430547e8444f8ad8039d570b864bf34b64d05237",
+          "scenario": "clerk-setup › global.setup.ts › global setup › clerk-setup",
+          "reference": "artifacts/ci/playwright-diagnostics/430547e8444f8ad8039d570b864bf34b64d05237/*.json#signatureId=46b74155db3e03757a9b2bb02bbd55eff877c5a6ab337eeade9db216dc9e79c2",
+          "signatureId": "46b74155db3e03757a9b2bb02bbd55eff877c5a6ab337eeade9db216dc9e79c2"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "430547e8444f8ad8039d570b864bf34b64d05237",
+      "lastSeenSha": "430547e8444f8ad8039d570b864bf34b64d05237"
+    },
+    {
+      "id": "BA-C6708B6CC555",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-auth-onboarding",
+      "feature": "family-auth-onboarding",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-auth-onboarding WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-auth-onboarding › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-auth-onboarding › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=97dcf82dbcd00fad866a03905a8baef975a04776c0b2d0900436d1d56385b58b",
+          "signatureId": "97dcf82dbcd00fad866a03905a8baef975a04776c0b2d0900436d1d56385b58b"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-D2869814D896",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-apprendre",
+      "feature": "family-apprendre",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-apprendre WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-apprendre › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-apprendre › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=be1de37dda772f817b513154d3512c7ea1ecabce384d02f1ad9e2e6a94910227",
+          "signatureId": "be1de37dda772f817b513154d3512c7ea1ecabce384d02f1ad9e2e6a94910227"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-DBFDB0FC8BF7",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-administration",
+      "feature": "family-administration",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-administration WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · family-administration @protected › desktop-chromium-authenticated » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cde867ef004799343720028debed8bfdf0d24829",
+          "scenario": "desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · family-administration @protected › desktop-chromium-authenticated",
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=d617e77fe29020719ab38ab1c2474007f88bd0a760f5f1f2d87a0448b9a6777e",
+          "signatureId": "d617e77fe29020719ab38ab1c2474007f88bd0a760f5f1f2d87a0448b9a6777e"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cde867ef004799343720028debed8bfdf0d24829",
+      "lastSeenSha": "cde867ef004799343720028debed8bfdf0d24829"
+    },
+    {
+      "id": "BA-EEC40F53EFFA",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "family-systeme",
+      "feature": "family-systeme",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Respecter le contrat du scénario Playwright.",
+      "observed": "Error: family-systeme WCAG AA contrast failures",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=f9e345441782f2f93cf8d18cdf3b21a66f6243fc75aec2d5f55ee3d605faabbe",
+          "signatureId": "f9e345441782f2f93cf8d18cdf3b21a66f6243fc75aec2d5f55ee3d605faabbe"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
+      "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    }
+  ]
+}
