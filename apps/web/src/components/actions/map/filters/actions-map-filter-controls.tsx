@@ -32,6 +32,7 @@ type ActionsMapFilterControlsProps = {
   onDateScopeChange: (dateScope: ActionsMapDateScope) => void;
   onCategoryToggle: (category: MarkerCategory) => void;
   onContextFilterChange?: (contextFilter: ActionContextFilter) => void;
+  onPloggingOnlyChange?: (ploggingOnly: boolean) => void;
   onReset: () => void;
 };
 
@@ -42,6 +43,7 @@ export function ActionsMapFilterControls({
   onDateScopeChange,
   onCategoryToggle,
   onContextFilterChange,
+  onPloggingOnlyChange,
   onReset,
 }: ActionsMapFilterControlsProps) {
   return (
@@ -76,6 +78,11 @@ export function ActionsMapFilterControls({
         <p className="text-sm font-medium leading-snug text-slate-500">
           Recherche locale dans les éléments déjà chargés de cette vue. Ce champ ne géocode pas et ne recherche pas une adresse externe.
         </p>
+      </label>
+
+      <label className="inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-slate-800">
+        <input type="checkbox" name="ploggingOnly" checked={filters.ploggingOnly} onChange={(event) => onPloggingOnlyChange?.(event.target.checked)} className="size-4 accent-emerald-700" />
+        Plogging seulement
       </label>
 
       <div className="min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(9rem,1fr)_auto]">

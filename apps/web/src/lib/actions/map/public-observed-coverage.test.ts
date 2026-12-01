@@ -47,6 +47,10 @@ function buildRoutePreparationData({
 }
 
 describe("public map preparation projection", () => {
+  it("projects the explicit plogging distinction and excludes unknown preparation fields", () => {
+    expect(sanitizePublicObservedPreparationData({ plogging: true, privateOwnerId: "user-secret" })).toEqual({ plogging: true });
+    expect(sanitizePublicObservedPreparationData({ plogging: false })).toBeUndefined();
+  });
   it("projects hypothetical multiline routes without treating them as observed", () => {
     const preparation = parsePublicObservedPreparationData({
       public_preparation_data: {

@@ -223,6 +223,7 @@ export function sanitizePublicObservedPreparationData(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const input = raw as Record<string, unknown>;
   const output: Record<string, unknown> = {};
+  if (input.plogging === true) output.plogging = true;
   const observedCoverage = parsePublicObservedCoverage(input.observedCoverage)?.observedCoverage;
   if (observedCoverage) output.observedCoverage = observedCoverage;
   const simulatedCoverage = parseSimulatedRouteCoverage(input.simulatedRouteCoverage, coordinateOrder);

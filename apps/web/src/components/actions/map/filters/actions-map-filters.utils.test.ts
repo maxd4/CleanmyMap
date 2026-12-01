@@ -5,6 +5,8 @@ import {
   buildDefaultActionsMapFilters,
   matchesZoneQuery,
   matchesContextFilter,
+  matchesPloggingFilter,
+  uniqueActionMapItems,
   normalizeActionsMapFilters,
   normalizeZoneQuery,
   readActionsMapFiltersFromStorage,
@@ -43,7 +45,21 @@ describe("actions map filters utils", () => {
     expect(filters.dateScope).toBe("current_year");
     expect(filters.zoneQuery).toBe("");
     expect(filters.contextFilter).toBe("all");
+    expect(filters.ploggingOnly).toBe(false);
     expect(filters.visibleCategories.blue).toBe(true);
+  });
+
+  it("filters only explicitly declared plogging actions and leaves historical data unclassified", () => {
+    const plogging = buildMapItem({ contract: { metadata: { preparationData: { plogging: true } } } } as Partial<ActionMapItem>);
+    const historical = buildMapItem();
+    expect(matchesPloggingFilter(plogging, true)).toBe(true);
+    expect(matchesPloggingFilter(historical, true)).toBe(false);
+    expect(matchesPloggingFilter(historical, false)).toBe(true);
+  });
+
+  it("counts overlapping projections as one canonical action", () => {
+    const original = buildMapItem();
+    expect(uniqueActionMapItems([original, { ...original, waste_kg: 4 }])).toEqual([{ ...original, waste_kg: 4 }]);
   });
 
   it("normalizes invalid persisted values", () => {

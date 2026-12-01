@@ -19,6 +19,7 @@
 - **Famille / bloc fonctionnel** : Apprendre
 - **Palette attendue** : famille Apprendre, canvas neutre, surfaces jaune/orange clair depuis le registre partagé ; couleurs sémantiques inchangées.
 - **Structure visible actuelle** :
+  - encadré pédagogique `#plogging`, bilingue, accessible depuis le formulaire ; collecte facultative, consigne de ne pas ramasser en courant, déchets dangereux à laisser et mesures déclarées uniquement si réellement constatées
   - chapeau court dans `PageHeader`
   - 4 onglets accessibles
   - `Bien trier`, `Composter`, `Éviter les déchets abandonnés`

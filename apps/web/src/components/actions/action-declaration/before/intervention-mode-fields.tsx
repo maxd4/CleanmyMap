@@ -56,6 +56,26 @@ export function InterventionModeFields({
           );
         })}
       </div>
+      {mode === "itinerary" ? (
+        <div className="rounded-2xl border border-emerald-100 bg-white p-4">
+          <label className="flex items-start gap-3 text-sm font-bold text-emerald-950">
+            <input
+              type="checkbox"
+              checked={form.plogging}
+              onChange={(event) => updateFields?.({ plogging: event.target.checked })}
+              className="mt-0.5 size-4 accent-emerald-700"
+              data-testid="plogging-checkbox"
+            />
+            <span>
+              Plogging
+              <span className="mt-1 block font-normal leading-5 text-emerald-900">
+                Collecte de déchets pendant une course ou un parcours sportif.
+                <a className="ml-1 underline" href="/learn/bonnes-pratiques#plogging">Découvrir le plogging</a>
+              </span>
+            </span>
+          </label>
+        </div>
+      ) : null}
       {pendingFixedAreaConfirmation ? (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert" data-testid="fixed-area-route-replacement-confirmation">
           <p className="font-black">Remplacer le parcours conservé par une zone fixe ?</p>

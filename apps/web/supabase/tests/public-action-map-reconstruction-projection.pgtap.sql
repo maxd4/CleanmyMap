@@ -2,7 +2,7 @@
 -- Never execute this fixture against the linked or production project.
 
 begin;
-select plan(19);
+select plan(22);
 
 select ok(
   to_regprocedure('public.public_action_map_preparation(jsonb)') is not null,
@@ -11,6 +11,21 @@ select ok(
 select ok(
   has_function_privilege('anon', 'public.public_action_map_preparation(jsonb)', 'EXECUTE'),
   'anon retains the public projection execute grant'
+);
+select is(
+  public.public_action_map_preparation('{"plogging":true,"privateOwnerId":"user-secret"}'::jsonb),
+  '{"plogging":true}'::jsonb,
+  'public projection exposes only an explicit plogging boolean'
+);
+select is(
+  public.public_action_map_preparation('{"plogging":false}'::jsonb),
+  '{"plogging":false}'::jsonb,
+  'public projection preserves an explicit false declaration'
+);
+select is(
+  public.public_action_map_preparation('{"plogging":"true"}'::jsonb),
+  '{}'::jsonb,
+  'public projection omits malformed and historical plogging values'
 );
 
 select is(

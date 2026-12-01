@@ -21,6 +21,7 @@ export function applyDuplicatePrefillToForm(form: FormState, prefill: ActionDupl
     arrivalCoordinates: prefill.arrivalCoordinates,
     midRouteCoordinates: prefill.midRouteCoordinates,
     interventionMode: prefill.interventionMode ?? form.interventionMode,
+    plogging: prefill.plogging,
     routeTopology: prefill.routeTopology ?? "loop",
     routeTargetDistanceKm: prefill.routeTargetDistanceKm === null ? "" : String(prefill.routeTargetDistanceKm),
     routeTargetDistanceKmManuallySet: prefill.routeTargetDistanceSource === "manual",

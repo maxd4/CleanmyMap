@@ -21,6 +21,7 @@ export type ActionDuplicatePrefill = {
   arrivalCoordinates: ActionPreparationData["arrivalCoordinates"] | null;
   midRouteCoordinates: ActionPreparationData["midRouteCoordinates"] | null;
   interventionMode: ActionPreparationData["interventionMode"];
+  plogging: boolean;
   routeTopology: ActionPreparationData["routeTopology"];
   routeTargetDistanceKm: number | null;
   routeTargetDistanceSource: ActionPreparationData["routeTargetDistanceSource"];
@@ -121,8 +122,9 @@ function buildDuplicateRouteFields(
 
 function buildDuplicatePreparationFields(
   preparation: ActionPreparationData,
-): Pick<ActionDuplicatePrefill, "title" | "shortDescription" | "plannedObjective" | "placeType" | "estimatedDifficulty" | "accessibility" | "accessibilityStatus" | "safetyInstructions" | "recommendedMaterials" | "materialsProvided" | "suggestedMaterials" | "equipmentInventory" | "refreshmentsProvided" | "participantMessage" | "logisticsNotes" | "expectedWasteCategories"> {
+): Pick<ActionDuplicatePrefill, "plogging" | "title" | "shortDescription" | "plannedObjective" | "placeType" | "estimatedDifficulty" | "accessibility" | "accessibilityStatus" | "safetyInstructions" | "recommendedMaterials" | "materialsProvided" | "suggestedMaterials" | "equipmentInventory" | "refreshmentsProvided" | "participantMessage" | "logisticsNotes" | "expectedWasteCategories"> {
   return {
+    plogging: preparation.plogging === true,
     title: text(preparation.actionTitle),
     shortDescription: text(preparation.shortDescription),
     plannedObjective: preparation.plannedObjective,

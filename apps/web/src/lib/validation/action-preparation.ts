@@ -160,6 +160,7 @@ export const preparationDataSchema = z
     expectedWasteCategories: z.array(wasteCategorySlugSchema).max(20).optional(),
     midRouteLocationLabel: z.string().max(200).optional(),
     routeTopology: z.enum(["loop", "point_to_point"]).optional(),
+    plogging: z.boolean().optional(),
     routeCalibrationContext: routeCalibrationContextSchema.optional(),
     operationalRoute: z.custom<OperationalRoute>(
       isOperationalRoute,

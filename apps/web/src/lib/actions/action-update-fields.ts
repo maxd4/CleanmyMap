@@ -57,6 +57,11 @@ function prepareDurationMetadataForUpdate(
   ) {
     nextPreparationData.routeTargetDistancePolicyVersion = currentPreparationData.routeTargetDistancePolicyVersion;
   }
+  // Older Mobile/editor payloads do not own this Web practice field. Preserve
+  // an existing explicit value unless a client sends a deliberate boolean.
+  if (!hasOwnField(nextPreparationData, "plogging") && currentPreparationData.plogging !== undefined) {
+    nextPreparationData.plogging = currentPreparationData.plogging;
+  }
   if (
     body.durationMinutes !== undefined &&
     !hasOwnField(submittedPreparationData, "durationMinutesDeclared")

@@ -3,6 +3,14 @@ import { applyPreparationDataToForm, buildCreateActionPayload, buildPreparationD
 import { buildBaseForm } from "./payload.test-fixtures";
 
 describe("action declaration payload données de préparation", () => {
+  it("persists an explicit plogging selection and keeps old actions unselected", () => {
+    const form = { ...createInitialFormState("Alice", "action"), plogging: true };
+    const saved = buildPreparationDataFromForm(form);
+    expect(saved.plogging).toBe(true);
+    expect(applyPreparationDataToForm(createInitialFormState("Alice", "action"), saved).plogging).toBe(true);
+    expect(buildPreparationDataFromForm(createInitialFormState("Alice", "action")).plogging).toBe(false);
+    expect(applyPreparationDataToForm(createInitialFormState("Alice", "action"), {}).plogging).toBe(false);
+  });
   it("keeps per-path identity drafts in the resumable form only, not in server payloads", () => {
     const form = createInitialFormState("Alice", "action");
     form.organizerTypeDrafts = {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { preparationDataSchema } from "@/lib/validation/action-preparation";
 import {
   ACTION_PREPARATION_CHECKLIST_DEFAULTS,
   normalizeActionPreparationContract,
@@ -10,6 +11,12 @@ import {
 } from "./preparation-contract";
 
 describe("ActionPreparationData preparation extensions", () => {
+  it("accepts an explicit plogging choice and rejects a non-boolean value", () => {
+    expect(preparationDataSchema.parse({ plogging: true }).plogging).toBe(true);
+    expect(preparationDataSchema.parse({ plogging: false }).plogging).toBe(false);
+    expect(preparationDataSchema.safeParse({ plogging: "yes" }).success).toBe(false);
+  });
+
   it("keeps the default checklist explicit and entirely unchecked", () => {
     expect(ACTION_PREPARATION_CHECKLIST_DEFAULTS).toHaveLength(4);
     expect(ACTION_PREPARATION_CHECKLIST_DEFAULTS.every((item) => !item.checked)).toBe(true);

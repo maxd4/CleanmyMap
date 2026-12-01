@@ -68,6 +68,7 @@ export type FormState = {
  routeTopology: ActionRouteTopology;
  geometryMethod?: ActionGeometryMethod;
  interventionMode: ActionInterventionModeSelection | null;
+ plogging: boolean;
  routeStyle:"direct" |"souple";
  routeAdjustmentMessage: string;
  plannedObjective: "" | "repérage" |"nettoyage" |"collecte_mégots" |"action_mixte" |"sensibilisation" |"autre";
@@ -212,6 +213,7 @@ export const initialState: FormState = {
  arrivalLocationLabel:"",
  routeTopology:"loop",
  interventionMode: null,
+ plogging: false,
  routeStyle:"souple",
  routeAdjustmentMessage:"",
  plannedObjective:"",

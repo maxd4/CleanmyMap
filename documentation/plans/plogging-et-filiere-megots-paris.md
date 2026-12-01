@@ -172,7 +172,7 @@ Questions prioritaires à poser séparément : DPE/STPP (autorisation de bac, fl
 
 ## 8. Sources et niveau de preuve
 
-Consultation le 25 novembre 2026 ; sources institutionnelles ou professionnelles privilégiées. Les annuaires sportifs sont des pistes secondaires. Les PDF dont le texte a été consulté n'ont pas tous pu être rendus en captures ; les conditions exactes du contrat parisien et les devis restent à obtenir. Les activités décrites ne sont pas une preuve d'accord avec CleanMyMap.
+Consultation le 1 décembre 2026 ; sources institutionnelles ou professionnelles privilégiées. Les annuaires sportifs sont des pistes secondaires. Les PDF dont le texte a été consulté n'ont pas tous pu être rendus en captures ; les conditions exactes du contrat parisien et les devis restent à obtenir. Les activités décrites ne sont pas une preuve d'accord avec CleanMyMap.
 
 - [S1] Ville de Paris, [Nettoyages participatifs](https://www.paris.fr/pages/nettoyages-participatifs-ensemble-rendons-paris-plus-propre-15425).
 - [S2] Ville de Paris, [Bonnes pratiques de propreté](https://paris-v4.paris.fr/pages/agir-pour-la-proprete-de-ma-ville-2015), consignes relatives aux sacs et corbeilles.
@@ -193,3 +193,47 @@ Consultation le 25 novembre 2026 ; sources institutionnelles ou professionnelles
 - [S17] Légifrance, [Code de l'environnement R.541-50](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046669839/2026-04-28).
 - [S18] [Brigade Verte Paris](https://www.brigadeverteparis.fr/), [J'agis pour la nature](https://www.jagispourlanature.org/structure/brigade-verte-paris).
 - [S19] Surfrider Paris, [nos actions](https://www.surfrider-paris.fr/nos-actions/).
+- [S20] Nice Plogging, [site officiel et sorties annoncées](https://niceplogging.com/) ; les dates et modalités restent à vérifier auprès du collectif.
+- [S21] Trail Runner Foundation, [association et démarche Courir utile](https://www.trailrunnerfoundation.com/) ; activité associative documentée, sans présumer d'une sortie plogging locale.
+- [S22] Ploggathon, [présentation publique](https://www.ploggathon.org/) ; le site présente les jardins-forêts et défis sportifs, mais ne permet pas d'attester une activité actuelle.
+- [S23] Run Eco Team, [article historique du Monde (2022)](https://www.lemonde.fr/planete/article/2022/06/06/equipement-competition-appli-des-pistes-pour-faire-rimer-sport-et-ecologie_6129046_3244.html); cette référence atteste l'initiative historique, pas son activité actuelle.
+- [S24] ASPTT Fédération, [engagement environnemental](https://asptt.com/actualites/actu-fede/lasptt-federation-omnisports-sengage-pour-la-planete/) ; ASPTT Besançon, [plogging documenté le 4 juin 2026](https://besancon.asptt.com/actualites/%F0%9F%8C%BF-plogging-by-asptt-nos-kidisport-nettoient-la-nature/). Cela ne vaut pas pour tous les clubs.
+
+## 9. Contrat produit CleanMyMap — état courant
+
+Le plogging est une pratique déclarative de l'action, indépendante du mode
+géométrique `fixed_area` / `itinerary` / `multi_zone`. Le formulaire Web expose
+la case dans le sélecteur d'itinéraire et la stocke sous le booléen facultatif
+`preparation_data.plogging`. Les anciennes actions sans valeur restent
+inconnues (et non assimilées à `false` comme donnée historique). La duplication
+et l'édition Web réhydratent la valeur. Le client Mobile conserve un booléen
+explicitement vrai lors de la mise à jour d'une action par ailleurs, sans
+ajouter une deuxième commande de création ni écraser cette information.
+
+La projection publique cartographique expose uniquement `plogging: true` depuis
+la liste blanche de préparation. La fiche de la carte l'affiche et la carte
+Actions propose « Plogging seulement ». Ses éléments et totaux sont ceux des
+actions chargées et affichées dans la vue ; ils ne sont pas présentés comme un
+inventaire exhaustif si la source est tronquée ou partielle. L'action et ses
+mesures d'impact restent uniques sous le même identifiant.
+
+La section pédagogique publique `/learn/bonnes-pratiques#plogging` décrit une
+pratique facultative, la sécurité, l'organisation de l'exutoire et la
+déclaration de seules mesures réelles ; le formulaire y renvoie. Dans
+l'annuaire, Les Runners Laveurs existent déjà. Nice Plogging est présenté comme
+collectif local dont le site annonce des sorties ; Trail Runner Foundation
+comme association trail dont l'activité récente est documentée ; ASPTT comme
+réseau sportif où des clubs ont documenté une activité. Ploggathon et Run Eco
+Team sont signalés comme initiatives historiques dont l'activité actuelle
+n'est pas attestée ici. Une vérification locale reste nécessaire. Aucune de ces
+entrées ne désigne un partenaire de CleanMyMap.
+
+Le raccordement Gamification reste conditionné à la preuve stricte déjà
+définie par l'owner canonique : action réelle finalisée, booléen plogging
+explicite et participation confirmée. L'inscription, la distance, la vitesse,
+le nombre de déchets et la duplication ne sont pas des preuves de progression.
+La spécialisation ne doit ajouter qu'un jalon propre, sans bonus de vitesse ni
+seconde récompense de participation. Aucune preuve historique ne peut être
+reconstruite depuis le seul mode itinéraire ou le texte libre. Les crédits ne
+s'activent pas avant validation des tests de source, déduplication et
+rétraction, puis résolution de la frontière de transition V3.

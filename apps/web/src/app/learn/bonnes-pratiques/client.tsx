@@ -39,6 +39,14 @@ export default function LearnBonnesPratiquesPage() {
           currentPageId="bonnes-pratiques"
           compact
         />
+        <section id="plogging" className="scroll-mt-24 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950" aria-labelledby="plogging-title">
+          <h2 id="plogging-title" className="text-xl font-black">{locale === "fr" ? "Plogging : courir et ramasser" : "Plogging: run and collect"}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6">
+            {locale === "fr"
+              ? "Le plogging associe une sortie de course ou de marche à une collecte volontaire de déchets. L’organisateur choisit un parcours adapté, annonce le matériel et prévoit à l’avance où déposer les sacs. La collecte reste facultative : ralentir ou s’arrêter est préférable à ramasser en courant, et un déchet dangereux ne doit jamais être manipulé. Les quantités ne sont déclarées que si elles ont réellement été mesurées."
+              : "Plogging combines a run or walk with voluntary litter collection. The organizer chooses a suitable route, explains the equipment and plans where collected bags will go. Collection remains optional: slow down or stop rather than picking up while running, and never handle hazardous waste. Quantities are reported only when actually measured."}
+          </p>
+        </section>
       </div>
     </LearnRubricShell>
   );

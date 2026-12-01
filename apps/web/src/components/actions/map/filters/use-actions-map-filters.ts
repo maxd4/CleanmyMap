@@ -35,6 +35,8 @@ export function useActionsMapFilters(initialDays: number) {
       setFilters((current) => ({ ...current, zoneQuery })),
     setContextFilter: (contextFilter: ActionContextFilter) =>
       setFilters((current) => ({ ...current, contextFilter })),
+    setPloggingOnly: (ploggingOnly: boolean) =>
+      setFilters((current) => ({ ...current, ploggingOnly })),
     toggleCategory: (category: MarkerCategory) =>
       setFilters((current) => ({
         ...current,

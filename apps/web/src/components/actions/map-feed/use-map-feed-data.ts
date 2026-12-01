@@ -18,6 +18,8 @@ import { formatMapFreshnessLabel } from "../actions-map-freshness.utils";
 import {
   matchesZoneQuery,
   matchesContextFilter,
+  matchesPloggingFilter,
+  uniqueActionMapItems,
   normalizeZoneQuery,
   type ActionsMapDateScope,
 } from "@/components/actions/map/filters/actions-map-filters.utils";
@@ -43,6 +45,7 @@ type UseMapFeedDataParams = {
   qualityMin: number;
   zoneQuery?: string;
   contextFilter: ActionContextFilter;
+  ploggingOnly?: boolean;
   visibleCategories: Record<MarkerCategory, boolean>;
   limit?: number;
   viewport?: MapViewportState | null;
@@ -60,6 +63,7 @@ export function useMapFeedData({
   qualityMin,
   zoneQuery,
   contextFilter,
+  ploggingOnly = false,
   visibleCategories,
   limit = 120,
   viewport = null,
@@ -140,7 +144,7 @@ export function useMapFeedData({
 
   const isLoading = enabled ? swrIsLoading : false;
 
-  const allItems = useMemo(() => data?.items ?? [], [data?.items]);
+  const allItems = useMemo(() => uniqueActionMapItems(data?.items ?? []), [data?.items]);
 
   const items = useMemo(
     () =>
@@ -153,7 +157,8 @@ export function useMapFeedData({
             { scoreScope, displayMode },
           ) &&
           matchesZoneQuery(item, normalizedZoneQuery) &&
-          matchesContextFilter(item, contextFilter),
+          matchesContextFilter(item, contextFilter) &&
+          matchesPloggingFilter(item, ploggingOnly),
       ),
     [
       allItems,
@@ -162,6 +167,7 @@ export function useMapFeedData({
       pollutionScoreReferences,
       scoreScope,
       contextFilter,
+      ploggingOnly,
       visibleCategories,
     ],
   );

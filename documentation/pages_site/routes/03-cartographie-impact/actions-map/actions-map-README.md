@@ -539,3 +539,11 @@ Un état `access refused` n'est pas un état normal de cette route publique.
 - [Présentation détaillée](./actions-map-presentation-detaillee.md)
 - [Méthodologie produit de la projection](../../../../product/methodologie-carte-actions.md)
 - [Objectifs non pertinents](./actions-map-objectifs-non-pertinents.md)
+## Distinction plogging
+
+La carte Actions affiche le badge « Plogging » quand la projection publique
+contient explicitement `preparationData.plogging === true`. Le filtre « Plogging
+seulement » et le résumé portent sur les résultats déjà chargés dans la vue ;
+la carte indique séparément une source partielle ou tronquée. Les actions gardent
+un identifiant et des mesures uniques. Une absence sur une action historique ne
+permet pas de la classer comme plogging.

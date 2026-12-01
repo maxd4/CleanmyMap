@@ -43,6 +43,9 @@ const prefill = {
 } as unknown as ActionDuplicatePrefill;
 
 describe("duplicate prefill form mapping", () => {
+  it("carries the declared plogging practice into a new draft", () => {
+    expect(applyDuplicatePrefillToForm(initialState, { ...prefill, plogging: true }).plogging).toBe(true);
+  });
   it("clears dates, participation and checked checklist state", () => {
     const result = applyDuplicatePrefillToForm(initialState, prefill);
     expect(result.actionTitle).toBe("Action réutilisée");

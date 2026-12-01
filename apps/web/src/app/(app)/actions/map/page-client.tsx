@@ -42,7 +42,7 @@ export function ActionsMapPageClient({
 }
 
 function useActionsMapSelectionHandlers({ router, pathname, searchParams, requestedActionId, filterControls }: { router: ReturnType<typeof useRouter>; pathname: string; searchParams: ReturnType<typeof useSearchParams>; requestedActionId: string | null; filterControls: ReturnType<typeof useActionsMapFilters> }) {
-  const { setDateScope, setZoneQuery, setContextFilter, toggleCategory, resetFilters } = filterControls;
+  const { setDateScope, setZoneQuery, setContextFilter, setPloggingOnly, toggleCategory, resetFilters } = filterControls;
   const updateSelectionUrl = useCallback((actionId: string | null) => { router.push(buildActionsMapSelectionHref(pathname, searchParams.toString(), actionId), { scroll: false }); }, [pathname, router, searchParams]);
   const clearSelectedActionFromUrl = useCallback(() => {
     if (requestedActionId) updateSelectionUrl(null);
@@ -51,14 +51,15 @@ function useActionsMapSelectionHandlers({ router, pathname, searchParams, reques
   const handleDateScopeChange = useCallback((dateScopeValue: ActionsMapDateScope) => { clearSelectedActionFromUrl(); setDateScope(dateScopeValue); }, [clearSelectedActionFromUrl, setDateScope]);
   const handleZoneQueryChange = useCallback((zoneQueryValue: string) => { clearSelectedActionFromUrl(); setZoneQuery(zoneQueryValue); }, [clearSelectedActionFromUrl, setZoneQuery]);
   const handleContextFilterChange = useCallback((contextFilterValue: ActionContextFilter) => { clearSelectedActionFromUrl(); setContextFilter(contextFilterValue); }, [clearSelectedActionFromUrl, setContextFilter]);
+  const handlePloggingOnlyChange = useCallback((ploggingOnly: boolean) => { clearSelectedActionFromUrl(); setPloggingOnly(ploggingOnly); }, [clearSelectedActionFromUrl, setPloggingOnly]);
   const handleCategoryToggle = useCallback((category: MarkerCategory) => { clearSelectedActionFromUrl(); toggleCategory(category); }, [clearSelectedActionFromUrl, toggleCategory]);
   const handleResetFilters = useCallback(() => { clearSelectedActionFromUrl(); resetFilters(); }, [clearSelectedActionFromUrl, resetFilters]);
   const clearSelection = useCallback(() => clearSelectedActionFromUrl(), [clearSelectedActionFromUrl]);
-  return { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handleCategoryToggle, handleResetFilters, clearSelection, updateSelectionUrl };
+  return { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handlePloggingOnlyChange, handleCategoryToggle, handleResetFilters, clearSelection, updateSelectionUrl };
 }
 
 function useActionsMapPageData({ filters, requestedActionId, mapViewport, isInitialViewportResolved, hasInitialPublicActions, initialViewportError, scoreScope, displayMode }: { filters: ReturnType<typeof useActionsMapFilters>["filters"]; requestedActionId: string | null; mapViewport: ReturnType<typeof useActionsMapViewport>["viewport"]; isInitialViewportResolved: boolean; hasInitialPublicActions: boolean; initialViewportError: Error | null; scoreScope: PollutionScoreScope; displayMode: CurrentPlaceStateMode }) {
-  const mapFeedData = useMapFeedData({ types: "all", days: filters.days, dateScope: filters.dateScope, statusFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.statusFilter, impactFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.impactFilter, qualityMin: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.qualityMin, zoneQuery: filters.zoneQuery, contextFilter: filters.contextFilter, visibleCategories: filters.visibleCategories, limit: 300, viewport: mapViewport, enabled: isInitialViewportResolved && hasInitialPublicActions && !initialViewportError, scoreScope, displayMode });
+  const mapFeedData = useMapFeedData({ types: "all", days: filters.days, dateScope: filters.dateScope, statusFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.statusFilter, impactFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.impactFilter, qualityMin: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.qualityMin, zoneQuery: filters.zoneQuery, contextFilter: filters.contextFilter, ploggingOnly: filters.ploggingOnly, visibleCategories: filters.visibleCategories, limit: 300, viewport: mapViewport, enabled: isInitialViewportResolved && hasInitialPublicActions && !initialViewportError, scoreScope, displayMode });
   const loadedItems = useMemo(() => mapFeedData.allItems ?? [], [mapFeedData.allItems]);
   const knownSelectedAction = useMemo(() => requestedActionId ? loadedItems.find((item) => item.id === requestedActionId) ?? null : null, [loadedItems, requestedActionId]);
   const selectedActionLoad = useMapActionById(requestedActionId, knownSelectedAction);
@@ -108,7 +109,7 @@ function ActionsMapPageContent({
     setHasManualViewportInteraction(true);
     handleManualViewportInteraction();
   }, [handleManualViewportInteraction]);
-  const { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handleCategoryToggle, handleResetFilters, clearSelection } = useActionsMapSelectionHandlers({ router, pathname, searchParams, requestedActionId, filterControls });
+  const { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handlePloggingOnlyChange, handleCategoryToggle, handleResetFilters, clearSelection } = useActionsMapSelectionHandlers({ router, pathname, searchParams, requestedActionId, filterControls });
 
   const { mapFeedDataForView, selectedActionLoad, knownSelectedAction, filteredMapItems, visibleCount, loadedCount } = useActionsMapPageData({ filters, requestedActionId, mapViewport, isInitialViewportResolved, hasInitialPublicActions, initialViewportError, scoreScope, displayMode });
 
@@ -146,6 +147,7 @@ function ActionsMapPageContent({
             filters={filters}
             onZoneQueryChange={handleZoneQueryChange}
             onContextFilterChange={handleContextFilterChange}
+            onPloggingOnlyChange={handlePloggingOnlyChange}
             onDateScopeChange={handleDateScopeChange}
             onCategoryToggle={handleCategoryToggle}
             mapExportTargetRef={mapExportTargetRef}

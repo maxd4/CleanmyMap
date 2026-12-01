@@ -156,6 +156,7 @@ function buildPreparationContentFields(
   const equipmentInventory = normalizeEquipmentInventory(form.equipmentInventory);
   const refreshmentsProvided = normalizeRefreshmentsProvided(form.refreshmentsProvided);
   return {
+    plogging: form.plogging,
     ...(form.organizerReferenceStatus ? { organizerReferenceStatus: form.organizerReferenceStatus } : {}),
     actionTitle: form.actionTitle.trim() || undefined,
     shortDescription: form.shortDescription.trim() || undefined,
@@ -412,6 +413,7 @@ export function applyPreparationDataToForm(
   return {
     ...form,
     interventionMode: storedInterventionMode ?? (legacyPlannerRoute ? null : form.interventionMode),
+    plogging: preparationData.plogging === true,
     ...buildHydratedLocationFields(form, preparationData, routeTopology),
     ...buildHydratedTimingFields(form, preparationData, resolvedTarget),
     midRouteCoordinates: preparationData.midRouteCoordinates ?? form.midRouteCoordinates,

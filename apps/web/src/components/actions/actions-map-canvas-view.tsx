@@ -40,6 +40,7 @@ type ActionsMapCanvasControlsProps = {
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
   onCategoryToggle?: (category: MarkerCategory) => void;
   onContextFilterChange?: (contextFilter: ActionContextFilter) => void;
+  onPloggingOnlyChange?: (ploggingOnly: boolean) => void;
   onResetFilters?: () => void;
   categoryCounts: Partial<Record<MarkerCategory, number>>;
   scoreScope: PollutionScoreScope;
@@ -69,7 +70,7 @@ function ActionsMapCanvasDisplayPanel({
   plasticOriginsData,
   predictiveHeatmapMode,
   setPredictiveHeatmapMode,
-}: Omit<ActionsMapCanvasControlsProps, "isMinimalPreview" | "activePanel" | "setActivePanel" | "filters" | "onZoneQueryChange" | "onDateScopeChange" | "onCategoryToggle" | "onContextFilterChange" | "onResetFilters" | "categoryCounts">) {
+}: Omit<ActionsMapCanvasControlsProps, "isMinimalPreview" | "activePanel" | "setActivePanel" | "filters" | "onZoneQueryChange" | "onDateScopeChange" | "onCategoryToggle" | "onContextFilterChange" | "onPloggingOnlyChange" | "onResetFilters" | "categoryCounts">) {
   const layers = [
     { key: "points" as const, label: "Points" },
     { key: "shapes" as const, label: "Parcours & zones" },
@@ -157,7 +158,7 @@ function ActionsMapCanvasDisplayPanel({
 }
 
 function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
-  const { isMinimalPreview, activePanel, setActivePanel, filters, onZoneQueryChange, onDateScopeChange, onCategoryToggle, onContextFilterChange, onResetFilters, categoryCounts, ...displayPanelProps } = props;
+  const { isMinimalPreview, activePanel, setActivePanel, filters, onZoneQueryChange, onDateScopeChange, onCategoryToggle, onContextFilterChange, onPloggingOnlyChange, onResetFilters, categoryCounts, ...displayPanelProps } = props;
   const hasFilters = Boolean(filters && onZoneQueryChange && onDateScopeChange && onCategoryToggle && onContextFilterChange && onResetFilters);
   return (
     <>
@@ -180,7 +181,7 @@ function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
       ) : null}
       {!isMinimalPreview && activePanel === "filter" && hasFilters ? (
         <div id="actions-map-filter-panel" className="absolute left-3 right-3 top-28 z-[1000] max-h-[calc(100%-8rem)] overflow-y-auto sm:max-h-[calc(100%-5rem)] rounded-2xl border border-sky-200/90 bg-white/95 p-4 shadow-xl backdrop-blur-xl sm:left-3 sm:top-16 sm:max-w-2xl" role="region" aria-label="Filtres de la carte">
-          <ActionsMapFilterControls filters={filters!} categoryCounts={categoryCounts} onZoneQueryChange={onZoneQueryChange!} onDateScopeChange={onDateScopeChange!} onCategoryToggle={onCategoryToggle!} onContextFilterChange={onContextFilterChange!} onReset={onResetFilters!} />
+          <ActionsMapFilterControls filters={filters!} categoryCounts={categoryCounts} onZoneQueryChange={onZoneQueryChange!} onDateScopeChange={onDateScopeChange!} onCategoryToggle={onCategoryToggle!} onContextFilterChange={onContextFilterChange!} onPloggingOnlyChange={onPloggingOnlyChange!} onReset={onResetFilters!} />
         </div>
       ) : null}
       {!isMinimalPreview && activePanel === "display" ? <ActionsMapCanvasDisplayPanel {...displayPanelProps} /> : null}

@@ -178,6 +178,8 @@ export type ActionPreparationData = {
   organizationalRelations?: ActionOrganizationalRelations;
   /** Optional, versioned organizer choice; absent on historical actions. */
   interventionMode?: ActionInterventionModeSelection;
+  /** Organizer-declared sports collection practice; absent on historical actions. */
+  plogging?: boolean;
   actionTitle?: string;
   shortDescription?: string;
   communeZoneLabel?: string;

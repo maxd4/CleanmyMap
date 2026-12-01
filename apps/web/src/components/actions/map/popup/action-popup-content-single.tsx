@@ -158,6 +158,11 @@ function SingleActionPopupView({
         hasQuantifiedPollutionScore={hasQuantifiedPollutionScore}
         compact={compact}
       />
+      {contract?.metadata.preparationData?.plogging === true ? (
+        <p className="mx-3 mb-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-900" data-testid="plogging-action-badge">
+          Plogging
+        </p>
+      ) : null}
       <ActionPopupContentBody
         wasteKg={metrics.wasteKg}
         butts={metrics.butts}

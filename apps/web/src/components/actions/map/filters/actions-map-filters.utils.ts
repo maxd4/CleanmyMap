@@ -30,6 +30,7 @@ export type ActionsMapFilters = {
   dateScope: ActionsMapDateScope;
   zoneQuery: string;
   contextFilter: ActionContextFilter;
+  ploggingOnly: boolean;
   visibleCategories: Record<MarkerCategory, boolean>;
 };
 
@@ -155,6 +156,7 @@ export function buildDefaultActionsMapFilters(
     dateScope: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.dateScope,
     zoneQuery: "",
     contextFilter: "all",
+    ploggingOnly: false,
     visibleCategories: { ...DEFAULT_VISIBLE_CATEGORIES },
   };
 }
@@ -184,8 +186,18 @@ export function normalizeActionsMapFilters(
     dateScope: normalizedDateScope,
     zoneQuery: normalizeZoneQuery(source.zoneQuery),
     contextFilter: normalizeActionContextFilter(source.contextFilter),
+    ploggingOnly: source.ploggingOnly === true,
     visibleCategories: normalizeVisibleCategories(source.visibleCategories),
   };
+}
+
+export function matchesPloggingFilter(item: ActionMapItem, ploggingOnly: boolean): boolean {
+  return !ploggingOnly || item.contract?.metadata.preparationData?.plogging === true;
+}
+
+/** Count each canonical action once even when source projections overlap. */
+export function uniqueActionMapItems(items: readonly ActionMapItem[]): ActionMapItem[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
 export function readActionsMapFiltersFromStorage(

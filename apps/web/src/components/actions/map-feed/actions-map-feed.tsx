@@ -60,6 +60,7 @@ type ActionsMapFeedContentProps = {
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
   onCategoryToggle?: (category: MarkerCategory) => void;
   onContextFilterChange?: (contextFilter: ActionContextFilter) => void;
+  onPloggingOnlyChange?: (ploggingOnly: boolean) => void;
 };
 
 type ActionsMapFrameLayoutProps = ActionsMapLayoutCommonProps & {
@@ -214,6 +215,7 @@ function ActionsMapFeedFrame({
   onDateScopeChange,
   onCategoryToggle,
   onContextFilterChange,
+  onPloggingOnlyChange,
   mapShellRef,
   MapCanvas,
   mapCanvasError,
@@ -264,6 +266,7 @@ function ActionsMapFeedFrame({
     onDateScopeChange,
     onCategoryToggle,
     onContextFilterChange,
+    onPloggingOnlyChange,
   };
 
   return <ActionsMapFeedFrameView mapShellRef={mapShellRef} shellClass={shellClass} initialViewportError={initialViewportError} onRetryInitialViewport={onRetryInitialViewport} isImmersive={isImmersive} layoutProps={layoutProps} feedData={feedData} compact={compact} />;
@@ -303,6 +306,7 @@ export function ActionsMapFeedContent({
   onDateScopeChange,
   onCategoryToggle,
   onContextFilterChange,
+  onPloggingOnlyChange,
 }: ActionsMapFeedContentProps) {
   const { ref: mapShellRef, isInView: isMapVisible } = useInViewOnce<HTMLElement>({
     rootMargin: "260px 0px",
@@ -348,6 +352,7 @@ export function ActionsMapFeedContent({
     onDateScopeChange={onDateScopeChange}
     onCategoryToggle={onCategoryToggle}
     onContextFilterChange={onContextFilterChange}
+    onPloggingOnlyChange={onPloggingOnlyChange}
     mapShellRef={mapShellRef}
     MapCanvas={MapCanvas}
     mapCanvasError={mapCanvasError}

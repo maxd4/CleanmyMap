@@ -81,6 +81,15 @@ de la page Communauté ne modifie donc ni la provenance `editorial_seed` /
 
 Les ressources éditoriales CKFD, MéGO!, Carton Plein Cyclo et Les Runners Laveurs sont accessibles avec les mêmes identifiants que le réseau 3D. Les fiches éditoriales dont l’identifiant correspond explicitement à un acteur réutilisent ses limites et sources repliables ; aucune correspondance par nom ni extension aux fiches partenaires publiées sans preuve. Le parcours institutionnel mégots indique les modalités à confirmer pour le dépôt commun, le transport mutualisé et les petits volumes. Aucun droit de dépôt ou traitement n’est acquis.
 
+Les entrées plogging éditoriales complètent ce même catalogue : Les Runners
+Laveurs (entrée existante), Nice Plogging (collectif local annonçant des
+sorties), Trail Runner Foundation (association trail, activité récente
+documentée), ASPTT (réseau omnisports avec activité documentée par certains
+clubs), ainsi que Ploggathon et Run Eco Team (initiatives historiques dont
+l'activité actuelle n'est pas attestée ici). Les identités et niveaux d'activité
+sont explicitement nuancés dans les cartes. Une entrée éditoriale ne confirme ni
+un partenariat CleanMyMap ni une disponibilité locale actuelle.
+
 ## Preuves et limites documentaires
 
 La présente fiche décrit le contrat du code versionné. Les tests locaux et les

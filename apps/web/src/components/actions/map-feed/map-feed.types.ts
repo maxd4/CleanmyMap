@@ -46,6 +46,7 @@ type ActionsMapCanvasProps = {
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
   onCategoryToggle?: (category: MarkerCategory) => void;
   onContextFilterChange?: (contextFilter: ActionContextFilter) => void;
+  onPloggingOnlyChange?: (ploggingOnly: boolean) => void;
   onResetFilters?: () => void;
 };
 
@@ -63,6 +64,7 @@ export type ActionsMapLayoutCommonProps = Pick<
   | "onDateScopeChange"
   | "onCategoryToggle"
   | "onContextFilterChange"
+  | "onPloggingOnlyChange"
 > & {
   items: ActionMapItem[];
   allItems: ActionMapItem[];
