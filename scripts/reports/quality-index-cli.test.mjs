@@ -60,16 +60,20 @@ test("la consultation filtre directement un catalogue autonome pour une zone", a
   fs.writeFileSync(catalogPath, JSON.stringify({ kind: "cleanmymap-coverage-zone-catalog", zones: [{ id: "web:lib:backpressure" }] }));
   const lines = [];
   const original = console.log;
+  const previousCanonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
   console.log = (line) => lines.push(line);
+  process.env.CMM_CANONICAL_REPO_ROOT = dir;
   try {
     await runQualityFileIndexCli({
-      args: ["--zones", `--index=${catalogPath}`, "--zone=web:lib:backpressure", "--json"],
+      args: ["--zones", "--index=catalog.json", "--zone=web:lib:backpressure", "--json"],
       generate: () => { throw new Error("offline index generator must not run"); },
       buildZones: () => { throw new Error("full quality index projection must not run"); },
       filterCatalog: (catalog, filters) => ({ ...catalog, filters }),
     });
   } finally {
     console.log = original;
+    if (previousCanonicalRoot === undefined) delete process.env.CMM_CANONICAL_REPO_ROOT;
+    else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
     fs.rmSync(dir, { recursive: true, force: true });
   }
   assert.deepEqual(JSON.parse(lines[0]), {

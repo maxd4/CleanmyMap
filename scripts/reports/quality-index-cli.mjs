@@ -43,7 +43,8 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
     if (args.includes("--zones")) {
       const indexPath = option(args, "index");
       if (!indexPath || !buildZones) throw new Error("Usage: npm run report:quality-index -- --zones --index=<quality-index.json> [--runtime=web|mobile] [--domain=<domain>] [--subdomain=<name>] [--zone=<id>] [--json]");
-      const safeIndexPath = assertSafeExternalPath(indexPath, { label: "quality index" });
+      const inputRoot = process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : process.cwd();
+      const safeIndexPath = assertSafeExternalPath(path.isAbsolute(indexPath) ? indexPath : path.resolve(inputRoot, indexPath), { label: "quality index" });
       const index = JSON.parse(fs.readFileSync(safeIndexPath, "utf8"));
       const filters = { runtime: option(args, "runtime"), domain: option(args, "domain"), subdomain: option(args, "subdomain"), zone: option(args, "zone") };
       const catalog = index.kind === "cleanmymap-coverage-zone-catalog"
