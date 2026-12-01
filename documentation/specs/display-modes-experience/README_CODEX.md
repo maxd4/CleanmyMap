@@ -1,40 +1,43 @@
-# Expériences d'affichage Web : réception du candidat et convergence transversale
+# Réception des modes d’affichage Web
 
-**Statut : CANDIDATE / PLAN, NON ACTIVÉ.** Base vérifiée : `155b51fde20ce89eec99de2c23fdd4aa8fc39b43`.
-Owner durable : [contrat des modes](../../design-system/DISPLAY_MODES_CANONICAL.md).
-Le manifeste fournit 19 fichiers complets avec leurs cibles et empreintes SHA-256 ; ils ne sont pas exécutés depuis specs. Comparer les sources à main et intégrer uniquement les changements attribués, sans écraser les travaux concurrents. Pas de modification Mobile, backend, AuthZ ou modèle métier.
+**État : réception ouverte; les 19 candidats de code sont consommés et retirés.**
+Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DISPLAY_MODES_CANONICAL.md),
+[MOTION_TRANSITIONS](../../design-system/MOTION_TRANSITIONS.md) et les fiches
+`/reglages` et `/sections/gamification`.
 
-## 1. Parité fonctionnelle (candidats fournis)
+## État des quatre jalons
 
-La navigation supprimait Sommaire, Gamification et, en minimaliste, Rapports. Les CTA secondaires et les cartes d'action pouvaient disparaître. Le candidat conserve les ensembles de routes et CTA du profil de référence exhaustif, dans le même ordre, sans élargir les profils ni les permissions. Recherche, menus, sommaire et rubrique active partagent cette source ; les contrôles d'accès serveur demeurent souverains. La simplification des cartes passe par les tokens existants, sans agrandir ou supprimer les CTA. La préférence de mode demeure globale et indépendante du thème ; les textes FR/EN décrivent l'usage sans promesse de gain énergétique.
+1. **Parité fonctionnelle — PASS ciblé.** Navigation/actions et préférences
+   couvrent les trois modes. Les tests consommateurs passent : 14 fichiers,
+   93 tests; typecheck Web PASS.
+2. **Motion et ressources — PARTIEL.** Les tests GSAP, célébration, export et
+   fond conditionnel sont inclus dans la suite comportementale. Le rapport
+   historique de 4e5ea3f0b3adcbccb129f638f11d5694bf80e05a compare 4 routes,
+   3 modes et états cache froid/chaud, avec 5 répétitions. Les octets JS et le
+   nombre de requêtes sont identiques par route entre modes; LCP, longues tâches
+   et heap varient sans gain stable établi. Le navigateur n'était pas
+   authentifié et Supabase n'était pas configuré. Le producteur existant a
+   depuis été étendu pour observer les médias; produire cette mesure sur le
+   candidat de clôture.
+3. **Convergence visuelle — FAIL à diagnostiquer.** Le pilote exact
+   `DYNAMIC_CANDIDATE` `cabd0c6162f7af37e6974dfb5a0ec34738dd3896` a fini avec
+   14 PASS, 14 FAIL et 16 SKIP. Le diagnostic compact est
+   `artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-7340f897-9294-4819-bc11-0ae593c56000.json`.
+   Les assertions de contraste ont échoué sur plusieurs surfaces et le
+   symbole `✓` a été classé comme texte de contraste non mesurable. Les
+   projets protégés n'étaient pas inclus. Accessibilité clavier/focus ciblée :
+   8/8 PASS, avec résultat local non attesté par le runner dynamique.
+4. **Documentation et publication — PARTIEL.** Les contrats et fiches
+   `CURRENT` concernés ont été actualisés; l'audit de dérive Pages Site passe.
+   Il reste à résoudre les échecs visuels, mesurer les médias sur le candidat
+   final, revalider les scénarios nécessaires, publier et constater la
+   convergence Git.
 
-Vérifier tous les callers et tests contradictoires (notamment navigation.registry-consistency, tests de menu, recherche, explorer, paramètres de gamification). Les exclusions indépendantes du mode doivent rester identiques. Tester les overrides d'actions, les listes vides, les sept profils, les deux locales et le tracking. Aligner la fiche route si le parcours change. Les candidats de paramètres de gamification exposent les trois choix via le contrôle canonique CmmSelect et utilisent les libellés et descriptions centralisés dans preferences.ts. Vérifier la sélection réelle au clavier et sa persistance avec le provider ; aucune nouvelle persistance. Rechercher les autres branches de contenu conditionnées par le mode ; seules les décorations sans information peuvent disparaître.
+## Clôture requise
 
-## 2. Motion et ressources (candidats fournis, compléments ciblés)
-
-Le provider expose son état de restauration déjà existant, sans nouvelle persistance. Le hook GSAP importe et enregistre le moteur seulement après restauration, en exhaustif et si reduced motion ne s'y oppose pas. Aucun contenu essentiel ne commence à opacité zéro ; import et rafraîchissement échouent sans cacher le contenu. Les tests couvrent les modes, l'annulation avant résolution et les erreurs. Les célébrations conservent le toast, les durées, la déduplication et la récompense ; son et confettis deviennent décorations exhaustif uniquement et l'import confetti est différé. Vérifier Strict Mode, changement de préférence pendant l'import et arrêt des effets en cours ; ne pas rejouer une célébration au changement de mode. Tester le provider avec préférence sobre persistée avant le premier effet. Le candidat use-impact-profile-actions conserve le téléchargement/partage et ses messages, diffère l'import de confetti et isole son échec ; les modes réduits et la préférence système ne déclenchent pas cet effet. Le candidat VibrantBackground conserve les variables métier visuelles de famille et de boutons mais ne monte les couches de décor legacy qu'en exhaustif résolu. Vérifier aussi les autres moteurs/médias décoratifs des composants concernés et les effets déjà en cours ; préserver les résultats utiles. Pas de désactivation globale aveugle des animations : préserver les positions, les états, la progression, la carte et les interactions essentielles. La réduction réelle des octets téléchargés dépend du graphe des imports et de Next ; mesurer, ne pas déduire d'un import dynamique.
-
-## 3. Convergence de fond et de forme sur les cinq blocs
-
-Appliquer la matrice cible de l'owner, d'abord aux primitives partagées (surfaces, actions, titres, feedback, motion, indicateurs, tableaux, visualisations, navigation), puis seulement aux consommateurs dérogatoires. Le mode exhaustif valorise la découverte et les illustrations explicatives utiles ; le minimaliste privilégie une lecture efficace, des surfaces planes et des transitions de feedback ; le sobre privilégie le contraste, la stabilité et la police système, sans décor superflu. Ne jamais retirer les données, sources, avertissements, unités, légendes, statuts, aides nécessaires ou actions. Toute visualisation scientifique conserve données, axes, légendes et accès au détail. Éviter les changements arbitraires de layout, taille, ordre, tokens ou palettes ; préserver les composants et la hiérarchie. Les contenus pédagogiques restent présents, les ornements peuvent être écartés. Pas de nouvelle bibliothèque ni de variante de page dupliquée.
-
-| Famille | Surfaces de réception | Vérifications propres |
-| --- | --- | --- |
-| Accueil et pilotage | accueil, explorer, dashboard, pilotage | accès, CTA, indicateurs, hiérarchie et états métier |
-| Agir | rejoindre, création, signalement | formulaires, validations, carte, actions, navigation |
-| Cartographie et impact | carte, rapports, méthodologie, gamification | filtres, légendes, chiffres, détails, exports, récompenses |
-| Réseau et discussions | messagerie, annuaire, open data, financement | recherche, onglets, messages, liens, états, permissions |
-| Apprendre | comprendre, s'entraîner, bonnes pratiques | contenus utiles, illustrations explicatives, interaction et feedback |
-
-Inclure compte, onboarding, paramètres, administration, portail décideurs et autres routes atteintes selon le registre canonique. Pour chaque famille et les exceptions, établir une matrice de captures représentatives et corriger les écarts prouvés. Ne pas reconstruire les campagnes existantes : réutiliser les owners et preuves de [I3](../design-system-premium/README_CODEX.md) et [compatibilité](../cross-platform-compatibility/README_CODEX.md), en ajoutant seulement les scénarios absents nécessaires à ce lot.
-
-## 4. Réception et preuves
-
-- Intégrer les candidats après vérification des empreintes, actualiser les tests consommateurs, typecheck, lint, tests comportementaux et contrôles documentaires selon la gouvernance en vigueur. Couverture ciblée V8 à reporter selon la politique actuelle ; aucun résultat n'est présumé.
-- Vérifier navigation et actions pour tous les profils, contrôles d'accès inchangés, thème mixed/dark, FR/EN, persistance/rechargement, bascule en direct sans perte de saisie, clavier, focus, reduced motion, contrastes AA, tailles et reflow aux largeurs 320/390/768/1440/1920 et zoom. Tester navigateur réel, états de chargement, erreur, vide, succès et routes protégées avec les fixtures et campagnes déjà autorisées. Le rendu mobile désigne le Web responsive, pas Expo.
-- Mesurer sur le même build, contenu, appareil, navigateur, cache froid/chaud et conditions réseau, avec répétitions : octets JS/médias transférés, requêtes, exécution CPU/long tasks, mémoire lorsque mesurable, stabilité et métriques de rendu. Réutiliser scripts/performance/measure-browser-routes.mjs ; étendre seulement les mesures absentes. Identifier les chunks réellement chargés (GSAP/confetti et autres décors). Vérifier que les données utiles et le comportement restent identiques. Ne pas assimiler suppression CSS et économie réseau ni convertir les mesures en CO2 sans méthodologie valide. Si aucun gain mesurable, ne pas le revendiquer.
-- Mettre à jour CURRENT et fiches route touchées avec le comportement prouvé, faire converger la documentation Motion et les autres owners pertinents. Conserver la cible non reçue en PLAN ; ne pas annoncer un résultat de production sans preuve.
-
-**État initial ChatGPT :** sources examinées sur la base indiquée, transformations et manifeste préparés ; contrôle d'intégrité SHA-256 et d'encodage ciblé. Checkout réseau indisponible dans le conteneur (résolution github.com impossible), donc hooks locaux HOOK_NOT_AVAILABLE ; tests, lint, typecheck, navigateur NOT_RUN ; couverture et gains NOT_MEASURED. Les candidats sont non validés et doivent être intégrés avec le vrai checkout.
-
-**STOP CONDITION :** trois modes distincts en présentation, parité démontrée de contenu utile, routes/CTA/permissions, motion statique en sobre et décor réellement évité lorsque possible, preuves de rendu et de ressources comparables, documentation des owners alignée, publication main vérifiée. Retirer les candidats consommés et fermer ce dossier après réception ; ne pas poursuivre des améliorations spéculatives hors de ces invariants.
+Conserver trois présentations avec parité de contenu, routes, CTA et permissions;
+prouver la motion statique en mode sobre et les décors évitables; obtenir des
+preuves navigateur et ressources comparables sur le candidat exact; mettre à
+jour les owners CURRENT; publier sur `main` et vérifier `HEAD = origin/main`
+avec avance/retard `0/0`. Après réussite, supprimer ce programme et sa ligne
+dans l'index `documentation/specs/README.md`.

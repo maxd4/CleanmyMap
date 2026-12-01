@@ -64,7 +64,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
 | `annuaire-ui` | Réceptionné ; supprimé | Owners route-first Annuaire |
 | `cross-platform-compatibility` | Candidat actif | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) |
-| `display-modes-experience` | CANDIDATE / PLAN, NON ACTIVÉ | [Parité fonctionnelle, trois expériences visuelles et sobriété mesurée](./display-modes-experience/README_CODEX.md) |
+| `display-modes-experience` | Runtime intégré ; candidats consommés ; réception visuelle encore ouverte | [Clôture du programme de réception](./display-modes-experience/README_CODEX.md) |
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
 | `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |

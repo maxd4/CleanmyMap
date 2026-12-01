@@ -361,6 +361,8 @@ async function sample(browser, engineName, route, mode, iteration) {
       const nav = performance.getEntriesByType("navigation")[0];
       const resources = performance.getEntriesByType("resource");
       const scripts = resources.filter((entry) => entry.initiatorType === "script" || /\.m?js(?:\?|$)/u.test(entry.name));
+      const media = resources.filter((entry) => ["img", "audio", "video"].includes(entry.initiatorType)
+        || /\.(?:avif|gif|jpe?g|png|svg|webp|mp3|m4a|ogg|wav|mp4|webm)(?:\?|$)/iu.test(entry.name));
       const scriptResources = scripts.map((entry) => {
         const finite = (value) => Number.isFinite(value) && value >= 0 ? value : null;
         const transferSizeBytes = finite(entry.transferSize);
@@ -400,6 +402,11 @@ async function sample(browser, engineName, route, mode, iteration) {
         clsAvailability: state?.cls === null || state?.cls === undefined ? "unavailable" : "available",
         navigation: nav ? { domContentLoadedMs: nav.domContentLoadedEventEnd, loadMs: nav.loadEventEnd, transferBytes: nav.transferSize } : null,
         requestCount: resources.length,
+        mediaResourceCount: media.length,
+        mediaTransferSizeReportedBytes: media.reduce((sum, entry) => sum + (Number.isFinite(entry.transferSize) ? entry.transferSize : 0), 0),
+        mediaEncodedBodySizeReportedBytes: media.reduce((sum, entry) => sum + (Number.isFinite(entry.encodedBodySize) ? entry.encodedBodySize : 0), 0),
+        mediaTransferSizeUnavailableCount: media.filter((entry) => !Number.isFinite(entry.transferSize)).length,
+        mediaTransferSizeAmbiguousCount: media.filter((entry) => entry.transferSize === 0).length,
         scriptResourceCount: scripts.length,
         scriptTransferSizeReportedBytes: scripts.reduce((sum, entry) => sum + (Number.isFinite(entry.transferSize) ? entry.transferSize : 0), 0),
         scriptEncodedBodySizeReportedBytes: scripts.reduce((sum, entry) => sum + (Number.isFinite(entry.encodedBodySize) ? entry.encodedBodySize : 0), 0),
@@ -494,7 +501,7 @@ for (const engineName of engineNames) {
   }
 }
 
-const numericMetrics = ["navigationDurationMs", "stabilizationDurationMs", "interactionDurationMs", "lcpMs", "cls", "scriptTransferSizeReportedBytes", "scriptEncodedBodySizeReportedBytes", "scriptDecodedBodySizeReportedBytes", "requestCount", "longTaskTotalMs", "longestTaskMs", "maxEventDurationMs", "jsHeapUsedBytes"];
+const numericMetrics = ["navigationDurationMs", "stabilizationDurationMs", "interactionDurationMs", "lcpMs", "cls", "scriptTransferSizeReportedBytes", "scriptEncodedBodySizeReportedBytes", "scriptDecodedBodySizeReportedBytes", "mediaResourceCount", "mediaTransferSizeReportedBytes", "mediaEncodedBodySizeReportedBytes", "mediaTransferSizeUnavailableCount", "mediaTransferSizeAmbiguousCount", "requestCount", "longTaskTotalMs", "longestTaskMs", "maxEventDurationMs", "jsHeapUsedBytes"];
 const quantile = (values, probability) => {
   if (!values.length) return null;
   const sorted = [...values].sort((left, right) => left - right);

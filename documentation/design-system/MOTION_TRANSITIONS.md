@@ -77,6 +77,17 @@ Le mode `sobre` et `prefers-reduced-motion` neutralisent les transitions de
 l'icône. Le contrat de responsive est détaillé dans
 [`NAVIGATION_RIBBON.md`](./NAVIGATION_RIBBON.md).
 
-Maps, data-viz, gamification et animations métier spécialisées restent hors de
-cette normalisation générale. Le legacy Motion restant sera traité dans le
-lot suivant.
+Le hook `useGsapReveal` consulte la préférence restaurée avant de charger GSAP
+et ScrollTrigger. Il ne révèle qu'en mode `exhaustif` sans mouvement réduit,
+et remet les éléments visibles si le chargement, le rafraîchissement du layout
+ou l'animation échoue ou est annulé. Le contenu n'est donc pas masqué en
+attendant l'import.
+
+Les célébrations de gamification conservent leur toast, leur durée et leur
+déduplication dans les trois modes. Le son et le confetti sont optionnels et
+réservés à `exhaustif` sans `prefers-reduced-motion`; le module confetti est
+chargé à la demande. L'export de carte d'impact conserve le partage et le
+téléchargement même quand son effet décoratif est désactivé. Les couches de
+fond legacy sont montées uniquement après restauration des préférences en
+mode `exhaustif`. Ces règles sont propres à ces owners; elles ne signifient pas
+que toute animation métier du produit a été supprimée ou normalisée.

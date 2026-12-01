@@ -65,6 +65,11 @@ est affiché au format `(X grades + Y one-shot)`, sans exposer le détail des
 badges. La préférence d'opt-in est gérée dans `/reglages`, désactivée par
 défaut. Le leaderboard est l'unique exception à la règle de non-publication de la gamification.
 
+Le panneau de réglages du profil propose les trois modes d'affichage canoniques
+(`exhaustif`, `minimaliste`, `sobre`) au moyen du contrôle partagé. Ce choix
+modifie uniquement la présentation de l'expérience et n'altère ni progression,
+badges, données, permissions ni parcours.
+
 La page `/sections/gamification` reste privée et protégée par authentification.
 La page `/sections/leaderboard` est publique, sans indexation ni URL canonique,
 et sa projection n'expose que le label public, le niveau, l'XP validée et les

@@ -60,6 +60,7 @@
 - La localisation des réglages réutilise directement le modèle canonique `territoryPreferences` sans rediriger l'utilisateur vers `/onboarding`.
 - Les libellés visibles et les textes d'assistance des contrôles sont disponibles en français et en anglais ; leurs aria-labels suivent la langue active.
 - Les notifications et le consentement au classement sont présentés comme des préférences de compte ; leur écriture reste portée par leurs routes serveur canoniques.
+- Les préférences du navigateur exposent `exhaustif`, `minimaliste` et `sobre` comme choix de présentation globaux, indépendants du thème. La sélection conserve les mêmes pages, contenus et permissions; les libellés et aides FR/EN viennent de `preferences.ts`.
 - Les abonnements communautaires sont présentés avec des actions explicites `Suivre`, `Ne plus suivre`, `Désactiver` et `Réactiver`, avec choix de cadence ; aucun contrôle n'est précoché et la consultation seule ne mute jamais l'état.
 - Les états `Enregistrement`, `Enregistré`, `Synchronisation en attente` et `Erreur` sont annoncés avec des régions accessibles ; les boutons sont désactivés pendant leur propre mutation.
 
