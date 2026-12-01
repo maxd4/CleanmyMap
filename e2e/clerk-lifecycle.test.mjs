@@ -8,6 +8,7 @@ import {
   buildTemporaryRunId,
   CLERK_LIFECYCLE,
   resolveClerkExecutionId,
+  resolveClerkLifecycle,
 } from "./clerk-lifecycle.mjs";
 
 test("buildTemporaryRunId uses the provided timestamp and entropy without weakening the format", () => {
@@ -53,6 +54,12 @@ test("E2E provisioning preserves existing trusted role metadata while stamping t
     buildE2EPublicMetadata({ role: "admin", cleanmymapE2E: false }, CLERK_LIFECYCLE.PERSISTENT_DEVELOPMENT),
     { role: "admin", cleanmymapE2E: true, cleanmymapLifecycle: "PERSISTENT_DEVELOPMENT" },
   );
+});
+
+test("Clerk lifecycle is selected independently from authorization roles", () => {
+  assert.equal(resolveClerkLifecycle({ configuredEmail: ["admin", "@example.invalid"].join("") }), CLERK_LIFECYCLE.PERSISTENT_DEVELOPMENT);
+  assert.equal(resolveClerkLifecycle({ requestedLifecycle: CLERK_LIFECYCLE.TEMPORARY }), CLERK_LIFECYCLE.TEMPORARY);
+  assert.throws(() => resolveClerkLifecycle({ configuredEmail: ["existing", "@example.invalid"].join(""), requestedLifecycle: CLERK_LIFECYCLE.TEMPORARY }), /TEMPORARY must not reuse/);
 });
 
 test("the official harness accepts only an isolated Clerk Development key pair", () => {

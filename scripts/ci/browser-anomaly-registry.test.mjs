@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { diagnosticToAnomalies, generateRegistry, mergeRegistry, renderReadme, transitionStatus, validateRegistry } from "./browser-anomaly-registry.mjs";
+import { diagnosticToAnomalies, generateRegistry, historicalCompatibilityCampaign, historicalCompatibilityFindings, mergeRegistry, renderReadme, transitionStatus, validateRegistry } from "./browser-anomaly-registry.mjs";
 
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "browser-anomalies-"));
@@ -47,6 +47,22 @@ test("classifies runner failures as infrastructure blockers without calling them
   assert.equal(record.category, "infrastructure");
   assert.equal(record.status, "BLOCKED");
   assert.deepEqual(record.runtimeFiles, []);
+});
+
+test("imports the historical 28-case compatibility campaign as deduplicated, causally qualified groups", () => {
+  const findings = historicalCompatibilityFindings();
+  const campaign = historicalCompatibilityCampaign()[0];
+  assert.equal(findings.length, 5);
+  assert.ok(findings.some((finding) => finding.category === "runtime"));
+  assert.ok(findings.some((finding) => finding.category === "test"));
+  assert.ok(findings.some((finding) => finding.category === "infrastructure"));
+  assert.ok(findings.every((finding) => finding.diagnosis.kind === "HYPOTHESIS"));
+  assert.equal(campaign.failuresByBrowser.chromium + campaign.failuresByBrowser.firefox + campaign.failuresByBrowser.webkit, 28);
+  const merged = mergeRegistry({ schemaVersion: 1, anomalies: findings, campaigns: [campaign] }, findings);
+  assert.equal(merged.anomalies.length, 5);
+  assert.equal(merged.campaigns.length, 1);
+  assert.match(renderReadme(merged), /28 FAIL/);
+  assert.match(renderReadme(merged), /README_CODEX\.md#compatibility-campaign/);
 });
 
 test("requires a corrected behavioral proof for VERIFIED and enforces status transitions", () => {

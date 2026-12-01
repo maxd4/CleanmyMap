@@ -19,6 +19,82 @@ const TRANSITIONS = {
   FIXED: new Set(["INVESTIGATING", "VERIFIED"]),
   VERIFIED: new Set(["OPEN", "INVESTIGATING"]),
 };
+const HISTORICAL_COMPATIBILITY_SHA = "121dbbd30544166ba3e180d549110fe77e534038";
+const HISTORICAL_COMPATIBILITY_SOURCE = "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign";
+
+const historicalFindingDefinitions = [
+  {
+    key: "compatibility-test-selectors",
+    status: "INVESTIGATING", priority: "P2", category: "test", domain: "public-e2e-tests",
+    page: "Annuaire, Partenaires et formulaire Terrain", feature: "sélecteurs et données de test navigateur", component: "scénarios E2E publics (fichiers exacts non conservés)",
+    browsers: ["chromium", "firefox", "webkit"], expected: "Les parcours ciblés utilisent des sélecteurs présents et des fixtures correspondant à l’état affiché.",
+    observed: "Des sélecteurs Annuaire/Partenaires et du formulaire Terrain étaient absents dans les tests publics.",
+    diagnosis: "Le rapport historique ne permet pas de trancher entre dérive du test, fixture et contrat de surface.",
+  },
+  {
+    key: "compatibility-firefox-chat-chunk-mime",
+    status: "INVESTIGATING", priority: "P2", category: "runtime", domain: "chat-loading",
+    page: "Chat", feature: "chargement des chunks JavaScript", component: "chargement des chunks chat (fichier runtime non identifié)",
+    browsers: ["firefox"], expected: "Les chunks JavaScript du chat sont servis avec un type MIME exécutable.",
+    observed: "Trois chargements de chunk chat Firefox ont été observés en MIME `text/plain`.",
+    diagnosis: "Le symptôme HTTP est rapporté, mais sa cause et son rattachement au runtime applicatif ou au serveur candidat ne sont pas établis.",
+  },
+  {
+    key: "compatibility-test-assertions",
+    status: "INVESTIGATING", priority: "P3", category: "test", domain: "browser-assertions",
+    page: "Navigation et géométrie", feature: "comparaison d’URL et mesure de géométrie", component: "assertions E2E (fichiers exacts non conservés)",
+    browsers: ["firefox"], expected: "Les assertions comparent les paramètres URL selon le contrat et tolèrent les écarts géométriques compatibles avec la précision mesurée.",
+    observed: "Une comparaison d’ordre de paramètres URL et un écart géométrique inférieur à 0,00002 px ont échoué.",
+    diagnosis: "Ces échecs sont compatibles avec une assertion trop stricte ; aucun défaut navigateur n’est démontré.",
+  },
+  {
+    key: "compatibility-navigation-consent-timeouts",
+    status: "INVESTIGATING", priority: "P2", category: "infrastructure", domain: "browser-navigation",
+    page: "Navigation et consentement", feature: "chargement de pages et contrôle de consentement", component: "scénarios E2E multi-navigateurs (fichiers exacts non conservés)",
+    browsers: ["chromium", "firefox", "webkit"], expected: "La navigation et les interactions de consentement terminent dans les délais du scénario.",
+    observed: "Des navigations et interactions de consentement ont expiré dans la campagne.",
+    diagnosis: "Un timeout est observé, mais les diagnostics disponibles ne permettent pas de distinguer lenteur du test, runner ou défaut runtime.",
+  },
+  {
+    key: "compatibility-feedback-preferences-layers",
+    status: "INVESTIGATING", priority: "P2", category: "compatibility", domain: "cross-browser-interactions",
+    page: "Feedback et préférences", feature: "interactions Feedback, préférences et calques", component: "scénarios E2E (fichiers exacts non conservés)",
+    browsers: ["chromium", "firefox", "webkit"], expected: "Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.",
+    observed: "Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.",
+    diagnosis: "Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.",
+  },
+];
+
+export function historicalCompatibilityFindings() {
+  return historicalFindingDefinitions.map((finding) => {
+    const id = `BA-${createHash("sha256").update(finding.key).digest("hex").slice(0, 12).toUpperCase()}`;
+    return {
+      id, status: finding.status, priority: finding.priority, category: finding.category, domain: finding.domain,
+      page: finding.page, feature: finding.feature, component: finding.component,
+      environments: finding.browsers.map((browser) => ({ browser, os: null, viewport: null, locale: null, theme: null, displayMode: null })),
+      expected: finding.expected, observed: finding.observed,
+      reproduction: ["Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."],
+      proofs: [{ sha: HISTORICAL_COMPATIBILITY_SHA, scenario: "npm run test:e2e:compat — campagne isolée", reference: HISTORICAL_COMPATIBILITY_SOURCE, signatureId: null }],
+      diagnosis: { kind: "HYPOTHESIS", cause: null, hypothesis: finding.diagnosis },
+      runtimeFiles: [], proposedFix: "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      firstSeenSha: HISTORICAL_COMPATIBILITY_SHA, lastSeenSha: HISTORICAL_COMPATIBILITY_SHA,
+    };
+  });
+}
+
+export function historicalCompatibilityCampaign(previous = { campaigns: [] }) {
+  const campaign = {
+    id: "compatibility-2026-12-01-121dbbd",
+    sha: HISTORICAL_COMPATIBILITY_SHA,
+    outcome: "101/129 PASS, 28 FAIL",
+    failedCases: 28,
+    failuresByBrowser: { chromium: 6, firefox: 14, webkit: 8 },
+    source: HISTORICAL_COMPATIBILITY_SOURCE,
+    evidenceLimit: "Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé.",
+  };
+  const campaigns = previous?.campaigns ?? [];
+  return campaigns.some((entry) => entry.id === campaign.id) ? campaigns.map((entry) => entry.id === campaign.id ? campaign : entry) : [...campaigns, campaign];
+}
 
 const safeText = (value, limit = 500) => {
   if (typeof value !== "string") return null;
@@ -125,8 +201,9 @@ export function mergeRegistry(previous, incoming) {
     // Missing from this campaign never closes or downgrades a durable anomaly.
   }
   const anomalies = [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
-  validateRegistry({ schemaVersion: 1, anomalies });
-  return { schemaVersion: 1, anomalies };
+  const registry = { schemaVersion: 1, campaigns: previous?.campaigns ?? [], anomalies };
+  validateRegistry(registry);
+  return registry;
 }
 
 export function transitionStatus(registry, id, status, proof) {
@@ -161,10 +238,16 @@ export function renderReadme(registry) {
   validateRegistry(registry);
   const counts = Object.fromEntries([...STATUSES].map((status) => [status, registry.anomalies.filter((item) => item.status === status).length]));
   const lines = ["# Anomalies navigateur", "", "Registre généré depuis les diagnostics Playwright compacts attestés et les anomalies conservées. Ne pas modifier ce fichier directement ; utiliser la commande de génération documentée.", "", `Total : **${registry.anomalies.length}** — ${[...STATUSES].map((status) => `${status} ${counts[status]}`).join(" · ")}.`, "", "## Anomalies ouvertes et suivies", ""];
+  if (registry.campaigns?.length) {
+    lines.splice(lines.length - 2, 0, "## Campagnes historiques importées", "");
+    for (const campaign of registry.campaigns) {
+      lines.splice(lines.length - 2, 0, `- ${campaign.id} — ${campaign.outcome} (Chromium ${campaign.failuresByBrowser.chromium}, Firefox ${campaign.failuresByBrowser.firefox}, WebKit ${campaign.failuresByBrowser.webkit}).`, `  - Source : ${campaign.source}. ${campaign.evidenceLimit}`, "");
+    }
+  }
   if (!registry.anomalies.length) lines.push("Aucune anomalie enregistrée.");
   for (const item of registry.anomalies) {
     const browsers = [...new Set(item.environments.map((environment) => environment.browser).filter(Boolean))].join(", ") || "inconnu";
-    lines.push(`### ${item.id} — ${item.status} · ${item.priority} · ${item.category}`, "", `- Page / fonctionnalité : ${item.page} / ${item.feature}`, `- Domaine / composant : ${item.domain} / ${item.component ?? "inconnu"}`, `- Navigateurs : ${browsers}`, `- Attendu : ${item.expected}`, `- Observé : ${item.observed}`, `- Diagnostic : ${item.diagnosis.kind === "DEMONSTRATED" ? item.diagnosis.cause : `hypothèse non prouvée — ${item.diagnosis.hypothesis}`}`, `- Preuves : ${item.proofs.map((proof) => `${proof.scenario}, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json`).join("; ")}`, `- Correction envisagée : ${item.proposedFix}`, "");
+    lines.push(`### ${item.id} — ${item.status} · ${item.priority} · ${item.category}`, "", `- Page / fonctionnalité : ${item.page} / ${item.feature}`, `- Domaine / composant : ${item.domain} / ${item.component ?? "inconnu"}`, `- Navigateurs : ${browsers}`, `- Attendu : ${item.expected}`, `- Observé : ${item.observed}`, `- Diagnostic : ${item.diagnosis.kind === "DEMONSTRATED" ? item.diagnosis.cause : `hypothèse non prouvée — ${item.diagnosis.hypothesis}`}`, `- Preuves : ${item.proofs.map((proof) => `${proof.scenario}, ${proof.reference.startsWith("documentation/") ? proof.reference : "artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json"}`).join("; ")}`, `- Correction envisagée : ${item.proposedFix}`, "");
   }
   lines.push("## Actualisation et sélection", "", "Après une campagne Playwright, importer les nouveaux diagnostics compacts attestés et régénérer ce résumé :", "", "```bash", "npm run browser:anomalies:generate", "```", "", "Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.", "", "Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.", "");
   return `${lines.join("\n").trimEnd()}\n`;
@@ -194,7 +277,11 @@ export function generateRegistry({ repositoryRoot = ROOT, diagnosticsDirectory, 
   const jsonPath = registryPath ?? path.join(repositoryRoot, REGISTRY_FILE);
   const markdownPath = readmePath ?? path.join(repositoryRoot, README_FILE);
   const previous = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, "utf8")) : { schemaVersion: 1, anomalies: [] };
-  const registry = mergeRegistry(previous, readDiagnostics(directory, repositoryRoot));
+  const historicalShaPresent = getCommitTree(repositoryRoot, HISTORICAL_COMPATIBILITY_SHA) !== null;
+  const previousWithCampaign = historicalShaPresent
+    ? { ...previous, campaigns: historicalCompatibilityCampaign(previous) }
+    : previous;
+  const registry = mergeRegistry(previousWithCampaign, [...(historicalShaPresent ? historicalCompatibilityFindings() : []), ...readDiagnostics(directory, repositoryRoot)]);
   mkdirSync(path.dirname(jsonPath), { recursive: true });
   writeFileSync(jsonPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
   writeFileSync(markdownPath, renderReadme(registry), "utf8");

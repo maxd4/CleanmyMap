@@ -1,5 +1,20 @@
 {
   "schemaVersion": 1,
+  "campaigns": [
+    {
+      "id": "compatibility-2026-12-01-121dbbd",
+      "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "outcome": "101/129 PASS, 28 FAIL",
+      "failedCases": 28,
+      "failuresByBrowser": {
+        "chromium": 6,
+        "firefox": 14,
+        "webkit": 8
+      },
+      "source": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+      "evidenceLimit": "Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé."
+    }
+  ],
   "anomalies": [
     {
       "id": "BA-03A574E0954F",
@@ -42,6 +57,48 @@
       "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
       "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
       "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-3D54A738FD78",
+      "status": "INVESTIGATING",
+      "priority": "P3",
+      "category": "test",
+      "domain": "browser-assertions",
+      "page": "Navigation et géométrie",
+      "feature": "comparaison d’URL et mesure de géométrie",
+      "component": "assertions E2E (fichiers exacts non conservés)",
+      "environments": [
+        {
+          "browser": "firefox",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Les assertions comparent les paramètres URL selon le contrat et tolèrent les écarts géométriques compatibles avec la précision mesurée.",
+      "observed": "Une comparaison d’ordre de paramètres URL et un écart géométrique inférieur à 0,00002 px ont échoué.",
+      "reproduction": [
+        "Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."
+      ],
+      "proofs": [
+        {
+          "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+          "scenario": "npm run test:e2e:compat — campagne isolée",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Ces échecs sont compatibles avec une assertion trop stricte ; aucun défaut navigateur n’est démontré."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
     },
     {
       "id": "BA-4B6E627EDC67",
@@ -126,6 +183,164 @@
       "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
       "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
       "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-6F6AEC2527CC",
+      "status": "INVESTIGATING",
+      "priority": "P2",
+      "category": "runtime",
+      "domain": "chat-loading",
+      "page": "Chat",
+      "feature": "chargement des chunks JavaScript",
+      "component": "chargement des chunks chat (fichier runtime non identifié)",
+      "environments": [
+        {
+          "browser": "firefox",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Les chunks JavaScript du chat sont servis avec un type MIME exécutable.",
+      "observed": "Trois chargements de chunk chat Firefox ont été observés en MIME `text/plain`.",
+      "reproduction": [
+        "Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."
+      ],
+      "proofs": [
+        {
+          "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+          "scenario": "npm run test:e2e:compat — campagne isolée",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le symptôme HTTP est rapporté, mais sa cause et son rattachement au runtime applicatif ou au serveur candidat ne sont pas établis."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
+    },
+    {
+      "id": "BA-883741C7A015",
+      "status": "INVESTIGATING",
+      "priority": "P2",
+      "category": "test",
+      "domain": "public-e2e-tests",
+      "page": "Annuaire, Partenaires et formulaire Terrain",
+      "feature": "sélecteurs et données de test navigateur",
+      "component": "scénarios E2E publics (fichiers exacts non conservés)",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "firefox",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "webkit",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Les parcours ciblés utilisent des sélecteurs présents et des fixtures correspondant à l’état affiché.",
+      "observed": "Des sélecteurs Annuaire/Partenaires et du formulaire Terrain étaient absents dans les tests publics.",
+      "reproduction": [
+        "Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."
+      ],
+      "proofs": [
+        {
+          "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+          "scenario": "npm run test:e2e:compat — campagne isolée",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le rapport historique ne permet pas de trancher entre dérive du test, fixture et contrat de surface."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
+    },
+    {
+      "id": "BA-8A138724BD03",
+      "status": "INVESTIGATING",
+      "priority": "P2",
+      "category": "infrastructure",
+      "domain": "browser-navigation",
+      "page": "Navigation et consentement",
+      "feature": "chargement de pages et contrôle de consentement",
+      "component": "scénarios E2E multi-navigateurs (fichiers exacts non conservés)",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "firefox",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "webkit",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "La navigation et les interactions de consentement terminent dans les délais du scénario.",
+      "observed": "Des navigations et interactions de consentement ont expiré dans la campagne.",
+      "reproduction": [
+        "Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."
+      ],
+      "proofs": [
+        {
+          "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+          "scenario": "npm run test:e2e:compat — campagne isolée",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Un timeout est observé, mais les diagnostics disponibles ne permettent pas de distinguer lenteur du test, runner ou défaut runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
     },
     {
       "id": "BA-8E3F08BBD7D8",
@@ -504,6 +719,64 @@
       "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
       "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
       "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-FCE11BC7C28D",
+      "status": "INVESTIGATING",
+      "priority": "P2",
+      "category": "compatibility",
+      "domain": "cross-browser-interactions",
+      "page": "Feedback et préférences",
+      "feature": "interactions Feedback, préférences et calques",
+      "component": "scénarios E2E (fichiers exacts non conservés)",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "firefox",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        },
+        {
+          "browser": "webkit",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.",
+      "observed": "Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.",
+      "reproduction": [
+        "Réutiliser le sélecteur du run 121dbbd lorsque le rapport d’exécution correspondant est accessible ; ne pas relancer la matrice complète pour lever la seule incertitude historique."
+      ],
+      "proofs": [
+        {
+          "sha": "121dbbd30544166ba3e180d549110fe77e534038",
+          "scenario": "npm run test:e2e:compat — campagne isolée",
+          "reference": "documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
+      "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
+      "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
     }
   ]
 }

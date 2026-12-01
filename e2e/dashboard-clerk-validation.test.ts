@@ -109,6 +109,18 @@ async function openProtectedRoute(page: Page, route: string): Promise<void> {
   await dismissCookieConsentIfPresent(page);
 }
 
+async function readClerkPublicRole(page: Page): Promise<string | null> {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForClerkSession(page);
+  return page.evaluate(() => {
+    const clerk = (window as Window & {
+      Clerk?: { user?: { publicMetadata?: Record<string, unknown> } | null };
+    }).Clerk;
+    const role = clerk?.user?.publicMetadata?.role;
+    return typeof role === "string" ? role : null;
+  });
+}
+
 async function measureDashboardOverflow(page: Page, viewportWidth: number): Promise<OverflowObservation> {
   return page.evaluate((expectedViewportWidth) => {
     const viewport = window.innerWidth;
@@ -613,12 +625,11 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       expect(me.progression.userId).toBe(identity?.userId);
       const clientIdentity = await page.evaluate(() => {
         const clerk = (window as Window & {
-          Clerk?: { user?: { id?: string; publicMetadata?: Record<string, unknown> } | null };
+          Clerk?: { user?: { id?: string } | null };
         }).Clerk;
-        return { userId: clerk?.user?.id ?? null, role: clerk?.user?.publicMetadata?.role ?? null };
+        return { userId: clerk?.user?.id ?? null };
       });
       expect(clientIdentity.userId).toBe(identity?.userId);
-      expect(clientIdentity.role === "admin").toBe(identity?.lifecycle === "PERSISTENT_DEVELOPMENT");
       expect(Array.isArray(me.progression.summary.progressions)).toBe(true);
       expect(Array.isArray(me.progression.summary.milestones)).toBe(true);
       expect(Number.isInteger(me.progression.summary.rulesMigration.currentAppliedRulesRevision)).toBe(true);
@@ -798,12 +809,12 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
   });
 
   test("serves Administration and Partenaires to the authorized Clerk admin", async ({ browser }) => {
-    const identity = readClerkWorkerIdentity();
-    expect(identity?.lifecycle).toBe("PERSISTENT_DEVELOPMENT");
     const context = await browser.newContext({ storageState: authFile });
     const page = await context.newPage();
 
     try {
+      const role = await readClerkPublicRole(page);
+      test.skip(role !== "admin", "requires an existing Clerk identity with explicit admin role metadata");
       await openProtectedRoute(page, "/admin");
       await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
       await expect(page.locator("#main-content")).toContainText("Administrateur");
@@ -812,6 +823,28 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       await openProtectedRoute(page, "/partners/dashboard");
       await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
       await expect(page.locator("[data-partners-dashboard-access=denied]")).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("denies Administration and Partenaires to an authenticated non-privileged Clerk user", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: authFile });
+    const page = await context.newPage();
+
+    try {
+      const role = await readClerkPublicRole(page);
+      test.skip(role === "admin" || role === "max", "requires an authenticated identity without admin or max role");
+
+      await page.goto("/admin", { waitUntil: "domcontentloaded" });
+      await waitForClerkSession(page);
+      await expect(page.getByRole("heading", { name: "Accès administrateur requis", exact: true })).toBeVisible();
+      await expect(page.locator("#main-content")).not.toContainText("Cockpit opérationnel");
+
+      await page.goto("/partners/dashboard", { waitUntil: "domcontentloaded" });
+      await waitForClerkSession(page);
+      await expect(page.locator("[data-partners-dashboard-access=denied]")).toContainText("Accès de gouvernance refusé");
+      await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toHaveCount(0);
     } finally {
       await context.close();
     }

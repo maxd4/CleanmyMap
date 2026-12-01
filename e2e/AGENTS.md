@@ -48,7 +48,10 @@ la source de vérité des procédures, commandes et contrats E2E.
   `clerk.signIn({ page, emailAddress })`
   sans mot de passe (`E2E_CLERK_USER_PASSWORD` n'est jamais requis). Il déduit
   `TEMPORARY` de l'absence de `E2E_CLERK_USER_EMAIL` et
-  `PERSISTENT_DEVELOPMENT` de sa présence. Seul un utilisateur temporaire dont
+  `PERSISTENT_DEVELOPMENT` de sa présence ; `CMM_E2E_CLERK_LIFECYCLE` peut
+  sélectionner explicitement le lifecycle, et `TEMPORARY` ignore l'adresse
+  persistante du fichier d'environnement (une adresse héritée reste refusée).
+  Le lifecycle ne prouve ni n'accorde aucun rôle. Seul un utilisateur temporaire dont
   le marqueur distant et l'adresse de test concordent peut être supprimé ; le
   compte persistent ne l'est jamais automatiquement.
 - Le setup Playwright s'exécute dans un processus distinct des workers : il

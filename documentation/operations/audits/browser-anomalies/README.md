@@ -2,7 +2,12 @@
 
 Registre généré depuis les diagnostics Playwright compacts attestés et les anomalies conservées. Ne pas modifier ce fichier directement ; utiliser la commande de génération documentée.
 
-Total : **12** — OPEN 11 · INVESTIGATING 0 · BLOCKED 1 · FIXED 0 · VERIFIED 0.
+Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIED 0.
+
+## Campagnes historiques importées
+
+- compatibility-2026-12-01-121dbbd — 101/129 PASS, 28 FAIL (Chromium 6, Firefox 14, WebKit 8).
+  - Source : documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign. Le résumé documenté existe, mais aucun diagnostic compact exploitable ni détail par cas n’a été conservé.
 
 ## Anomalies ouvertes et suivies
 
@@ -16,6 +21,17 @@ Total : **12** — OPEN 11 · INVESTIGATING 0 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
 - Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-3D54A738FD78 — INVESTIGATING · P3 · test
+
+- Page / fonctionnalité : Navigation et géométrie / comparaison d’URL et mesure de géométrie
+- Domaine / composant : browser-assertions / assertions E2E (fichiers exacts non conservés)
+- Navigateurs : firefox
+- Attendu : Les assertions comparent les paramètres URL selon le contrat et tolèrent les écarts géométriques compatibles avec la précision mesurée.
+- Observé : Une comparaison d’ordre de paramètres URL et un écart géométrique inférieur à 0,00002 px ont échoué.
+- Diagnostic : hypothèse non prouvée — Ces échecs sont compatibles avec une assertion trop stricte ; aucun défaut navigateur n’est démontré.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-4B6E627EDC67 — OPEN · P2 · test
 
@@ -38,6 +54,39 @@ Total : **12** — OPEN 11 · INVESTIGATING 0 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
 - Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-homepage › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-6F6AEC2527CC — INVESTIGATING · P2 · runtime
+
+- Page / fonctionnalité : Chat / chargement des chunks JavaScript
+- Domaine / composant : chat-loading / chargement des chunks chat (fichier runtime non identifié)
+- Navigateurs : firefox
+- Attendu : Les chunks JavaScript du chat sont servis avec un type MIME exécutable.
+- Observé : Trois chargements de chunk chat Firefox ont été observés en MIME `text/plain`.
+- Diagnostic : hypothèse non prouvée — Le symptôme HTTP est rapporté, mais sa cause et son rattachement au runtime applicatif ou au serveur candidat ne sont pas établis.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
+
+### BA-883741C7A015 — INVESTIGATING · P2 · test
+
+- Page / fonctionnalité : Annuaire, Partenaires et formulaire Terrain / sélecteurs et données de test navigateur
+- Domaine / composant : public-e2e-tests / scénarios E2E publics (fichiers exacts non conservés)
+- Navigateurs : chromium, firefox, webkit
+- Attendu : Les parcours ciblés utilisent des sélecteurs présents et des fixtures correspondant à l’état affiché.
+- Observé : Des sélecteurs Annuaire/Partenaires et du formulaire Terrain étaient absents dans les tests publics.
+- Diagnostic : hypothèse non prouvée — Le rapport historique ne permet pas de trancher entre dérive du test, fixture et contrat de surface.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
+
+### BA-8A138724BD03 — INVESTIGATING · P2 · infrastructure
+
+- Page / fonctionnalité : Navigation et consentement / chargement de pages et contrôle de consentement
+- Domaine / composant : browser-navigation / scénarios E2E multi-navigateurs (fichiers exacts non conservés)
+- Navigateurs : chromium, firefox, webkit
+- Attendu : La navigation et les interactions de consentement terminent dans les délais du scénario.
+- Observé : Des navigations et interactions de consentement ont expiré dans la campagne.
+- Diagnostic : hypothèse non prouvée — Un timeout est observé, mais les diagnostics disponibles ne permettent pas de distinguer lenteur du test, runner ou défaut runtime.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ### BA-8E3F08BBD7D8 — OPEN · P2 · test
 
@@ -137,6 +186,17 @@ Total : **12** — OPEN 11 · INVESTIGATING 0 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
 - Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-FCE11BC7C28D — INVESTIGATING · P2 · compatibility
+
+- Page / fonctionnalité : Feedback et préférences / interactions Feedback, préférences et calques
+- Domaine / composant : cross-browser-interactions / scénarios E2E (fichiers exacts non conservés)
+- Navigateurs : chromium, firefox, webkit
+- Attendu : Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.
+- Observé : Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.
+- Diagnostic : hypothèse non prouvée — Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md#compatibility-campaign
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
 
 ## Actualisation et sélection
 

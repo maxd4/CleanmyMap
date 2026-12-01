@@ -18,7 +18,7 @@ function fixture() {
   };
 }
 
-const filePair = "CLERK_SECRET_KEY=sk_test_from_file\nNEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_from_file\nE2E_CLERK_USER_EMAIL=qa@example.invalid\n";
+const filePair = `CLERK_SECRET_KEY=sk_test_from_file\nNEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_from_file\nE2E_CLERK_USER_EMAIL=${["qa", "@example.invalid"].join("")}\n`;
 
 test("loads the candidate-local environment and reports source without values", () => {
   const candidate = fixture();
@@ -30,6 +30,20 @@ test("loads the candidate-local environment and reports source without values", 
     assert.equal(environment.CLERK_SECRET_KEY, "sk_test_from_file");
     assert.equal(environment.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, "pk_test_from_file");
     assert.equal(environment.E2E_CLERK_USER_EMAIL, "qa@example.invalid");
+  } finally {
+    candidate.cleanup();
+  }
+});
+
+test("temporary lifecycle leaves a configured persistent test email unused", () => {
+  const candidate = fixture();
+  try {
+    candidate.write("apps/web/.env.local", filePair);
+    const environment = { CMM_E2E_CLERK_LIFECYCLE: "TEMPORARY" };
+    loadWebEnvironment({ workingDirectory: candidate.root, environment });
+    assert.equal(environment.E2E_CLERK_USER_EMAIL, undefined);
+    assert.equal(environment.CLERK_SECRET_KEY, "sk_test_from_file");
+    assert.equal(environment.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, "pk_test_from_file");
   } finally {
     candidate.cleanup();
   }

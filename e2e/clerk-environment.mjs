@@ -60,6 +60,7 @@ export function loadWebEnvironment({ workingDirectory = process.cwd(), environme
   }
 
   for (const [key, value] of assignments) {
+    if (key === "E2E_CLERK_USER_EMAIL" && environment.CMM_E2E_CLERK_LIFECYCLE === "TEMPORARY") continue;
     if (CLERK_KEY_NAMES.includes(key) || environment[key]) continue;
     environment[key] = value;
   }

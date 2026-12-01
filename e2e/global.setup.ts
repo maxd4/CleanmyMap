@@ -34,7 +34,10 @@ setup("global setup", async () => {
   await mkdir(authDirectory, { recursive: true });
 
   const configuredEmail = process.env.E2E_CLERK_USER_EMAIL?.trim();
-  const lifecycle = resolveClerkLifecycle({ configuredEmail });
+  const lifecycle = resolveClerkLifecycle({
+    configuredEmail,
+    requestedLifecycle: process.env.CMM_E2E_CLERK_LIFECYCLE,
+  });
   const campaignId = process.env.CMM_E2E_CLERK_CAMPAIGN_ID!;
   const executionId = process.env.CMM_PLAYWRIGHT_EXECUTION_ID!;
   const runId = campaignId;
