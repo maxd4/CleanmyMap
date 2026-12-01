@@ -28,4 +28,11 @@ describe('private notification inbox contract', () => {
     expect(appendInboxPage([row(1)], parseInboxPage([row(2)]))).toEqual([row(1), row(2)])
     expect(() => appendInboxPage([row(1)], parseInboxPage([row(1)]))).toThrow()
   })
+  it('distinguishes an empty inbox from an oversized page and serializes the exact cursor', () => {
+    expect(parseInboxPage([])).toEqual({ notifications: [], nextCursor: null })
+    expect(() => parseInboxPage(Array.from({ length: 22 }, (_, n) => row(n)))).toThrow()
+    expect(inboxCursorFilter({ id: id(1), createdAt: row(1).created_at })).toBe(
+      `created_at.lt.${row(1).created_at},and(created_at.eq.${row(1).created_at},id.lt.${id(1)})`,
+    )
+  })
 })

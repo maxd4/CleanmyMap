@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodePublicGeometry, previewRegion } from '../shared/lib/geometry-preview'
+import { decodePublicGeometry, MAX_PREVIEW_VERTICES, previewRegion } from '../shared/lib/geometry-preview'
 
 const route = (kind: string, type: string, coordinates: unknown) => ({ kind, geojson: JSON.stringify({ type, coordinates }) })
 
@@ -24,5 +24,16 @@ describe('read-only geometry presentation', () => {
     expect(() => decodePublicGeometry(route('polyline','Point',[2,48]))).toThrow()
     const line = decodePublicGeometry(route('polyline','LineString', [[179,48],[-179,48]]))
     expect(() => line && previewRegion(line)).toThrow()
+  })
+  it('enforces the vertex budget at its exact boundary', () => {
+    const line = (n: number) => route('polyline', 'LineString', Array.from({ length: n }, () => [2, 48]))
+    const decoded = decodePublicGeometry(line(MAX_PREVIEW_VERTICES))
+    expect(decoded?.kind === 'line' && decoded.lines[0]).toHaveLength(MAX_PREVIEW_VERTICES)
+    expect(() => decodePublicGeometry(line(MAX_PREVIEW_VERTICES + 1))).toThrow()
+  })
+  it('rejects malformed or excessive JSON and incomplete lines', () => {
+    expect(() => decodePublicGeometry({ kind: 'point', geojson: '{' })).toThrow()
+    expect(() => decodePublicGeometry({ kind: 'point', geojson: ' '.repeat(2000001) })).toThrow()
+    expect(() => decodePublicGeometry(route('polyline', 'LineString', [[2, 48]]))).toThrow()
   })
 })
