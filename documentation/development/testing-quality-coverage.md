@@ -158,8 +158,9 @@ npm run report:quality-index -- --zones --index=<index.json> --runtime=web --dom
 Une mesure volontaire ciblée est explicite et uniquement disponible pour le
 runtime Web. Elle vérifie l'index exact par rapport à `HEAD`, exige un
 arbre candidat propre, sélectionne les fichiers instrumentables de cette seule
-zone et exécute les tests consommateurs `vitest related`. Pour préserver un
-checkout partagé, lancer la mesure dans la matérialisation `DYNAMIC_CANDIDATE`
+zone et exécute les tests consommateurs `vitest related`. Le fichier `--index`
+peut désigner soit l'index qualité complet, soit le catalogue autonome produit
+ci-dessus. Pour préserver un checkout partagé, lancer la mesure dans la matérialisation `DYNAMIC_CANDIDATE`
 du SHA exact. Le rapport V8 frais, le manifeste des tests réellement exécutés
 et `observation.json` sont alors conservés sous
 `artifacts/coverage-publication/<SHA>/web/zone-observations/<id>/`. Cette

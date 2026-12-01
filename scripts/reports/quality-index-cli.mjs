@@ -10,7 +10,7 @@ function option(args, name) {
   return value ? value.slice(prefix.length) : null;
 }
 
-export async function runQualityFileIndexCli({ args = process.argv.slice(2), generate, generateCatalog, buildZones }) {
+export async function runQualityFileIndexCli({ args = process.argv.slice(2), generate, generateCatalog, buildZones, filterCatalog }) {
   try {
     if (args.includes("--catalog")) {
       const candidateSha = option(args, "sha");
@@ -45,7 +45,10 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
       if (!indexPath || !buildZones) throw new Error("Usage: npm run report:quality-index -- --zones --index=<quality-index.json> [--runtime=web|mobile] [--domain=<domain>] [--subdomain=<name>] [--zone=<id>] [--json]");
       const safeIndexPath = assertSafeExternalPath(indexPath, { label: "quality index" });
       const index = JSON.parse(fs.readFileSync(safeIndexPath, "utf8"));
-      const catalog = buildZones(index, { runtime: option(args, "runtime"), domain: option(args, "domain"), subdomain: option(args, "subdomain"), zone: option(args, "zone") });
+      const filters = { runtime: option(args, "runtime"), domain: option(args, "domain"), subdomain: option(args, "subdomain"), zone: option(args, "zone") };
+      const catalog = index.kind === "cleanmymap-coverage-zone-catalog"
+        ? filterCatalog(index, filters)
+        : buildZones(index, filters);
       if (args.includes("--measure")) {
         const selectedZone = catalog.zones[0];
         const baseRef = option(args, "base-ref");

@@ -53,3 +53,27 @@ test("la génération catalogue autonome ne requiert ni rapports quality ni agr�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("la consultation filtre directement un catalogue autonome pour une zone", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-zone-catalog-read-"));
+  const catalogPath = path.join(dir, "catalog.json");
+  fs.writeFileSync(catalogPath, JSON.stringify({ kind: "cleanmymap-coverage-zone-catalog", zones: [{ id: "web:lib:backpressure" }] }));
+  const lines = [];
+  const original = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    await runQualityFileIndexCli({
+      args: ["--zones", `--index=${catalogPath}`, "--zone=web:lib:backpressure", "--json"],
+      generate: () => { throw new Error("offline index generator must not run"); },
+      buildZones: () => { throw new Error("full quality index projection must not run"); },
+      filterCatalog: (catalog, filters) => ({ ...catalog, filters }),
+    });
+  } finally {
+    console.log = original;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.deepEqual(JSON.parse(lines[0]), {
+    kind: "cleanmymap-coverage-zone-catalog", zones: [{ id: "web:lib:backpressure"}],
+    filters: { runtime: null, domain: null, subdomain: null, zone: "web:lib:backpressure" },
+  });
+});

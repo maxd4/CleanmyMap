@@ -45,8 +45,7 @@ import { writeQualityIndexOutputs } from "./quality-index-output.mjs";
 import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 import { complexityFindingCategory, finalizeFiles } from "./quality-index-file-finalization.mjs";
 import { buildQualityAuditHistoryComparison } from "./quality-index-history-comparison.mjs";
-import { buildCoverageZoneCatalog } from "./coverage-zone-catalog.mjs";
-import { buildCoverageZoneIndex } from "./coverage-zone-catalog.mjs";
+import { buildCoverageZoneCatalog, buildCoverageZoneIndex, filterCoverageZoneCatalog } from "./coverage-zone-catalog.mjs";
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 
@@ -56,6 +55,7 @@ export {
   buildQualityFileIndexTriage,
   buildCoverageZoneCatalog,
   buildCoverageZoneIndex,
+  filterCoverageZoneCatalog,
 };
 
 const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
@@ -1185,7 +1185,7 @@ function listCandidateSourceFiles({ root, candidateSha }) {
 }
 
 export async function main(args = process.argv.slice(2)) {
-  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex, generateCatalog: generateCoverageZoneCatalog, buildZones: buildCoverageZoneCatalog });
+  return runQualityFileIndexCli({ args, generate: generateQualityFileIndex, generateCatalog: generateCoverageZoneCatalog, buildZones: buildCoverageZoneCatalog, filterCatalog: filterCoverageZoneCatalog });
 }
 
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/scripts/reports/quality-file-index.mjs")) await main();

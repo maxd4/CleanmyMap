@@ -9,6 +9,7 @@ import {
   buildArchitectureCouplingProjection,
   buildQualityFileIndex,
   buildQualityFileIndexMarkdown,
+  filterCoverageZoneCatalog,
   generateCoverageZoneCatalog,
   generateQualityFileIndex,
   readOfflineQualityRun,
@@ -66,6 +67,14 @@ test("le catalogue indique chaque métrique indisponible sans fabriquer de mesur
   assert.ok(Object.values(metrics).every((metric) => metric.pct === null && metric.deficitPct === null));
   assert.equal(catalog.zones[0].files[0].state, "UNMEASURED");
   assert.equal(catalog.zones[0].files[0].provenance.evidenceState, "NO_FRESH_COVERAGE_REPORT");
+});
+
+test("un catalogue autonome est filtrable pour la sélection d'une seule zone", () => {
+  const first = { id: "web:lib:backpressure", runtime: "web", domain: "lib", subdomain: "backpressure", files: [{ path: "apps/web/src/lib/backpressure/index.ts", instrumentable: true, state: "UNMEASURED" }] };
+  const second = { id: "web:lib:formatters", runtime: "web", domain: "lib", subdomain: "formatters", files: [{ path: "apps/web/src/lib/formatters/score.ts", instrumentable: true, state: "UNMEASURED" }] };
+  const result = filterCoverageZoneCatalog({ kind: "cleanmymap-coverage-zone-catalog", candidateSha: sha, zones: [first, second], contractGroups: [] }, { zone: first.id });
+  assert.deepEqual(result.zones, [first]);
+  assert.deepEqual(result.summary, { zones: 1, files: 1, measuredFiles: 0, unmeasuredFiles: 1, outOfInstrumentationFiles: 0 });
 });
 
 function architectureProjectionFixture() {

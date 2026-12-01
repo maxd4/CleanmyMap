@@ -38,6 +38,16 @@ function targetFor(filePath, runtime) {
   return { family, target: COVERAGE_RISK_FAMILIES[family]?.target ?? COVERAGE_RISK_FAMILIES.unclassified.target };
 }
 
+function catalogSummary(zones) {
+  return {
+    zones: zones.length,
+    files: zones.reduce((sum, item) => sum + item.files.length, 0),
+    measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0),
+    unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0),
+    outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0),
+  };
+}
+
 function testAttributionState(architecture, candidateSha) {
   const provenance = architecture?.provenance;
   const graphSha = architecture?.gitSha ?? provenance?.gitRef;
@@ -128,7 +138,24 @@ export function buildCoverageZoneCatalog(index, { runtime = null, domain = null,
   if (zone) zones = zones.filter((item) => item.id === zone);
   zones.sort((a, b) => severityRank(a) - severityRank(b) || b.criticalDeficits.length - a.criticalDeficits.length || a.id.localeCompare(b.id));
   const selectedPaths = new Set(zones.flatMap((entry) => entry.files.map((file) => file.path)));
-  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, provenance: index.provenance ?? null, testAttribution, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: { zones: zones.length, files: zones.reduce((sum, item) => sum + item.files.length, 0), measuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["ZERO", "PARTIAL", "COMPLETE"].includes(file.state)).length, 0), unmeasuredFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => ["UNMEASURED", "NOT_IN_REPORT"].includes(file.state)).length, 0), outOfInstrumentationFiles: zones.reduce((sum, item) => sum + item.files.filter((file) => file.state === "OUT_OF_INSTRUMENTATION").length, 0) } };
+  return { schemaVersion: 1, kind: "cleanmymap-coverage-zone-catalog", enforcement: "INFORMATIONAL_ONLY", candidateSha, provenance: index.provenance ?? null, testAttribution, zones, contractGroups: allContractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))), summary: catalogSummary(zones) };
+}
+
+export function filterCoverageZoneCatalog(catalog, { runtime = null, domain = null, subdomain = null, zone = null } = {}) {
+  if (catalog?.kind !== "cleanmymap-coverage-zone-catalog" || !Array.isArray(catalog.zones)) {
+    throw new Error("Catalogue de zones invalide.");
+  }
+  const zones = catalog.zones.filter((item) => (!runtime || item.runtime === runtime)
+    && (!domain || item.domain === domain)
+    && (!subdomain || item.subdomain === subdomain)
+    && (!zone || item.id === zone));
+  const selectedPaths = new Set(zones.flatMap((item) => item.files.map((file) => file.path)));
+  return {
+    ...catalog,
+    zones,
+    contractGroups: catalog.contractGroups.filter((group) => group.participants.some((file) => selectedPaths.has(file.path))),
+    summary: catalogSummary(zones),
+  };
 }
 
 export function buildCoverageZoneIndex({ candidateSha, architecture, coverage, inventory, sources = {} } = {}) {
