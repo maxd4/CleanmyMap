@@ -93,7 +93,7 @@ test.describe("accessibility Lighthouse keyboard criteria", () => {
   });
 
   test("route page does not expose list items as synthetic buttons", async ({ page }) => {
-    await page.goto("/sections/route", { waitUntil: "domcontentloaded" });
+    await page.goto("/actions/new?panel=itineraire", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
 
     await expect(page.locator("main#main-content")).toHaveCount(1);
@@ -111,7 +111,7 @@ test.describe("accessibility Lighthouse keyboard criteria", () => {
 
   test("public route remains readable with reduced motion and reports available text contrast", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/sections/route", { waitUntil: "domcontentloaded" });
+    await page.goto("/actions/new?panel=itineraire", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
 
     await expect(page.locator("main#main-content")).toBeVisible();
