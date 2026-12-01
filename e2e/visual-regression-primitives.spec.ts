@@ -179,7 +179,7 @@ async function inspectRenderedTextContrast(page: Page) {
       const style = styleOf(element);
       const rects = element.getClientRects();
       return style.display !== "none" && style.visibility !== "hidden" && rects.length > 0 &&
-        [...rects].some((rect) => rect.width > 0 && rect.height > 0);
+        [...rects].some((rect) => rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth);
     };
     const scope = document.querySelector("main") ?? document.body;
     const elements: Array<{ element: Element; text: string; foregroundColor: string | null }> = [];
@@ -261,21 +261,25 @@ async function inspectRenderedTextContrast(page: Page) {
           reason = "ancestor-opacity-compositing";
           break;
         }
-        if (style.backgroundImage !== "none") {
+        if (style.backgroundImage !== "none" && background.a < 0.999) {
           reason = "background-image-or-gradient";
           break;
         }
-        if (style.backdropFilter !== "none" || (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter && (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter !== "none") {
-          reason = "backdrop-filter";
-          break;
-        }
-        if (hasPaintedPseudo(current)) {
+        if (hasPaintedPseudo(current) && background.a < 0.999) {
           reason = "painted-pseudo-element";
           break;
         }
         const backgroundColor = parseColor(style.backgroundColor);
         if (!backgroundColor) {
           reason = "unsupported-background-color";
+          break;
+        }
+        const usesBackdropFilter = style.backdropFilter !== "none" || Boolean(
+          (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter &&
+          (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter !== "none",
+        );
+        if (usesBackdropFilter && background.a < 0.999 && backgroundColor.a < 0.999) {
+          reason = "backdrop-filter";
           break;
         }
         background = over(background, backgroundColor);
@@ -324,8 +328,96 @@ async function inspectRenderedTextContrast(page: Page) {
   });
 }
 
-async function inspectFocusAndMotion(page: Page) {
+type ContrastState = {
+  state: string;
+  scrollTop: number;
+  nestedScrollTop?: number;
+  contrast: Awaited<ReturnType<typeof inspectRenderedTextContrast>>;
+};
+
+async function inspectContrastAcrossScrollableStates(page: Page) {
+  const states: ContrastState[] = [];
+  const capture = async (state: string, scrollTop: number, nestedScrollTop?: number) => {
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    states.push({ state, scrollTop, ...(nestedScrollTop === undefined ? {} : { nestedScrollTop }), contrast: await inspectRenderedTextContrast(page) });
+  };
+
+  const documentMetrics = await page.evaluate(() => ({
+    viewport: innerHeight,
+    height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+  }));
+  const documentStep = Math.max(320, Math.floor(documentMetrics.viewport * 0.8));
+  const documentPositions = new Set<number>([0, Math.max(0, documentMetrics.height - documentMetrics.viewport)]);
+  for (let top = 0; top < documentMetrics.height; top += documentStep) documentPositions.add(top);
+  for (const top of [...documentPositions].sort((a, b) => a - b)) {
+    await page.evaluate((scrollTop) => window.scrollTo(0, scrollTop), top);
+    await capture("document-scroll", top);
+  }
+
+  const scrollers = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("body *")]
+    .filter((element) => {
+      const style = getComputedStyle(element);
+      return /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
+    })
+    .map((element, index) => {
+      const id = `i3-scroll-probe-${index}`;
+      element.setAttribute("data-i3-scroll-probe", id);
+      return { id, initialScrollTop: element.scrollTop, clientHeight: element.clientHeight, scrollHeight: element.scrollHeight };
+    }));
+  try {
+    for (const scroller of scrollers) {
+      const locator = page.locator(`[data-i3-scroll-probe="${scroller.id}"]`);
+      await locator.scrollIntoViewIfNeeded();
+      const step = Math.max(240, Math.floor(scroller.clientHeight * 0.8));
+      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const positions = new Set<number>([0, max]);
+      for (let top = 0; top < max; top += step) positions.add(top);
+      for (const top of [...positions].sort((a, b) => a - b)) {
+        await locator.evaluate((element, scrollTop) => { (element as HTMLElement).scrollTop = scrollTop; }, top);
+        await capture("nested-scroll", await page.evaluate(() => window.scrollY), top);
+      }
+      await locator.evaluate((element, scrollTop) => { (element as HTMLElement).scrollTop = scrollTop; }, scroller.initialScrollTop);
+    }
+  } finally {
+    await page.locator("[data-i3-scroll-probe]").evaluateAll((elements) => elements.forEach((element) => element.removeAttribute("data-i3-scroll-probe")));
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await capture("document-top", 0);
   await page.keyboard.press("Tab");
+  await capture("keyboard-focus", 0);
+
+  const failures = new Map<string, (typeof states)[number]["contrast"]["failures"][number]>();
+  const unmeasurable = new Map<string, { count: number; examples: string[] }>();
+  const aggregate = states.reduce((total, sample) => {
+    const contrast = sample.contrast;
+    total.measured += contrast.measured;
+    total.numericTextCandidates += contrast.numericTextCandidates;
+    total.numericTextMeasured += contrast.numericTextMeasured;
+    total.numericTextUnmeasurable += contrast.numericTextUnmeasurable;
+    total.numericTextFilteredAsPictogram += contrast.numericTextFilteredAsPictogram;
+    for (const failure of contrast.failures) failures.set(JSON.stringify(failure), failure);
+    for (const item of contrast.unmeasurable) {
+      const existing = unmeasurable.get(item.reason) ?? { count: 0, examples: [] };
+      existing.count += item.count;
+      for (const example of item.examples) if (existing.examples.length < 4 && !existing.examples.includes(example)) existing.examples.push(example);
+      unmeasurable.set(item.reason, existing);
+    }
+    return total;
+  }, { measured: 0, numericTextCandidates: 0, numericTextMeasured: 0, numericTextUnmeasurable: 0, numericTextFilteredAsPictogram: 0 });
+  return {
+    contrast: {
+      inspectedTextNodes: states.reduce((sum, state) => sum + state.contrast.inspectedTextNodes, 0),
+      ...aggregate,
+      failures: [...failures.values()],
+      unmeasurable: [...unmeasurable].map(([reason, value]) => ({ reason, ...value })),
+      sampledStates: states.length,
+    },
+    states,
+  };
+}
+
+async function inspectFocusAndMotion(page: Page) {
   const focus = await page.evaluate(() => {
     const target = document.activeElement;
     if (!(target instanceof HTMLElement) || target === document.body) return null;
@@ -409,7 +501,7 @@ for (const scenario of familyScenarios) {
         authorizedRoleLabel = (await roleLabel.innerText()).trim();
       }
     }
-    await revealScrollableContent(page);
+    const { contrast, states: contrastStates } = await inspectContrastAcrossScrollableStates(page);
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       content: document.documentElement.scrollWidth,
@@ -421,13 +513,12 @@ for (const scenario of familyScenarios) {
           : [];
       }).slice(0, 8),
     }));
-    const contrast = await inspectRenderedTextContrast(page);
     // Persist the structured pilot measurements before assertions so an assertion
     // failure cannot discard the numerical evidence needed for diagnosis.
     await mkdir(evidenceDirectory, { recursive: true });
     await writeFile(
       path.join(evidenceDirectory, `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.json`),
-      `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, executionId: evidenceExecutionId, scenario: { id: scenario.id, route: scenario.route, viewport: scenario.viewport }, stage: "MEASUREMENTS_CAPTURED", viewport: dimensions, contrast }, null, 2)}\n`,
+      `${JSON.stringify({ schemaVersion: 1, candidateSha: evidenceCandidateSha, executionId: evidenceExecutionId, scenario: { id: scenario.id, route: scenario.route, viewport: scenario.viewport }, stage: "MEASUREMENTS_CAPTURED", viewport: dimensions, contrast, contrastStates }, null, 2)}\n`,
       "utf8",
     );
     expect(dimensions.content, `${scenario.id} horizontal document overflow`).toBeLessThanOrEqual(dimensions.viewport + 1);
@@ -474,41 +565,11 @@ for (const scenario of familyScenarios) {
         ...(authorizedRoleLabel ? { effectiveRoleLabel: authorizedRoleLabel } : {}),
       } : { status: "PUBLIC" },
       contrast,
+      contrastStates,
       accessibility,
     };
     const evidencePath = path.join(evidenceDirectory, `${evidenceCandidateSha}-${evidenceExecutionId}-${scenario.id}.json`);
     await writeFile(evidencePath, `${JSON.stringify({ ...evidence, screenshot: screenshotName }, null, 2)}\n`, "utf8");
-  });
-}
-
-async function revealScrollableContent(page: Page) {
-  await page.evaluate(async () => {
-    const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const scrollDocument = async () => {
-      const step = Math.max(320, Math.floor(innerHeight * 0.8));
-      for (let top = 0; top < document.documentElement.scrollHeight; top += step) {
-        window.scrollTo(0, top);
-        await settle();
-      }
-      window.scrollTo(0, 0);
-      await settle();
-    };
-    await scrollDocument();
-    const scrollers = [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => {
-      const style = getComputedStyle(element);
-      return /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
-    });
-    for (const scroller of scrollers) {
-      scroller.scrollIntoView({ block: "center", inline: "nearest" });
-      await settle();
-      const step = Math.max(240, Math.floor(scroller.clientHeight * 0.8));
-      for (let top = 0; top < scroller.scrollHeight; top += step) {
-        scroller.scrollTop = top;
-        await settle();
-      }
-      scroller.scrollTop = 0;
-    }
-    await scrollDocument();
   });
 }
 
