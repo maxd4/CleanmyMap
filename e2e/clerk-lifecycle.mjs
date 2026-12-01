@@ -37,12 +37,14 @@ export function buildTemporaryRunId({ now = Date.now(), entropy = randomUUID() }
   return `${now.toString(36)}-${entropy}`;
 }
 
-export function buildClerkCampaignId(executionId, entropy = randomUUID()) {
+export function buildClerkCampaignId(executionId, entropy) {
   const base = String(executionId ?? "").trim().replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-  if (!base || !/^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/.test(base) || !/^[0-9a-f-]{36}$/i.test(entropy)) {
+  const hash = createHash("sha256").update(base).digest("hex");
+  const stableEntropy = entropy ?? `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+  if (!base || !/^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/.test(base) || !/^[0-9a-f-]{36}$/i.test(stableEntropy)) {
     throw new Error("A unique, safe Playwright execution identity is required for Clerk artifacts.");
   }
-  return `${base}-clerk-${entropy}`;
+  return `${base}-clerk-${stableEntropy}`;
 }
 
 export function resolveClerkExecutionId(env = process.env, { processId = process.pid, entropy = randomUUID() } = {}) {

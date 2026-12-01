@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   assertClerkDevelopmentEnvironment,
+  buildClerkCampaignId,
   buildE2EPublicMetadata,
   buildTemporaryEmail,
   buildTemporaryRunId,
@@ -40,6 +41,11 @@ test("worker config reuses an existing Playwright execution identity", () => {
     resolveClerkExecutionId({ CMM_PLAYWRIGHT_EXECUTION_ID: "local-1234-first-pass" }),
     "local-1234-first-pass",
   );
+});
+
+test("Clerk campaign path is stable when Playwright reloads its config", () => {
+  assert.equal(buildClerkCampaignId("local-1234-first-pass"), buildClerkCampaignId("local-1234-first-pass"));
+  assert.notEqual(buildClerkCampaignId("local-1234-first-pass"), buildClerkCampaignId("local-1234-second-pass"));
 });
 
 test("E2E provisioning preserves existing trusted role metadata while stamping the lifecycle", () => {
