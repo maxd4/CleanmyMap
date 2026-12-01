@@ -28,28 +28,38 @@ Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DI
    Clerk ni d'un endpoint Supabase; la carte utilisait 200 éléments
    synthétiques. Le rapport n'établit ni comportement authentifié ni
    équivalence avec la production.
-3. **Convergence visuelle — FAIL.** Le run local protégé du SHA
-   `5206baaed036dd06eb24550bde1d04fca677743e` a terminé avec 4 PASS, 6 FAIL,
-   0 SKIP. Diagnostic compact :
-   `artifacts/ci/playwright-diagnostics/unverified/local-23764-f0582a6a-6cbe-4d30-9791-1d10a203209d.json`;
-   portée `WORKTREE_LIVE`, non attestée comme `DYNAMIC_CANDIDATE`. Le compte
-   E2E persistant existant avait déjà le rôle `admin`; aucune élévation n'a été
-   faite. Le setup a atteint le tableau de bord authentifié et les tests ont
-   rejoint les surfaces protégées. Les échecs portent sur contraste AA ou texte
-   dégradé non mesurable dans Agir, Cartographie/impact, Administration,
-   Impression, Reports et Partenaires. Le compte temporaire initial ne disposait
-   pas du rôle requis pour l'administration; le run avec le compte persistant
-   préautorisé a passé ce contrôle d'accès et échoué ensuite sur le contraste.
-   Le setup temporaire initial a confirmé
-   `CLERK_TEMPORARY_CLEANUP_MANAGED_USER=DELETE_CONFIRMED`.
-   La campagne clavier/focus/reduced-motion distincte reste à 8/8 PASS, mais
-   n'est pas une preuve globale d'accessibilité visuelle.
+3. **Convergence visuelle — FAIL.** Le pilote public complet sur le
+   `DYNAMIC_CANDIDATE` attesté `4f4d91b0f4d6d2001806f032e7ff3efd43c6cc73`
+   (`treeSha 212ccd0db86f6006fe3c5c182460fde2dec96a7b`) a terminé avec 13
+   PASS, 15 FAIL, 16 SKIP. Diagnostic compact :
+   `artifacts/ci/playwright-diagnostics/4f4d91b0f4d6d2001806f032e7ff3efd43c6cc73/local-16076-9dd89bda-0a92-431c-9c12-45db11f50b42.json`.
+   Les assertions ont détecté des contrastes AA insuffisants sur plusieurs
+   surfaces des familles publiques et du texte dégradé dont le contraste reste
+   non mesurable. Le serveur candidate n'avait pas de configuration Supabase;
+   les routes ont affiché leurs états de repli, donc les données métier ne
+   représentent pas un environnement branché. Les skips sont ceux prévus par
+   le projet mobile pour ces scénarios; les primitives responsive y sont
+   exécutées séparément.
+
+   Le run protégé local sur `5206baaed036dd06eb24550bde1d04fca677743e` a
+   terminé avec 4 PASS, 6 FAIL, 0 SKIP; il n'est pas attesté comme candidat
+   dynamique. Le compte E2E persistant déjà autorisé avait le rôle `admin`;
+   aucune élévation n'a été faite. Setup authentifié et accès d'administration
+   réussis; les échecs concernent les contrastes AA d'Agir,
+   Cartographie/impact, Administration, Impression, Reports et Partenaires.
+   Le premier setup Clerk temporaire a confirmé
+   `CLERK_TEMPORARY_CLEANUP_MANAGED_USER=DELETE_CONFIRMED`. Le pilote clavier,
+   focus et reduced-motion ciblé reste à 8/8 PASS sur le checkout; il ne
+   remplace pas l'échec de contraste visuel.
 4. **Documentation et publication — PARTIEL.** Les contrats et fiches
    `CURRENT` concernés sont actualisés; l'audit de dérive Pages Site passe.
-   Le producteur ressources a mesuré les transferts sur le SHA `430547e`, mais
-   pas sur le candidat final. Il reste à corriger et revalider les échecs
-   visuels sur un candidat attesté, mesurer les ressources sur ce candidat,
-   publier et constater la convergence Git.
+   Le rapport ressources du SHA `430547e` avait 24 groupes (4 routes × 3 modes
+   × deux contextes, cinq répétitions), mais n'atteste pas le SHA final. La
+   tentative de mesure sur `4f4d91b0f` a bien construit Web, puis s'est arrêtée
+   avant les échantillons, car le lancement local n'avait pas le profil serveur
+   requis `next-start-candidate-build`. Il reste à relancer avec le serveur
+   candidate correspondant, corriger et revalider les échecs visuels, publier
+   puis constater la convergence Git.
 
 ## Clôture requise
 
