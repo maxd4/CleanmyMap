@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 import {
   CANDIDATE_FAMILIES,
@@ -70,6 +73,77 @@ test("cleans after a failed operation without touching a foreign artifact", () =
   }
 });
 
+test("releases the lifecycle lock after both successful and failed actions", () => {
+  const root = createFixture();
+  const lockPath = path.join(root, "artifacts", ".lifecycle.lock");
+  try {
+    assert.equal(withArtifactLifecycleLock(root, () => {
+      assert.equal(fs.existsSync(lockPath), true);
+      return "done";
+    }), "done");
+    assert.equal(fs.existsSync(lockPath), false);
+
+    assert.throws(() => withArtifactLifecycleLock(root, () => { throw new Error("action failed"); }), /action failed/);
+    assert.equal(fs.existsSync(lockPath), false);
+  } finally { cleanupFixture(root); }
+});
+
+test("waits for a concurrent lifecycle owner to release the lock", async () => {
+  const root = createFixture();
+  const enteredPath = path.join(root, "owner-entered.txt");
+  const moduleUrl = pathToFileURL(path.resolve(import.meta.dirname, "candidate-lifecycle.mjs")).href;
+  const ownerScript = [
+    `import { withArtifactLifecycleLock } from ${JSON.stringify(moduleUrl)};`,
+    'import fs from "node:fs";',
+    'withArtifactLifecycleLock(process.argv[1], () => {',
+    '  fs.writeFileSync(process.argv[2], "entered\\n");',
+    '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 180);',
+    '});',
+  ].join("\n");
+  const owner = spawn(process.execPath, ["--input-type=module", "-e", ownerScript, root, enteredPath], {
+    stdio: "ignore", windowsHide: true,
+  });
+  const ownerClosed = new Promise((resolve) => owner.once("close", (code, signal) => resolve({ code, signal })));
+  try {
+    const deadline = Date.now() + 2_000;
+    while (!fs.existsSync(enteredPath) && Date.now() < deadline) await delay(10);
+    assert.equal(fs.existsSync(enteredPath), true, "the competing process acquired the lock");
+
+    const startedAt = Date.now();
+    const result = withArtifactLifecycleLock(root, () => "acquired-after-owner", { waitTimeoutMs: 2_000, pollIntervalMs: 10 });
+    assert.equal(result, "acquired-after-owner");
+    assert.ok(Date.now() - startedAt >= 80, "the caller waited for the owner instead of failing immediately");
+    assert.equal(fs.existsSync(path.join(root, "artifacts", ".lifecycle.lock")), false);
+    assert.deepEqual(await ownerClosed, { code: 0, signal: null });
+  } finally {
+    if (owner.exitCode === null && owner.signalCode === null) {
+      owner.kill();
+      await ownerClosed;
+    }
+    cleanupFixture(root);
+  }
+});
+
+test("bounds waiting on a live lifecycle owner without changing its lock", () => {
+  const root = createFixture();
+  try {
+    const artifacts = path.join(root, "artifacts");
+    fs.mkdirSync(artifacts);
+    const lockPath = path.join(artifacts, ".lifecycle.lock");
+    const original = `${JSON.stringify({ schemaVersion: 1, token: "active-owner-token", pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() })}\n`;
+    fs.writeFileSync(lockPath, original);
+
+    const startedAt = Date.now();
+    assert.throws(
+      () => withArtifactLifecycleLock(root, () => assert.fail("must not acquire an active lock"), { waitTimeoutMs: 60, pollIntervalMs: 10 }),
+      /ARTIFACT_LIFECYCLE_LOCK_TIMEOUT/,
+    );
+    assert.ok(Date.now() - startedAt >= 50);
+    assert.equal(fs.readFileSync(lockPath, "utf8"), original);
+    assert.equal(fs.existsSync(`${lockPath}.recovery`), false);
+  } finally { cleanupFixture(root); }
+});
+
 test("preserves a parallel candidate sharing the same commit key", () => {
   const root = createFixture();
   try {
@@ -124,11 +198,11 @@ test("refuses stale-lock recovery while another recovery owns the identity guard
     const artifacts = path.join(root, "artifacts");
     fs.mkdirSync(artifacts);
     const lockPath = path.join(artifacts, ".lifecycle.lock");
-    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
+    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale-owner-token", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
     fs.utimesSync(lockPath, new Date(0), new Date(0));
     fs.writeFileSync(`${lockPath}.recovery`, "other-owner\n", { flag: "wx" });
     assert.throws(() => withArtifactLifecycleLock(root, () => {}), /LOCK_RECOVERY_ACTIVE/);
-    assert.equal(JSON.parse(fs.readFileSync(lockPath, "utf8")).token, "stale");
+    assert.equal(JSON.parse(fs.readFileSync(lockPath, "utf8")).token, "stale-owner-token");
   } finally { cleanupFixture(root); }
 });
 
@@ -138,7 +212,7 @@ test("recovers an unchanged stale lock under the recovery identity guard", () =>
     const artifacts = path.join(root, "artifacts");
     fs.mkdirSync(artifacts);
     const lockPath = path.join(artifacts, ".lifecycle.lock");
-    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
+    fs.writeFileSync(lockPath, JSON.stringify({ schemaVersion: 1, token: "stale-owner-token", pid: 2_000_000_000, hostname: os.hostname(), createdAt: new Date(0).toISOString() }));
     fs.utimesSync(lockPath, new Date(0), new Date(0));
     assert.equal(withArtifactLifecycleLock(root, () => "recovered"), "recovered");
     assert.equal(fs.existsSync(lockPath), false);

@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "./safe-paths.mjs";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
+export const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
+export const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
 export const CANDIDATE_FAMILIES = Object.freeze({
   PREPUSH: "prepush-candidate",
@@ -42,7 +44,128 @@ function getCandidateFamilyRoot(repositoryRoot, family) {
   return resolvePathWithinRoot(repositoryRoot, [...VALIDATION_ROOT, family].join("/"), { label: "candidate family path" });
 }
 
-export function withArtifactLifecycleLock(repositoryRoot, action) {
+function pause(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function readLifecycleLock(lockPath) {
+  let stat;
+  let bytes;
+  let owner;
+  try {
+    stat = fs.lstatSync(lockPath);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024) {
+      throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+    }
+    bytes = fs.readFileSync(lockPath);
+    owner = JSON.parse(bytes.toString("utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    if (error instanceof SyntaxError && stat && Date.now() - stat.mtimeMs < 1_000) return { initializing: true, stat, bytes: null };
+    if (String(error?.message ?? "").startsWith("ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS:")) throw error;
+    throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+  }
+  if (owner?.schemaVersion !== 1 || typeof owner.token !== "string" || owner.token.length < 16
+    || !Number.isInteger(owner.pid) || owner.pid <= 0 || owner.hostname !== os.hostname()
+    || !Number.isFinite(Date.parse(owner.createdAt))) {
+    if (Date.now() - stat.mtimeMs < 1_000) return { initializing: true, stat, bytes };
+    throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+  }
+  return { stat, bytes, owner };
+}
+
+function isSameLifecycleLock(lockPath, snapshot) {
+  const current = readLifecycleLock(lockPath);
+  return Boolean(current && !current.initializing
+    && current.stat.dev === snapshot.stat.dev
+    && current.stat.ino === snapshot.stat.ino
+    && current.bytes.equals(snapshot.bytes));
+}
+
+function isProcessAlive(pid) {
+  try { process.kill(pid, 0); return true; }
+  catch (error) {
+    if (error?.code === "ESRCH" || error?.code === "ENOENT") return false;
+    throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: could not verify owner process ${pid}.`);
+  }
+}
+
+function acquireArtifactLifecycleLock(lockPath, owner, { deadline, pollIntervalMs }) {
+  const recoveryPath = `${lockPath}.recovery`;
+  while (true) {
+    try {
+      fs.writeFileSync(lockPath, `${JSON.stringify(owner)}\n`, { flag: "wx" });
+      return;
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+
+    const snapshot = readLifecycleLock(lockPath);
+    if (!snapshot) continue;
+    if (snapshot.initializing) {
+      if (Date.now() >= deadline) throw new Error(`ARTIFACT_LIFECYCLE_LOCK_TIMEOUT: ${lockPath} owner=initializing`);
+      pause(Math.min(pollIntervalMs, Math.max(1, deadline - Date.now())));
+      continue;
+    }
+
+    if (isProcessAlive(snapshot.owner.pid)) {
+      if (Date.now() >= deadline) {
+        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_TIMEOUT: ${lockPath} ownerPid=${snapshot.owner.pid}`);
+      }
+      // Re-read and probe the owner on every poll; a lock replacement restarts
+      // acquisition against the new identity instead of inheriting stale state.
+      pause(Math.min(pollIntervalMs, Math.max(1, deadline - Date.now())));
+      if (!isSameLifecycleLock(lockPath, snapshot)) continue;
+      continue;
+    }
+
+    const orphanAgeMs = Date.now() - snapshot.stat.mtimeMs;
+    if (orphanAgeMs < 1_000) {
+      const remainingGraceMs = 1_000 - orphanAgeMs;
+      if (Date.now() >= deadline || remainingGraceMs > deadline - Date.now()) {
+        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_TIMEOUT: ${lockPath} ownerPid=${snapshot.owner.pid} orphanGraceMs=${remainingGraceMs}`);
+      }
+      pause(Math.min(pollIntervalMs, remainingGraceMs));
+      if (!isSameLifecycleLock(lockPath, snapshot)) continue;
+      if (isProcessAlive(snapshot.owner.pid)) {
+        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: owner process ${snapshot.owner.pid} changed during orphan verification.`);
+      }
+      if (Date.now() - snapshot.stat.mtimeMs < 1_000) continue;
+    }
+    const recoveryToken = randomUUID();
+    try {
+      fs.writeFileSync(recoveryPath, `${recoveryToken}\n`, { flag: "wx" });
+    } catch (error) {
+      if (error?.code === "EEXIST") throw new Error(`ARTIFACT_LIFECYCLE_LOCK_RECOVERY_ACTIVE: ${lockPath}`);
+      throw error;
+    }
+    try {
+      if (!isSameLifecycleLock(lockPath, snapshot)) continue;
+      if (isProcessAlive(snapshot.owner.pid)) {
+        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: owner process ${snapshot.owner.pid} changed during recovery.`);
+      }
+      if (Date.now() - snapshot.stat.mtimeMs < 1_000) {
+        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+      }
+      fs.unlinkSync(lockPath);
+    } finally {
+      try {
+        if (fs.readFileSync(recoveryPath, "utf8") === `${recoveryToken}\n`) fs.unlinkSync(recoveryPath);
+      } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    }
+  }
+}
+
+export function withArtifactLifecycleLock(repositoryRoot, action, {
+  waitTimeoutMs = ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS,
+  pollIntervalMs = ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS,
+} = {}) {
+  if (!Number.isSafeInteger(waitTimeoutMs) || waitTimeoutMs < 0 || waitTimeoutMs > 300_000) {
+    throw new Error("ARTIFACT_LIFECYCLE_LOCK_TIMEOUT_INVALID");
+  }
+  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1 || pollIntervalMs > 10_000) {
+    throw new Error("ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_INVALID");
+  }
   const root = path.resolve(repositoryRoot);
   const artifactsRoot = path.join(root, "artifacts");
   fs.mkdirSync(artifactsRoot, { recursive: true });
@@ -50,47 +173,7 @@ export function withArtifactLifecycleLock(repositoryRoot, action) {
   const lockPath = path.join(artifactsRoot, ".lifecycle.lock");
   const token = randomUUID();
   const owner = { schemaVersion: 1, token, pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() };
-  try {
-    fs.writeFileSync(lockPath, `${JSON.stringify(owner)}\n`, { flag: "wx" });
-  } catch (error) {
-    if (error?.code !== "EEXIST") throw error;
-    const recoveryPath = `${lockPath}.recovery`;
-    const recoveryToken = randomUUID();
-    try { fs.writeFileSync(recoveryPath, `${recoveryToken}\n`, { flag: "wx" }); }
-    catch (recoveryError) {
-      if (recoveryError?.code === "EEXIST") throw new Error(`ARTIFACT_LIFECYCLE_LOCK_RECOVERY_ACTIVE: ${lockPath}`);
-      throw recoveryError;
-    }
-    try {
-      let existing;
-      let originalStat;
-      let originalBytes;
-      try {
-        originalStat = fs.lstatSync(lockPath);
-        originalBytes = fs.readFileSync(lockPath);
-        existing = JSON.parse(originalBytes.toString("utf8"));
-      } catch { throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`); }
-      if (existing?.schemaVersion !== 1 || existing.hostname !== os.hostname() || !Number.isInteger(existing.pid) || existing.pid <= 0 || typeof existing.token !== "string") {
-        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
-      }
-      try { process.kill(existing.pid, 0); throw new Error(`ARTIFACT_LIFECYCLE_LOCK_ACTIVE: ${lockPath}`); }
-      catch (probeError) {
-        if (probeError?.code !== "ESRCH" && probeError?.code !== "ENOENT") throw probeError;
-      }
-      if (Date.now() - originalStat.mtimeMs < 1_000) throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
-      const currentStat = fs.lstatSync(lockPath);
-      const currentBytes = fs.readFileSync(lockPath);
-      if (currentStat.dev !== originalStat.dev || currentStat.ino !== originalStat.ino || !currentBytes.equals(originalBytes)) {
-        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_CHANGED_DURING_RECOVERY: ${lockPath}`);
-      }
-      fs.unlinkSync(lockPath);
-    } finally {
-      try {
-        if (fs.readFileSync(recoveryPath, "utf8") === `${recoveryToken}\n`) fs.unlinkSync(recoveryPath);
-      } catch (recoveryError) { if (recoveryError?.code !== "ENOENT") throw recoveryError; }
-    }
-    return withArtifactLifecycleLock(root, action);
-  }
+  acquireArtifactLifecycleLock(lockPath, owner, { deadline: Date.now() + waitTimeoutMs, pollIntervalMs });
   try { return action(); }
   finally {
     try {

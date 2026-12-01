@@ -11,6 +11,7 @@ import {
 } from "./candidate-lifecycle.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { isVerifiedDynamicCandidateEvidence, verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import { isHeavyValidationCommand, withHeavyValidationCampaign } from "./validation-campaign-lock.mjs";
 
 const DEPENDENCY_MANIFESTS = Object.freeze([
   "package.json",
@@ -408,11 +409,7 @@ function resolveInvocation(command) {
   return { executable: command, prefixArguments: [], shell: false };
 }
 
-async function run() {
-  const parsedArguments = parseArguments();
-  if (!parsedArguments) return 2;
-  const { ref, command, dependencyMode, commandArguments } = parsedArguments;
-  const repositoryRoot = path.resolve(process.cwd());
+async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode, commandArguments }) {
   const materializationStartedAt = performance.now();
   const materialization = materializeCandidate(repositoryRoot, ref, dependencyMode);
   console.log(`DYNAMIC_CANDIDATE_MATERIALIZATION_SECONDS: ${((performance.now() - materializationStartedAt) / 1000).toFixed(3)}`);
@@ -523,6 +520,35 @@ async function run() {
     materialization.cleanup(materialization.linkedPaths);
     console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
   }
+}
+
+function validationCampaignName(command, commandArguments) {
+  const normalized = [command, ...commandArguments].join(" ").replaceAll("\\", "/");
+  if (/playwright(?:\.cmd)?\s+test/i.test(normalized)) return "playwright";
+  if (/run-targeted-web-coverage\.mjs|vitest(?:\.mjs)?\s+(?:run|related)/i.test(normalized)) return "vitest-web";
+  if (/validation-policy\.mjs[^\n]*--run-vitest/i.test(normalized)) return "vitest-policy";
+  return "test-campaign";
+}
+
+async function run() {
+  const parsedArguments = parseArguments();
+  if (!parsedArguments) return 2;
+  const { ref, command, dependencyMode, commandArguments } = parsedArguments;
+  const repositoryRoot = path.resolve(process.cwd());
+  const execute = () => runCandidateCheck({ repositoryRoot, ref, command, dependencyMode, commandArguments });
+  if (!isHeavyValidationCommand(command, commandArguments)) return execute();
+
+  const waitStartedAt = performance.now();
+  const campaign = validationCampaignName(command, commandArguments);
+  return withHeavyValidationCampaign(repositoryRoot, {
+    candidateSha: ref,
+    campaign,
+    onWait: (owner) => console.log(`VALIDATION_HEAVY_CAMPAIGN_WAITING: ownerPid=${owner.pid} campaign=${owner.campaign}`),
+  }, async () => {
+    console.log(`VALIDATION_HEAVY_CAMPAIGN: ${campaign}`);
+    console.log(`VALIDATION_HEAVY_CAMPAIGN_WAIT_SECONDS: ${((performance.now() - waitStartedAt) / 1000).toFixed(3)}`);
+    return execute();
+  });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
