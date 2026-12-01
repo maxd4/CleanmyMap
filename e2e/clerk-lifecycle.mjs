@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 
 export const CLERK_LIFECYCLE = Object.freeze({
@@ -27,7 +27,10 @@ export function resolveClerkLifecycle({ configuredEmail, requestedLifecycle } = 
 }
 
 export function buildTemporaryEmail(runId = Date.now().toString(36)) {
-  return `cmm-e2e-${runId}+clerk_test@example.com`;
+  // Campaign IDs include the Playwright execution ID and UUID. Keep the
+  // address unique per campaign while staying below RFC email local-part limits.
+  const campaignKey = createHash("sha256").update(String(runId)).digest("hex").slice(0, 32);
+  return `cmm-e2e-${campaignKey}+clerk_test@example.com`;
 }
 
 export function buildTemporaryRunId({ now = Date.now(), entropy = randomUUID() } = {}) {

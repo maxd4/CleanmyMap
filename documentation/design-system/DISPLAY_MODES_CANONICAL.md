@@ -68,11 +68,9 @@ contrôle navigateur mesure le contraste du rendu; les éléments dont le rendu
 ne peut pas être échantillonné sont qualifiés, pas déclarés conformes par
 supposition.
 
-Les comparaisons de ressources exécutées sur un même build, contenu, navigateur
-et conditions montrent des transferts JavaScript et nombres de requêtes
-équivalents entre modes sur `/`, `/actions/map`, `/actions/new` et `/reports`.
-Elles ont été réalisées dans un environnement anonyme sans configuration
-Clerk ou Supabase : elles n'établissent ni un gain de ressources par mode ni
-une réception authentifiée ou une équivalence avec la production. Aucune
-économie énergétique, amélioration cognitive ou réduction d'empreinte carbone
-n'est revendiquée.
+Aucun gain de ressources n'est contractuel. Toute comparaison des octets,
+requêtes, stabilité et métriques de rendu doit rester liée au candidat, au
+contenu, au navigateur, à l'état cache et aux conditions d'exécution; des
+ressources servies depuis le cache ou sans taille mesurable restent qualifiées
+comme telles. Aucune économie énergétique, amélioration cognitive ou réduction
+d'empreinte carbone n'est revendiquée.

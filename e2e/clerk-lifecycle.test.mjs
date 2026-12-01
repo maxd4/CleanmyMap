@@ -24,6 +24,16 @@ test("buildTemporaryRunId generates distinct UUID-backed temporary identities by
   assert.match(second, /^[0-9a-z]+-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 });
 
+test("temporary Clerk email stays unique and within the supported local-part length", () => {
+  const first = buildTemporaryEmail("local-6984-01a514f4-c535-4735-a2d7-5fbfec2bf583-clerk-12345678-1234-4234-8234-123456789012");
+  const second = buildTemporaryEmail("local-6984-01a514f4-c535-4735-a2d7-5fbfec2bf584-clerk-12345678-1234-4234-8234-123456789012");
+  const [localPart] = first.split("@");
+
+  assert.match(first, /^cmm-e2e-[0-9a-f]{32}\+clerk_test@example\.com$/i);
+  assert.notEqual(first, second);
+  assert.ok(localPart.length <= 64);
+});
+
 test("E2E provisioning preserves existing trusted role metadata while stamping the lifecycle", () => {
   assert.deepEqual(
     buildE2EPublicMetadata({ role: "admin", cleanmymapE2E: false }, CLERK_LIFECYCLE.PERSISTENT_DEVELOPMENT),

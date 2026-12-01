@@ -12,13 +12,22 @@ Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DI
    93 tests; typecheck Web PASS.
 2. **Motion et ressources — PARTIEL.** Les tests GSAP, célébration, export et
    fond conditionnel sont inclus dans la suite comportementale. Le rapport
-   historique de 4e5ea3f0b3adcbccb129f638f11d5694bf80e05a compare 4 routes,
-   3 modes et états cache froid/chaud, avec 5 répétitions. Les octets JS et le
-   nombre de requêtes sont identiques par route entre modes; LCP, longues tâches
-   et heap varient sans gain stable établi. Le navigateur n'était pas
-   authentifié et Supabase n'était pas configuré. Le producteur existant a
-   depuis été étendu pour observer les médias; produire cette mesure sur le
-   candidat de clôture.
+   `artifacts/performance/2026-12-01T03-55-01.626Z/route-performance.json` est
+   attesté `DYNAMIC_CANDIDATE` au SHA
+   `430547e8444f8ad8039d570b864bf34b64d05237`; il contient 24 groupes (4
+   routes × 3 modes × cache froid/chaud), 5 répétitions par groupe et aucune
+   exclusion. En cache froid, les transferts JS et les nombres de requêtes
+   sont identiques entre modes : `/` 920467 octets / 63 requêtes,
+   `/actions/map` 1019683 / 93, `/actions/new` 1130634 / 51, `/reports`
+   1038661 / 67. Les compteurs et octets médias observés sont également
+   identiques entre modes; les transferts mesurés sont 4773 octets par route,
+   mais 12 ressources de `/` et 30 de `/actions/map` ont une taille de
+   transfert ambiguë. En cache chaud, zéro octet transféré est lui aussi une
+   observation de cache ambiguë, pas une économie. LCP, longues tâches et heap
+   varient sans gain stable établi. Chromium ne disposait pas d'une session
+   Clerk ni d'un endpoint Supabase; la carte utilisait 200 éléments
+   synthétiques. Le rapport n'établit ni comportement authentifié ni
+   équivalence avec la production.
 3. **Convergence visuelle — FAIL à diagnostiquer.** Le pilote exact
    `DYNAMIC_CANDIDATE` `cabd0c6162f7af37e6974dfb5a0ec34738dd3896` a fini avec
    14 PASS, 14 FAIL et 16 SKIP. Le diagnostic compact est
