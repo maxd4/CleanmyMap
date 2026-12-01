@@ -190,7 +190,7 @@ describe("computeExpectedGamificationState", () => {
     ]);
   });
 
-  it("represents the first certified referee as one CURRENT +1 XP event", () => {
+  it("represents the first certified referee as one CURRENT +0.5 XP event", () => {
     const state = computeExpectedGamificationState("user-1", {
       userId: "user-1",
       sourceFacts: [{
@@ -199,7 +199,7 @@ describe("computeExpectedGamificationState", () => {
         sourceTable: "spogomi_recognition_attestations",
         sourceId: "user-1",
         occurredOn: "2026-06-01T09:00:00Z",
-        xpAwarded: 1,
+        xpAwarded: 0.5,
         eligible: true,
         badgeId: "spogomi_first_referee",
       }],
@@ -207,6 +207,6 @@ describe("computeExpectedGamificationState", () => {
 
     const refereeEvents = state.events.filter((event) => event.milestoneId === "spogomi_first_referee");
     expect(refereeEvents).toHaveLength(1);
-    expect(refereeEvents[0]).toMatchObject({ xpAwarded: 1, sourceId: "user-1", eventType: "spogomi_first_referee_certified" });
+    expect(refereeEvents[0]).toMatchObject({ xpAwarded: 0.5, sourceId: "user-1", eventType: "spogomi_first_referee_certified" });
   });
 });

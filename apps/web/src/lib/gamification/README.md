@@ -66,10 +66,12 @@ des sources métier. Consulter le contrat technique pour les limites.
 
 ## Contrat courant
 
-Le contrat publié courant est `progression-rules-v2`, représenté par
-`ProgressionRulesV2` et `PROGRESSION_RULES_V2` dans
-`progression/progression-rules.ts`. Cette version décrit la sémantique actuelle des
-contributions vérifiées ; elle conserve les formules et seuils existants.
+Le contrat publié courant est `progression-rules-v3`, représenté par
+`ProgressionRulesV2` et l'export de compatibilité historique
+`PROGRESSION_RULES_V2` dans `progression/progression-rules.ts`. Les niveaux
+suivent les seuils XP calibrés de `progression/economy-calibration.ts`; les
+anciennes exigences de contribution restent informatives et ne bloquent plus le
+niveau. Les faits métier vérifiés restent la provenance des récompenses.
 
 La progression reste déterministe et dérivée de faits métier vérifiés. Les
 consommateurs importent les types et règles depuis leur module propriétaire ;

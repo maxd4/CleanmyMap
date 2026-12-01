@@ -205,9 +205,9 @@ describe("ActionMapMethodologySection", () => {
     expect(markup).toContain('id="methodologie-itineraire"');
     expect(markup).toContain('id="modes-affichage"');
     expect(markup).toContain("Modes d’affichage");
-    expect(markup).toContain("Présentation enrichie, avec les mêmes fonctionnalités et données.");
-    expect(markup).toContain("Présentation épurée, avec les mêmes fonctionnalités et données.");
-    expect(markup).toContain("Présentation calme et lisible, avec les mêmes fonctionnalités et données.");
+    expect(markup).toContain("Découvrir et comprendre avec une présentation enrichie. Mêmes fonctionnalités et données.");
+    expect(markup).toContain("Aller à l’essentiel avec une présentation épurée. Mêmes fonctionnalités et données.");
+    expect(markup).toContain("Présentation calme, surfaces unies et police système. Mêmes fonctionnalités et données.");
     expect(markup).toContain("Le mode change la présentation, jamais les fonctionnalités, permissions ou données.");
     expect(markup).toContain("Plans et quotas");
     expect(markup).toContain("Empreinte technique des services suivis");

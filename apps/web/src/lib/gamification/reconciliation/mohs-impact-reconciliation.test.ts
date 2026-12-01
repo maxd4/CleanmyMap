@@ -177,7 +177,7 @@ describe("Mohs impact event reconciliation", () => {
       id: String(index + 1),
       source_id: `mohs:waste:grade:${index + 2}`,
       event_type: "infinite_waste_milestone",
-      metadata: { mohsVersion: "mohs-impact-v1" },
+      metadata: { mohsVersion: "mohs-impact-v2" },
     }));
     const replay = createSupabase(existing);
     const replayResult = await reconcileMohsImpactProgression(replay.supabase, "user-1");
@@ -260,7 +260,7 @@ describe("Mohs impact event reconciliation", () => {
         p_scientific_receipt_intent: expect.objectContaining({
           kind: "scientific_impact_reconciliation_pending",
           reconciliationId: expect.stringMatching(/^scientific-impact-reconciliation-v2\|[0-9a-f]{64}$/),
-          scientificImpact: expect.objectContaining({ eventsAdded: 1 }),
+          scientificImpact: expect.objectContaining({ eventsAdded: 3 }),
         }),
       }),
     );

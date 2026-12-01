@@ -292,7 +292,7 @@ it("keeps the resolved previous level when the secondary notification fails", as
   loadUserProgressionStatsMock.mockResolvedValue(completeLevelSixStats());
   const { profileUpsert, notificationInsert, supabase } = createLevelRefreshSupabase({
     previousLevel: 5,
-    events: [{ status_phase: "validated", xp_awarded: 15 }],
+    events: [{ status_phase: "validated", xp_awarded: 12 }],
     notificationFailure: new Error("notification insert failed"),
   });
 
@@ -320,7 +320,7 @@ it("correlates a reconciliation level-up row with its detailed receipt", async (
   loadUserProgressionStatsMock.mockResolvedValue(completeLevelSixStats());
   const { notificationInsert, supabase } = createLevelRefreshSupabase({
     previousLevel: 5,
-    events: [{ status_phase: "validated", xp_awarded: 15 }],
+    events: [{ status_phase: "validated", xp_awarded: 12 }],
   });
 
   await refreshProgressionProfile(supabase, "user-1", {
@@ -341,7 +341,7 @@ it("does not announce when the current level does not change", async () => {
   loadUserProgressionStatsMock.mockResolvedValue(completeLevelSixStats());
   const { notificationInsert, supabase } = createLevelRefreshSupabase({
     previousLevel: 6,
-    events: [{ status_phase: "validated", xp_awarded: 15 }],
+    events: [{ status_phase: "validated", xp_awarded: 12 }],
   });
 
   await refreshProgressionProfile(supabase, "user-1");

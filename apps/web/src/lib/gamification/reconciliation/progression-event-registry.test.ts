@@ -28,6 +28,7 @@ const RUNTIME_PROGRESSION_WRITERS = [
       "../progression/gamification-moderation-facts.ts",
       "../progression/gamification-quiz-facts.ts",
       "../progression/gamification-counter-facts.ts",
+      "../progression/economy-facts.ts",
       "../progression/sensitive-zone-progression.ts",
       "../progression/sensitive-zone-progression-store.ts",
       "../progression/action-milestones.ts",
@@ -45,6 +46,9 @@ function extractRuntimeEventTypes(source: string): Set<string> {
     eventTypes.add(match[1]);
   }
   for (const match of source.matchAll(/const\s+\w*EVENT_TYPE\w*\s*=\s*"([^"]+)"/g)) {
+    eventTypes.add(match[1]);
+  }
+  for (const match of source.matchAll(/\bfact\([^,]+,\s*"([^"]+)"/g)) {
     eventTypes.add(match[1]);
   }
   return eventTypes;
@@ -80,6 +84,8 @@ describe("progression event registry", () => {
       "collective_rsvp_yes_pending",
       "community_ops_update",
       "community_referral_invite",
+      "economy_base_credit",
+      "economy_tier_unlock",
       "explorer_tier_unlock",
       "first_trace_utile",
       "new_place_discovered",
@@ -156,6 +162,8 @@ describe("progression event registry", () => {
       "collective_rsvp_yes_pending",
       "community_ops_update",
       "community_referral_invite",
+      "economy_base_credit",
+      "economy_tier_unlock",
       "engagement_collection_tier",
       "engagement_milestone_unlock",
       "explorer_tier_unlock",
@@ -305,7 +313,7 @@ describe("progression event registry", () => {
     expect(
       CURRENT_MILESTONES.filter((milestone) => milestone.factKey === "boucle_bouclee")
         .reduce((total, milestone) => total + milestone.xpAwarded, 0),
-    ).toBe(1);
+    ).toBe(0.5);
   });
 
   it("routes every active quiz XP event to the single learning progression", () => {

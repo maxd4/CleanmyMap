@@ -34,46 +34,32 @@ function makeStats(overrides: Partial<UserProgressionStats> = {}): UserProgressi
 }
 
 describe("gamification progression formulas", () => {
-  it("computes a linear xp step", () => {
-    expect(xpStep(1)).toBe(1);
-    expect(xpStep(2)).toBe(2);
-    expect(xpStep(3)).toBe(3);
-    expect(xpStep(10)).toBe(10);
+  it("uses the v3 calibrated XP step schedule", () => {
+    expect([1, 2, 3, 4, 10].map(xpStep)).toEqual([1.5, 2, 2.5, 3, 3]);
   });
 
-  it("computes triangular required xp", () => {
-    expect(xpRequired(1)).toBe(0);
-    expect(xpRequired(2)).toBe(1);
-    expect(xpRequired(3)).toBe(3);
-    expect(xpRequired(4)).toBe(6);
-    expect(xpRequired(5)).toBe(10);
+  it("uses the v3 cumulative XP thresholds", () => {
+    expect([1, 2, 3, 4, 5, 6].map(xpRequired)).toEqual([0, 1.5, 3.5, 6, 9, 12]);
   });
 
-  it("keeps requirements increasing with level", () => {
-    expect(minVerifiedContributions(1)).toBe(1);
-    expect(minVerifiedContributions(6)).toBeGreaterThan(minVerifiedContributions(3));
-
-    expect(minDiversityTypes(1)).toBe(1);
-    expect(minDiversityTypes(4)).toBe(2);
-    expect(minDiversityTypes(30)).toBe(5);
-
-    expect(minCollectiveEvents(1)).toBe(0);
-    expect(minCollectiveEvents(4)).toBe(1);
-    expect(minCollectiveEvents(8)).toBe(2);
+  it("keeps legacy contribution requirements non-blocking in v3", () => {
+    expect([1, 6].map(minVerifiedContributions)).toEqual([0, 0]);
+    expect([1, 4, 30].map(minDiversityTypes)).toEqual([0, 0, 0]);
+    expect([1, 4, 8].map(minCollectiveEvents)).toEqual([0, 0, 0]);
   });
 
   it.each([
-    [1, 1, 1, 0, null, null],
-    [4, 6, 2, 1, null, null],
-    [5, 7, 2, 1, 70, 0.6],
-    [8, 12, 3, 2, 70, 0.6],
-    [30, 45, 5, 7, 70, 0.6],
+    [1, 0, 0, 0, null, null],
+    [4, 0, 0, 0, null, null],
+    [5, 0, 0, 0, null, null],
+    [8, 0, 0, 0, null, null],
+    [30, 0, 0, 0, null, null],
   ])(
-    "uses the v2 contribution rules for level %i",
+    "uses v3 non-blocking compatibility thresholds for level %i",
     (level, verifiedContributions, diversityTypes, collectiveEvents, qualityAverage, validationRatio) => {
       const assessment = assessLevelRequirements(level, makeStats(), xpRequired(level));
 
-      expect(PROGRESSION_RULES_V2.version).toBe("progression-rules-v2");
+      expect(PROGRESSION_RULES_V2.version).toBe("progression-rules-v3");
       expect(assessment.rulesVersion).toBe(PROGRESSION_RULES_V2.version);
       expect(assessment.thresholds).toEqual({
         minVerifiedContributions: verifiedContributions,
@@ -87,50 +73,50 @@ describe("gamification progression formulas", () => {
 
   it.each([
     [0, 1],
-    [1, 2],
-    [2, 2],
-    [3, 3],
-    [5, 3],
+    [1, 1],
+    [1.5, 2],
+    [3, 2],
+    [3.5, 3],
     [6, 4],
-    [10, 5],
-    [11, 5],
-  ])("keeps triangular XP boundaries stable at %i XP", (xp, expectedLevel) => {
+    [9, 5],
+    [12, 6],
+  ])("keeps calibrated XP boundaries stable at %i XP", (xp, expectedLevel) => {
     expect(computePotentialLevel(xp)).toBe(expectedLevel);
   });
 
-  it.each([
-    ["minVerifiedContributions", { verifiedContributions: 6 }],
-    ["minDiversityTypes", { diversityTypes: 1 }],
-    ["minCollectiveEvents", { collectiveEvents: 0 }],
-    ["minQualityAverage", { qualityAverage: 69 }],
-    ["minValidationRatio", { validationRatio: 0.59 }],
-  ])("reports each missing level-5 guardrail: %s", (id, override) => {
-    const assessment = assessLevelRequirements(5, makeStats(override), xpRequired(5));
+  it("does not gate v3 level eligibility on legacy contribution guardrails", () => {
+    const assessment = assessLevelRequirements(5, makeStats({
+      verifiedContributions: 0,
+      verifiedContributionFamilies: [],
+      diversityTypes: 0,
+      collectiveEvents: 0,
+      qualityAverage: 0,
+      validationRatio: 0,
+    }), xpRequired(5));
 
-    expect(assessment.missing).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id })]),
-    );
-    expect(assessment.satisfied).not.toEqual(
-      expect.arrayContaining([expect.objectContaining({ id })]),
-    );
+    expect(assessment.eligible).toBe(true);
+    expect(assessment.currentLevel).toBe(5);
+    expect(assessment.missing).toEqual([]);
+    expect(assessment.thresholds).toEqual({
+      minVerifiedContributions: 0,
+      minDiversityTypes: 0,
+      minCollectiveEvents: 0,
+      minQualityAverage: null,
+      minValidationRatio: null,
+    });
   });
 
-  it("explains when XP is sufficient but contribution guards keep the user below the level", () => {
+  it("uses validated XP as the level source while retaining profile facts", () => {
     const stats = makeStats({ verifiedContributions: 6 });
     const assessment = assessLevelRequirements(5, stats, xpRequired(5));
 
-    expect(assessment.xp).toEqual({ current: 10, required: 10, met: true });
+    expect(assessment.xp).toEqual({ current: 9, required: 9, met: true });
     expect(assessment.potentialLevel).toBe(5);
-    expect(assessment.currentLevel).toBe(4);
-    expect(computeCurrentLevel(10, stats)).toBe(4);
-    expect(assessment.eligible).toBe(false);
-    expect(assessment.missing).toEqual([
-      expect.objectContaining({
-        id: "minVerifiedContributions",
-        current: 6,
-        required: 7,
-      }),
-    ]);
+    expect(assessment.currentLevel).toBe(5);
+    expect(computeCurrentLevel(10, stats)).toBe(5);
+    expect(assessment.eligible).toBe(true);
+    expect(assessment.missing).toEqual([]);
+    expect(assessment.current.verifiedContributions).toBe(6);
   });
 
   it.each([
@@ -155,7 +141,7 @@ describe("gamification progression formulas", () => {
     expect(assessment.missing).toEqual([]);
   });
 
-  it("does not let unverified XP reach a high level", () => {
+  it("applies the calibrated level to XP even when contribution facts are empty", () => {
     const assessment = assessLevelRequirements(
       5,
       makeStats({
@@ -168,16 +154,12 @@ describe("gamification progression formulas", () => {
     );
 
     expect(assessment.xp.met).toBe(true);
-    expect(assessment.eligible).toBe(false);
-    expect(assessment.currentLevel).toBe(1);
-    expect(assessment.missing).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: "minVerifiedContributions" }),
-      ]),
-    );
+    expect(assessment.eligible).toBe(true);
+    expect(assessment.currentLevel).toBe(5);
+    expect(assessment.missing).toEqual([]);
   });
 
-  it("keeps a single-family farmer behind the diversity guard", () => {
+  it("keeps single-family facts while legacy diversity requirements remain non-blocking", () => {
     const assessment = assessLevelRequirements(
       5,
       makeStats({
@@ -188,12 +170,9 @@ describe("gamification progression formulas", () => {
       xpRequired(5),
     );
 
-    expect(assessment.eligible).toBe(false);
-    expect(assessment.missing).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: "minDiversityTypes" }),
-      ]),
-    );
+    expect(assessment.eligible).toBe(true);
+    expect(assessment.current.verifiedContributionFamilies).toEqual(["organisation"]);
+    expect(assessment.missing).toEqual([]);
   });
 
   it("explains a polyvalent contributor through verified families", () => {

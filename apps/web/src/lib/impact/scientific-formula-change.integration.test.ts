@@ -189,9 +189,12 @@ describe("scientific formula change transverse integration", () => {
       buttsValue: current.summary.totalCount,
     }]);
     expect(currentAwards.length).toBeLessThanOrEqual(historicalAwards.length);
-    expect(currentAwards.filter((award) => award.family === "butts").at(-1)?.sourceId).toBe(
+    expect(currentAwards.filter((award) => award.family === "butts").map((award) => award.sourceId)).toEqual([
       "mohs:butts:grade:2",
-    );
+      "mohs:butts:grade:3",
+      "mohs:butts:grade:4",
+      "mohs:butts:grade:5",
+    ]);
 
     const snapshot = buildPublicImpactSnapshotPayload({
       aggregate: {
