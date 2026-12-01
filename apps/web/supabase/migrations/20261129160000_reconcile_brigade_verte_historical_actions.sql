@@ -8,6 +8,8 @@
 -- FAILURE_BEHAVIOR: missing/changed/ambiguous rows raise a check violation.
 -- SEARCH_PATH: private helper pins pg_catalog and public.
 -- GRANTS: no EXECUTE grants to public, anon, authenticated, or service_role.
+-- PRE-APPLICATION REPAIR: the published migration failed on Production because
+-- identical valid legacy metadata was repeated; merge equal keys and reject conflicts.
 
 create or replace function private.apply_brigade_verte_action_reconciliation(p_targets jsonb)
 returns integer
@@ -21,6 +23,10 @@ declare
   v_metadata_text text;
   v_metadata_matches text[];
   v_metadata jsonb;
+  v_metadata_line jsonb;
+  v_metadata_key text;
+  v_metadata_value jsonb;
+  v_nonmetadata_notes text;
   v_new_notes text;
   v_updates jsonb := '[]'::jsonb;
   v_target_count integer;
@@ -97,31 +103,40 @@ begin
         using errcode = '23514';
     end if;
 
-    select regexp_match(coalesce(v_action.notes, ''), '(?m)^\[cmm-meta\]([^\r\n]*)')
-      into v_metadata_matches;
-    if (
-      select count(*)
-      from regexp_matches(coalesce(v_action.notes, ''), '(?m)^\[cmm-meta\]', 'g')
-    ) > 1 then
-      raise exception 'brigade_verte_reconciliation_ambiguous_metadata:%', v_target.action_id
-        using errcode = '23514';
-    end if;
-
-    v_metadata_text := v_metadata_matches[1];
-    if v_metadata_text is null then
-      v_metadata := '{}'::jsonb;
-    else
+    v_metadata := '{}'::jsonb;
+    v_metadata_matches := null;
+    for v_metadata_matches in
+      select regexp_matches(notes_line, '(?m)^\[cmm-meta\]([^\r\n]*)', 'g')
+      from (values (coalesce(v_action.notes, ''))) as action_notes(notes_line)
+    loop
+      v_metadata_text := v_metadata_matches[1];
       begin
-        v_metadata := v_metadata_text::jsonb;
+        v_metadata_line := v_metadata_text::jsonb;
       exception when others then
         raise exception 'brigade_verte_reconciliation_invalid_metadata:%', v_target.action_id
           using errcode = '23514';
       end;
-      if jsonb_typeof(v_metadata) is distinct from 'object' then
+      if jsonb_typeof(v_metadata_line) is distinct from 'object' then
         raise exception 'brigade_verte_reconciliation_invalid_metadata:%', v_target.action_id
           using errcode = '23514';
       end if;
-    end if;
+
+      -- Legacy notes can contain repeated metadata markers. Merge them only
+      -- when every repeated key carries the same value; preserve all unique
+      -- keys and reject contradictory metadata before any update is applied.
+      for v_metadata_key, v_metadata_value in
+        select entry.key, entry.value
+        from jsonb_each(v_metadata_line) as entry
+      loop
+        if v_metadata ? v_metadata_key
+          and (v_metadata -> v_metadata_key) is distinct from v_metadata_value
+        then
+          raise exception 'brigade_verte_reconciliation_metadata_conflict:%', v_target.action_id
+            using errcode = '23514';
+        end if;
+        v_metadata := v_metadata || jsonb_build_object(v_metadata_key, v_metadata_value);
+      end loop;
+    end loop;
 
     if (v_metadata ? 'associationName'
         and v_metadata ->> 'associationName' is distinct from 'La Brigade Verte Paris'
@@ -143,11 +158,13 @@ begin
         E'\n', nullif(v_action.notes, ''), '[cmm-meta]' || v_metadata::text
       );
     else
-      v_new_notes := regexp_replace(
+      v_nonmetadata_notes := regexp_replace(
         v_action.notes,
-        '(?m)^\[cmm-meta\][^\r\n]*',
-        '[cmm-meta]' || v_metadata::text,
+        '(?m)^\[cmm-meta\][^\r\n]*\r?\n?',
         'g'
+      );
+      v_new_notes := concat_ws(
+        E'\n', '[cmm-meta]' || v_metadata::text, nullif(v_nonmetadata_notes, '')
       );
     end if;
 

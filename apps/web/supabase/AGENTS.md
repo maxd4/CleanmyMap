@@ -10,10 +10,14 @@ Ces règles concernent la configuration et les migrations du workspace web.
 Docker local, WSL, conteneurs et runtime Supabase local sont en pause sur le
 poste utilisateur. Codex ne les installe, ne les démarre, ne les sonde et ne
 les arrête pas. Le chemin d'application autorisé est la CLI Supabase contre le
-projet explicitement lié, après contrôles read-only ; une demande d'application
-explicite de l'utilisateur couvre la mutation `db push --linked --yes` prévue
-par cette procédure. La lane CI éphémère éventuellement utilisée pour un
-replay PostgreSQL reste une capacité de runner séparée, pas un fallback local.
+projet explicitement lié, après contrôles read-only. Dès qu'une file publiée
+atteint `READY_TO_APPLY` et que les preuves obligatoires, le backup requis par
+le risque et les contrôles de cible sont conformes, Codex l'applique par
+`npx supabase db push --linked --yes` dans le même lot, sans confirmation
+répétée. Une précondition manquante ou un échec d'application bloque seulement
+la file concernée jusqu'à résolution, puis Codex reprend automatiquement. La
+lane CI éphémère éventuellement utilisée pour un replay PostgreSQL reste une
+capacité de runner séparée, pas un fallback local.
 
 - `apps/web/supabase/migrations/` est l'unique arbre de migrations éditable et
   canonique ;
@@ -270,8 +274,11 @@ historiques, préflight `READY_TO_APPLY`, analyse des risques et des preuves
 (ordinaires proportionnées, ou preuves PostgreSQL/RLS/concurrence par
 empreintes exactes pour les migrations sensibles) et backup vérifié selon le
 risque, suivi du postflight `ALIGNED`, de la relecture d'historique et des
-Advisors. Une file contenant une erreur SQL connue non résolue ou un risque
-critique n'est jamais appliquée. Une publication Git reste indépendante de
+Advisors. Lorsque toutes ces conditions sont réunies pour une file publiée,
+`READY_TO_APPLY` déclenche immédiatement son application dans le même lot, sans
+confirmation supplémentaire. Une précondition manquante ou une erreur SQL
+bloque cette file jusqu'à résolution, puis l'application reprend dès que les
+contrôles sont conformes. Une publication Git reste indépendante de
 l'application Production ; aucune reprise aveugle, réparation d'historique ou DDL
 manuelle n'est autorisée. La procédure opérationnelle canonique est
 `documentation/operations/runbook-supabase-convergence.md`.

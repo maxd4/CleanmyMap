@@ -214,6 +214,12 @@ it("approves only the bounded PostgreSQL-compatible Personal AI migration repair
   assert.doesNotMatch(source, /jsonb_object_length/);
 });
 
+it("approves only the exact repair for the published but unapplied Brigade Verte migration", () => {
+  const source = readFileSync(auditScript, "utf8");
+  assert.match(source, /20261129160000_reconcile_brigade_verte_historical_actions\.sql/);
+  assert.match(source, /3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451/);
+});
+
 it("normalizes Buffer and UTF-8 string contents before comparing migrations", () => {
   const name = "20260101000000_published.sql";
   assert.deepEqual(

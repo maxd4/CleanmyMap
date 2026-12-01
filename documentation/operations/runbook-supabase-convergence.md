@@ -2,7 +2,12 @@
 
 La **CLI Supabase liée** (`npx supabase db push --linked --yes`) est l'unique
 voie canonique d'application des migrations de `apps/web/supabase/migrations/`
-vers le projet cible `trktzkgujgpgsgkoyndn`.
+vers le projet cible `trktzkgujgpgsgkoyndn`. Son application est automatique
+dans le même lot dès que la file publiée est `READY_TO_APPLY` et que les
+preuves obligatoires, le backup requis par le risque, l'identité et la cible
+sont conformes ; aucune confirmation supplémentaire n'est demandée. Une
+précondition manquante ou une erreur d'application maintient uniquement la file
+concernée en attente jusqu'à résolution, puis le cycle reprend automatiquement.
 
 Le workflow `.github/workflows/supabase-convergence.yml` est un mécanisme de
 **surveillance strictement read-only** (`workflow_dispatch` et `schedule`
