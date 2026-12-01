@@ -1,6 +1,6 @@
 begin;
 
-select plan(63);
+select plan(68);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -25,23 +25,28 @@ select ok(
 create temp table pollution_reference_before as
 select scope, waste_source_count, butts_source_count, eligible_action_count
 from public.action_pollution_score_references_v2();
+create temp table collection_reference_before as
+select waste_per_collector, butts_per_collector, waste_source_count,
+  butts_source_count, eligible_action_count, formula_version
+from public.action_collection_reference_averages_v2();
 -- The baseline is aggregate test data only. Grant its temporary table to the
 -- simulated browser roles; never grant them access to the source tables/views.
 grant select on pollution_reference_before to anon, authenticated;
+grant select on collection_reference_before to anon, authenticated;
 
 insert into public.actions (
   id, created_by_clerk_id, action_date, location_label, department_code,
   department_name, status, action_phase, moderation_visibility, access_mode,
   review_state, published_at, data_provenance, action_context, action_context_source,
   waste_kg, cigarette_butts, volunteers_count, children_count, adult_count,
-  retired_count, duration_minutes, latitude, longitude, notes, preparation_data,
+  retired_count, duration_minutes, collectors_count, latitude, longitude, notes, preparation_data,
   derived_geometry_kind, derived_geometry_geojson, geometry_source, geometry_confidence
 ) values (
   '00000000-0000-0000-0000-000000000705', 'statistical-public-views-test',
   current_date - 1, 'Public statistical view', '75', 'Paris', 'approved',
   'post_action_complete', 'visible', 'public', 'approved',
   timezone('utc', now()), 'real', 'citizen', 'explicit', 20, 100, 10, 2, 7, 1, 30,
-  48.8566, 2.3522,
+  2, 48.8566, 2.3522,
   E'Texte public de collecte\n[CMM-META]{"associationName":"Association publique","groupJoinEnabled":true,"placeType":"park","departureLocationLabel":"Départ public","routeStyle":"direct","routeAdjustmentMessage":"Passage public","submissionMode":"complete","wasteMeasurementMethod":"balance_au_sol","cigaretteButtsKg":1.2,"wasteBreakdown":{"recyclablesKg":2.5,"privateWaste":"private-breakdown"},"createdByClerkId":"private-notes-identity","organizerEmail":"private-organizer@example.test","logisticsNotes":"private-logistics","invite_link":"private-invite","hidden":"private-hidden","test":"private-test","internal":"private-internal"}',
    '{"geometryMethod":"gpx_import","routeTargetDistanceKm":1.5,"routeObservedDistanceKm":1.25,"observedCoverage":{"type":"MultiLineString","coordinates":[[[2.35,48.85,"private-coordinate-metadata"],[2.36,48.86,{"private":"private-coordinate-object"}], ["private-malformed-line"]]],"traceCount":1.5,"individualDistancesKm":[1.25,-2,"private-distance"],"sources":["gps_tracking","private-source"],"coverageVersion":"private-coverage-version","privateOrganizer":"private-preparation-organizer","internal":"private-preparation-internal"},"logisticsNotes":"private-preparation","preparationChecklist":"private-checklist","organizer":{"clerkId":"private-prep-identity","email":"private-organizer@example.test"}}'::jsonb,
   'polyline', '{"type":"LineString","coordinates":[[2.35,48.85],[2.36,48.86]]}', 'gpx_import', 1
@@ -129,6 +134,11 @@ select lives_ok(
       from public.actions$$,
   'the SQL coverage projection handles every seeded action row'
 );
+create temp table collection_reference_with_fixture as
+select waste_per_collector, butts_per_collector, waste_source_count,
+  butts_source_count, eligible_action_count, formula_version
+from public.action_collection_reference_averages_v2();
+grant select on collection_reference_with_fixture to anon, authenticated;
 set local role service_role;
 
 set local role anon;
@@ -224,6 +234,15 @@ select ok(
   (select eligible_action_count from pollution_reference_before where scope = 'global'),
   'anon can use the filtered pollution reference RPC'
 );
+select ok(
+  (select eligible_action_count from public.action_collection_reference_averages_v2()) >
+  (select eligible_action_count from collection_reference_before),
+  'anon can call the current collection reference RPC directly'
+);
+select ok(
+  has_function_privilege('authenticated', 'public.action_collection_reference_averages_v2()', 'execute'),
+  'authenticated retains direct access to the aggregate collection reference'
+);
 select throws_ok(
   $$select action_id from public.action_map_statistical_source limit 1$$,
   '42501', null,
@@ -253,6 +272,14 @@ select ok(
     ) where id = '00000000-0000-0000-0000-000000000705'
   ),
   'authenticated can use the filtered map RPC'
+);
+select lives_ok(
+  $$select * from public.action_collection_reference_averages_v2()$$,
+  'authenticated can call the aggregate collection reference directly'
+);
+select lives_ok(
+  $$select * from public.action_pollution_score_references_v2()$$,
+  'authenticated can call the aggregate pollution reference directly'
 );
 select ok(has_function_privilege('authenticated', 'public.actions_map_feed(double precision,double precision,double precision,double precision,integer,text,date,text[],text,integer)', 'execute'), 'authenticated retains public map RPC access');
 select ok(not has_function_privilege('authenticated', 'public.public_action_map_notes(text)', 'execute'), 'authenticated cannot call the private notes projection helper');
@@ -393,15 +420,14 @@ update public.actions
 set status = 'pending', action_phase = 'post_action_draft', review_state = 'draft',
     published_at = null, waste_kg = 999, cigarette_butts = 9999,
     volunteers_count = 1, children_count = null, adult_count = null,
-    retired_count = null, duration_minutes = 999,
+    retired_count = null, duration_minutes = 999, collectors_count = 1,
     moderation_visibility = 'visible', access_mode = 'public'
 where id = '00000000-0000-0000-0000-000000000705';
 set local role service_role;
-select is(
-  (select waste_kg from public.action_statistical_versions
+select ok(
+  (select waste_kg = 20 and collectors_count = 2 from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705' and is_current),
-  20::numeric,
-  'a pending edit leaves the published snapshot quantity unchanged'
+  'a pending edit leaves the published quantity and collector denominator unchanged'
 );
 set local role anon;
 select is(
@@ -409,6 +435,11 @@ select is(
    where scope = 'global'),
   (select eligible_action_count from pollution_reference_before where scope = 'global') + 1,
   'a pending edit keeps the previous published measurement in references'
+);
+select is(
+  (select waste_per_collector from public.action_collection_reference_averages_v2()),
+  (select waste_per_collector from collection_reference_with_fixture),
+  'pending edits cannot replace the published quantity in collector references'
 );
 
 set local role service_role;
@@ -428,8 +459,8 @@ select is(
 select is(
   (select count(*) from public.action_statistical_versions
    where action_id = '00000000-0000-0000-0000-000000000705'),
-  2::bigint,
-  'rehabilitation records the geometry-normalized preparation as a new snapshot'
+  3::bigint,
+  'rehabilitation records normalized preparation and the changed collector denominator in a new snapshot'
 );
 
 set local role anon;

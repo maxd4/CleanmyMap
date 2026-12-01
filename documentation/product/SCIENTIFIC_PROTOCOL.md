@@ -612,8 +612,10 @@ La simple réouverture d'une action historique conserve ses valeurs et ses
 `NULL`, sans réappliquer ce défaut.
 
 La référence globale `action-collection-reference-averages-v2` divise les
-mesures collectives admissibles par `collectors_count` connu et strictement
-positif. Le formulaire applique ce ratio au décompte des collecteurs déclaré
+mesures collectives admissibles par le `collectors_count` connu et strictement
+positif conservé dans le snapshot courant admissible. Les edits en attente ne
+remplacent ni ces mesures ni ce dénominateur ; une révocation courante retire
+immédiatement la source. Le formulaire applique ce ratio au décompte des collecteurs déclaré
 pour l'action courante ; faute de ce décompte, il ne calcule pas la comparaison
 globale. Les références contextuelles gardent leur formule distincte
 `effective-volunteer-units-v1`. La RPC v1 et ses observations restent des

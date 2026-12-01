@@ -294,7 +294,12 @@ pas des surfaces de lecture navigateur : `anon` et `authenticated` n'ont aucun
 contrats autorisés ; ils relisent l'éligibilité courante de `actions` avant de
 lire les mesures du snapshot. Une révocation devient donc immédiate sans
 supprimer l'historique, tandis qu'une réhabilitation réutilise la version
-validée. Les inscriptions,
+validée. La référence globale `action_collection_reference_averages_v2` calcule
+ses mesures et son dénominateur `collectors_count` depuis le snapshot courant
+admissible, puis revalide l'accès public sur l'action courante. Elle n'utilise
+pas `volunteers_count`. Une modification encore en brouillon ne remplace donc
+ni les mesures publiées ni le dénominateur ; une révocation d'accès ou
+d'admissibilité retire immédiatement la source. Les inscriptions,
 `action_participants`, les brouillons et les estimations restent des contrats
 distincts et ne deviennent jamais une source de quantité ou d'effectif.
 
