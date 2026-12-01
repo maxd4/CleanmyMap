@@ -28,19 +28,28 @@ Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DI
    Clerk ni d'un endpoint Supabase; la carte utilisait 200 éléments
    synthétiques. Le rapport n'établit ni comportement authentifié ni
    équivalence avec la production.
-3. **Convergence visuelle — FAIL à diagnostiquer.** Le pilote exact
-   `DYNAMIC_CANDIDATE` `cabd0c6162f7af37e6974dfb5a0ec34738dd3896` a fini avec
-   14 PASS, 14 FAIL et 16 SKIP. Le diagnostic compact est
-   `artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-7340f897-9294-4819-bc11-0ae593c56000.json`.
-   Les assertions de contraste ont échoué sur plusieurs surfaces et le
-   symbole `✓` a été classé comme texte de contraste non mesurable. Les
-   projets protégés n'étaient pas inclus. Accessibilité clavier/focus ciblée :
-   8/8 PASS, avec résultat local non attesté par le runner dynamique.
+3. **Convergence visuelle — FAIL.** Le run local protégé du SHA
+   `5206baaed036dd06eb24550bde1d04fca677743e` a terminé avec 4 PASS, 6 FAIL,
+   0 SKIP. Diagnostic compact :
+   `artifacts/ci/playwright-diagnostics/unverified/local-23764-f0582a6a-6cbe-4d30-9791-1d10a203209d.json`;
+   portée `WORKTREE_LIVE`, non attestée comme `DYNAMIC_CANDIDATE`. Le compte
+   E2E persistant existant avait déjà le rôle `admin`; aucune élévation n'a été
+   faite. Le setup a atteint le tableau de bord authentifié et les tests ont
+   rejoint les surfaces protégées. Les échecs portent sur contraste AA ou texte
+   dégradé non mesurable dans Agir, Cartographie/impact, Administration,
+   Impression, Reports et Partenaires. Le compte temporaire initial ne disposait
+   pas du rôle requis pour l'administration; le run avec le compte persistant
+   préautorisé a passé ce contrôle d'accès et échoué ensuite sur le contraste.
+   Le setup temporaire initial a confirmé
+   `CLERK_TEMPORARY_CLEANUP_MANAGED_USER=DELETE_CONFIRMED`.
+   La campagne clavier/focus/reduced-motion distincte reste à 8/8 PASS, mais
+   n'est pas une preuve globale d'accessibilité visuelle.
 4. **Documentation et publication — PARTIEL.** Les contrats et fiches
-   `CURRENT` concernés ont été actualisés; l'audit de dérive Pages Site passe.
-   Il reste à résoudre les échecs visuels, mesurer les médias sur le candidat
-   final, revalider les scénarios nécessaires, publier et constater la
-   convergence Git.
+   `CURRENT` concernés sont actualisés; l'audit de dérive Pages Site passe.
+   Le producteur ressources a mesuré les transferts sur le SHA `430547e`, mais
+   pas sur le candidat final. Il reste à corriger et revalider les échecs
+   visuels sur un candidat attesté, mesurer les ressources sur ce candidat,
+   publier et constater la convergence Git.
 
 ## Clôture requise
 
