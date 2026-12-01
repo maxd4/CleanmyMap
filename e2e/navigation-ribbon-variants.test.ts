@@ -324,6 +324,9 @@ test.describe("canonical classic navigation ribbon", () => {
       await page.reload({ waitUntil: "domcontentloaded" });
       await dismissCookies(page);
       await assertNoRibbonOverflow(page, effectiveWidth);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await expect(page.locator('a[aria-label="Sign in to CleanMyMap"]')).toBeAttached();
+      await expect(page.locator('a[aria-label="Sign up for CleanMyMap"]')).toBeAttached();
       const labels = await page.locator('a[aria-label="Sign in to CleanMyMap"] span, a[aria-label="Sign up for CleanMyMap"] span').evaluateAll((elements) => elements.map((element) => ({ display: getComputedStyle(element).display, width: element.getBoundingClientRect().width })));
       expect(labels).toHaveLength(2);
       expect(labels.every((label) => label.display !== "none" && label.width > 0), `English labels at ${Math.round(zoom * 100)}% proxy`).toBe(true);
