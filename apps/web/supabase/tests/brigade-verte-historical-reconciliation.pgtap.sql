@@ -45,7 +45,7 @@ select is((select count(*)::integer from cmm_brigade_verte_fixture_targets), 5,
 insert into public.actions (
   id, created_by_clerk_id, actor_name, action_date, location_label,
   waste_kg, cigarette_butts, volunteers_count, duration_minutes,
-  status, action_phase, moderation_visibility, organizer_type,
+  status, action_phase, moderation_visibility, published_at, organizer_type,
   organizer_id, organizer_name, collectors_count, data_provenance, notes
 )
 select
@@ -61,6 +61,7 @@ select
   'approved',
   'post_action_complete',
   'visible',
+  null,
   null,
   null,
   null,
