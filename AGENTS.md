@@ -83,8 +83,8 @@ push prouve seulement le SHA effectivement présent sur la branche distante.
 Terminer quand le comportement demandé est réalisé et que ses validations
 proportionnées passent. Ne pas retenir une fonctionnalité pour des travaux
 hors périmètre. Rapporter brièvement les changements, validations réelles,
-commit/push éventuels et limites matérielles. Ne jamais annoncer une release,
-un déploiement ou une preuve qui n'a pas été observé.
+commit et push vérifiés, et limites matérielles. Ne jamais
+annoncer une release, un déploiement ou une preuve qui n'a pas été observé.
 
 ## Périmètres sensibles
 

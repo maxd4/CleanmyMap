@@ -23,7 +23,8 @@ automatiquement dans un lot produit.
   seuls chemins attribués, rester sur `main`, récupérer `origin/main` et
   synchroniser les commits conservés avec le publisher canonique avant push et
   clôture. Ne pas créer de branche, clone ou worktree, ni réécrire l'historique.
-- Commiter et pousser immédiatement chaque lot fonctionnel conforme sur `main`;
+- Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
+  sur `main`;
   reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
   dirty étrangers seuls ne bloquent pas un push indépendant. Garder les gardes
   de sécurité, secrets, AuthN/AuthZ, RLS et intégrité.

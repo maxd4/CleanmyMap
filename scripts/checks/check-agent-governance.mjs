@@ -39,7 +39,7 @@ const skippedDirectories = new Set([
 ]);
 
 const requiredMarkers = new Map([
-  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "CURRENT", "PASS", "NOT_RUN"]],
+  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", "CURRENT", "PASS", "NOT_RUN"]],
   ["apps/web/AGENTS.md", ["Next.js", "Server/Client", "Leaflet"]],
   ["apps/web/src/app/api/AGENTS.md", ["AuthN", "AuthZ", "contrat de réponse propre"]],
   ["apps/web/supabase/AGENTS.md", ["apps/web/supabase/migrations/", "unique", "RLS"]],
@@ -132,6 +132,11 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "tous les chemins tracked staged/unstaged et untracked du snapshot initial",
     "sans filtrage d'attribution", "sans filtrage d’attribution",
     "sans push tant que le mode reste actif",
+    "committer et pousser lorsque c'est demandé",
+    "commiter et pousser lorsque c'est demandé",
+    "commiter/pousser seulement sur demande explicite",
+    "commit/push seulement sur demande",
+    "commit/push éventuels",
     "commit local attribué de sauvegarde → tests comportementaux sur candidat commité",
     "créer d'abord un commit local attribué après les contrôles rapides. exécuter ensuite la preuve",
     "commit local attribué de sauvegarde → tests comportementaux",
@@ -143,11 +148,26 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "documentation/development/testing-execution.md",
     ".agents/skills/cleanmymap-repo/SKILL.md",
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
+    ".codex/skills/cleanmymap-repo/SKILL.md",
+    ".codex/skills/cleanmymap-release-ci/SKILL.md",
   ];
   for (const phrase of forbiddenPhrases) {
     for (const relativePath of governedWorkflowFiles) {
       const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "").toLocaleLowerCase("fr-FR");
       if (content.includes(phrase.toLocaleLowerCase("fr-FR"))) findings.push(`${relativePath}: contradictory delivery rule remains: ${phrase}.`);
+    }
+  }
+  const optionalPublicationPatterns = [
+    /\b(?:commit(?:ter|er)?|commiter)\s*(?:\/|et)\s*(?:push|pousser)\s+(?:seulement|uniquement)\s+(?:sur|à la)\s+demande(?: explicite)?\b/i,
+    /\bcommit\s*\/\s*push\s+éventuels?\b/i,
+    /\b(?:commit(?:ter|er)?|commiter)\s+et\s+pousser\s+(?:lorsque|quand)\s+c['’]est demandé\b/i,
+    /\b(?:commit(?:ter|er)?|commiter)\s+et\s+pousser\s+(?:uniquement|seulement)\s+si\s+(?:l['’]utilisateur\s+)?(?:le\s+)?demande\b/i,
+  ];
+  for (const relativePath of governedWorkflowFiles) {
+    const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "");
+    for (const pattern of optionalPublicationPatterns) {
+      const match = content.match(pattern);
+      if (match) findings.push(`${relativePath}: optional Git publication is forbidden: ${match[0]}.`);
     }
   }
   for (const relativePath of governedWorkflowFiles) {
@@ -236,9 +256,9 @@ function validateMarkers(view, findings) {
       continue;
     }
 
-    const normalizedContent = content.replace(/\s+/g, " ");
+    const normalizedContent = content.replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
     for (const marker of markers) {
-      if (!normalizedContent.includes(marker)) {
+      if (!normalizedContent.includes(marker.toLocaleLowerCase("fr-FR"))) {
         findings.push(
           `${relativePath}: missing structural invariant marker \`${marker}\`. Keep the rule at this boundary.`,
         );

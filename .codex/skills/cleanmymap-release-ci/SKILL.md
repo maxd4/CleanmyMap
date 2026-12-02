@@ -20,7 +20,8 @@ ou lorsqu'un lot doit être publié.
   coordination Git. Ne pas dupliquer ses règles universelles ici.
 - En développement, sélectionner les checks selon les chemins et le risque.
   Ne pas lancer FULL sauf demande explicite d'audit global.
-- Tout lot fonctionnel conforme est commité et poussé immédiatement sur `main`.
+- Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
+  sur `main`.
   Reprendre les commits publiables en attente indépendamment de leur auteur.
   Ni FULL, ni RELEASE, ni couverture exhaustive ne conditionnent ce push.
 - Une publication Git ne constitue ni une réception de release ni un
