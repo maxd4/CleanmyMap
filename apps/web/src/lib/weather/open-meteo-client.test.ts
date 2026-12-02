@@ -38,8 +38,8 @@ describe("shared Open-Meteo client", () => {
   });
 
   it("resolves the location timezone from coordinates with the provider auto mode", async () => {
-    const fetcher = vi.fn(async (url: string) => {
-      expect(url).toContain("timezone=auto");
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain("timezone=auto");
       return new Response(JSON.stringify({ timezone: "America/Montreal" }), { status: 200 });
     });
 
