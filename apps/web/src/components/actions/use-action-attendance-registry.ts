@@ -68,6 +68,8 @@ export function useActionAttendanceRegistry(actionId: string) {
       mutation.displayLabel?.trim() ?? null,
       mutation.clerkUserId ?? null,
       mutation.attendanceStatus ?? null,
+      mutation.demographicCategory ?? null,
+      mutation.categoryAssignments ?? null,
       mutation.teamId ?? null,
       mutation.targetTeamId ?? null,
       mutation.expectedRevisions ?? null,

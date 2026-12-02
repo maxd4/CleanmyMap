@@ -6,6 +6,7 @@ import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import type { AttendanceRegistryMutationRequest } from "@/lib/actions/participation/attendance-registry-http";
 import type { ActionAttendanceStructureSnapshot } from "@/lib/actions/participation/attendance-registry-http";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamSnapshot } from "@/types/database";
+import { AttendanceDemographicBadge } from "./attendance-demographic-category";
 
 type Mutation = Omit<AttendanceRegistryMutationRequest, "requestId">;
 
@@ -55,7 +56,7 @@ function TeamMemberRow({
   structures?: ActionAttendanceStructureSnapshot[];
 }) {
   return <li className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)_minmax(12rem,0.8fr)] sm:items-center">
-    <span className="flex min-w-0 items-start gap-2 break-words"><input type="checkbox" aria-label={`Sélectionner ${entry.display_label}`} checked={selected} onChange={() => onToggleSelection?.(entry.id)} className="mt-1 accent-emerald-700" /><span><strong>{entry.display_label}</strong><span className="ml-2 text-xs text-slate-600">{entry.is_planned_slot ? "Emplacement prévisionnel · " : ""}{entry.attendance_status === "unknown" ? "À confirmer" : entry.attendance_status === "present" ? "Présent" : "Absent"}</span></span></span>
+    <span className="flex min-w-0 items-start gap-2 break-words"><input type="checkbox" aria-label={`Sélectionner ${entry.display_label}`} checked={selected} onChange={() => onToggleSelection?.(entry.id)} className="mt-1 accent-emerald-700" /><span><span className="flex flex-wrap items-center gap-2"><strong>{entry.display_label}</strong><AttendanceDemographicBadge category={entry.demographic_category} forecastDefault={entry.demographic_category_source === "forecast_default"} /></span><span className="ml-2 text-xs text-slate-600">{entry.is_planned_slot ? "Emplacement prévisionnel · " : ""}{entry.attendance_status === "unknown" ? "À confirmer" : entry.attendance_status === "present" ? "Présent" : "Absent"}</span></span></span>
     <label className="text-xs font-bold text-slate-700">
       Équipe
       <select aria-label={`Équipe de ${entry.display_label}`} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal" value={currentTeamId} disabled={busy} onChange={(event) => {

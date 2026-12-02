@@ -15,6 +15,8 @@ function entry(id: string, display_label: string, status: ActionAttendanceEntryR
     attendance_status: status, observed_at: status === "present" || status === "absent" ? "2026-10-21T09:00:00.000Z" : null,
     created_by: "clerk-owner", created_at: "2026-10-20T09:00:00.000Z", updated_at: "2026-10-20T09:00:00.000Z",
     updated_by: "clerk-owner", revision: 1, deleted_at: null, deleted_by: null,
+    planning_structure_key: null, planning_slot_ordinal: null, is_planned_slot: false,
+    demographic_category: null, demographic_category_source: null,
   };
 }
 
@@ -92,10 +94,60 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.querySelectorAll("ul.divide-y > li")).toHaveLength(3);
     expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Équipe berge");
     expect(mounted.textContent).toContain("Écart non rapproché : 3");
-    const registryReads = fetchMock.mock.calls.filter(([, init]) => init?.method !== "POST");
+    const registryReads = fetchMock.mock.calls.filter(([url, init]) => init?.method !== "POST" && String(url).includes("/api/actions/action-1/attendance-registry"));
     expect(registryReads).toHaveLength(2);
     expect(registryReads.every(([url]) => String(url).includes("/api/actions/action-1/attendance-registry"))).toBe(true);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("sets categories individually and applies a selected category to multiple stable entries", async () => {
+    const categorized = [
+      entry("entry-1", "Adult slot"),
+      { ...entry("entry-2", "Child slot"), demographic_category: "child", demographic_category_source: "organizer" as const },
+    ];
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        requests.push(body);
+        return response({ entry: categorized[0] });
+      }
+      return response({
+        actionId: "action-1", entries: categorized, teams: [], structures: [], registrations: [],
+        declared: { total: 2, adults: null, retired: null, children: null },
+        demographics: {
+          categorized: { childrenCount: 1, adultCount: 0, retiredCount: 0 }, forecastDefaultAdult: 1,
+          observed: { childrenCount: 0, adultCount: 0, retiredCount: 0 },
+        }, canMarkPresent: true,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="preparation" />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(mounted.querySelector(".lucide-baby")).not.toBeNull();
+    expect(mounted.querySelector(".lucide-user-round")).not.toBeNull();
+    await act(async () => {
+      mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · Adult slot"]')?.click();
+      await Promise.resolve(); await Promise.resolve();
+    });
+    expect(requests[0]).toMatchObject({ operation: "category_set", entryId: "entry-1", expectedRevision: 1, demographicCategory: "child" });
+
+    await act(async () => {
+      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Adult slot pour la catégorie"]')!.click();
+      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Child slot pour la catégorie"]')!.click();
+    });
+    await act(async () => {
+      mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · la sélection"]')?.click();
+    });
+    const apply = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Appliquer à 2"));
+    await act(async () => { apply?.click(); await Promise.resolve(); await Promise.resolve(); });
+    expect(requests[1]).toMatchObject({
+      operation: "category_set_many",
+      categoryAssignments: [
+        { entryId: "entry-1", expectedRevision: 1, category: "child" },
+        { entryId: "entry-2", expectedRevision: 1, category: "child" },
+      ],
+    });
   });
 
   it("keeps the preparation entry point unavailable when the organizer cannot access the registry", async () => {

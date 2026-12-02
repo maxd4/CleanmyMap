@@ -54,7 +54,7 @@ export async function listActionAttendanceEntries(
 ): Promise<ActionAttendanceEntryRow[]> {
   const result = await supabase
     .from("action_attendance_entries")
-    .select("id, action_id, display_label, clerk_user_id, provenance, attendance_status, observed_at, created_by, created_at, updated_at, updated_by, revision, planning_structure_key, planning_slot_ordinal, is_planned_slot, deleted_at, deleted_by")
+    .select("id, action_id, display_label, clerk_user_id, provenance, attendance_status, observed_at, created_by, created_at, updated_at, updated_by, revision, planning_structure_key, planning_slot_ordinal, is_planned_slot, demographic_category, demographic_category_source, deleted_at, deleted_by")
     .eq("action_id", actionId)
     .is("deleted_at", null)
     .order("created_at", { ascending: true })
@@ -83,6 +83,25 @@ export async function mutateActionAttendanceEntry(
   }
   if (!result.data || typeof result.data !== "object") throw new Error("Attendance registry returned an invalid result.");
   return result.data as ActionAttendanceEntryRow;
+}
+
+export async function mutateActionAttendanceDemographicBatch(
+  supabase: SupabaseClient,
+  mutation: { actionId: string; actorClerkId: string; requestId: string; assignments: Array<{ entryId: string; expectedRevision: number; category: "child" | "adult" | "retired" }> },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("mutate_action_attendance_demographic_batch", {
+    p_action_id: mutation.actionId,
+    p_actor_clerk_id: mutation.actorClerkId,
+    p_request_id: mutation.requestId,
+    p_assignments: mutation.assignments,
+  });
+  if (result.error) {
+    const error = new Error(result.error.message);
+    if ("code" in result.error) Object.assign(error, { code: result.error.code });
+    throw error;
+  }
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance demographic mutation returned an invalid result.");
+  return result.data as Record<string, unknown>;
 }
 
 export async function listActionAttendanceTeams(

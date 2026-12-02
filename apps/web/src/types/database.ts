@@ -97,6 +97,8 @@ export type ActionAttendanceEntryRow = {
   planning_structure_key: string | null;
   planning_slot_ordinal: number | null;
   is_planned_slot: boolean;
+  demographic_category?: string | null;
+  demographic_category_source?: "forecast_default" | "organizer" | null;
   deleted_at: string | null;
   deleted_by: string | null;
 };

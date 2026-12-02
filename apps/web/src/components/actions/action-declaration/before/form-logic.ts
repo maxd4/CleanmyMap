@@ -2,10 +2,6 @@ import { buildCreateActionPayload } from "../payload";
 import type { FormState } from "../model";
 import type { ActionPhotoAsset, ActionVisionEstimate, CreateActionPayload } from "@/lib/actions/types";
 import { ACTION_DURATION_MAX_MINUTES, getTimeContractValidationIssues } from "@/lib/actions/time-contract";
-import {
-  getVolunteerForecastValidationMessage,
-  type VolunteerParticipationInput,
-} from "@/lib/actions/volunteer-participation";
 import type { ActionBeforeDeclarationFormProps } from "./model";
 import { toOptionalNumber } from "../payload-numbers";
 import { normalizeActionInterventionMode } from "@/lib/actions/intervention-mode";
@@ -22,8 +18,7 @@ export type BeforeValidationField =
   | "durationMinutes"
   | "eventStartTime"
   | "eventEndTime"
-  | "volunteersCount"
-  | "volunteerParticipation";
+  | "volunteersCount";
 
 export type BeforeValidationIssue = {
   field: BeforeValidationField;
@@ -87,36 +82,6 @@ function validateVolunteerForecastForm(form: FormState): BeforeValidationIssue[]
     });
   }
 
-  const categoryInputs = [form.childrenCount, form.adultCount, form.retiredCount];
-  const isDefaultPostActionComposition =
-    !totalInput &&
-    form.childrenCount.trim() === "0" &&
-    form.adultCount.trim() === "" &&
-    form.retiredCount.trim() === "0";
-  if (isDefaultPostActionComposition) return issues;
-  if (!categoryInputs.some((value) => value.trim())) return issues;
-
-  const categories: VolunteerParticipationInput = {
-    childrenCount: parseVolunteerCount(form.childrenCount) ?? null,
-    adultCount: parseVolunteerCount(form.adultCount) ?? null,
-    retiredCount: parseVolunteerCount(form.retiredCount) ?? null,
-  };
-  const categoryHasInvalidValue = categoryInputs.some(
-    (value) => value.trim() !== "" && parseVolunteerCount(value) === undefined,
-  );
-  if (categoryHasInvalidValue) {
-    issues.push({
-      field: "volunteerParticipation",
-      message: "La répartition doit contenir trois nombres entiers positifs ou nuls.",
-    });
-    return issues;
-  }
-
-  const message = getVolunteerForecastValidationMessage({
-    volunteersExpected: totalInput ? total : undefined,
-    volunteerParticipation: categories,
-  });
-  if (message) issues.push({ field: "volunteerParticipation", message });
   return issues;
 }
 
@@ -146,7 +111,7 @@ export function buildBeforeActionPayload({
   organizationLink?: ActionBeforeDeclarationFormProps["organizationLink"];
 }): CreateActionPayload {
   const payload = buildCreateActionPayload({
-    form,
+    form: { ...form, childrenCount: "", adultCount: "", retiredCount: "" },
     declarationMode: "quick",
     isEntrepriseMode: false,
     effectiveManualDrawingEnabled: false,

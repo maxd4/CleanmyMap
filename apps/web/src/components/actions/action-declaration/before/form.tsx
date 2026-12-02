@@ -25,7 +25,6 @@ const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
   eventStartTime: "before-action-event-start",
   eventEndTime: "before-action-event-end",
   volunteersCount: "before-volunteers-count",
-  volunteerParticipation: "before-volunteer-participation",
 };
 
 export function ActionBeforeDeclarationForm({

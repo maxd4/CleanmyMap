@@ -64,21 +64,21 @@ describe("pre-action volunteer forecast", () => {
     expect(payload.preparationData?.volunteerParticipation).toEqual({ childrenCount: null, adultCount: null, retiredCount: null });
   });
 
-  it("rejects partial and incoherent category splits", () => {
+  it("ignores legacy demographic draft values because categories now come from the participant registry", () => {
     const form = buildValidPreActionForm();
     form.volunteersCount = "12";
     form.childrenCount = "2";
     form.adultCount = "4";
     form.retiredCount = "";
 
-    expect(validateBeforeActionForm(form).map((issue) => issue.message)).toContain(
-      "La répartition facultative doit renseigner Enfants, Adultes et Retraités, ou rester entièrement vide.",
-    );
-
-    form.retiredCount = "2";
-    expect(validateBeforeActionForm(form).map((issue) => issue.message)).toContain(
-      "La somme de la répartition (8) doit correspondre au nombre total attendu (12).",
-    );
+    form.retiredCount = "invalid legacy value";
+    expect(validateBeforeActionForm(form)).toEqual([]);
+    const payload = buildBeforeActionPayload({ form, userMetadata: { userId: "user-creator" } });
+    expect(payload.preparationData?.volunteerParticipation).toEqual({
+      childrenCount: null,
+      adultCount: null,
+      retiredCount: null,
+    });
   });
 });
 

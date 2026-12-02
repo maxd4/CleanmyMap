@@ -67,7 +67,6 @@ export function IdentityAndSharingSection({
 
         <ActionOrganizingStructuresSection
           form={form}
-          updateField={updateField}
           updateFields={applyUpdates}
           userMetadata={userMetadata}
           isExistingAction={isExistingAction}
@@ -76,7 +75,6 @@ export function IdentityAndSharingSection({
           missingOrganizerType={missingOrganizerType}
           missingOrganizer={missingAssociation}
           missingVolunteersCount={Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "volunteersCount"))}
-          validationIssueFields={validationIssueFields}
         />
 
         {form.recordType === "action" ? <CmmDisclosure

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutateTeam: vi.fn(),
   mutateTeamBatch: vi.fn(),
+  mutateDemographicBatch: vi.fn(),
   assignStructure: vi.fn(),
   registrations: vi.fn(),
   clerk: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock("@/lib/authz", () => ({ getCurrentUserIdentity: mocks.identity }));
 vi.mock("@/lib/actions/participation/organizers", () => ({ loadActionOrganizerRowsForAction: mocks.organizers }));
 vi.mock("@/lib/actions/permissions", () => ({ canManageAction: mocks.canManage }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: mocks.client }));
-vi.mock("@/lib/actions/participation/attendance-registry", () => ({ listActionAttendanceEntries: mocks.list, listActionAttendanceTeams: mocks.listTeams, mutateActionAttendanceEntry: mocks.mutate, mutateActionAttendanceTeam: mocks.mutateTeam, mutateActionAttendanceTeamBatch: mocks.mutateTeamBatch, assignActionAttendanceStructure: mocks.assignStructure }));
+vi.mock("@/lib/actions/participation/attendance-registry", () => ({ listActionAttendanceEntries: mocks.list, listActionAttendanceTeams: mocks.listTeams, mutateActionAttendanceEntry: mocks.mutate, mutateActionAttendanceTeam: mocks.mutateTeam, mutateActionAttendanceTeamBatch: mocks.mutateTeamBatch, mutateActionAttendanceDemographicBatch: mocks.mutateDemographicBatch, assignActionAttendanceStructure: mocks.assignStructure }));
 vi.mock("@/lib/actions/participation/registration-records", () => ({ loadActionRegistrationProjectionForAction: mocks.registrations }));
 vi.mock("@clerk/nextjs/server", () => ({ clerkClient: mocks.clerk }));
 
@@ -124,6 +125,24 @@ describe("private action attendance registry routes", () => {
     }), context);
     expect(response.status).toBe(200);
     expect(mocks.mutate).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", payload: { display_label: "Sam", attendance_status: "present" } }));
+  });
+
+  it("routes individual and grouped category changes through the private registry owners", async () => {
+    mocks.mutate.mockResolvedValue({ id: "entry-1", demographic_category: "child" });
+    const individual = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10034", operation: "category_set", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 3, demographicCategory: "child" }),
+    }), context);
+    expect(individual.status).toBe(200);
+    expect(mocks.mutate).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", operation: "category_set", payload: { demographic_category: "child" } }));
+
+    const categoryAssignments = [{ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 3, category: "retired" as const }];
+    const grouped = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", operation: "category_set_many", categoryAssignments }),
+    }), context);
+    expect(grouped.status).toBe(200);
+    expect(mocks.mutateDemographicBatch).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", actorClerkId: "clerk-manager", requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", assignments: categoryAssignments }));
   });
 
   it("returns teams in the same authorized, private registry snapshot", async () => {

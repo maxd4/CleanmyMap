@@ -61,6 +61,32 @@ révision, portée de l’action, idempotence et audit. Une équipe peut mélang
 plusieurs structures; la structure et l’équipe restent deux relations
 distinctes.
 
+## Catégories démographiques
+
+La catégorie individuelle est portée par la même entrée stable du registre.
+Une nouvelle entrée prévisionnelle reçoit `adult` avec la source
+`forecast_default` : cette valeur visuelle de préparation ne compte pas comme
+une catégorie renseignée et ne transforme jamais une personne inconnue en
+adulte. Les catégories `child`, `adult` et `retired` choisies par l’organisateur
+sont conservées par entrée, y compris lors des changements d’équipe ou de
+structure. Une valeur historique inconnue est rendue comme « Non renseigné » et
+n’est pas réécrite.
+
+Les compteurs de catégories attribuées dérivent des catégories explicitement
+choisies sur les entrées actives. Les compteurs de présence par catégorie ne
+comptent que les entrées explicitement catégorisées et pointées présentes. Les
+emplacements prévisionnels par défaut, les inscriptions seules et les présences
+inconnues ou absentes ne sont pas assimilés à des données démographiques
+observées. Les anciennes compositions action restent inchangées; les nouvelles
+catégories ne créent pas une seconde saisie de totaux ni une participation
+finale.
+
+La mise à jour individuelle conserve la révision optimiste et l’audit du
+registre. L’attribution groupée utilise une seule transaction, vérifie toutes
+les révisions avant écriture et rejette la totalité du lot en cas de conflit.
+Les réponses restent limitées à l’API privée sans cache et les projections
+publiques n’utilisent pas ces données.
+
 ## Identités et liaison
 
 L’organisateur peut saisir librement une identité sous un seul libellé

@@ -125,6 +125,9 @@ describe("action declaration draft storage", () => {
     installLocalStorage();
     const draft = createInitialFormState("Alice");
     draft.volunteersCount = "61";
+    draft.childrenCount = "2";
+    draft.adultCount = "4";
+    draft.retiredCount = "1";
     draft.organizationalRelations = {
       primaryExpectedParticipants: 60,
       independentExpectedParticipants: 1,
@@ -138,9 +141,9 @@ describe("action declaration draft storage", () => {
     expect(restored?.organizationalRelations.primaryExpectedParticipants).toBe(60);
     expect(restored?.organizationalRelations.independentExpectedParticipants).toBe(1);
     expect(restored?.volunteersCount).toBe("61");
-    expect(restored?.childrenCount).toBe("");
-    expect(restored?.adultCount).toBe("");
-    expect(restored?.retiredCount).toBe("");
+    expect(restored?.childrenCount).toBe("2");
+    expect(restored?.adultCount).toBe("4");
+    expect(restored?.retiredCount).toBe("1");
   });
 
   it("keeps the creation request id when a draft is resumed", () => {

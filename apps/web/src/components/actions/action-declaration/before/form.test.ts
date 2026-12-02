@@ -101,10 +101,10 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain('role="combobox"');
     expect(html).not.toContain("Bénévoles attendus (facultatif)");
     expect(html).toContain("Effectif prévisionnel total");
-    expect(html).toContain("Répartition démographique facultative");
-    expect(html).toContain("Enfants");
-    expect(html).toContain("Adultes");
-    expect(html).toContain("Retraités");
+    expect(html).not.toContain("Répartition démographique facultative");
+    expect(html).not.toContain('id="before-childrenCount"');
+    expect(html).not.toContain('id="before-adultCount"');
+    expect(html).not.toContain('id="before-retiredCount"');
     expect(html).not.toContain("unités opérationnelles");
     expect(html).toContain("Message aux participants");
     expect(html).toContain("Notes logistiques internes");

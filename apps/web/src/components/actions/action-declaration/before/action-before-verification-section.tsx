@@ -163,7 +163,7 @@ const FIELD_LABELS: Record<string, string> = {
   actionTitle: "Titre", actionDate: "Date", associationName: "Structure", organizerType: "Type d’organisateur",
   departureLocationLabel: "Rendez-vous", arrivalLocationLabel: "Arrivée", meetingTime: "Heure de rendez-vous",
   departureTime: "Heure de départ", durationMinutes: "Durée", eventStartTime: "Début", eventEndTime: "Fin",
-  volunteersCount: "Effectif prévu", volunteerParticipation: "Répartition des bénévoles",
+  volunteersCount: "Effectif prévu",
   participantMessage: "Message aux participants", recommendedMaterials: "Matériel à apporter",
   materialsProvided: "Matériel fourni", placeType: "Type de zone", estimatedDifficulty: "Difficulté",
   equipmentInventory: "Équipements", refreshmentsProvided: "Convivialité", safetyInstructions: "Consignes de sécurité",

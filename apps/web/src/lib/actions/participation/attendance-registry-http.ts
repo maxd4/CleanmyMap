@@ -1,5 +1,6 @@
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 import type { ActionRegistrationProjectionRecord } from "./registration-records";
+import type { AttendanceDemographicCategory, AttendanceDemographicSummary } from "./attendance-demographics";
 
 export type AttendanceRegistrySnapshot = {
   actionId: string;
@@ -7,6 +8,7 @@ export type AttendanceRegistrySnapshot = {
   teams: ActionAttendanceTeamSnapshot[];
   structures: ActionAttendanceStructureSnapshot[];
   registrations: ActionRegistrationProjectionRecord[];
+  demographics: AttendanceDemographicSummary;
   declared: {
     total: number | null;
     adults: number | null;
@@ -28,12 +30,14 @@ export type ActionAttendanceStructureSnapshot = {
 
 export type AttendanceRegistryMutationRequest = {
   requestId: string;
-  operation: "add" | "rename" | "delete" | "link" | "mark" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many";
+  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many";
   entryId?: string;
   expectedRevision?: number;
   displayLabel?: string;
   clerkUserId?: string;
   attendanceStatus?: "unknown" | "present" | "absent";
+  demographicCategory?: AttendanceDemographicCategory;
+  categoryAssignments?: Array<{ entryId: string; expectedRevision: number; category: AttendanceDemographicCategory }>;
   teamId?: string;
   targetTeamId?: string | null;
   expectedRevisions?: Array<{ teamId: string; revision: number }>;
@@ -70,11 +74,11 @@ export function fetchAttendanceRegistry(actionId: string): Promise<AttendanceReg
 export function mutateAttendanceRegistry(
   actionId: string,
   mutation: AttendanceRegistryMutationRequest,
-): Promise<{ entry?: ActionAttendanceEntryRow; teamMutation?: Record<string, unknown> }> {
+): Promise<{ entry?: ActionAttendanceEntryRow; teamMutation?: Record<string, unknown>; demographicMutation?: Record<string, unknown> }> {
   return fetch(`/api/actions/${encodeURIComponent(actionId)}/attendance-registry`, {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(mutation),
-  }).then((response) => readResponse<{ entry?: ActionAttendanceEntryRow; teamMutation?: Record<string, unknown> }>(response));
+  }).then((response) => readResponse<{ entry?: ActionAttendanceEntryRow; teamMutation?: Record<string, unknown>; demographicMutation?: Record<string, unknown> }>(response));
 }

@@ -5,7 +5,8 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
-import { assignActionAttendanceStructure, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
+import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { getCurrentUserIdentity } from "@/lib/authz";
@@ -20,12 +21,14 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.object({
   requestId: z.string().uuid(),
-  operation: z.enum(["add", "rename", "delete", "link", "mark", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]),
+  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]),
   entryId: z.string().uuid().nullable().optional(),
   expectedRevision: z.number().int().positive().nullable().optional(),
   displayLabel: z.string().max(320).optional(),
   clerkUserId: z.string().trim().min(1).max(255).optional(),
   attendanceStatus: z.enum(["unknown", "present", "absent"]).optional(),
+  demographicCategory: z.enum(["child", "adult", "retired"]).optional(),
+  categoryAssignments: z.array(z.object({ entryId: z.string().uuid(), expectedRevision: z.number().int().positive(), category: z.enum(["child", "adult", "retired"]) })).max(500).optional(),
   teamId: z.string().uuid().optional(),
   targetTeamId: z.string().uuid().nullable().optional(),
   expectedRevisions: z.array(z.object({ teamId: z.string().uuid(), revision: z.number().int().positive() })).max(1000).optional(),
@@ -86,6 +89,7 @@ export async function GET(request: Request, context: Context) {
     return privateJson({
       actionId: access.action.id,
       entries,
+      demographics: deriveAttendanceDemographicSummary(entries),
       teams,
       structures,
       registrations,
@@ -109,7 +113,7 @@ export async function POST(request: Request, context: Context) {
   if (!parsed.success) return privateJson({ error: "Paramètres invalides.", details: parsed.error.flatten().fieldErrors }, 400);
   const input = parsed.data;
   const teamOperation = input.operation.startsWith("team_") || input.operation === "member_assign" || input.operation === "member_assign_many" || input.operation === "leader_set";
-  if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
+  if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "category_set", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
     return privateJson({ error: "Les paramètres de cette opération sont incomplets." }, 400);
   }
   if (teamOperation && ((input.operation === "team_create" && !input.teamName)
@@ -122,12 +126,23 @@ export async function POST(request: Request, context: Context) {
   if (input.operation === "rename" && !input.displayLabel) return privateJson({ error: "Le libellé est requis." }, 400);
   if (input.operation === "link" && !input.clerkUserId) return privateJson({ error: "Le compte Clerk est requis." }, 400);
   if (input.operation === "mark" && !input.attendanceStatus) return privateJson({ error: "Le pointage est requis." }, 400);
+  if (input.operation === "category_set" && !input.demographicCategory) return privateJson({ error: "La catégorie démographique est requise." }, 400);
+  if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
   if (input.operation === "add" && input.attendanceStatus === "absent") return privateJson({ error: "Une entrée commence sans présence observée." }, 400);
   try {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
     const clerkUserId = input.clerkUserId?.trim();
+    if (input.operation === "category_set_many") {
+      const demographicMutation = await mutateActionAttendanceDemographicBatch(access.supabase, {
+        actionId: access.action.id,
+        actorClerkId: auth.userId,
+        requestId: input.requestId,
+        assignments: input.categoryAssignments!,
+      });
+      return privateJson({ demographicMutation });
+    }
     if (input.operation === "assign_structure") {
       if (input.structureKey === undefined) return privateJson({ error: "La structure de destination est requise." }, 400);
       const entry = await assignActionAttendanceStructure(access.supabase, {
@@ -152,6 +167,7 @@ export async function POST(request: Request, context: Context) {
     if (input.displayLabel !== undefined) payload.display_label = input.displayLabel;
     if (clerkUserId) payload.clerk_user_id = clerkUserId;
     if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
+    if (input.demographicCategory) payload.demographic_category = input.demographicCategory;
     if (teamOperation) {
       if (input.operation === "member_assign_many") {
         const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
@@ -180,7 +196,7 @@ export async function POST(request: Request, context: Context) {
       actionId: access.action.id,
       actorClerkId: auth.userId,
       requestId: input.requestId,
-      operation: input.operation as "add" | "rename" | "delete" | "link" | "mark",
+      operation: input.operation as "add" | "rename" | "delete" | "link" | "mark" | "category_set",
       entryId: input.entryId,
       expectedRevision: input.expectedRevision,
       payload,

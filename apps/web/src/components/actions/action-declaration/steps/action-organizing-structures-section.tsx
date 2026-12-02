@@ -2,14 +2,9 @@
 
 import { Plus, X } from "lucide-react";
 import { OrganizerCombobox } from "@/components/actions/organizer-combobox";
-import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
 import { ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL, type OrganizerType } from "@/lib/actions/organizer-type";
 import type { ActiveRole } from "@/lib/domain-language";
-import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
 import type { FormState } from "../model";
-import { hasValidationIssue } from "../before/section-contract";
-import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import {
   mergeOrganizerAccountSelection,
   parseOrganizerAccounts,
@@ -18,7 +13,6 @@ import {
 
 type Props = {
   form: FormState;
-  updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   updateFields: (updates: Partial<FormState>) => void;
   userMetadata: { userId: string; activeRole?: ActiveRole; displayName?: string; handle?: string; username?: string };
   isExistingAction?: boolean;
@@ -27,7 +21,6 @@ type Props = {
   missingOrganizerType?: boolean;
   missingOrganizer?: boolean;
   missingVolunteersCount?: boolean;
-  validationIssueFields?: readonly string[];
 };
 
 const structureTypes = ORGANIZER_TYPE_OPTIONS.filter(({ value }) => value !== "spontaneous");
@@ -38,7 +31,6 @@ function positiveCount(value: unknown): number {
 
 export function ActionOrganizingStructuresSection({
   form,
-  updateField,
   updateFields,
   userMetadata,
   isExistingAction = false,
@@ -47,7 +39,6 @@ export function ActionOrganizingStructuresSection({
   missingOrganizerType = false,
   missingOrganizer = false,
   missingVolunteersCount = false,
-  validationIssueFields = [],
 }: Props) {
   const relations = form.organizationalRelations ?? {};
   const coorganizers = relations.coorganizers ?? [];
@@ -57,7 +48,6 @@ export function ActionOrganizingStructuresSection({
   const total = primaryCount + independentCount + coorganizers.reduce((sum, item) => sum + positiveCount(item.expectedParticipants), 0);
   const creatorDisplayName = userMetadata.displayName?.trim() || userMetadata.handle?.trim() || userMetadata.username?.trim() || userMetadata.userId;
   const creatorHandle = userMetadata.handle?.trim() || userMetadata.username?.trim();
-  const splitDetail = getVolunteerParticipationDisclosureDetail(form);
 
   const save = (next: typeof relations) => {
     const nextRelations = {
@@ -176,22 +166,7 @@ export function ActionOrganizingStructuresSection({
           Effectif prévisionnel total : <output data-testid="expected-participants-total">{total}</output>
         </p>
       </div>
-      <CmmDisclosure
-        id="before-volunteer-participation"
-        summary={<ActionFormDisclosureSummary label="Répartition démographique facultative" detail={splitDetail} />}
-        tone="emerald"
-        size="sm"
-        className={hasValidationIssue(validationIssueFields, "volunteerParticipation") ? "ring-2 ring-rose-400/20" : ""}
-      >
-        <div className="grid gap-3 py-2 sm:grid-cols-3">
-          {([["Enfants", "childrenCount"], ["Adultes", "adultCount"], ["Retraités", "retiredCount"]] as const).map(([label, field]) => (
-            <CmmField key={field} id={`before-${field}`} label={label}>
-              <CmmInput type="number" min="0" step="1" value={form[field]} onChange={(event) => updateField(field, event.target.value)} placeholder="0" />
-            </CmmField>
-          ))}
-          {hasValidationIssue(validationIssueFields, "volunteerParticipation") ? <p className="text-sm font-medium text-rose-700 sm:col-span-3" role="alert">La répartition doit contenir trois catégories cohérentes avec le total.</p> : null}
-        </div>
-      </CmmDisclosure>
+
     </section>
   );
 }

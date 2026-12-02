@@ -14,7 +14,8 @@ const attendanceEntry = (id: string, status: ActionAttendanceEntryRow["attendanc
   id, action_id: "action-1", display_label: "Alex Martin", clerk_user_id: null, provenance: "organizer_entry",
   attendance_status: status, observed_at: status === "unknown" ? null : "2026-11-23T09:00:00.000Z",
   created_by: "organizer-1", created_at: "2026-11-23T08:00:00.000Z", updated_at: "2026-11-23T08:00:00.000Z",
-  updated_by: "organizer-1", revision: 1, planning_structure_key: null, planning_slot_ordinal: null, is_planned_slot: false, deleted_at: null, deleted_by: null,
+  updated_by: "organizer-1", revision: 1, planning_structure_key: null, planning_slot_ordinal: null, is_planned_slot: false,
+  demographic_category: null, demographic_category_source: null, deleted_at: null, deleted_by: null,
 });
 
 const entries = [attendanceEntry("entry-a", "unknown"), attendanceEntry("entry-b", "present"), attendanceEntry("entry-c", "absent")];
