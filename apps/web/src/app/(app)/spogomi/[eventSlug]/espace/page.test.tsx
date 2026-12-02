@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getSupabaseServerClient: vi.fn(),
   resolveSpogomiEventAccessBySlug: vi.fn(),
   loadSpogomiFieldOperationsAccess: vi.fn(),
+  loadSpogomiEventQuizInspection: vi.fn(),
 }));
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.requireAuthenticatedAccess, getCurrentUserActiveRole: mocks.getCurrentUserActiveRole }));
@@ -21,11 +22,12 @@ vi.mock("@/lib/spogomi/authorization", () => ({
 vi.mock("@/lib/spogomi/field-operations-service", () => ({
   loadSpogomiFieldOperationsAccess: mocks.loadSpogomiFieldOperationsAccess,
 }));
+vi.mock("@/lib/spogomi/quiz-inspection-service", () => ({ loadSpogomiEventQuizInspection: mocks.loadSpogomiEventQuizInspection }));
 vi.mock("@/components/spogomi/spogomi-preparation-workspace", () => ({
   SpogomiPreparationWorkspace: ({ eventId }: { eventId: string }) => React.createElement("div", { "data-event-id": eventId }),
 }));
 vi.mock("@/components/spogomi/spogomi-event-cockpit", () => ({
-  SpogomiEventCockpit: ({ event }: { event: { id: string } }) => React.createElement("div", { "data-event-id": event.id }),
+  SpogomiEventCockpit: ({ event, quizInspection }: { event: { id: string }; quizInspection?: unknown[] }) => React.createElement("div", { "data-event-id": event.id, "data-quiz-inspection-count": quizInspection?.length ?? "absent" }),
 }));
 
 import SpogomiEventSpacePage from "./page";
@@ -36,6 +38,7 @@ describe("/spogomi/[eventSlug]/espace", () => {
     mocks.getCurrentUserActiveRole.mockResolvedValue("benevole");
     mocks.getSupabaseServerClient.mockReturnValue({ server: true });
     mocks.loadSpogomiFieldOperationsAccess.mockResolvedValue(null);
+    mocks.loadSpogomiEventQuizInspection.mockResolvedValue([{ id: "division-1", type: "casual" }]);
   });
 
   it("requires authentication before reading organizer ownership", async () => {
@@ -55,8 +58,10 @@ describe("/spogomi/[eventSlug]/espace", () => {
     });
     const markup = renderToStaticMarkup(await SpogomiEventSpacePage({ params: Promise.resolve({ eventSlug: "paris-2026" }) }));
     expect(markup).toContain('data-event-id="event-1"');
+    expect(markup).toContain('data-quiz-inspection-count="1"');
     expect(markup).toContain('href="/spogomi/mes-evenements"');
     expect(mocks.resolveSpogomiEventAccessBySlug).toHaveBeenCalledWith({ supabase: { server: true }, eventSlug: "paris-2026", userId: "user-1" });
+    expect(mocks.loadSpogomiEventQuizInspection).toHaveBeenCalledWith({ supabase: { server: true }, eventId: "event-1" });
   });
 
   it("allows an active observer without exposing organizer reads", async () => {
@@ -68,6 +73,8 @@ describe("/spogomi/[eventSlug]/espace", () => {
     });
     const markup = renderToStaticMarkup(await SpogomiEventSpacePage({ params: Promise.resolve({ eventSlug: "paris-2026" }) }));
     expect(markup).toContain('data-event-id="event-1"');
+    expect(markup).toContain('data-quiz-inspection-count="absent"');
+    expect(mocks.loadSpogomiEventQuizInspection).not.toHaveBeenCalled();
     expect(mocks.resolveSpogomiEventAccessBySlug).toHaveBeenCalled();
   });
 
@@ -82,6 +89,8 @@ describe("/spogomi/[eventSlug]/espace", () => {
     const markup = renderToStaticMarkup(await SpogomiEventSpacePage({ params: Promise.resolve({ eventSlug: "paris-2026" }) }));
 
     expect(markup).toContain('data-event-id="event-1"');
+    expect(markup).toContain('data-quiz-inspection-count="absent"');
+    expect(mocks.loadSpogomiEventQuizInspection).not.toHaveBeenCalled();
     expect(mocks.loadSpogomiFieldOperationsAccess).toHaveBeenCalledWith({ supabase: { server: true }, eventId: "event-1", userId: "checkin-1" });
     expect(mocks.resolveSpogomiEventAccessBySlug).toHaveBeenCalledWith({ supabase: { server: true }, eventSlug: "paris-2026", userId: "checkin-1" });
   });

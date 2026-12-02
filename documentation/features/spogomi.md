@@ -553,3 +553,9 @@ La rubrique sépare les guides CleanMyMap des références publiées et du règl
 Les formulaires de quiz participant et arbitre renvoient vers leurs guides généraux dans `/spogomi/reglements-documents`, avec le format choisi. La bibliothèque décrit les thèmes, les seuils et les limites de tentatives des contrats existants, sans exposer de corrections privées. Les quiz conservent leurs consignes, erreurs, progression et actions sur place.
 
 La fiche publique d’événement montre la référence et la version de la division sélectionnée uniquement lorsque son règlement est marqué complet et que sa référence est une URL HTTPS publiable. Dans les autres cas, elle indique que le règlement applicable n’est pas disponible et ne propose que le guide général étiqueté comme tel. La fiche conserve ses informations de sécurité, ses contacts et son assistance.
+
+### Cockpit organisateur : inspection des quiz SPOGOMI
+
+L’onglet « Quiz » de `/spogomi/[eventSlug]/espace` est exposé uniquement lorsque la capacité événementielle `manage` est vérifiée côté serveur. Les définitions sont chargées division par division au moyen des générateurs canoniques des quiz participant et arbitre. Les validateurs existants retirent les clés de correction et les réponses correctes avant leur projection; l’aperçu ne soumet aucune réponse et ne crée ni tentative, ni preuve, ni candidature.
+
+Pour chaque division Casual ou World Cup, l’onglet affiche disponibilité, versions, source, nombre de questions quand le contrat les fournit, seuils et propositions de réponse, avec les questions critiques identifiées. Une indisponibilité affiche les éléments incomplets ou non vérifiés et un lien vers les paramètres. L’onglet utilise la navigation habituelle du cockpit et conserve la confirmation requise lorsqu’un brouillon d’équipe n’est pas enregistré.

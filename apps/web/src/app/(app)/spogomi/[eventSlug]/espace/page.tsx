@@ -7,6 +7,7 @@ import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { hasSpogomiCapability, resolveSpogomiEventAccessBySlug } from "@/lib/spogomi/authorization";
 import { loadSpogomiFieldOperationsAccess } from "@/lib/spogomi/field-operations-service";
+import { loadSpogomiEventQuizInspection } from "@/lib/spogomi/quiz-inspection-service";
 
 type Props = { params: Promise<{ eventSlug: string }> };
 
@@ -35,6 +36,9 @@ export default async function SpogomiEventSpacePage({ params }: Props) {
   const effectiveEvent = eventAccess?.event ?? fieldOperationsAccess?.event;
   if (!effectiveEvent) notFound();
   const activeRole = await getCurrentUserActiveRole();
+  const quizInspection = eventAccess && hasSpogomiCapability(eventAccess, "manage")
+    ? await loadSpogomiEventQuizInspection({ supabase: getSupabaseServerClient(true), eventId: String(effectiveEvent.id) })
+    : undefined;
 
   return (
     <>
@@ -61,6 +65,7 @@ export default async function SpogomiEventSpacePage({ params }: Props) {
         reviewerRoles={eventAccess?.reviewerRoles ?? []}
         fieldCapabilities={fieldOperationsAccess ? [...fieldOperationsAccess.capabilities] : []}
         activeRole={activeRole}
+        quizInspection={quizInspection}
       />
     </>
   );

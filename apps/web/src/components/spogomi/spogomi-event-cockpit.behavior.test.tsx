@@ -42,15 +42,15 @@ describe("SpogomiEventCockpit draft navigation", () => {
     expect(workspaceMounts).toBe(1);
     expect(renderer.root.findByProps({ "data-workspace-section": "teams" })).toBeTruthy();
 
-    const settingsLink = renderer.root.findAllByType("a").find((link) => link.props.href === "#settings");
-    act(() => { settingsLink?.props.onClick({ preventDefault: () => undefined }); });
+    const quizLink = renderer.root.findAllByType("a").find((link) => link.props.href === "#quiz");
+    act(() => { quizLink?.props.onClick({ preventDefault: () => undefined }); });
     expect(renderer.root.findByProps({ role: "alert" })).toBeTruthy();
     expect(renderer.root.findByProps({ "data-workspace-section": "teams" })).toBeTruthy();
 
     const saveAndLeave = renderer.root.findAllByType("button").find((button) => button.props.children === "Enregistrer puis continuer");
     await act(async () => { await saveAndLeave?.props.onClick(); });
     expect(controls.save).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findByProps({ "data-workspace-section": "settings" })).toBeTruthy();
+    expect(renderer.root.findAllByType("a").find((link) => link.props.href === "#quiz")?.props["aria-current"]).toBe("page");
     expect(workspaceMounts).toBe(1);
     renderer.unmount();
   });

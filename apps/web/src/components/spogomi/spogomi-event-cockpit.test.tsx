@@ -32,7 +32,7 @@ function navigationSections(markup: string): string[] {
 describe("SpogomiEventCockpit", () => {
   it("keeps a persistent direct-link navigation and exposes all organizer sections", () => {
     const markup = renderToStaticMarkup(<SpogomiEventCockpit event={event} role="organizer" capabilities={["manage", "manage_help_proposals", "observe", "arbitrate", "assign_event_access"]} />);
-    for (const section of ["presentation", "teams", "attendance", "results", "arbitration", "bilan", "settings", "help_proposals"]) {
+    for (const section of ["presentation", "teams", "attendance", "results", "arbitration", "bilan", "quiz", "settings", "help_proposals"]) {
       expect(markup).toContain(`href="#${section}"`);
       expect(markup).toContain(`id="${section}"`);
     }
@@ -55,6 +55,7 @@ describe("SpogomiEventCockpit", () => {
     expect(markup).toContain('href="#arbitration"');
     expect(markup).not.toContain('href="#bilan"');
     expect(markup).not.toContain('href="#settings"');
+    expect(markup).not.toContain('href="#quiz"');
     expect(markup).toContain('id="arbitration"');
   });
 
@@ -68,6 +69,7 @@ describe("SpogomiEventCockpit", () => {
     expect(markup).toContain('id="arbitration"');
     expect(markup).not.toContain('href="#bilan"');
     expect(markup).not.toContain('href="#settings"');
+    expect(markup).not.toContain('href="#quiz"');
   });
 
   it("cumulates check-in and observer sections without exposing arbitration", () => {
@@ -78,6 +80,7 @@ describe("SpogomiEventCockpit", () => {
     expect(markup).not.toContain('href="#arbitration"');
     expect(markup).not.toContain('href="#bilan"');
     expect(markup).not.toContain('href="#settings"');
+    expect(markup).not.toContain('href="#quiz"');
   });
 
   it("cumulates referee and observer sections without duplicating shared results", () => {
