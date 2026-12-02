@@ -174,19 +174,27 @@ function IdentityFieldGrid({
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <FieldShell label="Référent">
-        <input
-          value={creatorDisplayName}
-          readOnly
-          aria-readonly="true"
-          data-clerk-user-id={userMetadata.userId}
-          className="w-full rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] px-4 py-3 text-sm font-medium text-emerald-950 outline-none transition focus:border-emerald-400 focus:bg-white"
-        />
-        {creatorHandle ? <span className="mt-1 block text-xs text-emerald-950">@{creatorHandle}</span> : null}
-      </FieldShell>
+      <div className="min-w-0 md:col-span-2">
+        <p className="cmm-field-label">Référent</p>
+        <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-slate-200 py-1.5">
+          <span className="text-sm font-semibold text-slate-900" data-clerk-user-id={userMetadata.userId}>{creatorDisplayName}</span>
+          {creatorHandle ? <span className="text-xs text-slate-600">@{creatorHandle}</span> : null}
+        </div>
+      </div>
 
-      <div>
-        {organizationScoped ? <FieldShell label={organizerPresentation.label}><input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-emerald-950" /></FieldShell> : <OrganizerCombobox
+      <div className="min-w-0 md:col-span-2">
+        {organizationScoped ? <div className="h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-950" aria-label="Type d’organisation vérifiée">Entreprise vérifiée</div> : <ActionOrganizerTypeChoices
+          value={form.organizerType}
+          onChange={(organizerType) => updateField("organizerType", organizerType)}
+          required
+          invalid={missingOrganizerType}
+          describedBy={missingOrganizerType ? "before-organizer-type-error" : undefined}
+        />}
+        {missingOrganizerType ? <span id="before-organizer-type-error" className="block text-xs font-medium text-rose-700">Sélectionnez un type de structure.</span> : null}
+      </div>
+
+      <div className="min-w-0 md:col-span-2">
+        {organizationScoped ? <FieldShell label={organizerPresentation.label}><input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-950" /></FieldShell> : <OrganizerCombobox
           id="before-organizer-structure"
           organizerType={form.organizerType}
           organizerId={form.organizerId}
@@ -196,6 +204,7 @@ function IdentityFieldGrid({
           activeRole={userMetadata.activeRole}
           label={organizerPresentation.label}
           description={organizerPresentation.description}
+          appearance="neutral"
           onChange={handleOrganizerChange}
           isExistingAction={isExistingAction}
           required
@@ -203,17 +212,6 @@ function IdentityFieldGrid({
           describedBy={missingAssociation ? "before-organizer-structure-error" : undefined}
         />}
         {missingAssociation ? <span id="before-organizer-structure-error" className="block text-xs font-medium text-rose-700">Renseignez un organisateur.</span> : null}
-      </div>
-
-      <div className="md:col-span-2">
-        {organizationScoped ? <div className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-950" aria-label="Type d’organisation vérifiée">Entreprise vérifiée</div> : <ActionOrganizerTypeChoices
-          value={form.organizerType}
-          onChange={(organizerType) => updateField("organizerType", organizerType)}
-          required
-          invalid={missingOrganizerType}
-          describedBy={missingOrganizerType ? "before-organizer-type-error" : undefined}
-        />}
-        {missingOrganizerType ? <span id="before-organizer-type-error" className="block text-xs font-medium text-rose-700">Sélectionnez un type de structure.</span> : null}
       </div>
 
     </div>

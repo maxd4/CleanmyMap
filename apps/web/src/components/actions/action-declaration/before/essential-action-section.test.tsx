@@ -82,8 +82,9 @@ describe("EssentialActionSection", () => {
     };
     const markup = renderEssential(form);
 
-    expect(markup).not.toContain('id="before-action-event-start"');
-    expect(markup).not.toContain('id="before-action-event-end"');
+    expect(markup).toContain('id="before-action-event-start"');
+    expect(markup).toContain('id="before-action-event-end"');
+    expect(markup).toContain('>Créneau global enregistré</span>');
     expect(markup).not.toContain('id="before-arrival-location"');
     expect(markup).not.toContain("aucune arrivée pour une boucle");
   });

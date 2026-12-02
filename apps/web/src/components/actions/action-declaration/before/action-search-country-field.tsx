@@ -21,7 +21,7 @@ export function ActionSearchCountryField({
   onChange: (countryCode: CountryCode) => void;
 }) {
   return (
-    <div className="w-full min-w-32 max-w-48">
+    <div className="w-full min-w-32">
       <CmmField
         id="action-search-country"
         label="Pays"

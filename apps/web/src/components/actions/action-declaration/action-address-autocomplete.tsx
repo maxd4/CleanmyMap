@@ -22,6 +22,7 @@ export type ActionAddressAutocompleteProps = {
   hideLabel?: boolean;
   countryCode?: CountryCode;
   coordinates?: ActionLocationCoordinates | null;
+  appearance?: "default" | "neutral";
 };
 
 export function ActionAddressAutocomplete({
@@ -40,12 +41,13 @@ export function ActionAddressAutocomplete({
   hideLabel = false,
   countryCode,
   coordinates,
+  appearance = "default",
 }: ActionAddressAutocompleteProps) {
   const behavior = useActionAddressAutocomplete({ value, onChange, countryCode });
 
   return (
-    <div className="block space-y-1.5">
-      <span className={hideLabel ? "sr-only" : "flex items-center gap-1.5 text-xs font-medium text-emerald-950"}>
+    <div className="cmm-field">
+      <span className={hideLabel ? "sr-only" : appearance === "neutral" ? "cmm-field-label" : "flex items-center gap-1.5 text-xs font-medium text-emerald-950"}>
         <label htmlFor={id}>{label}</label>
         {optional ? <span className="rounded-full bg-[#ECF8EF] px-1.5 py-0.5 cmm-text-caption text-emerald-950">optionnel</span> : null}
       </span>
@@ -57,7 +59,7 @@ export function ActionAddressAutocomplete({
           type="text"
           autoComplete="off"
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl border border-emerald-200/70 bg-[#F3FBF6] pl-9 pr-10 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-900 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15"
+          className={cn("h-11 w-full rounded-xl border pl-9 pr-10 text-sm font-medium outline-none transition focus:ring-2", appearance === "neutral" ? "border-slate-300 bg-white text-slate-950 placeholder:text-slate-500 focus:border-emerald-600 focus:ring-emerald-500/20" : "border-emerald-200/70 bg-[#F3FBF6] text-emerald-950 placeholder:text-emerald-900 focus:border-sky-400 focus:ring-sky-500/15")}
           value={value}
           required={required}
           role="combobox"

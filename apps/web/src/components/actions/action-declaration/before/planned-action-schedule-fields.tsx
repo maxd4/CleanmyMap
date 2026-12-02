@@ -35,9 +35,9 @@ export function ScheduleFields({
     : temporalIssues.find((issue) => issue.field === "durationMinutes")?.message;
 
   return (
-    <fieldset className="rounded-3xl border border-emerald-200/70 bg-white/75 p-4 md:p-5">
-      <legend className="px-2 text-sm font-black text-emerald-950">Date et horaires</legend>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <fieldset className="min-w-0 space-y-3 border-0 p-0">
+      <legend className="text-base font-black text-emerald-950">Date et horaires</legend>
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1.2fr]">
         <CmmField
           id="before-action-date"
           label="Date prévue"
@@ -145,15 +145,15 @@ export function ActionDurationFields({
   }
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-1.5 border-0 p-0 pt-0.5">
       <legend className="cmm-field-label">Durée estimée</legend>
-      <div className="grid grid-cols-2 gap-2">
-        <CmmField id={`${id}-hours`} label="Heures">
-          <CmmInput type="number" min="0" max="24" step="1" inputMode="numeric" value={hours} onChange={(event) => updateDuration(event.target.value, minutes)} aria-describedby={describedBy} />
-        </CmmField>
-        <CmmField id={`${id}-minutes`} label="Minutes">
-          <CmmInput type="number" min="0" max="59" step="1" inputMode="numeric" value={minutes} onChange={(event) => updateDuration(hours, event.target.value)} aria-describedby={describedBy} />
-        </CmmField>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5">
+        <label htmlFor={`${id}-hours`} className="sr-only">Heures</label>
+        <CmmInput id={`${id}-hours`} type="number" min="0" max="24" step="1" inputMode="numeric" value={hours} onChange={(event) => updateDuration(event.target.value, minutes)} aria-describedby={describedBy} />
+        <span aria-hidden="true" className="text-sm font-semibold text-slate-600">h</span>
+        <label htmlFor={`${id}-minutes`} className="sr-only">Minutes</label>
+        <CmmInput id={`${id}-minutes`} type="number" min="0" max="59" step="1" inputMode="numeric" value={minutes} onChange={(event) => updateDuration(hours, event.target.value)} aria-describedby={describedBy} />
+        <span aria-hidden="true" className="text-sm font-semibold text-slate-600">min</span>
       </div>
       {error ? <p className="cmm-field-error" id={errorId} role="alert">{error}</p> : null}
     </fieldset>

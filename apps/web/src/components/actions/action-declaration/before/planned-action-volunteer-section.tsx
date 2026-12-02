@@ -82,9 +82,9 @@ export function VolunteerForecast({
   splitDetail: string;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
       <CmmField
-        className="max-w-48"
+        className="min-w-0"
         id="before-volunteers-count"
         label="Bénévoles attendus (facultatif)"
         error={hasValidationIssue(validationIssueFields, "volunteersCount") ? "Indiquez un entier d’au moins 1." : undefined}
@@ -103,7 +103,7 @@ export function VolunteerForecast({
         summary={<ActionFormDisclosureSummary label="Répartition facultative" detail={splitDetail} />}
         tone="emerald"
         size="sm"
-        className={hasValidationIssue(validationIssueFields, "volunteerParticipation") ? "ring-2 ring-rose-400/20" : undefined}
+        className={hasValidationIssue(validationIssueFields, "volunteerParticipation") ? "ring-2 ring-rose-400/20" : "min-w-0"}
       >
         <div className="space-y-3">
           <p className="text-sm text-emerald-950">La somme doit égaler le total.</p>

@@ -122,16 +122,18 @@ export function MeetingLocationFields({
 
   return (
     <div className="space-y-2">
-      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <ActionAddressAutocomplete
           id="before-departure-location"
-          label="Lieu d’action et point de rendez-vous"
+          label={<span>Lieu d’action et point de rendez-vous<RequiredMark /></span>}
           helperText="Adresse du lieu d’action."
           placeholder="Adresse, lieu ou entrée principale"
           value={form.departureLocationLabel}
+          required
           coordinates={coordinates}
           onChange={updateDepartureLocation}
           countryCode={countryCode}
+          appearance="neutral"
           ariaInvalid={missingDeparture}
           ariaDescribedBy={missingDeparture ? "before-departure-location-error" : undefined}
         />
@@ -170,6 +172,7 @@ export function RouteDestinationField({
         onChange={(value, coordinates) => updateFields?.({ arrivalLocationLabel: value, arrivalCoordinates: coordinates ?? null })}
         countryCode={countryCode}
         helperText="Adresse exacte de l’arrivée"
+        appearance="neutral"
         ariaInvalid={missingArrival}
         ariaDescribedBy={missingArrival ? "before-arrival-location-error" : undefined}
       />

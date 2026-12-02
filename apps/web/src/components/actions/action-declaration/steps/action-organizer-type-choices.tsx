@@ -57,8 +57,7 @@ export function ActionOrganizerTypeChoices({ value, required, invalid, described
       className="min-w-0 space-y-2"
     >
       <legend className="text-xs font-semibold text-emerald-950">
-        Type de structure{required ? <span aria-hidden="true"> *</span> : null}
-        {required ? <span className="ml-2 text-xs font-semibold text-rose-700">Obligatoire</span> : null}
+        Type de structure{required ? <span className="cmm-field-required"> (requis)</span> : null}
       </legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {organizerTypeOrder.map((organizerType) => (

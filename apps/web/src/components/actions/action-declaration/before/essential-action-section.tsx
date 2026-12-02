@@ -4,7 +4,7 @@ import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import { MeetingLocationFields } from "./planned-action-location-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
-import { hasValidationIssue, RequiredMark, type BaseSectionProps } from "./section-contract";
+import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { VolunteerForecast } from "./planned-action-volunteer-section";
 import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
@@ -40,23 +40,25 @@ export function EssentialActionSection({
   const splitDetail = getVolunteerParticipationDisclosureDetail(form);
   return (
     <CmmCard tone="slate" variant="default" size="md">
-      <div className="space-y-3">
-        <ActionTypeChoices
-          plannedObjective={form.plannedObjective}
-          plogging={form.plogging}
-          onChange={(choice) => {
-            const updates = getActionTypeFormUpdates(choice);
-            if (updateFields) updateFields(updates);
-            else for (const [field, value] of Object.entries(updates)) updateField(field as keyof typeof form, value as never);
-          }}
-        />
+      <div className="divide-y divide-slate-200/80">
+        <div className="space-y-3 pb-4">
+          <ActionTypeChoices
+            plannedObjective={form.plannedObjective}
+            plogging={form.plogging}
+            onChange={(choice) => {
+              const updates = getActionTypeFormUpdates(choice);
+              if (updateFields) updateFields(updates);
+              else for (const [field, value] of Object.entries(updates)) updateField(field as keyof typeof form, value as never);
+            }}
+          />
 
-        <section className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(18rem,1fr)]">
+          <section className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(18rem,1fr)]">
             <CmmField
               className="w-full"
               id="before-action-title"
-              label={<span>Titre de l’action<RequiredMark /></span>}
+              label="Titre de l’action"
+              required
               error={missingTitle ? "Indiquez un titre avant d’enregistrer." : undefined}
             >
               <CmmInput
@@ -65,26 +67,29 @@ export function EssentialActionSection({
                 onChange={(event) => updateField("actionTitle", event.target.value)}
                 placeholder="Ex. Nettoyage des berges"
               />
-            </CmmField>
-            <CmmField id="before-action-short-description" label="Description courte" className="w-full">
-              <CmmInput
-                type="text"
-                value={form.shortDescription}
-                onChange={(event) => updateField("shortDescription", event.target.value)}
-                placeholder="Ex. Ramassage des déchets sur le secteur nord."
-              />
-            </CmmField>
-          </div>
+              </CmmField>
+              <CmmField id="before-action-short-description" label="Description courte" className="w-full">
+                <CmmInput
+                  type="text"
+                  value={form.shortDescription}
+                  onChange={(event) => updateField("shortDescription", event.target.value)}
+                  placeholder="Ex. Ramassage des déchets sur le secteur nord."
+                />
+              </CmmField>
+            </div>
+          </section>
+        </div>
+
+        <section className="py-4">
+          <ScheduleFields
+            form={form}
+            updateField={updateField}
+            hasAttemptedSubmit={hasAttemptedSubmit}
+            validationIssueFields={validationIssueFields}
+          />
         </section>
 
-        <ScheduleFields
-          form={form}
-          updateField={updateField}
-          hasAttemptedSubmit={hasAttemptedSubmit}
-          validationIssueFields={validationIssueFields}
-        />
-
-        <section aria-labelledby="before-essential-location" className="space-y-2">
+        <section aria-labelledby="before-essential-location" className="space-y-2 py-4">
           <h4 id="before-essential-location" className="text-base font-black text-emerald-950">Lieu et rendez-vous</h4>
           <MeetingLocationFields
             form={form}
@@ -97,8 +102,7 @@ export function EssentialActionSection({
           />
         </section>
 
-        <section className="space-y-2">
-          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_12rem]">
+        <section className="space-y-2 py-4">
           <IdentityAndSharingSection
             form={form}
             updateField={updateField}
@@ -113,11 +117,14 @@ export function EssentialActionSection({
             validationIssueFields={validationIssueFields}
             isExistingAction={isExistingAction}
           />
-          <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
-          </div>
         </section>
 
-        <section className="space-y-2">
+        <section aria-labelledby="before-essential-participants" className="space-y-2 py-4">
+          <h4 id="before-essential-participants" className="text-base font-black text-emerald-950">Participants</h4>
+          <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
+        </section>
+
+        <section className="space-y-2 py-4">
           <InterventionModeFields form={form} updateFields={updateFields} />
         </section>
 

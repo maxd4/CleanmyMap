@@ -29,6 +29,7 @@ type OrganizerComboboxProps = {
   compact?: boolean;
   label?: string;
   description?: string;
+  appearance?: "default" | "neutral";
   organizerReferenceStatus?: OrganizerReferenceStatus | null;
 };
 
@@ -153,6 +154,7 @@ export function OrganizerCombobox({
   compact = false,
   label,
   description,
+  appearance = "default",
   organizerReferenceStatus,
 }: OrganizerComboboxProps) {
   const listboxId = useId();
@@ -305,6 +307,7 @@ export function OrganizerCombobox({
       compact={compact}
       label={label}
       description={description}
+      appearance={appearance}
       organizerReferenceStatus={organizerReferenceStatus}
     />
   );
@@ -345,6 +348,7 @@ function OrganizerComboboxView({
   compact,
   label,
   description,
+  appearance = "default",
   organizerReferenceStatus,
 }: {
   id: string;
@@ -381,13 +385,14 @@ function OrganizerComboboxView({
   compact: boolean;
   label?: string;
   description?: string;
+  appearance?: "default" | "neutral";
   organizerReferenceStatus?: OrganizerReferenceStatus | null;
 }) {
   const declareOptionVisible = Boolean(value.trim()) && !suggestions.some((suggestion) => normalizeOrganizerName(suggestion.name) === normalizeOrganizerName(value));
   return (
     <div className="relative space-y-1.5">
       <label htmlFor={id} className={compact ? "sr-only" : "block text-xs font-semibold text-emerald-900/75"}>
-        {label ?? "Organisateur"} <span aria-hidden="true">{required ? "*" : ""}</span>
+        {label ?? "Organisateur"}{required ? appearance === "neutral" ? <span className="cmm-field-required"> (requis)</span> : <span aria-hidden="true"> *</span> : null}
       </label>
       <input
         ref={inputRef}
@@ -409,7 +414,7 @@ function OrganizerComboboxView({
         onFocus={onFocus}
         onBlur={onBlur}
         onKeyDown={onKeyDown}
-        className={cn("min-h-12 w-full rounded-xl border bg-[#F3FBF6] px-3.5 text-sm font-medium text-emerald-950 outline-none transition placeholder:text-emerald-950 placeholder:opacity-100 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : "border-emerald-200/70")}
+        className={cn("min-h-11 w-full rounded-xl border px-3 text-sm font-medium outline-none transition placeholder:opacity-100 focus:ring-2", appearance === "neutral" ? "bg-white text-slate-950 placeholder:text-slate-500 focus:border-emerald-600 focus:ring-emerald-500/20" : "bg-[#F3FBF6] text-emerald-950 placeholder:text-emerald-950 focus:border-emerald-400 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : appearance === "neutral" ? "border-slate-300" : "border-emerald-200/70")}
       />
       {value.trim() ? <p role="status" className="text-xs text-emerald-900">{organizerId || organizerReferenceStatus === "referenced" ? "Référencé · structure de l’annuaire" : organizerReferenceStatus === "declared_unreferenced" ? "Déclaré, non référencé · conservé avec cette action" : "Saisie en cours · choisissez une suggestion ou confirmez la valeur déclarée."}</p> : null}
       {open && !spontaneous ? (
