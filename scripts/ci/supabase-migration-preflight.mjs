@@ -25,10 +25,10 @@ const PREFLIGHT_STATUSES = Object.freeze(["ALIGNED", "READY_TO_APPLY", "BLOCKED"
 export const READ_ONLY_COMMANDS = Object.freeze([
   ["projects", "list", "--output", "json"],
   ["branches", "list", "--project-ref", "<linked-ref>", "--output", "json"],
-  ["migration", "list", "--linked", "--output-format", "json"],
-  ["db", "push", "--dry-run", "--output-format", "json"],
-  ["db", "advisors", "--linked", "--type", "security", "--level", "info", "--fail-on", "none", "--output-format", "json"],
-  ["db", "advisors", "--linked", "--type", "performance", "--level", "info", "--fail-on", "none", "--output-format", "json"],
+  ["migration", "list", "--project-ref=<linked-ref>", "--output-format", "json"],
+  ["db", "push", "--dry-run", "--project-ref=<linked-ref>", "--output-format", "json"],
+  ["db", "advisors", "--linked", "--project-ref=<linked-ref>", "--type", "security", "--level", "info", "--fail-on", "none", "--output-format", "json"],
+  ["db", "advisors", "--linked", "--project-ref=<linked-ref>", "--type", "performance", "--level", "info", "--fail-on", "none", "--output-format", "json"],
 ]);
 
 function normalizeMigrationId(value) {
@@ -593,7 +593,7 @@ function readApplicationSource() {
 }
 
 export function buildReadOnlyCommandArgs(projectRef) {
-  return READ_ONLY_COMMANDS.map((args) => args.map((arg) => arg === "<linked-ref>" ? projectRef : arg));
+  return READ_ONLY_COMMANDS.map((args) => args.map((arg) => arg.replaceAll("<linked-ref>", projectRef)));
 }
 
 export function runPreflight({ argv = process.argv.slice(2), env = process.env, runner = runSupabase, migrationRoot = migrationsRoot } = {}) {

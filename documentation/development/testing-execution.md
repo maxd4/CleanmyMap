@@ -502,6 +502,13 @@ valide l'inventaire Web complet. La preuve sépare le diff Git réel du scope
 `WEB_INVENTORY`; elle ne requiert ni FULL ni une campagne Mobile, Python, E2E ou
 de couverture globale.
 
+Lorsqu'une preuve DEPLOY doit être produite dans un `DYNAMIC_CANDIDATE`, lancer
+le runner avec `--dependency-mode=isolated` : les builds Web et les exécutables
+Vitest doivent résoudre leurs dépendances depuis l'arbre candidat. Fournir
+`SUPABASE_PROJECT_REF` dans l'environnement du runner; le préflight transmet
+explicitement cette référence aux contrôles Supabase en lecture seule et ne
+dépend pas du marqueur de liaison local ignoré.
+
 Pour publier automatiquement la candidate validée sur `origin/main`, le
 workflow explicite ajoute une attribution complète des fichiers du chantier :
 

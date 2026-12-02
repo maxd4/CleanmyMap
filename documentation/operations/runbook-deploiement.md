@@ -92,7 +92,8 @@ exécuter la validation `DEPLOY` et le déploiement CLI exclusivement sur l'arbr
 Git publié (`DYNAMIC_CANDIDATE` sous `artifacts/validation/prepush-candidate/<sha>/`) :
 
 ```powershell
-node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=reuse -- run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json> --validate-web-inventory
+$env:SUPABASE_PROJECT_REF='<project-ref-supabase-verifie>'
+node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=isolated -- run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json> --validate-web-inventory
 npm run release:check -- --sha=<sha-candidat> --target=production --profile=deploy
 node scripts/ci/run-dynamic-candidate-check.mjs --ref=<sha-candidat> --command=vercel --dependency-mode=reuse -- deploy --prod --skip-domain --yes --scope maxdperso
 ```

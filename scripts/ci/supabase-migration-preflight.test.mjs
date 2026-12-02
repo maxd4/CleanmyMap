@@ -214,6 +214,9 @@ test("exposes only read-only Supabase commands", () => {
   assert.equal(rendered.includes("migration repair"), false);
   assert.equal(rendered.includes("reset"), false);
   assert.equal(rendered.includes("db push --dry-run"), true);
+  assert.equal(rendered.includes("--project-ref=aaaaaaaaaaaaaaaaaaaa"), true);
+  assert.equal(commands[2].includes("--linked"), false);
+  assert.equal(commands[3].includes("--linked"), false);
   assert.deepEqual(commands[2].slice(-2), ["--output-format", "json"]);
   assert.deepEqual(commands[3].slice(-2), ["--output-format", "json"]);
 });
