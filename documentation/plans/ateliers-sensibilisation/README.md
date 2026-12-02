@@ -1,61 +1,46 @@
 # Ateliers de sensibilisation CleanMyMap
 
-> **Statut : `PLAN`.** Fiches de préparation et non preuves de séances réalisées.
-> **Dépôt consulté :** `maxd4/CleanmyMap`, `main`, SHA `4548c8f0ec695424903dff85fc293c38eb03beb3` (13 novembre 2026).
+**Statut : PLAN / INVENTAIRE PRODUIT.** Projection documentaire de « Synthèse idées ateliers de sensibilisation CMM », document Google Docs de référence consulté le 3 décembre 2026 (dernière modification observée le 29 novembre 2026). Les vingt concepts sont documentés, pas des séances réalisées, des offres contractualisées ni des fonctionnalités numériques disponibles.
 
-## Registre
+## Responsabilités et sources
 
-| Fiche | Source Culture-ActionS | Source budget | Public initial |
-| --- | --- | --- | --- |
-| [01 Basket du tri](01-basket-du-tri.md) | Atelier 1 | A2 | Primaire |
-| [02 Jeux de cartes environnementaux](02-jeux-de-cartes-environnement.md) | Atelier 2 | A5 | Primaire |
-| [03 Bac à mégots gradué](03-bac-a-megots-gradue.md) | Atelier 3 | A1 | Collège |
-| [04 Quiz et Petit Bac](04-quiz-et-petit-bac.md) | Atelier 4 | A4 | Collège / lycée |
-| [05 Botanique et bouturage](05-botanique-et-bouturage.md) | Atelier 5 | A3 | Lycée |
-| [06 Chasse aux cartes déchets à Sceaux](06-chasse-aux-dechets-sceaux.md) | Hors programme initial | Non budgété | Collège et plus, à confirmer |
+- Google Drive privé `cleanmymap/ateliers` : synthèse canonique des concepts, guide opérationnel, fiches, matériels, budgets, veille, contacts, droits et organisation. Les documents originaux se recherchent par leur titre via le connecteur autorisé ; aucun identifiant ni lien Drive privé n'est publié.
+- GitHub : catalogue produit concis, contrats logiciels et preuves, sans fiches d'animation, listes nominatives, devis ou copies de supports externes. Le code et les fiches CURRENT demeurent l'autorité du runtime.
+- [Mode École CURRENT](../../pages_site/routes/05-apprendre/learn-ecole/learn-ecole-README.md), [plan de l'atelier 04 et futur Mode Ateliers](./04-quiz-et-petit-bac.md), [frontière des ressources](./ressources/README.md) et [roadmap produit priorisée](../../product/roadmap-priorisee.md).
 
-**Ne pas confondre les numéros :** la candidature et le budget A1 à A5 n'emploient pas le même ordre. Le programme Culture-ActionS envisage trois cleanwalks et cinq ateliers de janvier à juin 2027, sous conditions de financement, autorisations et groupes disponibles. Le sixième atelier est une idée additionnelle, pas une dépense ou activité déjà approuvée.
+## Catalogue de référence
 
-## Ateliers complémentaires issus de CHIKYU - PLANÈTE
+| ID | Atelier | Public indicatif | Concept |
+|---|---|---|---|
+| 01 | Basket du tri | CP–CM2 | Classer des représentations de déchets en équipes et expliquer tri local et prévention. |
+| 02 | Jeux de cartes et biodiversité | CE2–5e | Reconstituer un réseau écologique et raisonner sur une perturbation fictive. |
+| 03 | Bac à mégots et pollution de l’eau | CM2–3e | Construire une jauge avec des objets factices ; distinguer comptage, volume, concentration et incertitude. |
+| 04 | [Quiz et Petit Bac](./04-quiz-et-petit-bac.md) | 4e–Terminale ; adultes | Quiz collectif, cinq capsules et deux manches papier ; ÉcoBac est une extension physique proposée. |
+| 05 | Botanique et bouturage | CM2–Terminale | Observer les plantes, réaliser des boutures et suivre leur évolution. |
+| 06 | Chasse aux cartes déchets | CM2–Terminale | Retrouver des cartes fictives, expliquer les décisions de prévention et coopérer. |
+| 07 | Biodéchets et compostage | CE2–5e | Classer les apports et analyser les dysfonctionnements d’un composteur. |
+| 08 | Réemploi, réparation et ressourcerie | CM1–Terminale | Comparer conservation, réparation, don, réemploi et recyclage ; visite conditionnelle. |
+| 09 | Jardinage urbain et grainothèque | CP–5e | Réaliser et suivre des semis, identifier et échanger des graines. |
+| 10 | Upcycling et création artistique | CE1–Terminale | Concevoir un objet ou une création avec des matériaux réemployés et en discuter l’utilité. |
+| 11 | Propreté urbaine et métiers | CE2–Terminale | Résoudre des situations sur un quartier fictif et identifier les responsabilités des acteurs. |
+| 12 | Mini-Assemblée pour l’environnement | 4e–Terminale ; étudiants | Négocier une résolution fictive sur un thème environnemental ; co-construction SONU proposée, non acquise. |
+| 13 | Art, déchets et esprit critique | 4e–Terminale ; adultes | Distinguer observation d’une œuvre, interprétation et affirmation vérifiable. |
+| 14 | Chanson et 12 actions contre les déchets | Collège–études supérieures | Apprendre le vocabulaire anglais de la prévention et du réemploi à partir d’une chanson utilisée sous réserve des droits. |
+| 15 | Papier recyclé : de l’arbre à la forêt | Collège–études supérieures | Fabriquer une feuille et relier cycle de la matière, photosynthèse, carbone et écosystèmes forestiers. |
+| 16 | Défi ingénieurs : emballage minimal | CM2–lycée | Comparer prototypes, masse et protection d’un objet sous protocole standardisé. |
+| 17 | Détectives des chiffres écologiques | 4e–Terminale ; étudiants ; adultes | Vérifier unités, sources, périmètres et hypothèses d’affirmations environnementales. |
+| 18 | IA et environnement | À partir de la 4e | Confronter impacts, bénéfices potentiels, idées reçues et souveraineté à des sources ; pas de détection de déchets. |
+| 19 | Atelier 2tonnes | Public à confirmer avec l’association | Coorganiser l’atelier officiel avec son simulateur et un animateur habilité ; partenariat non confirmé, aucun clone. |
+| 20 | Énergies renouvelables | CM2–lycée | Présenter les principales filières puis simuler mix, intermittence et stockage avec cartes et jetons, sans maquette. |
 
-> **Statut : `PLAN / CONCEPT CHIKYU`.** Ces six fiches dérivent d'un dossier de concertation d'éco-village, et non du programme initial Culture-ActionS. Il ne s'agit ni d'un engagement d'organiser ces ateliers ni de six séances budgétées. Les durées, séquences et modules sont des **propositions de conception CleanMyMap**.
+Les ID 01 à 20 suivent la synthèse Drive. L'extension 04.2 « ÉcoBac » reste rattachée à l'atelier 04 ; ce n'est pas un 21e atelier. L'ancien emplacement 11 réservé à Mottainai n'est pas une entrée du catalogue actuel. Propreté urbaine = 11 ; Mini-Assemblée = 12. Les ateliers 16 à 20 sont des concepts en préparation. Le tableau initial de la synthèse ne renseigne que les ateliers 01 à 15 ; les publics 16 à 20 proviennent de leurs descriptions, sans inventer d'effectifs ni de budgets.
 
-| Fiche | Éléments envisagés dans le dossier | Dépendance principale |
-| --- | --- | --- |
-| [07 Biodéchets et compostage](07-biodechets-compostage.md) | Démonstrations de compostage et transformation de matière organique | Matériel sanitaire et référent compétent |
-| [08 Réemploi et Repair Café](08-reemploi-repair-cafe.md) | Réparation, réduction des emballages, prévention du gaspillage | Réparateur qualifié pour le format technique |
-| [09 Jardinage urbain](09-jardinage-urbain.md) | Nature en ville, plantations et compost | Autorisation et suivi des végétaux |
-| [10 Upcycling artistique](10-upcycling-artistique.md) | Créations à partir de matières réemployées, exposition éventuelle | Matériaux propres, artiste éventuel, droits des œuvres |
-| 11 Culture japonaise et Mottainai — prévue, fiche non rédigée | À documenter avant conception | Contenu et source à confirmer |
-| [12 Propreté urbaine et métiers](12-proprete-urbaine-metiers.md) | Métier des agents, véhicules, démonstrations et civilité | Accord du service compétent pour les démonstrations |
+## Frontière logicielle
 
-**Source commune :** CHIKYU - PLANÈTE | Dossier SPOGOMI 2027, proposition de concertation adressée à la mairie du 5e arrondissement. Aucun partenariat avec la mairie, la Direction de la Propreté et de l'Eau, le SYCTOM, ARTEMA Network ou une structure Repair Café n'est établi par ce document.
+Le Mode École actuel reste accessible via `/learn/ecole`, avec ses formats `quiz-30` et `atelier-60` pour la 6e à la 3e. Le futur catalogue Mode Ateliers et les parcours numériques ciblés sont des propositions : ne pas exposer 20 routes jouables ou imposer une parité Web/Mobile. Le plan de l'atelier 04 porte les décisions de développement encore ouvertes. Un support numérique pour la Mini-Assemblée n'est envisagé qu'après utilité démontrée par un pilote.
 
-**Éviter les doublons de comptage :** le compostage est traité dans la fiche 07 ; le jardinage utilisant du compost dans la 09 ; le réemploi/repair dans la 08 ; la création surcyclée dans la 10. La fiche 11 renvoie à ces protocoles lorsqu'elle reprend une activité déjà décrite. Une même séance ne devient pas plusieurs ateliers du seul fait qu'elle aborde plusieurs thèmes.
+Préserver les protections des mineurs et les séances collectives sans compte élève, les quiz sourcés et le refus de publier des contenus non relus. Ne pas transformer un résultat pédagogique, une jauge fictive, un prototype ou un jeu de cartes en bénéfice écologique mesuré. Les droits d'auteur, notamment œuvres, musique et supports tiers, doivent être établis avant toute publication ou exploitation.
 
-## Ressources pédagogiques externes et référence prévue
+## Maintenance
 
-Le catalogue recense [24 références de ressources externes](ressources/README.md) : 23 ont une fiche dédiée, et R22 reste une référence prévue, sans fiche rédigée ni validation de source ou de droits. Le registre ci-dessus comporte 12 entrées d'atelier : 11 fiches existent; l'atelier 11 reste prévu et sa fiche n'est pas rédigée.
-
-- [Catalogue des ressources et licences](ressources/README.md)
-- [Démarches auprès des organismes et contacts](ressources/CONTACTS_ET_DEMANDES.md)
-
-**Décision documentaire :** ne pas recopier les PDF, cartes et logos de tiers dans le dépôt. Le statut `PLAN` ne devient pas `CURRENT` sur la base d'un kit téléchargé. La première référence à consulter pour le Basket du Tri est désormais celle de la **Ville de Paris**; pour la chasse aux déchets, la **Course aux déchets** de Montpellier constitue le socle de jeu à évaluer, sans intégrer prématurément plusieurs systèmes de règles.
-
-## Contrat commun
-
-- Pour chaque séance, confirmer le responsable, l'établissement, le lieu, la date, les autorisations, l'assurance, l'encadrement, l'accessibilité et la sécurité avant annonce.
-- Employer des objets propres et réutilisables. Ne pas demander à des enfants de manipuler des mégots, seringues, verre cassé, produits chimiques ou autres déchets dangereux.
-- Distinguer les résultats pédagogiques observés des impacts environnementaux mesurés. Une carte, une bouture, un score ou un jeton n'est pas une masse collectée ni une émission évitée.
-- Enregistrer les séances effectivement tenues, les présents, incidents, coûts payés et retours anonymes. Les objectifs, chiffres de jeu, tarifs et devis non validés restent des hypothèses.
-- Les fiches ne créent ni statut légal, ni convention avec l'Académie du Climat, un rectorat ou une collectivité.
-
-## Sources et frontières
-
-- Candidature Culture-ActionS : liste initiale des cinq ateliers.
-- Budget Culture-ActionS : scénarios de séances A1 à A5 et **118,98 euros de matériel mutualisé** prévisionnel pour les cinq, sans ventilation par atelier établie ici.
-- [Roadmap hors code](../../operations/roadmap-2027-hors-code.md) : exécution, partenariats, responsabilités et preuves.
-- [Mode École CURRENT](../../pages_site/routes/05-apprendre/learn-ecole/learn-ecole-README.md) : support numérique de quiz et d'atelier de 30 ou 60 minutes pour la 6e à la 3e, distinct des animations physiques.
-- [Business model PLAN](../../product/business-model.md) : hypothèses de tarification; aucune prestation vendue n'est démontrée par ces fiches.
-
-**Activation :** définir le public et l'objectif observable, valider les sources de contenu, vérifier le matériel, expérimenter, récolter un retour réel puis réviser la fiche sans présenter un plan comme une réalisation.
+Lors d'une évolution des concepts, relire la synthèse Drive et confronter le catalogue documentaire aux décisions actuelles. Modifier les contrats logiciels seulement si leur périmètre change ; aucune synchronisation automatique des documents privés. Les anciennes fiches et ressources GitHub ont été transférées dans les deux archives de provenance Google Docs du dossier ateliers (novembre 2026), vérifiées par relecture le 3 décembre 2026. Elles ne constituent plus des sources opérationnelles actives ; les anciennes versions restent également dans Git.

@@ -25,28 +25,35 @@ function localMarkdownLinks(relativePath, content) {
   return links;
 }
 
-test("les fiches d'action et les index d'ateliers/ressources n'activent que des liens existants", () => {
+test("les liens documentaires locaux des actions et des ateliers existent", () => {
   const actionContent = readRepositoryFile(actionGuide);
-  const workshops = readRepositoryFile(workshopIndex);
-  const resources = readRepositoryFile(resourceIndex);
   const methodLink = "../../../../product/methodologie-carte-actions.md";
-  const workshopRows = workshops.split(/\r?\n/).filter((line) => /^\|\s*(?:\[)?(?:0[1-9]|1[0-2])(?:\]|\s)/.test(line));
-  const resourceRows = resources.split(/\r?\n/).filter((line) => /^\|\s*R\d{2}\s*\|/.test(line));
-  const workshop11 = workshopRows.find((line) => /^\|\s*11\s/.test(line));
-  const resource22 = resourceRows.find((line) => /^\|\s*R22\s*\|/.test(line));
-
   assert.ok(actionContent.includes(`](${methodLink})`));
   assert.ok(fs.existsSync(path.join(repositoryRoot, "documentation/product/methodologie-carte-actions.md")));
-  assert.deepEqual(localMarkdownLinks(actionGuide, actionContent).filter((link) => !link.exists), []);
-  assert.equal(workshopRows.length, 12);
-  assert.equal(workshopRows.filter((line) => line.includes("](")).length, 11);
-  assert.ok(workshop11?.includes("prévue, fiche non rédigée"));
-  assert.ok(!workshop11?.includes("]("));
-  assert.equal(resourceRows.length, 24);
-  assert.equal(resourceRows.filter((line) => line.includes("](")).length, 23);
-  assert.ok(resource22?.includes("référence prévue, fiche non rédigée"));
-  assert.ok(resource22?.includes("Source, accès et droits à vérifier"));
-  assert.ok(!resource22?.includes("]("));
-  assert.deepEqual(localMarkdownLinks(workshopIndex, workshops).filter((link) => !link.exists), []);
-  assert.deepEqual(localMarkdownLinks(resourceIndex, resources).filter((link) => !link.exists), []);
+  for (const file of [actionGuide, workshopIndex, resourceIndex, "documentation/plans/ateliers-sensibilisation/04-quiz-et-petit-bac.md"]) {
+    assert.deepEqual(localMarkdownLinks(file, readRepositoryFile(file)).filter((link) => !link.exists), []);
+  }
+});
+
+test("le catalogue contient les 20 concepts numérotés et leurs frontières actuelles", () => {
+  const workshops = readRepositoryFile(workshopIndex);
+  const rows = [...workshops.matchAll(/^\|\s*(\d{2})\s*\|\s*([^|]+)\|/gm)];
+  assert.deepEqual(rows.map((row) => row[1]), Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, "0")));
+  assert.match(rows[10][2], /Propreté urbaine/);
+  assert.match(rows[11][2], /Mini-Assemblée/);
+  assert.match(rows[18][0], /2tonnes/);
+  assert.match(workshops, /partenariat non confirmé/);
+  assert.match(workshops, /04\.2.*ÉcoBac/);
+  assert.match(workshops, /PLAN \/ INVENTAIRE PRODUIT/);
+});
+
+test("l'organisation et les ressources privées ne deviennent pas un catalogue GitHub", () => {
+  const folder = path.join(repositoryRoot, "documentation/plans/ateliers-sensibilisation");
+  assert.deepEqual(fs.readdirSync(folder).sort(), ["04-quiz-et-petit-bac.md", "README.md", "ressources"]);
+  assert.deepEqual(fs.readdirSync(path.join(folder, "ressources")), ["README.md"]);
+  const resources = readRepositoryFile(resourceIndex);
+  assert.match(resources, /R22.*sans fiche/);
+  for (const file of [workshopIndex, resourceIndex, "documentation/plans/ateliers-sensibilisation/04-quiz-et-petit-bac.md"]) {
+    assert.doesNotMatch(readRepositoryFile(file), /(?:docs|drive)\.google\.com\//i);
+  }
 });
