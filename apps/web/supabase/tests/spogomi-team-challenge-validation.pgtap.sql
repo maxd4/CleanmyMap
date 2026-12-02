@@ -12,7 +12,7 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
 select plan(13);
 
-create temporary table validation_fixture_ids(event_id uuid,application_id uuid,application_team_id uuid) on commit drop;
+create temporary table validation_fixture_ids(event_id uuid,application_id uuid,application_team_id uuid,ready_team_id uuid) on commit drop;
 
 do $$
 declare
@@ -35,7 +35,7 @@ begin
   values(v_action,'team-validation-fixture',current_date,'SQL fixture',0,0,1);
   insert into public.spogomi_events(id,action_id,created_by_clerk_id,name,location_label,mode,state,starts_at,regulation_version,regulation_status,public_visibility,registration_contract_revision,regulation_config)
   values(v_event,v_action,'team-validation-fixture','Validation projection fixture','SQL fixture','world_cup','registration_open',now()+interval '1 day','event-v1','complete','published',1,jsonb_build_object('registrationPolicy',jsonb_build_object('directRegistrationOpen',true)));
-  insert into validation_fixture_ids values(v_event,v_application,v_application_team);
+  insert into validation_fixture_ids values(v_event,v_application,v_application_team,v_ready);
   insert into public.spogomi_divisions(id,event_id,division_type,division_key,regulation_version,regulation_status,regulation_config,team_size_config)
   values(v_division,v_event,'world_cup','world_cup','division-v1','complete','{}'::jsonb,'{}'::jsonb);
   insert into public.spogomi_teams(id,event_id,division_id,team_number,public_name)
@@ -82,12 +82,12 @@ begin
 end $$;
 
 select is((select count(*)::integer from validation_projection),5,'one incomplete team does not make the division projection unavailable');
-select is((select validation->>'status' from validation_projection where team_id=md5((select id::text from public.spogomi_events where name='Validation projection fixture')||':team-ready')::uuid),'ready','approved complete team remains individually valid');
-select is((select (validation->>'valid')::boolean from validation_projection where team_id=md5((select id::text from public.spogomi_events where name='Validation projection fixture')||':team-ready')::uuid),true,'current identities, quizzes, challenge and referee combine for the ready team');
+select is((select validation->>'status' from validation_projection where team_id=(select ready_team_id from validation_fixture_ids)),'ready','approved complete team remains individually valid');
+select is((select (validation->>'valid')::boolean from validation_projection where team_id=(select ready_team_id from validation_fixture_ids)),true,'current identities, quizzes, challenge and referee combine for the ready team');
 select is((select validation->>'status' from validation_projection where validation->>'activeCompetitorCount'='2'),'incomplete','incomplete team receives its own explicit state');
 select is((select (validation->>'quizProofCount')::integer from validation_projection where validation->>'activeCompetitorCount'='2'),0,'empty quiz proof arrays are handled as zero rather than SQL null');
 select is((select validation->>'status' from validation_projection where validation->>'teamChallengeDecision'='pending'),'challenge_pending','pending team remains independently reviewable');
-select ok((select (validation->>'verifiedIdentityCount')::integer=3 from validation_projection where validation->>'status'='ready'),'ready team contains three verified identities');
+select ok((select (validation->>'verifiedIdentityCount')::integer=3 from validation_projection where team_id=(select ready_team_id from validation_fixture_ids)),'ready team contains three verified identities');
 select is((select count(*)::integer from public.spogomi_team_challenge_submissions where source_application_id is not null),1,'conversion reuses the already approved application challenge as one team submission');
 select is((select photo_bucket_id from public.spogomi_team_challenge_submissions where source_application_id=(select application_id from validation_fixture_ids)), 'spogomi-team-applications','the reused challenge keeps its original private photo object');
 select is((select count(*)::integer from public.spogomi_team_challenge_decisions where team_id=(select application_team_id from validation_fixture_ids)),0,'application approval is linked without duplicating a second human decision');
