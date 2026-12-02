@@ -16,6 +16,7 @@ import type { SpogomiFieldOperationsCapability } from "@/lib/spogomi/field-opera
 import { isSpogomiCachanDemoEvent } from "@/lib/spogomi/demo-scenario";
 import { SpogomiSyntheticDemoNotice } from "./spogomi-synthetic-demo-notice";
 import { SpogomiVolunteerHelpProposalsPanel } from "./spogomi-volunteer-help-proposals-panel";
+import { SpogomiTeamApplicationsPanel } from "./spogomi-team-applications-panel";
 
 type CockpitSection = "presentation" | "operations" | "help_proposals" | SpogomiPreparationWorkspaceSection;
 type SpogomiReviewerRole = "observer" | "referee" | "checkin";
@@ -144,7 +145,7 @@ function CockpitSectionView(props: CockpitSectionProps) {
     case "results": return cockpitWorkspaceSection(props, "Résultats", props.organizer ? <SpogomiPreparationWorkspace eventId={props.event.id} section="results" showHeader={false} /> : <SpogomiObserverCockpitPanel eventId={props.event.id} view="results" />);
     case "arbitration": return cockpitWorkspaceSection(props, "Arbitrage", props.organizer ? <SpogomiPreparationWorkspace eventId={props.event.id} section="arbitration" showHeader={false} /> : <CmmCard tone="emerald" variant="glass" className="space-y-4 p-5"><SpogomiResultReviewPanel eventId={props.event.id} allowMutations={props.referee} allowDivisionSelection /></CmmCard>);
     case "bilan": return cockpitWorkspaceSection(props, "Bilan", <SpogomiPreparationWorkspace eventId={props.event.id} section="bilan" showHeader={false} />);
-    case "settings": return cockpitWorkspaceSection(props, "Paramètres", <SpogomiPreparationWorkspace eventId={props.event.id} section="settings" showHeader={false} showAdminTeamJoinRequests={props.showAdminTeamJoinRequests} />);
+    case "settings": return cockpitWorkspaceSection(props, "Paramètres", <div className="space-y-5"><SpogomiTeamApplicationsPanel eventId={props.event.id} compositionRevision={props.event.compositionRevision ?? 0} /><SpogomiPreparationWorkspace eventId={props.event.id} section="settings" showHeader={false} showAdminTeamJoinRequests={props.showAdminTeamJoinRequests} /></div>);
     case "help_proposals": return cockpitWorkspaceSection(props, "Propositions d’aide", <SpogomiVolunteerHelpProposalsPanel eventId={props.event.id} />);
   }
 }

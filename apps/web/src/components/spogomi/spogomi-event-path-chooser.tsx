@@ -24,6 +24,7 @@ type Props = {
   isAuthenticated: boolean;
   divisionTypes?: readonly SpogomiEventDivisionType[];
   selectedDivisionType?: SpogomiEventDivisionType;
+  teamSelectionEnabled?: boolean;
   journey: SpogomiEventJourney;
 };
 
@@ -257,6 +258,7 @@ export function SpogomiEventPathChooser({
   isAuthenticated,
   divisionTypes = [],
   selectedDivisionType,
+  teamSelectionEnabled = false,
   journey,
 }: Props) {
   const [selectedPath, setSelectedPath] = useState<PathKey>("volunteers");
@@ -293,10 +295,7 @@ export function SpogomiEventPathChooser({
         selectedDivisionType={selectedDivisionType}
       />
       <div className="grid gap-3 md:grid-cols-3" aria-label="Choix principal du parcours">
-        <article className="flex min-w-0 items-start gap-3 rounded-2xl border-2 border-violet-200 bg-violet-50/80 p-4" aria-labelledby="spogomi-collective-candidature-title">
-          <Trophy className="mt-0.5 shrink-0 text-violet-700" aria-hidden="true" />
-          <div className="min-w-0"><h3 id="spogomi-collective-candidature-title" className="font-black text-violet-950">Candidature collective</h3><p className="mt-1 text-sm text-slate-700">Quand une édition ouvre une sélection, l’équipe candidate séparément et la décision relève de l’organisation. Le questionnaire de motivation et le défi collectif ne remplacent pas le quiz réglementaire et ne créent pas, à eux seuls, une inscription officielle.</p></div>
-        </article>
+        {teamSelectionEnabled ? <a href="#team-application" className="group flex min-w-0 items-start gap-3 rounded-2xl border-2 border-violet-300 bg-violet-50/80 p-4 transition hover:border-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600" aria-labelledby="spogomi-collective-candidature-title"><Trophy className="mt-0.5 shrink-0 text-violet-700" aria-hidden="true" /><span className="min-w-0"><span id="spogomi-collective-candidature-title" className="block font-black text-violet-950">Candidature collective ouverte</span><span className="mt-1 block text-sm text-slate-700">Dossier de trois membres, questionnaire et défi privé. La décision appartient à l’organisation; aucune inscription officielle n’existe avant la sélection.</span><span className="mt-2 inline-flex text-sm font-bold text-violet-800 group-hover:underline">Déposer ou suivre une candidature <ArrowRight size={15} className="ml-1" aria-hidden="true" /></span></span></a> : <article className="flex min-w-0 items-start gap-3 rounded-2xl border-2 border-violet-200 bg-violet-50/80 p-4" aria-labelledby="spogomi-collective-candidature-title"><Trophy className="mt-0.5 shrink-0 text-violet-700" aria-hidden="true" /><div className="min-w-0"><h3 id="spogomi-collective-candidature-title" className="font-black text-violet-950">Candidature collective</h3><p className="mt-1 text-sm text-slate-700">Quand une édition ouvre une sélection, l’équipe candidate séparément et la décision relève de l’organisation. Le questionnaire de motivation et le défi collectif ne remplacent pas le quiz réglementaire et ne créent pas, à eux seuls, une inscription officielle.</p></div></article>}
         <a href="#spogomi-sports-registration" className="group flex min-w-0 items-start gap-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50/80 p-4 transition hover:border-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
           <Trophy className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
           <span className="min-w-0"><span className="block font-black text-emerald-950">Quiz réglementaire et parcours participant</span><span className="mt-1 block text-sm text-slate-700">Le quiz vérifie les connaissances du règlement de la division. Il est distinct de toute sélection collective.</span><span className="mt-2 inline-flex text-sm font-bold text-emerald-800 group-hover:underline">Ouvrir le parcours participant <ArrowRight size={15} className="ml-1" aria-hidden="true" /></span></span>

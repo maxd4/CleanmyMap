@@ -10,6 +10,7 @@ import { SpogomiVolunteerContributionsCard } from "@/components/spogomi/spogomi-
 import { SpogomiPublicResults } from "@/components/spogomi/spogomi-public-results";
 import { SpogomiPhotoGallery } from "@/components/spogomi/spogomi-photo-gallery";
 import { SpogomiTeamJoinButton } from "@/components/spogomi/spogomi-team-join-button";
+import { SpogomiTeamApplicationCard } from "@/components/spogomi/spogomi-team-application-card";
 import { SpogomiAdmissionRequestCard } from "@/components/spogomi/spogomi-admission-request-card";
 import { SpogomiVolunteerHelpProposalForm } from "@/components/spogomi/spogomi-volunteer-help-proposal-form";
 import { loadPublishedSpogomiEventBySlug } from "@/lib/spogomi/public-service";
@@ -24,6 +25,7 @@ import { SpogomiRefereeApplicationCard } from "@/components/spogomi/spogomi-refe
 import { SpogomiTeamRefereeSlot } from "@/components/spogomi/spogomi-team-referee-slot";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
 import { loadSpogomiEventJourney } from "@/lib/spogomi/event-journey-service";
+import { loadPublicSpogomiTeamSelectionConfig } from "@/lib/spogomi/team-selection-service";
 import {
   buildSpogomiEventSignInHref,
   parseSpogomiEventIntent,
@@ -81,6 +83,9 @@ export default async function SpogomiPublicEventPage({
       division: selectedDivisionType,
     });
   const { userId } = await getSafeAuthSession();
+  const teamSelectionConfig = selectedDivisionType === "world_cup"
+    ? await loadPublicSpogomiTeamSelectionConfig(event.id).catch(() => ({ enabled: false, maximumSelectedTeams: null, questions: [], revision: 0 }))
+    : { enabled: false, maximumSelectedTeams: null, questions: [], revision: 0 };
   const signInHref = signInHrefFor("quiz");
   const journey = await loadSpogomiEventJourney({
     event,
@@ -201,6 +206,7 @@ export default async function SpogomiPublicEventPage({
             isAuthenticated={Boolean(userId)}
             divisionTypes={event.divisions.map((division) => division.type)}
             selectedDivisionType={selectedDivisionType}
+            teamSelectionEnabled={selectedDivisionType === "world_cup" && teamSelectionConfig.enabled}
             journey={journey}
           />
           <SpogomiEventJourneyPanel
@@ -438,6 +444,13 @@ export default async function SpogomiPublicEventPage({
           >
             {event.lifecycle !== "finished" &&
             event.lifecycle !== "cancelled" ? (
+              selectedDivisionType === "world_cup" && teamSelectionConfig.enabled ? <SpogomiTeamApplicationCard
+                eventId={event.id}
+                divisions={event.divisions.filter((division) => division.type === "world_cup").map((division) => ({ id: division.id, label: division.type === "world_cup" ? "World Cup" : "Casual" }))}
+                config={teamSelectionConfig}
+                isAuthenticated={Boolean(userId)}
+                signInHref={signInHrefFor("registration")}
+              /> :
               <div id="spogomi-sports-registration">
                 <CmmCard
                   tone="emerald"

@@ -525,3 +525,9 @@ rectification et suppression passent par le contact RGPD existant.
 - [Cockpit et exploitation](./spogomi-exploitation.md)
 
 Les règles sportives non validées ne deviennent pas un règlement officiel.
+
+### Candidature collective et sélection World Cup
+
+Le parcours optionnel vit dans `spogomi_team_applications`, séparé des admissions individuelles (`spogomi_team_join_requests`). Une édition sans ligne de configuration reste désactivée. L’organisateur peut activer la sélection, définir un maximum d’équipes sélectionnées et configurer les questions obligatoires, critiques ou facultatives; aucun score n’est calculé. Le dossier contient trois membres nommés distincts, leurs réponses et le défi déclaré de 30 minutes. Le référent confirme l’accord des membres au traitement du dossier. La photo utilise le bucket privé `spogomi-team-applications` et n’est consultable que depuis la file authentifiée des organisateurs via une URL signée courte.
+
+Les décisions humaines (sélection, liste d’attente, refus), leur motif et leur historique sont persistés avec révisions. L’examen du défi Team a sa décision et son motif propres; une sélection exige son approbation explicite. Le verrou de l’édition protège le maximum configurable contre les décisions concurrentes. Une équipe sélectionnée ne devient officielle qu’après conversion explicite dans les propriétaires existants de création d’équipe, création de places et rattachement; ces écritures partagent une transaction et la révision optimiste de composition. Les places créées restent non liées à des comptes jusqu’à la vérification ultérieure par le parcours existant de liaison d’identité. Tant que la configuration n’est pas activée, l’inscription individuelle et les autres éditions gardent leur fonctionnement actuel; si elle est activée, la RPC d’admission directe World Cup est refusée côté PostgreSQL. Les imports et mutations administratives autorisés conservent leurs propriétaires existants.
