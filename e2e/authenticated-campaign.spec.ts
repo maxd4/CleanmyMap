@@ -88,8 +88,6 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     interactions += 1;
     await page.locator("#before-organizer-type").selectOption("spontaneous");
     interactions += 1;
-    await page.getByLabel("Commune ou secteur d’intervention").fill("Paris E2E");
-    interactions += 1;
     await page.getByLabel("Lieu d’action et point de rendez-vous").fill("Place de test");
     interactions += 1;
     await page.getByLabel("Date prévue").fill("2030-01-16");
@@ -269,7 +267,6 @@ test("public action choice, late auth at submit, and draft restoration", async (
   const title = `E2E local ${Date.now()}`;
   await page.getByLabel("Titre de l’action").fill(title);
   await page.locator("#before-organizer-type").selectOption("spontaneous");
-  await page.getByLabel("Commune ou secteur d’intervention").fill("Paris E2E");
   await page.getByLabel("Lieu d’action et point de rendez-vous").fill("Point E2E local");
   await page.getByLabel("Date prévue").fill("2030-01-16");
   await page.getByRole("button", { name: /Préparer et publier/i }).click();
@@ -289,7 +286,6 @@ test("public action choice, late auth at submit, and draft restoration", async (
   await page.goto("/actions/new");
   await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
   await expect(page.getByLabel("Titre de l’action")).toHaveValue(title);
-  await expect(page.getByLabel("Commune ou secteur d’intervention")).toHaveValue("Paris E2E");
   await expect(page.getByLabel("Lieu d’action et point de rendez-vous")).toHaveValue("Point E2E local");
 
   evidence.push({
@@ -303,7 +299,7 @@ test("public action choice, late auth at submit, and draft restoration", async (
       anonymousChoiceVisible: true,
       protectedMutationStatus: submitResponse.status(),
       draftRestoredAfterOfficialClerkSignIn: true,
-      restoredFields: ["actionTitle", "communeZoneLabel", "departureLocationLabel"],
+      restoredFields: ["actionTitle", "departureLocationLabel"],
     },
   });
 });
