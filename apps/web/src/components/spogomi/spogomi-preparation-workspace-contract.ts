@@ -52,6 +52,7 @@ export type WorkspaceData = {
     ticket_status?: string | null;
     ticket_deleted?: boolean;
     composition_eligible?: boolean;
+    collectiveApplicationIds?: string[];
   }>;
   teams: Array<{
     id: string;
@@ -62,6 +63,8 @@ export type WorkspaceData = {
     leader_participant_id?: string | null;
   }>;
   teamLeaderAvailable?: boolean;
+  /** False means the organizer cannot verify whether selected-application roster places are protected. */
+  collectiveCompositionProtectionAvailable?: boolean;
   /** Persisted-only readiness snapshot; composition drafts never rewrite this projection. */
   teamReadiness?: {
     divisionId: string;

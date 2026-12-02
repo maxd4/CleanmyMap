@@ -13,8 +13,21 @@ World Cup affiche la cible exacte de trois compétiteurs; Casual affiche les
 bornes configurées. Les compositions verrouillées et les places marquées non
 éligibles ne sont pas modifiables depuis l’éditeur. Les filtres de préparation
 utilisent la projection serveur existante et les motifs détaillés sont
-repliables. Le chef d’équipe est facultatif, choisi parmi les membres de la
-carte, enregistré avec le brouillon groupé et distinct de l’arbitre référent.
+repliables dans le menu contextuel; une carte ne porte qu’un statut. Les
+déplacements individuels et groupés ont des contrôles visibles au clavier, à la
+souris et sur mobile. Les destinations qui dépasseraient la capacité configurée
+sont indisponibles avant affectation. Le chef d’équipe est facultatif, choisi
+parmi les membres de la carte, enregistré avec le brouillon groupé et distinct
+de l’arbitre référent. Toute composition modifiée réconcilie le chef localement;
+les triggers SQL effacent aussi un chef qui quitte ou abandonne son équipe et
+refusent une désignation hors de l’équipe ou sur une place inactive.
+
+La projection organisateur charge en une seule requête les liens privés entre
+places officielles et candidatures collectives converties. Les compositions
+issues de candidatures sélectionnées demandent une confirmation explicite dans
+l’éditeur. Si cette projection échoue, les déplacements sont suspendus. Le RPC
+de déplacement individuel ne peut pas modifier ces rosters; leur sauvegarde
+groupée passe par la route organisateur existante.
 Le choix explicite « Confirmer cette proposition » transforme l’aperçu du
 moteur existant en changements locaux; il ne persiste pas la composition.
 
@@ -24,8 +37,9 @@ workflow de persistance indépendant.
 
 ## Limites de validation
 
-Le test de composant couvre un jeu de 35 équipes / 105 compétiteurs et les
-classes de grille responsive. Il ne constitue pas une preuve visuelle
-navigateur desktop/mobile. La migration `20261203000001` ajoute le chef au
-contrat du brouillon; elle est forward-only et n’est pas appliquée à une base
-distante dans ce lot.
+Les tests comportementaux couvrent 35 équipes / 105 compétiteurs, le contrôle
+préventif des places et la confirmation de modification d’un roster sélectionné.
+Le contrat pgTAP exerce la désignation, le refus inter-équipe, le déplacement et
+le retrait du chef sur PostgreSQL éphémère. Cette preuve reste en attente de la
+lane CI tant qu’elle n’a pas effectivement exécuté le test. Aucune migration
+n’est appliquée à la base liée.

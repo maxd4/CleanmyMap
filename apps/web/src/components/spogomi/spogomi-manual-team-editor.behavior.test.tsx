@@ -46,4 +46,33 @@ describe("SpogomiManualTeamEditor local fields", () => {
     expect(renderer.toJSON()).toBeTruthy();
     renderer.unmount();
   });
+
+  it("keeps individual move controls visible and disables a full destination before assignment", () => {
+    const teams = [
+      { id: "team-1", division_id: "division-1", team_number: 1, public_name: "Alpha", composition_state: "draft" },
+      { id: "team-2", division_id: "division-1", team_number: 2, public_name: "Beta", composition_state: "draft" },
+    ];
+    const participants = [
+      ...Array.from({ length: 3 }, (_, i) => ({ id: `participant-${i + 1}`, division_id: "division-1", display_name: `Member ${i + 1}`, registration_status: "registered" as const, external_reference: null, group_preference: null, team_id: "team-2", attendance_status: "unknown" as const, account_link_status: "unlinked" as const })),
+      { id: "participant-free", division_id: "division-1", display_name: "Free", registration_status: "registered" as const, external_reference: null, group_preference: null, team_id: "team-1", attendance_status: "unknown" as const, account_link_status: "unlinked" as const },
+    ];
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiManualTeamEditor {...props({ divisionType: "world_cup", draft: { ...draft, teams, participants } })} />); });
+    const move = renderer.root.findByProps({ "aria-label": "Déplacer Free vers une équipe" });
+    expect(move.type).toBe("select");
+    expect(move.props.className).toContain("min-h-9");
+    expect(move.findAllByType("option").find((option) => option.props.value === "team-2")?.props.disabled).toBe(true);
+    renderer.unmount();
+  });
+
+  it("asks for explicit confirmation before moving a selected application roster member", () => {
+    const selectedDraft = { ...draft, participants: [{ ...draft.participants[0]!, collectiveApplicationIds: ["application-1"] }] };
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiManualTeamEditor {...props({ draft: selectedDraft })} />); });
+    const move = renderer.root.findByProps({ "aria-label": "Déplacer Ada vers une équipe" });
+    act(() => { move.props.onChange({ target: { value: "" } }); });
+    expect(renderer.root.findByProps({ role: "alertdialog" })).toBeTruthy();
+    expect(renderer.root.findByProps({ children: "Confirmer l’affectation" })).toBeTruthy();
+    renderer.unmount();
+  });
 });

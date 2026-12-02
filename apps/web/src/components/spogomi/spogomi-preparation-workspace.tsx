@@ -21,7 +21,7 @@ import {
 } from "./spogomi-preparation-workspace.model";
 import { fetchWorkspaceData, requestRosterPreview, requestTeamPreview, requestWorkspaceAction, WorkspaceActionError, type RosterPreviewOptions } from "./spogomi-preparation-workspace.network";
 import type { DivisionRegulationInput } from "@/lib/spogomi/division-regulation-service";
-import { applySpogomiCompositionDraft, createSpogomiCompositionDraft, isSpogomiCompositionDraftDirty, serializeSpogomiCompositionDraft, type SpogomiCompositionDraft } from "./spogomi-composition-draft";
+import { applySpogomiCompositionDraft, createSpogomiCompositionDraft, isSpogomiCompositionDraftDirty, reconcileSpogomiDraftTeamLeaders, serializeSpogomiCompositionDraft, type SpogomiCompositionDraft } from "./spogomi-composition-draft";
 
 type DivisionScopedPreview<T> = { divisionId: string; value: T };
 type DivisionScopedWorkspaceData = { eventId: string; divisionId: string | null; value: WorkspaceData };
@@ -219,7 +219,7 @@ export function SpogomiPreparationWorkspace({ eventId, section = "teams", showHe
   }
   function renameTeamDraft(teamId: string, publicName: string, leaderParticipantId?: string | null) { updateDraft((draft) => ({ ...draft, teams: draft.teams.map((team) => team.id === teamId ? { ...team, public_name: publicName.trim(), ...(leaderParticipantId !== undefined ? { leaderParticipantId } : {}) } : team) })); }
   function changePrivateLabelDraft(participantId: string, privateLabel: string) { updateDraft((draft) => ({ ...draft, participants: draft.participants.map((participant) => participant.id === participantId ? { ...participant, display_name: privateLabel.trim() } : participant) })); }
-  function assignParticipantDraft(participantId: string, teamId: string | null) { updateDraft((draft) => ({ ...draft, participants: draft.participants.map((participant) => participant.id === participantId ? { ...participant, team_id: teamId } : participant), teams: draft.teams.map((team) => team.leaderParticipantId === participantId && team.id !== teamId ? { ...team, leaderParticipantId: null } : team) })); }
+  function assignParticipantDraft(participantId: string, teamId: string | null) { updateDraft((draft) => { const participants = draft.participants.map((participant) => participant.id === participantId ? { ...participant, team_id: teamId } : participant); return { ...draft, participants, teams: reconcileSpogomiDraftTeamLeaders(draft.teams, participants) }; }); }
   const saveCompositionDraft = useCallback(async (): Promise<boolean> => {
     if (!currentData || !activeDraft || !draftDirty || draftStatus === "saving") return false;
     const divisionId = activeDraft.divisionId;
@@ -335,7 +335,8 @@ export function SpogomiPreparationWorkspace({ eventId, section = "teams", showHe
       const assignments = new Map<string, string>();
       for (const proposed of scopedPreview.formation.teams) for (const id of proposed.participantIds) assignments.set(id, byNumber.get(proposed.teamNumber)!.id);
       for (const id of scopedPreview.formation.unassignedParticipantIds) assignments.set(id, "");
-      return { ...draft, teams: nextTeams, participants: draft.participants.map((participant) => assignments.has(participant.id) && participant.composition_eligible !== false ? { ...participant, team_id: assignments.get(participant.id) || null } : participant) };
+      const participants = draft.participants.map((participant) => assignments.has(participant.id) && participant.composition_eligible !== false ? { ...participant, team_id: assignments.get(participant.id) || null } : participant);
+      return { ...draft, teams: reconcileSpogomiDraftTeamLeaders(nextTeams, participants), participants };
     });
     setTeamPreview(null);
   }

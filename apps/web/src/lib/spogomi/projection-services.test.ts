@@ -66,6 +66,7 @@ describe("SPOGOMI management projection", () => {
         { id: "p-1", source_system: "cachan_ticketing", ticket_status: "paid", ticket_deleted: false, registration_status: "registered" },
         { id: "p-2", source_system: "cachan_ticketing", ticket_status: "deleted", ticket_deleted: true, registration_status: "registered" },
       ],
+      spogomi_team_application_roster_members: [{ participant_id: "p-1", application_id: "application-1" }],
       spogomi_teams: [{ id: "team-1", division_id: "casual", team_number: 1, public_name: "Equipe 1" }],
       spogomi_event_routes: [{ source: "official_reference", file_name: "route.gpx" }],
       spogomi_event_reviewers: [{ role: "observer", revoked_at: null }],
@@ -74,6 +75,8 @@ describe("SPOGOMI management projection", () => {
     const result = await loadSpogomiManagementProjection({ supabase: fixture.supabase, event, divisionId: "casual" });
     expect(result).toMatchObject({ event, divisions: [{ id: "casual" }], teams: [{ id: "team-1" }], route: { file_name: "route.gpx" } });
     expect(result.participants.map((participant) => participant.composition_eligible)).toEqual([true, false]);
+    expect(result.participants[0]?.collectiveApplicationIds).toEqual(["application-1"]);
+    expect(result.collectiveCompositionProtectionAvailable).toBe(true);
     expect(fixture.queries.get("spogomi_participants")?.[0].calls.eq).toContainEqual(["division_id", "casual"]);
 
     const defaultDivisionResult = await loadSpogomiManagementProjection({ supabase: fixture.supabase, event });
@@ -93,13 +96,24 @@ describe("SPOGOMI management projection", () => {
       spogomi_teams: [{ id: "team-1", division_id: "world", team_number: 1, public_name: "World 1" }],
     });
     fixture.client.rpc.mockImplementation((async (name: string) => name === "spogomi_world_cup_division_team_validations"
-      ? { data: [{ teamId: "team-1", validation: { valid: true, quizProofCount: 3, teamChallengeSubmitted: true, teamChallengeDecision: "approved", teamRefereeStatus: "assigned", compositionRevision: "2", regulationVersion: "wc-v2" } }], error: null }
+      ? { data: [{ teamId: "team-1", validation: { valid: true, status: "validated", activeCompetitorCount: 3, verifiedIdentityCount: 3, quizProofCount: 3, teamChallengeSubmitted: true, teamChallengeDecision: "approved", teamRefereeStatus: "assigned", compositionRevision: "2", regulationVersion: "wc-v2" } }], error: null }
       : name === "spogomi_registration_readiness"
         ? { data: { eventId: "event-1", ready: false, policy: {}, editionItems: [], divisions: [] }, error: null }
         : { data: null, error: null }) as never);
     const result = await loadSpogomiManagementProjection({ supabase: fixture.supabase, event, divisionId: "world" });
     expect(result.teamReadiness).toMatchObject({ divisionId: "world", divisionType: "world_cup", available: true, teams: [{ teamId: "team-1", activeCompetitorCount: 3, activeCompetitorIds: ["p-1", "p-2", "p-3"], validation: { valid: true, quizProofCount: 3 } }] });
     expect(fixture.client.rpc.mock.calls.filter(([name]) => name === "spogomi_world_cup_division_team_validations")).toHaveLength(1);
+  });
+
+  it("fails closed when the private collective roster mapping is unavailable", async () => {
+    const fixture = supabaseFor({
+      spogomi_divisions: [{ id: "casual", division_type: "casual" }],
+      spogomi_participants: [{ id: "p-1", division_id: "casual", registration_status: "registered" }],
+      spogomi_team_application_roster_members: [],
+    }, { spogomi_team_application_roster_members: { message: "private roster mapping unavailable" } });
+    const result = await loadSpogomiManagementProjection({ supabase: fixture.supabase, event, divisionId: "casual" });
+    expect(result.collectiveCompositionProtectionAvailable).toBe(false);
+    expect(result.participants[0]?.collectiveApplicationIds).toBeUndefined();
   });
 
   it("does not hide database failures behind an empty management projection", async () => {

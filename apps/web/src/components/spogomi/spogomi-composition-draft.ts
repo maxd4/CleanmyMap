@@ -17,6 +17,15 @@ export type SpogomiCompositionDraftPayload = {
   participants: Array<{ id: string | null; clientKey: string | null; privateLabel: string | null; teamKey: string | null }>;
 };
 
+export function reconcileSpogomiDraftTeamLeaders(teams: DraftTeam[], participants: DraftParticipant[]): DraftTeam[] {
+  const activeTeamByParticipant = new Map(participants
+    .filter((participant) => participant.registration_status === "registered" && participant.team_id)
+    .map((participant) => [participant.id, participant.team_id]));
+  return teams.map((team) => team.leaderParticipantId && activeTeamByParticipant.get(team.leaderParticipantId) !== team.id
+    ? { ...team, leaderParticipantId: null }
+    : team);
+}
+
 export function createSpogomiCompositionDraft(data: WorkspaceData, divisionId: string): SpogomiCompositionDraft {
   return {
     divisionId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySpogomiCompositionDraft, createSpogomiCompositionDraft, isSpogomiCompositionDraftDirty, serializeSpogomiCompositionDraft } from "./spogomi-composition-draft";
+import { applySpogomiCompositionDraft, createSpogomiCompositionDraft, isSpogomiCompositionDraftDirty, reconcileSpogomiDraftTeamLeaders, serializeSpogomiCompositionDraft } from "./spogomi-composition-draft";
 import type { WorkspaceData } from "./spogomi-preparation-workspace-contract";
 
 function workspaceData(): WorkspaceData {
@@ -33,5 +33,16 @@ describe("SPOGOMI composition draft editable-place boundary", () => {
     const led = { ...draft, teams: draft.teams.map((team) => ({ ...team, leaderParticipantId: "registered" })) };
     expect(isSpogomiCompositionDraftDirty(data, led)).toBe(true);
     expect(serializeSpogomiCompositionDraft(led).teams[0]?.leaderParticipantId).toBe("registered");
+  });
+
+  it("reconciles an optional leader after individual, grouped, or automatic assignments", () => {
+    const data = workspaceData();
+    const draft = createSpogomiCompositionDraft(data, "division-1");
+    const secondTeam = { ...draft.teams[0]!, id: "team-2", team_number: 2, public_name: "Équipe 2" };
+    const teams = [{ ...draft.teams[0]!, leaderParticipantId: "registered" }, secondTeam];
+    const movedParticipants = draft.participants.map((participant) => ({ ...participant, team_id: "team-2" }));
+    expect(reconcileSpogomiDraftTeamLeaders(teams, movedParticipants)[0]?.leaderParticipantId).toBeNull();
+    expect(reconcileSpogomiDraftTeamLeaders(teams, movedParticipants)[1]?.leaderParticipantId).toBeNull();
+    expect(reconcileSpogomiDraftTeamLeaders(teams, [{ ...draft.participants[0]!, team_id: null }])[0]?.leaderParticipantId).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import { computeSpogomiTeamRefereeReadiness } from "./team-referees";
 import { loadSpogomiTeamRefereeState } from "./team-referee-service";
 import { loadSpogomiWorldCupDivisionTeamValidations } from "./team-validation-service";
 
-function mapManagementParticipants(participants: Array<Record<string, unknown>>) {
+function mapManagementParticipants(participants: Array<Record<string, unknown>>): Array<Record<string, unknown> & { composition_eligible: boolean }> {
   return participants.map((participant) => ({ ...participant, composition_eligible: isCachanTicketCompositionEligible({ sourceSystem: participant.source_system as string | null, ticketStatus: participant.ticket_status as string | null, ticketDeleted: Boolean(participant.ticket_deleted), registrationStatus: String(participant.registration_status) }) }));
 }
 
@@ -73,6 +73,26 @@ export async function loadSpogomiManagementProjection(params: {
     loadSpogomiRegistrationReadiness({ supabase, eventId: event.id }),
   ]);
   if (participants.error) throw participants.error;
+  const persistedParticipantRows = (participants.data ?? []) as Array<Record<string, unknown>>;
+  let collectiveCompositionProtectionAvailable = true;
+  const collectiveApplicationIdsByParticipant = new Map<string, string[]>();
+  const persistedParticipantIds = persistedParticipantRows.map((participant) => String(participant.id)).filter(Boolean);
+  if (persistedParticipantIds.length) {
+    const collectiveRoster = await supabase
+      .from("spogomi_team_application_roster_members")
+      .select("participant_id, application_id")
+      .in("participant_id", persistedParticipantIds);
+    if (collectiveRoster.error) {
+      collectiveCompositionProtectionAvailable = false;
+    } else {
+      for (const row of collectiveRoster.data ?? []) {
+        const participantId = String(row.participant_id);
+        const applications = collectiveApplicationIdsByParticipant.get(participantId) ?? [];
+        applications.push(String(row.application_id));
+        collectiveApplicationIdsByParticipant.set(participantId, applications);
+      }
+    }
+  }
   let teamRowsData: TeamProjectionRow[] = (teamsWithLeader.data ?? []) as TeamProjectionRow[];
   let teamLeaderAvailable = true;
   if (teamsWithLeader.error && /leader_participant_id|column .* does not exist/i.test(teamsWithLeader.error.message)) {
@@ -138,7 +158,11 @@ export async function loadSpogomiManagementProjection(params: {
   return {
     event,
     divisions: divisions.data ?? [],
-    participants: mapManagementParticipants((participants.data ?? []) as Array<Record<string, unknown>>),
+    participants: mapManagementParticipants(persistedParticipantRows).map((participant) => ({
+      ...participant,
+      ...(collectiveCompositionProtectionAvailable ? { collectiveApplicationIds: collectiveApplicationIdsByParticipant.get(String(participant.id)) ?? [] } : {}),
+    })),
+    collectiveCompositionProtectionAvailable,
     teams: teamRowsData,
     teamLeaderAvailable,
     teamReferees,
