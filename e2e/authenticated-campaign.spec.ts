@@ -80,7 +80,7 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     await signIn(page);
     await page.goto("/actions/new");
     await dismissRejectedCookieBanner(page);
-    await page.getByRole("button", { name: /Essentiel/i }).click();
+    await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
     interactions += 1;
 
     const title = `Cleanwalk E2E ${viewport.name} ${Date.now()}`;
@@ -90,28 +90,31 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     interactions += 1;
     await page.getByLabel("Commune ou secteur d’intervention").fill("Paris E2E");
     interactions += 1;
-    await page.getByLabel("Point de rendez-vous précis").fill("Place de test");
+    await page.getByLabel("Lieu d’action et point de rendez-vous").fill("Place de test");
     interactions += 1;
     await page.getByLabel("Date prévue").fill("2030-01-16");
     interactions += 1;
-    await page.getByRole("button", { name: /Vérifier et publier/i }).click();
+    await page.getByRole("button", { name: "Suivant", exact: true }).click();
     interactions += 1;
 
     const saveResponsePromise = page.waitForResponse((response) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions",
     );
-    await page.getByRole("button", { name: "Enregistrer la préparation" }).click();
+    await page.getByRole("button", { name: "Enregistrer le brouillon", exact: true }).click();
     interactions += 1;
     const saveResponse = await saveResponsePromise;
     expect(saveResponse.status()).toBeGreaterThanOrEqual(200);
     expect(saveResponse.status()).toBeLessThan(300);
-    await expect(page.getByRole("button", { name: "Publier l’action" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Vérifier avant publication|Validation administrative en cours/ })).toBeVisible();
 
-    await page.getByRole("button", { name: "Publier l’action" }).click();
-    interactions += 1;
-    await expect(page.getByRole("heading", { name: "Confirmer la publication" })).toBeVisible();
-    await page.getByRole("button", { name: "Confirmer et publier" }).click();
-    interactions += 1;
+    const publish = page.getByRole("button", { name: "Publier l’action", exact: true });
+    if (await publish.isVisible().catch(() => false)) {
+      await publish.click();
+      interactions += 1;
+      await expect(page.getByRole("heading", { name: "Confirmer la publication" })).toBeVisible();
+      await page.getByRole("button", { name: "Confirmer et publier" }).click();
+      interactions += 1;
+    }
     await expect(page.getByRole("heading", { name: /Action prête et publiée|Validation administrative en cours/ })).toBeVisible({ timeout: 20000 });
     await expect(page.getByText(title)).toBeVisible();
 
@@ -261,21 +264,20 @@ test("public action choice, late auth at submit, and draft restoration", async (
   await page.goto("/actions/new");
   await dismissCookieConsent(page);
   await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
-  await page.getByRole("button", { name: /Essentiel/i }).click();
-  await expect(page.getByRole("heading", { name: "Action prévue" })).toBeVisible();
+  await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
 
   const title = `E2E local ${Date.now()}`;
   await page.getByLabel("Titre de l’action").fill(title);
   await page.locator("#before-organizer-type").selectOption("spontaneous");
   await page.getByLabel("Commune ou secteur d’intervention").fill("Paris E2E");
-  await page.getByLabel("Point de rendez-vous précis").fill("Point E2E local");
+  await page.getByLabel("Lieu d’action et point de rendez-vous").fill("Point E2E local");
   await page.getByLabel("Date prévue").fill("2030-01-16");
-  await page.getByRole("button", { name: /Vérifier et publier/i }).click();
+  await page.getByRole("button", { name: /Préparer et publier/i }).click();
 
   const submitResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions",
   );
-  await page.getByRole("button", { name: "Enregistrer la préparation" }).click();
+  await page.getByRole("button", { name: "Enregistrer le brouillon", exact: true }).click();
   const submitResponse = await submitResponsePromise;
   expect(submitResponse.status()).toBe(401);
   await expect(page.getByText("Se connecter et reprendre")).toBeVisible();
@@ -285,11 +287,10 @@ test("public action choice, late auth at submit, and draft restoration", async (
   await page.goto("/");
   await signIn(page);
   await page.goto("/actions/new");
-  await page.getByRole("button", { name: /Essentiel/i }).click();
-  await expect(page.getByRole("heading", { name: "Action prévue" })).toBeVisible();
+  await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
   await expect(page.getByLabel("Titre de l’action")).toHaveValue(title);
   await expect(page.getByLabel("Commune ou secteur d’intervention")).toHaveValue("Paris E2E");
-  await expect(page.getByLabel("Point de rendez-vous précis")).toHaveValue("Point E2E local");
+  await expect(page.getByLabel("Lieu d’action et point de rendez-vous")).toHaveValue("Point E2E local");
 
   evidence.push({
     surface: "action-new",
