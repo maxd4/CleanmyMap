@@ -38,6 +38,8 @@ type SectionedContentProps = {
   pendingRouteReferenceImage?: File | null;
   onPendingRouteReferenceImageChange?: (file: File | null) => void;
   isExistingAction?: boolean;
+  organizationScoped?: boolean;
+  organizationName?: string;
   onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
 };
 
@@ -61,6 +63,8 @@ export function ActionBeforeSectionedContent({
   pendingRouteReferenceImage,
   onPendingRouteReferenceImageChange,
   isExistingAction = false,
+  organizationScoped = false,
+  organizationName,
   onFormalitiesReadiness,
 }: SectionedContentProps) {
   if (activeSection === "definir") {
@@ -77,6 +81,10 @@ export function ActionBeforeSectionedContent({
         showGroupJoinHelp={showGroupJoinHelp}
         onToggleGroupJoinHelp={onToggleGroupJoinHelp}
         isExistingAction={isExistingAction}
+        actionId={actionId}
+        invitationStatuses={invitationStatuses}
+        organizationScoped={organizationScoped}
+        organizationName={organizationName}
       />
     );
   }
@@ -104,7 +112,7 @@ export function ActionBeforeSectionedContent({
       </CmmDisclosure>
       <section aria-labelledby="action-preparation-team-title" className="space-y-3">
         <h3 id="action-preparation-team-title" className="text-xl font-black text-emerald-950">Équipe et logistique</h3>
-        <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} invitationStatuses={invitationStatuses} validationIssueFields={validationIssueFields} actionId={actionId} isExistingAction={isExistingAction} />
+        <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} />
       </section>
       <section aria-labelledby="action-preparation-formalities-title" className="space-y-3">
         <h3 id="action-preparation-formalities-title" className="text-xl font-black text-emerald-950">Vérification et publication</h3>

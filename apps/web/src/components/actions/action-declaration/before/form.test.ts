@@ -422,7 +422,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("actorNameOptions");
   });
 
-  it("regroups organizer, registration and operational preparation in one team section", () => {
+  it("keeps coordination in the definition section and operational preparation in its own section", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.organizerType = "association";
     form.organizerName = "Association locale";
@@ -434,27 +434,15 @@ describe("ActionBeforeDeclarationForm", () => {
         form,
         updateField: vi.fn(),
         updateFields: vi.fn(),
-        userMetadata: { userId: "user-creator", displayName: "Maxence" },
-        showGroupJoinHelp: false,
-        onToggleGroupJoinHelp: vi.fn(),
-        invitationStatuses: [
-          { userId: "user-accepted", status: "accepted" },
-          { userId: "user-refused", status: "rejected" },
-          { userId: "user-withdrawn", status: "withdrawn" },
-        ],
         validationIssueFields: [],
       }),
     );
 
-    expect(html.indexOf("Coordination et partenaires")).toBeLessThan(html.indexOf("Invitations"));
-    expect(html.indexOf("Invitations")).toBeLessThan(html.indexOf("Matériel avancé"));
     expect(html.indexOf("Matériel avancé")).toBeLessThan(html.indexOf("Sécurité et accessibilité"));
     expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Logistique et checklist"));
-    expect(html.indexOf("Partenaires et comptes associés")).toBeLessThan(html.indexOf("Inscriptions des bénévoles"));
-    expect(html).toContain("Acceptée");
-    expect(html).toContain("Refusée");
-    expect(html).toContain("Retirée");
-    expect(html).toContain("Invitation après publication · présence non confirmée.");
+    expect(html).not.toContain("Partenaires et comptes associés");
+    expect(html).not.toContain("Inscriptions des bénévoles");
+    expect(html).not.toContain("Coordination et partenaires");
     expect(html).toContain("Non évaluée");
     expect(html).toContain('id="team-logistics-safety"');
     expect(html).toContain("Notes logistiques internes");

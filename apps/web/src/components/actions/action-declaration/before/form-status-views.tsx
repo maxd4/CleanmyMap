@@ -9,6 +9,7 @@ import { buildPublicationSummary } from "./model";
 import { ChatActionShareDialog } from "@/components/chat/chat-action-share-dialog";
 import { buildJoinActionHref } from "@/lib/sections/join-action-routes";
 import { AdministrativeRequirementsStatus } from "../../administrative-requirements-status";
+import { ActionAttendanceRegistryPanel } from "@/components/actions/action-attendance-registry-panel";
 
 function publicationVisibilityLabel(isPublished: boolean): string { return isPublished ? "Publié" : "Privé"; }
 function publicationStatusLabel(isPublished: boolean): string { return isPublished ? "Action prête et publiée" : "Pré-action prête à publier"; }
@@ -70,6 +71,7 @@ export function ActionBeforePublicationView(props: ActionBeforePublicationProps)
   return (
     <div className="space-y-6 px-4 py-6 md:px-6 lg:px-8">
       <PublicationSummaryCard {...props} summary={publicationSummary} isPublished={isPublished} reviewPending={reviewPending} readinessLabel={readinessLabel} readinessTone={readinessTone} />
+      {props.createdId && !isPublished ? <div className="cmm-page-width" data-testid="new-action-collaboration"><h2 className="mb-3 text-xl font-black text-emerald-950">Participants et équipes</h2><ActionAttendanceRegistryPanel actionId={props.createdId} mode="preparation" /></div> : null}
       <PublicationConfirmationDialog open={publicationConfirmationOpen} summary={publicationSummary} onClose={onCancelPublication} onConfirmPublish={onConfirmPublish} />
       {shareActionId ? <ChatActionShareDialog actionId={shareActionId} onClose={() => onShare(null)} /> : null}
     </div>

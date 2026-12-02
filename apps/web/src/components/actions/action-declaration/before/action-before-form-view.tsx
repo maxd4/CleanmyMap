@@ -121,6 +121,8 @@ export function ActionBeforeFormView({
               pendingRouteReferenceImage={pendingRouteReferenceImage}
               onPendingRouteReferenceImageChange={setPendingRouteReferenceImage}
               isExistingAction={isExistingAction}
+              organizationScoped={organizationScoped}
+              organizationName={organizationName}
               onFormalitiesReadiness={onFormalitiesReadiness}
             />
           ) : (

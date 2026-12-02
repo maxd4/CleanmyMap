@@ -55,8 +55,8 @@ describe("TeamLogisticsSection", () => {
     expect(host.querySelectorAll("#before-materials-complement")).toHaveLength(1);
     expect(host.querySelectorAll("#before-participant-message")).toHaveLength(1);
     expect(host.querySelectorAll("#team-logistics-attendance-registry")).toHaveLength(0);
-    expect(host.querySelector("#team-logistics-invitations summary")?.textContent).toBe("Invitations");
-    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).toBe("Coordination et partenaires");
+    expect(host.querySelector("#team-logistics-invitations summary")).toBeNull();
+    expect(host.querySelector("#team-logistics-coordination summary")).toBeNull();
     expect(host.querySelector("#team-logistics-equipment summary")?.textContent).toBe("Matériel avancé");
     expect(Array.from(host.querySelectorAll<HTMLDetailsElement>("#team-logistics-section details")).every((item) => !item.open)).toBe(true);
     expect(host.querySelector('[data-testid="common-material-choices"]')?.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
@@ -65,19 +65,15 @@ describe("TeamLogisticsSection", () => {
   it("keeps safety guidance inside its collapsed, context-sensitive panel", () => {
     renderTeam(createInitialFormState("Organisateur", "action"));
 
-    const mainDisclosures = ["coordination", "invitations", "equipment", "safety", "flow"].map((name) =>
+    const mainDisclosures = ["equipment", "safety", "flow"].map((name) =>
       host.querySelector<HTMLDetailsElement>(`#team-logistics-${name}`),
     ).filter((item): item is HTMLDetailsElement => item !== null);
     expect(mainDisclosures.map((item) => item.id)).toEqual([
-      "team-logistics-coordination",
-      "team-logistics-invitations",
       "team-logistics-equipment",
       "team-logistics-safety",
       "team-logistics-flow",
     ]);
     expect(mainDisclosures.map((item) => item.querySelector("summary")?.textContent?.trim())).toEqual([
-      "Coordination et partenaires",
-      "Invitations",
       "Matériel avancé",
       expect.stringContaining("Sécurité et accessibilité"),
       "Logistique et checklist",
@@ -95,7 +91,7 @@ describe("TeamLogisticsSection", () => {
     expect(fullGuideSummary).not.toBeUndefined();
     expect(safetyPanel?.querySelector("details")?.open).toBe(false);
     expect(host.textContent).not.toContain(">Complet<");
-    expect(host.querySelectorAll("#before-volunteer-registration-title")).toHaveLength(1);
+    expect(host.querySelectorAll("#before-volunteer-registration-title")).toHaveLength(0);
   });
 
   it("does not repeat zero counts or long coordination explanations", () => {
@@ -108,10 +104,10 @@ describe("TeamLogisticsSection", () => {
     };
     renderTeam(form);
 
-    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).toBe("Coordination et partenaires");
-    expect(host.querySelector("#team-logistics-invitations summary")?.textContent).toBe("Invitations");
+    expect(host.querySelector("#team-logistics-coordination")).toBeNull();
+    expect(host.querySelector("#team-logistics-invitations")).toBeNull();
     expect(host.textContent).not.toContain("1 partenaire déclaré");
-    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).not.toContain("Lycée Ellipse");
+    expect(host.querySelector("#team-logistics-coordination")).toBeNull();
   });
 
   it("opens the disclosure that contains a field validation issue", () => {
@@ -119,7 +115,7 @@ describe("TeamLogisticsSection", () => {
     renderTeam(form, ["logisticsNotes"]);
 
     expect(host.querySelector<HTMLDetailsElement>("#team-logistics-flow")?.open).toBe(true);
-    expect(host.querySelector<HTMLDetailsElement>("#team-logistics-coordination")?.open).toBe(false);
+    expect(host.querySelector<HTMLDetailsElement>("#team-logistics-coordination")).toBeNull();
   });
 
   it("keeps contextual school and multi-zone explanations out of the quick form", () => {

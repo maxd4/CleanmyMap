@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ActiveRole } from "@/lib/domain-language";
-import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
 import { ActionSafetyGuide } from "@/components/actions/action-safety-guide";
 import type { FormState } from "../model";
 import type { BeforeActionFieldUpdater } from "./model";
-import { IdentityAndSharingSection, VolunteerRegistrationPanel } from "./identity-and-sharing-section";
 import { PreparationPlanningFields } from "./preparation-planning-fields";
 import { PreparationEquipmentFields } from "./preparation-equipment-fields";
 import { PreparationSecurityFields } from "./preparation-security-fields";
@@ -20,7 +17,7 @@ import {
   PREPARATION_FIELD_LIMITS,
 } from "./preparation-field-utils";
 
-type TeamDisclosureId = "coordination" | "invitations" | "equipment" | "safety" | "logistics";
+type TeamDisclosureId = "equipment" | "safety" | "logistics";
 
 function hasAnyFieldIssue(
   validationIssueFields: readonly string[],
@@ -33,45 +30,21 @@ type TeamLogisticsSectionProps = {
   form: FormState;
   updateField: BeforeActionFieldUpdater;
   updateFields: (updates: Partial<FormState>) => void;
-  userMetadata: {
-    userId: string;
-    activeRole?: ActiveRole;
-    handle?: string;
-    username?: string;
-    displayName?: string;
-  };
-  showGroupJoinHelp: boolean;
-  onToggleGroupJoinHelp: () => void;
-  invitationStatuses: ActionManualInvitationStatusRecord[];
   validationIssueFields: readonly string[];
-  actionId?: string | null;
-  isExistingAction?: boolean;
 };
 
 export function TeamLogisticsSection({
   form,
   updateField,
   updateFields,
-  userMetadata,
-  showGroupJoinHelp,
-  onToggleGroupJoinHelp,
-  invitationStatuses,
   validationIssueFields,
-  actionId,
-  isExistingAction = false,
 }: TeamLogisticsSectionProps) {
   const [openDisclosures, setOpenDisclosures] = useState<Record<TeamDisclosureId, boolean>>({
-    coordination: false,
-    invitations: false,
     equipment: false,
     safety: false,
     logistics: false,
   });
 
-  const coordinationHasError = hasAnyFieldIssue(validationIssueFields, [
-    "organizerAccounts", "organizationalRelations", "fieldRoleSelections",
-  ]);
-  const invitationsHaveError = hasAnyFieldIssue(validationIssueFields, ["participantAccounts", "groupJoinEnabled"]);
   const equipmentHasError = hasAnyFieldIssue(validationIssueFields, [
     "materialsProvided", "equipmentInventory", "refreshmentsProvided",
   ]) || Boolean(
@@ -95,8 +68,6 @@ export function TeamLogisticsSection({
 
   useEffect(() => {
     const errorDisclosures: TeamDisclosureId[] = [];
-    if (coordinationHasError) errorDisclosures.push("coordination");
-    if (invitationsHaveError) errorDisclosures.push("invitations");
     if (equipmentHasError) errorDisclosures.push("equipment");
     if (safetyHasError) errorDisclosures.push("safety");
     if (logisticsHasError) errorDisclosures.push("logistics");
@@ -115,7 +86,7 @@ export function TeamLogisticsSection({
       }
       return changed ? next : current;
     });
-  }, [coordinationHasError, invitationsHaveError, equipmentHasError, logisticsHasError, safetyHasError]);
+  }, [equipmentHasError, logisticsHasError, safetyHasError]);
 
   const toggleDisclosure = (id: TeamDisclosureId, open: boolean) => {
     setOpenDisclosures((current) => current[id] === open ? current : { ...current, [id]: open });
@@ -127,38 +98,6 @@ export function TeamLogisticsSection({
         <PreparationMaterialFields form={form} updateField={updateField} />
         <PreparationPracticalInformationFields form={form} updateField={updateField} />
       </div>
-
-      <CmmDisclosure
-        id="team-logistics-coordination"
-        open={openDisclosures.coordination}
-        onToggle={(open) => toggleDisclosure("coordination", open)}
-        summary="Coordination et partenaires"
-        tone="emerald"
-        size="md"
-      >
-        <div className="space-y-4">
-          <IdentityAndSharingSection
-            form={form}
-            updateField={updateField}
-            updateFields={updateFields}
-            userMetadata={userMetadata}
-            showGroupJoinHelp={showGroupJoinHelp}
-            onToggleGroupJoinHelp={onToggleGroupJoinHelp}
-            showVolunteerRegistration={false}
-            fieldMode="coordination"
-            embedded
-            hasAttemptedSubmit={validationIssueFields.length > 0}
-            validationIssueFields={validationIssueFields}
-            actionId={actionId}
-            isExistingAction={isExistingAction}
-          />
-
-        </div>
-      </CmmDisclosure>
-
-      <CmmDisclosure id="team-logistics-invitations" open={openDisclosures.invitations} onToggle={(open) => toggleDisclosure("invitations", open)} summary="Invitations" tone="emerald" size="md">
-        <VolunteerRegistrationPanel form={form} updateField={updateField} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} invitationStatuses={invitationStatuses} embedded />
-      </CmmDisclosure>
 
       <CmmDisclosure
         id="team-logistics-equipment"

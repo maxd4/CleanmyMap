@@ -11,6 +11,8 @@ import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 import { RouteTopologyFieldset } from "../action-location-inputs";
 import type { ActiveRole } from "@/lib/domain-language";
 import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choices";
+import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
+import { ActionAttendanceRegistryEntryPoint } from "@/components/actions/action-attendance-registry-panel";
 
 type EssentialActionSectionProps = Pick<
   BaseSectionProps,
@@ -21,6 +23,10 @@ type EssentialActionSectionProps = Pick<
   showGroupJoinHelp: boolean;
   onToggleGroupJoinHelp: () => void;
   isExistingAction?: boolean;
+  actionId?: string | null;
+  invitationStatuses?: ActionManualInvitationStatusRecord[];
+  organizationScoped?: boolean;
+  organizationName?: string;
 };
 
 export function EssentialActionSection({
@@ -35,6 +41,10 @@ export function EssentialActionSection({
   showGroupJoinHelp,
   onToggleGroupJoinHelp,
   isExistingAction = false,
+  actionId,
+  invitationStatuses = [],
+  organizationScoped = false,
+  organizationName,
 }: EssentialActionSectionProps) {
   const missingTitle = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionTitle"));
   const splitDetail = getVolunteerParticipationDisclosureDetail(form);
@@ -111,14 +121,21 @@ export function EssentialActionSection({
             userMetadata={userMetadata}
             showGroupJoinHelp={showGroupJoinHelp}
             onToggleGroupJoinHelp={onToggleGroupJoinHelp}
-            showVolunteerRegistration={false}
-            fieldMode="definition"
+            invitationStatuses={invitationStatuses}
+            fieldMode="all"
             embedded
+            actionId={actionId}
+            organizationScoped={organizationScoped}
+            organizationName={organizationName}
             hasAttemptedSubmit={hasAttemptedSubmit}
             validationIssueFields={validationIssueFields}
             isExistingAction={isExistingAction}
           />
         </section>
+
+        {actionId ? <section className="space-y-2 py-4" aria-label="Participants et équipes">
+          <ActionAttendanceRegistryEntryPoint actionId={actionId} mode="preparation" />
+        </section> : null}
 
         <section aria-labelledby="before-essential-participants" className="space-y-2 py-4">
           <h4 id="before-essential-participants" className="text-base font-black text-emerald-950">Participants</h4>

@@ -23,13 +23,24 @@ restent dans `FormState` et suivent les conversions et validations existantes.
   L’aperçu avant publication affiche l’état ou les recommandations sans ajouter
   un second bouton de demande.
 
+## Coordination et participants
+
+- Organisateurs, coorganisateurs, partenaires, comptes participants et options
+  d’invitation sont saisis avec les informations de base dans **Définir
+  l’action** et restent sous leurs contrats actuels.
+- Après le premier enregistrement, le registre privé réutilisé donne accès aux
+  personnes inscrites et à l’éditeur d’équipes. Ses mutations gardent leurs
+  permissions et ne marquent personne comme présent par défaut.
+- L’écran de confirmation du brouillon expose le même registre dès que l’action
+  possède un identifiant persistant.
+
 ## Données et responsabilités conservées
 
 Les champs `placeType`, `estimatedDifficulty`, `wasteCategories`,
 `safetyInstructions`, les champs `accessibility*`, `participantMessage` et
-`logisticsNotes` conservent leurs identifiants, valeurs et conversions. Aucun
-changement ne vise les équipes, la coordination, les inscriptions, les
-invitations, le matériel ou la checklist opérationnelle.
+`logisticsNotes` conservent leurs identifiants, valeurs et conversions. Les
+équipes, inscriptions, invitations, matériel et checklist gardent leurs
+contrats distincts ; seule leur présentation ou leur point d’entrée est déplacé.
 
 ## Composants concernés
 
@@ -39,3 +50,5 @@ invitations, le matériel ou la checklist opérationnelle.
 - `preparation-and-safety-section.tsx`
 - `team-logistics-section.tsx` (composition des champs de préparation partagés)
 - `action-before-verification-section.tsx` (aperçu météo sans second point d’entrée)
+- `essential-action-section.tsx` (point d’entrée coordination dans la définition)
+- `form-status-views.tsx` (registre disponible après le premier enregistrement)
