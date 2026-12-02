@@ -1,0 +1,60 @@
+# Garde-fous supplémentaires — validations de développement
+
+Ces règles complètent `AGENTS.md` pour éviter les relances inutiles et les
+preuves rattachées au mauvais contenu.
+
+## Avant chaque exécution
+
+- Vérifier le worktree et l'index pour les fichiers réellement chargés par le
+  test : `git status --short -- <chemins>`, le diff utile et les assertions ou
+  corrections attendues dans les sources. Vérifier également le sélecteur,
+  le projet navigateur et la commande effective. Une preuve d'une source
+  antérieure ou d'un candidat différent ne valide pas le contenu courant.
+- Vérifier le scope que le runner annonce et les chemins qu'il sélectionne.
+  Une option nommée `candidate-file` ne prouve pas à elle seule que les tests
+  exécutent un candidat isolé. Si le scope effectif diffère du scope voulu,
+  arrêter et classer le résultat `NOT_RUN` pour ce scope.
+- Après une modification d'une source, d'une fixture, du setup ou de la
+  configuration consommée, invalider toute preuve antérieure qui en dépend.
+  Ne jamais relancer un snapshot ou une candidate devenue obsolète.
+
+## Scope développement et publication
+
+- Pendant le développement et les reproductions ciblées, tester le worktree
+  courant (`WORKTREE_LIVE`) et identifier explicitement cette preuve comme
+  non attestable pour publication. Ne pas matérialiser un candidat immuable à
+  chaque itération.
+- Créer et valider une candidate immuable uniquement pour la validation finale
+  de publication. La candidate doit inclure exactement les corrections et les
+  tests retenus ; toute évolution de son arbre ou de ses sources invalide les
+  preuves concernées.
+- Ne pas convertir `MEASUREMENT_UNAVAILABLE`, une assertion non exécutée ou un
+  résultat tronqué en exemption ou en `PASS`. Une exemption d'accessibilité
+  exige une preuve explicite correspondant au critère WCAG applicable.
+
+## Relances et dépendances partagées
+
+- Après un échec, lire d'abord le diagnostic compact, isoler la signature et
+  lancer le plus petit test discriminant. Avant une répétition de signature,
+  utiliser le registre canonique `artifacts/validation/investigation-state.json`
+  et fournir une hypothèse causale distincte étayée par un indice nouveau.
+  Sans hypothèse et indice nouveaux, ne pas relancer ; corriger ou déclarer le
+  blocage.
+- Avant toute commande susceptible de remplacer, réconcilier ou modifier
+  `node_modules`, vérifier les campagnes qui l'utilisent. Sérialiser ces
+  opérations avec leurs consommateurs et laisser le temps aux processus actifs
+  de terminer. Réutiliser les dépendances présentes ; ne pas imposer une
+  installation isolée ou complète à chaque test. Si les dépendances partagées
+  deviennent indisponibles, arrêter les campagnes affectées et diagnostiquer
+  cet état avant une nouvelle exécution.
+- Garder les campagnes proportionnées au défaut. Ne pas répéter des familles,
+  langues, largeurs ou thèmes déjà couverts par un témoin ciblé sauf exigence
+  d'acceptation, risque démontré ou demande explicite. `FULL` reste réservé à
+  une demande explicite et ne doit pas être lancé implicitement.
+
+## Compte rendu
+
+Rattacher chaque résultat au scope, à la source ou au SHA réellement testés.
+Signaler `PASS`, `FAIL`, `BLOCKED`, `PENDING` ou `NOT_RUN` sans assimiler un
+contrôle incomplet à une réussite. Rapporter séparément les tests ciblés,
+campagnes élargies, preuves AuthN et validations de publication.
