@@ -165,7 +165,7 @@ test("FULL keeps canonical Web command and does not relaunch covered groups", ()
   assert.equal(new Set(ids(plan)).size, ids(plan).length);
 });
 
-test("DEPLOY selects only the Web release controls and keeps FULL global", () => {
+test("DEPLOY does not repeat local builds or CI controls", () => {
   const deploy = createModeValidationPlan({
     mode: "DEPLOY",
     candidateSha: "a".repeat(40),
@@ -173,21 +173,10 @@ test("DEPLOY selects only the Web release controls and keeps FULL global", () =>
     changedFiles: ["apps/web/src/lib/chat/polls.ts"],
   });
   const deployIds = ids(deploy);
+  assert.deepEqual(deployIds, []);
   for (const id of [
-    "deploy-candidate",
-    "security-secrets",
-    "deploy-web-security",
-    "deploy-regression",
-    "vitest-targeted",
-    "typecheck",
-    "lint",
-    "build",
-    "audit:vercel-ci",
-    "vercel-deploy-preflight",
-  ]) {
-    assert.ok(deployIds.includes(id), `missing DEPLOY check ${id}`);
-  }
-  for (const id of [
+    "deploy-candidate", "security-secrets", "deploy-web-security", "deploy-regression",
+    "vitest-targeted", "typecheck", "lint", "build", "audit:vercel-ci", "vercel-deploy-preflight",
     "mobile:test",
     "python-tests",
     "test:coverage",
@@ -202,11 +191,7 @@ test("DEPLOY selects only the Web release controls and keeps FULL global", () =>
     assert.equal(deployIds.includes(id), false, `${id} must not run in DEPLOY`);
   }
   assert.equal(deploy.budgetSeconds, 900);
-  assert.deepEqual(deploy.checks.find((check) => check.id === "deploy-candidate").command.args, [
-    "scripts/ci/check-deploy-candidate.mjs",
-    `--sha=${"a".repeat(40)}`,
-    "--base-ref=origin/main",
-  ]);
+  assert.equal(deploy.plannedSeconds, 0);
   const proofPlan = createModeValidationPlan({
     mode: "DEPLOY",
     candidateSha: "a".repeat(40),
@@ -214,11 +199,11 @@ test("DEPLOY selects only the Web release controls and keeps FULL global", () =>
     publicationReference: { sha: "b".repeat(40) },
     publicationProofPath: "artifacts/vercel-proof.json",
   });
-  assert.ok(proofPlan.checks.find((check) => check.id === "deploy-candidate").command.args.includes("--deployment-proof=artifacts/vercel-proof.json"));
+  assert.deepEqual(ids(proofPlan), []);
   assert.ok(ids(createModeValidationPlan({ mode: "FULL", changedFiles: [] })).includes("quality:mutation"));
 });
 
-test("DEPLOY adds dependency, migration and smoke controls only for the affected scope", () => {
+test("DEPLOY retains database checks only when database files change", () => {
   const plan = createModeValidationPlan({
     mode: "DEPLOY",
     changedFiles: [
@@ -228,16 +213,13 @@ test("DEPLOY adds dependency, migration and smoke controls only for the affected
     ],
   });
   const deployIds = ids(plan);
-  assert.ok(deployIds.includes("dependency-audit"));
   assert.ok(deployIds.includes("supabase-migration-tree"));
-  assert.ok(deployIds.includes("deploy-smoke"));
   assert.ok(deployIds.includes("action-registrations-contract"));
-  assert.ok(plan.checks
-    .filter((check) => !["diff-check", "file-naming", "path-integrity", "deploy-candidate"].includes(check.id))
-    .every((check) => check.dependencies.includes("deploy-candidate")));
+  assert.equal(deployIds.includes("dependency-audit"), false);
+  assert.equal(deployIds.includes("deploy-smoke"), false);
 });
 
-test("DEPLOY adds Mobile and E2E controls for a mixed candidate", () => {
+test("DEPLOY leaves Mobile and E2E validation to their existing CI lanes", () => {
   const plan = createModeValidationPlan({
     mode: "DEPLOY",
     changedFiles: [
@@ -247,19 +229,16 @@ test("DEPLOY adds Mobile and E2E controls for a mixed candidate", () => {
     ],
   });
   const deployIds = ids(plan);
-  for (const id of ["mobile:typecheck", "mobile:test", "mobile:security", "mobile:lint", "e2e-artifact-security", "test:e2e"]) {
-    assert.ok(deployIds.includes(id), `missing mixed DEPLOY check ${id}`);
-  }
+  assert.deepEqual(deployIds, []);
   assert.equal(plan.domains.e2eRelevant, undefined);
 });
 
-test("DEPLOY does not audit dependencies for a scripts-only package manifest change", () => {
+test("DEPLOY does not reinstall or audit dependencies locally", () => {
   const plan = createModeValidationPlan({ mode: "DEPLOY", changedFiles: ["package.json"] });
-  assert.equal(ids(plan).includes("dependency-audit"), false);
-  assert.equal(ids(plan).includes("lockfile-policy"), false);
+  assert.deepEqual(ids(plan), []);
 });
 
-test("DEPLOY audits a real package dependency change and makes lockfile drift blocking", () => {
+test("DEPLOY reuses dependency CI instead of rerunning dependency checks", () => {
   const plan = createModeValidationPlan({
     mode: "DEPLOY",
     candidateSha: "a".repeat(40),
@@ -267,20 +246,15 @@ test("DEPLOY audits a real package dependency change and makes lockfile drift bl
     dependencyGraphChanged: true,
     changedFiles: ["package.json"],
   });
-  assert.equal(ids(plan).includes("dependency-audit"), true);
-  assert.equal(ids(plan).includes("lockfile-policy"), true);
-  assert.match(
-    plan.checks.find((check) => check.id === "lockfile-policy").command.args.join(" "),
-    /--base-ref=b{40}/,
-  );
+  assert.deepEqual(ids(plan), []);
 });
 
-test("DEPLOY with no exploitable Web diff plans only the provenance gate", () => {
+test("DEPLOY has no local worktree or candidate gate", () => {
   const plan = createModeValidationPlan({ mode: "DEPLOY", changedFiles: [] });
-  assert.deepEqual(ids(plan), ["diff-check", "file-naming", "path-integrity", "deploy-candidate"]);
+  assert.deepEqual(ids(plan), []);
 });
 
-test("bootstrap DEPLOY stays independent of FULL and selects only essential Web controls", () => {
+test("bootstrap DEPLOY does not rebuild or replay CI campaigns", () => {
   const plan = createModeValidationPlan({
     mode: "DEPLOY",
     candidateScope: "DYNAMIC_CANDIDATE",
@@ -299,19 +273,16 @@ test("bootstrap DEPLOY stays independent of FULL and selects only essential Web 
     ],
   });
   const deployIds = ids(plan);
-  for (const id of ["deploy-candidate", "security-secrets", "deploy-web-security", "deploy-regression", "typecheck", "lint", "build", "audit:vercel-ci", "vercel-deploy-preflight", "dependency-audit", "supabase-migration-tree", "supabase-migration-preflight"]) {
-    assert.ok(deployIds.includes(id), `missing bootstrap DEPLOY check ${id}`);
-  }
+  assert.ok(deployIds.includes("supabase-migration-tree"));
+  assert.equal(deployIds.includes("supabase-migration-preflight"), false);
   for (const id of ["mobile:typecheck", "mobile:test", "mobile:security", "mobile:lint", "python-tests", "test:e2e", "e2e-artifact-security", "test:coverage", "quality:coverage", "quality:complexity", "quality:mutation", "quality:duplication", "quality:cycles", "vitest-targeted", "deploy-smoke", "action-registrations-contract"]) {
     assert.equal(deployIds.includes(id), false, `${id} must not run in bootstrap DEPLOY`);
   }
-  const candidateCheck = plan.checks.find((check) => check.id === "deploy-candidate");
-  assert.ok(candidateCheck.command.args.includes("--bootstrap-unverified-production"));
   assert.equal(plan.domains.mobileRelevant, false);
   assert.equal(plan.domains.pythonRelevant, false);
 });
 
-test("verified DEPLOY can validate the Web inventory without broad cross-workspace gates", () => {
+test("verified DEPLOY does not materialize or validate a local Web inventory", () => {
   const plan = createModeValidationPlan({
     mode: "DEPLOY",
     candidateSha: "a".repeat(40),
@@ -320,13 +291,10 @@ test("verified DEPLOY can validate the Web inventory without broad cross-workspa
     changedFiles: ["apps/web/src/app/page.tsx", "apps/web/src/app/api/health/route.ts"],
   });
   const checks = ids(plan);
-  for (const id of ["deploy-candidate", "security-secrets", "deploy-web-security", "deploy-regression", "typecheck", "lint", "build", "audit:vercel-ci", "vercel-deploy-preflight", "supabase-migration-preflight"]) {
-    assert.ok(checks.includes(id), `missing Web inventory DEPLOY check ${id}`);
-  }
+  assert.ok(checks.every((id) => id.startsWith("supabase-")));
   for (const id of ["mobile:test", "python-tests", "test:e2e", "quality:coverage", "quality:cycles", "vitest-targeted", "deploy-smoke", "scripts-tests-targeted"]) {
     assert.equal(checks.includes(id), false, `${id} must not run for Web inventory DEPLOY`);
   }
-  assert.ok(plan.checks.find((check) => check.id === "deploy-candidate").command.args.includes("--validate-web-inventory"));
 });
 
 test("FULL runs the equivalent mobile suite once and keeps coverage status separate", () => {

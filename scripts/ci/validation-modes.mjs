@@ -185,7 +185,6 @@ const CHECK_POLICIES = Object.freeze({
   "mobile:lint": { category: "Mobile", resources: ["mobile-runtime"], parallelizable: false },
   "quality:mobile-coverage": { category: "Quality", dependencies: ["mobile:test"], resources: ["mobile-runtime"], parallelizable: false },
   "audit:vercel-ci": { category: "External", resources: ["external-vercel"], parallelizable: false },
-  "vercel-deploy-preflight": { category: "External", resources: ["external-vercel"], parallelizable: false },
   "github-security-full": { category: "External", resources: ["external-github"], parallelizable: false },
   "supabase-full": { category: "External", resources: ["external-supabase"], parallelizable: false },
   "deploy-candidate": { category: "Governance", resources: ["deploy-candidate"], parallelizable: false },
@@ -282,7 +281,6 @@ function addFullPlanChecks(checks, { baseRef = "origin/main", candidateSha = "" 
       5,
     ],
     ["audit:vercel-ci", "Audit Vercel CI", npmCommand("audit:vercel:ci"), 15],
-    ["vercel-deploy-preflight", "Préflight Vercel", npmCommand("vercel:deploy:preflight"), 15],
     ["build", "Build production", npmCommand("build"), 180],
     ["test:e2e", "Campagne E2E locale", npmCommand("test:e2e"), 240],
     ["github-security-full", "Alertes et état GitHub", { executable: "node", args: ["scripts/ci/audit-github-release.mjs"] }, 30],
@@ -686,7 +684,6 @@ function addDeployCheck(checks, check) {
   addCheck(checks, {
     critical: true,
     ...check,
-    dependencies: ["deploy-candidate", ...(check.dependencies ?? [])],
   });
 }
 
@@ -727,157 +724,9 @@ function addDeployMigrationChecks({ checks, files, domains }) {
   addDeployTargetedVitest(checks, migrationVitestTests);
 }
 
-function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) {
-  addCheck(checks, {
-    id: "deploy-candidate",
-    label: "Provenance et intégrité du candidat DEPLOY",
-    estimatedSeconds: 5,
-    critical: true,
-    command: {
-      executable: process.execPath,
-      args: [
-        "scripts/ci/check-deploy-candidate.mjs",
-        `--sha=${candidateSha || "HEAD"}`,
-        `--base-ref=${baseRef}`,
-        ...(domains.bootstrapUnverifiedProductionReference ? ["--bootstrap-unverified-production"] : []),
-        ...(domains.validateWebInventory ? ["--validate-web-inventory"] : []),
-        ...(domains.publicationReferenceSha ? [`--deployment-ref=${domains.publicationReferenceSha}`] : []),
-        ...(domains.publicationProofPath ? [`--deployment-proof=${domains.publicationProofPath}`] : []),
-        ...(domains.candidateTreeSha ? [`--candidate-tree=${domains.candidateTreeSha}`] : []),
-        ...(domains.allowDirtyCandidate ? ["--allow-dirty-candidate"] : []),
-      ],
-    },
-  });
-
-  if (domains.mobileRelevant) {
-    for (const [id, label, script, estimatedSeconds] of [
-      ["mobile:typecheck", "Typecheck mobile", "mobile:typecheck", 30],
-      ["mobile:test", "Tests mobile", "mobile:test", 60],
-      ["mobile:security", "Sécurité mobile", "mobile:security", 30],
-      ["mobile:lint", "ESLint mobile", "mobile:lint", 30],
-    ]) {
-      addDeployCheck(checks, { id, label, estimatedSeconds, command: npmCommand(script) });
-    }
-  }
-  if (domains.e2eRelevant) {
-    addDeployCheck(checks, {
-      id: "e2e-artifact-security",
-      label: "Sécurité des artefacts E2E",
-      estimatedSeconds: 10,
-      command: npmCommand("check:public-e2e-artifact"),
-    });
-    addDeployCheck(checks, {
-      id: "test:e2e",
-      label: "Campagne E2E",
-      estimatedSeconds: 240,
-      command: npmCommand("test:e2e"),
-    });
-  }
+function addDeployModeChecks({ checks, files, domains }) {
   if (!domains.webRelevant) return;
-
-  addDeployCheck(checks, {
-    id: "security-secrets",
-    label: "Audit des secrets",
-    estimatedSeconds: 5,
-    command: npmCommand("security:secrets"),
-  });
-  addDeployCheck(checks, {
-    id: "deploy-web-security",
-    label: "Sécurité Web ciblée",
-    estimatedSeconds: 45,
-    command: npmCommand("test:security"),
-  });
-  addDeployCheck(checks, {
-    id: "deploy-regression",
-    label: "Régressions Web ciblées",
-    estimatedSeconds: 45,
-    command: npmCommand("test:regression-gates"),
-  });
-  if (!domains.bootstrapUnverifiedProductionReference && !domains.validateWebInventory) {
-    addDeployTargetedVitest(checks, resolveAssociatedWebTestFiles(files));
-  }
-  addDeployCheck(checks, {
-    id: "typecheck",
-    label: "Typecheck Web",
-    estimatedSeconds: 35,
-    command: npmCommand("typecheck"),
-  });
-  addDeployCheck(checks, {
-    id: "lint",
-    label: "ESLint Web",
-    estimatedSeconds: 45,
-    command: npmCommand("lint"),
-  });
-  addDeployCheck(checks, {
-    id: "build",
-    label: "Build production Web",
-    estimatedSeconds: 180,
-    command: npmCommand("build"),
-  });
-  addDeployCheck(checks, {
-    id: "audit:vercel-ci",
-    label: "Audit Vercel CI",
-    estimatedSeconds: 15,
-    command: npmCommand("audit:vercel:ci"),
-  });
-  addDeployCheck(checks, {
-    id: "vercel-deploy-preflight",
-    label: "Préflight Vercel",
-    estimatedSeconds: 15,
-    command: npmCommand("vercel:deploy:preflight"),
-  });
-  if (domains.dependencyGraphChanged) {
-    addDeployCheck(checks, {
-      id: "lockfile-policy",
-      label: "Politique lockfile et cohérence du graphe npm",
-      estimatedSeconds: 5,
-      command: {
-        executable: process.execPath,
-        args: [
-          "scripts/checks/check-lockfile-policy.mjs",
-          `--base-ref=${domains.publicationReferenceSha || baseRef}`,
-          `--candidate-ref=${candidateSha}`,
-        ],
-      },
-    });
-  }
-  if (domains.dependencyGraphChanged || files.some(isDependencyAuditRelevantFile)) {
-    addDeployCheck(checks, {
-      id: "dependency-audit",
-      label: "Audit des dépendances npm",
-      estimatedSeconds: 15,
-      command: npmCommand("security:dependencies"),
-    });
-  }
   addDeployMigrationChecks({ checks, files, domains });
-  if (domains.bootstrapUnverifiedProductionReference || domains.validateWebInventory) {
-    addDeployCheck(checks, {
-      id: "supabase-migration-preflight",
-      label: "Compatibilité de la file Supabase liée (lecture seule)",
-      estimatedSeconds: 60,
-      command: npmCommand("supabase:migration:preflight", ["--", "--dry-run"]),
-    });
-  }
-  if (domains.deploySmokeRelevant && !domains.bootstrapUnverifiedProductionReference) {
-    addDeployCheck(checks, {
-      id: "deploy-smoke",
-      label: "Smoke Web ciblé",
-      estimatedSeconds: 30,
-      command: { executable: process.execPath, args: ["scripts/ci/run-deploy-smoke.mjs"] },
-    });
-  }
-  if (domains.scriptsRelevant) {
-    const scriptTests = resolveAssociatedScriptTestFiles(files);
-    if (scriptTests.length > 0) {
-      addDeployCheck(checks, {
-        id: "scripts-tests-targeted",
-        label: "Tests ciblés des scripts",
-        estimatedSeconds: 30,
-        command: { executable: "node", args: ["--test", ...scriptTests] },
-        testFiles: scriptTests,
-      });
-    }
-  }
 }
 
 function finalizeModeValidationPlan({ normalizedMode, normalizedScope, files, domains, checks, deduplicated }) {
@@ -954,7 +803,9 @@ export function createModeValidationPlan({
   }
   const checks = [];
   const deduplicated = [];
-  addInitialChecks({ checks, normalizedScope: input.normalizedScope });
+  if (input.normalizedMode !== "DEPLOY") {
+    addInitialChecks({ checks, normalizedScope: input.normalizedScope });
+  }
 
   if (input.normalizedMode === "FULL") {
     addFullModeChecks({ checks, deduplicated, normalizedScope: input.normalizedScope, baseRef, candidateSha });
@@ -971,8 +822,6 @@ export function createModeValidationPlan({
       checks,
       files: input.files,
       domains,
-      candidateSha,
-      baseRef,
     });
     return finalizeModeValidationPlan({
       ...input,

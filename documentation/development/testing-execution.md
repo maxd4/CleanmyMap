@@ -474,155 +474,26 @@ preuve et par scénario sont instrumentées via `scripts/ci/ci-timing-report.mjs
 et `run-supabase-sql-proof.mjs` dans `GITHUB_STEP_SUMMARY` et les artefacts
 publics expurgés.
 
-### DEPLOY — validation Web autonome pour une demande Vercel
+### Déploiement Production Vercel depuis un SHA publié
 
-Le profil DEPLOY est une attestation distincte de FULL :
+Le déploiement est une opération distante à la demande, distincte des campagnes
+locales et de FULL. La procédure canonique est
+[`runbook-deploiement.md`](../operations/runbook-deploiement.md) : vérifier les
+preuves CI existantes pour le SHA publié, puis créer le déploiement Vercel natif
+à partir de `gitSource` (`maxd4/CleanmyMap`, `main`, SHA exact).
 
-```bash
-npm run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json>
-npm run release:check -- --sha=<sha-valide> --target=production --profile=deploy
-```
+Le build de production s'exécute une seule fois chez Vercel. Ne pas matérialiser
+un candidat local, installer des dépendances pour DEPLOY, exécuter un build
+Next.js local, attendre les verrous/campagnes Vitest ou Playwright, ou rejouer
+une preuve CI déjà verte. Les validations de migration ne s'appliquent que si
+le SHA déployé inclut une évolution DB et restent décrites par le runbook
+Supabase. Après `READY`, vérifier la provenance Git, `cleanmymap.fr`, les
+endpoints de santé et le parcours directement concerné. Garder le rollback
+Vercel vers le dernier deployment Production vérifié.
 
-DEPLOY est indépendant de FULL. Si aucun SHA de la Production active ne peut
-être vérifié, le bootstrap explicite est :
-
-```bash
-npm run checks:deploy -- --bootstrap-unverified-production
-npm run release:check -- --sha=<sha-valide> --target=production --profile=deploy
-```
-
-Le bootstrap vérifie l'alias actif via l'API Vercel, exige l'absence de
-provenance Git et valide l'inventaire Web du candidat publié. Il n'écrit pas de
-référence historique. Ses contrôles couvrent build, sécurité, intégrité,
-configuration Vercel, compatibilité Supabase et tests critiques sélectionnés.
-
-Lorsque le SHA de production est vérifié mais que le diff publié n'a aucun
-changement Web, `--validate-web-inventory` conserve la référence attestée et
-valide l'inventaire Web complet. La preuve sépare le diff Git réel du scope
-`WEB_INVENTORY`; elle ne requiert ni FULL ni une campagne Mobile, Python, E2E ou
-de couverture globale.
-
-Lorsqu'une preuve DEPLOY doit être produite dans un `DYNAMIC_CANDIDATE`, lancer
-le runner avec `--dependency-mode=isolated` : les builds Web et les exécutables
-Vitest doivent résoudre leurs dépendances depuis l'arbre candidat. Fournir
-`SUPABASE_PROJECT_REF` dans l'environnement du runner; le préflight transmet
-explicitement cette référence aux contrôles Supabase en lecture seule et ne
-dépend pas du marqueur de liaison local ignoré.
-
-Pour publier automatiquement la candidate validée sur `origin/main`, le
-workflow explicite ajoute une attribution complète des fichiers du chantier :
-
-```bash
-npm run checks:deploy -- --auto-publish \
-  --candidate-file=<chemin-1> --candidate-file=<chemin-2> \
-  --publish-attribution=<sha-commit-local>=<chemin-attribue> \
-  --deployment-ref=<sha-production-verifie> \
-  --deployment-proof=<preuve-vercel.json> \
-  --commit-message="feat(scope): publish validated candidate"
-```
-
-`--auto-publish` est réservé à DEPLOY. Avant toute validation, le runner
-capture un index temporaire dérivé de `HEAD`, puis y matérialise explicitement
-les fichiers `--candidate-file`, qui attribuent le seul commit que ce run crée.
-Chaque commit antérieur à publier doit être attribué explicitement par SHA avec
-une option répétée `--publish-attribution=<sha-commit>=<chemin>` ; plusieurs
-chemins d'un même commit peuvent être déclarés séparément. Le publisher
-énumère tous les commits de `origin/main..HEAD` et compare chacun de leurs
-chemins modifiés à son attribution, même si un changement est annulé ensuite.
-Le scope cumulatif depuis Production Vercel reste celui des validations ; il
-n'accorde aucune attribution aux commits publiés. Les modifications étrangères staged,
-unstaged, untracked ou ignorées restent hors de cet index et du commit, sans
-bloquer ce candidat indépendant. Un chemin attribué manquant ou généré
-(`artifacts/`, `coverage/`, `.next/`, `dist/`, `build/`, rapports de test ou
-`.vercel/`), ou une opération Git en cours, bloque la candidate concernée ;
-aucun secret ou artefact ne peut être ajouté implicitement. Le fichier de
-preuve Vercel reste une entrée de validation, pas une partie de la candidate.
-
-L'interface bas niveau `npm run publish:main` exige `CMM_ATTRIBUTED_COMMITS`,
-un tableau JSON d'objets `{ "commitSha": "<sha>", "files": ["<chemin>"] }`.
-Chaque commit de la plage doit avoir une attribution non vide et chaque chemin
-modifié doit appartenir à ses lots attribués ; une attribution manquante,
-étrangère à la plage ou une comparaison impossible arrête la publication.
-
-La preuve Vercel normale identifie le commit Git de la dernière Production
-effectivement vérifiée et contenir `provider=vercel`, `projectName=web`,
-`rootDirectory=apps/web`, `target=production`, `verified=true`, une
-`verificationMethod` explicite, l'identifiant du projet et du déploiement,
-ainsi que l'alias Production. DEPLOY vérifie ensuite ces données en lecture
-seule via l'API Vercel authentifiée : projet `web`, racine `apps/web`, dépôt
-`maxd4/CleanmyMap`, déploiement actif `production` en état `READY`, SHA Git
-cohérent et alias attaché à ce déploiement. `verified=true` dans le fichier
-local ne constitue jamais une preuve indépendante ; l'absence, l'illisibilité
-ou l'incohérence de la vérification Vercel bloque le mode normal. Le plan
-calcule alors les changements par
-`git diff <sha-production-verifie>..<candidate-sha>` sur un candidat `main`
-propre. Une base `--base-ref` arbitraire, plus récente ou différente de cette
-référence est refusée ; une référence absente, non ancestrale ou sans preuve
-de provenance bloque également le mode normal. Le bootstrap est une option
-séparée et ne se rabat jamais silencieusement sur le contenu vide du worktree
-après publication.
-
-Pour une portée Web exploitable, DEPLOY vérifie l'intégrité du candidat,
-l'audit des secrets, les tests de sécurité et de régression Web, les tests
-co-localisés affectés, le typecheck, ESLint, le build production et le
-préflight Vercel. Les audits de dépendances, la cohérence lockfile, les
-contrats de migrations et le smoke Web sont ajoutés uniquement lorsque les
-fichiers affectés le nécessitent. Une modification limitée aux scripts de
-`package.json` ne lance pas l'audit npm ; une modification de `dependencies`,
-`devDependencies`, `optionalDependencies` ou `overrides` le déclenche et rend
-l'absence de mise à jour du lockfile bloquante.
-Pour une candidate mixte, les changements `apps/mobile/` ajoutent les
-contrôles Mobile (typecheck, tests, sécurité et lint), et les changements
-`e2e/` ajoutent la sécurité des artefacts et la campagne E2E. Un DEPLOY qui ne
-contient aucun changement Web exploitable reste bloqué ; ces contrôles
-supplémentaires ne transforment pas un DEPLOY Web incomplet en succès. Python,
-mutation testing, couverture globale et audits structurels restent hors plan
-sans dépendance démontrée.
-
-L'attestation est conservée séparément sous
-`artifacts/validation/deploy/<sha>.json`, liée au SHA, à l'arbre candidat, à
-la base vérifiée et à la liste exacte des contrôles planifiés. Elle ne peut
-jamais être interprétée comme une preuve FULL. `release:check` n'autorise
-`RELEASE_READY: YES` que si tous les contrôles DEPLOY planifiés sont présents,
-réussis, non bloqués, non omis, et si la provenance `origin/main`, le projet
-Vercel `web`, `apps/web`, la cible `production` et
-`git.deploymentEnabled=false` sont vérifiés. Aucun déploiement n'est déclenché
-par ces commandes.
-
-Lorsque `--auto-publish` atteint `PASS`, le runner vérifie une dernière fois
-l'empreinte du worktree et l'identité de `HEAD`, restaure l'index réel, puis
-stage uniquement l'allowlist attribuée. Il exige que l'arbre staged soit
-strictement égal à l'arbre validé, exécute `precommit:guard`, crée un commit
-isolé sur `main`, rejoue la release gate en mode publication différée et
-réutilise `publish-main.mjs` pour le push fast-forward avec le SHA distant de
-base attendu. Le hook `pre-push` reste applicable. Après le push, `HEAD` et
-`origin/main` doivent être identiques et la divergence doit être `0/0`.
-
-Une modification apparue après la validation, un SHA ou arbre différent, une
-validation absente ou bloquée, un fichier étranger, un secret, une divergence
-distante ou un échec de guard/push bloque la publication. Un échec après le
-commit peut laisser ce commit local, mais ne doit jamais être présenté comme
-publié ; il faut alors traiter explicitement ce commit avant toute nouvelle
-tentative. Ce cycle ne déclenche aucun déploiement Vercel et ne modifie pas
-Supabase.
-
-### RELEASE — publication contrôlée
-
-Après un FULL vert sur le SHA exact, vérifier :
-
-```bash
-npm run release:check -- --sha=<sha-valide> --target=production
-```
-
-La commande exige un worktree propre, une preuve FULL v2 persistée pour le SHA
-exact, la couverture de tous les contrôles FULL requis sans échec ni résultat
-préexistant, une provenance `origin/main` dont le SHA distant correspond au
-candidat, et une cible Vercel `web` / `apps/web` avec une cible attendue
-`production` explicitement égale à la cible réellement fournie par
-`--target`. `git.deploymentEnabled: false` reste requis pour empêcher les
-déploiements Git automatiques. Elle n'exécute aucun déploiement. Une commande
-Vercel explicite reste nécessaire après cette preuve.
-
+La publication Git ne déclenche pas Production : `git.deploymentEnabled=false`
+reste actif. `FULL` est réservé aux demandes explicites d'audit global et ne
+conditionne pas le déploiement ciblé.
 Chaque exécution produit un rapport avec `VALIDATION_MODE`, `CANDIDATE_SCOPE`,
 `ELAPSED_SECONDS`, `TIME_BUDGET_SECONDS` (`none` pour `FULL`),
 `CHECKS_PASSED`, `CHECKS_FAILED`,

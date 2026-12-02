@@ -7,19 +7,22 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
-import { assertStagedProductionDeploy, dependencyManifestsMatch, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
+import { assertNotLocalProductionDeployment, dependencyManifestsMatch, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
 const VALIDATION_EVIDENCE_URL = pathToFileURL(join(REPO_ROOT, "scripts", "ci", "validation-evidence.mjs")).href;
 
-test("production deployments are staged without assigning the production domain", () => {
-  assert.equal(assertStagedProductionDeploy("vercel", ["deploy", "--prod", "--skip-domain", "--yes"]), true);
+test("production deployment cannot upload a local candidate", () => {
   assert.throws(
-    () => assertStagedProductionDeploy("vercel", ["deploy", "--prod", "--yes"]),
-    /VERCEL_PRODUCTION_DEPLOY_REQUIRES_SKIP_DOMAIN/,
+    () => assertNotLocalProductionDeployment("vercel", ["deploy", "--prod", "--skip-domain", "--yes"]),
+    /VERCEL_PRODUCTION_DEPLOY_REQUIRES_PUBLISHED_GIT_SHA/,
   );
-  assert.equal(assertStagedProductionDeploy("vercel", ["deploy", "--target=preview"]), true);
+  assert.throws(
+    () => assertNotLocalProductionDeployment("vercel", ["deploy", "--target=production"]),
+    /VERCEL_PRODUCTION_DEPLOY_REQUIRES_PUBLISHED_GIT_SHA/,
+  );
+  assert.equal(assertNotLocalProductionDeployment("vercel", ["deploy", "--target=preview"]), true);
 });
 
 test("dependency reuse requires matching package and runtime contracts", () => {
