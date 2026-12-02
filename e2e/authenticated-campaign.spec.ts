@@ -92,7 +92,10 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     interactions += 1;
     await page.getByLabel("Date prévue").fill("2030-01-16");
     interactions += 1;
-    await page.getByRole("button", { name: "Suivant", exact: true }).click();
+    await page.getByRole("navigation", { name: "Étapes de l’action" })
+      .getByRole("button", { name: /Préparer et publier/ })
+      .click();
+    await expect(page.locator('[data-workflow-section="preparer"]')).toBeVisible();
     interactions += 1;
 
     const saveResponsePromise = page.waitForResponse((response) =>
