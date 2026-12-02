@@ -39,7 +39,7 @@ export async function loadSpogomiManagementProjection(params: {
     .order("source_row_number");
   let teamsQuery = supabase
     .from("spogomi_teams")
-    .select("id, division_id, team_number, public_name, composition_state")
+    .select("id, division_id, team_number, public_name, composition_state, leader_participant_id")
     .eq("event_id", event.id)
     .order("team_number");
   if (effectiveDivisionId) {

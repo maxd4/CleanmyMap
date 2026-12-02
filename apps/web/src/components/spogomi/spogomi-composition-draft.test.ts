@@ -26,4 +26,12 @@ describe("SPOGOMI composition draft editable-place boundary", () => {
     expect(isSpogomiCompositionDraftDirty(data, changed)).toBe(true);
     expect(isSpogomiCompositionDraftDirty(data, { ...draft, participants: [...draft.participants] })).toBe(false);
   });
+
+  it("includes the optional team leader in dirty detection and the grouped payload", () => {
+    const data = workspaceData();
+    const draft = createSpogomiCompositionDraft(data, "division-1");
+    const led = { ...draft, teams: draft.teams.map((team) => ({ ...team, leaderParticipantId: "registered" })) };
+    expect(isSpogomiCompositionDraftDirty(data, led)).toBe(true);
+    expect(serializeSpogomiCompositionDraft(led).teams[0]?.leaderParticipantId).toBe("registered");
+  });
 });

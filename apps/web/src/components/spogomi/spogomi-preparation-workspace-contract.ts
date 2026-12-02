@@ -59,6 +59,7 @@ export type WorkspaceData = {
     team_number: number;
     public_name: string;
     composition_state: string;
+    leader_participant_id?: string | null;
   }>;
   /** Persisted-only readiness snapshot; composition drafts never rewrite this projection. */
   teamReadiness?: {

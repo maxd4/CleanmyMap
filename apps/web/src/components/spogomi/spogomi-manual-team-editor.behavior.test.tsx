@@ -25,21 +25,25 @@ function props(overrides: Partial<EditorProps> = {}): EditorProps {
 }
 
 describe("SpogomiManualTeamEditor local fields", () => {
-  it("resets team and place fields when the parent draft is replaced", async () => {
+  it("renders the compact searchable participant and team workspace", async () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiManualTeamEditor {...props()} />); });
-    const rename = renderer.root.findAllByType("button").find((button) => button.props.children === "Renommer");
-    const editPlace = renderer.root.findAllByType("button").find((button) => button.props.children === "Modifier la place");
-    act(() => { rename?.props.onClick(); editPlace?.props.onClick(); });
-    const inputs = renderer.root.findAllByType("input");
-    act(() => { inputs[0]?.props.onChange({ target: { value: "Brouillon abandonné" } }); inputs[1]?.props.onChange({ target: { value: "Ancienne place" } }); });
+    expect(renderer.root.findByProps({ "aria-label": "Rechercher un participant" })).toBeTruthy();
+    expect(renderer.root.findByProps({ "aria-label": "Rechercher une équipe" })).toBeTruthy();
+    expect(renderer.root.findByProps({ "aria-label": "Chef d’équipe Alpha" })).toBeTruthy();
+    expect(renderer.root.findByProps({ "aria-label": "Nom public de l’équipe 1" }).props.value).toBe("Alpha");
+    renderer.unmount();
+  });
 
-    await act(async () => { renderer.update(<SpogomiManualTeamEditor {...props({ draft: { ...draft, teams: [{ ...draft.teams[0], public_name: "Serveur" }], participants: [{ ...draft.participants[0], display_name: "Berthe" }] } })} />); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const currentRename = renderer.root.findAllByType("button").find((button) => button.props.children === "Renommer");
-    const currentEditPlace = renderer.root.findAllByType("button").find((button) => button.props.children === "Modifier la place");
-    act(() => { currentRename?.props.onClick(); currentEditPlace?.props.onClick(); });
-    expect(renderer.root.findByProps({ "aria-label": "Nom public de l’équipe 1" }).props.value).toBe("Serveur");
-    expect(renderer.root.findByProps({ "aria-label": "Libellé privé de Berthe" }).props.value).toBe("Berthe");
+  it("renders 35 World Cup teams and 105 competitors with responsive grid classes", () => {
+    const teams = Array.from({ length: 35 }, (_, i) => ({ id: `team-${i + 1}`, division_id: "division-1", team_number: i + 1, public_name: `Equipe ${i + 1}`, composition_state: "draft" }));
+    const participants = Array.from({ length: 105 }, (_, i) => ({ id: `participant-${i + 1}`, division_id: "division-1", display_name: `Participant ${i + 1}`, registration_status: "registered" as const, external_reference: null, group_preference: null, team_id: `team-${Math.floor(i / 3) + 1}`, attendance_status: "unknown" as const, account_link_status: "unlinked" as const, composition_eligible: true }));
+    const fullDraft = { ...draft, teams, participants };
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiManualTeamEditor {...props({ divisionType: "world_cup", draft: fullDraft })} />); });
+    expect(renderer.root.findAll((node) => node.props["aria-label"]?.includes("compétiteurs")).length).toBe(35);
+    expect(renderer.root.findAll((node) => String(node.props.className ?? "").includes("xl:grid-cols-")).length).toBeGreaterThan(0);
+    expect(renderer.toJSON()).toBeTruthy();
     renderer.unmount();
   });
 });

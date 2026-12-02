@@ -1,6 +1,6 @@
 import type { WorkspaceData } from "./spogomi-preparation-workspace-contract";
 
-export type DraftTeam = WorkspaceData["teams"][number] & { clientKey?: string; basePublicName?: string };
+export type DraftTeam = WorkspaceData["teams"][number] & { clientKey?: string; basePublicName?: string; leaderParticipantId?: string | null };
 export type DraftParticipant = WorkspaceData["participants"][number] & { clientKey?: string };
 
 export type SpogomiCompositionDraft = {
@@ -13,7 +13,7 @@ export type SpogomiCompositionDraft = {
 export type SpogomiCompositionDraftPayload = {
   divisionId: string;
   expectedRevision: number;
-  teams: Array<{ id: string | null; clientKey: string | null; publicName: string; expectedPublicName: string | null }>;
+  teams: Array<{ id: string | null; clientKey: string | null; publicName: string; expectedPublicName: string | null; leaderParticipantId: string | null }>;
   participants: Array<{ id: string | null; clientKey: string | null; privateLabel: string | null; teamKey: string | null }>;
 };
 
@@ -21,7 +21,7 @@ export function createSpogomiCompositionDraft(data: WorkspaceData, divisionId: s
   return {
     divisionId,
     baseRevision: data.event.composition_revision ?? 0,
-    teams: data.teams.filter((team) => team.division_id === divisionId).map((team) => ({ ...team, basePublicName: team.public_name })),
+    teams: data.teams.filter((team) => team.division_id === divisionId).map((team) => ({ ...team, basePublicName: team.public_name, leaderParticipantId: team.leader_participant_id ?? null })),
     participants: data.participants.filter((participant) => participant.division_id === divisionId && participant.registration_status === "registered"),
   };
 }
@@ -40,7 +40,7 @@ export function isSpogomiCompositionDraftDirty(data: WorkspaceData, draft: Spogo
   if (serverTeams.length !== draft.teams.length || serverParticipants.length !== draft.participants.length) return true;
   return draft.teams.some((team) => {
     const serverTeam = serverTeams.find((candidate) => candidate.id === team.id);
-    return !serverTeam || serverTeam.public_name !== team.public_name || serverTeam.team_number !== team.team_number;
+    return !serverTeam || serverTeam.public_name !== team.public_name || serverTeam.team_number !== team.team_number || (serverTeam.leader_participant_id ?? null) !== (team.leaderParticipantId ?? null);
   }) || draft.participants.some((participant) => {
     const serverParticipant = serverParticipants.find((candidate) => candidate.id === participant.id);
     return !serverParticipant || serverParticipant.display_name !== participant.display_name || serverParticipant.team_id !== participant.team_id;
@@ -51,7 +51,7 @@ export function serializeSpogomiCompositionDraft(draft: SpogomiCompositionDraft)
   return {
     divisionId: draft.divisionId,
     expectedRevision: draft.baseRevision,
-    teams: draft.teams.map((team) => ({ id: team.clientKey ? null : team.id, clientKey: team.clientKey ?? null, publicName: team.public_name, expectedPublicName: team.clientKey ? null : team.basePublicName ?? team.public_name })),
+    teams: draft.teams.map((team) => ({ id: team.clientKey ? null : team.id, clientKey: team.clientKey ?? null, publicName: team.public_name, expectedPublicName: team.clientKey ? null : team.basePublicName ?? team.public_name, leaderParticipantId: team.leaderParticipantId ?? null })),
     participants: draft.participants.map((participant) => ({
       id: participant.clientKey ? null : participant.id,
       clientKey: participant.clientKey ?? null,

@@ -248,7 +248,7 @@ export async function saveSpogomiCompositionDraft(params: {
   event: EventForCompositionMutation;
   divisionId: string;
   expectedRevision: number;
-  teams: Array<{ id: string | null; clientKey: string | null; publicName: string; expectedPublicName: string | null }>;
+  teams: Array<{ id: string | null; clientKey: string | null; publicName: string; expectedPublicName: string | null; leaderParticipantId: string | null }>;
   participants: Array<{ id: string | null; clientKey: string | null; privateLabel: string | null; teamKey: string | null }>;
   actorClerkId: string;
 }) {

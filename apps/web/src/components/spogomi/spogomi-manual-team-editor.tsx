@@ -1,172 +1,80 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { WorkspaceData } from "./spogomi-preparation-workspace-contract";
 import type { SpogomiCompositionDraft, DraftParticipant, DraftTeam } from "./spogomi-composition-draft";
 import { SpogomiTeamRefereeSlot } from "./spogomi-team-referee-slot";
-import {
-  computeSpogomiTeamRefereeReadiness,
-  formatSpogomiTeamMobilizedSummary,
-} from "@/lib/spogomi/team-referees";
 import { filterSpogomiTeamReadiness, projectSpogomiTeamReadiness, type SpogomiTeamReadinessFilter, type SpogomiTeamReadinessItem } from "@/lib/spogomi/team-readiness";
 
 type Props = {
-  data: WorkspaceData;
-  draft: SpogomiCompositionDraft;
-  activeDivisionId: string | null;
-  divisionType: "casual" | "world_cup";
-  busy: boolean;
-  compositionEditable: boolean;
-  compositionEligibilityWarning: string;
-  identityCodes: Record<string, string>;
-  issueIdentityCode: (participantId: string) => Promise<void>;
-  onCreateTeam: (publicName: string) => void;
-  onCreatePlace: (privateLabel: string) => void;
-  onRenameTeam: (teamId: string, publicName: string) => void;
-  onChangePrivateLabel: (participantId: string, privateLabel: string) => void;
-  onAssignParticipant: (participantId: string, teamId: string | null) => void;
-  onAssignTeamReferee?: (teamId: string, divisionId: string, refereeClerkId: string) => void;
-  onRevokeTeamReferee?: (teamId: string, divisionId: string) => void;
+  data: WorkspaceData; draft: SpogomiCompositionDraft; activeDivisionId: string | null; divisionType: "casual" | "world_cup"; busy: boolean;
+  compositionEditable: boolean; compositionEligibilityWarning: string; identityCodes: Record<string, string>; issueIdentityCode: (id: string) => Promise<void>;
+  onCreateTeam: (name: string) => void; onCreatePlace: (label: string) => void; onRenameTeam: (id: string, name: string, leaderParticipantId?: string | null) => void;
+  onChangePrivateLabel: (id: string, label: string) => void; onAssignParticipant: (id: string, teamId: string | null) => void;
+  onAssignParticipants?: (ids: string[], teamId: string | null) => void;
+  onAssignTeamReferee?: (teamId: string, divisionId: string, refereeClerkId: string) => void; onRevokeTeamReferee?: (teamId: string, divisionId: string) => void;
 };
 
-function participantLabel(participant: DraftParticipant): string { return participant.display_name?.trim() || "Place à identifier"; }
+const FILTERS: Array<[SpogomiTeamReadinessFilter, string]> = [["all", "Toutes"], ["validated", "Validées"], ["awaiting", "À valider"], ["incomplete", "Incomplètes"], ["without_referee", "Sans arbitre"]];
+const STATUS: Record<SpogomiTeamReadinessItem["label"], string> = { validated: "Validée", awaiting: "À valider", incomplete: "Incomplète", needs_review: "À examiner", unavailable: "Données indisponibles", informational: "Indicateurs · Casual", draft: "Brouillon" };
+const label = (p: DraftParticipant) => p.display_name?.trim() || "Place à identifier";
 
-function TeamSizeNotice({ divisionType, count, minMembers, maxMembers }: { divisionType: Props["divisionType"]; count: number; minMembers: number | null; maxMembers: number | null }) {
-  const invalidWorldCup = divisionType === "world_cup" && count !== 3;
-  const invalidCasual = divisionType === "casual" && ((minMembers !== null && count < minMembers) || (maxMembers !== null && count > maxMembers));
-  if (!invalidWorldCup && !invalidCasual) return null;
-  return <p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-bold text-amber-900">{invalidWorldCup ? "World Cup : une équipe doit compter exactement 3 places avant verrouillage. Le brouillon reste modifiable." : "Casual : cette équipe est hors des bornes configurées ; le brouillon reste modifiable."}</p>;
-}
-
-const readinessLabels: Record<SpogomiTeamReadinessFilter, string> = {
-  all: "Toutes",
-  validated: "Validées",
-  awaiting: "À valider",
-  incomplete: "Incomplètes",
-  without_referee: "Sans arbitre",
-};
-const readinessDescriptions: Record<SpogomiTeamReadinessItem["label"], string> = {
-  validated: "Validée",
-  awaiting: "À valider",
-  incomplete: "Incomplète",
-  needs_review: "À examiner",
-  unavailable: "Données indisponibles",
-  informational: "Indicateurs uniquement · Casual",
-  draft: "Brouillon non enregistré",
-};
-
-function PlaceRow({ participant, teams, props }: { participant: DraftParticipant; teams: DraftTeam[]; props: Props }) {
-  const [editing, setEditing] = useState(false);
-  const [label, setLabel] = useState(participant.display_name ?? "");
-  const assignedTeam = participant.team_id ? teams.find((team) => team.id === participant.team_id) : undefined;
-  const teamLocked = Boolean(assignedTeam && assignedTeam.composition_state !== "draft");
-  const persistLabel = () => { if (label.trim()) { props.onChangePrivateLabel(participant.id, label); setEditing(false); } };
-  const startEditing = () => { setLabel(participant.display_name ?? ""); setEditing(true); };
-  return <div className="rounded-xl border border-slate-200 bg-white/80 p-3 text-sm">
-    <div className="flex flex-wrap items-start justify-between gap-2">{editing ? <label className="min-w-0 flex-1 font-bold">Libellé privé de la place<input aria-label={`Libellé privé de ${participantLabel(participant)}`} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={160} value={label} onChange={(event) => setLabel(event.target.value)} disabled={props.busy || !props.compositionEditable} /></label> : <div className="min-w-0 flex-1"><p className="font-bold">{participantLabel(participant)}</p><p className="mt-1 text-xs text-slate-600">Place réservée · présence {participant.attendance_status} · compte {participant.account_link_status}</p></div>}{editing ? <div className="flex gap-2"><CmmButton type="button" size="sm" tone="primary" disabled={props.busy || !props.compositionEditable || !label.trim()} onClick={persistLabel}>Appliquer</CmmButton><CmmButton type="button" size="sm" tone="secondary" disabled={props.busy} onClick={() => { setLabel(participant.display_name ?? ""); setEditing(false); }}>Annuler</CmmButton></div> : <CmmButton type="button" size="sm" tone="secondary" disabled={props.busy || !props.compositionEditable || teamLocked} onClick={startEditing}>Modifier la place</CmmButton>}</div>
-    {participant.composition_eligible === false ? <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-bold text-amber-900">{props.compositionEligibilityWarning}. Une résolution organisateur est requise.</p> : null}
-    <div className="mt-2 flex flex-wrap items-center gap-2"><label className="min-w-[12rem] flex-1 text-xs font-bold">Équipe<select aria-label={`Affectation de ${participantLabel(participant)}`} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal" value={participant.team_id ?? ""} disabled={props.busy || !props.compositionEditable || teamLocked || participant.composition_eligible === false} onChange={(event) => props.onAssignParticipant(participant.id, event.target.value || null)}><option value="">Places à affecter</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.public_name}</option>)}</select></label>{!participant.clientKey ? <CmmButton type="button" size="sm" tone="secondary" disabled={props.busy || participant.account_link_status === "verified"} onClick={() => void props.issueIdentityCode(participant.id)}>Émettre un code de liaison</CmmButton> : null}</div>
-    {!participant.clientKey && props.identityCodes[participant.id] ? <p className="mt-2 rounded-lg bg-emerald-50 p-2 font-mono text-xs text-emerald-900">{props.identityCodes[participant.id]}<br /><span className="font-sans">À remettre directement, sans le publier.</span></p> : null}
+function TeamMember({ person, team, props }: { person: DraftParticipant; team: DraftTeam; props: Props }) {
+  const [editing, setEditing] = useState(false); const [value, setValue] = useState(person.display_name ?? "");
+  const locked = !team.id.startsWith("local-team-") && team.composition_state !== "draft";
+  return <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-sm">
+    <span aria-hidden="true" className="text-slate-500">♙</span>
+    {editing ? <input aria-label={`Libellé privé de ${label(person)}`} className="min-w-0 flex-1 rounded border p-1" value={value} maxLength={160} onChange={(e) => setValue(e.target.value)} /> : <span className="min-w-0 flex-1 truncate font-semibold">{label(person)}</span>}
+    {team.leaderParticipantId === person.id ? <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-950">♛ Chef</span> : null}
+    <span className="text-xs text-slate-500">{person.account_link_status === "verified" ? "Identité ✓" : "Identité …"}</span>
+    {person.account_link_status !== "verified" && !person.clientKey ? <button type="button" className="text-xs font-bold text-emerald-800 underline" disabled={props.busy} onClick={() => void props.issueIdentityCode(person.id)}>Code de liaison</button> : null}
+    {props.identityCodes[person.id] ? <span className="rounded bg-emerald-50 px-2 font-mono text-xs" aria-label="Code de liaison privé">{props.identityCodes[person.id]}</span> : null}
+    {locked || !props.compositionEditable ? null : editing ? <><button type="button" className="text-xs font-bold underline" disabled={!value.trim()} onClick={() => { props.onChangePrivateLabel(person.id, value); setEditing(false); }}>Appliquer</button><button type="button" className="text-xs underline" onClick={() => { setValue(person.display_name ?? ""); setEditing(false); }}>Annuler</button></> : <button type="button" className="text-xs text-slate-600 underline" onClick={() => setEditing(true)}>Modifier</button>}
+    {locked || props.busy ? null : <label className="sr-only">Déplacer {label(person)}<select aria-label={`Affecter ${label(person)}`} value={person.team_id ?? ""} onChange={(e) => props.onAssignParticipant(person.id, e.target.value || null)} className="absolute h-px w-px overflow-hidden opacity-0 focus:static focus:h-auto focus:w-auto focus:opacity-100"><option value="">Sans équipe</option>{props.draft.teams.filter((candidate) => candidate.id !== team.id && (candidate.id.startsWith("local-team-") || candidate.composition_state === "draft")).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.public_name}</option>)}</select></label>}
   </div>;
 }
 
-function TeamEditor({ team, members, props, minMembers, maxMembers, readiness }: { team: DraftTeam; members: DraftParticipant[]; props: Props; minMembers: number | null; maxMembers: number | null; readiness: SpogomiTeamReadinessItem }) {
-  const [editing, setEditing] = useState(false);
+function TeamCard({ team, members, props, readiness, min, max }: { team: DraftTeam; members: DraftParticipant[]; props: Props; readiness: SpogomiTeamReadinessItem; min: number | null; max: number | null }) {
   const [name, setName] = useState(team.public_name);
-  const applyName = () => { if (name.trim()) { props.onRenameTeam(team.id, name); setEditing(false); } };
-  const startEditing = () => { setName(team.public_name); setEditing(true); };
-  const teamReferee = (props.data.teamReferees ?? []).find((item) => item.teamId === team.id);
-  const refereeDivisionId = team.division_id ?? props.activeDivisionId ?? undefined;
-  const readinessLabel = readiness.staleDraft ? `Brouillon modifié · état enregistré : ${readinessDescriptions[readiness.label]}` : readinessDescriptions[readiness.label];
-  return <section className="rounded-xl border border-slate-200 bg-white/80 p-3" aria-label={`${team.public_name}, ${members.length} places`}><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1">{editing ? <label className="text-sm font-bold">Nom public de l’équipe<input aria-label={`Nom public de l’équipe ${team.team_number}`} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} disabled={props.busy || !props.compositionEditable} /></label> : <h4 className="font-black">{team.public_name}</h4>}<span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-bold">{members.length} place(s)</span><p className="mt-1 text-xs font-semibold text-slate-700">{formatSpogomiTeamMobilizedSummary(props.divisionType, members.length)}</p></div>{editing ? <div className="flex gap-2"><CmmButton type="button" size="sm" tone="primary" disabled={props.busy || !name.trim()} onClick={applyName}>Appliquer</CmmButton><CmmButton type="button" size="sm" tone="secondary" disabled={props.busy} onClick={() => { setName(team.public_name); setEditing(false); }}>Annuler</CmmButton></div> : <CmmButton type="button" size="sm" tone="secondary" disabled={props.busy || !props.compositionEditable || team.composition_state !== "draft"} onClick={startEditing}>Renommer</CmmButton>}</div><div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2"><p className="text-xs font-black text-slate-900">{readinessLabel}{readiness.persisted ? ` · ${readiness.activeCompetitorCount} compétiteur(s) actifs enregistrés` : ""}</p>{readiness.reasons.map((reason) => <p key={reason} className="mt-1 text-xs text-slate-700">{reason}</p>)}</div><TeamSizeNotice divisionType={props.divisionType} count={members.length} minMembers={minMembers} maxMembers={maxMembers} /><SpogomiTeamRefereeSlot teamId={team.id} teamName={team.public_name} divisionId={refereeDivisionId} divisionType={props.divisionType} status={teamReferee?.status ?? "to_assign"} refereeDisplayName={teamReferee?.refereeDisplayName ?? null} refereeClerkId={teamReferee?.refereeClerkId ?? null} conflictReason={teamReferee?.conflictReason ?? null} showIdentity={true} editable={Boolean(props.onAssignTeamReferee)} busy={props.busy} candidates={props.data.refereeCandidates ?? []} onAssign={props.onAssignTeamReferee && refereeDivisionId ? (clerkId) => props.onAssignTeamReferee?.(team.id, refereeDivisionId, clerkId) : undefined} onRevoke={props.onRevokeTeamReferee && refereeDivisionId ? () => props.onRevokeTeamReferee?.(team.id, refereeDivisionId) : undefined} /><div className="mt-3 space-y-2">{members.length ? members.map((participant) => <PlaceRow key={`${participant.id}-${participant.display_name ?? ""}`} participant={participant} teams={props.draft.teams} props={props} />) : <p className="text-sm text-slate-600">Équipe vide : vous pouvez y affecter une place.</p>}</div></section>;
+  const locked = !team.id.startsWith("local-team-") && team.composition_state !== "draft";
+  const saved = readiness.persisted;
+  const evidence = props.data.teamReadiness?.teams.find((item) => item.teamId === team.id)?.validation;
+  return <article className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={`${team.public_name}, ${members.length} compétiteurs`}>
+    <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/80 p-3">
+      <span aria-hidden="true" className="text-emerald-700">♧</span>
+      <label className="min-w-0 flex-1"><span className="sr-only">Nom public de l’équipe {team.team_number}</span><input aria-label={`Nom public de l’équipe ${team.team_number}`} className="w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 py-1 font-extrabold focus:border-emerald-700 focus:bg-white" maxLength={60} value={name} disabled={props.busy || !props.compositionEditable || locked} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name !== team.public_name) props.onRenameTeam(team.id, name); else setName(team.public_name); }} /></label>
+      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${readiness.label === "validated" ? "bg-emerald-100 text-emerald-900" : readiness.label === "awaiting" ? "bg-amber-100 text-amber-950" : "bg-slate-100 text-slate-700"}`}>{STATUS[readiness.label]}</span>
+      <span className="whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs font-bold text-slate-700">{members.length}/{props.divisionType === "world_cup" ? 3 : max ?? "∞"}</span>
+      <details className="relative"><summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-xl leading-none hover:bg-white" aria-label={`Options ${team.public_name}`}>⋮</summary><div className="absolute right-0 z-10 mt-1 w-52 rounded-lg border bg-white p-2 text-sm shadow-lg"><p className="px-2 py-1 font-bold">Détails de validation</p>{readiness.reasons.length ? readiness.reasons.map((reason) => <p key={reason} className="px-2 py-1 text-xs text-slate-700">{reason}</p>) : <p className="px-2 py-1 text-xs text-slate-600">{saved ? "Aucun motif de blocage." : "Les données serveur seront évaluées après enregistrement."}</p>}</div></details>
+    </header>
+    <div className="space-y-2 p-3">
+      {props.divisionType === "world_cup" ? <div className="flex flex-wrap gap-1 text-[10px] font-semibold" aria-label="Indicateurs de validation persistés"><span className="rounded bg-slate-100 px-2 py-1">Identités {evidence ? `${evidence.verifiedIdentityCount ?? 0}/3` : "indisponibles"}</span><span className="rounded bg-slate-100 px-2 py-1">Quiz {evidence ? `${evidence.quizProofCount}/3` : "indisponibles"}</span><span className="rounded bg-slate-100 px-2 py-1">Défi {evidence?.teamChallengeDecision ?? "indisponible"}</span><span className="rounded bg-slate-100 px-2 py-1">Arbitre {evidence?.teamRefereeStatus ?? "indisponible"}</span></div> : null}
+      {members.map((person) => <TeamMember key={person.id} person={person} team={team} props={props} />)}
+      {members.length < (props.divisionType === "world_cup" ? 3 : max ?? Number.POSITIVE_INFINITY) ? <p className="px-2 text-xs italic text-slate-500">{props.divisionType === "world_cup" ? `Participant ${members.length + 1} · place disponible` : `${Math.max(0, (max ?? members.length + 1) - members.length)} place(s) disponible(s)`}</p> : null}
+      {props.compositionEditable && !locked ? <label className="block border-t border-slate-100 pt-2 text-xs font-bold">Chef d’équipe <span className="font-normal text-slate-500">(facultatif, distinct de l’arbitre)</span><select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal" aria-label={`Chef d’équipe ${team.public_name}`} value={team.leaderParticipantId ?? ""} onChange={(e) => props.onRenameTeam(team.id, team.public_name, e.target.value || null)}><option value="">Aucun chef désigné</option>{members.map((person) => <option value={person.id} key={person.id}>{label(person)}</option>)}</select></label> : null}
+      {props.divisionType === "world_cup" && members.length !== 3 ? <p role="status" className="rounded-md bg-amber-50 p-2 text-xs font-semibold text-amber-900">World Cup : exactement 3 compétiteurs avant verrouillage.</p> : props.divisionType === "casual" && ((min !== null && members.length < min) || (max !== null && members.length > max)) ? <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">Composition hors des bornes Casual configurées.</p> : null}
+      <div className="border-t border-slate-100 pt-2"><SpogomiTeamRefereeSlot teamId={team.id} teamName={team.public_name} divisionId={team.division_id} divisionType={props.divisionType} status={props.data.teamReferees?.find((r) => r.teamId === team.id)?.status ?? "to_assign"} refereeDisplayName={props.data.teamReferees?.find((r) => r.teamId === team.id)?.refereeDisplayName ?? null} refereeClerkId={props.data.teamReferees?.find((r) => r.teamId === team.id)?.refereeClerkId ?? null} conflictReason={props.data.teamReferees?.find((r) => r.teamId === team.id)?.conflictReason ?? null} showIdentity editable={Boolean(props.onAssignTeamReferee)} busy={props.busy} candidates={props.data.refereeCandidates ?? []} onAssign={props.onAssignTeamReferee ? (id) => props.onAssignTeamReferee?.(team.id, team.division_id, id) : undefined} onRevoke={props.onRevokeTeamReferee ? () => props.onRevokeTeamReferee?.(team.id, team.division_id) : undefined} /></div>
+    </div>
+  </article>;
 }
 
 export function SpogomiManualTeamEditor(props: Props) {
-  const [teamName, setTeamName] = useState("");
-  const [placeLabel, setPlaceLabel] = useState("");
-  const [readinessFilter, setReadinessFilter] = useState<SpogomiTeamReadinessFilter>("all");
-  const participants = props.draft.participants;
-  const teams = props.draft.teams;
-  const minMembers = props.data.divisions.find((division) => division.id === props.activeDivisionId)?.team_size_config?.casual?.minMembers ?? props.data.event.team_size_config?.casual?.minMembers ?? null;
-  const maxMembers = props.data.divisions.find((division) => division.id === props.activeDivisionId)?.team_size_config?.casual?.maxMembers ?? props.data.event.team_size_config?.casual?.maxMembers ?? null;
-  const unassigned = participants.filter((participant) => !participant.team_id);
-  const persistedTeams = teams.filter((team) => !team.id.startsWith("local-team-"));
-  const readinessProjection = projectSpogomiTeamReadiness({ divisionType: props.divisionType, teams: teams.map((team) => ({ id: team.id, currentCompetitorIds: participants.filter((participant) => participant.team_id === team.id && participant.registration_status === "registered").map((participant) => participant.id) })), persisted: props.data.teamReadiness ?? null, refereeAssignments: props.data.teamReferees ?? [], casualMinimumMembers: minMembers });
-  const filteredTeams = filterSpogomiTeamReadiness(teams, readinessProjection.items, readinessFilter);
-  const refereeReadiness = computeSpogomiTeamRefereeReadiness({
-    teams: persistedTeams,
-    assignments: (props.data.teamReferees ?? []).filter(
-      (item) => !props.activeDivisionId || item.divisionId === props.activeDivisionId,
-    ),
-  });
-  const submitTeam = (event: FormEvent) => { event.preventDefault(); if (teamName.trim()) { props.onCreateTeam(teamName); setTeamName(""); } };
-  const submitPlace = (event: FormEvent) => { event.preventDefault(); if (placeLabel.trim()) { props.onCreatePlace(placeLabel); setPlaceLabel(""); } };
-  return (
-    <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4" aria-label="Former les équipes">
-      <div>
-        <h3 className="text-lg font-black text-emerald-950">Former les équipes</h3>
-        <p className="mt-1 text-sm text-emerald-900">
-          Les éditions restent locales jusqu’à « Enregistrer les modifications ».
-          Les compositions enregistrées ici restent des brouillons jusqu’au
-          verrouillage officiel.
-        </p>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <form className="rounded-xl bg-white/80 p-3" onSubmit={submitTeam}>
-          <h4 className="font-black">Créer une équipe</h4>
-          <p className="mt-1 text-xs text-slate-600">Disponible même sans import ni participant.</p>
-          <label className="mt-2 block text-sm font-bold">
-            Nom public facultatif
-            <input aria-label="Nom public de la nouvelle équipe" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={60} value={teamName} onChange={(event) => setTeamName(event.target.value)} disabled={props.busy || !props.compositionEditable} placeholder="Équipe suivante" />
-          </label>
-          <CmmButton type="submit" size="sm" tone="primary" className="mt-3" disabled={props.busy || !props.compositionEditable || !teamName.trim()}>Créer une équipe</CmmButton>
-        </form>
-        <form className="rounded-xl bg-white/80 p-3" onSubmit={submitPlace}>
-          <h4 className="font-black">Ajouter une place</h4>
-          <p className="mt-1 text-xs text-slate-600">Ce libellé est privé et ne crée pas de compte Clerk.</p>
-          <label className="mt-2 block text-sm font-bold">
-            Prénom ou libellé privé
-            <input aria-label="Prénom ou libellé privé de la nouvelle place" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={160} required value={placeLabel} onChange={(event) => setPlaceLabel(event.target.value)} disabled={props.busy || !props.compositionEditable} placeholder="Place manuelle" />
-          </label>
-          <CmmButton type="submit" size="sm" tone="primary" className="mt-3" disabled={props.busy || !props.compositionEditable || !placeLabel.trim()}>Ajouter la place</CmmButton>
-        </form>
-      </div>
-      <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3">
-        <p className="font-black">Places à affecter · {unassigned.length}</p>
-        {unassigned.length ? <div className="mt-3 space-y-2">{unassigned.map((participant) => <PlaceRow key={participant.id} participant={participant} teams={teams} props={props} />)}</div> : <p className="mt-1 text-sm text-slate-700">Aucune place en attente.</p>}
-      </div>
-      {persistedTeams.length > 0 ? (
-        <div className="rounded-xl border border-orange-300 bg-orange-50/85 p-3 text-sm text-orange-950" role="status">
-          <p className="font-black">
-            Couverture arbitres référents · {refereeReadiness.assignedCount}/{refereeReadiness.totalTeams} équipe(s) couverte(s)
-          </p>
-          {refereeReadiness.unassignedTeamIds.length > 0 ? (
-            <p className="mt-1 text-xs font-semibold">
-              {refereeReadiness.unassignedTeamIds.length} équipe(s) sans arbitre référent affecté.
-            </p>
-          ) : null}
-          {refereeReadiness.conflicts.length > 0 ? (
-            <p className="mt-1 text-xs font-bold text-rose-800">
-              {refereeReadiness.conflicts.length} conflit(s) d’affectation détecté(s) : chaque équipe doit avoir un arbitre référent distinct.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      <section aria-label="Filtres de préparation des équipes" className="space-y-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les équipes">
-          {(["all", "validated", "awaiting", "incomplete", "without_referee"] as const).map((filter) => {
-            const count = readinessProjection.counts[filter === "without_referee" ? "withoutReferee" : filter];
-            return <button key={filter} type="button" aria-pressed={readinessFilter === filter} onClick={() => setReadinessFilter(filter)} className={`min-h-10 rounded-full border px-3 py-2 text-sm font-bold ${readinessFilter === filter ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}>{readinessLabels[filter]} <span aria-label={`${count} équipes`}>({count})</span></button>;
-          })}
-        </div>
-        {props.data.teamReadiness?.available === false && props.divisionType === "world_cup" ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Les preuves de validation World Cup sont indisponibles. Aucune équipe n’est présentée comme validée; la liste des équipes et les autres opérations restent accessibles.</p> : null}
-        {props.draft.teams.some((team) => !team.id.startsWith("local-team-") && team.composition_state !== "draft") ? <p className="text-xs text-slate-700">Les équipes verrouillées restent visibles; leurs compositions ne sont pas modifiées par ces filtres.</p> : null}
-        <div className="grid gap-3 md:grid-cols-2">
-          {filteredTeams.map((team) => <TeamEditor key={`${team.id}-${team.public_name}`} team={team} members={participants.filter((participant) => participant.team_id === team.id)} props={props} minMembers={minMembers} maxMembers={maxMembers} readiness={readinessProjection.items.find((item) => item.teamId === team.id)!} />)}
-          {!filteredTeams.length ? <p className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-slate-700">Aucune équipe ne correspond à ce filtre.</p> : null}
-        </div>
-      </section>
+  const [query, setQuery] = useState(""); const [teamQuery, setTeamQuery] = useState(""); const [selected, setSelected] = useState<string[]>([]); const [targetTeam, setTargetTeam] = useState(""); const [filter, setFilter] = useState<SpogomiTeamReadinessFilter>("all"); const [name, setName] = useState(""); const [place, setPlace] = useState("");
+  const { teams, participants } = props.draft;
+  const division = props.data.divisions.find((d) => d.id === props.activeDivisionId); const min = division?.team_size_config?.casual?.minMembers ?? props.data.event.team_size_config?.casual?.minMembers ?? null; const max = division?.team_size_config?.casual?.maxMembers ?? props.data.event.team_size_config?.casual?.maxMembers ?? null;
+  const readiness = projectSpogomiTeamReadiness({ divisionType: props.divisionType, teams: teams.map((t) => ({ id: t.id, currentCompetitorIds: participants.filter((p) => p.team_id === t.id && p.registration_status === "registered").map((p) => p.id) })), persisted: props.data.teamReadiness ?? null, refereeAssignments: props.data.teamReferees ?? [], casualMinimumMembers: min });
+  const filtered = filterSpogomiTeamReadiness(teams, readiness.items, filter).filter((t) => t.public_name.toLocaleLowerCase().includes(teamQuery.toLocaleLowerCase()));
+  const free = participants.filter((p) => !p.team_id && p.composition_eligible !== false && (!query || `${label(p)} ${p.external_reference ?? ""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
+  const eligibleSelected = useMemo(() => selected.filter((id) => free.some((p) => p.id === id)), [selected, free]);
+  const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) { props.onCreateTeam(name.trim()); setName(""); } };
+  return <section aria-label="Former les équipes" className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 sm:p-4">
+    <header><h3 className="text-lg font-black text-emerald-950">Former les équipes</h3><p className="mt-1 text-sm text-emerald-900">Les modifications de composition restent locales jusqu’à Enregistrer. Les équipes verrouillées et les affectations non éligibles sont protégées.</p></header>
+    <div className="flex flex-wrap items-end gap-2"><form onSubmit={submit} className="flex min-w-[15rem] flex-1 gap-2"><label className="min-w-0 flex-1 text-xs font-bold">Nouvelle équipe<input className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal" aria-label="Nom public de la nouvelle équipe" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom d’équipe" maxLength={60} disabled={props.busy || !props.compositionEditable} /></label><CmmButton type="submit" tone="primary" disabled={!name.trim() || props.busy || !props.compositionEditable}>＋ Créer</CmmButton></form><form className="flex min-w-[15rem] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (place.trim()) { props.onCreatePlace(place.trim()); setPlace(""); } }}><label className="min-w-0 flex-1 text-xs font-bold">Ajout manuel<input className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal" aria-label="Ajouter un participant" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Place, sans compte Clerk" maxLength={160} /></label><CmmButton type="submit" tone="secondary" disabled={!place.trim() || props.busy || !props.compositionEditable}>Ajouter</CmmButton></form></div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Filtres de validation des équipes">{FILTERS.map(([key, text]) => { const countKey = key === "without_referee" ? "withoutReferee" : key; return <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={`min-h-9 rounded-full border px-3 text-xs font-bold ${filter === key ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-slate-800"}`}>{text} ({readiness.counts[countKey as keyof typeof readiness.counts]})</button>; })}</div>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.8fr)_minmax(0,2fr)]">
+      <aside className="rounded-xl border border-slate-200 bg-white p-3" aria-label={`Participants sans équipe (${free.length})`}><h4 className="font-black">Participants sans équipe <span className="text-slate-500">({participants.filter((p) => !p.team_id).length})</span></h4><label className="mt-2 block"><span className="sr-only">Rechercher un participant</span><input aria-label="Rechercher un participant" className="w-full rounded-lg border border-slate-300 p-2 text-sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="⌕ Rechercher…" /></label><div className="mt-2 max-h-[34rem] space-y-1 overflow-y-auto">{free.map((p) => <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-lg p-2 hover:bg-emerald-50"><input type="checkbox" checked={eligibleSelected.includes(p.id)} onChange={(e) => setSelected((s) => e.target.checked ? [...s, p.id] : s.filter((id) => id !== p.id))} disabled={props.busy || !props.compositionEditable} /><span className="min-w-0 flex-1 truncate text-sm font-semibold">{label(p)}</span><span className="text-[10px] text-slate-500">{p.account_link_status === "verified" ? "ID ✓" : "ID …"}</span></label>)}</div>{participants.some((p) => !p.team_id && p.composition_eligible === false) ? <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">Certaines places ne sont pas éligibles. Résolution organisateur requise.</p> : null}<div className="mt-3 border-t pt-3"><label className="block text-xs font-bold">Affecter la sélection à<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal" aria-label="Affecter la sélection à une équipe" value={targetTeam} onChange={(e) => setTargetTeam(e.target.value)}><option value="">Choisir une équipe</option>{teams.filter((t) => t.id.startsWith("local-team-") || t.composition_state === "draft").map((t) => <option key={t.id} value={t.id}>{t.public_name} ({participants.filter((p) => p.team_id === t.id).length})</option>)}</select></label><CmmButton className="mt-2 w-full" tone="primary" disabled={!targetTeam || eligibleSelected.length === 0 || props.busy || !props.compositionEditable} onClick={() => { const assign = props.onAssignParticipants; if (assign) assign(eligibleSelected, targetTeam); else eligibleSelected.forEach((id) => props.onAssignParticipant(id, targetTeam)); setSelected([]); }}>{`Affecter (${eligibleSelected.length})`}</CmmButton></div></aside>
+      <div className="min-w-0"><label className="mb-3 block"><span className="sr-only">Rechercher une équipe</span><input aria-label="Rechercher une équipe" className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={teamQuery} onChange={(e) => setTeamQuery(e.target.value)} placeholder="⌕ Rechercher une équipe…" /></label><div className="grid min-w-0 gap-3 md:grid-cols-2 2xl:grid-cols-3">{filtered.map((team) => <TeamCard key={`${team.id}-${team.public_name}`} team={team} members={participants.filter((p) => p.team_id === team.id)} props={props} readiness={readiness.items.find((item) => item.teamId === team.id)!} min={min} max={max} />)}{!filtered.length ? <p className="rounded-lg border border-dashed bg-white p-4 text-sm text-slate-600">Aucune équipe ne correspond à ce filtre.</p> : null}</div></div>
     </div>
-  );
+  </section>;
 }
