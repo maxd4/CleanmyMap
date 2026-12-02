@@ -2,7 +2,16 @@ import { parseSemgrepJson, runSemgrep } from "../security/semgrep/run-semgrep.mj
 import { resolveCandidateSha, writeQualityEvidence } from "./quality-evidence.mjs";
 
 const result = runSemgrep(
-  ["apps/web/src", "apps/mobile"],
+  (() => {
+    const args = process.argv.slice(2);
+    const changedFiles = [];
+    for (let index = 0; index < args.length; index += 1) {
+      const value = args[index] === "--changed-file" ? args[++index] : args[index].startsWith("--changed-file=") ? args[index].slice("--changed-file=".length) : null;
+      if (value) changedFiles.push(value.replaceAll("\\", "/"));
+    }
+    if (args.some((arg) => arg === "--changed-file" || arg.startsWith("--changed-file="))) return [...new Set(changedFiles)].sort();
+    return ["apps/web/src", "apps/mobile"];
+  })(),
   {
     errorOnFindings: true,
     excludes: ["*.test.ts", "*.test.tsx", "*.test.js", "*.test.mjs", "*.spec.ts", "*.spec.tsx", "*.spec.js", "*.spec.mjs"],

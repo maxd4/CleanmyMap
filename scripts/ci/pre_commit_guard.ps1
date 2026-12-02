@@ -73,10 +73,6 @@ try {
             $_ -match "\.py$"
         }).Count -gt 0
 
-    $hasTypographyFiles = @($stagedFiles | Where-Object {
-            $_ -match "^apps/web/src/.*\.(tsx|jsx|css|scss|html)$"
-        }).Count -gt 0
-
     $hasSupabaseFiles = @($stagedFiles | Where-Object {
             $_ -like "apps/web/supabase/*"
         }).Count -gt 0
@@ -102,12 +98,6 @@ try {
     # against the immutable final publication candidate; it does not block
     # local commits when that evidence is missing or insufficient. The
     # publisher and pre-push remain the enforcement gates.
-
-    if ($hasTypographyFiles) {
-        Invoke-GuardStep "staged readable typography" { node scripts/checks/check-readable-typography.mjs --staged }
-    } else {
-        Write-Host "[skip] staged readable typography: no staged web UI/style files"
-    }
 
     Invoke-GuardStep "staged secret audit" { node scripts/checks/secret-audit.mjs --staged-only }
 

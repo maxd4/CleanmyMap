@@ -37,7 +37,9 @@ test("DEVELOPMENT Web changes stay targeted without automatic quality ratchets",
   assert.ok(ids(plan).includes("typecheck"));
   assert.ok(ids(plan).includes("lint-targeted"));
   assert.ok(ids(plan).includes("vitest-targeted"));
-  assert.ok(ids(plan).includes("architecture-import-boundary"));
+  assert.equal(ids(plan).includes("architecture-import-boundary"), false, "organization architecture audit is delegated to CI");
+  assert.equal(ids(plan).includes("test:security"), false);
+  assert.equal(ids(plan).includes("test:regression-gates"), false);
   for (const id of ["quality:top-heavy", "quality:complexity", "quality:dead-code", "quality:duplication", "quality:cycles"]) {
     assert.equal(ids(plan).includes(id), false, `${id} must remain FULL-only in DEVELOPMENT`);
   }
@@ -45,9 +47,13 @@ test("DEVELOPMENT Web changes stay targeted without automatic quality ratchets",
   assert.ok(!ids(plan).includes("build"));
 });
 
-test("DEVELOPMENT Mobile changes include the shared architecture import boundary", () => {
+test("DEVELOPMENT Mobile changes target affected files without organization-wide audits", () => {
   const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["apps/mobile/features/account/account.tsx"] });
-  assert.ok(ids(plan).includes("architecture-import-boundary"));
+  assert.equal(ids(plan).includes("architecture-import-boundary"), false);
+  assert.ok(ids(plan).includes("mobile-typecheck-incremental"));
+  assert.ok(ids(plan).includes("mobile-lint-targeted"));
+  assert.equal(ids(plan).includes("mobile:test"), false);
+  assert.equal(ids(plan).includes("mobile:security"), false);
 });
 
 test("DEVELOPMENT script changes never fan out to the complete script suite", () => {

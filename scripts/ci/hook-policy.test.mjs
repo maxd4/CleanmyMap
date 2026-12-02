@@ -47,6 +47,10 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.doesNotMatch(guard, /npm run security:secrets\s*\}/);
   assert.doesNotMatch(guard, /git diff --check\s*\}/);
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
+  assert.doesNotMatch(guard, /check-readable-typography|Invoke-GuardStep[^\n]*(?:eslint|vitest)/i);
+  const quickCheck = await readRepoFile("scripts/checks/check_changed_quick.ps1");
+  assert.doesNotMatch(quickCheck, /&\s+(?:node\s+.*eslint|\$npmCommand[^\r\n]*run\s+test)/i, "pre-commit quick checks must not duplicate FAST behavior checks");
+  assert.match(quickCheck, /py_compile/);
 });
 
 test("pre-commit and pre-push delegate ordinary and patch whitespace checks to the NUL-safe selector", async () => {

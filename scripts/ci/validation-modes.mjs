@@ -8,6 +8,8 @@ import {
   isWebRelevantFile,
 } from "../checks/validation-policy.mjs";
 import {
+  resolveAssociatedMobileTestFiles,
+  resolveAssociatedPythonTestFiles,
   resolveAssociatedWebTestFiles,
   resolveAssociatedScriptTestFiles,
   resolveMigrationContracts,
@@ -70,7 +72,7 @@ function isScriptRelevantFile(file) {
 }
 
 function isPythonRelevantFile(file) {
-  return /^maintenance\/python\/(src|scripts)\/.*\.py$/.test(normalizePath(file));
+  return /^maintenance\/python\/(src|scripts|tests)\/.*\.py$/.test(normalizePath(file));
 }
 
 function isSupabaseRelevantFile(file) {
@@ -98,13 +100,20 @@ export function isSecurityRelevantFile(file) {
 
 function isSemgrepRelevantFile(file) {
   const normalized = normalizePath(file);
-  return (
-    normalized.startsWith("apps/web/src/") ||
-    normalized.startsWith("apps/mobile/") ||
-    normalized.startsWith("scripts/security/semgrep/") ||
-    normalized === "scripts/security/run-semgrep-fixtures.mjs" ||
-    normalized === "scripts/checks/check-semgrep-architecture.mjs"
-  );
+  return isSecurityRelevantFile(normalized)
+    || (/^apps\/mobile\/.*\.(ts|tsx|js|jsx)$/.test(normalized) && /security|auth|permission|credential|crypto|keychain/i.test(normalized))
+    || isSemgrepToolingFile(normalized);
+}
+
+function isSemgrepToolingFile(file) {
+  const normalized = normalizePath(file);
+  return normalized.startsWith("scripts/security/semgrep/")
+    || [
+      "scripts/security/run-semgrep-fixtures.mjs",
+      "scripts/checks/check-semgrep-architecture.mjs",
+      "scripts/security/semgrep/run-semgrep.mjs",
+      "scripts/security/semgrep/run-semgrep.test.mjs",
+    ].includes(normalized);
 }
 
 function isArchitectureImportRelevantFile(file) {
@@ -413,15 +422,31 @@ function addFullModeChecks({ checks, deduplicated, normalizedScope, baseRef, can
   );
 }
 
-function addFastFoundationalChecks({ checks, normalizedScope, semgrepRelevant }) {
+function addFastFoundationalChecks({ checks, normalizedScope, semgrepRelevant, files }) {
   if (semgrepRelevant) {
-    addCheck(checks, {
-      id: "semgrep-architecture",
-      label: "Garde-fou architectural Semgrep",
-      estimatedSeconds: 45,
-      critical: true,
-      command: npmCommand("check:semgrep"),
-    });
+    const riskFiles = files.filter((file) => isSemgrepRelevantFile(file) && !isSemgrepToolingFile(file));
+    const toolingChanged = files.some(isSemgrepToolingFile);
+    if (riskFiles.length > 0) {
+      addCheck(checks, {
+        id: "semgrep-architecture-targeted",
+        label: "Semgrep ciblé sur les fichiers à risque",
+        estimatedSeconds: 15,
+        critical: true,
+        command: {
+          executable: "node",
+          args: ["scripts/checks/check-semgrep-architecture.mjs", ...riskFiles.flatMap((file) => ["--changed-file", file])],
+        },
+      });
+    }
+    if (toolingChanged) {
+      addCheck(checks, {
+        id: "test:semgrep-fixtures",
+        label: "Fixtures Semgrep après changement de l'outillage",
+        estimatedSeconds: 20,
+        critical: true,
+        command: npmCommand("test:semgrep"),
+      });
+    }
   }
   if (normalizedScope === "WORKTREE") {
     addCheck(checks, {
@@ -433,28 +458,6 @@ function addFastFoundationalChecks({ checks, normalizedScope, semgrepRelevant })
       candidateScope: "STAGED",
     });
   }
-}
-
-function addArchitectureImportCheck({ checks, relevant }) {
-  if (!relevant) return;
-  addCheck(checks, {
-    id: "architecture-import-boundary",
-    label: "Graphe et frontières d'import",
-    estimatedSeconds: 15,
-    critical: true,
-    command: npmCommand("check:architecture-import-boundary"),
-  });
-}
-
-function addPagesSiteCheck({ checks, relevant }) {
-  if (!relevant) return;
-  addCheck(checks, {
-    id: "pages-site-drift",
-    label: "Dérive pages_site",
-    estimatedSeconds: 5,
-    critical: true,
-    command: npmCommand("check:pages-site-drift"),
-  });
 }
 
 function addGitHubActionsCheck({ checks, relevant }) {
@@ -491,8 +494,6 @@ function addDependencyAuditCheck({ checks, relevant }) {
 }
 
 function addFastRepositoryChecks({ checks, domains }) {
-  addArchitectureImportCheck({ checks, relevant: domains.architectureImportRelevant });
-  addPagesSiteCheck({ checks, relevant: domains.pagesSiteRelevant });
   addGitHubActionsCheck({ checks, relevant: domains.githubRelevant });
   addLockfileCheck({ checks, relevant: domains.lockfileRelevant });
   addDependencyAuditCheck({ checks, relevant: domains.dependencyGraphRelevant });
@@ -513,50 +514,77 @@ function addFastScriptChecks({ checks, files, scriptsRelevant, pythonRelevant })
     }
   }
   if (pythonRelevant) {
+    const pythonFiles = files.filter((file) => /^maintenance\/python\/(src|scripts)\/.*\.py$/.test(normalizePath(file)));
+    const pythonTests = resolveAssociatedPythonTestFiles(files);
+    if (pythonFiles.length > 0) {
+      addCheck(checks, {
+        id: "python-compile-targeted",
+        label: "Syntaxe Python modifiée",
+        estimatedSeconds: 3,
+        critical: true,
+        command: { executable: "python", args: ["-m", "py_compile", ...pythonFiles] },
+      });
+    }
+    if (pythonTests.length > 0) {
+      addCheck(checks, {
+        id: "python-tests-targeted",
+        label: "Tests Python associés",
+        estimatedSeconds: 15,
+        critical: true,
+        command: { executable: process.execPath, args: ["scripts/ci/run-python-tests.mjs", ...pythonTests] },
+        testFiles: pythonTests,
+      });
+    }
+  }
+}
+
+function addFastMobileChecks({ checks, files, mobileRelevant }) {
+  if (!mobileRelevant) return;
+  const sourceFiles = files.filter((file) => /^apps\/mobile\/.*\.(ts|tsx|js|jsx)$/.test(normalizePath(file)) && !/\.(test|spec)\./.test(file));
+  const testFiles = resolveAssociatedMobileTestFiles(files);
+  if (sourceFiles.some((file) => /\.tsx?$/.test(file))) {
     addCheck(checks, {
-      id: "python-tests",
-      label: "Tests Python",
-      estimatedSeconds: 30,
+      id: "mobile-typecheck-incremental",
+      label: "Typecheck Mobile incrémental",
+      estimatedSeconds: 20,
       critical: true,
-      command: { executable: process.execPath, args: ["scripts/ci/run-python-tests.mjs"] },
+      command: npmCommand("mobile:typecheck", ["--", "--incremental", "--tsBuildInfoFile", "../../artifacts/validation/mobile-fast.tsbuildinfo"]),
+    });
+  }
+  if (testFiles.length > 0) {
+    addCheck(checks, {
+      id: "mobile-tests-targeted",
+      label: "Tests Mobile associés",
+      estimatedSeconds: 20,
+      critical: true,
+      command: npmCommand("mobile:test", ["--", ...testFiles]),
+      testFiles,
+    });
+  }
+  if (sourceFiles.length > 0) {
+    addCheck(checks, {
+      id: "mobile-lint-targeted",
+      label: "ESLint Mobile ciblé",
+      estimatedSeconds: 10,
+      critical: true,
+      command: { executable: "npx", args: ["eslint", "--config", "apps/mobile/eslint.config.mjs", ...sourceFiles] },
+    });
+  }
+  const securityTests = testFiles.filter((file) => normalizePath(file).startsWith("apps/mobile/security/"));
+  if (securityTests.length > 0) {
+    addCheck(checks, {
+      id: "mobile-security-targeted",
+      label: "Tests Mobile de sécurité associés",
+      estimatedSeconds: 10,
+      critical: true,
+      command: { executable: process.execPath, args: ["--test", ...securityTests] },
+      testFiles: securityTests,
     });
   }
 }
 
-function addFastMobileChecks({ checks, mobileRelevant }) {
-  if (!mobileRelevant) return;
-  addCheck(checks, {
-    id: "mobile-typecheck",
-    label: "Typecheck mobile",
-    estimatedSeconds: 20,
-    critical: true,
-    command: npmCommand("mobile:typecheck"),
-  });
-  addCheck(checks, {
-    id: "mobile-test",
-    label: "Vitest mobile",
-    estimatedSeconds: 20,
-    critical: true,
-    command: npmCommand("mobile:test"),
-  });
-  addCheck(checks, {
-    id: "mobile-security",
-    label: "Tests de sécurité mobile",
-    estimatedSeconds: 15,
-    critical: true,
-    command: npmCommand("mobile:security"),
-  });
-  addCheck(checks, {
-    id: "mobile-lint",
-    label: "ESLint mobile",
-    estimatedSeconds: 20,
-    critical: true,
-    command: npmCommand("mobile:lint"),
-  });
-}
-
-function addFastDatabaseChecks({ checks, supabaseRelevant }) {
-  if (!supabaseRelevant) return;
+function addFastDatabaseChecks({ checks, migrationRelevant }) {
+  if (!migrationRelevant) return;
   addCheck(checks, {
     id: "supabase-migration-tree",
     label: "Arbre des migrations Supabase",
@@ -583,19 +611,8 @@ function addFastMigrationChecks({ checks, migrationRelevant, migrationContracts 
   addTargetedVitest(checks, migrationVitestTests, 25);
 }
 
-function addMotionCheck({ checks, relevant }) {
-  if (!relevant) return;
-  addCheck(checks, {
-    id: "check:motion",
-    label: "Gouvernance Motion/reveal",
-    estimatedSeconds: 5,
-    critical: true,
-    command: npmCommand("check:motion"),
-  });
-}
-
 function addFastWebTypecheck({ checks, files }) {
-  if (!files.some(isTypeScriptFile)) return;
+  if (!files.some((file) => isTypeScriptFile(file) && !/\.(test|spec)\.(ts|tsx)$/.test(normalizePath(file)))) return;
   addCheck(checks, {
     id: "typecheck",
     label: "Typecheck web",
@@ -615,6 +632,7 @@ function addFastWebLint({ checks, files, relevant }) {
         fs.existsSync(file),
     )
     .map((file) => file.slice("apps/web/".length));
+  if (lintFiles.length === 0) return;
   addCheck(checks, {
     id: "lint-targeted",
     label: "ESLint web ciblé",
@@ -627,7 +645,7 @@ function addFastWebLint({ checks, files, relevant }) {
         "--max-warnings=0",
         "--config",
         "apps/web/eslint.config.mjs",
-        ...(lintFiles.length > 0 ? lintFiles.map((file) => `apps/web/${file}`) : ["apps/web/src"]),
+        ...lintFiles.map((file) => `apps/web/${file}`),
       ],
     },
   });
@@ -635,50 +653,33 @@ function addFastWebLint({ checks, files, relevant }) {
 
 function addFastWebTests({ checks, files }) {
   const changedTests = resolveAssociatedWebTestFiles(files);
-  const targetedFiles = changedTests.filter(
-    (file) => !SECURITY_GROUP_FILES.has(file) && !REGRESSION_GROUP_FILES.has(file),
-  );
-  addTargetedVitest(checks, targetedFiles);
+  addTargetedVitest(checks, changedTests);
 }
 
 function addFastWebChecks({ checks, files, domains }) {
   if (!domains.webRuntimeRelevant) return;
-  addMotionCheck({ checks, relevant: domains.motionRelevant });
   addFastWebTypecheck({ checks, files });
   addFastWebLint({ checks, files, relevant: domains.webSourceRelevant });
   addFastWebTests({ checks, files });
 }
 
-function addFastSafetyChecks({ checks, securityRelevant, regressionRelevant }) {
-  if (securityRelevant) {
-    addCheck(checks, {
-      id: "test:security",
-      label: "Tests de sécurité",
-      estimatedSeconds: 45,
-      critical: true,
-      command: npmCommand("test:security"),
-    });
-  }
-  if (regressionRelevant) {
-    addCheck(checks, {
-      id: "test:regression-gates",
-      label: "Tests de régression",
-      estimatedSeconds: 45,
-      critical: true,
-      command: npmCommand("test:regression-gates"),
-    });
-  }
-}
-
 function addFastModeChecks(context) {
-  addFastFoundationalChecks(context);
+  addFastFoundationalChecks({ ...context, files: context.files });
   addFastRepositoryChecks({ checks: context.checks, domains: context });
   addFastScriptChecks(context);
   addFastMobileChecks(context);
   addFastDatabaseChecks(context);
   addFastMigrationChecks(context);
   addFastWebChecks({ checks: context.checks, files: context.files, domains: context });
-  addFastSafetyChecks(context);
+  if (context.securityRelevant) {
+    addCheck(context.checks, {
+      id: "test:security",
+      label: "Tests de sécurité ciblés par domaine",
+      estimatedSeconds: 30,
+      critical: true,
+      command: npmCommand("test:security"),
+    });
+  }
 }
 
 function addDeployCheck(checks, check) {

@@ -94,8 +94,6 @@ contrôle les quatre seuils fichier par fichier et la provenance complète. La
 publication ordinaire ne lance pas une campagne V8 globale. Un diff documentaire
 ou un changement des seuls contrôles de couverture ne déclenche pas cette
 mesure runtime ; les tests de gouvernance restent déclenchés par leur scope.
-Les audits complémentaires d'hygiène dépôt et de gouvernance s'exécutent dans
-la CI; leur résultat ne retarde pas le commit ou le push local d'un lot conforme.
 L'exception canonique est
 `mobile-validation`, qui conserve sécurité, typecheck, tests et lint mobiles,
 mais n'exécute sa mesure de couverture que si le diff mobile est pertinent ou

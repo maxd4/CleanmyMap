@@ -112,6 +112,47 @@ export function resolveAssociatedWebTestFiles(changedFiles = [], { existingFiles
   return [...resolved].sort((left, right) => left.localeCompare(right, "en"));
 }
 
+export function resolveAssociatedMobileTestFiles(changedFiles = [], { existingFiles } = {}) {
+  const normalizedExisting = existingFiles
+    ? new Set([...existingFiles].map((file) => String(file).replaceAll("\\", "/")))
+    : undefined;
+  const resolved = new Set();
+  for (const rawFile of changedFiles) {
+    const file = String(rawFile).replaceAll("\\", "/").replace(/^\.\//, "");
+    if (!file.startsWith("apps/mobile/") || !/\.(ts|tsx|js|jsx)$/.test(file)) continue;
+    if (/(\.test|\.spec)\.(ts|tsx|js|jsx)$/.test(file)) {
+      if (fileExists(file, normalizedExisting)) resolved.add(file);
+      continue;
+    }
+    const extension = path.extname(file);
+    const source = file.slice(0, -extension.length);
+    for (const suffix of [".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx", ".test.js", ".test.jsx", ".spec.js", ".spec.jsx"]) {
+      const candidate = `${source}${suffix}`;
+      if (fileExists(candidate, normalizedExisting)) resolved.add(candidate);
+    }
+  }
+  return [...resolved].sort((left, right) => left.localeCompare(right, "en"));
+}
+
+export function resolveAssociatedPythonTestFiles(changedFiles = [], { existingFiles } = {}) {
+  const normalizedExisting = existingFiles
+    ? new Set([...existingFiles].map((file) => String(file).replaceAll("\\", "/")))
+    : undefined;
+  const resolved = new Set();
+  for (const rawFile of changedFiles) {
+    const file = String(rawFile).replaceAll("\\", "/").replace(/^\.\//, "");
+    if (!/^maintenance\/python\/(src|scripts|tests)\/.*\.py$/.test(file)) continue;
+    if (file.startsWith("maintenance/python/tests/")) {
+      if (fileExists(file, normalizedExisting)) resolved.add(file);
+      continue;
+    }
+    const name = path.basename(file, ".py");
+    const candidate = `maintenance/python/tests/test_${name}.py`;
+    if (fileExists(candidate, normalizedExisting)) resolved.add(candidate);
+  }
+  return [...resolved].sort((left, right) => left.localeCompare(right, "en"));
+}
+
 function isScriptTestPath(file) {
   return /^((?:scripts|apps\/web\/scripts)\/.*)\.(test|spec)\.(?:mjs|js|ts|tsx)$/.test(file);
 }

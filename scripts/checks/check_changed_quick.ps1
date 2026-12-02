@@ -117,8 +117,6 @@ $webSourceFiles = @($changedFiles | Where-Object {
         $_ -notmatch "\.d\.ts$"
     })
 
-$webTestFiles = @($webSourceFiles | Where-Object { $_ -match "(\.test|\.spec)\.(ts|tsx|js|jsx)$" })
-$webTestFilesRelative = @($webTestFiles | ForEach-Object { $_ -replace '^apps/web/', '' })
 
 $pythonFiles = @($changedFiles | Where-Object { $_ -match "\.py$" })
 $worktreeReadFiles = @($webSourceFiles) + @($pythonFiles)
@@ -131,50 +129,14 @@ if ($StagedOnly) {
 }
 Write-Host "[quick] changed total: $($changedFiles.Count)"
 Write-Host "[quick] changed web source files: $($webSourceFiles.Count)"
-Write-Host "[quick] changed web test files: $($webTestFiles.Count)"
 Write-Host "[quick] changed python files: $($pythonFiles.Count)"
 
 $npmCommand = $null
-if ($webSourceFiles.Count -gt 0 -or $webTestFiles.Count -gt 0 -or $IncludeBuild) {
+if ($IncludeBuild) {
     $npmCommand = Get-NpmCommand
 }
 
-if ($webSourceFiles.Count -gt 0) {
-    $eslintBin = Join-Path $PSScriptRoot "..\..\apps\web\node_modules\eslint\bin\eslint.js"
-    $useDirectEslint = Test-Path -LiteralPath $eslintBin
-    # Keep each process invocation below Windows' command-line limit when a
-    # large coordinated candidate changes many Web files.
-    $eslintBatchSize = 32
-    for ($offset = 0; $offset -lt $webSourceFiles.Count; $offset += $eslintBatchSize) {
-        $end = [Math]::Min($offset + $eslintBatchSize - 1, $webSourceFiles.Count - 1)
-        $batch = @($webSourceFiles[$offset..$end])
-        Invoke-Step "eslint (changed web files $($offset + 1)-$($end + 1)/$($webSourceFiles.Count))" {
-            # The package lint script intentionally owns the full `src` scope.
-            # A staged check invokes ESLint directly so foreign Web files are
-            # not pulled into the candidate by that script's fixed argument.
-            if ($useDirectEslint) {
-                & node $eslintBin --max-warnings=0 --config apps/web/eslint.config.mjs @batch
-            } else {
-                & $npmCommand exec -- eslint --max-warnings=0 --config apps/web/eslint.config.mjs @batch
-            }
-        }
-    }
-} else {
-    Write-Host "[quick] Skip eslint (no changed web source files)."
-}
-
-if ($webTestFiles.Count -gt 0) {
-    $vitestBatchSize = 24
-    for ($offset = 0; $offset -lt $webTestFilesRelative.Count; $offset += $vitestBatchSize) {
-        $end = [Math]::Min($offset + $vitestBatchSize - 1, $webTestFilesRelative.Count - 1)
-        $batch = @($webTestFilesRelative[$offset..$end])
-        Invoke-Step "vitest (changed web test files $($offset + 1)-$($end + 1)/$($webTestFilesRelative.Count))" {
-            & $npmCommand --prefix apps/web run test -- @batch
-        }
-    }
-} else {
-    Write-Host "[quick] Skip vitest (no changed web test files)."
-}
+Write-Host "[quick] Skip ESLint/Vitest (targeted behavior checks run in FAST or CI)."
 
 $existingPythonFiles = @($pythonFiles | Where-Object { Test-Path -LiteralPath $_ })
 if ($existingPythonFiles.Count -gt 0) {

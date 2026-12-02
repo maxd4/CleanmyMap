@@ -11,10 +11,12 @@ const virtualEnvironmentPython = process.platform === "win32"
 const python = existsSync(virtualEnvironmentPython)
   ? virtualEnvironmentPython
   : (process.platform === "win32" ? "python.exe" : "python3");
+const requestedTests = process.argv.slice(2);
+const pytestTargets = requestedTests.length > 0 ? requestedTests : ["maintenance/python/tests"];
 
 const result = spawnSync(
   python,
-  ["-m", "pytest", "-q", "maintenance/python/tests", ...process.argv.slice(2)],
+  ["-m", "pytest", "-q", ...pytestTargets],
   { stdio: "inherit", cwd: root, windowsHide: true },
 );
 

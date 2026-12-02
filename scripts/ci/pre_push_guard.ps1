@@ -444,29 +444,22 @@ function Invoke-GuardStep {
     }
 
     function Invoke-CriticalStaticCandidateChecks {
-        # Block only on security/configuration checks directly touched by this
-        # candidate. Complementary repository audits run in CI.
+        # The normal Git push path is intentionally quick. These checks remain
+        # blocking, read the exact candidate tree, and do not install or run
+        # application dependencies. The explicit -Full path below retains the
+        # broader release-oriented candidate validation.
         param(
             [Parameter(Mandatory = $true)]
-            [string]$CandidateRef,
-            [Parameter(Mandatory = $true)]
-            [string[]]$ChangedFiles
+            [string]$CandidateRef
         )
 
-        $criticalChecks = @()
-        if (@($ChangedFiles | Where-Object { $_ -match '(^|/)\.env(?:\.|$)|(^|/)vercel\.json$' }).Count -gt 0) {
-            $criticalChecks += "scripts/checks/check-env-contract.mjs"
-        }
-        if (@($ChangedFiles | Where-Object { $_ -like ".github/workflows/*" }).Count -gt 0) {
-            $criticalChecks += "scripts/checks/check-github-actions-security.mjs"
-        }
-        if (@($ChangedFiles | Where-Object { $_ -match '(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$' }).Count -gt 0) {
-            $criticalChecks += "scripts/checks/check-lockfile-policy.mjs"
-        }
-        if ($criticalChecks.Count -eq 0) {
-            Write-SkippedGuardStep "candidate configuration security checks ($CandidateRef)" "no environment, workflow, or dependency configuration changed"
-            return
-        }
+        $criticalChecks = @(
+            "scripts/checks/check-env-contract.mjs",
+            "scripts/checks/check-root-file-hygiene.mjs",
+            "scripts/checks/check-canonical-workspaces.mjs",
+            "scripts/checks/check-github-actions-security.mjs",
+            "scripts/checks/check-lockfile-policy.mjs"
+        )
 
         $script:StaticRunnerInvocations += 1
         $runnerArguments = @("--ref=$CandidateRef")
@@ -701,13 +694,8 @@ function Invoke-GuardStep {
             Write-SkippedGuardStep "published migration history ($($candidate.LocalSha))" "new remote ref has no published base SHA"
             continue
         }
-        $candidateFiles = @(Get-ChangedFilesFromRanges -Ranges @($candidate.Range))
-        if (@($candidateFiles | Where-Object { $_ -like "apps/web/supabase/migrations/*" }).Count -gt 0) {
-            Invoke-GuardStep "published migration history ($($candidate.LocalSha))" {
-                node scripts/audits/audit-supabase-migration-trees.mjs "--ref=$($candidate.LocalSha)" "--base-ref=$($candidate.RemoteSha)"
-            }
-        } else {
-            Write-SkippedGuardStep "published migration history ($($candidate.LocalSha))" "no migration changed"
+        Invoke-GuardStep "published migration history ($($candidate.LocalSha))" {
+            node scripts/audits/audit-supabase-migration-trees.mjs "--ref=$($candidate.LocalSha)" "--base-ref=$($candidate.RemoteSha)"
         }
     }
 
@@ -724,15 +712,42 @@ function Invoke-GuardStep {
         Write-Host ""
         Write-Host "Quick PUSH_CANDIDATE checks"
         foreach ($candidateRef in @($candidates | Select-Object -ExpandProperty LocalSha -Unique)) {
+            Invoke-CriticalStaticCandidateChecks -CandidateRef $candidateRef
+            $candidateBaseRef = @($candidates | Where-Object { $_.LocalSha -eq $candidateRef -and -not (Test-ZeroSha $_.RemoteSha) } | Select-Object -ExpandProperty RemoteSha -Unique | Select-Object -First 1)
             $candidateRanges = @($candidates | Where-Object { $_.LocalSha -eq $candidateRef } | Select-Object -ExpandProperty Range -Unique)
             $candidateFiles = if ($candidateRanges.Count -gt 0) { @(Get-ChangedFilesFromRanges -Ranges $candidateRanges) } else { @($changedFiles) }
-            Invoke-CriticalStaticCandidateChecks -CandidateRef $candidateRef -ChangedFiles $candidateFiles
             Invoke-SqlSyntaxGuard -CandidateRef $candidateRef -ChangedFiles $candidateFiles
-            Write-SkippedGuardStep "behavioral suites and coverage ($candidateRef)" "run through the changed-surface CI; they do not gate Git publication"
+            $candidateHasWebRuntimePath = @($candidateFiles | Where-Object {
+                $_ -match "^apps/web/src/.*\.(js|jsx|ts|tsx)$" -and $_ -notmatch "\.test\.(js|jsx|ts|tsx)$"
+            }).Count -gt 0
+            $targetedWebCoverageHandledPublicationGate = $false
+            if (-not [string]::IsNullOrWhiteSpace([string]$candidateBaseRef) -and $candidateHasWebRuntimePath) {
+                $behaviorProofOutput = @(& node scripts/ci/behavioral-validation-proof.mjs "--candidate-ref=$candidateRef" "--base-ref=$($candidateBaseRef)" 2>&1)
+                $behaviorProofExitCode = $LASTEXITCODE
+                $behaviorProofOutput | ForEach-Object { Write-Host $_ }
+                if ($behaviorProofExitCode -eq 0) {
+                    $coverageGateOutput = @(& node scripts/ci/coverage-publication.mjs "--candidate-ref=$candidateRef" "--base-ref=$($candidateBaseRef)" 2>&1)
+                    $coverageGateExitCode = $LASTEXITCODE
+                    $coverageGateOutput | ForEach-Object { Write-Host $_ }
+                    $targetedWebCoverageHandledPublicationGate = $coverageGateExitCode -eq 0
+                    if ($targetedWebCoverageHandledPublicationGate) {
+                        Write-SkippedGuardStep "targeted Web behavior and coverage ($candidateRef)" "exact behavioral proof and active V8 policy were verified for the same candidate/base"
+                    }
+                }
+                if (-not $targetedWebCoverageHandledPublicationGate) {
+                    Invoke-DynamicCoverageCommand -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef) -Label "targeted Web behavioral tests and V8 coverage" -Command "node" -CommandArguments @("scripts/ci/run-targeted-web-coverage.mjs", "--base-ref=$($candidateBaseRef)")
+                    $targetedWebCoverageHandledPublicationGate = $true
+                }
+            }
+            if ($targetedWebCoverageHandledPublicationGate) {
+                Write-SkippedGuardStep "coverage publication proof ($candidateRef)" "targeted Web runner validated the same exact candidate and full publication requirements"
+            } else {
+                Invoke-CoveragePublicationGuard -CandidateRef $candidateRef -BaseRef ([string]$candidateBaseRef)
+            }
         }
 
         Write-Host ""
-    Write-Host "Pre-push essential guardrail passed. Complementary checks run through CI."
+        Write-Host "Pre-push quick guardrail passed. Heavy checks remain explicit."
         Acquire-PushFinalizationLock
         return
     }

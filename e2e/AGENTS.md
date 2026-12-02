@@ -28,15 +28,14 @@ la source de vérité des procédures, commandes et contrats E2E.
   d'authentification ou de découverte avant l'assertion métier. Reproduire
   ensuite un seul scénario ciblé avec ses dépendances requises, en réutilisant
   les projets, fixtures et sélecteurs du catalogue E2E/SQL existant ; élargir
-  seulement si le risque ou le résultat l'exige. Les reporters locaux inscrivent les signatures
+  seulement après sa réussite. Les reporters locaux inscrivent les signatures
   dans `artifacts/validation/investigation-state.json`. Avant une relance,
   vérifier la signature et les empreintes pertinentes avec
   `node scripts/ci/validation-investigation-state.mjs retry-check`. Après deux
   échecs de la même signature, documenter une hypothèse causale distincte et
-  son indice avant une nouvelle exécution. Une preuve E2E est rattachée au
-  candidat exact lorsqu'elle sert à l'attester; une preuve antérieure compatible
-  est réutilisable après vérification de son identité. Une campagne plus large
-  n'est lancée que si elle est demandée ou nécessaire au risque du changement.
+  son indice avant une nouvelle exécution. Les campagnes E2E/SQL finales
+  requises restent exécutées sur le candidat exact et les preuves ne sont
+  réutilisées qu'après vérification canonique de leur identité.
 - Le harness charge les variables par `e2e/clerk-environment.mjs` avant le
   lancement du serveur Next et dans le global setup/teardown. En worktree, la
   source est `apps/web/.env.local`. Dans un `DYNAMIC_CANDIDATE` dont le fichier
@@ -102,7 +101,3 @@ la source de vérité des procédures, commandes et contrats E2E.
   fermeture du serveur de validation Playwright, après les sorties du reporter,
   et via `npm run artifacts:clean -- --apply`. Les identités de run récentes
   restent intactes ; les preuves et références hors délai restent conservées.
-Les parcours E2E sont ciblés selon le risque et exécutés par la CI sur les
-changements concernés. Une campagne full ne conditionne pas le push d'un lot.
-Tout lot conforme est commité et poussé immédiatement; seuls les invariants de
-sécurité et d'intégrité directement touchés restent des gardes bloquants.
