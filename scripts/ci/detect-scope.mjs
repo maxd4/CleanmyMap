@@ -19,6 +19,7 @@ const PYTHON_DEPENDENCY_MANIFESTS = new Set([
 const EMPTY_SCOPE = Object.freeze({
   docsOnly: false,
   governanceRelevant: false,
+  githubActionsRelevant: false,
   webCodeRelevant: false,
   mobileCodeRelevant: false,
   webOnly: false,
@@ -26,6 +27,7 @@ const EMPTY_SCOPE = Object.freeze({
   buildRelevant: false,
   dependencyGraphRelevant: false,
   dependencyAuditRelevant: false,
+  dependencyAuditControllerRelevant: false,
   securityToolingRelevant: false,
   webCoverageRelevant: false,
   nodeCoverageRelevant: false,
@@ -35,6 +37,7 @@ const EMPTY_SCOPE = Object.freeze({
 const FULL_SCOPE = Object.freeze({
   docsOnly: false,
   governanceRelevant: true,
+  githubActionsRelevant: true,
   webCodeRelevant: true,
   mobileCodeRelevant: true,
   webOnly: false,
@@ -42,6 +45,7 @@ const FULL_SCOPE = Object.freeze({
   buildRelevant: true,
   dependencyGraphRelevant: true,
   dependencyAuditRelevant: true,
+  dependencyAuditControllerRelevant: false,
   securityToolingRelevant: true,
   webCoverageRelevant: true,
   nodeCoverageRelevant: true,
@@ -57,6 +61,7 @@ const MOBILE_SCOPE = Object.freeze({
 const OUTPUT_KEYS = Object.freeze({
   docsOnly: "docs_only",
   governanceRelevant: "governance_relevant",
+  githubActionsRelevant: "github_actions_relevant",
   webCodeRelevant: "web_code_relevant",
   mobileCodeRelevant: "mobile_code_relevant",
   webOnly: "web_only",
@@ -64,6 +69,7 @@ const OUTPUT_KEYS = Object.freeze({
   buildRelevant: "build_relevant",
   dependencyGraphRelevant: "dependency_graph_relevant",
   dependencyAuditRelevant: "dependency_audit_relevant",
+  dependencyAuditControllerRelevant: "dependency_audit_controller_relevant",
   securityToolingRelevant: "security_tooling_relevant",
   webCoverageRelevant: "web_coverage_relevant",
   nodeCoverageRelevant: "node_coverage_relevant",
@@ -142,6 +148,16 @@ export function resolveCiScopeSelection({
       return emptySelection(candidateSha, "workflow_dispatch DEVELOPMENT has no base SHA");
     }
     throw new Error(`Unsupported workflow_dispatch validation mode: ${mode}`);
+  }
+
+  if (event === "schedule") {
+    const candidateSha = assertSha(eventSha, "scheduled candidate SHA");
+    return Object.freeze({
+      kind: "dependency-audit",
+      candidateSha,
+      baseSha: null,
+      reason: "scheduled dependency advisory audit",
+    });
   }
 
   if (event !== "push" && event !== "pull_request") {
@@ -246,6 +262,7 @@ function deriveChangedScope(repositoryRoot, changedFiles) {
   return {
     docsOnly,
     governanceRelevant: governanceRelevant || webCodeRelevant,
+    githubActionsRelevant: files.some((file) => file.startsWith(".github/workflows/")),
     webCodeRelevant,
     mobileCodeRelevant,
     webOnly: webCodeRelevant && !mobileCodeRelevant,
@@ -253,6 +270,10 @@ function deriveChangedScope(repositoryRoot, changedFiles) {
     buildRelevant: Boolean(policy.buildRelevant),
     dependencyGraphRelevant: Boolean(policy.dependencyGraphRelevant),
     dependencyAuditRelevant: Boolean(policy.dependencyAuditRelevant),
+    dependencyAuditControllerRelevant: files.some((file) => [
+      "scripts/security/audit-dependencies.mjs",
+      "scripts/security/audit-dependencies.test.mjs",
+    ].includes(file)),
     securityToolingRelevant: Boolean(policy.securityToolingRelevant),
     webCoverageRelevant,
     nodeCoverageRelevant,
@@ -274,6 +295,9 @@ export function resolveCiScope({
   }
   if (selection.kind === "empty") {
     return Object.freeze({ selection, scope: EMPTY_SCOPE });
+  }
+  if (selection.kind === "dependency-audit") {
+    return Object.freeze({ selection, scope: Object.freeze({ ...EMPTY_SCOPE, dependencyAuditRelevant: true }) });
   }
 
   gitHasCommit(repositoryRoot, selection.baseSha, "base");

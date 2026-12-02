@@ -110,7 +110,6 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const jobs = {
     "web-static": "web_code_relevant",
     "web-tests": "web_code_relevant",
-    "web-vercel-audit": "build_relevant",
     "web-build": "build_relevant",
   };
   for (const [jobId, scopeOutput] of Object.entries(jobs)) {
@@ -141,14 +140,14 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.ok(gitNexusInitialization >= 0, "web-quality initializes the GitNexus candidate index");
   assert.ok(gitNexusInitialization < gitNexusAudit, "GitNexus initialization precedes the audit");
   const testsJob = extractJob(workflow, "web-tests");
-  assert.match(testsJob, /npm run test:security/);
-  assert.match(testsJob, /npm run test:regression-gates/);
+  assert.match(testsJob, /--run-vitest --groups security,regression/);
+  assert.doesNotMatch(testsJob, /npm run test:security|npm run test:regression-gates/);
   assert.match(testsJob, /validation-policy\.mjs --assert-full-suite/);
   assert.match(testsJob, /github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
   assert.match(testsJob, /web_coverage_relevant/);
   assert.match(testsJob, /npm run test:coverage -- --base-ref=/);
   assert.match(testsJob, /coverage_enforcement_suspended == 'false'/);
-  assert.match(extractJob(workflow, "web-coverage"), /coverage_enforcement_suspended == 'true'/);
+  assert.match(extractJob(workflow, "web-coverage"), /coverage_enforcement_suspended == 'false'/);
   assert.match(testsJob, /run-targeted-web-coverage\.mjs --base-ref/);
   assert.match(testsJob, /CMM_COVERAGE_BASE_SHA/);
   assert.match(testsJob, /coverage-targeted-tests\.json/);
@@ -165,8 +164,33 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(workflow, /coverage-diagnostics-\$\{\{ env\.CANDIDATE_SHA \}\}/);
   assert.match(coverageJob, /--from-existing-summary/);
   assert.doesNotMatch(coverageJob, /npm run test\s/);
-  assert.match(extractJob(workflow, "web-vercel-audit"), /npm run audit:vercel:ci/);
-  assert.match(extractJob(workflow, "web-build"), /npm run build/);
+  const buildJob = extractJob(workflow, "web-build");
+  assert.match(buildJob, /npm run audit:vercel:ci/);
+  assert.match(buildJob, /npm run build/);
+  assert.equal((buildJob.match(/run: npm ci --ignore-scripts/g) ?? []).length, 1);
+  assert.doesNotMatch(workflow, /web-vercel-audit:/);
+  assert.match(workflow, /schedule:[\s\S]*cron: "17 4 \* \* 1"/);
+  assert.match(extractJob(workflow, "dependency-audit"), /needs\.scope\.outputs\.dependency_audit_relevant/);
+  assert.match(extractJob(workflow, "dependency-audit"), /if: needs\.scope\.outputs\.dependency_audit_controller_relevant == 'true'/);
+  assert.doesNotMatch(extractJob(workflow, "dependency-audit"), /npm ci/);
+  assert.match(workflow, /cancel-in-progress: \$\{\{ !\(github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'\) \}\}/);
+  assert.match(extractJob(workflow, "secret-audit"), /if: github\.event_name != 'schedule'/);
+  const codeql = await readRepoFile(".github/workflows/codeql.yml");
+  for (const event of ["push", "pull_request"]) {
+    const eventBlock = codeql.match(new RegExp(`  ${event}:[\\s\\S]*?(?=  (?:push|pull_request|schedule):|\\n\\njobs:)`))?.[0] ?? "";
+    assert.match(eventBlock, /paths-ignore:/);
+    assert.ok(eventBlock.includes("'**/*.md'"));
+    assert.ok(eventBlock.includes("'**/*.mdx'"));
+    assert.ok(eventBlock.includes("'documentation/**'"));
+  }
+  const restoreProof = await readRepoFile(".github/workflows/supabase-backup-restore-proof.yml");
+  assert.match(restoreProof, /schedule:[\s\S]*cron:/);
+  assert.match(restoreProof, /cancel-in-progress: false/);
+  const e2eWorkflow = await readRepoFile(".github/workflows/e2e-supabase.yml");
+  assert.match(e2eWorkflow, /portable_scripts_relevant: \$\{\{ steps\.select\.outputs\.portable_scripts_relevant \}\}/);
+  assert.match(extractJob(e2eWorkflow, "script-portability"), /needs: plan/);
+  assert.match(extractJob(e2eWorkflow, "script-portability"), /needs\.plan\.outputs\.portable_scripts_relevant == 'true'/);
+  assert.match(await readRepoFile("scripts/ci/select-e2e-sql-plan.mjs"), /portable_scripts_relevant: scopeUncertain \|\| changedFiles\.some\(\(file\) => file\.startsWith\("scripts\/"\)\)/);
   const pythonJob = extractJob(workflow, "python-validation");
   assert.match(pythonJob, /if: needs\.scope\.outputs\.python_coverage_relevant == 'true'/);
   assert.match(pythonJob, /actions\/setup-python@/);

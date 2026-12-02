@@ -213,6 +213,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.select.outputs.docs_only }}
       e2e_should_run: ${{ steps.select.outputs.e2e_should_run }}
+      portable_scripts_relevant: ${{ steps.select.outputs.portable_scripts_relevant }}
       run_spogomi_integration: ${{ steps.select.outputs.run_spogomi_integration }}
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}
       run_persistent_e2e: ${{ steps.select.outputs.run_persistent_e2e }}
@@ -252,7 +253,8 @@ jobs:
 
   script-portability:
     name: Portable script contracts (${{ matrix.os }})
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: plan
+    if: needs.plan.outputs.portable_scripts_relevant == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     strategy:
       fail-fast: false
       matrix:

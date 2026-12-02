@@ -8,6 +8,8 @@ concurrency:
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 0"
   push:
     branches:
       - main

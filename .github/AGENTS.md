@@ -12,11 +12,10 @@ workflows, Dependabot et les autres contrôles versionnés sous `.github/`.
 - conserver CodeQL, les checks CI et les règles de protection attendues ;
 - maintenir une `concurrency` cohérente avec le workflow et un
   `cancel-in-progress` adapté à sa nature ;
-- pour le workflow `ci`, garder le groupe `FULL` distinct de `DEVELOPMENT` et
-  laisser finir l'exécution active (`cancel-in-progress: false`). GitHub ne
-  conserve qu'une exécution en attente par groupe et remplace l'attente par la
-  plus récente ; les pushes successifs ne doivent donc pas interrompre une
-  validation en cours ni accumuler des campagnes anciennes ;
+- pour le workflow `ci`, garder le groupe `FULL` distinct de `DEVELOPMENT` ;
+  annuler les exécutions ordinaires obsolètes et laisser finir `FULL`. Les
+  campagnes SQL, migrations et opérations sensibles gardent leur propre
+  concurrence non annulable ;
 - conserver le cache npm basé sur le lockfile canonique `package-lock.json`.
 
 Les workflows actuels appliquent notamment des permissions globales vides,
@@ -86,14 +85,18 @@ Ajouter les checks documentaires ou de sécurité directement concernés. Ne pas
 valider un workflow uniquement par lecture si le garde-fou local est
 disponible.
 
-Les jobs `push` et `pull_request` restent en mode `DEVELOPMENT` pour les gates
-Web : sécurité, typecheck/lint et tests comportementaux affectés. Lorsqu'un
-diff contient des fichiers runtime Web instrumentables, `vitest related` et V8
-mesurent uniquement le scope candidat dérivé de chaque commit envoyé ; le gate
-contrôle les quatre seuils fichier par fichier et la provenance complète. La
-publication ordinaire ne lance pas une campagne V8 globale. Un diff documentaire
-ou un changement des seuls contrôles de couverture ne déclenche pas cette
-mesure runtime ; les tests de gouvernance restent déclenchés par leur scope.
+Les jobs `push` et `pull_request` restent en mode `DEVELOPMENT` avec des gates
+filtrés par scope. Les tests comportementaux Web groupent sécurité et
+régressions avec déduplication des fichiers. Pendant la suspension V8, le job
+`web-coverage` est ignoré ; `web-tests` garde les tests comportementaux ciblés.
+Quand l'enforcement V8 est actif, la comparaison dédiée reste disponible.
+L'audit des dépendances se déclenche sur les manifests et fichiers de contrôle
+pertinents ou sur son calendrier hebdomadaire ; ses tests de contrôleur ne
+tournent que si le contrôleur ou son test change. Les contrôles documentaires
+Node n'installent pas les dépendances ; le parseur YAML est installé seulement
+pour les changements de workflow GitHub ou en `FULL`.
+Les audits complémentaires d'hygiène dépôt et de gouvernance s'exécutent dans
+la CI; leur résultat ne retarde pas le commit ou le push local d'un lot conforme.
 L'exception canonique est
 `mobile-validation`, qui conserve sécurité, typecheck, tests et lint mobiles,
 mais n'exécute sa mesure de couverture que si le diff mobile est pertinent ou
@@ -121,7 +124,10 @@ Le binaire `apps/mobile/vendor/image-size/bin/image-size.js` est suivi en mode
 exécutable `100755`, conformément à sa déclaration npm `bin` et à son shebang.
 `npm ci` conserve ainsi l'identité exacte du candidat sans mutation de mode.
 
-Le planificateur publie également `web_only` et `mobile_only`. Un diff limité
+CodeQL ignore les commits purement Markdown/documentation. La matrice de
+portabilité Windows/Linux/macOS dépend des changements sous `scripts/` ; les
+campagnes SQL, migrations et restauration conservent leur concurrence non
+annulable. Le planificateur publie également `web_only` et `mobile_only`. Un diff limité
 à `apps/mobile/` déclenche la lane mobile et évite la lane Web applicative ; un
 diff limité à `apps/web/` fait l'inverse. Les changements de workflow,
 manifestes, scripts de checks, contrats ou dépendances restent des changements

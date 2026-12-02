@@ -4,7 +4,7 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL' && 'FULL' || github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'MOBILE' && 'MOBILE' || 'DEVELOPMENT' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL') }}
 
 on:
   push:
@@ -24,6 +24,8 @@ on:
           - DEVELOPMENT
           - MOBILE
           - FULL
+  schedule:
+    - cron: "17 4 * * 1"
 
 env:
   NODE_VERSION_FILE: apps/web/.nvmrc
@@ -37,6 +39,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.detect-scope.outputs.docs_only }}
       governance_relevant: ${{ steps.detect-scope.outputs.governance_relevant }}
+      github_actions_relevant: ${{ steps.detect-scope.outputs.github_actions_relevant }}
       web_code_relevant: ${{ steps.detect-scope.outputs.web_code_relevant }}
       mobile_code_relevant: ${{ steps.detect-scope.outputs.mobile_code_relevant }}
       web_only: ${{ steps.detect-scope.outputs.web_only }}
@@ -44,6 +47,7 @@ jobs:
       build_relevant: ${{ steps.detect-scope.outputs.build_relevant }}
       dependency_graph_relevant: ${{ steps.detect-scope.outputs.dependency_graph_relevant }}
       dependency_audit_relevant: ${{ steps.detect-scope.outputs.dependency_audit_relevant }}
+      dependency_audit_controller_relevant: ${{ steps.detect-scope.outputs.dependency_audit_controller_relevant }}
       security_tooling_relevant: ${{ steps.detect-scope.outputs.security_tooling_relevant }}
       web_coverage_relevant: ${{ steps.detect-scope.outputs.web_coverage_relevant }}
       node_coverage_relevant: ${{ steps.detect-scope.outputs.node_coverage_relevant }}
@@ -78,6 +82,7 @@ jobs:
         run: node scripts/ci/detect-scope.mjs
 
   secret-audit:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -111,6 +116,19 @@ jobs:
           npm run security:secrets -- --ref="$CANDIDATE_SHA"
           node scripts/checks/check-documentation-governance.mjs --ref="$CANDIDATE_SHA"
 
+      - name: Run complementary repository checks
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          node scripts/checks/check-root-file-hygiene.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-canonical-workspaces.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-agent-governance.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-agent-skill-mirrors.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-stack-doc-drift.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-9c-public-facades.mjs --ref="$CANDIDATE_SHA"
+
       - name: Secrets security summary
         if: ${{ always() && steps.checkout.outcome == 'success' && steps.setup_node.outcome == 'success' }}
         run: node scripts/ci/write-security-summary.mjs --gates=secrets,documentation-governance
@@ -127,6 +145,8 @@ jobs:
           retention-days: 3
 
   dependency-audit:
+    needs: scope
+    if: github.event_name == 'schedule' || needs.scope.outputs.dependency_audit_relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -152,11 +172,8 @@ jobs:
           cache: "npm"
           cache-dependency-path: package-lock.json
 
-      - name: Install Node dependencies
-        id: install_node_dependencies
-        run: npm ci --ignore-scripts
-
       - name: Test dependency audit controller
+        if: needs.scope.outputs.dependency_audit_controller_relevant == 'true'
         run: node --test scripts/security/audit-dependencies.test.mjs
 
       - name: Dependency advisory audit
@@ -226,37 +243,41 @@ jobs:
       - name: Verify Node runtime contract
         run: node scripts/checks/check-node-version-contract.mjs
 
-      - name: Install Node dependencies
-        id: install_node_dependencies
-        run: npm ci --ignore-scripts
-
       - name: Security deception contract
-        run: npm run check:security-deception
+        run: node scripts/checks/security-deception-policy.mjs
 
       - name: Environment contract
-        run: npm run check:env-contract
+        run: node scripts/checks/check-env-contract.mjs
 
       - name: ClerkJS loader version contract
-        run: npm run check:clerk-js-version
+        run: node scripts/checks/check-clerk-js-version.mjs
 
       - name: Root file hygiene
-        run: npm run check:root-files
+        run: node scripts/checks/check-root-file-hygiene.mjs
 
       - name: GitNexus hygiene
-        run: npm run check:gitnexus-hygiene
+        run: node scripts/checks/check-gitnexus-hygiene.mjs
 
       - name: Documentation governance
-        run: npm run check:doc-governance
+        run: |
+          node scripts/checks/check-documentation-governance.mjs
+          node scripts/checks/check-agent-governance.mjs
+          node scripts/checks/check-agent-skill-mirrors.mjs
 
       - name: Stack documentation drift
-        run: npm run check:stack-doc-drift
+        run: node scripts/checks/check-stack-doc-drift.mjs
 
       - name: Scientific formula identity and SQL parity
-        run: npm run check:scientific-formulas
+        run: node scripts/checks/check-scientific-formula-version.mjs
+
+      - name: Install workflow audit parser
+        if: needs.scope.outputs.github_actions_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        run: npm ci --ignore-scripts
 
       - name: GitHub Actions security policy
         id: github_actions_security
-        run: npm run check:github-actions
+        if: needs.scope.outputs.github_actions_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        run: node scripts/checks/check-github-actions-security.mjs
 
       - name: GitHub Actions security summary
         if: ${{ always() && steps.checkout.outcome == 'success' && steps.setup_node.outcome == 'success' }}
@@ -560,8 +581,8 @@ jobs:
           fi
           echo "CMM_COVERAGE_BASE_SHA=$base" >> "$GITHUB_ENV"
 
-      - name: Web targeted security and regression tests
-        run: npm run test:security && npm run test:regression-gates
+      - name: Web targeted security and regression tests (deduplicated)
+        run: node scripts/checks/validation-policy.mjs --run-vitest --groups security,regression
 
       - name: Web targeted behavioral tests or FULL global suite
         if: needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
@@ -598,7 +619,7 @@ jobs:
 
   web-coverage:
     needs: [scope, web-tests]
-    if: (needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')) && needs.web-tests.result == 'success'
+    if: needs.scope.outputs.coverage_enforcement_suspended == 'false' && (needs.scope.outputs.web_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')) && needs.web-tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -728,7 +749,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-  web-vercel-audit:
+  web-build:
     needs: scope
     if: needs.scope.outputs.build_relevant == 'true'
     runs-on: ubuntu-latest
@@ -759,35 +780,6 @@ jobs:
 
       - name: Vercel audit
         run: npm run audit:vercel:ci
-
-  web-build:
-    needs: scope
-    if: needs.scope.outputs.build_relevant == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: ${{ env.NODE_VERSION_FILE }}
-          cache: "npm"
-          cache-dependency-path: package-lock.json
-
-      - name: Verify Node runtime contract
-        run: node scripts/checks/check-node-version-contract.mjs
-
-      - name: Install Node dependencies
-        run: npm ci --ignore-scripts
 
       - name: Web production build
         env:

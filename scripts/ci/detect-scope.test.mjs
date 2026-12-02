@@ -101,6 +101,36 @@ test("workflow_dispatch FULL does not require event.before and keeps the candida
   assert.equal(selection.baseSha, null);
 });
 
+test("scheduled CI selects only the dependency audit lane", () => {
+  const result = resolveCiScope({ eventName: "schedule", eventSha: HEAD });
+  assert.equal(result.selection.kind, "dependency-audit");
+  assert.equal(result.scope.dependencyAuditRelevant, true);
+  assert.equal(result.scope.webCodeRelevant, false);
+  assert.equal(result.scope.mobileCodeRelevant, false);
+});
+
+test("dependency audit controller tests run only for controller or test changes", () => {
+  const { baseSha, candidateSha } = currentRepositoryShas();
+  const controller = resolveCiScope({
+    repositoryRoot: REPOSITORY_ROOT,
+    eventName: "push",
+    eventBefore: baseSha,
+    eventSha: candidateSha,
+    changedFiles: ["scripts/security/audit-dependencies.mjs"],
+  });
+  const unrelatedDependency = resolveCiScope({
+    repositoryRoot: REPOSITORY_ROOT,
+    eventName: "push",
+    eventBefore: baseSha,
+    eventSha: candidateSha,
+    changedFiles: ["apps/web/package-lock.json"],
+  });
+  assert.equal(controller.scope.dependencyAuditControllerRelevant, true);
+  assert.equal(controller.scope.githubActionsRelevant, false);
+  assert.equal(unrelatedDependency.scope.dependencyAuditRelevant, true);
+  assert.equal(unrelatedDependency.scope.dependencyAuditControllerRelevant, false);
+});
+
 test("workflow_dispatch MOBILE selects only the dedicated mobile lane", () => {
   const resolved = resolveCiScope({
     eventName: "workflow_dispatch",
@@ -185,7 +215,7 @@ test("DEVELOPMENT never becomes FULL implicitly", () => {
 
 test("invalid events, modes, and SHAs fail closed", () => {
   assert.throws(
-    () => resolveCiScopeSelection({ eventName: "schedule", eventSha: HEAD }),
+    () => resolveCiScopeSelection({ eventName: "repository_dispatch", eventSha: HEAD }),
     /Unsupported GitHub event/,
   );
   assert.throws(
