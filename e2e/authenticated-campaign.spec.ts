@@ -241,6 +241,72 @@ test("public action choice, late auth at submit, and draft restoration", async (
   });
 });
 
+test("authenticated standard action creation stays usable on desktop and mobile", async ({ page }) => {
+  const runs: Array<{ viewport: string; durationMs: number; interactions: number }> = [];
+
+  for (const viewport of [
+    { name: "desktop", width: 1280, height: 900 },
+    { name: "mobile", width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const startedAt = Date.now();
+    let interactions = 0;
+    await page.goto("/");
+    await signIn(page);
+    await page.goto("/actions/new");
+    await dismissRejectedCookieBanner(page);
+    await page.getByRole("button", { name: /Essentiel/i }).click();
+    interactions += 1;
+
+    const title = `Cleanwalk E2E ${viewport.name} ${Date.now()}`;
+    await page.getByLabel("Titre de l’action").fill(title);
+    interactions += 1;
+    await page.locator("#before-organizer-type").selectOption("spontaneous");
+    interactions += 1;
+    await page.getByLabel("Commune ou secteur d’intervention").fill("Paris E2E");
+    interactions += 1;
+    await page.getByLabel("Point de rendez-vous précis").fill("Place de test");
+    interactions += 1;
+    await page.getByLabel("Date prévue").fill("2030-01-16");
+    interactions += 1;
+    await page.getByRole("button", { name: /Vérifier et publier/i }).click();
+    interactions += 1;
+
+    const saveResponsePromise = page.waitForResponse((response) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions",
+    );
+    await page.getByRole("button", { name: "Enregistrer la préparation" }).click();
+    interactions += 1;
+    const saveResponse = await saveResponsePromise;
+    expect(saveResponse.status()).toBeGreaterThanOrEqual(200);
+    expect(saveResponse.status()).toBeLessThan(300);
+    await expect(page.getByRole("button", { name: "Publier l’action" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Publier l’action" }).click();
+    interactions += 1;
+    await expect(page.getByRole("heading", { name: "Confirmer la publication" })).toBeVisible();
+    await page.getByRole("button", { name: "Confirmer et publier" }).click();
+    interactions += 1;
+    await expect(page.getByRole("heading", { name: /Action prête et publiée|Validation administrative en cours/ })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(title)).toBeVisible();
+
+    const durationMs = Date.now() - startedAt;
+    expect(durationMs).toBeLessThan(5 * 60 * 1000);
+    runs.push({ viewport: viewport.name, durationMs, interactions });
+  }
+
+  evidence.push({
+    surface: "action-new",
+    route: "/actions/new",
+    state: "authenticated Clerk Development",
+    PAGE_OK: true,
+    INTERACTION_OK: true,
+    END_TO_END_OK: true,
+    proof: { runs },
+  });
+  await saveEvidence();
+});
+
 test("public signalement preparation, late auth and draft restoration", async ({ page }) => {
   await page.goto("/signalement?lat=48.8566&lng=2.3522");
   await dismissCookieConsent(page);

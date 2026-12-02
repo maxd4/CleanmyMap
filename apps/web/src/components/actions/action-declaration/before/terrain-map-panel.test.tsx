@@ -16,10 +16,11 @@ describe("TerrainMapPanel", () => {
       }),
     );
 
-    expect(markup).toContain("Carte en attente de coordonnées fiables");
-    expect(markup).toContain("Géocoder l’adresse dans Définir");
+    expect(markup).toContain("Emplacement à confirmer");
+    expect(markup).toContain("Modifier le lieu");
     expect(markup).toContain('aria-label="Carte du secteur d’intervention"');
-    expect(markup).toContain("h-52");
+    expect(markup).toContain("h-40");
+    expect(markup).toContain("sm:h-48");
     expect(markup).not.toContain("h-[360px]");
   });
 });
