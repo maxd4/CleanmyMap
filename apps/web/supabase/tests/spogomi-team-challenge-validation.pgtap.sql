@@ -78,7 +78,8 @@ begin
   update public.spogomi_team_applications set status='converted',selected_team_id=v_application_team where id=v_application;
 
   create temporary table validation_projection on commit drop as
-  select team_id,validation from jsonb_to_recordset(public.spogomi_world_cup_division_team_validations(v_event,v_division)) as result(team_id uuid,validation jsonb);
+  select (entry.value->>'teamId')::uuid as team_id,entry.value->'validation' as validation
+  from jsonb_array_elements(public.spogomi_world_cup_division_team_validations(v_event,v_division)) as entry(value);
 end $$;
 
 select is((select count(*)::integer from validation_projection),5,'one incomplete team does not make the division projection unavailable');
