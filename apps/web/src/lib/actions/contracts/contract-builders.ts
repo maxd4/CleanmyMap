@@ -62,6 +62,7 @@ export type ActionContractCreatePayload = {
     | "accessMode"
     | "actionPhase"
     | "preparationData"
+    | "interventionMode"
     | "actionContext"
     | "schoolContextConfirmed"
   > & {
@@ -141,6 +142,7 @@ function buildContractMetadata(
     groupJoinEnabled: payload.groupJoinEnabled,
     accessMode: payload.accessMode,
     actionPhase: payload.actionPhase,
+    interventionMode: payload.preparationData?.interventionMode,
     actionContext: payload.actionContext,
     schoolContextConfirmed: payload.schoolContextConfirmed,
     preparationData: withRouteCalibrationContext(
@@ -237,14 +239,16 @@ function buildManualDrawing(
 
 function normalizePreparationData(params: {
   preparationData: ActionPreparationData | null | undefined;
+  interventionMode?: ActionPreparationData["interventionMode"];
   recordType: ActionRecordType;
   topology: ActionRouteTopology;
   arrivalLocationLabel: string | null | undefined;
 }): ActionPreparationData {
-  const { preparationData, recordType, topology, arrivalLocationLabel } = params;
+  const { preparationData, interventionMode, recordType, topology, arrivalLocationLabel } = params;
   return clearActionRouteArrivalForLoop(
     normalizeActionPreparationContract({
       ...(preparationData ?? {}),
+      ...(interventionMode ? { interventionMode } : {}),
       ...(recordType !== "action" && arrivalLocationLabel && !preparationData?.zoneCiblePrevue
         ? { zoneCiblePrevue: arrivalLocationLabel }
         : {}),
@@ -281,6 +285,7 @@ function buildContractNormalizationContext(
     routeTopology,
     preparationData: normalizePreparationData({
       preparationData: payload.metadata.preparationData,
+      interventionMode: payload.metadata.interventionMode,
       recordType,
       topology: routeTopology,
       arrivalLocationLabel,

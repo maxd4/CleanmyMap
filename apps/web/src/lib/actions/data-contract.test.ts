@@ -422,6 +422,7 @@ it("round trips a complete point-to-point create payload without losing domain f
     preparationData: {
       actionTitle: "Nettoyage du canal",
       zoneCiblePrevue: "Pont vers le quai",
+      interventionMode: { version: "intervention-mode-v1", mode: "itinerary" },
       routeTopology: "point_to_point",
     },
     actionDate: "2026-09-20",
@@ -493,6 +494,7 @@ it("round trips a complete point-to-point create payload without losing domain f
     },
     metadata: {
       organizerId: payload.organizerId,
+      interventionMode: payload.preparationData.interventionMode,
       preparationData: payload.preparationData,
       cigaretteButtsMeasurements: payload.cigaretteButtsMeasurements,
       volunteerParticipation: payload.volunteerParticipation,

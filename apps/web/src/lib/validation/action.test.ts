@@ -80,6 +80,7 @@ describe("createActionSchema core declarations", () => {
       metadata: {
         ...basePayload,
         organizerType: "spontaneous",
+        interventionMode: { version: "intervention-mode-v1", mode: "fixed_area" },
         wasteBreakdown: undefined,
         plannerSnapshotProof: null,
       },
@@ -88,6 +89,7 @@ describe("createActionSchema core declarations", () => {
     expect(parsed.recordType).toBe("action");
     expect(parsed.actionDate).toBe(basePayload.actionDate);
     expect(parsed.locationLabel).toBe(basePayload.locationLabel);
+    expect(parsed.preparationData?.interventionMode).toEqual({ version: "intervention-mode-v1", mode: "fixed_area" });
   });
 
   it("rejects the removed creator role on new action writes", () => {
