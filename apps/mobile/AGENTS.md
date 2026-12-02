@@ -208,7 +208,7 @@ Validation mobile ciblée :
 
 ```bash
 npm run mobile:typecheck
-npm run mobile:test
+npm run mobile:test -- <fichier-ou-motif>
 npm run mobile:security
 npm run mobile:lint
 ```
@@ -219,8 +219,9 @@ l'élargir si le risque ou le résultat le justifie. Les preuves AuthZ, sécurit
 et intégrité restent obligatoires lorsque le changement les touche.
 
 La CI peut exécuter la suite mobile et publier ses rapports sur les commits
-concernés. Jusqu'à nouvel ordre, les métriques V8 sont informatives. Tests,
-typecheck, sécurité et lint restent des preuves distinctes. Le producteur de
+concernés. Tout lot conforme est commité et poussé immédiatement sur `main`;
+une suite complète ou la couverture V8 ne conditionne pas ce push. Les métriques
+V8 sont informatives. Tests, typecheck, sécurité et lint restent des preuves distinctes. Le producteur de
 rapport est disponible sur demande avec :
 
 ```bash

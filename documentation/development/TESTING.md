@@ -18,9 +18,12 @@ npm run mobile:test -- <fichier-ou-motif>
 npm run test:scripts -- <fichier-ou-motif>
 ```
 
-Les hooks protègent les commits et pushes selon leurs scopes; ils ne constituent
-pas une obligation de release. Publication Git et réception de release sont
-indépendantes. `FULL` est réservé à une demande explicite d'audit global.
+Tout lot conforme est commité et poussé immédiatement sur `main`. Les hooks
+bloquent les invariants critiques et les risques directement introduits; les
+tests complémentaires et audits non critiques sont exécutés en CI ou consignés
+dans leurs registres. Les fichiers dirty étrangers seuls ne bloquent pas un
+push indépendant. Publication Git et réception de release sont indépendantes.
+`FULL` est réservé à une demande explicite d'audit global.
 N'utiliser DEPLOY/RELEASE que lorsqu'un déploiement ou une release est demandé,
 selon `documentation/operations/runbook-deploiement.md`.
 
@@ -278,11 +281,9 @@ réécrits pour ratifier implicitement l'implémentation candidate ; une
 évolution légitime du contrat doit être documentée et accompagnée de la
 preuve correspondante dans son owner canonique.
 
-Pour les macro-lots de couverture couvrant plusieurs propriétaires, la matrice
-d'acceptation, la mesure comparable et la porte de clôture obligatoires sont
-définies dans [`testing-quality-coverage.md`](./testing-quality-coverage.md).
-Un test ciblé passé ou un commit publié ne suffit pas à déclarer le macro-lot
-terminé si un objectif important de cette matrice reste sans preuve.
+Les macro-lots de couverture sont des chantiers d'audit séparés. Leurs mesures
+et objectifs restent dans [`testing-quality-coverage.md`](./testing-quality-coverage.md)
+et ne conditionnent pas la publication des fonctionnalités concernées.
 
 ## Seuils et qualité des assertions
 

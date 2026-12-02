@@ -23,9 +23,10 @@ automatiquement dans un lot produit.
   seuls chemins attribués, rester sur `main`, récupérer `origin/main` et
   synchroniser les commits conservés avec le publisher canonique avant push et
   clôture. Ne pas créer de branche, clone ou worktree, ni réécrire l'historique.
-- Commiter/pousser seulement sur demande explicite. Publication Git et
-  réception d'une release sont indépendantes; le push ne prouve ni déploiement
-  ni validation de release.
+- Commiter et pousser immédiatement chaque lot fonctionnel conforme sur `main`;
+  reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
+  dirty étrangers seuls ne bloquent pas un push indépendant. Garder les gardes
+  de sécurité, secrets, AuthN/AuthZ, RLS et intégrité.
 - Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
   les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
 

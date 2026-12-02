@@ -838,7 +838,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
     attributedCommits,
     mergeTreeDropPaths,
-    coverageGate: ({ candidateSha, baseRef }) => runCandidateCoverageGate({ candidateSha, baseRef }),
     acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({ candidateSha }),
   }).catch((error) => {
     console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);

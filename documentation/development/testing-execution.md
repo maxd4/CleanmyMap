@@ -742,26 +742,14 @@ Les classes `PREEXISTING_CI_FAILURE` et `HOST_ENVIRONMENT` décrivent la preuve
 du blocage ; elles ne rendent pas la validation courante verte et doivent
 rester distinctes de `PASS`, `FAIL` et `NOT_RUN`.
 
-Pour les validations pré-commit obligatoires, y compris couverture quand elle
-est bloquante, Vitest, Playwright sur Chromium/Firefox/WebKit, PostgreSQL, E2E,
-CI et intégration, construire un candidat immuable depuis un index isolé et
-exécuter la preuve avant commit. Après réussite, commiter exactement ce
-candidat. Les contrôles qui exigent son SHA commité doivent réussir sur ce SHA
-avant de pousser immédiatement et vérifier le SHA distant. Seules les
-modifications touchées par un défaut obligatoire démontré et non résolu restent
-dirty/hors staging. Avant une clôture partielle, inventorier les changements,
-démontrer les dépendances bloquantes et publier les lots indépendants conformes.
-Un worktree dirty, l'absence V8, une divergence globale ou une attribution
-historique inconnue ne bloque pas ; justifier factuellement toute publication
-non réalisée dans le rapport final. Un échec exige diagnostic et correction attribuée avant
-nouvelle validation ; seuls les changements affectés par un défaut obligatoire
-démontré et non résolu restent dirty/hors staging. Publier chaque sous-ensemble
-indépendant conforme, même si une campagne globale échoue ou reste incomplète.
-Avant toute clôture partielle, inventorier les changements restants, démontrer
-leurs dépendances bloquantes et publier les lots indépendants conformes. Un
-worktree dirty, une absence V8, une divergence globale ou une attribution
-historique inconnue ne bloque pas. Ne jamais contourner un hook, une protection
-GitHub ou un contrôle obligatoire.
+Pour chaque lot fonctionnel conforme, valider les risques directement touchés,
+commiter exactement le candidat attribué et le pousser immédiatement sur `main`;
+vérifier le SHA distant. Les contrôles complémentaires sont transférés à la CI
+et ne conditionnent pas le push. En cas d'échec d'un contrôle essentiel,
+corriger sa cause ou publier les lots indépendants conformes. Les changements
+étrangers staged, unstaged ou untracked restent intacts et ne bloquent pas seuls
+un candidat indépendant. Ne jamais contourner les contrôles de secrets,
+AuthN/AuthZ, RLS, intégrité, hooks ou protections Git.
 Les résultats historiques Firefox/WebKit ci-dessus ne changent pas de statut
 avant qu'une nouvelle campagne réelle soit exécutée sur le candidat courant.
 
@@ -856,4 +844,5 @@ ses limites, chemins non importés et associations indirectes doivent rester
 considérés. La validation finale garde tous les consommateurs sélectionnés par
 Vitest. Pour `env.ts`, l'import partagé provoque une sélection large par
 construction : la découverte graph-focus permet d'itérer sur les tests proches
-à faible profondeur, puis la campagne complète reste requise avant publication.
+à faible profondeur. La campagne complète est réservée à l'audit explicite et
+ne conditionne pas le push du lot.

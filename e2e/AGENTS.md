@@ -102,3 +102,7 @@ la source de vérité des procédures, commandes et contrats E2E.
   fermeture du serveur de validation Playwright, après les sorties du reporter,
   et via `npm run artifacts:clean -- --apply`. Les identités de run récentes
   restent intactes ; les preuves et références hors délai restent conservées.
+Les parcours E2E sont ciblés selon le risque et exécutés par la CI sur les
+changements concernés. Une campagne full ne conditionne pas le push d'un lot.
+Tout lot conforme est commité et poussé immédiatement; seuls les invariants de
+sécurité et d'intégrité directement touchés restent des gardes bloquants.

@@ -34,9 +34,12 @@ facilite la découverte; les fichiers réels et le checkout font foi.
 - Préserver les fichiers, hunks, index et changements non suivis étrangers.
   Rester sur `main`, synchroniser les commits conservés avant push et clôture,
   et ne stager que le périmètre attribué.
-- Commit/push seulement sur demande. Publication Git et réception de release
-  sont indépendantes; aucune validation de release ne fait partie du
-  développement courant.
+- Chaque lot fonctionnel terminé et conforme est commité puis poussé
+  immédiatement sur `main`. Reprendre aussi les commits publiables en attente,
+  indépendamment de leur auteur. La publication Git ne dépend ni de `FULL`, ni
+  d'une release, ni d'une couverture exhaustive.
+- Préserver les fichiers dirty étrangers et leur staging; ils seuls ne bloquent
+  pas un push indépendant. Garder les hooks de sécurité et d'intégrité actifs.
 
 ## Validation
 

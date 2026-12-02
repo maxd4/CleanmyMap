@@ -85,10 +85,13 @@ précise les mécanismes propres aux scripts et hooks.
 - Préserver les fichiers et hunks étrangers. Le staging attribué s'appuie sur
   un `GIT_INDEX_FILE` isolé; les hooks vérifient leur scope exact et les chemins
   hors allowlist sont refusés.
-- Les hooks pre-commit et pre-push restent actifs pour l'intégrité, la sécurité,
-  les secrets, la syntaxe, la gouvernance et les protections du dépôt. Ne jamais
-  les contourner. Un commit ou push ne lance pas une release.
-- Le publisher `npm run publish:main` synchronise les commits conservés et
+- Un lot fonctionnel conforme est commité et poussé immédiatement. Les hooks
+  bloquent les invariants de sécurité/intégrité et les risques directs du lot;
+  tests exhaustifs, coverage V8 et audits qualité non critiques sont transférés
+  à la CI. Aucun contrôle ne peut contourner secrets, AuthN/AuthZ, RLS,
+  intégrité, syntaxe SQL sensible ou protection Git.
+- Le publisher `npm run publish:main` reprend tous les commits locaux en attente,
+  quel qu'en soit l'auteur, et
   vérifie la destination, les protections et le SHA distant. Il ne modifie pas
   le staging étranger et ne réécrit pas l'historique.
 - Les candidats durables restent décrits par un manifeste
@@ -197,27 +200,11 @@ projection offline.
   l'arbre Git exact correspondant, sans staged, unstaged, untracked ni commit
   local étranger. Les SHA identiques sont dédupliqués ; une ref supprimée n'a
   pas d'arbre candidat ;
-- les cinq contrôles statiques critiques de la voie rapide sont invoqués par un
-  seul `run-static-candidate-check.mjs` avec plusieurs `--script`. Le runner
-  matérialise l'arbre du SHA exact une seule fois, exécute les checks dans
-  l'ordre déclaré, vérifie qu'aucun check ne modifie cette source et nettoie la
-  candidate dans son `finally`. L'invocation historique avec un seul
-  `--script` reste compatible. Les métriques `STATIC_CANDIDATE_*` et
-  `PREPUSH_*_SECONDS` rendent la durée et le nombre de matérialisations
-  observables sans changer le périmètre de validation ;
-- le pre-push rapide conserve protocole Git, fast-forward, diff check, audit
-  secrets, contrôles statiques critiques et preuves SQL de syntaxe applicables
-  sur le PUSH_CANDIDATE exact. Il vérifie une preuve comportementale exacte et
-  exécute les tests Vitest related seulement si cette preuve n'est pas valide.
-  Le gate V8 est vérifié séparément et ne remplace pas cette preuve. Jusqu'à nouvel ordre, la mesure V8
-  est informative et l'absence ou l'insuffisance de sa preuve ne bloque pas
-  la publication. Il ne lance pas automatiquement la
-  suite Web globale, test:scripts, lint global, typecheck global, build ou
-  Vercel et n'installe aucune dépendance. Les reprises de déficits suivent la
-  procédure de TESTING.md ; le candidat final est vérifié par ref poussée,
-  tandis que l'attribution et les chemins de couverture portent sur toute la
-  plage. Ne pas créer une obligation de couverture comportementale par commit
-  intermédiaire qui rendrait inopérant un correctif ultérieur ;
+- le pre-push bloque les vérifications de protocole/fast-forward, whitespace,
+  secrets, syntaxe SQL et les contrôles de configuration sensible directement
+  touchés par le PUSH_CANDIDATE exact. Les audits de dépôt généraux, suites
+  comportementales complémentaires, lint/typecheck globaux, V8 et duplication
+  sont transférés à la CI; ils ne conditionnent pas la publication Git ;
 - les gates dynamiques lourdes du pre-push complet (`test:scripts`, lint,
   typecheck, Vitest et build) utilisent `DYNAMIC_CANDIDATE` et un arbre
   éphémère construit exclusivement depuis le SHA candidat sous
@@ -227,12 +214,9 @@ projection offline.
   npm/Vercel utilisent explicitement `--dependency-mode=isolated`. Cette voie
   complète est opt-in avec `npm run prepush:guard -- -Full`; les validations
   larges restent disponibles via les commandes de release canoniques ;
-- la sélection de tests suit la même frontière : le pré-push rapide produit dans
-  `DYNAMIC_CANDIDATE` les tests comportementaux `vitest related` sur les chemins
-  dérivés de tous les commits envoyés. Jusqu'à nouvel ordre, V8 peut être mesuré
-  à titre informatif, mais sa preuve et ses seuils ne sont pas bloquants. `-Full`
-  conserve ses suites de tests et les contrôles globaux ; les autres rapports restent
-  dans un `DYNAMIC_CANDIDATE` avant vérification du SHA exact ;
+- les tests comportementaux et mesures V8 complémentaires sont lancés par la CI
+  selon les chemins concernés; `-Full` reste une voie d'audit explicitement
+  demandée et ne conditionne jamais un push ordinaire ;
 - `work/` est interdit à la racine du dépôt, y compris pour les fichiers
   temporaires ; aucun générateur ne doit y écrire. `artifacts/` est la
   destination par défaut de tous les rapports, audits, preuves, exports, ZIP
@@ -273,28 +257,13 @@ projection offline.
   sélectionnant les contrôles selon les fichiers stagés (tout en conservant
   systématiquement sentinelles canoniques, audit des secrets et `git diff
   --cached --check`) ; le hook `.githooks/pre-push` doit exécuter le garde
-  rapide sur le `PUSH_CANDIDATE` exact transmis par Git ; les contrôles
-  statiques du candidat doivent rester sans installation de dépendances et
-  sans démarrages de processus redondants. Ne jamais relancer manuellement un
-  contrôle déjà couvert de façon équivalente par ces hooks, sauf nécessité de
-  diagnostic. Pour la couverture, ne réutiliser qu'une preuve exacte validée
-  par le moteur canonique ; une preuve absente ou invalide déclenche la mesure
-  requise. Les optimisations de coût doivent conserver tous les contrôles et
-  les périmètres de sélection, et être accompagnées de tests de non-régression
-  et de mesures comparables. Si une ressource temporaire
-  est indisponible, attendre puis réessayer avec un backoff borné (30 s, 60 s,
-  120 s ; maximum environ 5 minutes) ; ne pas abandonner au premier échec
-  transitoire ; si le blocage est structurel (outil absent,
-  authentification/permission manquante ou contrat impossible à satisfaire),
-  arrêter avec le diagnostic exact ; ne jamais contourner le garde ni pousser
-  un candidat non validé. Les validations larges relèvent de la CI ou d'une
-  préparation explicite de release ;
-- `npm run checks:changed` reste l'alias `WORKTREE` du mode `DEVELOPMENT` de
-  développement et ne constitue pas une preuve de publication. Un échec
-  attribuable à un chantier parallèle peut être classé
-  `SKIPPED_PARALLEL_CHANTIER` si `STAGED` et `PUSH_CANDIDATE` restent verts ;
-  une violation du candidat demeure bloquante et aucun fichier étranger ne doit
-  être modifié pour faire disparaître l’échec ;
+  essentiel sur le `PUSH_CANDIDATE` exact transmis par Git. Ne jamais contourner
+  les gardes de sécurité, secrets, AuthN/AuthZ, RLS ou intégrité. En cas d'échec,
+  diagnostiquer et corriger la cause réelle; un fichier dirty étranger seul ne
+  bloque pas le push d'un candidat indépendant. La CI porte les validations
+  complémentaires et publie leurs résultats sur les commits concernés ;
+- `npm run checks:changed` reste l'alias `WORKTREE` du mode `DEVELOPMENT`; il
+  aide au diagnostic mais n'est pas une condition générale de publication ;
 - `STAGED` et `PUSH_CANDIDATE` sont distincts : le premier décrit le contenu
   exact candidat du commit, le second les refs et commits effectivement
   publiés par le push ;

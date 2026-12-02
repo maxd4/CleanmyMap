@@ -12,7 +12,7 @@ tags: "[release, ci, git]"
 ## Utiliser quand
 
 Le changement touche les hooks, scripts CI, protections Git ou un déploiement,
-ou lorsque l'utilisateur demande explicitement une publication ou une release.
+ou lorsqu'un lot doit être publié.
 
 ## Règles
 
@@ -20,11 +20,17 @@ ou lorsque l'utilisateur demande explicitement une publication ou une release.
   coordination Git. Ne pas dupliquer ses règles universelles ici.
 - En développement, sélectionner les checks selon les chemins et le risque.
   Ne pas lancer FULL sauf demande explicite d'audit global.
+- Tout lot fonctionnel conforme est commité et poussé immédiatement sur `main`.
+  Reprendre les commits publiables en attente indépendamment de leur auteur.
+  Ni FULL, ni RELEASE, ni couverture exhaustive ne conditionnent ce push.
 - Une publication Git ne constitue ni une réception de release ni un
   déploiement. N'exécuter les contrôles de release et le runbook Vercel que
   lorsque cette opération est demandée.
-- Préserver les changements étrangers et leur staging. Avant un push, vérifier
-  la destination, les commits concernés, les hooks et protections effectifs.
+- Préserver les changements étrangers et leur staging; ils seuls ne bloquent
+  pas un candidat indépendant. Avant un push, vérifier la destination, les
+  commits concernés, les hooks essentiels et protections effectifs.
+- Garder les contrôles de sécurité, secrets, AuthN/AuthZ, RLS et intégrité
+  bloquants lorsqu'ils sont concernés. Envoyer les compléments à la CI.
 - Ne jamais contourner un contrôle obligatoire, une protection de branche, un
   hook ou un garde de fast-forward. Diagnostiquer les échecs réels et ne pas
   inclure de chemin hors attribution.

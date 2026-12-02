@@ -17,13 +17,6 @@ function sectionMatching(document, headingPattern, label) {
   return section.split(/^## /m, 1)[0];
 }
 
-function ruleSection(document, ruleId, title) {
-  const heading = `### ${ruleId} — ${title}`;
-  const start = document.indexOf(heading);
-  assert.notEqual(start, -1, `missing governance rule: ${ruleId}`);
-  return document.slice(start + heading.length).split(/^### /m, 1)[0].split(/^## /m, 1)[0];
-}
-
 test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratchets", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
@@ -70,30 +63,28 @@ test("pre-commit and pre-push delegate ordinary and patch whitespace checks to t
   assert.match(selector, /:\(literal\)\$\{relativePath\}/);
 });
 
-test("each publication lot validates an isolated candidate before commit and publishes independently", async () => {
+test("each conforming publication lot commits and pushes without FULL or exhaustive coverage gates", async () => {
   const root = await readRepoFile("AGENTS.md");
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
-  const coverageGuide = await readRepoFile("documentation/development/testing-quality-coverage.md");
   const executionGuide = await readRepoFile("documentation/development/testing-execution.md");
   const chatgpt = await readRepoFile("CHATGPT.md");
   const repoSkill = await readRepoFile(".agents/skills/cleanmymap-repo/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
   const runner = await readRepoFile("scripts/ci/run_validation_mode.mjs");
-  const documents = [root, scripts, testing, coverageGuide, executionGuide, chatgpt, repoSkill, skillMirror];
+  const documents = [root, scripts, testing, executionGuide, chatgpt, repoSkill, skillMirror];
   for (const document of documents) {
-    assert.match(document, /avant commit|avant le commit|pré-commit/i);
-    assert.match(document, /pousser.{0,30}immédiatement|publication immédiate|immédiatement.{0,30}(?:publication|publier|publisher)/i);
-    assert.match(document, /indépendant(?:e|s)? conformes?/i);
-    assert.match(document, /défaut obligatoire démontré/i);
+    assert.match(document, /poussé[\s\S]{0,30}immédiatement|pousser[\s\S]{0,30}immédiatement|publication immédiate/i);
+    assert.match(document, /indépendant|conforme/i);
+    assert.match(document, /sécurité|intégrité|risque/i);
   }
-  for (const document of documents) assert.match(document, /dirty|hors staging|hors candidat/i);
-  assert.match(root, /suspend uniquement V8, pas les tests comportementaux/);
-  assert.match(root, /diff Git exact du candidat/);
-  assert.match(root, /Tout compte rendu final.*lot conforme non commité ou non poussé/s);
-  assert.match(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
-  assert.match(publisher, /Final candidate behavioral and V8 validation/);
+  assert.match(root, /fichiers et hunks dirty étrangers/);
+  assert.match(executionGuide, /changements\s+étrangers staged, unstaged ou untracked restent intacts/i);
+  assert.match(root, /obligation de fin de lot/);
+  assert.match(root, /ni `FULL`, ni `RELEASE_READY`/);
+  assert.match(publisher, /publishMain\(\{/);
+  assert.doesNotMatch(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.ok(runner.indexOf("runChecksWithScheduler({") < runner.indexOf("runtime.commitCandidate ?? commitCandidate"),
     "mandatory candidate checks must complete before candidate commit");
   assert.ok(runner.indexOf("runtime.commitCandidate ?? commitCandidate") < runner.indexOf("runtime.publishMain ?? publishMain"),
@@ -286,14 +277,14 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   assert.match(guard, /\.\.\.HEAD/);
   assert.match(guard, /\[switch\]\$Full/);
   assert.match(guard, /Quick PUSH_CANDIDATE checks/);
-  assert.match(guard, /Pre-push quick guardrail passed/);
+  assert.match(guard, /Pre-push essential guardrail passed/);
   assert.match(guard, /Invoke-CriticalStaticCandidateChecks/);
   assert.match(guard, /if \(-not \$Full\)/);
   const quickChecks = guard.match(/if \(-not \$Full\) \{[\s\S]*?\n    \}\n\n    Write-Host ""\n    Write-Host "Full PUSH_CANDIDATE checks \(-Full\)"/)?.[0] ?? "";
   assert.notEqual(quickChecks, "", "quick PUSH_CANDIDATE block must remain discoverable");
   assert.doesNotMatch(quickChecks, /Get-CandidateWebCoverageFiles/);
-  assert.match(quickChecks, /Invoke-DynamicCoverageCommand -CandidateRef \$candidateRef -BaseRef/);
-  assert.match(quickChecks, /Invoke-CoveragePublicationGuard -CandidateRef \$candidateRef -BaseRef/);
+  assert.match(quickChecks, /do not gate Git publication/);
+  assert.doesNotMatch(quickChecks, /Invoke-DynamicCoverageCommand|Invoke-CoveragePublicationGuard/);
   assert.doesNotMatch(quickChecks, /git rev-list --reverse --topo-order/);
   assert.doesNotMatch(quickChecks, /Invoke-DuplicationPublicationGuard/);
   const fullChecks = guard.match(/Write-Host "Full PUSH_CANDIDATE checks \(-Full\)"[\s\S]*?\n    if \(\$SkipVercel\)/)?.[0] ?? "";
@@ -302,13 +293,16 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   assert.match(fullChecks, /Invoke-DuplicationPublicationGuard/);
   for (const criticalCheck of [
     "scripts/checks/check-env-contract.mjs",
-    "scripts/checks/check-root-file-hygiene.mjs",
-    "scripts/checks/check-canonical-workspaces.mjs",
     "scripts/checks/check-github-actions-security.mjs",
     "scripts/checks/check-lockfile-policy.mjs",
   ]) {
     assert.match(guard, new RegExp(criticalCheck.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+  for (const complementaryCheck of [
+    "scripts/checks/check-root-file-hygiene.mjs",
+    "scripts/checks/check-canonical-workspaces.mjs",
+    "scripts/checks/check-agent-governance.mjs",
+  ]) assert.doesNotMatch(guard.match(/function Invoke-CriticalStaticCandidateChecks[\s\S]*?function Invoke-DynamicCandidateCommand/)?.[0] ?? "", new RegExp(complementaryCheck.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(guard, /git diff --name-only --diff-filter=ACMRTUXB HEAD --/);
   assert.doesNotMatch(guard, /git diff --cached --name-only/);
   assert.doesNotMatch(guard, /git ls-files --others/);
@@ -378,8 +372,11 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
   assert.match(prePushGuard, /PUSH_CANDIDATE/);
   assert.match(prePushGuard, /--candidate-ref=/);
   assert.match(prePushGuard, /Get-CandidateWebCoverageFiles -CandidateRef \$plan\.CandidateRef -BaseRef/);
+  const quickBlock = prePushGuard.match(/if \(-not \$Full\) \{[\s\S]*?Pre-push essential guardrail passed[\s\S]*?return\n    \}/)?.[0] ?? "";
+  assert.notEqual(quickBlock, "");
+  assert.doesNotMatch(quickBlock, /Get-CandidateWebCoverageFiles|Invoke-CoveragePublicationGuard|run-targeted-web-coverage\.mjs/);
   assert.doesNotMatch(prePushGuard, /per-commit Web coverage proof/);
-  assert.match(prePushGuard, /Invoke-CoveragePublicationGuard -CandidateRef \$candidateRef/);
+  assert.match(prePushGuard, /do not gate Git publication/);
   assert.match(prePushGuard, /\$env:GIT_OPTIONAL_LOCKS\s*=\s*"0"/);
   assert.notEqual(preCommitHook, prePushHook);
 });
@@ -413,54 +410,25 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const releaseSkill = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const releaseSkillMirror = await readRepoFile(".codex/skills/cleanmymap-release-ci/SKILL.md");
   const supabaseRunbook = await readRepoFile("documentation/operations/runbook-supabase-convergence.md");
-  for (let index = 1; index <= 12; index += 1) {
+  for (let index = 1; index <= 6; index += 1) {
     const rule = `### R${String(index).padStart(2, "0")} —`;
     assert.equal(rootAgents.split(rule).length - 1, 1, `${rule} must have one owner`);
   }
-  assert.match(scriptsAgents, /AGENTS\.md` \(R01–R12\)/i);
-  assert.match(chatgpt, /AGENTS\.md` est l'autorité unique/i);
-  assert.match(testingGuide, /`PUBLISHED` exige un push conforme/);
+  assert.match(scriptsAgents, /AGENTS\.md` est l'owner unique/i);
+  assert.match(chatgpt, /AGENTS\.md` est l'unique source/i);
+  assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
-  assert.match(rootAgents, /ruleset actif l'accorde explicitement/i);
-  assert.match(rootAgents, /hooks, contrôles obligatoires.*protections de sécurité/i);
-  assert.match(rootAgents, /COMMIT_READY.*PUSH_READY.*PUBLISHED.*INTEGRATION_VALIDATED.*RELEASE_READY.*COMPLETED/s);
-  const r05 = ruleSection(rootAgents, "R05", "BLOCAGE DÉMONTRÉ");
-  const r09 = ruleSection(rootAgents, "R09", "VALIDATIONS PROPORTIONNÉES");
-  const r12 = ruleSection(rootAgents, "R12", "CLÔTURE CONTRÔLÉE");
-  assert.match(r05, /échec localisé ne bloque que son lot et ses dépendants démontrés/s);
-  assert.match(r05, /causes corrigeables.*diagnostiquées et corrigées/s);
-  assert.match(r09, /Jusqu'à nouvel ordre.*application du seuil V8 est suspendue/s);
-  assert.match(r09, /contrôles comportementaux.*demeurent obligatoires/s);
-  assert.match(r09, /Chaque rapport est rattaché au SHA exact/);
-  assert.match(r12, /Ne jamais clore `PARTIEL` tant que les changements restants n'ont pas été inventoriés/s);
-  assert.match(r12, /La clôture d'un lot indépendant exige son commit.*worktree propre.*`HEAD = origin\/main`/);
-  assert.match(scriptsAgents, /WORKTREE_LIVE.*STAGED.*COMMITTED_SNAPSHOT.*PUSH_CANDIDATE/);
-  assert.match(rootAgents, /Chaque writer peut travailler simultanément sur `main`/);
-  assert.match(rootAgents, /un worktree dirty ne bloque jamais les opérations indépendantes/i);
-  assert.match(rootAgents, /Chaque commit courant contient uniquement le staging attribué à son lot/);
-  assert.match(rootAgents, /attribution inconnue, partielle ou historique au niveau des hunks ne bloque pas seule/);
-  assert.match(rootAgents, /inventorie automatiquement chaque commit en avance/);
-  assert.match(rootAgents, /changements étrangers staged, unstaged ou untracked sont préservés et exclus/);
-  assert.match(rootAgents, /Plusieurs lots ne partagent un commit que si attribution et validation/);
-  assert.match(rootAgents, /Chaque push vise le candidat exact d'un lot indépendant/);
-  assert.match(rootAgents, /si un préfixe est publié, vérifier le SHA distant correspondant sans exiger la convergence globale/);
-  assert.match(rootAgents, /La convergence globale est une étape de synchronisation, pas une condition de clôture d'un lot publié/);
-  assert.match(rootAgents, /branche, clone, worktree supplémentaire, réécriture d'historique ou force-push/);
-  assert.match(chatgpt, /hors du commit de ChatGPT sauf attribution et validation explicites/);
-  assert.match(chatgpt, /commits en avance depuis Git, indépendamment de leur auteur/);
-  assert.match(chatgpt, /attribution\s+de lot inconnue reste informative/);
-  assert.match(scriptsAgents, /contrôles de commit portent sur le lot attribué/);
-  assert.match(scriptsAgents, /publish-main\.mjs` peut publier le préfixe historique validé/);
-  assert.match(scriptsAgents, /si aucun commit n'est en avance, constater la convergence sans push/);
-  assert.match(testingGuide, /périmètre d'un commit.*périmètre d'un push/s);
-  assert.match(testingGuide, /si aucun commit n'est en avance, constater la convergence sans lancer de push/);
+  assert.match(rootAgents, /obligation de fin de lot/);
+  assert.match(rootAgents, /commits locaux en\s+attente quel qu'en soit l'auteur/);
+  assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
+  assert.match(rootAgents, /ni `FULL`, ni `RELEASE_READY`/);
+  assert.match(scriptsAgents, /reprend tous les commits locaux en attente/);
+  assert.match(chatgpt, /pousser immédiatement chaque lot fonctionnel conforme/s);
+  assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.equal(releaseSkill, releaseSkillMirror);
-  assert.match(releaseSkill, /R11.*autorisation d'update explicitement accordée par un\s+ruleset à l'identité de publication/s);
-  assert.doesNotMatch(releaseSkill, /protections actives, sans bypass/i);
-  assert.match(releaseSkill, /échec.*diagnostic et les corrections autorisées.*nouvelle validation conforme/s);
-  assert.match(releaseSkill, /rejet du pre-push.*commit attribué.*nouvelle tentative/s);
-  assert.match(releaseSkill, /R05, R09 et R12 dans `AGENTS\.md`/);
-  assert.match(supabaseRunbook, /Les règles R03\/R10 distinguent la publication Git de l'application DB/);
-  assert.doesNotMatch(supabaseRunbook, /deux états séparés selon\s+Les règles R03\/R10/);
+  assert.match(releaseSkill, /Tout lot fonctionnel conforme est commité et poussé immédiatement/);
+  assert.match(releaseSkill, /Ni FULL, ni RELEASE, ni couverture exhaustive ne conditionnent ce push/);
+  assert.match(releaseSkill, /Ne jamais contourner un contrôle obligatoire/);
+  assert.match(supabaseRunbook, /publication Git/i);
 });

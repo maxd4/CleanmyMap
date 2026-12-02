@@ -42,11 +42,12 @@ compatible lorsque le SHA/arbre, les sources, les tests et la configuration
 n'ont pas changé. Ne pas relancer une preuve inchangée.
 
 Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING` ou
-`NOT_RUN`. Une preuve absente n'est pas un succès. `FULL` est réservé aux
-demandes explicites d'audit global; il ne fait pas partie du développement
-courant ni d'une publication Git ordinaire. Les contrôles de release et de
-déploiement ne s'appliquent que lorsqu'une release ou un déploiement est
-demandé.
+`NOT_RUN`. Une preuve absente n'est pas un succès. Les contrôles bloquants
+couvrent les invariants de sécurité/intégrité et les risques directement
+introduits par le lot. Envoyer les contrôles complémentaires à la CI et les
+anomalies non critiques aux registres existants. `FULL` est réservé aux audits
+globaux explicitement demandés; ni `FULL`, ni `RELEASE_READY`, ni une couverture
+exhaustive ne conditionnent un commit ou un push.
 
 ### R04 — Contrats et documentation
 
@@ -58,18 +59,24 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 ### R05 — Git partagé et publication
 
-Le travail reste sur `main`; ne pas créer branche, clone ou worktree. Au début
-d'un lot, avant un push et avant clôture, récupérer `origin/main` et examiner
-les commits en avance/en retard. Synchroniser les commits conservés selon
-`npm run publish:main`; ne jamais réécrire l'historique ou forcer le push.
+Le travail reste sur `main`; ne pas créer branche, clone ou worktree. Chaque
+lot fonctionnel terminé et conforme est commité et poussé immédiatement sur
+`main`; c'est une obligation de fin de lot. Au début, avant chaque push et
+avant clôture, récupérer `origin/main`, inventorier les commits locaux en
+attente quel qu'en soit l'auteur et les publier s'ils satisfont les contrôles
+essentiels. Le publisher canonique est `npm run publish:main`. Une panne doit
+être corrigée à sa cause; pendant ce temps, publier les lots indépendants
+conformes. Ne pas conditionner la publication à `FULL`, `RELEASE_READY`, à la
+couverture exhaustive, aux audits globaux ou à des corrections hors périmètre.
+Ne jamais réécrire l'historique ou forcer le push.
 
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
-les fichiers non suivis. Stager seulement les chemins attribués, de préférence
-avec l'index isolé canonique décrit dans `scripts/AGENTS.md`. En cas de
-collision, laisser le fichier intact et poursuivre le travail indépendant.
-Committer et pousser lorsque c'est demandé; publication Git, intégration et
-réception de release sont des états distincts. Un push prouve seulement le SHA
-effectivement présent sur la branche distante.
+les fichiers non suivis; leur présence seule ne bloque jamais un push
+indépendant. Stager seulement les chemins attribués, de préférence avec
+l'index isolé décrit dans `scripts/AGENTS.md`. Ne jamais contourner hooks,
+secrets, AuthN/AuthZ, RLS, intégrité des données ou protections concurrentes.
+La publication Git, l'intégration et la réception de release restent distinctes. Un
+push prouve seulement le SHA effectivement présent sur la branche distante.
 
 ### R06 — Clôture
 
@@ -96,10 +103,11 @@ un déploiement ou une preuve qui n'a pas été observé.
 
 Les secrets restent côté serveur; valider les entrées non fiables et
 l'autorisation au serveur. Préserver les données existantes et appliquer le
-moindre privilège. Les actions distantes (déploiement, migration production,
-publication, suppression, notification ou écriture en base) exigent une demande
-explicite. Un déploiement suit `documentation/operations/runbook-deploiement.md`
-et sa validation DEPLOY; aucune release ne découle d'un push seul.
+moindre privilège. Les mutations distantes (déploiement, migration production,
+suppression, notification ou écriture en base) exigent une demande explicite.
+La publication Git suit R05 dès qu'un lot conforme est terminé. Un déploiement
+suit `documentation/operations/runbook-deploiement.md` et sa validation DEPLOY;
+aucune release ne découle d'un push seul.
 
 La suspension actuelle de l'enforcement V8 reste définie par
 `COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`.

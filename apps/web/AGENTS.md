@@ -294,3 +294,6 @@ modification documentaire seule.
 Pour les changements de code, sélectionner les tests des consommateurs
 directement affectés. N'élargir le contrôle que si le risque ou le résultat le
 justifie; un changement documentaire n'exige pas de validation runtime globale.
+Tout lot conforme est commité et poussé immédiatement sur `main`; les preuves
+complémentaires relèvent de la CI et ne retardent pas la publication. Les hooks
+gardent les contrôles de sécurité, secrets et intégrité applicables.
