@@ -13,7 +13,14 @@ function createValidFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-agent-governance-"));
   const rules = Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} — RULE`).join("\n");
   const content = {
-    "AGENTS.md": ["apps/web scripts documentation DEVELOPMENT sécurité intégrité FULL origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication Git dirty étrangers CURRENT PASS NOT_RUN chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", rules.replace("R01 — RULE", "R01 — DÉVELOPPEMENT").replace("R06 — RULE", "R06 — CLÔTURE"), "Une demande d'implémentation impose une modification effective du code. Des lots indépendants cohérents avancent face à un obstacle concret, démontré et non résoluble.", "### LEGACY / COMPATIBILITY", "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire"].join("\n"),
+    "AGENTS.md": [
+      "apps/web scripts documentation DEVELOPMENT sécurité intégrité FULL origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication Git dirty étrangers CURRENT PASS NOT_RUN chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement",
+      rules.replace("R01 — RULE", "R01 — DÉVELOPPEMENT").replace("R06 — RULE", "R06 — CLÔTURE"),
+      "L'objectif principal est de livrer des améliorations produit utiles. L'attribution est automatique à partir du worktree et des objets Git. Si l'agent modifie ensuite ce fichier, il prend en charge le résultat complet en préservant les changements antérieurs. Pour chaque commit, Git fournit l'auteur, le committer, les parents, l'arbre et les chemins. Commencer par la validation ciblée. `FULL` est réservé aux audits globaux explicitement demandés.",
+      "Une demande d'implémentation impose une modification effective du code. Publier progressivement les lots indépendants cohérents. Une clôture partielle exige un obstacle concret, démontré et non résoluble.",
+      "### LEGACY / COMPATIBILITY",
+      "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire",
+    ].join("\n"),
     "CHATGPT.md": "AGENTS.md est l'autorité unique. Contribution directe et réception indépendante après publication. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement.",
     "apps/web/AGENTS.md": "Next.js Server/Client Leaflet",
     "apps/web/src/app/api/AGENTS.md": "AuthN AuthZ contrat de réponse propre",
@@ -38,8 +45,12 @@ function createValidFixture() {
   for (const relativePath of [
     ".agents/skills/cleanmymap-repo/SKILL.md",
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
+    ".agents/skills/cleanmymap-quality-audits/SKILL.md",
+    ".agents/skills/cleanmymap-security/SKILL.md",
     ".codex/skills/cleanmymap-repo/SKILL.md",
     ".codex/skills/cleanmymap-release-ci/SKILL.md",
+    ".codex/skills/cleanmymap-quality-audits/SKILL.md",
+    ".codex/skills/cleanmymap-security/SKILL.md",
   ]) {
     const skillPath = path.join(root, ...relativePath.split("/"));
     fs.mkdirSync(path.dirname(skillPath), { recursive: true });
@@ -128,6 +139,46 @@ describe("AGENTS hierarchy governance", () => {
       assert.ok(findings.some((finding) => finding.includes("R01") && finding.includes("exactly once")));
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects extra universal rules beyond the six canonical rules", () => {
+    const fixture = createValidFixture();
+    const agentsPath = path.join(fixture, "AGENTS.md");
+    fs.appendFileSync(agentsPath, "\n### R07 — RAPID MODE\n");
+    try {
+      const findings = validateAgentGovernance(fixture);
+      assert.ok(findings.some((finding) => finding.includes("exactly six numbered rules")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
+  it("requires every protected product and delivery contract in root guidance", () => {
+    const regressions = [
+      ["L'objectif principal est de livrer des améliorations produit utiles.", "L'objectif principal est de terminer des audits."],
+      ["chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", "commit et push restent au choix"],
+      ["L'attribution est automatique à partir du worktree et des objets Git.", "L'attribution est manuelle."],
+      ["préservant les changements antérieurs", "en remplaçant le contenu antérieur"],
+      ["Commencer par la validation ciblée.", "Commencer par l'audit global."],
+      ["`FULL` est réservé aux audits globaux explicitement demandés.", "FULL est le mode normal."],
+      ["Une demande d'implémentation impose une modification effective du code.", "Une demande peut s'arrêter après investigation."],
+      ["Publier progressivement les lots indépendants cohérents.", "Attendre la fin de tous les lots."],
+    ];
+
+    for (const [expected, regression] of regressions) {
+      const fixture = createValidFixture();
+      const agentsPath = path.join(fixture, "AGENTS.md");
+      fs.writeFileSync(agentsPath, fs.readFileSync(agentsPath, "utf8").replace(expected, regression));
+      try {
+        const findings = validateAgentGovernance(fixture);
+        assert.ok(
+          findings.some((finding) => finding.includes("required universal contract is missing or weakened")),
+          `must reject removal of: ${expected}`,
+        );
+      } finally {
+        fs.rmSync(fixture, { recursive: true, force: true });
+      }
     }
   });
 
@@ -234,8 +285,11 @@ describe("AGENTS hierarchy governance", () => {
       ["CHATGPT.md", "Commiter/pousser seulement sur demande explicite."],
       ["CHATGPT.md", "Committer et pousser uniquement si l'utilisateur le demande."],
       ["AGENTS.md", "Committer/pousser uniquement sur demande explicite."],
+      ["apps/mobile/AGENTS.md", "Commit/push seulement sur demande."],
+      ["scripts/AGENTS.md", "Committer et pousser uniquement si l'utilisateur le demande."],
       [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
       [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push éventuels."],
+      [".agents/skills/cleanmymap-security/SKILL.md", "Committer et pousser seulement sur demande."],
       [".codex/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
       [".codex/skills/cleanmymap-release-ci/SKILL.md", "Commit/push éventuels."],
     ];

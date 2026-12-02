@@ -52,6 +52,22 @@ describe("agent skill mirror governance", () => {
     }
   });
 
+  it("rejects a stale skill mirror instead of silently accepting divergent rules", () => {
+    const script = path.join(process.cwd(), "scripts", "checks", "check-agent-skill-mirrors.mjs");
+    const fixture = createValidFixture();
+    fs.appendFileSync(path.join(fixture, ".codex", "skills", "cleanmymap-repo", "SKILL.md"), "Commit/push seulement sur demande.\n");
+
+    try {
+      const result = runCheck(script, fixture);
+
+      assert.notEqual(result.status, 0);
+      assert.match(result.output, /cleanmymap-repo: SKILL\.md/);
+      assert.match(result.output, /Run node scripts\/checks\/check-agent-skill-mirrors\.mjs --sync/);
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it("accepts the published root skills lock", () => {
     const script = path.join(process.cwd(), "scripts", "checks", "check-agent-skill-mirrors.mjs");
     const fixture = createValidFixture();

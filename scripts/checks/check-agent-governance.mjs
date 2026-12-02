@@ -118,9 +118,31 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   if (!chatgpt) findings.push("CHATGPT.md: missing CURRENT workflow doctrine.");
   const root = rootAgents ?? "";
   const scopedFiles = ["scripts/AGENTS.md", "CHATGPT.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
-  for (const marker of Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`)) {
-    const count = root.split(/\r?\n/).filter((line) => line.startsWith(marker)).length;
+  const universalRuleHeadings = root.split(/\r?\n/).filter((line) => /^### R\d{2} —/.test(line));
+  const rootPolicyText = root.replace(/\s+/g, " ");
+  const expectedRuleHeadings = Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`);
+  for (const marker of expectedRuleHeadings) {
+    const count = universalRuleHeadings.filter((line) => line.startsWith(marker)).length;
     if (count !== 1) findings.push(`AGENTS.md: ${marker} must occur exactly once (found ${count}).`);
+  }
+  if (universalRuleHeadings.length !== expectedRuleHeadings.length) {
+    findings.push(`AGENTS.md: universal workflow must contain exactly six numbered rules (found ${universalRuleHeadings.length}).`);
+  }
+
+  const requiredUniversalContracts = [
+    ["product-first development", /objectif principal est de livrer des améliorations produit utiles/i],
+    ["mandatory commit and push", /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/i],
+    ["automatic file attribution", /l'attribution est automatique à partir du worktree et des objets git/i],
+    ["automatic commit attribution", /pour chaque commit, git fournit l'auteur, le committer, les parents, l'arbre et les chemins/i],
+    ["dirty-file preservation on takeover", /si l'agent modifie ensuite ce fichier[\s\S]{0,180}préservant les changements antérieurs/i],
+    ["targeted proportional validation", /commencer par la validation ciblée/i],
+    ["FULL only on explicit request", /FULL` est réservé aux audits globaux explicitement demandés/i],
+    ["implementation continuity", /demande d'implémentation impose une modification effective du code/i],
+    ["progressive independent lots", /publier progressivement les lots indépendants cohérents/i],
+    ["concrete obstacle for partial closure", /clôture partielle exige un obstacle concret,[\s\S]{0,100}démontré et non résoluble/i],
+  ];
+  for (const [label, pattern] of requiredUniversalContracts) {
+    if (!pattern.test(rootPolicyText)) findings.push(`AGENTS.md: required universal contract is missing or weakened: ${label}.`);
   }
   for (const relativePath of scopedFiles) {
     const content = readIfPresent(view, relativePath) ?? "";
@@ -142,15 +164,20 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "commit local attribué de sauvegarde → tests comportementaux",
   ];
   const governedWorkflowFiles = [
-    "AGENTS.md", "scripts/AGENTS.md", "CHATGPT.md",
+    ...canonicalAgentFiles,
+    "CHATGPT.md",
     "documentation/development/TESTING.md",
     "documentation/development/testing-quality-coverage.md",
     "documentation/development/testing-execution.md",
     "documentation/sessions/project_context.md",
     ".agents/skills/cleanmymap-repo/SKILL.md",
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
+    ".agents/skills/cleanmymap-quality-audits/SKILL.md",
+    ".agents/skills/cleanmymap-security/SKILL.md",
     ".codex/skills/cleanmymap-repo/SKILL.md",
     ".codex/skills/cleanmymap-release-ci/SKILL.md",
+    ".codex/skills/cleanmymap-quality-audits/SKILL.md",
+    ".codex/skills/cleanmymap-security/SKILL.md",
     "scripts/ci/README.md",
     "scripts/checks/README.md",
   ];
