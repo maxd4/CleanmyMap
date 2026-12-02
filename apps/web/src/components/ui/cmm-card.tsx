@@ -89,6 +89,9 @@ export function CmmCard({
       data-testid={dataTestId}
       onClick={!disabled ? onClick : undefined}
       onKeyDown={(event) => {
+        // A button-like card is activated only while the card itself has focus.
+        // Let nested fields, links and other controls handle their own keys.
+        if (event.target !== event.currentTarget) return;
         if (clickable && !disabled && onClick && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           onClick();
