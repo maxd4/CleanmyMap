@@ -441,10 +441,10 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
   assert.match(rootAgents, /ni `FULL`, ni `RELEASE_READY`/);
   assert.match(scriptsAgents, /reprend tous les commits locaux en attente/);
-  assert.match(chatgpt, /pousser immédiatement chaque lot fonctionnel conforme/s);
+  assert.match(chatgpt, /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/is);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.equal(releaseSkill, releaseSkillMirror);
-  assert.match(releaseSkill, /Tout lot fonctionnel conforme est commité et poussé immédiatement/);
+  assert.match(releaseSkill, /Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/i);
   assert.match(releaseSkill, /Ni FULL, ni RELEASE, ni couverture exhaustive ne conditionnent ce push/);
   assert.match(releaseSkill, /Ne jamais contourner un contrôle obligatoire/);
   assert.match(supabaseRunbook, /publication Git/i);
