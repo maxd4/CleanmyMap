@@ -6,11 +6,12 @@ import { commonNativeComponents } from './support/native-component'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-vi.mock('react-native', () => commonNativeComponents())
+vi.mock('react-native', () => ({ ...commonNativeComponents(), ScrollView: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => React.createElement('ScrollView', props, children) }))
 vi.mock('expo-status-bar', () => ({ StatusBar: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => React.createElement('StatusBar', props, children) }))
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => React.createElement('SafeAreaView', props, children),
 }))
+vi.mock('../features/tracking/completed-mission-track-panel', () => ({ CompletedMissionTrackPanel: (props: Record<string, unknown>) => React.createElement('CompletedMissionTrackPanel', props) }))
 
 import { MissionCompletionScreen, MissionFinalizationScreen } from '../features/tracking/mission-finalization'
 
@@ -124,6 +125,17 @@ describe('real mission finalization screens', () => {
     expect(onReturnHome).toHaveBeenCalledTimes(1)
     expect(onReturnHome).toHaveBeenCalledWith()
     expect(completedMission).toEqual(before)
+  })
+
+  it('wires the completed private track only for the current owner and a completed mission', () => {
+    let renderer!: TestRenderer.ReactTestRenderer
+    act(() => { renderer = TestRenderer.create(<MissionCompletionScreen mission={mission()} ownerId="user-a" onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findByType('CompletedMissionTrackPanel' as unknown as React.ElementType).props).toMatchObject({ ownerId: 'user-a', missionId: 'mission-1' })
+
+    act(() => { renderer.update(<MissionCompletionScreen mission={mission({ status: 'tracking' })} ownerId="user-a" onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findAllByType('CompletedMissionTrackPanel' as unknown as React.ElementType)).toHaveLength(0)
+    act(() => { renderer.update(<MissionCompletionScreen mission={mission()} onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findAllByType('CompletedMissionTrackPanel' as unknown as React.ElementType)).toHaveLength(0)
   })
 
   it('formats absent and invalid server metrics as unavailable', () => {

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity
 import { Bell, CircleHelp, ExternalLink, Info, Search, Settings2, UserRound, type LucideIcon } from 'lucide-react-native'
 import { useAccountController, type AccountData, type AccountSection } from './use-account-controller'
 import { EmergencyContactPanel } from './emergency-contact'
+import { NotificationInboxScreen } from '../notifications/notification-inbox-screen'
 import { PlannedCapabilityMenu, type PlannedCapabilityId } from '../../navigation/planned-capabilities'
 import { TerritorialLegendConsentSetting } from '../territorial-legends/territorial-legend-consent-setting'
 import { TerritorialLegendsScreen } from '../territorial-legends/territorial-legends-screen'
@@ -122,6 +123,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
       <TouchableOpacity style={styles.outlineButton} onPress={() => setSection('territorialLegends')} accessibilityRole="button"><Text style={styles.secondaryLabel}>Voir la progression territoriale</Text></TouchableOpacity>
     </Card>
 
+    {section === 'activity' ? <NotificationInboxScreen key={account.identity.userId} ownerId={account.identity.userId} /> : null}
     <HistoryCard account={account} />
     <MissionCard account={account} />
     <CreatedActionCard account={account} />

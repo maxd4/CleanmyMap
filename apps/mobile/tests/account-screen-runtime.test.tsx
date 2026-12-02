@@ -40,6 +40,7 @@ vi.mock('lucide-react-native', () => ({
   UserRound: nativeComponent('Icon'),
 }))
 vi.mock('../features/account/emergency-contact', () => ({ EmergencyContactPanel: () => React.createElement('EmergencyContactPanel') }))
+vi.mock('../features/notifications/notification-inbox-screen', () => ({ NotificationInboxScreen: ({ ownerId }: { ownerId: string }) => React.createElement('NotificationInboxScreen', { ownerId }) }))
 vi.mock('../features/account/mobile-account-service', () => ({
   loadMobileAccount: state.loadMobileAccount,
   updateMobileAccountProfile: state.updateMobileAccountProfile,
@@ -107,6 +108,14 @@ describe('mobile account screen runtime', () => {
     state.updateMobileNotificationPreferences.mockReset().mockResolvedValue({ informationalEnabled: false, actionRemindersEnabled: true, mutedInformationActionIds: [] })
     state.requestMobileAccountDeletion.mockReset().mockResolvedValue({ status: 'queued', requestId: 'deletion-1', notificationStatus: 'sent', deletionProcessed: false, message: 'Demande enregistrée.' })
     state.alert.mockReset()
+  })
+
+  it('mounts the notification inbox only in activity and scopes it to the current Clerk account', async () => {
+    const { renderer } = await renderScreen()
+    expect(renderer.root.findAllByType('NotificationInboxScreen' as unknown as React.ElementType)).toHaveLength(0)
+    await act(async () => { await callTestHandler(findButton(renderer, 'Activité et notifications'), 'onPress'); await settle() })
+    const inbox = renderer.root.findByType('NotificationInboxScreen' as unknown as React.ElementType)
+    expect(inbox.props.ownerId).toBe('user-a')
   })
 
   it('shows loading, recovers from an error and retries the real screen', async () => {

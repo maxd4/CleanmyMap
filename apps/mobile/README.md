@@ -120,7 +120,7 @@ cette liste ne les recopie pas.
 | `PLAN` | Carte native | Onglet `Carte` → `Carte native` | Le parcours opérationnel reste le pont web `/actions/map`. |
 | `PLAN` | Bilan après action | Onglet `Agir` → `Bilan après action` | Aucun bilan ni indicateur n'est calculé localement. |
 | `PLAN` | Gestion avancée des actions | Onglet `Agir` → `Gestion avancée des actions` | Les parcours actuels de participation/création restent inchangés. |
-| `PLAN` | Notifications | `Compte` → `Activité et notifications` → `Notifications` | Les préférences actuellement synchronisées restent `CURRENT`; aucune notification native n'est ajoutée ici. |
+| `CURRENT` | Boîte de notifications | `Compte` → `Activité et notifications` → `Notifications` | Lecture à la demande et accusés owner-scoped via le service existant; aucun push ni traitement de décision métier. Preuves Android/iOS et RLS réelle non exécutées. |
 | `PLAN` | Discussions | `Compte` → `À propos` → `Discussions` | Le lien web `/sections/messagerie` reste la surface actuelle. |
 | `PLAN` | Préparation d'itinéraires | Onglet `Carte` → `Préparation d'itinéraires` | Aucun itinéraire, calcul ou stockage de route n'est implémenté. |
 | `PLAN` | Historique détaillé | `Compte` → `Activité et notifications` → `Historique détaillé` | L'historique résumé actuel reste `CURRENT`. |

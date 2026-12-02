@@ -46,7 +46,7 @@ function CompanionApp() {
   }
 
   if (completionSummary) {
-    return <MissionCompletionScreen mission={completionSummary} onReturnHome={handleReturnHome} />
+    return <MissionCompletionScreen mission={completionSummary} ownerId={userId ?? null} onReturnHome={handleReturnHome} />
   }
 
   if (phase === 'requesting') {
@@ -76,6 +76,7 @@ function CompanionApp() {
 
   return (
     <MobileShell
+      key={userId ?? 'unverified'}
       onSignOut={() => void signOut().catch(() => undefined)}
       onSessionExpired={() => void handleSessionExpired().catch(() => undefined)}
       onStartActivity={handleStartMobileMission}

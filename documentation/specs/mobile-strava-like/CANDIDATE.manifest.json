@@ -369,90 +369,6 @@
       }
     },
     {
-      "file": "candidates/apps/mobile/features/notifications/notification-inbox-contract.ts",
-      "kind": "file",
-      "sha256": "4bfee619d987c52b08026e3e36e9501afde36d9199567828927c1781e388c460",
-      "targetPaths": [
-        "apps/mobile/features/notifications/notification-inbox-contract.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/notifications/notification-inbox-contract.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/notifications/notification-inbox-contract.ts": "4bfee619d987c52b08026e3e36e9501afde36d9199567828927c1781e388c460"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/features/notifications/mobile-notification-service.ts",
-      "kind": "file",
-      "sha256": "5af52fa8e1d2ce120ceaa98c01cd0e5d58a83a7d586f67420d81c0250e0d4954",
-      "targetPaths": [
-        "apps/mobile/features/notifications/mobile-notification-service.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/notifications/mobile-notification-service.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/notifications/mobile-notification-service.ts": "5af52fa8e1d2ce120ceaa98c01cd0e5d58a83a7d586f67420d81c0250e0d4954"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/features/notifications/use-notification-inbox.ts",
-      "kind": "file",
-      "sha256": "1a2ae3cd5db32e6663e0f71fc67ec9961a923861a3fcf848b31ede305ceed83f",
-      "targetPaths": [
-        "apps/mobile/features/notifications/use-notification-inbox.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/notifications/use-notification-inbox.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/notifications/use-notification-inbox.ts": "1a2ae3cd5db32e6663e0f71fc67ec9961a923861a3fcf848b31ede305ceed83f"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/features/notifications/notification-inbox-screen.tsx",
-      "kind": "file",
-      "sha256": "10542a39ae25a9efa28d6e8d0d5b05f38c5988a836d37fb66fb12696258f4361",
-      "targetPaths": [
-        "apps/mobile/features/notifications/notification-inbox-screen.tsx"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/notifications/notification-inbox-screen.tsx": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/notifications/notification-inbox-screen.tsx": "10542a39ae25a9efa28d6e8d0d5b05f38c5988a836d37fb66fb12696258f4361"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/tests/notification-inbox-contract.test.ts",
-      "kind": "file",
-      "sha256": "075b6d31c999a689440d22c714e70efa231581fec915065c2cac47d862b018b0",
-      "targetPaths": [
-        "apps/mobile/tests/notification-inbox-contract.test.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/tests/notification-inbox-contract.test.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/tests/notification-inbox-contract.test.ts": "075b6d31c999a689440d22c714e70efa231581fec915065c2cac47d862b018b0"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/tests/mobile-notification-service.test.ts",
-      "kind": "file",
-      "sha256": "8d45b4e3bb2c127486dc2d2e7c9e9bb5c8da2b97a17fcb0dce1e8bc2d00d8f38",
-      "targetPaths": [
-        "apps/mobile/tests/mobile-notification-service.test.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/tests/mobile-notification-service.test.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/tests/mobile-notification-service.test.ts": "8d45b4e3bb2c127486dc2d2e7c9e9bb5c8da2b97a17fcb0dce1e8bc2d00d8f38"
-      }
-    },
-    {
       "file": "candidates/apps/mobile/App.tsx",
       "kind": "file",
       "sha256": "469719c9a11e876b2f7891aa0bf53f0d1173f4263d913d6484f3d13f1d6944f7",
@@ -495,62 +411,6 @@
       }
     },
     {
-      "file": "candidates/apps/mobile/shared/lib/geometry-preview.ts",
-      "kind": "file",
-      "sha256": "e1c8a5971812d0b1268661234b2bc288c8ea76edba04ca24016e147782025a7f",
-      "targetPaths": [
-        "apps/mobile/shared/lib/geometry-preview.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/shared/lib/geometry-preview.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/shared/lib/geometry-preview.ts": "e1c8a5971812d0b1268661234b2bc288c8ea76edba04ca24016e147782025a7f"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/shared/ui/geometry-preview-map.tsx",
-      "kind": "file",
-      "sha256": "fc46f98f0c0dd1dcfcc5f97f4ea910d2d291b4130a8d7acc49ff673d9b9b0d4e",
-      "targetPaths": [
-        "apps/mobile/shared/ui/geometry-preview-map.tsx"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/shared/ui/geometry-preview-map.tsx": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/shared/ui/geometry-preview-map.tsx": "fc46f98f0c0dd1dcfcc5f97f4ea910d2d291b4130a8d7acc49ff673d9b9b0d4e"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/features/tracking/completed-mission-track.ts",
-      "kind": "file",
-      "sha256": "7a946be9d1675fe88e63b5ec3e573b771a9df73123613c3899d9f1c46cd58ef7",
-      "targetPaths": [
-        "apps/mobile/features/tracking/completed-mission-track.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/tracking/completed-mission-track.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/tracking/completed-mission-track.ts": "7a946be9d1675fe88e63b5ec3e573b771a9df73123613c3899d9f1c46cd58ef7"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/features/tracking/completed-mission-track-panel.tsx",
-      "kind": "file",
-      "sha256": "7b50996b37354a424a1e0a8d10303db0a75fc8cdf1ce19a0756f07c3c23d1c5e",
-      "targetPaths": [
-        "apps/mobile/features/tracking/completed-mission-track-panel.tsx"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/tracking/completed-mission-track-panel.tsx": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/tracking/completed-mission-track-panel.tsx": "7b50996b37354a424a1e0a8d10303db0a75fc8cdf1ce19a0756f07c3c23d1c5e"
-      }
-    },
-    {
       "file": "candidates/apps/mobile/features/tracking/mission-finalization.tsx",
       "kind": "file",
       "sha256": "bc96bf714f7dd098d4b8694a2c532d55117a793c0a0ead95c507fb913ad05c33",
@@ -562,34 +422,6 @@
       },
       "targetFingerprints": {
         "apps/mobile/features/tracking/mission-finalization.tsx": "bc96bf714f7dd098d4b8694a2c532d55117a793c0a0ead95c507fb913ad05c33"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/tests/geometry-preview.test.ts",
-      "kind": "file",
-      "sha256": "1f07467a59d7698f3c7cdeb50ba0b38d3f1406c9223c32f4c201ad989ac8bbc4",
-      "targetPaths": [
-        "apps/mobile/tests/geometry-preview.test.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/tests/geometry-preview.test.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/tests/geometry-preview.test.ts": "1f07467a59d7698f3c7cdeb50ba0b38d3f1406c9223c32f4c201ad989ac8bbc4"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/tests/completed-mission-track.test.ts",
-      "kind": "file",
-      "sha256": "b80d2488e8e3b95cc453b2c8503d785dc5e4686d0b9b06fb6da20b6b9a282f52",
-      "targetPaths": [
-        "apps/mobile/tests/completed-mission-track.test.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/tests/completed-mission-track.test.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/tests/completed-mission-track.test.ts": "b80d2488e8e3b95cc453b2c8503d785dc5e4686d0b9b06fb6da20b6b9a282f52"
       }
     },
     {
@@ -971,20 +803,6 @@
       }
     },
     {
-      "file": "candidates/apps/mobile/features/actions/action-participation-contract.ts",
-      "kind": "file",
-      "sha256": "cb9de9bef54069f8cd1139edd0043c55406763fa7a9d45696300add4373a9d27",
-      "targetPaths": [
-        "apps/mobile/features/actions/action-participation-contract.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/features/actions/action-participation-contract.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/features/actions/action-participation-contract.ts": "cb9de9bef54069f8cd1139edd0043c55406763fa7a9d45696300add4373a9d27"
-      }
-    },
-    {
       "file": "candidates/apps/mobile/features/actions/public-action-participation-panel.tsx",
       "kind": "file",
       "sha256": "76dd8bc38105f475d9fa9e542f876119d4d80ef09fc15bb5dccc9b0caff18263",
@@ -996,20 +814,6 @@
       },
       "targetFingerprints": {
         "apps/mobile/features/actions/public-action-participation-panel.tsx": "76dd8bc38105f475d9fa9e542f876119d4d80ef09fc15bb5dccc9b0caff18263"
-      }
-    },
-    {
-      "file": "candidates/apps/mobile/tests/action-participation-contract.test.ts",
-      "kind": "test",
-      "sha256": "3abe9411bf7d2013299dc46105acf86ec4a242910172987a36ac5784b6d8eeef",
-      "targetPaths": [
-        "apps/mobile/tests/action-participation-contract.test.ts"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/tests/action-participation-contract.test.ts": null
-      },
-      "targetFingerprints": {
-        "apps/mobile/tests/action-participation-contract.test.ts": "3abe9411bf7d2013299dc46105acf86ec4a242910172987a36ac5784b6d8eeef"
       }
     },
     {

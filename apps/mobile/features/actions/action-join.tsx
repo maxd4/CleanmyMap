@@ -19,6 +19,7 @@ import {
   type MobileInvitation,
   type MobileFieldRoleState,
 } from './mobile-actions-service'
+import { decodeActionParticipation, verifyParticipationMutation, type ParticipationIntent } from './action-participation-contract'
 
 type ActionJoinScreenProps = {
   onSessionExpired: () => void
@@ -79,6 +80,17 @@ export function ActionJoinScreen({ onSessionExpired, onStartAction }: ActionJoin
       .finally(() => setBusyId(null))
   }
 
+  function runParticipationMutation(actionId: string, kind: 'invitation' | 'result', intent: ParticipationIntent, operation: () => Promise<unknown>, successMessage: string): void {
+    runMutation(actionId, async () => {
+      const projection = await loadMobileActionDetail(actionId)
+      const current = decodeActionParticipation(projection, actionId, kind)
+      if (!current.intents.includes(intent)) throw new Error('Les droits ou le statut ont changé. Actualisez les actions.')
+      const receipt = await operation()
+      verifyParticipationMutation(receipt, intent)
+      return receipt
+    }, successMessage)
+  }
+
   function openDetails(item: MobileActionItem): void {
     void loadMobileActionDetail(item.id)
       .then((details) => setSelected(details.action))
@@ -133,9 +145,9 @@ export function ActionJoinScreen({ onSessionExpired, onStartAction }: ActionJoin
           item={item}
           busy={busyId === item.id}
           onDetails={() => void openDetails(item)}
-          onJoin={() => void runMutation(item.id, () => requestFutureAction(item.id), 'Votre demande d’inscription a été envoyée.')}
-          onCancel={() => void runMutation(item.id, () => cancelFutureAction(item.id), 'Votre inscription a été annulée.')}
-          onClaim={() => void runMutation(item.id, () => claimPastAction(item.id), 'Votre demande de rattachement a été envoyée pour validation.')}
+          onJoin={() => void runParticipationMutation(item.id, 'invitation', 'join', () => requestFutureAction(item.id), 'Votre demande d’inscription a été envoyée.')}
+          onCancel={() => void runParticipationMutation(item.id, 'invitation', 'cancel', () => cancelFutureAction(item.id), 'Votre inscription a été annulée.')}
+          onClaim={() => void runParticipationMutation(item.id, 'result', 'claim', () => claimPastAction(item.id), 'Votre demande de rattachement a été envoyée pour validation.')}
           onReview={() => void openReview(item.id)}
           onStart={() => {
             setBusyId(item.id)

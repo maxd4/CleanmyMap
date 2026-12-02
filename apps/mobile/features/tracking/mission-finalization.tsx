@@ -1,9 +1,10 @@
 import React from 'react'
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { formatServerDistance, formatServerDuration } from './mission-summary'
 import type { Mission, MissionFinalizationStage } from './mission'
+import { CompletedMissionTrackPanel } from './completed-mission-track-panel'
 
 export function MissionFinalizationScreen({ stage }: { stage: MissionFinalizationStage }) {
   const isSynchronizing = stage === 'synchronizing'
@@ -34,14 +35,17 @@ function FinalizationStep({ label, complete, active }: { label: string; complete
 
 export function MissionCompletionScreen({
   mission,
+  ownerId,
   onReturnHome,
 }: {
   mission: Mission
+  ownerId?: string | null
   onReturnHome: () => void
 }) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <StatusBar style="light" />
+      <ScrollView style={styles.completionScroll} contentContainerStyle={styles.completionContent}>
       <Text style={styles.eyebrow}>MISSION TERMINÉE</Text>
       <Text style={styles.title}>{mission.label}</Text>
 
@@ -50,9 +54,12 @@ export function MissionCompletionScreen({
         <SummaryRow label="DISTANCE" value={formatServerDistance(mission.distance_m)} />
       </View>
 
+      <Text style={styles.subtitle}>Mission GPS enregistrée. L’aperçu du tracé, le bilan de collecte et la participation restent distincts.</Text>
+      {ownerId && mission.status === 'completed' ? <CompletedMissionTrackPanel ownerId={ownerId} missionId={mission.id} /> : null}
       <TouchableOpacity accessibilityLabel="Revenir à l’accueil" accessibilityRole="button" style={styles.homeButton} onPress={onReturnHome}>
         <Text style={styles.homeButtonText}>REVENIR À L’ACCUEIL</Text>
       </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   )
 }
@@ -74,6 +81,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
+  completionScroll: { alignSelf: 'stretch', flex: 1 },
+  completionContent: { alignItems: 'center', paddingBottom: 16 },
   eyebrow: {
     color: '#64748b',
     fontSize: 10,

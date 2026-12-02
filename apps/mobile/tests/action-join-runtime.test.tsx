@@ -103,6 +103,9 @@ describe('mobile action join runtime', () => {
     state.updateMobileActionFieldRoles.mockReset().mockResolvedValue({ status: 'ok', actionId: 'future-1', canManage: false, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
     state.alert.mockReset()
     state.loadMobileActions.mockResolvedValue({ future: [futureAction], past: [pastAction], history: [], invitations: [] })
+    state.loadMobileActionDetail.mockImplementation(async (id: string) => id === 'past-1'
+      ? { action: pastAction, participation: null, canJoin: false, canClaim: true }
+      : { action: futureAction, participation: null, canJoin: true, canClaim: false })
   })
 
   it('loads, searches, switches future/past, opens details and keeps empty states explicit', async () => {
@@ -152,6 +155,7 @@ describe('mobile action join runtime', () => {
   it('runs join and cancel with a pending mutation that cannot be submitted twice', async () => {
     let refreshCount = 0
     state.loadMobileActions.mockImplementation(async () => ({ future: [refreshCount++ === 0 ? futureAction : joinedFutureAction], past: [], history: [], invitations: [] }))
+    state.loadMobileActionDetail.mockImplementation(async () => ({ action: refreshCount <= 1 ? futureAction : joinedFutureAction, participation: null, canJoin: refreshCount <= 1, canClaim: false }))
     let resolveJoin!: (value: unknown) => void
     state.requestFutureAction.mockReturnValue(new Promise((resolve) => { resolveJoin = resolve }))
     const { renderer } = await renderScreen()
@@ -167,6 +171,14 @@ describe('mobile action join runtime', () => {
     await act(async () => { await callTestHandler(cancel, 'onPress'); await settle() })
     expect(state.cancelFutureAction).toHaveBeenCalledWith('future-1')
     expect(state.alert).toHaveBeenCalledWith('Action mise à jour', 'Votre inscription a été annulée.')
+  })
+
+  it('rechecks the exact action ability and refuses a stale participation mutation', async () => {
+    state.loadMobileActionDetail.mockResolvedValue({ action: futureAction, participation: null, canJoin: false, canClaim: false })
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(findButton(renderer, 'Demander'), 'onPress'); await settle() })
+    expect(state.requestFutureAction).not.toHaveBeenCalled()
+    expect(renderer.root.findAll((node) => String(node.type) === 'Text' && textContent(node).includes('Les droits ou le statut ont changé'))).not.toHaveLength(0)
   })
 
   it('starts the GPS controller only for a confirmed selected action', async () => {

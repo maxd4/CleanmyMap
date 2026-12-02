@@ -92,6 +92,24 @@ mobile est prouvée par la frontière dédiée et ses tests, elle n'est pas déd
 de la seule présence du header. Les tests de contrat ne remplacent pas la
 preuve opérationnelle d'un JWT Clerk réel accepté par l'environnement distant.
 
+La boîte de notifications est montée à la demande dans la section Activité de
+Compte et liée au `userId` Clerk courant. Elle réutilise le contrat et le
+service de lecture existants, projette uniquement les champs nécessaires à
+l'affichage et exige l'accusé serveur avant de considérer une lecture acquise.
+Le changement d'identité remonte le shell. Cela ne valide ni le push natif, ni
+le rendu sur appareil, ni les policies RLS distantes.
+
+La participation native vérifie la projection privée de l'action exacte et
+l'intention juste avant d'appeler les mutations existantes ; elle valide ensuite
+l'accusé serveur. Cette vérification client réduit les actions obsolètes, mais
+le serveur conserve l'autorité et la décision finale.
+
+Après finalisation, Compte rendu GPS peut afficher à la demande un aperçu privé
+des points persistés de la mission owner-scoped. L'aperçu conserve segments et
+anneaux valides, ne demande pas la position courante et ne recalcule aucune
+métrique. Tests simulés des composants natifs ne constituent pas une preuve
+d'intégration sur iOS ou Android.
+
 `/api/mobile/account` est owner-scoped et ne projette que les données du compte
 authentifié. Il réutilise l'identité, l'historique de participation, la
 progression et les préférences canoniques. Les mutations de profil synchronisent
