@@ -51,6 +51,13 @@ const fallbackLogState = {
   unavailable: false,
 };
 
+function isAuthorizedEphemeralE2E(): boolean {
+  return process.env.CI === "true"
+    && process.env.NODE_ENV !== "production"
+    && process.env.CMM_SUPABASE_TEST_ENVIRONMENT === "ephemeral"
+    && process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION === "I_UNDERSTAND_EPHEMERAL_ONLY";
+}
+
 function logDistributedUnavailable(reason: "not_configured" | "unavailable"): void {
   const stateKey = reason === "not_configured" ? "notConfigured" : "unavailable";
   if (fallbackLogState[stateKey]) {
@@ -188,7 +195,7 @@ export async function checkServerRateLimit(
     };
   }
 
-  if (policy.failureMode === "fail-closed") {
+  if (policy.failureMode === "fail-closed" && !isAuthorizedEphemeralE2E()) {
     const reset = Math.floor(Date.now() / 1000) + window;
     recordRateLimitResponse(503);
     return {

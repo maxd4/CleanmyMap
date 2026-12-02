@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const redisClient = vi.hoisted(() => ({ name: "redis" }));
 const getRedisClientMock = vi.hoisted(() => vi.fn());
@@ -40,6 +40,8 @@ function buildRequest(method = "GET", pathname = "/api/test") {
 }
 
 describe("server rate-limit", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -187,6 +189,21 @@ describe("server rate-limit", () => {
       { reason: "not_configured" },
     );
     warnSpy.mockRestore();
+  });
+
+  it("keeps mutation limits in the explicitly authorized ephemeral E2E lane", async () => {
+    vi.stubEnv("CI", "true");
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "ephemeral");
+    vi.stubEnv("CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION", "I_UNDERSTAND_EPHEMERAL_ONLY");
+    getRedisClientMock.mockReturnValue(null);
+    const { verifyRateLimit } = await import("./server");
+
+    const first = await verifyRateLimit(buildRequest("POST", "/api/actions"), { limit: 1, window: 60 });
+    const second = await verifyRateLimit(buildRequest("POST", "/api/actions"), { limit: 1, window: 60 });
+
+    expect(first).toMatchObject({ allowed: true, source: "local-fallback", failureMode: "fail-closed" });
+    expect(second).toMatchObject({ allowed: false, source: "local-fallback", failureMode: "fail-closed" });
   });
 
   it("fails closed on timeout for a costly route", async () => {
