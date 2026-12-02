@@ -93,6 +93,22 @@ describe("action address autocomplete model", () => {
     })).resolves.toBeNull();
   });
 
+  it("keeps provider outages distinct from successful empty searches", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ status: "unavailable", query: "inconnu", items: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(loadRemoteAddressSuggestionsWithStatus({
+      query: "inconnu",
+      localSuggestions: [],
+      signal: new AbortController().signal,
+      fetcher,
+    })).resolves.toEqual({ status: "error", items: [] });
+  });
+
   it("does not retry or lose free-entry support when geocoding is quota-limited or empty", async () => {
     const quotaFetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response("quota", { status: 429 }),

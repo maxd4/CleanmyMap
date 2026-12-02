@@ -36,6 +36,61 @@ describe("ActionAddressAutocomplete free address behavior", () => {
     vi.useRealTimers();
   });
 
+  it("selects the first geolocated result on Enter before free-text entry", async () => {
+    vi.useFakeTimers();
+    remoteMock.loadRemoteAddressSuggestionsWithStatus.mockResolvedValueOnce({
+      status: "ok",
+      items: [{ label: "Champ de Mars, 75007 Paris", subtitle: "75007 Paris · parc", latitude: 48.8561, longitude: 2.2986, importance: null }],
+    });
+    const onChange = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="" onChange={onChange} helperText="Suggestions" />);
+    });
+    const input = () => renderer.root.findByProps({ role: "combobox" });
+    await act(async () => {
+      input().props.onChange({ target: { value: "Champ de Mars" } });
+      renderer.update(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="Champ de Mars" onChange={onChange} helperText="Suggestions" />);
+    });
+    await act(async () => { vi.advanceTimersByTime(250); await Promise.resolve(); });
+    await act(async () => { input().props.onKeyDown({ key: "Enter", preventDefault: vi.fn() }); });
+
+    expect(onChange).toHaveBeenLastCalledWith("Champ de Mars, 75007 Paris", { latitude: 48.8561, longitude: 2.2986 });
+    renderer.unmount();
+  });
+
+  it("shows loading, empty and unavailable provider states distinctly", async () => {
+    vi.useFakeTimers();
+    remoteMock.loadRemoteAddressSuggestionsWithStatus
+      .mockResolvedValueOnce({ status: "error", items: [] })
+      .mockResolvedValueOnce({ status: "ok", items: [] });
+    const onChange = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="" onChange={onChange} helperText="Suggestions" />);
+    });
+    const input = () => renderer.root.findByProps({ role: "combobox" });
+    const hasMessage = (message: string) => renderer.root.findAll((node) =>
+      node.props?.role === "status" && node.children.some((child) => typeof child === "string" && child.includes(message)),
+    ).length > 0;
+
+    await act(async () => {
+      input().props.onChange({ target: { value: "Lieu temporaire" } });
+      renderer.update(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="Lieu temporaire" onChange={onChange} helperText="Suggestions" />);
+    });
+    expect(hasMessage("Recherche des lieux en cours" )).toBe(true);
+    await act(async () => { vi.advanceTimersByTime(250); await Promise.resolve(); });
+    expect(hasMessage("fournisseurs sont indisponibles")).toBe(true);
+
+    await act(async () => {
+      input().props.onChange({ target: { value: "Lieu absent" } });
+      renderer.update(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="Lieu absent" onChange={onChange} helperText="Suggestions" />);
+    });
+    await act(async () => { vi.advanceTimersByTime(250); await Promise.resolve(); });
+    expect(hasMessage("Aucun lieu trouvé")).toBe(true);
+    renderer.unmount();
+  });
+
   it("confirms typed text as an address without coordinates by mouse or keyboard", async () => {
     const onChange = vi.fn();
     let renderer!: ReactTestRenderer;
@@ -86,7 +141,7 @@ describe("ActionAddressAutocomplete free address behavior", () => {
     expect(remoteMock.loadRemoteAddressSuggestionsWithStatus).toHaveBeenCalledTimes(1);
 
     // 3. Selecting a suggestion and refocusing triggers 0 additional requests
-    const suggestionButton = renderer.root.findAllByType("button").find((button) => button.props.id?.endsWith("option-1"));
+    const suggestionButton = renderer.root.findAllByType("button").find((button) => button.props.id?.endsWith("option-0"));
     expect(suggestionButton).toBeDefined();
     await act(async () => {
       suggestionButton!.props.onMouseDown({ preventDefault: vi.fn() });

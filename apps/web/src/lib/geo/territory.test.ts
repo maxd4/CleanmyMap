@@ -26,6 +26,13 @@ describe("territory geography", () => {
     expect(url).not.toContain("viewbox");
   });
 
+  it("uses Photon country-code filtering and the user's language without appending a fake country phrase", () => {
+    const url = new URL(buildPhotonSearchUrl("Jardin du Luxembourg", 6, { countryCode: "FR", language: "fr" })!);
+    expect(url.searchParams.get("q")).toBe("Jardin du Luxembourg");
+    expect(url.searchParams.get("countrycode")).toBe("fr");
+    expect(url.searchParams.get("lang")).toBe("fr");
+  });
+
   it("distinguishes absent provider coordinates from a valid zero", () => {
     expect(parsePhotonCoordinates({ geometry: { coordinates: [null, ""] } })).toBeNull();
     expect(parsePhotonCoordinates({ geometry: { coordinates: ["", "0"] } })).toBeNull();

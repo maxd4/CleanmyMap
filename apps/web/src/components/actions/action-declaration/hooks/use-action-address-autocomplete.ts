@@ -25,6 +25,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   });
   const [isOpen, setIsOpen] = useState(false);
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [remoteState, setRemoteState] = useState<{ key: string; state: "loading" | "results" | "empty" | "unavailable" } | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [referencedKey, setReferencedKey] = useState<string | null>(null);
   const blurTimerRef = useRef<number | null>(null);
@@ -32,16 +33,21 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   const requestIdRef = useRef(0);
   const remoteCacheRef = useRef<Map<string, GeoAddressSuggestion[]>>(new Map());
   const trimmedValue = value.trim();
-  const hasVisibleSuggestions = isOpen && trimmedValue.length > 0;
   const parsedCoordinates = parseActionCoordinateInput(trimmedValue);
   const currentQueryKey = `${countryCode}:${trimmedValue}`;
   const isReferenced = referencedKey === currentQueryKey;
+  const hasVisibleSuggestions = isOpen && trimmedValue.length > 0 && !isReferenced;
   const shouldFetchRemote =
     hasVisibleSuggestions &&
     trimmedValue.length >= 3 &&
     !isReferenced &&
     parsedCoordinates === null;
   const isLoading = shouldFetchRemote && loadingKey === currentQueryKey;
+  const searchState: "idle" | "loading" | "results" | "empty" | "unavailable" = shouldFetchRemote
+    ? remoteState?.key === currentQueryKey
+      ? remoteState.state
+      : "loading"
+    : "idle";
   const suggestions =
     hasVisibleSuggestions &&
     trimmedValue.length >= 3 &&
@@ -59,6 +65,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     if (cached !== undefined) {
       abortRef.current?.abort();
       setLoadingKey((current) => (current === currentQueryKey ? null : current));
+      setRemoteState({ key: currentQueryKey, state: cached.length ? "results" : "empty" });
       setSuggestionsState((current) =>
         current.key === currentQueryKey && current.items === cached
           ? current
@@ -74,6 +81,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     const loadSuggestions = async () => {
       if (controller.signal.aborted || requestId !== requestIdRef.current) return;
       setLoadingKey(currentQueryKey);
+      setRemoteState({ key: currentQueryKey, state: "loading" });
       const localSuggestions = countryCode === DEFAULT_COUNTRY_CODE
         ? getLocalGeoAddressSuggestions(trimmedValue, 6)
         : [];
@@ -95,6 +103,9 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
             if (oldestKey !== undefined) remoteCacheRef.current.delete(oldestKey);
           }
           remoteCacheRef.current.set(currentQueryKey, result.items);
+          setRemoteState({ key: currentQueryKey, state: result.items.length ? "results" : "empty" });
+        } else {
+          setRemoteState({ key: currentQueryKey, state: "unavailable" });
         }
         setSuggestionsState({ key: currentQueryKey, items: result.items });
       } finally {
@@ -121,6 +132,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     abortRef.current?.abort();
     setIsOpen(false);
     setLoadingKey(null);
+    setRemoteState(null);
     setSuggestionsState({ key: "", items: [] });
     setHighlightedIndex(0);
   };
@@ -131,6 +143,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   };
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     setReferencedKey(null);
+    setRemoteState(null);
     const nextValue = event.target.value;
     const nextTrimmed = nextValue.trim();
     const parsedCoords = parseActionCoordinateInput(nextValue);
@@ -140,6 +153,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     if (nextTrimmed.length < 3 || parsedCoords !== null) {
       abortRef.current?.abort();
       setLoadingKey(null);
+      setRemoteState(null);
       setSuggestionsState({ key: "", items: [] });
       return;
     }
@@ -147,6 +161,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     const cached = remoteCacheRef.current.get(nextKey);
     if (cached !== undefined) {
       setLoadingKey(null);
+      setRemoteState({ key: nextKey, state: cached.length ? "results" : "empty" });
       setSuggestionsState({ key: nextKey, items: cached });
     }
   };
@@ -154,6 +169,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     setIsOpen(true);
     if (trimmedValue.length < 3 || parsedCoordinates !== null || isReferenced) {
       setLoadingKey(null);
+      setRemoteState(null);
       setSuggestionsState({ key: "", items: [] });
       setHighlightedIndex(0);
       return;
@@ -161,6 +177,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     const cachedSuggestions = remoteCacheRef.current.get(currentQueryKey);
     if (cachedSuggestions !== undefined) {
       setLoadingKey(null);
+      setRemoteState({ key: currentQueryKey, state: cachedSuggestions.length ? "results" : "empty" });
       setSuggestionsState({ key: currentQueryKey, items: cachedSuggestions });
       setHighlightedIndex(0);
     }
@@ -174,14 +191,15 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
       if (event.key === "Escape") closeSuggestions();
       return;
     }
-    const nextIndex = getAddressSuggestionHighlightIndex({ key: event.key, currentIndex: highlightedIndex, suggestionCount: suggestions.length + 1 });
+    const optionCount = suggestions.length + 1;
+    const nextIndex = getAddressSuggestionHighlightIndex({ key: event.key, currentIndex: highlightedIndex, suggestionCount: optionCount });
     if (nextIndex !== null) {
       event.preventDefault();
       setHighlightedIndex(nextIndex);
       return;
     }
     if (event.key === "Enter") {
-      if (highlightedIndex === 0) {
+      if (highlightedIndex >= suggestions.length) {
         event.preventDefault();
         const address = trimmedValue;
         if (address) {
@@ -191,7 +209,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
         }
         return;
       }
-      const suggestion = suggestions[highlightedIndex - 1];
+      const suggestion = suggestions[highlightedIndex];
       if (suggestion) {
         event.preventDefault();
         selectSuggestion(suggestion);
@@ -206,6 +224,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     listboxId,
     suggestions,
     isLoading,
+    searchState,
     highlightedIndex,
     trimmedValue,
     hasVisibleSuggestions,

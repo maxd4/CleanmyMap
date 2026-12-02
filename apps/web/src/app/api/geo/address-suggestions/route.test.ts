@@ -11,18 +11,13 @@ describe("/api/geo/address-suggestions", () => {
     vi.useRealTimers();
   });
 
-  it("returns stable exact address labels within the national cache", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        results: [],
-      }),
-    });
+  it("merges a geolocated postal result and separates it from language-specific cache entries", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ x: 2.3562, y: 48.8557, fulltext: "12 Rue de Rivoli, 75004 Paris", names: ["Rue de Rivoli"], city: "Paris", zipcode: "75004", classification: 1 }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{ geometry: { coordinates: [2.3562, 48.8557] }, properties: { name: "Rue de Rivoli", street: "Rue de Rivoli", housenumber: "12", postcode: "75004", city: "Paris", country: "France", countrycode: "fr" } }] }) });
     vi.stubGlobal("fetch", fetchMock as typeof fetch);
 
-    const response = await GET(
-      new Request("http://localhost/api/geo/address-suggestions?q=Rivoli&limit=4"),
-    );
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Rue%20de%20Rivoli&limit=4", { headers: { "Accept-Language": "fr-FR,fr;q=0.9" } }));
     const body = (await response.json()) as {
       status: string;
       query: string;
@@ -36,17 +31,21 @@ describe("/api/geo/address-suggestions", () => {
     };
 
     expect(body.status).toBe("ok");
-    expect(body.query).toBe("Rivoli");
+    expect(body.query).toBe("Rue de Rivoli");
     expect(response.headers.get("cache-control")).toContain("private");
+    expect(response.headers.get("vary")).toContain("Accept-Language");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(body.items).toHaveLength(1);
     expect(body.items[0]).toMatchObject({
       label: "12 Rue de Rivoli, 75004 Paris",
-      subtitle: "Paris 4e · Louvre",
+      subtitle: "Paris · France",
       latitude: 48.8557,
       longitude: 2.3562,
-      importance: 0.98,
+      importance: null,
     });
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ "Accept-Language": "fr-FR,fr;q=0.9" });
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("lang=fr");
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("countrycode=fr");
   });
 
   it("returns empty results for short queries", async () => {
@@ -126,8 +125,10 @@ describe("/api/geo/address-suggestions", () => {
     expect(body.items).toEqual([]);
   });
 
-  it("uses bounded limits and skips the remote provider when local results already fill the page", async () => {
-    const fetchMock = vi.fn();
+  it("uses bounded limits and queries providers instead of substituting static addresses", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [] }) });
     vi.stubGlobal("fetch", fetchMock as typeof fetch);
 
     const response = await GET(
@@ -136,11 +137,11 @@ describe("/api/geo/address-suggestions", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.items).toHaveLength(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(body.items).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("fills a partial local France result with Photon after an empty Geoplateforme response", async () => {
+  it("merges France providers in parallel when one has no results", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -162,12 +163,26 @@ describe("/api/geo/address-suggestions", () => {
     );
     const body = await response.json();
 
-    expect(body.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: "12 Rue de Rivoli, 75004 Paris" }),
-      expect.objectContaining({ label: "Rivoli complément" }),
-    ]));
+    expect(body.items).toEqual([expect.objectContaining({ label: "Rivoli complément" })]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[0]).toContain("photon.komoot.io/api");
+  });
+
+  it("starts Photon before a pending Geoplateforme request completes", async () => {
+    let resolveIgn!: (response: Response) => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes("data.geopf.fr")) {
+        return new Promise<Response>((resolve) => { resolveIgn = resolve; });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ features: [] }) } as Response);
+    });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    const responsePromise = GET(new Request("http://localhost/api/geo/address-suggestions?q=Luxembourg&country=FR"));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 500 });
+    resolveIgn({ ok: true, json: async () => ({ results: [] }) } as Response);
+
+    await expect(responsePromise.then((response) => response.json())).resolves.toMatchObject({ status: "ok", items: [] });
   });
 
   it("keeps Photon reachable after Geoplateforme times out", async () => {
@@ -232,17 +247,21 @@ describe("/api/geo/address-suggestions", () => {
     expect(body.items.filter((item: { label: string }) => item.label.toLowerCase() === "point utile")).toHaveLength(1);
   });
 
-  it("returns a safe empty response when the remote provider fails or returns a non-success status", async () => {
-    const fetchMock = vi.fn().mockRejectedValueOnce(new Error("remote provider detail"));
+  it("distinguishes provider outage from a successful empty search and never caches failures", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("remote provider detail"));
     vi.stubGlobal("fetch", fetchMock as typeof fetch);
     const failed = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Unknown&limit=3"));
     expect(failed.status).toBe(200);
-    expect(await failed.json()).toMatchObject({ status: "ok", query: "Unknown", items: [] });
+    expect(await failed.json()).toMatchObject({ status: "unavailable", query: "Unknown", items: [] });
+    expect(failed.headers.get("cache-control")).toBe("no-store");
 
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ results: [] }) });
+    fetchMock.mockReset()
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ results: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [] }) });
     const nonSuccess = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Remote&limit=3"));
     expect(nonSuccess.status).toBe(200);
-    expect((await nonSuccess.json()).items).toEqual([]);
+    expect(await nonSuccess.json()).toMatchObject({ status: "ok", query: "Remote", items: [] });
+    expect(nonSuccess.headers.get("cache-control")).toContain("private");
   });
 
   it("falls back to Photon when Geoplateforme throws", async () => {
@@ -353,7 +372,7 @@ describe("/api/geo/address-suggestions", () => {
     expect(body.items).toEqual([
       expect.objectContaining({
         label: "Québec",
-        subtitle: "Québec",
+        subtitle: "Québec · Canada",
         latitude: 46.8139,
         longitude: -71.208,
       }),

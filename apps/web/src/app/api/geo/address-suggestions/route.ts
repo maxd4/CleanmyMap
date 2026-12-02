@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  getLocalGeoAddressSuggestions,
-  mergeGeoAddressSuggestions,
-  type GeoAddressSuggestion,
-} from "@/lib/geo/address-suggestions";
+import { mergeGeoAddressSuggestions, type GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
 import {
   buildPhotonSearchUrl,
   isWithinFranceTerritoryBounds,
@@ -16,8 +12,12 @@ import { withServerRateLimit } from "@/lib/rate-limit/server";
 export const runtime = "nodejs";
 const ADDRESS_SUGGESTIONS_CACHE_HEADERS = {
   "Cache-Control": "private, max-age=30, stale-while-revalidate=120",
+  Vary: "Accept-Language",
 };
 const ADDRESS_SUGGESTIONS_TIMEOUT_MS = 4_000;
+const PROVIDER_RESULT_LIMIT = 8;
+
+type ProviderResult = { available: true; items: GeoAddressSuggestion[] } | { available: false; items: [] };
 
 type GeoplateformeCompletionResult = {
   x?: number;
@@ -34,143 +34,8 @@ type GeoplateformeCompletionResult = {
   oldcity?: string;
 };
 
-function parseLimit(value: string | null): number {
-  const parsed = Number.parseInt(value ?? "", 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return 6;
-  }
-  return Math.min(8, parsed);
-}
-
-function buildGeoplateformeCompletionUrl(query: string, limit: number): string | null {
-  const normalizedQuery = query.trim();
-  if (!normalizedQuery) {
-    return null;
-  }
-
-  const params = new URLSearchParams({
-    text: normalizedQuery,
-    type: "StreetAddress,PositionOfInterest",
-    maximumResponses: String(Math.max(1, Math.min(8, Math.trunc(limit) || 1))),
-    terr: "METROPOLE",
-  });
-
-  return `https://data.geopf.fr/geocodage/completion/?${params.toString()}`;
-}
-
-function cleanLabelPart(value: string | undefined): string {
-  return value?.trim().replace(/\s+/g, " ") ?? "";
-}
-
-function formatGeoplateformeLabel(result: GeoplateformeCompletionResult): string {
-  return (
-    cleanLabelPart(result.fulltext) ||
-    cleanLabelPart(result.names?.[0]) ||
-    cleanLabelPart(result.city) ||
-    cleanLabelPart(result.kind) ||
-    "Lieu sans libellé"
-  );
-}
-
-function formatGeoplateformeSubtitle(result: GeoplateformeCompletionResult): string {
-  const parts: string[] = [];
-  const postcode = cleanLabelPart(result.zipcode);
-  const city = cleanLabelPart(result.city || result.oldcity);
-  const kind = cleanLabelPart(result.kind);
-  const poiType = result.poiType?.filter(Boolean).join(" · ");
-
-  if (postcode || city) {
-    parts.push([postcode, city].filter(Boolean).join(" "));
-  }
-
-  if (kind && kind !== city) {
-    parts.push(kind);
-  }
-
-  if (poiType && poiType !== kind) {
-    parts.push(poiType);
-  }
-
-  if (parts.length === 0 && result.country) {
-    parts.push(result.country);
-  }
-
-  return parts.join(" · ");
-}
-
-function formatGeoplateformeImportance(result: GeoplateformeCompletionResult): number | null {
-  if (typeof result.classification === "number" && Number.isFinite(result.classification)) {
-    return 1 / Math.max(1, result.classification);
-  }
-
-  return null;
-}
-
-async function loadCachedRemoteAddressSuggestions(
-  query: string,
-  limit: number,
-): Promise<GeoAddressSuggestion[]> {
-  const geoplateformeUrl = buildGeoplateformeCompletionUrl(query, limit);
-  if (!geoplateformeUrl) {
-    return [];
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), ADDRESS_SUGGESTIONS_TIMEOUT_MS);
-  try {
-    const response = await fetch(geoplateformeUrl, {
-      headers: {
-        Accept: "application/json",
-      },
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      return [];
-    }
-    const data = (await response.json()) as { results?: GeoplateformeCompletionResult[] };
-    const seen = new Set<string>();
-    const items: GeoAddressSuggestion[] = [];
-
-    for (const item of data.results ?? []) {
-      if (
-        typeof item.x !== "number" ||
-        typeof item.y !== "number" ||
-        !Number.isFinite(item.x) ||
-        !Number.isFinite(item.y) ||
-        !isWithinFranceTerritoryBounds(item.y, item.x)
-      ) {
-        continue;
-      }
-
-      const label = formatGeoplateformeLabel(item);
-      const normalizedLabel = label.toLowerCase();
-      if (seen.has(normalizedLabel)) {
-        continue;
-      }
-      seen.add(normalizedLabel);
-
-      items.push({
-        label,
-        subtitle: formatGeoplateformeSubtitle(item),
-        latitude: item.y,
-        longitude: item.x,
-        importance: formatGeoplateformeImportance(item),
-      });
-    }
-
-    items.sort((left, right) => (right.importance ?? 0) - (left.importance ?? 0));
-    return items;
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 type PhotonFeature = {
-  geometry?: {
-    coordinates?: unknown;
-  };
+  geometry?: { coordinates?: unknown };
   properties?: {
     name?: unknown;
     street?: unknown;
@@ -179,151 +44,199 @@ type PhotonFeature = {
     city?: unknown;
     town?: unknown;
     village?: unknown;
+    district?: unknown;
     state?: unknown;
     country?: unknown;
     countrycode?: unknown;
+    osm_value?: unknown;
   };
 };
 
-function formatPhotonSubtitle(result: PhotonFeature): string {
-  const address = result.properties ?? {};
-  return [
-    address.city,
-    address.town,
-    address.village,
-    address.state,
-    address.country,
-  ]
-    .find((value) => typeof value === "string" && value.trim()) as string | undefined ?? "";
+function parseLimit(value: string | null): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 6;
+  return Math.min(8, parsed);
 }
 
-function formatPhotonLabel(result: PhotonFeature): string {
-  const properties = result.properties ?? {};
-  const street = [properties.housenumber, properties.street]
-    .filter((part) => typeof part === "string" && part.trim())
-    .join(" ");
-  const primary = [properties.name, street, properties.city, properties.town, properties.village]
-    .find((part) => typeof part === "string" && part.trim());
-  const locality = [properties.postcode, properties.city ?? properties.town ?? properties.village]
-    .filter((part) => typeof part === "string" && part.trim())
-    .join(" ");
-  return [primary, locality && locality !== primary ? locality : null]
+function cleanLabelPart(value: string | undefined): string {
+  return value?.trim().replace(/\s+/g, " ") ?? "";
+}
+
+function formatGeoplateformeLabel(result: GeoplateformeCompletionResult): string {
+  return cleanLabelPart(result.fulltext)
+    || cleanLabelPart(result.names?.[0])
+    || cleanLabelPart(result.city)
+    || cleanLabelPart(result.kind)
+    || "Lieu sans libellé";
+}
+
+function formatGeoplateformeSubtitle(result: GeoplateformeCompletionResult): string {
+  const postcode = cleanLabelPart(result.zipcode);
+  const city = cleanLabelPart(result.city || result.oldcity);
+  const kind = cleanLabelPart(result.kind);
+  const poiType = result.poiType?.filter(Boolean).join(" · ");
+  const parts = [
+    postcode || city ? [postcode, city].filter(Boolean).join(" ") : "",
+    kind && kind !== city ? kind : "",
+    poiType && poiType !== kind ? poiType : "",
+  ].filter(Boolean);
+  return parts.join(" · ") || result.country || "";
+}
+
+function formatGeoplateformeImportance(result: GeoplateformeCompletionResult): number | null {
+  return typeof result.classification === "number" && Number.isFinite(result.classification)
+    ? 1 / Math.max(1, result.classification)
+    : null;
+}
+
+function buildGeoplateformeCompletionUrl(query: string, limit: number): string {
+  const params = new URLSearchParams({
+    text: query,
+    type: "StreetAddress,PositionOfInterest",
+    maximumResponses: String(Math.max(1, Math.min(PROVIDER_RESULT_LIMIT, limit))),
+    terr: "METROPOLE",
+  });
+  return `https://data.geopf.fr/geocodage/completion/?${params.toString()}`;
+}
+
+function requestHeaders(languageHeader: string): HeadersInit {
+  return { Accept: "application/json", ...(languageHeader ? { "Accept-Language": languageHeader } : {}) };
+}
+
+async function loadFranceAddressSuggestions(query: string, limit: number, languageHeader: string): Promise<ProviderResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ADDRESS_SUGGESTIONS_TIMEOUT_MS);
+  try {
+    const response = await fetch(buildGeoplateformeCompletionUrl(query, limit), {
+      headers: requestHeaders(languageHeader),
+      signal: controller.signal,
+    });
+    if (!response.ok) return { available: false, items: [] };
+    const payload = await response.json() as { results?: GeoplateformeCompletionResult[] };
+    if (!Array.isArray(payload.results)) return { available: false, items: [] };
+
+    const items = payload.results.flatMap((result) => {
+      if (typeof result.x !== "number" || typeof result.y !== "number"
+        || !Number.isFinite(result.x) || !Number.isFinite(result.y)
+        || !isWithinFranceTerritoryBounds(result.y, result.x)) return [];
+      const label = formatGeoplateformeLabel(result);
+      return [{
+        label,
+        matchName: cleanLabelPart(result.names?.[0]) || label.split(",")[0],
+        subtitle: formatGeoplateformeSubtitle(result),
+        latitude: result.y,
+        longitude: result.x,
+        importance: formatGeoplateformeImportance(result),
+      } satisfies GeoAddressSuggestion];
+    });
+    return { available: true, items };
+  } catch {
+    return { available: false, items: [] };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function asText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function formatPhotonLabel(feature: PhotonFeature): string {
+  const properties = feature.properties ?? {};
+  const number = asText(properties.housenumber);
+  const street = asText(properties.street);
+  const numberedStreet = [number, street].filter(Boolean).join(" ");
+  const name = asText(properties.name);
+  const city = asText(properties.city) || asText(properties.town) || asText(properties.village);
+  const primary = numberedStreet || name || street || city;
+  const locality = [asText(properties.postcode), city].filter(Boolean).join(" ");
+  return [primary, locality && locality.toLowerCase() !== primary.toLowerCase() ? locality : ""]
     .filter(Boolean)
     .join(", ") || "Lieu sans libellé";
 }
 
-function countryDisplayName(countryCode: CountryCode): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(countryCode) ?? countryCode;
-  } catch {
-    return countryCode;
-  }
+function formatPhotonSubtitle(feature: PhotonFeature): string {
+  const properties = feature.properties ?? {};
+  return [
+    asText(properties.district),
+    asText(properties.city) || asText(properties.town) || asText(properties.village),
+    asText(properties.state),
+    asText(properties.osm_value),
+    asText(properties.country),
+  ].filter(Boolean).join(" · ");
+}
+
+function getPreferredLanguage(languageHeader: string): string | undefined {
+  const firstLanguage = languageHeader.split(",", 1)[0]?.trim().split(";", 1)[0]?.trim();
+  const language = firstLanguage?.split("-", 1)[0]?.toLowerCase();
+  return language && /^[a-z]{2,3}$/.test(language) ? language : undefined;
 }
 
 async function loadPhotonAddressSuggestions(
   query: string,
   limit: number,
   countryCode: CountryCode,
-): Promise<GeoAddressSuggestion[]> {
-  const endpoint = buildPhotonSearchUrl(
-    query,
-    limit,
-    countryDisplayName(countryCode),
-  );
-  if (!endpoint) return [];
+  languageHeader: string,
+): Promise<ProviderResult> {
+  const endpoint = buildPhotonSearchUrl(query, limit, {
+    countryCode,
+    language: getPreferredLanguage(languageHeader),
+  });
+  if (!endpoint) return { available: true, items: [] };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ADDRESS_SUGGESTIONS_TIMEOUT_MS);
   try {
-    const response = await fetch(endpoint, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) return [];
-
-    const payload = (await response.json()) as { features?: PhotonFeature[] };
-    return (payload.features ?? []).flatMap((result) => {
-      if (!matchesPhotonCountry(result, countryCode)) {
-        return [];
-      }
-      const coordinates = parsePhotonCoordinates(result);
+    const response = await fetch(endpoint, { headers: requestHeaders(languageHeader), signal: controller.signal });
+    if (!response.ok) return { available: false, items: [] };
+    const payload = await response.json() as { features?: PhotonFeature[] };
+    if (!Array.isArray(payload.features)) return { available: false, items: [] };
+    const items = payload.features.flatMap((feature) => {
+      if (!matchesPhotonCountry(feature, countryCode)) return [];
+      const coordinates = parsePhotonCoordinates(feature);
       if (!coordinates) return [];
+      const properties = feature.properties ?? {};
+      const matchName = asText(properties.name) || asText(properties.street) || asText(properties.housenumber);
       return [{
-        label: formatPhotonLabel(result),
-        subtitle: formatPhotonSubtitle(result),
+        label: formatPhotonLabel(feature),
+        matchName,
+        subtitle: formatPhotonSubtitle(feature),
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
         importance: null,
       } satisfies GeoAddressSuggestion];
     });
+    return { available: true, items };
   } catch {
-    return [];
+    return { available: false, items: [] };
   } finally {
     clearTimeout(timeout);
   }
 }
 
-async function loadFranceAddressSuggestions(
-  query: string,
-  limit: number,
-  localSuggestions: GeoAddressSuggestion[],
-): Promise<GeoAddressSuggestion[]> {
-  const frenchSuggestions = await loadCachedRemoteAddressSuggestions(query, limit);
-  const merged = mergeGeoAddressSuggestions(localSuggestions, frenchSuggestions, limit);
-  if (merged.length >= limit) {
-    return merged;
-  }
-
-  return mergeGeoAddressSuggestions(
-    merged,
-    await loadPhotonAddressSuggestions(query, limit - merged.length, DEFAULT_COUNTRY_CODE),
-    limit,
-  );
+function jsonResponse(query: string, status: "ok" | "unavailable", items: GeoAddressSuggestion[]) {
+  return NextResponse.json({ status, query, items }, {
+    headers: status === "ok" ? ADDRESS_SUGGESTIONS_CACHE_HEADERS : { "Cache-Control": "no-store" },
+  });
 }
 
 export async function GET(request: Request) {
   return withServerRateLimit(request, { limit: 60, window: 60 }, async () => {
+    const url = new URL(request.url);
+    const query = url.searchParams.get("q")?.trim() ?? "";
+    const limit = parseLimit(url.searchParams.get("limit"));
+    const countryCode = parseCountryCode(url.searchParams.get("country")) ?? DEFAULT_COUNTRY_CODE;
+    if (query.length < 3) return jsonResponse(query, "ok", []);
 
-  const url = new URL(request.url);
-  const query = url.searchParams.get("q")?.trim() ?? "";
-  const limit = parseLimit(url.searchParams.get("limit"));
-  const countryCode = parseCountryCode(url.searchParams.get("country")) ?? DEFAULT_COUNTRY_CODE;
-
-  if (query.length < 3) {
-    return NextResponse.json({
-      status: "ok",
-      query,
-      items: [],
-    });
-  }
-
-  const localSuggestions = countryCode === DEFAULT_COUNTRY_CODE
-    ? getLocalGeoAddressSuggestions(query, limit)
-    : [];
-
-  try {
-    const remoteSuggestions = countryCode === DEFAULT_COUNTRY_CODE
-      ? localSuggestions.length >= limit
-        ? []
-        : await loadFranceAddressSuggestions(query, limit, localSuggestions)
-      : await loadPhotonAddressSuggestions(query, limit, countryCode);
-    const items = mergeGeoAddressSuggestions(localSuggestions, remoteSuggestions, limit);
-
-    return NextResponse.json({
-      status: "ok",
-      query,
-      items,
-    }, {
-      headers: ADDRESS_SUGGESTIONS_CACHE_HEADERS,
-    });
-  } catch {
-    return NextResponse.json({
-      status: "ok",
-      query,
-      items: [],
-    }, {
-      headers: ADDRESS_SUGGESTIONS_CACHE_HEADERS,
-    });
-  }
+    const languageHeader = request.headers.get("accept-language") ?? "";
+    const [franceResult, photonResult] = await Promise.all([
+      countryCode === DEFAULT_COUNTRY_CODE
+        ? loadFranceAddressSuggestions(query, PROVIDER_RESULT_LIMIT, languageHeader)
+        : Promise.resolve(null),
+      loadPhotonAddressSuggestions(query, PROVIDER_RESULT_LIMIT, countryCode, languageHeader),
+    ]);
+    const items = mergeGeoAddressSuggestions([], [...photonResult.items, ...(franceResult?.items ?? [])], limit, query);
+    if (!franceResult?.available && !photonResult.available) return jsonResponse(query, "unavailable", []);
+    return jsonResponse(query, "ok", items);
   });
 }

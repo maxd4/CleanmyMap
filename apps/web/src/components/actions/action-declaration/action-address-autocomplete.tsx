@@ -83,21 +83,8 @@ export function ActionAddressAutocomplete({
           <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-[1.35rem] border border-emerald-200/80 bg-white shadow-[0_22px_44px_-24px_rgba(16,24,40,0.35)]">
             <div className="border-b border-emerald-100 bg-[#F7FCF9] px-4 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-950">{helperText}</div>
             <div id={behavior.listboxId} role="listbox" className="max-h-72 overflow-auto p-1.5">
-              {behavior.trimmedValue ? <button
-                id={`${behavior.listboxId}-option-0`}
-                type="button"
-                role="option"
-                aria-selected={behavior.highlightedIndex === 0}
-                onMouseDown={(event) => { event.preventDefault(); behavior.selectFreeAddress(); }}
-                onMouseEnter={() => behavior.setHighlightedIndex(0)}
-                className={cn("block w-full rounded-[1rem] px-3 py-2.5 text-left text-sm font-semibold text-amber-900 transition-colors", behavior.highlightedIndex === 0 ? "bg-amber-50" : "hover:bg-amber-50/70")}
-              >Utiliser « {behavior.trimmedValue} » · Adresse sans coordonnées</button> : null}
-              {behavior.suggestions.length === 0 ? (
-                <div className="px-4 py-3 text-sm text-emerald-950">
-                  {behavior.trimmedValue.length < 3 ? "Tapez au moins 3 caractères pour obtenir des adresses exactes." : "Aucune adresse exacte trouvée pour cette saisie."}
-                </div>
-              ) : behavior.suggestions.map((suggestion, index) => {
-                const optionIndex = index + 1;
+              {behavior.suggestions.map((suggestion, index) => {
+                const optionIndex = index;
                 const isHighlighted = optionIndex === behavior.highlightedIndex;
                 return (
                   <button
@@ -118,6 +105,24 @@ export function ActionAddressAutocomplete({
                   </button>
                 );
               })}
+              {behavior.searchState !== "results" ? <div role="status" className="px-4 py-3 text-sm text-slate-700">
+                {behavior.searchState === "loading"
+                  ? "Recherche des lieux en cours…"
+                  : behavior.searchState === "unavailable"
+                    ? "Les fournisseurs sont indisponibles. Vous pouvez saisir le lieu librement."
+                    : behavior.searchState === "empty"
+                      ? "Aucun lieu trouvé. Vous pouvez saisir le lieu librement."
+                      : "Saisissez au moins 3 caractères pour rechercher un lieu."}
+              </div> : null}
+              {behavior.trimmedValue ? <button
+                id={`${behavior.listboxId}-option-${behavior.suggestions.length}`}
+                type="button"
+                role="option"
+                aria-selected={behavior.highlightedIndex === behavior.suggestions.length}
+                onMouseDown={(event) => { event.preventDefault(); behavior.selectFreeAddress(); }}
+                onMouseEnter={() => behavior.setHighlightedIndex(behavior.suggestions.length)}
+                className={cn("block w-full rounded-[1rem] px-3 py-2.5 text-left text-sm font-semibold text-amber-900 transition-colors", behavior.highlightedIndex === behavior.suggestions.length ? "bg-amber-50" : "hover:bg-amber-50/70")}
+              >Utiliser « {behavior.trimmedValue} » · Sans coordonnées</button> : null}
             </div>
           </div>
         ) : null}

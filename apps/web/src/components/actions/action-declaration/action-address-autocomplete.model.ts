@@ -6,7 +6,7 @@ import {
 import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
 
 type AddressSuggestionsResponse = {
-  status: "ok";
+  status: "ok" | "unavailable";
   query: string;
   items: GeoAddressSuggestion[];
 };
@@ -57,10 +57,13 @@ export async function loadRemoteAddressSuggestionsWithStatus({
     if (signal.aborted) {
       return { status: "aborted", items: [] };
     }
+    if (data.status !== "ok") {
+      return { status: "error", items: effectiveLocalSuggestions };
+    }
 
     return {
       status: "ok",
-      items: mergeGeoAddressSuggestions(effectiveLocalSuggestions, data.items ?? [], 6),
+      items: mergeGeoAddressSuggestions(effectiveLocalSuggestions, data.items ?? [], 6, query),
     };
   } catch {
     return signal.aborted
