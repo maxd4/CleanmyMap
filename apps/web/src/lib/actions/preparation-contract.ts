@@ -47,6 +47,43 @@ export type ActionEquipmentAvailabilityKey = Extract<
   (typeof ACTION_EQUIPMENT_INVENTORY)[number],
   { kind: "availability" }
 >["key"];
+
+export const ACTION_EQUIPMENT_NEED_CATALOG = ACTION_EQUIPMENT_INVENTORY
+  .filter((option): option is Extract<(typeof ACTION_EQUIPMENT_INVENTORY)[number], { kind: "quantity" }> => option.kind === "quantity")
+  .map(({ key, label }) => ({ key, label }));
+export type ActionEquipmentNeedCatalogKey = Extract<(typeof ACTION_EQUIPMENT_INVENTORY)[number], { kind: "quantity" }>["key"];
+export type ActionEquipmentNeed = {
+  id: string;
+  catalogKey: ActionEquipmentNeedCatalogKey | null;
+  label: string;
+  quantity: number;
+};
+
+export function normalizeActionEquipmentNeeds(value: unknown): ActionEquipmentNeed[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const seenIds = new Set<string>();
+  const seenCatalog = new Set<string>();
+  const seenCustomLabels = new Set<string>();
+  const items = value.flatMap((raw): ActionEquipmentNeed[] => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+    const item = raw as Record<string, unknown>;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const catalog = ACTION_EQUIPMENT_NEED_CATALOG.find((option) => option.key === item.catalogKey);
+    const label = catalog?.label ?? (typeof item.label === "string" ? item.label.trim() : "");
+    const quantity = item.quantity;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+      || seenIds.has(id) || !label || label.length > 120 || typeof quantity !== "number"
+      || !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) return [];
+    if (catalog && seenCatalog.has(catalog.key)) return [];
+    const customLabelKey = catalog ? null : label.toLocaleLowerCase("fr-FR");
+    if (customLabelKey && seenCustomLabels.has(customLabelKey)) return [];
+    seenIds.add(id);
+    if (catalog) seenCatalog.add(catalog.key);
+    if (customLabelKey) seenCustomLabels.add(customLabelKey);
+    return [{ id, catalogKey: catalog?.key ?? null, label, quantity }];
+  }).slice(0, 30);
+  return items;
+}
 export type ActionEquipmentInventory = Partial<Record<ActionEquipmentQuantityKey, number>> &
   Partial<Record<ActionEquipmentAvailabilityKey, boolean>>;
 

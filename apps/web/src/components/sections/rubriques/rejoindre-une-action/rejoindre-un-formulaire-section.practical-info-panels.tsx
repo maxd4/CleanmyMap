@@ -91,6 +91,7 @@ export function CataloguePracticalInformation({
           values={info.derivedMaterials}
           empty={empty}
         />
+        {info.equipmentNeeds?.length ? <div className="space-y-1"><dt className="text-xs font-semibold text-emerald-900">{fr ? "Quantités recherchées" : "Requested quantities"}</dt><dd><ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-emerald-950">{info.equipmentNeeds.map((need) => <li key={`${need.label}-${need.quantity}`}>{need.label} · {need.quantity}</li>)}</ul></dd></div> : null}
       </dl>
     </div>
   );

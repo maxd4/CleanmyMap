@@ -81,6 +81,11 @@ describe("public action practical information", () => {
         luggageScaleAvailable: true,
         firstAidKitAvailable: false,
       },
+      equipmentNeeds: [
+        { id: "0b89b44f-3282-49e1-9e54-24bdf42abf44", catalogKey: "glovesPairs", label: "Paires de gants", quantity: 24 },
+        { id: "6f4835c9-90df-4f12-9359-5fb7a8479113", catalogKey: null, label: "Pinces télescopiques", quantity: 3 },
+        { id: "a7e1d4fb-55d4-43db-a532-17f1dd54fc14", catalogKey: null, label: "Ignore", quantity: 0 },
+      ],
       refreshmentsProvided: {
         waterDuringAction: true,
         drinksAfterAction: false,
@@ -97,6 +102,8 @@ describe("public action practical information", () => {
     expect(result.suggestedMaterials).toEqual(["Gants", "Pinces"]);
     expect(result.equipmentProvided).toEqual(["Sacs poubelles : 12", "Pèse-bagage"]);
     expect(result.equipmentNotProvided).toEqual(["Paires de gants : aucune unité fournie"]);
+    expect(result.equipmentNeeds).toEqual([{ label: "Paires de gants", quantity: 24 }, { label: "Pinces télescopiques", quantity: 3 }]);
+    expect(JSON.stringify(result.equipmentNeeds)).not.toContain("0b89b44f-3282-49e1-9e54-24bdf42abf44");
     expect(result.refreshmentsProvided).toEqual(["Eau fournie pendant l'action", "Collation prévue après l'action"]);
     expect(result.accessibilityStatus).toBe("conditions_reported");
     expect(result.participantMessage).toBe("Rendez-vous devant la grille.");
@@ -121,6 +128,7 @@ describe("public action practical information", () => {
       materialsProvided: null,
       suggestedMaterials: [],
       equipmentProvided: [],
+      equipmentNeeds: [],
       equipmentNotProvided: [],
       refreshmentsProvided: [],
       volunteerChecklist: {

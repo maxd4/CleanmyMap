@@ -216,6 +216,8 @@ export type ActionPreparationData = {
   suggestedMaterials?: ActionMaterialSuggestion[];
   /** Structured equipment availability; omitted fields remain unknown. */
   equipmentInventory?: ActionEquipmentInventory;
+  /** Quantified equipment requested from volunteers; promises are stored separately. */
+  equipmentNeeds?: import("./preparation-contract").ActionEquipmentNeed[];
   /** Independent refreshment announcements; omitted fields remain unknown. */
   refreshmentsProvided?: ActionRefreshmentsProvided;
   participantMessage?: string;

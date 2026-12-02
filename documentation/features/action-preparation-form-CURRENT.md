@@ -3,8 +3,9 @@
 ## Portée
 
 Cette fiche décrit la composition de préparation de l’action et les composants
-qui en portent les champs. Elle ne modifie aucun contrat serveur : les valeurs
-restent dans `FormState` et suivent les conversions et validations existantes.
+qui en portent les champs. Les besoins quantifiés sont projetés depuis le
+formulaire vers un registre persistant; les engagements et réceptions ont des
+contrats distincts.
 
 ## Présentation
 
@@ -22,6 +23,18 @@ restent dans `FormState` et suivent les conversions et validations existantes.
 - La météo reste consultable depuis son point d’entrée de préparation existant.
   L’aperçu avant publication affiche l’état ou les recommandations sans ajouter
   un second bouton de demande.
+- Le formulaire permet d'énumérer les besoins matériels quantifiables du
+  catalogue `ACTION_EQUIPMENT_INVENTORY` ou avec un libellé personnalisé. Chaque besoin
+  conserve un identifiant stable, une quantité demandée et une projection
+  publique limitée au libellé et à la quantité.
+- Les engagements sont modifiables ou retirables par leur bénévole authentifié.
+  Les organisateurs autorisés voient uniquement les agrégats, le restant à
+  couvrir et la quantité réellement reçue. Les identités et engagements
+  individuels restent privés. Les engagements ne valent jamais présence ni
+  réception; l'annulation d'une action les retire.
+- Le champ libre « Matériel conseillé supplémentaire » reste distinct des
+  besoins quantifiés. L'inventaire historique détaillé et la checklist
+  opérationnelle restent séparés de ces besoins.
 
 ## Coordination et participants
 
@@ -39,8 +52,11 @@ restent dans `FormState` et suivent les conversions et validations existantes.
 Les champs `placeType`, `estimatedDifficulty`, `wasteCategories`,
 `safetyInstructions`, les champs `accessibility*`, `participantMessage` et
 `logisticsNotes` conservent leurs identifiants, valeurs et conversions. Les
-équipes, inscriptions, invitations, matériel et checklist gardent leurs
-contrats distincts ; seule leur présentation ou leur point d’entrée est déplacé.
+équipes, inscriptions, invitations, inventaire historique et checklist gardent
+leurs contrats distincts. La migration forward-only
+`20261202000011_action_equipment_needs_and_commitments.sql` ajoute le registre
+des besoins, engagements et réceptions, avec synchronisation atomique du JSON
+de préparation et RPC serveur privées.
 
 ## Composants concernés
 
@@ -49,6 +65,9 @@ contrats distincts ; seule leur présentation ou leur point d’entrée est dép
 - `preparation-accessibility-fields.tsx`
 - `preparation-and-safety-section.tsx`
 - `team-logistics-section.tsx` (composition des champs de préparation partagés)
+- `preparation-equipment-needs-fields.tsx` (besoins quantifiés au brouillon)
+- `action-equipment-needs-panel.tsx` (engagements bénévoles et suivi organisateur)
+- `group-participation-public-projection.ts` (seule projection publique des quantités)
 - `action-before-verification-section.tsx` (aperçu météo sans second point d’entrée)
 - `essential-action-section.tsx` (point d’entrée coordination dans la définition)
 - `form-status-views.tsx` (registre disponible après le premier enregistrement)

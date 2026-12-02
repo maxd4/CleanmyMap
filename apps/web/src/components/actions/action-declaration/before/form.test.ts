@@ -286,8 +286,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("bonbonnes et récipients sous pression");
     expect(html).toContain("Balisser");
     expect(html).toContain("Consignes particulières");
-    expect(html).toContain("Matériel ou contribution annoncée sur place");
-    expect(html).toContain("Autre matériel (facultatif)");
+    expect(html).toContain("Matériel conseillé supplémentaire");
     expect(html).toContain("Précisions d&#x27;accessibilité");
     expect(html).toContain("Déroulement opérationnel");
     expect(html).toContain('class="cmm-disclosure"');
@@ -299,10 +298,8 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("min-h-[132px]");
     expect(html).toContain('data-cmm-field-control="textarea"');
     expect(html).toContain('data-cmm-field-control="select"');
-    expect(html).toContain("Équipements quantifiables");
-    expect(html).toContain("Paires de gants");
-    expect(html).toContain("Convivialité");
-    expect(html).toContain('data-testid="preparation-equipment-summary"');
+    expect(html).toContain("Matériel nécessaire");
+    expect(html).toContain("Choisir dans le catalogue");
     expect(html).not.toContain("Aperçu déclaré");
   });
 
@@ -438,7 +435,7 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    expect(html.indexOf("Matériel avancé")).toBeLessThan(html.indexOf("Sécurité et accessibilité"));
+    expect(html).not.toContain("Matériel avancé");
     expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Logistique et checklist"));
     expect(html).not.toContain("Partenaires et comptes associés");
     expect(html).not.toContain("Inscriptions des bénévoles");

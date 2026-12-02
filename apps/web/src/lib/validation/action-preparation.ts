@@ -21,6 +21,7 @@ import {
   ACTION_EQUIPMENT_INVENTORY,
   ACTION_MATERIAL_SUGGESTIONS,
   ACTION_REFRESHMENT_OPTIONS,
+  ACTION_EQUIPMENT_NEED_CATALOG,
   isActionMaterialSuggestion,
 } from "@/lib/actions/preparation-contract";
 import { ACTION_FIELD_ROLE_OPTIONS as FIELD_ROLE_OPTIONS } from "@/lib/actions/field-roles";
@@ -69,6 +70,27 @@ const equipmentInventorySchema = z.object({
   ...Object.fromEntries(equipmentQuantityKeys.map((key) => [key, z.number().int().min(0).max(10_000).optional()])),
   ...Object.fromEntries(equipmentAvailabilityKeys.map((key) => [key, z.boolean().optional()])),
 }).strict();
+const equipmentNeedsSchema = z.array(z.object({
+  id: z.string().uuid(),
+  catalogKey: z.enum(ACTION_EQUIPMENT_NEED_CATALOG.map((item) => item.key) as [typeof ACTION_EQUIPMENT_NEED_CATALOG[number]["key"], ...typeof ACTION_EQUIPMENT_NEED_CATALOG[number]["key"][]]).nullable(),
+  label: z.string().trim().min(1).max(120),
+  quantity: z.number().int().min(1).max(10000),
+}).strict()).max(30).superRefine((items, ctx) => {
+  const ids = new Set<string>();
+  const keys = new Set<string>();
+  const customLabels = new Set<string>();
+  items.forEach((item, index) => {
+    if (ids.has(item.id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, "id"], message: "Identifiant de besoin dupliqué." });
+    ids.add(item.id);
+    if (item.catalogKey && keys.has(item.catalogKey)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, "catalogKey"], message: "Équipement du catalogue dupliqué." });
+    if (item.catalogKey) keys.add(item.catalogKey);
+    if (!item.catalogKey) {
+      const label = item.label.trim().toLocaleLowerCase("fr-FR");
+      if (customLabels.has(label)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, "label"], message: "Équipement personnalisé dupliqué." });
+      customLabels.add(label);
+    }
+  });
+});
 const refreshmentsProvidedSchema = z.object(
   Object.fromEntries(ACTION_REFRESHMENT_OPTIONS.map(({ key }) => [key, z.boolean().optional()])),
 ).strict() as z.ZodType<ActionRefreshmentsProvided>;
@@ -145,6 +167,7 @@ export const preparationDataSchema = z
     materialsProvided: z.string().max(2000).optional(),
     suggestedMaterials: z.array(materialSuggestionSchema).max(ACTION_MATERIAL_SUGGESTIONS.length).optional(),
     equipmentInventory: equipmentInventorySchema.optional(),
+    equipmentNeeds: equipmentNeedsSchema.optional(),
     refreshmentsProvided: refreshmentsProvidedSchema.optional(),
     participantMessage: z.string().max(2000).optional(),
     ...preparationFormalitiesSchemaFields,

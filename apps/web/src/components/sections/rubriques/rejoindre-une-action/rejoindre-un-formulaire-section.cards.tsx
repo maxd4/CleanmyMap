@@ -14,6 +14,7 @@ import { buildCommunityEventHref } from "@/lib/community/event-links";
 import { ActionBuddyPanel } from "../action-buddy-panel";
 import { ActionAccessibilitySupportPanel } from "../action-accessibility-support-panel";
 import { ActionRidesPanel } from "../action-rides-panel";
+import { ActionEquipmentNeedsPanel } from "@/components/actions/action-equipment-needs-panel";
 
 export function PillBadge({
   tone,
@@ -272,6 +273,7 @@ export function ActionCard({
       </div>
 
       <ActionPracticalInformation info={item.practicalInfo} fr={fr} />
+      {authenticated && item.practicalInfo.equipmentNeeds?.length ? <ActionEquipmentNeedsPanel actionId={item.id} authenticated fr={fr} /> : null}
 
       {isPreAction ? <ActionAccessibilitySupportPanel
         actionId={item.id}

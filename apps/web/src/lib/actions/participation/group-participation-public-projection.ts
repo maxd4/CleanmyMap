@@ -38,6 +38,8 @@ export type PublicActionPracticalInformation = {
   suggestedMaterials?: string[];
   equipmentProvided: string[];
   equipmentNotProvided?: string[];
+  /** Requested quantities only; individual volunteer commitments stay private. */
+  equipmentNeeds?: { label: string; quantity: number }[];
   refreshmentsProvided: string[];
   volunteerChecklist?: ActionVolunteerChecklistPublic;
   participantMessage: string | null;
@@ -111,6 +113,17 @@ function buildPublicRefreshments(preparationData: ActionPreparationData | null |
   return ACTION_REFRESHMENT_OPTIONS.flatMap((option) => refreshments[option.key] ? [option.label] : []);
 }
 
+function buildPublicEquipmentNeeds(preparationData: ActionPreparationData | null | undefined) {
+  const items = Array.isArray(preparationData?.equipmentNeeds) ? preparationData.equipmentNeeds : [];
+  return items.flatMap((item) => {
+    const label = typeof item?.label === "string" ? item.label.trim().slice(0, 120) : "";
+    const quantity = item?.quantity;
+    return label && Number.isInteger(quantity) && quantity > 0 && quantity <= 10000
+      ? [{ label, quantity }]
+      : [];
+  }).slice(0, 30);
+}
+
 function preparationWeatherContext(
   preparationData: ActionPreparationData | null | undefined,
 ): PlannerWeatherContext | null {
@@ -172,6 +185,7 @@ export function buildPublicActionPracticalInformation(
     suggestedMaterials,
     equipmentProvided: buildPublicEquipment(preparationData),
     equipmentNotProvided: buildPublicEquipmentNotProvided(preparationData),
+    equipmentNeeds: buildPublicEquipmentNeeds(preparationData),
     refreshmentsProvided: buildPublicRefreshments(preparationData),
     volunteerChecklist,
     participantMessage: readPublicText(preparationData?.participantMessage),

@@ -27,6 +27,7 @@ import { estimateButtsWeightKg } from "@/lib/impact/impact-terrain-2026";
 import type {
   ActionAccessibilityStatus,
   ActionEquipmentInventory,
+  ActionEquipmentNeed,
   ActionMaterialSuggestion,
   ActionPreparationChecklistItem,
   ActionOrganizationalRelations,
@@ -89,6 +90,7 @@ export type FormState = {
  materialsProvided: string;
  suggestedMaterials: ActionMaterialSuggestion[];
  equipmentInventory: ActionEquipmentInventory;
+ equipmentNeeds: ActionEquipmentNeed[];
  refreshmentsProvided: ActionRefreshmentsProvided;
  participantMessage: string;
  logisticsNotes: string;
@@ -234,6 +236,7 @@ export const initialState: FormState = {
  materialsProvided:"",
  suggestedMaterials:[],
  equipmentInventory: {},
+  equipmentNeeds: [],
  refreshmentsProvided: {},
  participantMessage:"",
  logisticsNotes:"",

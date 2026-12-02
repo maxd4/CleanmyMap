@@ -5,19 +5,19 @@ import { ActionSafetyGuide } from "@/components/actions/action-safety-guide";
 import type { FormState } from "../model";
 import type { BeforeActionFieldUpdater } from "./model";
 import { PreparationPlanningFields } from "./preparation-planning-fields";
-import { PreparationEquipmentFields } from "./preparation-equipment-fields";
 import { PreparationSecurityFields } from "./preparation-security-fields";
 import { PreparationAccessibilityFields } from "./preparation-accessibility-fields";
 import { PreparationChecklistFields } from "./preparation-checklist-fields";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { PreparationPracticalInformationFields } from "./preparation-and-safety-section";
 import { PreparationMaterialFields } from "./preparation-material-fields";
+import { PreparationEquipmentNeedsFields } from "./preparation-equipment-needs-fields";
 import {
   characterLimitError,
   PREPARATION_FIELD_LIMITS,
 } from "./preparation-field-utils";
 
-type TeamDisclosureId = "equipment" | "safety" | "logistics";
+type TeamDisclosureId = "safety" | "logistics";
 
 function hasAnyFieldIssue(
   validationIssueFields: readonly string[],
@@ -40,16 +40,10 @@ export function TeamLogisticsSection({
   validationIssueFields,
 }: TeamLogisticsSectionProps) {
   const [openDisclosures, setOpenDisclosures] = useState<Record<TeamDisclosureId, boolean>>({
-    equipment: false,
     safety: false,
     logistics: false,
   });
 
-  const equipmentHasError = hasAnyFieldIssue(validationIssueFields, [
-    "materialsProvided", "equipmentInventory", "refreshmentsProvided",
-  ]) || Boolean(
-    characterLimitError(form.materialsProvided, "Le matériel fourni", PREPARATION_FIELD_LIMITS.materialsProvided),
-  );
   const safetyHasError = hasAnyFieldIssue(validationIssueFields, [
     "safetyInstructions", "accessibility", "accessibilityStatus", "accessibilityAlternativeRouteVersionId",
     "accessibilityConditionsSource", "accessibilityConditionsVerifiedAt", "accessibilityPausePlan",
@@ -68,7 +62,6 @@ export function TeamLogisticsSection({
 
   useEffect(() => {
     const errorDisclosures: TeamDisclosureId[] = [];
-    if (equipmentHasError) errorDisclosures.push("equipment");
     if (safetyHasError) errorDisclosures.push("safety");
     if (logisticsHasError) errorDisclosures.push("logistics");
     if (errorDisclosures.length === 0) return;
@@ -86,7 +79,7 @@ export function TeamLogisticsSection({
       }
       return changed ? next : current;
     });
-  }, [equipmentHasError, logisticsHasError, safetyHasError]);
+  }, [logisticsHasError, safetyHasError]);
 
   const toggleDisclosure = (id: TeamDisclosureId, open: boolean) => {
     setOpenDisclosures((current) => current[id] === open ? current : { ...current, [id]: open });
@@ -98,17 +91,7 @@ export function TeamLogisticsSection({
         <PreparationMaterialFields form={form} updateField={updateField} />
         <PreparationPracticalInformationFields form={form} updateField={updateField} />
       </div>
-
-      <CmmDisclosure
-        id="team-logistics-equipment"
-        open={openDisclosures.equipment}
-        onToggle={(open) => toggleDisclosure("equipment", open)}
-        summary="Matériel avancé"
-        tone="emerald"
-        size="md"
-      >
-        <PreparationEquipmentFields form={form} updateField={updateField} includeBringSection={false} />
-      </CmmDisclosure>
+      <PreparationEquipmentNeedsFields form={form} updateField={updateField} />
 
       <CmmDisclosure
         id="team-logistics-safety"

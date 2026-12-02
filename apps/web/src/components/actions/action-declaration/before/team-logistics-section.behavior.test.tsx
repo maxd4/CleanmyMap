@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let host: HTMLDivElement;
 let root: Root;
 
-function renderTeam(form: FormState, validationIssueFields: string[] = [], actionId?: string | null) {
+function renderTeam(form: FormState, validationIssueFields: string[] = []) {
   const updateField = vi.fn();
   const updateFields = vi.fn();
   act(() => {
@@ -25,12 +25,7 @@ function renderTeam(form: FormState, validationIssueFields: string[] = [], actio
         form={form}
         updateField={updateField}
         updateFields={updateFields}
-        userMetadata={{ userId: "user-1", displayName: "Alex Martin" }}
-        showGroupJoinHelp={false}
-        onToggleGroupJoinHelp={vi.fn()}
-        invitationStatuses={[]}
         validationIssueFields={validationIssueFields}
-        actionId={actionId}
       />,
     );
   });
@@ -54,27 +49,59 @@ describe("TeamLogisticsSection", () => {
 
     expect(host.querySelectorAll("#before-materials-complement")).toHaveLength(1);
     expect(host.querySelectorAll("#before-participant-message")).toHaveLength(1);
+    expect(host.querySelectorAll('[data-testid="preparation-equipment-needs"]')).toHaveLength(1);
     expect(host.querySelectorAll("#team-logistics-attendance-registry")).toHaveLength(0);
     expect(host.querySelector("#team-logistics-invitations summary")).toBeNull();
     expect(host.querySelector("#team-logistics-coordination summary")).toBeNull();
-    expect(host.querySelector("#team-logistics-equipment summary")?.textContent).toBe("Matériel avancé");
+    expect(host.querySelector("#team-logistics-equipment summary")).toBeNull();
     expect(Array.from(host.querySelectorAll<HTMLDetailsElement>("#team-logistics-section details")).every((item) => !item.open)).toBe(true);
-    expect(host.querySelector('[data-testid="common-material-choices"]')?.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
+    expect(host.textContent).toContain("Matériel conseillé supplémentaire");
+  });
+
+  it("adds catalog quantities, edits them and removes an equipment need", () => {
+    const form = createInitialFormState("Organisateur", "action");
+    const { updateField } = renderTeam(form);
+    const catalog = Array.from(host.querySelectorAll<HTMLSelectElement>("select")).find((select) =>
+      Array.from(select.options).some((option) => option.value === "glovesPairs"),
+    );
+    expect(catalog).not.toBeNull();
+    act(() => {
+      catalog!.value = "glovesPairs";
+      catalog!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const addCatalogButton = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.trim() === "Ajouter" && !button.disabled);
+    expect(addCatalogButton).toBeDefined();
+    act(() => addCatalogButton!.click());
+    expect(updateField).toHaveBeenCalledWith("equipmentNeeds", [expect.objectContaining({ catalogKey: "glovesPairs", label: "Paires de gants", quantity: 1 })]);
+
+    const need = { id: "0b89b44f-3282-49e1-9e54-24bdf42abf44", catalogKey: "glovesPairs" as const, label: "Paires de gants", quantity: 12 };
+    const edited = createInitialFormState("Organisateur", "action");
+    edited.equipmentNeeds = [need];
+    const edit = renderTeam(edited);
+    const quantity = host.querySelector<HTMLInputElement>('input[aria-label="Quantité nécessaire · Paires de gants"]');
+    expect(quantity).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(quantity, "18");
+      quantity!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(edit.updateField).toHaveBeenCalledWith("equipmentNeeds", [{ ...need, quantity: 18 }]);
+    const removeButton = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.trim() === "Retirer");
+    expect(removeButton).toBeDefined();
+    act(() => removeButton!.click());
+    expect(edit.updateField).toHaveBeenCalledWith("equipmentNeeds", []);
   });
 
   it("keeps safety guidance inside its collapsed, context-sensitive panel", () => {
     renderTeam(createInitialFormState("Organisateur", "action"));
 
-    const mainDisclosures = ["equipment", "safety", "flow"].map((name) =>
+    const mainDisclosures = ["safety", "flow"].map((name) =>
       host.querySelector<HTMLDetailsElement>(`#team-logistics-${name}`),
     ).filter((item): item is HTMLDetailsElement => item !== null);
     expect(mainDisclosures.map((item) => item.id)).toEqual([
-      "team-logistics-equipment",
       "team-logistics-safety",
       "team-logistics-flow",
     ]);
     expect(mainDisclosures.map((item) => item.querySelector("summary")?.textContent?.trim())).toEqual([
-      "Matériel avancé",
       expect.stringContaining("Sécurité et accessibilité"),
       "Logistique et checklist",
     ]);

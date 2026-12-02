@@ -16,6 +16,7 @@ import {
 import {
   normalizeAccessibilityStatus,
   normalizeEquipmentInventory,
+  normalizeActionEquipmentNeeds,
   normalizePreparationChecklist,
   normalizeRefreshmentsProvided,
   normalizeSuggestedMaterials,
@@ -184,6 +185,7 @@ function buildPreparationContentFields(
     materialsProvided: form.materialsProvided.trim() || undefined,
     suggestedMaterials: form.suggestedMaterials.length > 0 ? [...form.suggestedMaterials] : undefined,
     ...(equipmentInventory ? { equipmentInventory } : {}),
+    equipmentNeeds: normalizeActionEquipmentNeeds(form.equipmentNeeds) ?? [],
     ...(refreshmentsProvided ? { refreshmentsProvided } : {}),
     participantMessage: form.participantMessage.trim() || undefined,
     fieldRoleIntentions: buildFieldRoleIntentions(form),
@@ -332,6 +334,7 @@ function buildHydratedDescriptionFields(
       normalizeSuggestedMaterials(preparationData.suggestedMaterials) ?? form.suggestedMaterials,
     equipmentInventory:
       normalizeEquipmentInventory(preparationData.equipmentInventory) ?? form.equipmentInventory,
+    equipmentNeeds: normalizeActionEquipmentNeeds(preparationData.equipmentNeeds) ?? form.equipmentNeeds,
     refreshmentsProvided:
       normalizeRefreshmentsProvided(preparationData.refreshmentsProvided) ?? form.refreshmentsProvided,
     participantMessage: preparationData.participantMessage ?? form.participantMessage,

@@ -13,6 +13,7 @@ import {
   normalizeAssociationSelectionForPrefill,
 } from "@/lib/actions/association-options";
 import type { ActionCreationSectionId } from "@/lib/actions/action-creation-sections";
+import { normalizeActionEquipmentNeeds } from "@/lib/actions/preparation-contract";
 
 export type SelectOption = {
   value: string;
@@ -101,6 +102,7 @@ function preparationDataFrom(source: PublicationSummarySource): ActionPreparatio
     materialsProvided: source.materialsProvided,
     suggestedMaterials: source.suggestedMaterials,
     equipmentInventory: source.equipmentInventory,
+    equipmentNeeds: source.equipmentNeeds,
     refreshmentsProvided: source.refreshmentsProvided,
     preparationChecklist: source.preparationChecklist,
     participantMessage: source.participantMessage,
@@ -241,6 +243,7 @@ export function sanitizePreActionForm(form: FormState): FormState {
   }
   next.organizerId = next.organizerId?.trim() || null;
   next.durationMinutes = next.durationMinutes.trim();
+  next.equipmentNeeds = normalizeActionEquipmentNeeds(next.equipmentNeeds) ?? [];
 
   return next;
 }

@@ -174,6 +174,19 @@ describe("HTTP preparation data contract", () => {
     expect(createActionSchema.safeParse({ ...valid, preparationData: { refreshmentsProvided: { waterDuringAction: true, drinksAfterAction: false } } }).success).toBe(true);
   });
 
+  it("validates persistent equipment requirements independently from inventory and commitments", () => {
+    const need = { id: "0b89b44f-3282-49e1-9e54-24bdf42abf44", catalogKey: "glovesPairs", label: "Paires de gants", quantity: 18 };
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [need] } }).success).toBe(true);
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [{ ...need, quantity: 1.5 }] } }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [need, { ...need, id: "6f4835c9-90df-4f12-9359-5fb7a8479113" }] } }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [{ ...need, catalogKey: "unknown" }] } }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [{ ...need, catalogKey: null, label: "Équipement personnalisé" }] } }).success).toBe(true);
+    expect(updateActionSchema.safeParse({ preparationData: { equipmentNeeds: [
+      { ...need, catalogKey: null, label: "Gants supplémentaires" },
+      { ...need, id: "6f4835c9-90df-4f12-9359-5fb7a8479113", catalogKey: null, label: " gants supplémentaires " },
+    ] } }).success).toBe(false);
+  });
+
   it("validates pending field-role intentions without turning them into assignments", () => {
     const valid = { ...basePayload, preparationData: {} };
     expect(createActionSchema.safeParse({
