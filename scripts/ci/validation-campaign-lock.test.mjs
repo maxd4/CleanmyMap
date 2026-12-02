@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { isHeavyValidationCommand, withHeavyValidationCampaign } from "./validation-campaign-lock.mjs";
+import { HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS, isHeavyValidationCommand, withHeavyValidationCampaign } from "./validation-campaign-lock.mjs";
+
+test("heavy campaign wait is bounded to one minute by default", () => {
+  assert.equal(HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS, 60_000);
+});
 
 function createFixture() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-validation-campaign-"));

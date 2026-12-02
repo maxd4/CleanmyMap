@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
-import { assertStagedProductionDeploy, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
+import { assertStagedProductionDeploy, dependencyManifestsMatch, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
@@ -20,6 +20,23 @@ test("production deployments are staged without assigning the production domain"
     /VERCEL_PRODUCTION_DEPLOY_REQUIRES_SKIP_DOMAIN/,
   );
   assert.equal(assertStagedProductionDeploy("vercel", ["deploy", "--target=preview"]), true);
+});
+
+test("dependency reuse requires matching package and runtime contracts", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dependency-contract-"));
+  const candidate = join(root, "candidate");
+  const canonical = join(root, "canonical");
+  mkdirSync(candidate);
+  mkdirSync(canonical);
+  try {
+    writeFileSync(join(candidate, "package.json"), '{"name":"fixture"}\n');
+    writeFileSync(join(canonical, "package.json"), '{"name":"fixture"}\n');
+    writeFileSync(join(candidate, ".nvmrc"), "22.1.0\n");
+    writeFileSync(join(canonical, ".nvmrc"), "20.1.0\n");
+    assert.equal(dependencyManifestsMatch(candidate, canonical), false);
+    writeFileSync(join(canonical, ".nvmrc"), "22.1.0\n");
+    assert.equal(dependencyManifestsMatch(candidate, canonical), true);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 function git(root, args) {
@@ -95,7 +112,10 @@ test("executes a committed tree without seeing dirty worktree files", () => {
     mkdirSync(join(root, "artifacts", "foreign"), { recursive: true });
     writeFileSync(join(root, "artifacts", "foreign", "package-lock.json"), "{\"foreign\":true}\n");
     const ref = git(root, ["rev-parse", "HEAD"]);
-    const result = runRunner(root, ref, "node", ["scripts/checks/dynamic-check.mjs"]);
+    const result = runRunner(root, ref, "node", [
+      "-e",
+      `const path=require('node:path'); const root=process.env.CMM_DYNAMIC_CANDIDATE_ROOT; const entries=process.env.PATH.split(path.delimiter); if(!entries.includes(path.join(root,'node_modules','.bin')) || !entries.includes(path.join(root,'apps','web','node_modules','.bin')) || !entries.includes(path.join(root,'apps','mobile','node_modules','.bin'))) process.exit(31); require('./scripts/checks/dynamic-check.mjs');`,
+    ]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(existsSync(join(root, "artifacts", "validation", "prepush-candidate")), false);
   } finally {

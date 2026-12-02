@@ -6,7 +6,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { assertSafeDirectoryRoot } from "./safe-paths.mjs";
 import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
 
-export const HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1_000;
+// Serialize resource-heavy campaigns, but let a competing invocation return
+// control quickly so unrelated work can continue in another process.
+export const HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS = 60 * 1_000;
 export const HEAVY_VALIDATION_CAMPAIGN_POLL_INTERVAL_MS = 250;
 const ORPHAN_MIN_AGE_MS = 1_000;
 const MAX_NPM_SCRIPT_ALIAS_DEPTH = 12;
@@ -157,7 +159,7 @@ export async function withHeavyValidationCampaign(repositoryRoot, {
   onWait,
 } = {}, action) {
   if (typeof action !== "function") throw new Error("VALIDATION_CAMPAIGN_ACTION_REQUIRED");
-  if (!Number.isSafeInteger(waitTimeoutMs) || waitTimeoutMs < 0 || waitTimeoutMs > 6 * 60 * 60 * 1_000) {
+  if (!Number.isSafeInteger(waitTimeoutMs) || waitTimeoutMs < 0 || waitTimeoutMs > 10 * 60 * 1_000) {
     throw new Error("VALIDATION_CAMPAIGN_LOCK_TIMEOUT_INVALID");
   }
   if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1 || pollIntervalMs > 10_000) {

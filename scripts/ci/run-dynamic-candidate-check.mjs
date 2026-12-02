@@ -21,6 +21,11 @@ const DEPENDENCY_MANIFESTS = Object.freeze([
   "apps/web/package-lock.json",
   "apps/mobile/package.json",
   "apps/mobile/package-lock.json",
+  ".nvmrc",
+  ".node-version",
+  ".npmrc",
+  "apps/web/.npmrc",
+  "apps/mobile/.npmrc",
 ]);
 
 const CANONICAL_DEPENDENCY_PATHS = Object.freeze([
@@ -97,7 +102,7 @@ function resolveCanonicalRepositoryRoot(repositoryRoot) {
   return canonicalRoot;
 }
 
-function dependencyManifestsMatch(candidateTreeRoot, canonicalRoot) {
+export function dependencyManifestsMatch(candidateTreeRoot, canonicalRoot) {
   let compared = 0;
   for (const relativePath of DEPENDENCY_MANIFESTS) {
     const candidatePath = path.join(candidateTreeRoot, ...relativePath.split("/"));
@@ -482,7 +487,13 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       cwd: materialization.candidateTreeRoot,
       env: {
         ...childEnvironment,
-        PATH: [materialization.gitShimRoot, process.env.PATH].filter(Boolean).join(path.delimiter),
+        PATH: [
+          materialization.gitShimRoot,
+          path.join(materialization.candidateTreeRoot, "node_modules", ".bin"),
+          path.join(materialization.candidateTreeRoot, "apps", "web", "node_modules", ".bin"),
+          path.join(materialization.candidateTreeRoot, "apps", "mobile", "node_modules", ".bin"),
+          process.env.PATH,
+        ].filter(Boolean).join(path.delimiter),
         CMM_DYNAMIC_CANDIDATE_SHA: materialization.candidateSha,
         CMM_DYNAMIC_CANDIDATE_ROOT: materialization.candidateTreeRoot,
         CMM_CANONICAL_REPO_ROOT: repositoryRoot,
