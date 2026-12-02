@@ -35,6 +35,7 @@ describe("ActionBeforeVerificationSection", () => {
     expect(markup).toContain("Informations pratiques publiques");
     expect(markup).toContain("Date / heure");
     expect(markup).toContain("Formalités locales");
+    expect(markup).not.toContain(">Voir la météo</button>");
     expect(markup).toContain("Comment interpréter la qualification");
     expect(markup.match(/Le créneau doit être confirmé\./g)).toHaveLength(1);
     expect(markup).not.toContain(">Complet<");

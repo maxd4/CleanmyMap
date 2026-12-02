@@ -10,6 +10,7 @@ import { PreparationAccessibilityFields } from "./preparation-accessibility-fiel
 import { PreparationEquipmentFields } from "./preparation-equipment-fields";
 import { PreparationChecklistFields } from "./preparation-checklist-fields";
 import { PreparationSecurityFields } from "./preparation-security-fields";
+import { PreparationPlanningFields } from "./preparation-planning-fields";
 import {
   characterLimitError,
   characterLimitHint,
@@ -27,17 +28,18 @@ export function PreparationLogisticsNotesFields({ form, updateField }: BaseSecti
     <CmmDisclosure
       summary={
         <span className="flex flex-wrap items-center gap-2">
-          <span>Notes logistiques facultatives</span>
+          <span>Notes internes</span>
           {form.logisticsNotes.trim() ? <span className="text-xs font-normal text-emerald-800">renseignées</span> : null}
         </span>
       }
+      open={logisticsError ? true : undefined}
       tone="emerald"
       size="sm"
     >
       <CmmField
         id="before-logistics-notes"
         label="Notes logistiques internes"
-        hint={`Accès technique, transport, lieu de repli ou consigne de reprise des déchets réellement confirmée (date, service, lieu, horaire et flux acceptés). Cette consigne vaut uniquement pour cette action. Les horaires, le rendez-vous et les formalités restent portés par leurs champs canoniques. ${characterLimitHint(form.logisticsNotes, PREPARATION_FIELD_LIMITS.logisticsNotes)}`}
+        hint={characterLimitHint(form.logisticsNotes, PREPARATION_FIELD_LIMITS.logisticsNotes)}
         error={logisticsError}
       >
         <CmmTextarea
@@ -52,35 +54,56 @@ export function PreparationLogisticsNotesFields({ form, updateField }: BaseSecti
   );
 }
 
+export function PreparationPracticalInformationFields({ form, updateField }: BaseSectionProps) {
+  return (
+    <section aria-labelledby="before-practical-information" className="space-y-3" data-testid="preparation-practical-information">
+      <h4 id="before-practical-information" className="text-base font-black text-emerald-950">Informations pratiques</h4>
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        <CmmField id="before-participant-message" label="Message aux participants">
+          <CmmTextarea
+            value={form.participantMessage}
+            onChange={(event) => updateField("participantMessage", event.target.value)}
+            rows={2}
+            placeholder="Ex. Rendez-vous à l’entrée du parc."
+          />
+        </CmmField>
+        <PreparationLogisticsNotesFields form={form} updateField={updateField} />
+      </div>
+    </section>
+  );
+}
+
 export function PreparationAndSafetySection({ form, updateField, updateFields, embedded = false }: BaseSectionProps & {
   updateFields: NonNullable<BaseSectionProps["updateFields"]>;
   embedded?: boolean;
 }) {
 
   const content = (
-    <div className="space-y-5">
-        <SectionLabel icon={PencilLine} title="Préparation et sécurité" />
+    <div className="space-y-4">
+        <SectionLabel icon={PencilLine} title="Préparer l’action" />
 
-        <section aria-labelledby="before-security-group" className="space-y-3 border-b border-emerald-100 pb-5">
-          <h4 id="before-security-group" className="text-base font-black text-emerald-950">Sécurité et risques</h4>
+        <section aria-label="Terrain" className="space-y-3 border-b border-emerald-100 pb-4">
+          <PreparationPlanningFields form={form} updateField={updateField} embedded />
+        </section>
+
+        <section aria-labelledby="before-security-group" className="space-y-3 border-b border-emerald-100 pb-4">
+          <h4 id="before-security-group" className="text-sm font-bold text-emerald-950">Sécurité</h4>
           <PreparationSecurityFields form={form} updateField={updateField} />
         </section>
 
-        <section aria-labelledby="before-equipment-group" className="space-y-4 border-b border-emerald-100 pb-5">
-          <h4 id="before-equipment-group" className="text-base font-black text-emerald-950">Matériel et équipements</h4>
+        <section aria-labelledby="before-equipment-group" className="space-y-3 border-b border-emerald-100 pb-4">
+          <h4 id="before-equipment-group" className="text-sm font-bold text-emerald-950">Matériel et équipements</h4>
           <PreparationEquipmentFields form={form} updateField={updateField} />
         </section>
 
-        <section aria-labelledby="before-accessibility-group" className="space-y-3 border-b border-emerald-100 pb-5">
-          <h4 id="before-accessibility-group" className="text-base font-black text-emerald-950">Accessibilité</h4>
+        <section aria-label="Accessibilité" className="space-y-3 border-b border-emerald-100 pb-4">
           <PreparationAccessibilityFields form={form} updateField={updateField} updateFields={updateFields} />
         </section>
 
-        <section aria-labelledby="before-logistics-group" className="space-y-3">
-          <h4 id="before-logistics-group" className="text-base font-black text-emerald-950">Logistique et checklist</h4>
+        <div className="space-y-3">
+          <PreparationPracticalInformationFields form={form} updateField={updateField} />
           <PreparationChecklistFields form={form} updateField={updateField} />
-          <PreparationLogisticsNotesFields form={form} updateField={updateField} />
-        </section>
+        </div>
     </div>
   );
   return embedded ? content : <CmmCard tone="emerald" variant="glass" size="lg">{content}</CmmCard>;

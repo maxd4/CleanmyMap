@@ -83,6 +83,17 @@ afterEach(() => {
 });
 
 describe("PreparationAccessibilityFields behavior with the real form update manager", () => {
+  it("keeps the preparation summary compact until accessibility details are requested", () => {
+    renderHarness(createInitialFormState("Organisateur", "action"), vi.fn());
+
+    const status = host.querySelector<HTMLSelectElement>("#before-accessibility-status");
+    const details = host.querySelector<HTMLDetailsElement>("details");
+    expect(status).not.toBeNull();
+    expect(status?.value).toBe("not_evaluated");
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector("summary")?.textContent).toContain("Détails, preuves et aménagements");
+  });
+
   it("atomically changes route and status, clears the verification date, rerenders, and resumes the draft", () => {
     const initialForm = createInitialFormState("Organisateur", "action");
     initialForm.accessibilityStatus = "conditions_reported";

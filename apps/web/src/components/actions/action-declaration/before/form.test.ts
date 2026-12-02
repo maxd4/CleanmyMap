@@ -91,9 +91,9 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Type de structure");
     expect(html).toContain("Établissement scolaire ou universitaire");
     expect(html).toContain("Action prévue");
-    expect(html).toContain("Préparation et sécurité");
+    expect(html).toContain("Préparer l’action");
     expect(html).toContain("Déchets attendus");
-    expect(html).toContain("Prévision de déchets (facultatif).");
+    expect(html).toContain("Déchets attendus");
     expect(html).toContain("Lieu d’action et point de rendez-vous");
     expect(html).not.toContain("Commune ou secteur d’intervention");
     expect(html).toContain("Boucle");
@@ -105,7 +105,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Adultes");
     expect(html).toContain("Retraités");
     expect(html).not.toContain("unités opérationnelles");
-    expect(html).toContain("Message complémentaire aux participants");
+    expect(html).toContain("Message aux participants");
     expect(html).toContain("Notes logistiques internes");
     expect(html).toContain("Déroulement opérationnel");
     expect(html).toContain("Présentation");
@@ -118,8 +118,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Cleanwalk");
     expect(html).toContain("Plogging");
     expect(html).toContain('href="/signalement"');
-    expect(html).toContain("Sélectionnez un type de zone");
-    expect(html).toContain("Sélectionnez un niveau");
+    expect(html).toContain("Sélectionner");
     expect(html).toContain("Date et horaires");
     expect(html).not.toContain("Accueil des bénévoles au point de rendez-vous.");
     expect(html).not.toContain("Départ effectif après le rendez-vous.");
@@ -226,17 +225,25 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    expect(html).toContain("1 catégorie");
-    expect(html).toContain("Gants anti-coupure et contenant rigide adapté");
-    expect(html).toContain("Balisser ou signaler la zone si la collecte n&#x27;est pas sûre.");
+    const terrainHtml = renderToStaticMarkup(React.createElement(PreparationPlanningFields, {
+      form,
+      updateField: vi.fn(),
+      validationIssueFields: [],
+      embedded: true,
+    }));
+    expect(terrainHtml).toContain("1 sélectionnée(s)");
+    expect(terrainHtml).toContain("Type de zone");
+    expect(terrainHtml).toContain("Difficulté");
+    expect(terrainHtml).toContain("Gants anti-coupure et contenant rigide adapté");
+    expect(terrainHtml).toContain("Balisser ou signaler la zone si la collecte n&#x27;est pas sûre.");
     expect(html).toMatch(/id="before-duration-minutes-hours"[^>]*value="1"/);
     expect(html).toMatch(/id="before-duration-minutes-minutes"[^>]*value="0"/);
     expect(html).not.toContain("Stockage précis ; affichage métier");
     expect(html).not.toContain("affichage métier");
-    expect((html.match(/Déchets attendus/g) ?? []).length).toBe(1);
+    expect((terrainHtml.match(/Déchets attendus/g) ?? []).length).toBe(1);
   });
 
-  it("renders preparation and safety as four compact groups without the obsolete GPS banner", () => {
+  it("renders compact terrain, safety and practical preparation groups", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.wasteCategories = ["broken_glass"];
     form.safetyInstructions = "Rester en groupe.";
@@ -249,6 +256,7 @@ describe("ActionBeforeDeclarationForm", () => {
     form.accessibility = "Accès par la rue latérale.";
     form.preparationChecklist[0] = { ...form.preparationChecklist[0], checked: true };
     form.logisticsNotes = "Prévoir un lieu de repli.";
+    form.participantMessage = "Prévenir les bénévoles de la tenue requise.";
     form.operationalRoute = { routes: [] } as never;
 
     const html = renderToStaticMarkup(
@@ -259,26 +267,33 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    const securityIndex = html.indexOf("Sécurité et risques");
+    const terrainIndex = html.indexOf("Terrain");
+    const securityIndex = html.indexOf("Sécurité</h4>");
     const materialIndex = html.indexOf("Matériel");
     const accessibilityIndex = html.indexOf("Accessibilité");
-    const logisticsIndex = html.indexOf("Logistique et checklist");
+    const practicalIndex = html.indexOf("Informations pratiques");
+    const logisticsIndex = html.indexOf("Déroulement opérationnel");
+    expect(terrainIndex).toBeGreaterThan(-1);
     expect(securityIndex).toBeGreaterThan(-1);
+    expect(securityIndex).toBeGreaterThan(terrainIndex);
     expect(materialIndex).toBeGreaterThan(securityIndex);
     expect(accessibilityIndex).toBeGreaterThan(materialIndex);
-    expect(logisticsIndex).toBeGreaterThan(accessibilityIndex);
+    expect(practicalIndex).toBeGreaterThan(accessibilityIndex);
+    expect(logisticsIndex).toBeGreaterThan(practicalIndex);
     expect(html).toContain("Guide de sécurité et de collecte");
     expect(html).toContain("Consulter le guide complet");
     expect(html).toContain("Gants anti-coupure et contenant rigide adapté");
     expect(html).toContain("bonbonnes et récipients sous pression");
     expect(html).toContain("Balisser");
-    expect(html).toContain("Consignes particulières de l&#x27;organisateur");
+    expect(html).toContain("Consignes particulières");
     expect(html).toContain("Matériel ou contribution annoncée sur place");
     expect(html).toContain("Autre matériel (facultatif)");
     expect(html).toContain("Précisions d&#x27;accessibilité");
     expect(html).toContain("Déroulement opérationnel");
     expect(html).toContain('class="cmm-disclosure"');
-    expect(html).toContain("Notes logistiques facultatives");
+    expect(html).toContain("Notes logistiques internes");
+    expect(html).toContain("Message aux participants");
+    expect(html).toContain("Prévenir les bénévoles de la tenue requise.");
     expect(html).not.toContain("Bon à savoir");
     expect(html).not.toContain("Ce pré-formulaire ne comprend pas de tracé GPS");
     expect(html).not.toContain("min-h-[132px]");
@@ -311,7 +326,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain('id="before-volunteers-count"');
     expect(html).not.toContain("Type d’action prévue");
     expect(html).not.toContain('id="before-action-objective"');
-    expect(html).toContain("Merci d’arriver dix minutes avant.");
+    expect(html).not.toContain("Merci d’arriver dix minutes avant.");
     expect(html).toContain("À identifier");
     expect(html).toContain("Bois/Parc/Jardin/Square/Sentier");
     expect(html).toContain("Modérée");

@@ -13,8 +13,7 @@ import { PreparationSecurityFields } from "./preparation-security-fields";
 import { PreparationAccessibilityFields } from "./preparation-accessibility-fields";
 import { PreparationChecklistFields } from "./preparation-checklist-fields";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { CmmField, CmmTextarea } from "@/components/ui/cmm-field";
-import { PreparationLogisticsNotesFields } from "./preparation-and-safety-section";
+import { PreparationPracticalInformationFields } from "./preparation-and-safety-section";
 import { PreparationMaterialFields } from "./preparation-material-fields";
 import {
   characterLimitError,
@@ -126,9 +125,7 @@ export function TeamLogisticsSection({
     <div className="space-y-4" data-testid="team-logistics-section">
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]">
         <PreparationMaterialFields form={form} updateField={updateField} />
-        <CmmField id="before-participant-message" label="Message aux participants (facultatif)">
-          <CmmTextarea value={form.participantMessage} onChange={(event) => updateField("participantMessage", event.target.value)} rows={2} placeholder="Ex. Rendez-vous à l’entrée du parc." />
-        </CmmField>
+        <PreparationPracticalInformationFields form={form} updateField={updateField} />
       </div>
 
       <CmmDisclosure
@@ -184,7 +181,7 @@ export function TeamLogisticsSection({
       >
         <div className="space-y-5">
           <section aria-labelledby="before-collection-risk-group" className="space-y-3">
-            <h3 id="before-collection-risk-group" className="text-base font-black text-emerald-950">Déchets et risques de collecte</h3>
+            <PreparationPlanningFields form={form} updateField={updateField} validationIssueFields={validationIssueFields} embedded />
             <ActionSafetyGuide
               categories={form.wasteCategories}
               schoolContextConfirmed={form.schoolContextConfirmed}
@@ -192,12 +189,6 @@ export function TeamLogisticsSection({
               displayMode="details"
             />
             <PreparationSecurityFields form={form} updateField={updateField} showGuide={false} />
-          </section>
-          <section aria-labelledby="before-terrain-group" className="space-y-3 border-t border-emerald-100 pt-4">
-            <h3 id="before-terrain-group" className="text-base font-black text-emerald-950">Terrain</h3>
-          </section>
-          <section aria-labelledby="before-supervision-group" className="space-y-3 border-t border-emerald-100 pt-4">
-            <h3 id="before-supervision-group" className="text-base font-black text-emerald-950">Encadrement</h3>
           </section>
           <section aria-labelledby="before-accessibility-group" className="space-y-3 border-t border-emerald-100 pt-4">
             <h3 id="before-accessibility-group" className="text-base font-black text-emerald-950">Accessibilité</h3>
@@ -215,17 +206,9 @@ export function TeamLogisticsSection({
         size="md"
       >
         <div className="space-y-5">
-          <PreparationPlanningFields
-            form={form}
-            updateField={updateField}
-            validationIssueFields={validationIssueFields}
-            embedded
-            includeParticipantMessage={false}
-          />
           <section aria-labelledby="before-logistics-group" className="space-y-3 border-t border-emerald-100 pt-4">
-            <h3 id="before-logistics-group" className="text-base font-black text-emerald-950">Checklist et notes logistiques</h3>
+            <h3 id="before-logistics-group" className="text-base font-black text-emerald-950">Checklist opérationnelle</h3>
             <PreparationChecklistFields form={form} updateField={updateField} />
-            <PreparationLogisticsNotesFields form={form} updateField={updateField} />
           </section>
         </div>
       </CmmDisclosure>

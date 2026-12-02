@@ -1,13 +1,9 @@
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { CmmField, CmmInput, CmmSelect, CmmTextarea } from "@/components/ui/cmm-field";
-import { getPlaceTypeFormOptions } from "@/lib/actions/place-type-options";
+import { CmmField, CmmInput, CmmSelect } from "@/components/ui/cmm-field";
 import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
-import type { FormState } from "../model";
 import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
-import { DIFFICULTY_OPTIONS } from "./model";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { SectionHeading } from "./ui";
-import { ExpectedWasteSection } from "./planned-action-waste-section";
 import { ActionTypeChoices } from "./action-type-choices";
 
 export function PlannedActionVolunteerSection({
@@ -33,19 +29,6 @@ export function PlannedActionVolunteerSection({
           }
         }}
       />
-      <CmmField id="before-participant-message" label="Message complémentaire aux participants" hint="Accueil et consignes.">
-        <CmmTextarea
-          value={form.participantMessage}
-          onChange={(event) => updateField("participantMessage", event.target.value)}
-          rows={2}
-          placeholder="Ex. Merci d’arriver 10 minutes avant."
-        />
-      </CmmField>
-      <div className="grid gap-3 md:grid-cols-2">
-        <SelectField label="Type de zone" value={form.placeType} onChange={(value) => updateField("placeType", value)} options={getPlaceTypeFormOptions(form.placeType)} placeholder="Sélectionnez un type de zone" />
-        <SelectField label="Niveau de difficulté estimé" value={form.estimatedDifficulty} onChange={(value) => updateField("estimatedDifficulty", value as FormState["estimatedDifficulty"])} options={DIFFICULTY_OPTIONS} placeholder="Sélectionnez un niveau" />
-      </div>
-      <ExpectedWasteSection form={form} updateField={updateField} />
     </section>
   );
 }

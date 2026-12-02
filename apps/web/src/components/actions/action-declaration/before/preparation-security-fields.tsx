@@ -24,8 +24,8 @@ export function PreparationSecurityFields({
 
       <CmmField
         id="before-safety-instructions"
-        label="Consignes particulières de l'organisateur"
-        hint={`Consignes pour le groupe. ${characterLimitHint(form.safetyInstructions, PREPARATION_FIELD_LIMITS.safetyInstructions)}`}
+        label="Consignes particulières"
+        hint={characterLimitHint(form.safetyInstructions, PREPARATION_FIELD_LIMITS.safetyInstructions)}
         error={safetyError}
       >
         <CmmTextarea

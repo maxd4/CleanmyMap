@@ -81,7 +81,6 @@ export function ActionBeforeVerificationSection({
     draftFacts={draftFacts}
     publicInformation={publicInformation}
     weatherChecklist={weatherChecklist}
-    requestWeather={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ weather.requestWeather(); }}
     corrections={corrections}
     validationIssueFields={validationIssueFields}
     checks={checks}
@@ -104,7 +103,6 @@ type ActionBeforeVerificationViewProps = {
   draftFacts: ActionFormalitiesFacts;
   publicInformation: ReturnType<typeof buildPublicActionPracticalInformation>;
   weatherChecklist: ReturnType<typeof deriveActionVolunteerChecklist>;
-  requestWeather: () => void;
   corrections: string[];
   validationIssueFields: readonly string[];
   checks: string[];
@@ -126,7 +124,6 @@ function ActionBeforeVerificationView({
   draftFacts,
   publicInformation,
   weatherChecklist,
-  requestWeather,
   corrections,
   validationIssueFields,
   checks,
@@ -155,7 +152,7 @@ function ActionBeforeVerificationView({
       </dl>
       <ActionBeforeReviewGroups corrections={corrections} checks={checks} suggestions={suggestions} errorMessage={errorMessage} validationIssueFields={validationIssueFields} onEditDefinition={onEditDefinition} />
       <CmmDisclosure summary="Aperçu public bénévole" tone="sky" size="sm">
-        <ActionBeforeVolunteerPreview publicInformation={publicInformation} weatherChecklist={weatherChecklist} requestWeather={requestWeather} />
+        <ActionBeforeVolunteerPreview publicInformation={publicInformation} weatherChecklist={weatherChecklist} />
       </CmmDisclosure>
       <ActionCreationLegalPanel actionId={actionId} draftFacts={draftFacts} onDraftFactsChange={onDraftFactsChange} onReadinessChange={onFormalitiesReadiness} actionEmailData={actionEmailData} supportNeeds={supportNeeds} onSupportNeedsChange={onSupportNeedsChange} />
     </div>
@@ -191,7 +188,7 @@ function ActionBeforeReviewGroups({ corrections, checks, suggestions, errorMessa
   </section>;
 }
 
-function ActionBeforeVolunteerPreview({ publicInformation, weatherChecklist, requestWeather }: Pick<ActionBeforeVerificationViewProps, "publicInformation" | "weatherChecklist" | "requestWeather">) {
+function ActionBeforeVolunteerPreview({ publicInformation, weatherChecklist }: Pick<ActionBeforeVerificationViewProps, "publicInformation" | "weatherChecklist">) {
   return <div className="rounded-2xl border border-sky-200/70 bg-sky-50/60 px-4 py-4" data-testid="action-volunteer-preview">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-black uppercase tracking-[0.12em] text-sky-700">Aperçu bénévole</p><h3 className="mt-1 text-lg font-black text-sky-950">Informations pratiques publiques</h3></div><CmmPill tone="sky" size="sm">Sans notes internes</CmmPill></div>
     <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -201,7 +198,7 @@ function ActionBeforeVolunteerPreview({ publicInformation, weatherChecklist, req
       <PreviewValue label="Équipements fournis" value={publicInformation.equipmentProvided.join(" · ") || "Non renseigné"} />
       <PreviewValue label="Convivialité" value={publicInformation.refreshmentsProvided.join(" · ") || "Non renseignée"} />
       <PreviewValue label="Checklist bénévole · à apporter" value={publicInformation.volunteerChecklist?.toBring.map((item) => item.label).join(" · ") || "Aucun complément calculé"} />
-      <PreviewWeatherValue checklist={weatherChecklist} onRequest={requestWeather} />
+      <PreviewWeatherValue checklist={weatherChecklist} />
       <PreviewValue label="Accessibilité" value={publicInformation.accessibility ?? "Non évaluée"} />
     </dl>
   </div>;
@@ -213,17 +210,15 @@ function PreviewValue({ label, value }: { label: string; value: string }) {
 
 function PreviewWeatherValue({
   checklist,
-  onRequest,
 }: {
   checklist: ReturnType<typeof deriveActionVolunteerChecklist>;
-  onRequest: () => void;
 }) {
   return <div>
     <dt className="text-xs font-black uppercase tracking-[0.1em] text-sky-700">Checklist bénévole · météo</dt>
     <dd className="mt-1 whitespace-pre-line leading-5 text-sky-950">
       {checklist.weatherState === "success"
         ? checklist.weatherRecommendations.map((item) => item.label).join(" · ") || "Aucune recommandation météo particulière."
-        : <div className="space-y-2"><p>{checklist.weatherState === "idle" ? "Météo sur demande." : checklist.weatherMessage}</p><CmmButton type="button" tone="primary" variant="pill" size="sm" onClick={onRequest} disabled={checklist.weatherState === "loading"} aria-busy={checklist.weatherState === "loading"}>Voir la météo</CmmButton></div>}
+        : <p>{checklist.weatherState === "idle" ? "Météo sur demande dans les options de préparation." : checklist.weatherMessage}</p>}
     </dd>
   </div>;
 }
