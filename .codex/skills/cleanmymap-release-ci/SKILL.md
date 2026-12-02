@@ -30,6 +30,11 @@ ou lorsqu'un lot doit être publié.
 - Préserver les changements étrangers et leur staging; ils seuls ne bloquent
   pas un candidat indépendant. Avant un push, vérifier la destination, les
   commits concernés, les hooks essentiels et protections effectifs.
+- Attribuer automatiquement les fichiers touchés par l'agent; les fichiers
+  dirty préexistants non touchés restent étrangers. Git est la source de vérité
+  pour l'auteur, le committer, les parents, l'arbre et les chemins des commits.
+  Publier tous les commits locaux conformes en attente et synchroniser le retard
+  distant sans demander une attribution ou identité de publisher.
 - Garder les contrôles de sécurité, secrets, AuthN/AuthZ, RLS et intégrité
   bloquants lorsqu'ils sont concernés. Envoyer les compléments à la CI.
 - Ne jamais contourner un contrôle obligatoire, une protection de branche, un

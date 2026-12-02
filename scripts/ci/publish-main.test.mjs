@@ -14,7 +14,7 @@ import {
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { prepareCommitAttributionIntent, readCommitProvenance, readExplicitCommitAttributions, readPublicationQueue, recoverPostCommitAttribution, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -178,6 +178,19 @@ test("publishes without prior lot attribution while preserving validation failur
   assert.equal(pushCalls(invalid).length, 0);
 });
 
+test("optional attribution metadata failures do not undo a successful push", async () => {
+  const fake = fakeGit();
+  const result = await publishMain({
+    repositoryRoot: path.join(os.tmpdir(), "missing-cleanmymap-attribution-repository"),
+    runGitCommand: fake.runGitCommand,
+    verifyAuthorization: async () => ({ login: "publisher" }),
+    sleep: async () => {},
+    log: () => {},
+  });
+  assert.equal(result, "candidate");
+  assert.equal(pushCalls(fake).length, 1);
+});
+
 test("authenticates the effective push URL instead of the fetch URL", async () => {
   const fake = fakeGit({ pushDestinations: ["https://github.com/another-owner/another-repo.git"] });
   await assert.rejects(publishMainImpl({
@@ -218,21 +231,16 @@ test("refuses multiple effective push destinations before authorization or push"
   assert.equal(pushCalls(fake).length, 0);
 });
 
-test("publishes validated commits from multiple attributed lots as one push range", async () => {
+test("publishes validated commits from multiple writers using Git object paths", async () => {
   const fake = fakeGit({ parents: { first: "base", second: "first", candidate: "second" }, changedFiles: [], commitFiles: { first: ["AGENTS.md"], second: ["CHATGPT.md"], candidate: ["scripts/AGENTS.md"] } });
   const published = await publishMain({
     runGitCommand: fake.runGitCommand,
-    attributedCommits: [
-      { commitSha: "first", files: ["AGENTS.md"] },
-      { commitSha: "second", files: ["CHATGPT.md"] },
-      { commitSha: "candidate", files: ["scripts/AGENTS.md"] },
-    ],
     sleep: async () => {},
   });
 
   assert.equal(published, "candidate");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
-  assert.equal(fake.calls.filter((args) => args[0] === "diff-tree").length, 3);
+  assert.equal(fake.calls.filter((args) => args[0] === "diff-tree").length, 6);
 });
 
 test("inspects every real commit so a foreign add-then-delete cannot disappear from the net diff", async () => {
@@ -810,7 +818,6 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     execFileSync("git", ["commit", "--quiet", "-m", "local lot"], { cwd: root });
     const localSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     const remoteSha = execFileSync("git", ["rev-parse", "origin/main"], { cwd: remoteClone, encoding: "utf8" }).trim();
-    writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: localSha, files: ["local.md"], recordedBy: "fixture local writer" });
     fs.writeFileSync(path.join(root, "staged.txt"), "staged foreign\n");
     execFileSync("git", ["add", "staged.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "README.md"), "unstaged foreign\n");
@@ -965,7 +972,7 @@ test("blocks generated candidate files without blocking unrelated dirty paths", 
   }
 });
 
-test("commits exactly the validated tree and synchronizes clean attributed paths", () => {
+test("commits exactly the validated tree and derives paths from the Git commit", () => {
   const root = fixtureRepository();
   try {
     const file = path.join(root, "apps", "web", "src", "page.tsx");
@@ -975,28 +982,29 @@ test("commits exactly the validated tree and synchronizes clean attributed paths
     assert.equal(execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim(), candidate.candidateTreeSha);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
-    assert.deepEqual(readExplicitCommitAttributions({ repositoryRoot: root, commitSha: result.commitSha }), ["apps/web/src/page.tsx"]);
-    assert.equal(readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === result.commitSha)?.parentSha, candidate.baseSha);
+    const queued = readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === result.commitSha);
+    assert.deepEqual(queued?.files, ["apps/web/src/page.tsx"]);
+    assert.equal(queued?.parentSha, candidate.baseSha);
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
 });
 
-test("recovers an interrupted post-commit attribution from the durable intent", () => {
+test("recovers attribution from Git commit objects without a durable intent", () => {
   const root = fixtureRepository();
   try {
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
     const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
-    // Simulate interruption after git created the commit but before the caller recorded it.
-    prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: candidate.baseSha, files: candidate.candidateFiles, owner: "interrupted-writer" });
+    // Simulate interruption after git created the commit but before metadata recording.
     execFileSync("git", ["add", "--", "apps/web/src/page.tsx"], { cwd: root });
     execFileSync("git", ["commit", "--quiet", "-m", "interrupted"], { cwd: root });
     const recovered = recoverPostCommitAttribution({ repositoryRoot: root });
     assert.equal(recovered, execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim());
     assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: recovered }).kind, "git-verified-commit-provenance");
-    assert.deepEqual(readExplicitCommitAttributions({ repositoryRoot: root, commitSha: recovered }), ["apps/web/src/page.tsx"]);
-    assert.equal(readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === recovered)?.owner, "interrupted-writer");
+    const queued = readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === recovered);
+    assert.deepEqual(queued?.files, ["apps/web/src/page.tsx"]);
+    assert.equal(queued?.owner.name, "CleanMyMap fixture");
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });

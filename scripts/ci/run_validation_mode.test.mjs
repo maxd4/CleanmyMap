@@ -23,13 +23,11 @@ import {
   runCommandWithTimeout,
 } from "./validation-process.mjs";
 
-test("parses commit-scoped publication attribution independently from candidate and Vercel scope files", () => {
+test("does not require or accept manual commit attribution", () => {
   assert.deepEqual(parseArgs([
     "--mode", "DEPLOY",
     "--candidate-file", "current-lot.ts",
     "--changed-file", "production-diff.ts",
-    "--publish-attribution", "abc123=prior-lot.ts",
-    "--publish-attribution=abc123=second-prior-file.ts",
   ]), {
     mode: "DEPLOY",
     candidateScope: "WORKTREE",
@@ -42,13 +40,8 @@ test("parses commit-scoped publication attribution independently from candidate 
     validateWebInventory: false,
     autoPublish: false,
     candidateFiles: ["current-lot.ts"],
-    publishAttributions: [
-      { commitSha: "abc123", files: ["prior-lot.ts"] },
-      { commitSha: "abc123", files: ["second-prior-file.ts"] },
-    ],
     commitMessage: "",
   });
-  assert.throws(() => parseArgs(["--publish-attribution", "missing-separator"]), /<commit-sha>=<path>/);
 });
 
 test("parses the explicit bootstrap option without a production SHA or proof file", () => {
@@ -1157,7 +1150,7 @@ async function runAutoPublicationFixture({ runCheck, createRunCheck, publishMain
 test("publishes a candidate based on origin/main when Production Vercel is older", async () => {
   let releaseBaseSha = "";
   let publishBaseSha = "";
-  let publishAttributions = [];
+  let publisherOptions;
   let coverageBaseSha = "";
   let coverageReceivedAllowlist = false;
   const fixture = await runAutoPublicationFixture({
@@ -1167,9 +1160,10 @@ test("publishes a candidate based on origin/main when Production Vercel is older
       coverageBaseSha = options.baseRef;
       coverageReceivedAllowlist = Object.hasOwn(options, "changedFiles");
     },
-    publishMain: async ({ expectedRemoteSha, attributedCommits }) => {
+    publishMain: async (options) => {
+      const { expectedRemoteSha } = options;
       publishBaseSha = expectedRemoteSha;
-      publishAttributions = attributedCommits;
+      publisherOptions = options;
       return "published";
     },
   });
@@ -1178,9 +1172,7 @@ test("publishes a candidate based on origin/main when Production Vercel is older
     assert.equal(releaseBaseSha, fixture.baseSha);
     assert.equal(publishBaseSha, fixture.baseSha);
     assert.notEqual(fixture.productionSha, fixture.baseSha);
-    assert.equal(publishAttributions.length, 1);
-    assert.deepEqual(publishAttributions[0].files, ["apps/web/src/page.tsx"]);
-    assert.equal(publishAttributions.some(({ files }) => files.includes("README.md")), false);
+    assert.equal(Object.hasOwn(publisherOptions, "attributedCommits"), false);
     assert.equal(coverageBaseSha, fixture.baseSha);
     assert.equal(coverageReceivedAllowlist, false);
   } finally {

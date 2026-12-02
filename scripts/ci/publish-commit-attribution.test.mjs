@@ -5,13 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeMergeCommitAttribution, readCommitProvenance, readExplicitCommitAttributions, readPublicationQueue, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { finalizeMergeCommitAttribution, readCommitProvenance, readPublicationQueue, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-test("Git provenance is inventoried without inventing a lot owner or requiring explicit attribution", (t) => {
+test("Git provenance supplies automatic file ownership without an explicit assignment", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-attribution-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, "README.md"), "base\n");
@@ -39,11 +39,9 @@ test("Git provenance is inventoried without inventing a lot owner or requiring e
   assert.equal(inventory.length, 1);
   assert.deepEqual(inventory[0].changedPaths, ["lot.md"]);
   assert.equal(inventory[0].author.name, "Attribution Test");
-  assert.equal(inventory[0].lotOwner, null);
+  assert.deepEqual(inventory[0].lotOwner, inventory[0].author);
   assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: candidateSha }).treeSha, git(root, ["rev-parse", `${candidateSha}^{tree}`]));
 
-  writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: candidateSha, files: ["lot.md"], recordedBy: "writer-2 explicit lot assignment" });
-  assert.deepEqual(readExplicitCommitAttributions({ repositoryRoot: root, commitSha: candidateSha }), ["lot.md"]);
   verifyPublishedCommitAttributions({
     repositoryRoot: root,
     remoteSha: baseSha,
@@ -54,7 +52,6 @@ test("Git provenance is inventoried without inventing a lot owner or requiring e
       return { status: 0, stdout: result, stderr: "" };
     },
   });
-  assert.throws(() => writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: candidateSha, files: [] }), /explicit attribution requires at least one path/);
 });
 
 test("publisher repairs an incomplete provenance registry from Git objects idempotently", (t) => {
@@ -72,10 +69,31 @@ test("publisher repairs an incomplete provenance registry from Git objects idemp
   const second = verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: base, candidateSha: candidate, attributedCommits: [], runGitCommand });
   assert.deepEqual(first[0].changedPaths, ["reports-README.md"]);
   assert.deepEqual(second[0].parents, [base]);
-  assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: candidate }).lotOwner, null);
+  assert.deepEqual(readCommitProvenance({ repositoryRoot: root, commitSha: candidate }).lotOwner, { name: "Recovery Writer", email: "recovery@example.invalid" });
 });
 
-test("three concurrent writers register provenance for distinct commits without assigning owners", async (t) => {
+test("invalid optional provenance metadata cannot block Git object inventory", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-corrupt-metadata-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--quiet"]);
+  git(root, ["config", "user.name", "Metadata Writer"]);
+  git(root, ["config", "user.email", "metadata@example.invalid"]);
+  fs.writeFileSync(path.join(root, "base.md"), "base\n"); git(root, ["add", "."]); git(root, ["commit", "--quiet", "-m", "base"]);
+  const base = git(root, ["rev-parse", "HEAD"]);
+  fs.writeFileSync(path.join(root, "owned.md"), "owned\n"); git(root, ["add", "."]); git(root, ["commit", "--quiet", "-m", "owned"]);
+  const candidate = git(root, ["rev-parse", "HEAD"]);
+  const commonDir = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  fs.mkdirSync(path.join(commonDir, "cleanmymap-commit-attribution"), { recursive: true });
+  fs.writeFileSync(path.join(commonDir, "cleanmymap-commit-attribution", `provenance-${candidate}.json`), "invalid json");
+  const inventory = verifyPublishedCommitAttributions({
+    repositoryRoot: root, remoteSha: base, candidateSha: candidate,
+    runGitCommand: (args) => { try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }), stderr: "" }; } catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: "" }; } },
+  });
+  assert.deepEqual(inventory[0].changedPaths, ["owned.md"]);
+  assert.deepEqual(inventory[0].lotOwner, inventory[0].author);
+});
+
+test("three concurrent writers register provenance with Git-derived authors", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-writers-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   git(root, ["init", "--initial-branch=main", "--quiet"]);
@@ -96,7 +114,7 @@ test("three concurrent writers register provenance for distinct commits without 
     child.once("exit", (code) => code === 0 ? resolve(commitSha) : reject(new Error(`writer for ${commitSha} exited ${code}`)));
   });
   const recorded = await Promise.all(commits.map(writeFromWriter));
-  assert.deepEqual(recorded.map((sha) => readCommitProvenance({ repositoryRoot: root, commitSha: sha }).lotOwner), [null, null, null]);
+  assert.deepEqual(recorded.map((sha) => readCommitProvenance({ repositoryRoot: root, commitSha: sha }).lotOwner), Array(3).fill({ name: "Concurrent Writer", email: "writer@example.invalid" }));
   assert.deepEqual(recorded.map((sha) => readCommitProvenance({ repositoryRoot: root, commitSha: sha }).changedPaths), [["lot-1.md"], ["lot-2.md"], ["lot-3.md"]]);
 });
 
@@ -122,7 +140,6 @@ test("merge attribution checks only conflict resolutions, not paths inherited fr
   git(root, ["checkout", "--quiet", "main"]);
   git(root, ["merge", "--no-ff", "--quiet", "remote-lot", "-m", "merge"]);
   const candidate = git(root, ["rev-parse", "HEAD"]);
-  writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: local, files: ["local.md"], recordedBy: "local owner" });
   verifyPublishedCommitAttributions({
     repositoryRoot: root,
     remoteSha: remote,
@@ -169,7 +186,6 @@ test("merge resolution attribution records both parents, result tree, and path p
   assert.equal(record.owner, "unknown");
   assert.equal(record.publisher, "coordinated resolution");
   assert.deepEqual(record.provenance, { kind: "merge-resolution", inheritedPaths: [], resolutionPaths: ["shared.md"] });
-  writeExplicitCommitAttribution({ repositoryRoot: root, commitSha: local, files: ["shared.md"], recordedBy: "local owner" });
   verifyPublishedCommitAttributions({
     repositoryRoot: root,
     remoteSha: remote,

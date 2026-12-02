@@ -28,6 +28,13 @@ automatiquement dans un lot produit.
   reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
   dirty étrangers seuls ne bloquent pas un push indépendant. Garder les gardes
   de sécurité, secrets, AuthN/AuthZ, RLS et intégrité.
+- L'agent s'attribue automatiquement les fichiers qu'il crée, modifie ou
+  supprime. Les fichiers dirty préexistants qu'il ne touche pas restent
+  étrangers; s'il en modifie un, il préserve et valide le contenu résultant
+  complet. Git fournit les faits d'auteur, committer, parents, arbre et chemins
+  pour chaque commit. Ne demander aucune attribution ou désignation de
+  publisher; publier les commits locaux en attente et synchroniser le retard
+  distant sans bloquer sur les fichiers dirty étrangers non repris.
 - Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
   les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
 

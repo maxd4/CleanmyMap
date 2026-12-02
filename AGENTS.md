@@ -70,6 +70,17 @@ conformes. Ne pas conditionner la publication à `FULL`, `RELEASE_READY`, à la
 couverture exhaustive, aux audits globaux ou à des corrections hors périmètre.
 Ne jamais réécrire l'historique ou forcer le push.
 
+L'attribution est automatique à partir du worktree et des objets Git : tout
+fichier créé, modifié ou supprimé par l'agent dans la conversation appartient
+à son lot. Un fichier dirty préexistant non touché reste étranger. Si l'agent
+modifie ensuite ce fichier, il prend en charge le résultat complet en
+préservant les changements antérieurs et en validant le contenu final. Pour
+chaque commit, Git fournit l'auteur, le committer, les parents, l'arbre et les
+chemins; l'attribution historique inconnue n'exige ni manifeste supplémentaire
+ni confirmation. Tout commit local non publié est repris dès que possible et
+tout retard sur `origin/main` est synchronisé. Les fichiers dirty étrangers
+non repris ne bloquent jamais ces opérations.
+
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
 les fichiers non suivis; leur présence seule ne bloque jamais un push
 indépendant. Stager seulement les chemins attribués, de préférence avec

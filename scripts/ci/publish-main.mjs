@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyPublishedCommitAttributions, writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, recordPublicationProvenance, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -302,7 +302,6 @@ export function commitCandidate({
     }
     assertFinalizationCandidate("after pre-commit guard");
     const parentSha = candidate.baseSha;
-    prepareCommitAttributionIntent({ repositoryRoot, parentSha, files: candidate.candidateFiles, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
     const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
     const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
     const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", `${commitSha}^{tree}`], { env: candidate.callerIndexEnv });
@@ -314,7 +313,8 @@ export function commitCandidate({
     const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
-    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, owner: process.env.CMM_PUBLICATION_OWNER || "run_validation_mode candidate", evidence: candidate.evidence ?? [] });
+    try { finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [] }); }
+    catch { /* Git commit facts are authoritative; optional attribution metadata cannot undo a commit. */ }
     synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
   } finally {
@@ -545,18 +545,11 @@ export async function publishMain({
   coverageGate = null,
   verifyAuthorization = verifyGitHubPushAuthorization,
   expectedRemoteSha = "",
-  attributedCommits: rawAttributedCommits = null,
   mergeTreeDropPaths = [],
   acquireFinalizationLock = null,
 } = {}) {
   assertMain(runGitCommand);
   assertNoOperationInProgress(runGitCommand);
-  for (const attribution of rawAttributedCommits ?? []) {
-    if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(attribution?.commitSha ?? "")) {
-      writeExplicitCommitAttribution({ repositoryRoot, commitSha: attribution.commitSha, files: attribution.files, recordedBy: "publish-main explicit attribution" });
-    }
-  }
-
   let candidateSha = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -644,9 +637,7 @@ export async function publishMain({
     }
     const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${publishSha}`]);
     if (rangeResult.status !== 0) throw new Error("PUBLISH_QUEUE_UNVERIFIED: cannot inventory the current publication range.");
-    const range = new Set(rangeResult.stdout.split(/\r?\n/).map((sha) => sha.trim().toLowerCase()).filter(Boolean));
-    const currentAttributions = (rawAttributedCommits ?? []).filter((entry) => range.has(String(entry?.commitSha ?? "").toLowerCase()));
-    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha: publishSha, attributedCommits: currentAttributions, runGitCommand });
+    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha: publishSha, runGitCommand });
     logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
     const pushUrl = resolveSinglePushDestination(runGitCommand);
     const authorizationStartedAt = performance.now();
@@ -695,7 +686,8 @@ export async function publishMain({
       assertCandidateIsCurrent(runGitCommand, candidateSha, "after push verification");
       const publishedSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
       if (publishedSha === publishSha) {
-        recordPublicationProvenance({ repositoryRoot, candidateSha: publishSha, commitShas: [...range], publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" });
+        try { recordPublicationProvenance({ repositoryRoot, candidateSha: publishSha, commitShas: rangeResult.stdout.split(/\r?\n/).filter(Boolean), publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" }); }
+        catch (error) { log(`Publication metadata was not recorded after successful push: ${error instanceof Error ? error.message : String(error)}`); }
         if (publishSha !== candidateSha) {
           log(`Published validated prefix ${publishSha}; later commits remain local for diagnosis and repair.`);
         } else {
@@ -821,22 +813,15 @@ export function runCandidateCoverageGate({ candidateSha, baseRef, repositoryRoot
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const attributedCommits = JSON.parse(process.env.CMM_ATTRIBUTED_COMMITS ?? "[]");
   const mergeTreeDropPaths = [];
   for (let index = 2; index < process.argv.length; index += 1) {
     const argument = process.argv[index];
     const dropPath = argument === "--merge-drop-spec-path" ? process.argv[++index] : argument.startsWith("--merge-drop-spec-path=") ? argument.slice("--merge-drop-spec-path=".length) : null;
     if (dropPath !== null) { mergeTreeDropPaths.push(dropPath); continue; }
-    const value = argument === "--publish-attribution" ? process.argv[++index] : argument.startsWith("--publish-attribution=") ? argument.slice("--publish-attribution=".length) : null;
-    if (value === null) continue;
-    const separator = value.indexOf("=");
-    if (separator < 1 || separator === value.length - 1) throw new Error("--publish-attribution must be <commit-sha>=<path>.");
-    attributedCommits.push({ commitSha: value.slice(0, separator), files: [value.slice(separator + 1)] });
   }
   publishMain({
     maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
     backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
-    attributedCommits,
     mergeTreeDropPaths,
     acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({ candidateSha }),
   }).catch((error) => {

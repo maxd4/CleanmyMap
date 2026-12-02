@@ -20,7 +20,6 @@ import {
 import { resolveDeployCandidate } from "./deploy-validation.mjs";
 import { runCoveragePublicationGate } from "./coverage-publication.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
-import { writeExplicitCommitAttribution } from "./publish-commit-attribution.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import {
   assertCandidateFilesStable,
@@ -53,7 +52,6 @@ export function parseArgs(argv) {
     validateWebInventory: false,
     autoPublish: false,
     candidateFiles: [],
-    publishAttributions: [],
     commitMessage: "",
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -99,16 +97,6 @@ export function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith("--candidate-file=")) {
       options.candidateFiles.push(arg.slice("--candidate-file=".length));
-    } else if (arg === "--publish-attribution" && next) {
-      const separator = next.indexOf("=");
-      if (separator <= 0 || separator === next.length - 1) throw new Error("--publish-attribution must be <commit-sha>=<path>.");
-      options.publishAttributions.push({ commitSha: next.slice(0, separator), files: [next.slice(separator + 1)] });
-      index += 1;
-    } else if (arg.startsWith("--publish-attribution=")) {
-      const value = arg.slice("--publish-attribution=".length);
-      const separator = value.indexOf("=");
-      if (separator <= 0 || separator === value.length - 1) throw new Error("--publish-attribution must be <commit-sha>=<path>.");
-      options.publishAttributions.push({ commitSha: value.slice(0, separator), files: [value.slice(separator + 1)] });
     } else if (arg === "--commit-message" && next) {
       options.commitMessage = next;
       index += 1;
@@ -469,7 +457,6 @@ async function runValidationModeAttempt(
   options = parseArgs(process.argv.slice(2)),
   runtime = {},
 ) {
-  options = { ...options, publishAttributions: options.publishAttributions ?? [] };
   const repositoryRoot = runtime.repositoryRoot ?? process.cwd();
   if (String(options.mode).toUpperCase() === "FULL") {
     const requestedBase = options.baseRef || "origin/main";
@@ -840,24 +827,6 @@ async function runValidationModeAttempt(
           commitMessage: options.commitMessage,
           runPreCommit: runtime.runPreCommit ?? true,
         });
-        if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(committed.commitSha)) {
-          writeExplicitCommitAttribution({
-            repositoryRoot,
-            commitSha: committed.commitSha,
-            files: publicationCandidate.candidateFiles,
-            recordedBy: "run_validation_mode --candidate-file",
-          });
-        }
-        for (const attribution of options.publishAttributions) {
-          if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(attribution.commitSha)) {
-            writeExplicitCommitAttribution({
-              repositoryRoot,
-              commitSha: attribution.commitSha,
-              files: attribution.files,
-              recordedBy: "run_validation_mode --publish-attribution",
-            });
-          }
-        }
         const finalScope = await resolveDeployCandidate({
           repositoryRoot,
           candidateSha: committed.commitSha,
@@ -929,10 +898,6 @@ async function runValidationModeAttempt(
         });
         const publishedSha = await (runtime.publishMain ?? publishMain)({
           expectedRemoteSha: finalScope.publicationBaseSha,
-          attributedCommits: [
-            ...options.publishAttributions,
-            { commitSha: committed.commitSha, files: publicationCandidate.candidateFiles },
-          ],
         });
         log(`PUBLISHED_MAIN_SHA: ${publishedSha}`);
         log(`PUBLISHED_TREE_SHA: ${finalTreeSha}`);

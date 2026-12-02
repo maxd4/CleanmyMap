@@ -40,6 +40,12 @@ facilite la découverte; les fichiers réels et le checkout font foi.
   d'une release, ni d'une couverture exhaustive.
 - Préserver les fichiers dirty étrangers et leur staging; ils seuls ne bloquent
   pas un push indépendant. Garder les hooks de sécurité et d'intégrité actifs.
+- L'attribution du lot est automatique : les fichiers créés, modifiés ou
+  supprimés par l'agent lui appartiennent. Un fichier dirty préexistant non
+  touché reste étranger; s'il est modifié, préserver ses changements et valider
+  son contenu résultant complet. Git fournit la provenance des commits; aucune
+  déclaration d'owner ou confirmation n'est requise. Publier les commits locaux
+  en attente et synchroniser `origin/main` dès que possible.
 
 ## Validation
 

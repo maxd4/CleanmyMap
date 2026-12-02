@@ -94,6 +94,16 @@ précise les mécanismes propres aux scripts et hooks.
   quel qu'en soit l'auteur, et
   vérifie la destination, les protections et le SHA distant. Il ne modifie pas
   le staging étranger et ne réécrit pas l'historique.
+- L'attribution du lot découle automatiquement des fichiers touchés dans la
+  conversation; un fichier dirty préexistant non touché reste étranger. Si un
+  fichier dirty est modifié, son contenu antérieur est préservé et le résultat
+  complet est validé. Le publisher inventorie les commits, auteurs, committers,
+  parents, arbres et chemins depuis Git. Il ne requiert ni `--publish-attribution`,
+  variable d'attribution ou manifeste de lot, ni confirmation d'owner; les
+  sidecars de provenance sont informatifs et ne bloquent pas un push sûr.
+  Tout commit local non publié est publié dès que possible et tout retard sur
+  `origin/main` est synchronisé. Les fichiers dirty étrangers non repris ne
+  bloquent pas ces opérations.
 - Les candidats durables restent décrits par un manifeste
   `CANDIDATE.manifest.json` sous `documentation/specs/<chantier>/`; les sorties
   de validation éphémères restent sous `artifacts/validation/`. Les empreintes
