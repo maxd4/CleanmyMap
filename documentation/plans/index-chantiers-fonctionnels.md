@@ -1,6 +1,6 @@
 # Index de découverte des 13 chantiers fonctionnels
 
-> **Statut : PLAN / INDEX INTERNE**, revue documentaire du 27 novembre 2026 sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`. Ce fichier centralise les chemins et la lecture des intentions produit dispersées dans le dépôt. Il ne constitue ni une nouvelle roadmap, ni un registre de fonctionnalités CURRENT, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
+> **Statut : PLAN / INDEX INTERNE**, mise à jour du 1er décembre 2026 après deux passes hybrides, sur `1200d6c312e7151581debdc3d768de98784cce88` (revue initiale du 27 novembre sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`). Ce fichier centralise les chemins et la lecture des intentions produit dispersées dans le dépôt. Il ne constitue ni une nouvelle roadmap, ni un registre de fonctionnalités CURRENT, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
 
 ## Mode d'emploi
 
@@ -12,25 +12,39 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 - **NON_PERTINENT / NON_GAMIFIED / HISTORY** : décisions négatives ou anciens états à respecter, et non tâches à réouvrir.
 - Les fiches indiquent les dépendances et les résultats attendus à la lecture des plans. Les suggestions de séquencement et de réception sont des recommandations de cadrage, pas des décisions d'activation supplémentaires. Aucun seuil scientifique, droit, budget ou engagement externe n'est modifié ici.
 
-| ID | Chantier | Source de décision ou d'orientation principale |
-|---|---|---|
-| 01 | Apprentissage et pédagogie | [Backlog Apprendre](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md) |
-| 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](../product/specification-rappels-cognitifs.md) |
-| 03 | Mode École | Même backlog, section 5 |
-| 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](README.md) |
-| 05 | Itinéraires intelligents et sciences participatives | [Calibration du planner](calibration-scientifique-planner.md) |
-| 06 | Interopérabilité et données externes | [Synchronisation](synchronisation-actions-externes.md) ; [API Engagement](interoperabilite-api-engagement.md) ; [données externes](donnees-externes-cartographie-dechets.md) |
-| 07 | Communauté et engagement citoyen | [Dimension communautaire](../product/dimension-communautaire.md) |
-| 08 | Objectifs, défis et campagnes | [Objectifs mesurables et progression collective](../features/reports/impact-goals-and-progression.md) |
-| 09 | Rapports d'impact et parcours scientifique | [Paramètres rapports](../features/reports/reports-generation-parameters.md) ; [décisions ouvertes](../product/decisions-en-attente.md) |
-| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](../product/persona-entreprise-rse.md) |
-| 11 | Empreinte environnementale de l'IA | [Passation](../specs/empreinte-ia/README_CODEX.md) ; [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) |
-| 12 | Mobile inspiré de Strava | [README mobile](../../apps/mobile/README.md) ; [matrice fonctionnelle](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) |
-| 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [manifeste expansion](../specs/gamification-expansion/README_CODEX.md) |
+| ID | Chantier | Source de décision ou d'orientation principale | État de réception / suite |
+|---|---|---|---|
+| 01 | Apprentissage et pédagogie | [Backlog Apprendre](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md) | PARTIEL : correctif de progression publié et candidat consommé ; reprendre le backlog restant. |
+| 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](../product/specification-rappels-cognitifs.md) | Socle existant ; requalifier révision et preuves anti-rejeu. |
+| 03 | Mode École | Même backlog, section 5 | LEARN-4 reçu selon le registre ; extensions scolaires à requalifier. |
+| 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](README.md) | Pilote documenté ; calibration et généralisation non prouvées. |
+| 05 | Itinéraires intelligents et sciences participatives | [Calibration du planner](calibration-scientifique-planner.md) | Socle planner ; calibration et preuves terrain ouvertes. |
+| 06 | Interopérabilité et données externes | [Synchronisation](synchronisation-actions-externes.md) ; [API Engagement](interoperabilite-api-engagement.md) ; [données externes](donnees-externes-cartographie-dechets.md) | SYNC-A intégré selon le registre ; réception SQL et droits externes à qualifier. |
+| 07 | Communauté et engagement citoyen | [Dimension communautaire](../product/dimension-communautaire.md) | Socle existant ; messagerie et notifications mobiles à recevoir. |
+| 08 | Objectifs, défis et campagnes | [Objectifs mesurables et progression collective](../features/reports/impact-goals-and-progression.md) | PLAN : étendre les campagnes existantes seulement après qualification. |
+| 09 | Rapports d'impact et parcours scientifique | [Paramètres rapports](../features/reports/reports-generation-parameters.md) ; [décisions ouvertes](../product/decisions-en-attente.md) | Quatre onglets publiés ; réception fonctionnelle et extensions ouvertes. |
+| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](../product/persona-entreprise-rse.md) | Socle organisations documenté ; preuves multicomptes et PDF privés ouverts. |
+| 11 | Empreinte environnementale de l'IA | [Passation](../specs/empreinte-ia/README_CODEX.md) ; [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) | Socle publié dans Rapports ; réception SQL/RLS/E2E et lot 3 ouverts. |
+| 12 | Mobile inspiré de Strava | [README mobile](../../apps/mobile/README.md) ; [matrice fonctionnelle](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) | CANDIDATE : 75 artefacts, tests renforcés ; intégration native restante. |
+| 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [manifeste expansion](../specs/gamification-expansion/README_CODEX.md) | PARTIEL : 18 mécaniques intégrées selon manifeste ; réconciliation corrigée ; économie v3 non activée. |
+
+## Réception après les deux passes hybrides (1er décembre 2026)
+
+**Portée.** Les statuts ci-dessus orientent la reprise, sans audit exhaustif de tous les backlogs. Aucun des 13 chantiers n'est déclaré intégralement clos par ces deux passes. Les corrections publiées ne sont pas à refaire ; les preuves isolées ne valent pas intégration. Les commits et les propriétaires ci-dessous restent les références, non un nouveau journal d'exécution permanent.
+
+| Lot / preuve | Résultat et action restante |
+|---|---|
+| 01 : intégrité Apprendre | Candidat [d393805](https://github.com/maxd4/CleanmyMap/commit/d393805daf64ac01906dd0da3173cf435141c8dd) consommé par [b5fbfc8](https://github.com/maxd4/CleanmyMap/commit/b5fbfc8cba8c4a029e1804e600e0370910e38d62), désormais ancêtre de main. Le module `apps/web/src/lib/learning/learn-progress.ts` et son test relus au SHA de revue rejettent les identifiants hérités du prototype et réintègrent la dernière page dans l'historique normalisé. Les trois artefacts temporaires ont été supprimés. Le commit rapporte Vitest ciblé 8/8, typecheck Web et ESLint ciblé PASS ; [CI du merge](https://github.com/maxd4/CleanmyMap/actions/runs/46735647706) : web-tests, web-static et web-build PASS, CI globale FAIL. Ne pas régénérer le candidat ni relancer ces tests par routine ; preuves navigateur/production non établies. |
+| 12 : mobile | Le [manifeste v2](../specs/mobile-strava-like/CANDIDATE.manifest.json) contient 75 artefacts ; [README de réception](../specs/mobile-strava-like/README_CODEX.md), tranches A à H. Première passe : 8 scénarios isolés rapportés pour découverte cartographique (5) et historique (3). Deuxième passe : [91cf208](https://github.com/maxd4/CleanmyMap/commit/91cf208bf1bcf41e6c4f01c8ddc1b8d463b1cc79) publié, 15 scénarios isolés et typecheck strict de trois contrats rapportés dans le README (notifications 5, géométrie 6, participation 4), quatre scénarios Vitest ajoutés et manifeste mis à jour. Aucun runtime activé par ces contributions. Réception intégrée, HTTP/AuthZ/RLS, Expo et appareils restent à établir ; ne pas recopier des candidats sans vérifier leurs empreintes et consommateurs. |
+| 13 : gamification | [c984422](https://github.com/maxd4/CleanmyMap/commit/c984422b5c615581a9434cf0d0b8534027d88669) préserve les familles de récompenses dont les preuves sont incomplètes ; la logique de préservation est présente dans le plan de réconciliation relu. [6fef0d6](https://github.com/maxd4/CleanmyMap/commit/6fef0d6e41aaf5ada7d36d73f5023b19e61f0e37) corrige le CTA Brigade Verte, audit strict déclaré PASS dans [cde867e](https://github.com/maxd4/CleanmyMap/commit/cde867ef004799343720028debed8bfdf0d24829). [436242e](https://github.com/maxd4/CleanmyMap/commit/436242e03a6269fee9c72d55ad75630382c285c2) clôt la réconciliation des cinq actions historiques Brigade Verte ; [preuve SQL éphémère](https://github.com/maxd4/CleanmyMap/actions/runs/46704747480) PASS, lecture distante rapportée dans le commit. Cette preuve bornée n'autorise ni une reconstruction globale ni une activation de l'[économie v3](../specs/gamification-economy-calibration/README_CODEX.md), encore CANDIDATE / NON ACTIVÉ. |
+
+**Réception transversale.** L'audit critique `cross-spawn` ayant bloqué la CI du premier candidat a fait l'objet du correctif [faa3bd9](https://github.com/maxd4/CleanmyMap/commit/faa3bd9b17e39b32d15b9edb8bf67310825f988a). La [CI du deuxième candidat](https://github.com/maxd4/CleanmyMap/actions/runs/46734414673) et la [CI du SHA de revue](https://github.com/maxd4/CleanmyMap/actions/runs/46744364802) sont néanmoins en échec sur `dependency-audit` : avis HIGH identifiés pour `minimatch` et `ws`, autres diagnostics `UNKNOWN_ADVISORY` à qualifier. Les jobs métier non exécutés ne sont pas des PASS. CodeQL du SHA de revue et [surveillance Supabase read-only](https://github.com/maxd4/CleanmyMap/actions/runs/46744846945) PASS ; [E2E Supabase éphémère du merge](https://github.com/maxd4/CleanmyMap/actions/runs/46735647681) FAIL. Le correctif [121dbbd](https://github.com/maxd4/CleanmyMap/commit/121dbbd30544166ba3e180d549110fe77e534038) de configuration Clerk des candidats isolés est publié, mais ne prouve pas une réception navigateur. V8 demeure informatif selon `AGENTS.md` au SHA de revue ; ne pas contourner les autres validations obligatoires.
+
+**Ordre de reprise recommandé, à confronter à la roadmap.** Corriger/qualifier les échecs obligatoires et achever les preuves du parcours cœur (Actions, rapports, droits) ; poursuivre en parallèle les lots réellement indépendants. Pour le mobile, recevoir les tranches déjà préparées par dépendances, GPS/offline et intégration avant enrichissements, messagerie après son owner Web. Pour la gamification, recevoir le moteur et l'économie séparément, sans reconstruire ni activer V3 prématurément. Pour les autres familles, requalifier les propositions dans leurs sources propriétaires avant de produire un candidat ; aucun partenariat, jeu de données ni seuil scientifique n'est activé par cet index.
 
 ## 01. Apprentissage et pédagogie
 
-**Finalité et surfaces.** Permettre de passer d'une question concrète à un contenu court, sourcé et à une prochaine étape utile. Les pages canoniques sont celles du [bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) : Comprendre, Bonnes pratiques, S'entraîner, École et Mon empreinte IA. Le hub et la page Ressources autonomes sont déjà intégrés aux surfaces existantes ; ne pas les recréer.
+**Finalité et surfaces.** Permettre de passer d'une question concrète à un contenu court, sourcé et à une prochaine étape utile. Les pages canoniques du [bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) sont Comprendre, Bonnes pratiques, S'entraîner et École. Mon empreinte IA est désormais une vue de `/reports?tab=empreinte-ia` ; l'ancienne route `/learn/empreinte-ia` redirige vers cette vue (voir 09 et 11). Le hub et la page Ressources autonomes sont déjà intégrés aux surfaces existantes ; ne pas les recréer.
 
 **Source propriétaire du backlog.** [Propositions à traiter](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), sections 1 à 3. Les numéros d'origine sont conservés pour rechercher exactement les décisions. Le [registre NON_PERTINENT](../pages_site/routes/05-apprendre/apprendre-objectifs-non-pertinents.md) prévaut sur les anciennes idées refusées.
 
@@ -175,7 +189,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 ## 09. Rapports d'impact et parcours scientifique
 
-**Socle documenté.** La [fiche CURRENT Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md) décrit Génération, Analyse, Mes fichiers, Tous les fichiers, snapshots, exports, filtres et bibliothèque. Le [contrat Markdown IA](../features/reports/ai-markdown-export.md) documente un fichier téléchargé, sans appel à un modèle ; le PDF natif et le partage contrôlé existants ne doivent pas être recréés.
+**Socle documenté.** La [fiche CURRENT Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md) décrit quatre onglets : Génération, Analyse, Mon empreinte IA et Quotas des services. Mes fichiers et Tous les fichiers sont des sections de Génération, fermées par défaut et chargées à l'ouverture ; les alias `?tab=files` et `?tab=library` sont conservés. La route et le redirect sont présents sur le SHA de revue ; l'ancienne mention de publication bloquée dans l'index des specs ne suffit plus à qualifier ce runtime d'absent. Snapshots, exports, filtres et bibliothèque restent à recevoir selon leur contrat. Le [contrat Markdown IA](../features/reports/ai-markdown-export.md) documente un fichier téléchargé, sans appel à un modèle ; le PDF natif et le partage contrôlé existants ne doivent pas être recréés.
 
 | Extension | Source propriétaire | Reliquat / décision |
 |---|---|---|
@@ -212,7 +226,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 **Sources de vérité.** [Fiche CURRENT de la page](../pages_site/routes/05-apprendre/learn-empreinte-ia/learn-empreinte-ia-README.md), [index de passation](../specs/empreinte-ia/README_CODEX.md), [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) et errata indiqué par le manifeste. Lire les fiches exactes de chaque lot dans le dossier de spécifications en suivant l'ordre de dépendances du manifeste ; ne pas extrapoler à partir d'une passation historique.
 
-**Socle documenté.** Calcul rapide public, saisie technique privée, déclarations, imports supportés et corrections d'identité publiés ; les preuves PostgreSQL/RLS et E2E authentifié restent partielles selon le manifeste daté. Les imports d'historiques personnels ChatGPT/Claude ne sont pas pris en charge par ce socle.
+**Socle documenté.** Calcul rapide public, saisie technique privée, déclarations, imports supportés et corrections d'identité publiés ; la surface est intégrée à `/reports?tab=empreinte-ia` et non à une nouvelle page autonome ; les preuves PostgreSQL/RLS et E2E authentifié restent partielles selon le manifeste daté. Les imports d'historiques personnels ChatGPT/Claude ne sont pas pris en charge par ce socle.
 
 | Lot / thème | Fonctionnalités en attente |
 |---|---|
@@ -254,9 +268,9 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 | Groupe | Travail restant d'après les manifestes |
 |---|---|
-| Réception du moteur | Intégrer les candidats consolidés, lecteurs exhaustifs, classification, projections et réconciliation ; vérifier preuves et limites AuthZ/SQL avant changement économique |
-| 9 collections évolutives | Mobilisation, mesures traçables, tri, formalités, parcours, parrainages, bugs, idées, améliorations ; policy et tests candidats déjà préparés |
-| 9 one-shot | Du terrain à la carte, Savoir et agir, Bilan documenté, Mobiliser et documenter, Du terrain au produit, Améliorateur polyvalent, Engagement partagé, Agir et préserver, Contributeur complet |
+| Réception du moteur | Requalifier les candidats consolidés contre le runtime déjà intégré ; recevoir les lecteurs exhaustifs, la classification, les projections et la réconciliation ; vérifier preuves et limites AuthZ/SQL avant changement économique |
+| 9 collections évolutives | Mobilisation, mesures traçables, tri, formalités, parcours, parrainages, bugs, idées, améliorations ; intégrées selon le manifeste expansion, réception économique et transactionnelle à poursuivre, ne pas réintégrer |
+| 9 one-shot | Du terrain à la carte, Savoir et agir, Bilan documenté, Mobiliser et documenter, Du terrain au produit, Améliorateur polyvalent, Engagement partagé, Agir et préserver, Contributeur complet ; intégrés selon le manifeste expansion, réception restante |
 | Échelles existantes | Prolongements Participation, Exploration, Zones propres et Apprentissage selon le manifeste ; aligner règles et projection du prochain palier ; anti-rejeu quiz préalable |
 | Extensions par domaine | Signalements, SPOGOMI, entraide, veille des lieux, rapports, réseau, open data, feedback livré, école et apprentissage thématique/IA ; activation conditionnelle à la preuve de chaque owner |
 | Consommation | Objectifs contextualisés, collections, badge actuel/prochain, révision de règles, reçu de réconciliation et cohérence du décompte public/privé ; clients Web/mobile sans moteur concurrent |
