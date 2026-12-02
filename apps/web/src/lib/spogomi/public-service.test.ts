@@ -22,7 +22,7 @@ import {
   normalizeSpogomiEventSlug,
 } from "./public-service";
 
-function makeSupabase(inputRows?: Array<Record<string, unknown>>, options: { divisions?: Array<Record<string, unknown>>; participants?: Array<Record<string, unknown>> } = {}) {
+function makeSupabase(inputRows?: Array<Record<string, unknown>>, options: { divisions?: Array<Record<string, unknown>>; participants?: Array<Record<string, unknown>>; teams?: Array<Record<string, unknown>> } = {}) {
   const calls: string[] = [];
   const from = vi.fn((table: string) => {
     calls.push(table);
@@ -67,9 +67,9 @@ function makeSupabase(inputRows?: Array<Record<string, unknown>>, options: { div
         if (table === "spogomi_events") return Promise.resolve({ data: rows.filter((candidate) => (!requestedSlug || candidate.event_slug === requestedSlug) && (!requestedVisibility || candidate.public_visibility === requestedVisibility || candidate.public_visibility === undefined) && !excludedStates.has(String(candidate.state))), error: null }).then(resolve, reject);
         if (table === "actions") return Promise.resolve({ data: [{ id: "action-1", status: "approved", published_at: "2026-09-01", moderation_visibility: "public" }], error: null }).then(resolve, reject);
         if (table === "spogomi_divisions") return Promise.resolve({ data: options.divisions ?? [], error: null }).then(resolve, reject);
-        if (table === "spogomi_participants") return Promise.resolve({ data: options.participants ?? [], error: null }).then(resolve, reject);
+        if (table === "spogomi_participants") return Promise.resolve({ data: options.participants ?? [], count: options.participants?.length ?? 0, error: null }).then(resolve, reject);
         if (table === "spogomi_event_routes") return Promise.resolve({ data: [{ division_id: null, source: "official_reference", file_name: "route.gpx", point_count: 3, reference_distance_km: 2.5, inferred_topology: "loop", geometry_geojson: { coordinates: [[2.3, 48.8], [2.4, 48.9]] } }], error: null }).then(resolve, reject);
-        if (table === "spogomi_teams") return Promise.resolve({ data: [{ id: "team-1", division_id: "division-1", team_number: 1, public_name: "Alpha", composition_state: "locked" }], error: null }).then(resolve, reject);
+        if (table === "spogomi_teams") return Promise.resolve({ data: options.teams ?? [{ id: "team-1", division_id: "division-1", team_number: 1, public_name: "Alpha", composition_state: "locked" }], error: null }).then(resolve, reject);
         return Promise.resolve({ data: [], error: null }).then(resolve, reject);
       },
     };
@@ -122,6 +122,35 @@ describe("SPOGOMI public identity and lifecycle", () => {
     });
     await expect(loadPublishedSpogomiEventResultsBySlug("paris-2026", supabase as never)).resolves.toEqual({ visibility: "certified" });
     await expect(loadPublishedSpogomiEventForAction("action-1", supabase as never)).resolves.toEqual({ slug: "paris-2026", name: "SPOGOMI Paris" });
+  });
+
+  it("reports only reliable open places from registered participants by division", async () => {
+    serviceMocks.organizer.mockResolvedValue(null);
+    const event = await loadPublishedSpogomiEventBySlug("paris-2026", makeSupabase([{
+      id: "event-1", event_slug: "paris-2026", name: "SPOGOMI Paris", location_label: "Paris", mode: "mixed", state: "registration_open",
+      starts_at: "2026-10-01T08:00:00.000Z", ends_at: null, action_id: "action-1", public_visibility: "published", public_results_visibility: "hidden",
+      team_size_config: { casual: { maxMembers: 5 } },
+    }], {
+      divisions: [
+        { id: "world", event_id: "event-1", division_type: "world_cup", regulation_config: { teamCapacity: { maximumTeams: 35 } } },
+        { id: "casual", event_id: "event-1", division_type: "casual", regulation_config: {}, team_size_config: { casual: { maxMembers: 5 } } },
+      ],
+      teams: [
+        { id: "wc-team", division_id: "world", team_number: 1, public_name: "World", composition_state: "locked" },
+        { id: "casual-team", division_id: "casual", team_number: 1, public_name: "Casual", composition_state: "open" },
+      ],
+      participants: [
+        { id: "wc-1", event_id: "event-1", division_id: "world", team_id: "wc-team", registration_status: "registered" },
+        { id: "wc-2", event_id: "event-1", division_id: "world", team_id: "wc-team", registration_status: "registered" },
+        { id: "casual-1", event_id: "event-1", division_id: "casual", team_id: "casual-team", registration_status: "registered" },
+        { id: "casual-2", event_id: "event-1", division_id: "casual", team_id: "casual-team", registration_status: "registered" },
+      ],
+    }) as never);
+    expect(event?.teams.map((team) => ({ id: team.id, availablePlaces: team.availablePlaces }))).toEqual([
+      { id: "wc-team", availablePlaces: 1 },
+      { id: "casual-team", availablePlaces: 3 },
+    ]);
+    expect(event?.teams[0]).not.toHaveProperty("participants");
   });
 
   it("keeps active editions first, sorts finished editions newest-first, and excludes cancellations from the catalogue", async () => {

@@ -19,6 +19,8 @@ export type SpogomiPublishedTeamResult = {
 };
 
 export type SpogomiLinkedTeam = {
+  teamId: string;
+  divisionId: string | null;
   publicName: string;
   teamNumber: number;
   divisionType: "casual" | "world_cup" | null;

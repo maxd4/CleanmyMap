@@ -257,6 +257,8 @@ describe("SPOGOMI identity link", () => {
     await expect(loadSpogomiIdentityState(supabase, { eventId: "event-1", clerkId: "user-1" })).resolves.toMatchObject({
       state: "participation_pending",
       team: {
+        teamId: "team-1",
+        divisionId: "division-casual",
         publicName: "Équipe verte",
         teamNumber: 7,
         divisionType: "casual",

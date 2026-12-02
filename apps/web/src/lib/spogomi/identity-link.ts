@@ -283,6 +283,8 @@ async function loadLinkedTeam(
   const publishedResults = await loadLinkedPublishedResults(supabase, params.eventId, params.identity.teamId, teamDivisionId);
 
   return {
+    teamId: String(teamResult.data.id),
+    divisionId: teamDivisionId,
     publicName: String(teamResult.data.public_name),
     teamNumber: Number(teamResult.data.team_number),
     divisionType,

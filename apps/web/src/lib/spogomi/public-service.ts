@@ -36,6 +36,7 @@ type SpogomiPublicTeam = {
   publicName: string;
   compositionState: string;
   refereeStatus?: SpogomiTeamRefereeStatus;
+  availablePlaces: number | null;
 };
 
 type SpogomiPublicDivision = {
@@ -46,6 +47,8 @@ type SpogomiPublicDivision = {
   capacity: number | null;
   capacityState: "unlimited" | "bounded" | "invalid";
   directRegistrationAvailable?: boolean;
+  teamCapacityLimit: number | null;
+  maximumTeamMembers: number | null;
 };
 
 type SpogomiPublicRoute = {
@@ -96,6 +99,7 @@ type PublicEventRow = {
   official_timezone: string | null;
   action_id: string;
   regulation_config: unknown;
+  team_size_config?: unknown;
   public_visibility: "private" | "published";
   public_results_visibility: "hidden" | "provisional" | "certified";
 };
@@ -116,6 +120,7 @@ type PublicDivisionRegistrationRow = {
   event_id?: string;
   division_type: "casual" | "world_cup";
   regulation_config: unknown;
+  team_size_config?: unknown;
 };
 
 type PublicParticipantRegistrationRow = {
@@ -149,6 +154,8 @@ function buildPublicRegistrationProjection(
       && policy.externalTicketingRequired !== true
       && (division.division_type !== "world_cup" || policy.worldCupDirectRegistrationAllowed === true)
       && registrationStatus === "open";
+    const teamCapacityLimit = publicTeamCapacityLimit(division.division_type, division.regulation_config);
+    const maximumTeamMembers = publicMaximumTeamMembers(row, division);
     return {
       id: String(division.id),
       type: division.division_type,
@@ -157,6 +164,8 @@ function buildPublicRegistrationProjection(
       capacity: capacityProjection.value,
       capacityState: capacityProjection.state,
       directRegistrationAvailable,
+      teamCapacityLimit,
+      maximumTeamMembers,
     } satisfies SpogomiPublicDivision;
   });
   if (projectedDivisions.length) return { status: combineRegistrationStatuses(projectedDivisions.map((division) => division.registrationStatus)), divisions: projectedDivisions };
@@ -172,6 +181,40 @@ function buildPublicRegistrationProjection(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function publicTeamCapacityLimit(divisionType: "casual" | "world_cup", regulationConfig: unknown): number | null {
+  if (divisionType !== "world_cup") return null;
+  const capacity = isRecord(regulationConfig) && isRecord(regulationConfig.teamCapacity) ? regulationConfig.teamCapacity.maximumTeams : null;
+  return typeof capacity === "number" && Number.isSafeInteger(capacity) && capacity > 0 ? capacity : 35;
+}
+
+function publicMaximumTeamMembers(event: PublicEventRow, division: Pick<PublicDivisionRegistrationRow, "division_type" | "team_size_config">): number | null {
+  if (division.division_type === "world_cup") return 3;
+  const eventTeamSize = isRecord(event.team_size_config) && isRecord(event.team_size_config.casual) ? event.team_size_config.casual : {};
+  const divisionTeamSize = isRecord(division.team_size_config) && isRecord(division.team_size_config.casual) ? division.team_size_config.casual : {};
+  const maximum = divisionTeamSize.maxMembers ?? eventTeamSize.maxMembers;
+  return typeof maximum === "number" && Number.isSafeInteger(maximum) && maximum > 0 ? maximum : null;
+}
+
+type PublicActiveTeamParticipant = { id: string; division_id: string | null; team_id: string | null };
+
+async function loadPublicActiveTeamCounts(supabase: SupabaseClient, eventId: string): Promise<Map<string, number> | null> {
+  try {
+    const participants = await readAllSpogomiPages<PublicActiveTeamParticipant>("public SPOGOMI team slot counts", (from, to) =>
+      supabase.from("spogomi_participants").select("id, division_id, team_id", { count: "exact" }).eq("event_id", eventId).eq("registration_status", "registered").order("id", { ascending: true }).range(from, to),
+    );
+    const counts = new Map<string, number>();
+    for (const participant of participants) {
+      if (!participant.team_id || !participant.division_id) continue;
+      const key = `${participant.division_id}:${participant.team_id}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  } catch {
+    // Keep the public roster available without claiming slot counts we could not verify.
+    return null;
+  }
 }
 
 function registrationPolicy(config: unknown): Record<string, unknown> {
@@ -257,7 +300,7 @@ async function loadPublicRegistrationProjection(
     ? { data: providedDivisions, error: null }
     : await supabase
       .from("spogomi_divisions")
-      .select("id, division_type, regulation_config")
+      .select("id, division_type, regulation_config, team_size_config")
       .eq("event_id", row.id)
       .order("division_type", { ascending: true });
   if (divisionsResult.error) throw divisionsResult.error;
@@ -282,7 +325,7 @@ async function loadPublicRegistrationProjections(
   const eventIds = rows.map((row) => row.id);
   const divisionsResult = await supabase
     .from("spogomi_divisions")
-    .select("event_id, id, division_type, regulation_config")
+    .select("event_id, id, division_type, regulation_config, team_size_config")
     .in("event_id", eventIds)
     .order("event_id", { ascending: true })
     .order("division_type", { ascending: true });
@@ -372,6 +415,8 @@ function mapEvent(
       registeredCount: 0,
       capacity: null,
       capacityState: "unlimited" as const,
+      teamCapacityLimit: publicTeamCapacityLimit(division.type, row.regulation_config),
+      maximumTeamMembers: null,
     })),
     teams,
     route,
@@ -386,7 +431,7 @@ function mapEvent(
 async function loadPublishedRows(supabase: SupabaseClient, options: { slug?: string; includeCancelled: boolean }): Promise<PublicEventRow[]> {
   let query = supabase
     .from("spogomi_events")
-    .select("id, event_slug, name, location_label, mode, state, starts_at, ends_at, official_timezone, action_id, regulation_config, public_visibility, public_results_visibility")
+    .select("id, event_slug, name, location_label, mode, state, starts_at, ends_at, official_timezone, action_id, regulation_config, team_size_config, public_visibility, public_results_visibility")
     .eq("public_visibility", "published")
     .not("event_slug", "is", null);
   if (!options.includeCancelled) query = query.neq("state", "cancelled");
@@ -434,13 +479,14 @@ export async function listPublishedSpogomiEvents(
 export async function loadPublishedSpogomiEventBySlug(
   slug: string,
   supabase = getSupabaseServerClient(true),
+  options: { includeTeamAvailability?: boolean } = {},
 ): Promise<SpogomiPublicEvent | null> {
   const rows = await loadPublishedRows(supabase, { slug, includeCancelled: true });
   const row = rows[0];
   if (!row) return null;
   const actionIds = await loadPublicActionHrefs(supabase, [row.action_id]);
   const [divisionsResult, teamsResult, routeResult, projection, actionPreparation, operationsResult] = await Promise.all([
-    supabase.from("spogomi_divisions").select("id, division_type, regulation_version, regulation_config").eq("event_id", row.id).order("division_type"),
+    supabase.from("spogomi_divisions").select("id, division_type, regulation_version, regulation_config, team_size_config").eq("event_id", row.id).order("division_type"),
     row.state === "cancelled" ? Promise.resolve({ data: [], error: null }) : supabase
       .from("spogomi_teams")
       .select("id, division_id, team_number, public_name, composition_state")
@@ -511,19 +557,26 @@ export async function loadPublishedSpogomiEventBySlug(
         teams: publicTeamsRaw,
       })
     : new Map<string, SpogomiTeamRefereeStatus>();
+  const activeTeamCounts = options.includeTeamAvailability === false ? null : await loadPublicActiveTeamCounts(supabase, row.id);
 
   const mapped = mapEvent(
     row,
     actionIds,
-    (teamsResult.data ?? []).map((team) => ({
+    (teamsResult.data ?? []).map((team) => {
+      const division = (divisionsResult.data ?? []).find((item) => String(item.id) === String(team.division_id));
+      const maxMembers = division ? publicMaximumTeamMembers(row, division as PublicDivisionRegistrationRow) : null;
+      const participantCount = activeTeamCounts?.get(`${team.division_id}:${team.id}`);
+      return {
       id: String(team.id),
       divisionId: String(team.division_id),
-      divisionType: (divisionsResult.data ?? []).find((division) => String(division.id) === String(team.division_id))?.division_type === "world_cup" ? "world_cup" as const : "casual" as const,
+      divisionType: division?.division_type === "world_cup" ? "world_cup" as const : "casual" as const,
       teamNumber: Number(team.team_number),
       publicName: String(team.public_name),
       compositionState: String(team.composition_state),
       refereeStatus: refereeStatuses.get(String(team.id)) ?? "to_assign",
-    })),
+      availablePlaces: activeTeamCounts === null || maxMembers === null ? null : Math.max(0, maxMembers - (participantCount ?? 0)),
+      };
+    }),
     divisions,
     route,
     routes,

@@ -11,10 +11,12 @@ export function SpogomiTeamJoinButton({
   eventId,
   teamId,
   signInHref,
+  availablePlaces,
 }: {
   eventId: string;
   teamId: string;
   signInHref: string;
+  availablePlaces: number | null;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
   const [request, setRequest] = useState<JoinRequest | null>(null);
@@ -83,6 +85,8 @@ export function SpogomiTeamJoinButton({
   if (request?.status === "approved") return <p className="cmm-text-small font-bold text-emerald-800" role="status">Rattachement accepté</p>;
   if (request?.status === "rejected") return <p className="cmm-text-small font-semibold text-slate-700" role="status">Demande refusée</p>;
   if (request?.status === "cancelled") return <CmmButton type="button" size="sm" tone="secondary" disabled={busy} onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ sendRequest(); }}>Rejoindre cette équipe</CmmButton>;
+
+  if (availablePlaces === 0) return <p className="cmm-text-small font-semibold text-slate-700" role="status">Cette équipe n’a plus de place disponible.</p>;
 
   return (
     <div className="space-y-1">

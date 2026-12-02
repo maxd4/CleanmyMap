@@ -53,6 +53,7 @@ export function useSpogomiIdentityLinkActions({ eventId, isLoaded, isSignedIn, u
       if (!response.ok) throw new Error(payload.error ?? fallback);
       if (requestId !== stateRequestId.current) return;
       updateEventState(eventId, update(payload));
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("spogomi:identity-state-updated", { detail: { eventId } }));
     } catch (reason) {
       if (requestId === stateRequestId.current) updateEventState(eventId, { error: reason instanceof Error ? reason.message : fallback });
     } finally {

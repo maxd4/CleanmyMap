@@ -121,6 +121,8 @@ function assistance(status: "pending" | "treated" | "rejected" | "cancelled") {
 }
 
 const richTeam = {
+  teamId: "team-1",
+  divisionId: "division-1",
   publicName: "Équipe Alpha",
   teamNumber: 7,
   divisionType: "world_cup",
@@ -227,6 +229,8 @@ describe("SpogomiIdentityLinkCard behavior", () => {
       state: "identity_verified",
       recognition: { status: "pending_certification", awards: [] },
       team: {
+        teamId: "team-1",
+        divisionId: "division-1",
         publicName: "Équipe sans présence attestée",
         teamNumber: 9,
         divisionType: "casual",

@@ -9,7 +9,7 @@ import { SpogomiIdentityLinkCard } from "@/components/spogomi/spogomi-identity-l
 import { SpogomiVolunteerContributionsCard } from "@/components/spogomi/spogomi-volunteer-contributions-card";
 import { SpogomiPublicResults } from "@/components/spogomi/spogomi-public-results";
 import { SpogomiPhotoGallery } from "@/components/spogomi/spogomi-photo-gallery";
-import { SpogomiTeamJoinButton } from "@/components/spogomi/spogomi-team-join-button";
+import { SpogomiPublicTeamsSection } from "@/components/spogomi/spogomi-public-teams-section";
 import { SpogomiTeamApplicationCard } from "@/components/spogomi/spogomi-team-application-card";
 import { SpogomiAdmissionRequestCard } from "@/components/spogomi/spogomi-admission-request-card";
 import { SpogomiVolunteerHelpProposalForm } from "@/components/spogomi/spogomi-volunteer-help-proposal-form";
@@ -22,7 +22,6 @@ import { SpogomiEventJourneyPanel } from "@/components/spogomi/spogomi-event-jou
 import { SpogomiEventPathChooser } from "@/components/spogomi/spogomi-event-path-chooser";
 import { SpogomiPublicEventNavigation } from "@/components/spogomi/spogomi-public-event-navigation";
 import { SpogomiRefereeApplicationCard } from "@/components/spogomi/spogomi-referee-application-card";
-import { SpogomiTeamRefereeSlot } from "@/components/spogomi/spogomi-team-referee-slot";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
 import { loadSpogomiEventJourney } from "@/lib/spogomi/event-journey-service";
 import { loadPublicSpogomiTeamSelectionConfig } from "@/lib/spogomi/team-selection-service";
@@ -43,7 +42,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { eventSlug } = await params;
-  const event = await loadPublishedSpogomiEventBySlug(eventSlug).catch(
+  const event = await loadPublishedSpogomiEventBySlug(eventSlug, undefined, { includeTeamAvailability: false }).catch(
     () => null,
   );
   if (!event) {
@@ -77,6 +76,7 @@ export default async function SpogomiPublicEventPage({
   const visibleTeams = selectedDivisionType
     ? event.teams.filter((team) => team.divisionType === selectedDivisionType)
     : event.teams;
+  const selectedDivisionCapacity = selectedDivision ? event.divisions.find((division) => division.id === selectedDivision.id) : null;
   const signInHrefFor = (focus: SpogomiEventFocus) =>
     buildSpogomiEventSignInHref(event.slug, {
       focus,
@@ -337,55 +337,16 @@ export default async function SpogomiPublicEventPage({
                     nominatif reste privé.
                   </p>
                 </div>
-                {visibleTeams.length ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {visibleTeams.map((team) => (
-                      <div
-                        key={`${team.divisionId}-${team.teamNumber}`}
-                        className="rounded-xl border border-emerald-100 bg-white/75 p-3"
-                      >
-                        <p className="cmm-text-small font-black uppercase tracking-wide text-emerald-800">
-                          {team.divisionType === "world_cup"
-                            ? "World Cup"
-                            : "Casual"}
-                        </p>
-                        <p className="font-bold text-slate-900">
-                          {team.publicName}
-                        </p>
-                        <p className="cmm-text-small mt-1 text-slate-600">
-                          Équipe {team.teamNumber}
-                        </p>
-                        <SpogomiTeamRefereeSlot
-                          teamName={team.publicName}
-                          divisionType={team.divisionType}
-                          status={team.refereeStatus ?? "to_assign"}
-                          showIdentity={false}
-                        />
-                        <div className="mt-3">
-                          {event.lifecycle === "finished" ||
-                          event.lifecycle === "cancelled" ? (
-                            <p className="cmm-text-small font-bold text-slate-700">
-                              Participation clôturée · composition publique
-                            </p>
-                          ) : (
-                            <SpogomiTeamJoinButton
-                              eventId={event.id}
-                              teamId={team.id}
-                              signInHref={buildSpogomiEventSignInHref(
-                                event.slug,
-                                { focus: "team", division: team.divisionType },
-                              )}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-emerald-200 p-4 text-sm text-slate-600">
-                    La composition publique n’est pas encore disponible.
-                  </p>
-                )}
+                <SpogomiPublicTeamsSection
+                  eventId={event.id}
+                  eventSlug={event.slug}
+                  lifecycle={event.lifecycle}
+                  teams={visibleTeams}
+                  divisionId={selectedDivision?.id ?? null}
+                  divisionType={selectedDivisionType}
+                  teamCapacityLimit={selectedDivisionCapacity?.teamCapacityLimit ?? null}
+                  refereeHref={`/spogomi/${encodeURIComponent(event.slug)}#spogomi-referee-application`}
+                />
               </CmmCard>
             </section>
             <section

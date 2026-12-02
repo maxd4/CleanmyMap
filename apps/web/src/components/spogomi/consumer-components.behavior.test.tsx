@@ -454,7 +454,7 @@ describe("SPOGOMI consumer components", () => {
     expect(renderToStaticMarkup(<SpogomiContextLink actionId="action-1" />)).toBe("");
     expect(renderToStaticMarkup(<SpogomiPhotoGallery photos={[]} />)).toBe("");
     expect(renderToStaticMarkup(<SpogomiAdmissionRequestCard eventId="event-1" lifecycle="finished" divisions={[]} signInHref="/sign-in" />)).toContain("Retrouver mon équipe");
-    expect(renderToStaticMarkup(<SpogomiTeamJoinButton eventId="event-1" teamId="team-1" signInHref="/sign-in" />)).toContain("Se connecter pour rejoindre");
+    expect(renderToStaticMarkup(<SpogomiTeamJoinButton eventId="event-1" teamId="team-1" availablePlaces={null} signInHref="/sign-in" />)).toContain("Se connecter pour rejoindre");
     expect(renderToStaticMarkup(<SpogomiVolunteerContributionsCard eventId="event-1" signInHref="/sign-in" />)).toContain("Se connecter");
     expect(renderToStaticMarkup(<SpogomiIdentityAssistanceInvitation eventId="event-1" token="token-1" signInHref="/sign-in" />)).toContain("Connectez-vous ou créez votre compte");
   });
