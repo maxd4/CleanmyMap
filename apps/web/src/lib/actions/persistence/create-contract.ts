@@ -333,7 +333,9 @@ function buildActionInsertRecord(
     created_by_clerk_id: params.userId,
     actor_name: params.payload.actorName ?? null,
     organizer_type: params.payload.organizerType ?? null,
-    organizer_id: params.payload.organizerId ?? null,
+    organizer_id: params.payload.organizerType === "spontaneous"
+      ? null
+      : params.payload.organizerId ?? null,
     organizer_name: params.payload.organizerName ?? params.payload.associationName ?? null,
     ...(() => {
       const explicitContext =

@@ -128,6 +128,39 @@ describe("createAction behavioral persistence orchestration", () => {
     }));
   });
 
+  it("persists a spontaneous action without primary organization attribution and retains explicit co-organizer reporting data", async () => {
+    const fixture = harness({ action_id: "action-spontaneous-coorganizers", replayed: false });
+    const organizationalRelations = {
+      primaryExpectedParticipants: 4,
+      independentExpectedParticipants: 1,
+      coorganizers: [{
+        structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+        organizerType: "association" as const,
+        organizerId: "association-coorganizer",
+        name: "Association partenaire",
+        expectedParticipants: 2,
+      }],
+    };
+
+    await createAction(fixture.client, {
+      userId: "user-1",
+      payload: payload({
+        organizerType: "spontaneous",
+        organizerId: "stale-primary-association",
+        organizerName: "Compte personnel",
+        preparationData: { organizationalRelations },
+      }),
+      organizers: [],
+    });
+
+    const persistedAction = fixture.rpc.mock.calls.find(([name]) => name === "create_action_with_relations")?.[1]?.p_action;
+    expect(persistedAction).toMatchObject({
+      organizer_type: "spontaneous",
+      organizer_id: null,
+      preparation_data: { organizationalRelations },
+    });
+  });
+
   it("passes the absent-duration status and the persisted fallback target to reconstruction", async () => {
     const fixture = harness({ action_id: "action-absent-duration", replayed: false });
 

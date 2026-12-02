@@ -17,6 +17,8 @@ export function createInitialBeforeActionForm(
 ): FormState {
   return {
     ...createInitialFormState(actorName, recordType),
+    organizerType: "spontaneous",
+    organizerName: actorName,
     interventionMode: createActionInterventionMode(),
     volunteersCount: "",
     childrenCount: "",

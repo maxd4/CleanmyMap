@@ -1,6 +1,6 @@
 -- Organization isolation and lifecycle behavior executed against the replayed PostgreSQL schema.
 begin;
-select plan(84);
+select plan(87);
 select has_table('public','organizations','organization table exists');
 select has_table('public','organization_memberships','membership table exists');
 select has_table('public','action_organizations','action association table exists');
@@ -69,11 +69,15 @@ select set_config('request.jwt.claim.role', 'service_role', true);
 insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,location_label,moderation_visibility,access_mode)
 values
   ('00000000-0000-4000-8000-000000000141','clerk-owner-a','alpha-ref','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public'),
-  ('00000000-0000-4000-8000-000000000142','clerk-owner-b','beta-ref','company','2026-11-21','post_action_complete','approved',now(),'Beta site','visible','public');
+  ('00000000-0000-4000-8000-000000000142','clerk-owner-b','beta-ref','company','2026-11-21','post_action_complete','approved',now(),'Beta site','visible','public'),
+  ('00000000-0000-4000-8000-000000000143','clerk-owner-a',null,'spontaneous','2026-11-22','post_action_complete','approved',now(),'Spontaneous action','visible','public');
 update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object('coorganizers',jsonb_build_array(
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000201','organizerType','company','organizerId','alpha-ref','name','Entreprise Alpha','expectedParticipants',2),
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000202','organizerType','company','organizerId','beta-ref','name','Entreprise Beta','expectedParticipants',3))))
 where id='00000000-0000-4000-8000-000000000141';
+update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object('coorganizers',jsonb_build_array(
+  jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000203','organizerType','company','organizerId','alpha-ref','name','Entreprise Alpha','expectedParticipants',2))))
+where id='00000000-0000-4000-8000-000000000143';
 reset role;
 select lives_ok($test$select public.link_organization_action((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a','00000000-0000-4000-8000-000000000141',null::uuid,'00000000-0000-4000-8000-000000000151')$test$,'Alpha owner links an action belonging to Alpha');
 select lives_ok($test$select public.link_organization_action((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-b','00000000-0000-4000-8000-000000000142',null::uuid,'00000000-0000-4000-8000-000000000152')$test$,'Beta owner links an action belonging to Beta');
@@ -87,6 +91,9 @@ select throws_ok($test$select public.link_organization_action((select id from pu
 select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a',null,null,'2026-01-01','2027-01-01',10)),1,'Alpha report scope includes only its own action');
 select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-b',null,null,'2026-01-01','2027-01-01',10) where action_id='00000000-0000-4000-8000-000000000142'),1,'Beta primary action appears once in its report scope');
 select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-b',null,null,'2026-01-01','2027-01-01',10)),2,'a verified co-organizer receives collective action scope without duplicating canonical actions');
+select is((select organizer_id from public.actions where id='00000000-0000-4000-8000-000000000143'),null::text,'a spontaneous action has no primary organization attribution');
+select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a',null,null,'2026-01-01','2027-01-01',10) where action_id='00000000-0000-4000-8000-000000000143'),1,'an explicitly declared co-organizer includes a spontaneous action in collective reporting once');
+select is((select count(*)::integer from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a',null,null,'2026-01-01','2027-01-01',10)),2,'personal spontaneous attribution remains distinct while its co-organizer receives collective report scope');
 select throws_ok($test$select * from public.organization_report_action_ids((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-a',null,null,'2026-01-01','2027-01-01',10)$test$,'42501','scope unavailable','Alpha cannot query Beta report scope');
 select is(
   (select count(*)::integer from public.list_my_organizations('clerk-owner-a')),

@@ -83,7 +83,6 @@ export function IdentityAndSharingSection({
           organizationScoped={organizationScoped}
           organizationName={organizationName}
         /> : null}
-        {fieldMode !== "coordination" && form.recordType === "action" ? <ActionOrganizingStructuresSection form={form} updateFields={updateFields} userMetadata={userMetadata} isExistingAction={isExistingAction} /> : null}
         {fieldMode !== "definition" && shouldShowActionOrganizationalRelations(form) ? <ActionOrganizationalRelationsSection form={form} updateField={updateField} /> : null}
 
         {fieldMode !== "definition" ? <AssociatedAccountsFields
@@ -175,6 +174,7 @@ function IdentityFieldGrid({
   }
 
   return (
+    <>
     <div className="grid gap-3 md:grid-cols-2">
       <div className="min-w-0 md:col-span-2">
         <p className="cmm-field-label">Référent</p>
@@ -194,7 +194,7 @@ function IdentityFieldGrid({
       </div>
 
       <div className="min-w-0">
-        {organizationScoped ? <FieldShell label={organizerPresentation.label}><input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-950" /></FieldShell> : <OrganizerCombobox
+        {form.organizerType === "spontaneous" ? <FieldShell label="Compte personnel"><div id="before-organizer-structure" className="flex h-11 items-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-950" data-testid="personal-primary-organizer">{creatorDisplayName}{creatorHandle ? <span className="ml-2 text-xs font-normal text-slate-600">@{creatorHandle}</span> : null}</div></FieldShell> : organizationScoped ? <FieldShell label={organizerPresentation.label}><input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-950" /></FieldShell> : <OrganizerCombobox
           id="before-organizer-structure"
           organizerType={form.organizerType}
           organizerId={form.organizerId}
@@ -211,10 +211,12 @@ function IdentityFieldGrid({
           invalid={missingAssociation}
           describedBy={missingAssociation ? "before-organizer-structure-error" : undefined}
         />}
-        {missingAssociation ? <span id="before-organizer-structure-error" className="block text-xs font-medium text-rose-700">Renseignez un organisateur.</span> : null}
+        {missingAssociation && form.organizerType !== "spontaneous" ? <span id="before-organizer-structure-error" className="block text-xs font-medium text-rose-700">Renseignez un organisateur.</span> : null}
       </div>
 
     </div>
+    {form.recordType === "action" ? <ActionOrganizingStructuresSection form={form} updateFields={updateFields} userMetadata={userMetadata} isExistingAction={isExistingAction} /> : null}
+    </>
   );
 }
 

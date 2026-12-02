@@ -41,7 +41,7 @@ export function ActionOrganizingStructuresSection({ form, updateFields, userMeta
   return (
     <section aria-labelledby="action-organizing-structures-title" className="space-y-3 border-t border-emerald-100 pt-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 id="action-organizing-structures-title" className="text-sm font-bold text-emerald-950">Structures organisatrices et participants</h3>
+        <h3 id="action-organizing-structures-title" className="text-sm font-bold text-emerald-950">Participants et coorganisateurs</h3>
         {coorganizers.length < 9 ? <button type="button" aria-label="Ajouter une structure coorganisatrice" className="inline-flex size-9 items-center justify-center rounded-full bg-amber-400 text-amber-950 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600" onClick={() => {
           const structureKey = crypto.randomUUID();
           save({ ...relations, coorganizers: [...coorganizers, { structureKey, organizerType: "association", organizerId: null, name: "", expectedParticipants: 0 }] });
@@ -49,7 +49,7 @@ export function ActionOrganizingStructuresSection({ form, updateFields, userMeta
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-semibold text-slate-700">Effectif prévu · structure principale
+        <label className="text-xs font-semibold text-slate-700">Effectif prévu · {form.organizerType === "spontaneous" ? "compte personnel" : "structure principale"}
           <input type="number" min={0} max={10000} step={1} value={primaryCount} onChange={(event) => save({ ...relations, primaryExpectedParticipants: positiveCount(Number(event.target.value)) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
         </label>
         <label className="text-xs font-semibold text-slate-700">Participants indépendants prévus

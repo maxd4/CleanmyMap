@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialFormState } from "../payload";
+import { buildBeforeActionInitialForm } from "./before-action-form-conversions";
 import {
   actionWorkflowStateLabel,
   buildPublicationSummary,
@@ -36,6 +37,13 @@ describe("sanitizePreActionForm", () => {
     expect(form.plannedObjective).toBe("");
     expect(form.estimatedDifficulty).toBe("");
     expect(form.placeType).toBe("");
+  });
+
+  it("defaults a personal action draft to spontaneous with no primary organization id", () => {
+    const form = buildBeforeActionInitialForm(["Maxence"], "Maxence", "action");
+    expect(form.organizerType).toBe("spontaneous");
+    expect(form.organizerName).toBe("Maxence");
+    expect(form.organizerId).toBeNull();
   });
 
   it("removes final harvest fields while keeping expected waste categories", () => {
@@ -99,10 +107,12 @@ describe("sanitizePreActionForm", () => {
       associationName: "Action spontanée",
       organizerType: "spontaneous",
       organizerName: "Collectif local",
+      organizerId: "stale-association-id",
     });
     expect(sanitized.accessMode).toBe("invite_link");
     expect(sanitized.associationName).toBe("Action spontanée");
     expect(sanitized.organizerName).toBe("Collectif local");
+    expect(sanitized.organizerId).toBeNull();
   });
 
   it("preserves the declared action time and event window in the pre-form", () => {

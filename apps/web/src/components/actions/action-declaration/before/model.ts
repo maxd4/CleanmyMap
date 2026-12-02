@@ -238,6 +238,10 @@ export function sanitizePreActionForm(form: FormState): FormState {
   const normalizedAssociation = normalizeAssociationSelectionForPrefill(next.associationName);
   next.associationName = normalizedAssociation ?? next.associationName.trim();
   next.organizerName = next.organizerName.trim();
+  if (next.organizerType === "spontaneous") {
+    next.organizerId = null;
+    next.associationName = "Action spontanée";
+  }
   if (next.organizerType !== "spontaneous" && !next.organizerName) {
     next.organizerName = enteredAssociationName;
   }

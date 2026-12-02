@@ -88,6 +88,19 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(value.updateField).toHaveBeenCalledWith("fieldRoleSelections", { "user-c": [] });
   });
 
+  it("shows the personal account as spontaneous primary organizer without a structure search", async () => {
+    const value = props({
+      organizationScoped: false,
+      fieldMode: "definition",
+      form: { ...initialState, recordType: "action", organizerType: "spontaneous", organizerId: null, volunteersCount: "3" },
+    });
+    await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
+    expect(host.querySelector('[data-testid="personal-primary-organizer"]')?.textContent).toContain("fallback");
+    expect(host.querySelector('[data-testid="organizer-choice"]')).toBeNull();
+    expect(host.textContent).toContain("Effectif prévu · compte personnel");
+    expect(host.textContent).toContain("Effectif prévisionnel total : 3");
+  });
+
   it("keeps field modes distinct and sends private registration text for invitation access", async () => {
     await act(async () => root.render(createElement(IdentityAndSharingSection, props({
       fieldMode: "coordination", embedded: true,

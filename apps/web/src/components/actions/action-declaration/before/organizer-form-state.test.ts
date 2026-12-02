@@ -37,4 +37,31 @@ describe("before-action organizer form identity transitions", () => {
     expect(nextForm.organizerName).toBe(SPONTANEOUS_PENDING_ORGANIZER_LABEL);
     expect(nextForm.organizerAccounts).toBe("user-primary, user-helper");
   });
+
+  it("round-trips association and spontaneous identity without carrying the primary organization id", () => {
+    const association = buildBeforeActionInitialForm(["Créateur"], "Créateur", "action");
+    association.organizerType = "association";
+    association.organizerId = "association-1";
+    association.organizerName = "Association locale";
+    association.volunteersCount = "7";
+    association.organizationalRelations = {
+      primaryExpectedParticipants: 4,
+      independentExpectedParticipants: 1,
+      coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "company", organizerId: "company-1", name: "Entreprise partenaire", expectedParticipants: 2 }],
+    };
+
+    const spontaneous = { ...association, organizerTypeDrafts: { ...association.organizerTypeDrafts } };
+    applyOrganizerFormUpdates(spontaneous, association, { organizerType: "spontaneous" });
+    expect(spontaneous.organizerId).toBeNull();
+    expect(spontaneous.associationName).toBe("Action spontanée");
+    expect(spontaneous.organizerName).toBe("Créateur");
+    expect(spontaneous.volunteersCount).toBe("7");
+    expect(spontaneous.organizationalRelations).toEqual(association.organizationalRelations);
+
+    const restoredAssociation = { ...spontaneous, organizerTypeDrafts: { ...spontaneous.organizerTypeDrafts } };
+    applyOrganizerFormUpdates(restoredAssociation, spontaneous, { organizerType: "association" });
+    expect(restoredAssociation.organizerId).toBe("association-1");
+    expect(restoredAssociation.organizerName).toBe("Association locale");
+    expect(restoredAssociation.organizationalRelations).toEqual(association.organizationalRelations);
+  });
 });
