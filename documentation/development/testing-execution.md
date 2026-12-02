@@ -163,27 +163,23 @@ correspondante, le résultat est `BLOCKED_ACCESS` et `RELEASE_READY` reste `NO`.
 
 ### DEVELOPMENT — défaut
 
-La boucle normale sélectionne selon le blast radius du `WORKTREE` :
+La boucle courante sélectionne les tests et contrôles selon les fichiers
+touchés, leurs consommateurs directs et le risque. Commencer par le test ciblé;
+`npm run checks:fast` reste disponible lorsque plusieurs familles sont
+concernées ou qu'un contrôle coordonné est utile. Aucun budget de durée ne
+transforme une validation optionnelle en obligation.
 
-```bash
-npm run checks:fast
-```
-
-Le mode `DEVELOPMENT` est borné à 360 secondes. Il sélectionne les contrôles
-selon les fichiers modifiés, leurs consommateurs et le risque réel :
-
-- **Documentation pure** : diff et intégrité Git ciblés en DEVELOPMENT. La
-  gouvernance documentaire complète est appliquée avant publication par le
-  pre-push et reste incluse dans FULL ; elle n'est pas relancée à chaque boucle
-  FAST.
+- **Documentation pure** : relire le diff, vérifier les liens et exécuter le
+  check documentaire ciblé si le contenu ou ses règles l'exigent.
 - **Secrets** : l'audit reste obligatoire sur les fichiers staged au pre-commit
   et sur le candidat exact au pre-push. FAST ne le duplique pas ; FULL et DEPLOY
   conservent leurs contrôles canoniques.
 - **Correctif local non sensible** : tests de régression ciblés et contrôles
   techniques nécessaires, sans campagne massive ni mesure systématique de
   couverture avant/après.
-- **Lot fonctionnel substantiel** : campagne proportionnée au périmètre et à ses
-  consommateurs directs, avec mesure de couverture pertinente.
+- **Lot fonctionnel substantiel** : tests des parcours et consommateurs
+  directement concernés; une mesure de couverture reste facultative sauf
+  demande explicite ou obligation du domaine.
 - **Changement sensible** : toutes les preuves de sécurité, AuthN/AuthZ, RLS,
   PostgreSQL, concurrence et intégrité nécessaires.
 
@@ -271,10 +267,9 @@ exact ; une installation réussie seule ne constitue pas une preuve de
 compatibilité, et ne remplace pas l'exécution des tests et de la couverture.
 Cette sélection n'élargit pas automatiquement les suites Web ou mobile.
 
-### FULL — préproduction exhaustive
+### FULL — audit global explicite
 
-`FULL` est déclenché uniquement sur demande explicite ou dans une préparation
-Vercel explicitement demandée :
+`FULL` s'exécute uniquement lorsqu'un audit global est explicitement demandé :
 
 ```bash
 npm run checks:full
@@ -289,12 +284,11 @@ par la suite Web complète ; une modification du candidat invalide toute preuve
 réutilisée. Les accès distants indisponibles restent `BLOCKED_ACCESS` et ne
 peuvent jamais produire un FULL vert.
 
-Lorsqu'un `FULL` est explicitement lancé, rapporter chaque échec actionnable
-avec son scope et sa preuve. Corriger les fichiers attribués au lot ; préserver
-et exclure les chemins étrangers conformément à R07. Un défaut étranger ne peut
-être pris en charge qu'après réattribution explicite (R08). Les blocages
-externes, décisionnels ou d'environnement restent `BLOCKED_*`, conservent leur
-preuve et ne peuvent pas être masqués ni comptés comme un succès.
+Lorsqu'un audit `FULL` est explicitement demandé, rapporter chaque échec
+actionnable avec son scope et sa preuve. Corriger uniquement les fichiers
+attribués à l'audit; préserver les changements étrangers et les dettes sans
+lien. Les blocages externes ou d'environnement restent `BLOCKED_*`, jamais un
+succès.
 
 Une exécution ne lance qu'un seul `FULL` : le runner refuse un second `FULL`
 concurrent et ne relance pas automatiquement la campagne lorsqu'une ref
@@ -606,22 +600,17 @@ publié ; il faut alors traiter explicitement ce commit avant toute nouvelle
 tentative. Ce cycle ne déclenche aucun déploiement Vercel et ne modifie pas
 Supabase.
 
-### RELEASE — publication contrôlée
+### RELEASE — réception d'une release demandée
 
-Après un FULL vert sur le SHA exact, vérifier :
+Une release Web demandée utilise le profil DEPLOY autonome sur le SHA exact :
 
 ```bash
-npm run release:check -- --sha=<sha-valide> --target=production
+npm run release:check -- --sha=<sha-valide> --target=production --profile=deploy
 ```
 
-La commande exige un worktree propre, une preuve FULL v2 persistée pour le SHA
-exact, la couverture de tous les contrôles FULL requis sans échec ni résultat
-préexistant, une provenance `origin/main` dont le SHA distant correspond au
-candidat, et une cible Vercel `web` / `apps/web` avec une cible attendue
-`production` explicitement égale à la cible réellement fournie par
-`--target`. `git.deploymentEnabled: false` reste requis pour empêcher les
-déploiements Git automatiques. Elle n'exécute aucun déploiement. Une commande
-Vercel explicite reste nécessaire après cette preuve.
+Le runbook de déploiement définit les contrôles de release et la provenance
+Vercel. Cette procédure ne déclenche aucun déploiement. La publication Git
+ordinaire ne dépend pas de ce gate ni d'une réception de release.
 
 Chaque exécution produit un rapport avec `VALIDATION_MODE`, `CANDIDATE_SCOPE`,
 `ELAPSED_SECONDS`, `TIME_BUDGET_SECONDS` (`none` pour `FULL`),

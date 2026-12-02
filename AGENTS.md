@@ -1,153 +1,107 @@
 # AGENTS.md — CleanMyMap
 
-> **Lecture complète obligatoire** : tout agent ou sous-agent doit lire **intégralement** ce fichier `AGENTS.md` et les fichiers scoped applicables avant toute modification, sans supposer un chargement automatique complet. Les procédures détaillées vivent dans leurs owners spécialisés (tableau de routage ci-dessous) et restent obligatoires pour leur périmètre.
+## Priorité du dépôt
 
-Sources privées complémentaires : `documentation/development/DOCUMENTATION_POLICY.md` ; les contrats techniques du dépôt restent autoritaires.
+CleanMyMap est en développement actif. L'objectif principal est de livrer des
+améliorations produit utiles. La sécurité, l'autorisation, la confidentialité
+et l'intégrité des données sont des invariants impératifs. Les autres travaux
+de qualité, de dette technique et les anomalies secondaires restent dans leur
+périmètre et ne retardent pas une fonctionnalité sans lien direct.
 
-## 1. Portée, autorité et ambition
+`main` et le checkout canonique sont les sources Git de référence. Respecter
+l'instruction la plus spécifique applicable et lire les contrats directement
+concernés. QMD peut aider à découvrir les sources; le fichier réel fait foi.
+Pour une recherche QMD importante, vérifier la fraîcheur de la collection et
+la rafraîchir seulement si elle a plus de 24 h ou si le checkout a beaucoup
+changé.
 
-- **Source versionnée** : `maxd4/CleanmyMap`, branche `main` (identifiée par racine Git et remote, jamais par le nom du dossier). Distinguer le `main` publié, le checkout local et toute candidate fournie.
-- **Priorité** : demande explicite de l'utilisateur ; sécurité, données et intégrité ; candidate fournie pour le lot ; checkout et contrats réellement consommés ; `AGENTS.md` racine et fichiers scoped ; documentation canonique ; simplicité, maintenabilité, performance et coûts.
-- **Ambition et cause racine** : viser le meilleur résultat démontrable et sa fiabilité réelle, jamais une exécution minimale. Pour un changement substantiel, vérifier objectif, hypothèses, méthodes du domaine, coûts, risques et critères mesurables ; corriger la cause racine et ses conséquences directes dans **un lot cohérent complet**, proportionnellement au risque. Si l'objectif est irréalisable ou contredit par le checkout, signaler et proposer une alternative étayée sans abaisser l'acceptation.
-- **Ordre de priorité des chantiers** (lorsque plusieurs objectifs ou lots sont en concurrence) :
-  1. **Fiabiliser les preuves et les contrôles de publication** : éviter qu'un agent puisse déclarer à tort un chantier terminé.
-  2. **Simplifier la découverte technique pour les agents** : achever et maintenir les lots documentaires et index engagés.
-  3. **Réduire la dette technique réellement démontrée** : traiter les causes racines, duplications métier et dépendances inutiles.
-  4. **Améliorer l'accessibilité du projet aux humains** : documentation d'entrée, contribution et compréhension de l'architecture.
-  5. **Poursuivre les développements fonctionnels** : sur des fondations dont la fiabilité est démontrée.
+## Règles de travail
 
-## 2. Catégories de lots et conduite avant écriture
+### R01 — Développement produit par défaut
 
-Repères indicatifs (jamais des quotas ni des conditions d'arrêt) : **Correction** (cause racine bornée), **Micro-lot** (~5 min), **Macro-lot** (~15-30 min), **Lot XL** (~45-75 min, 2 à 4 jalons internes ordonnés exécutés successivement sans clôture prématurée). La `STOP CONDITION` est définie par les critères fonctionnels, invariants, preuves et validations du lot.
+Le mode normal est `DEVELOPMENT`. Comprendre le besoin et le flux concerné,
+puis apporter le changement cohérent le plus petit qui le réalise. Ne pas
+prolonger le lot par des corrections périphériques, audits généraux ou refontes
+qui ne sont pas nécessaires au comportement demandé.
 
-Avant d'écrire :
-1. Lire l'état courant de la zone, le `AGENTS.md` scoped, les contrats, callers, consommateurs et tests pertinents ; cartographier voies de mutation (API, jobs, imports, RPC, triggers), acteurs/droits, transitions, persistance, cas normaux/interdits et effets de bord.
-2. Décider entre **`EXTEND_EXISTING`**, **`CREATE_MODULE`** et **`RESTRUCTURE_FIRST`** (`documentation/development/conventions-modularisation.md`) ; décrire responsabilité unique, owner, entrées, sorties, effets et frontières avant de coder. Garder les fonctions d'orchestration lisibles (étapes nommées, garde-fous précoces) sans mélanger validation/AuthN/AuthZ, métier, persistance et formatage. Si l'implémentation crée une violation `quality:complexity`, une dérive au-delà d'un ratchet ou un mélange de responsabilités, arrêter et revoir le découpage avant d'ajouter du comportement ; après écriture, vérifier le flux complet et les frontières.
-3. Définir invariants, `STOP CONDITION` et preuves selon les risques réels (et non selon la facilité).
-4. Pour une tâche ciblée sur un workspace (`apps/web` ou `apps/mobile`), commencer par son `AGENTS.md` scoped, son README et ses contrats ; n'étendre aux autres zones que pour une dépendance, un consommateur ou un impact démontré.
+### R02 — Sécurité et intégrité
 
-### Spécification proportionnée et scénarios comportementaux
+Ne jamais exposer de secrets, contourner AuthN/AuthZ ou RLS, affaiblir une
+protection, perdre des données ou effectuer une mutation distante non demandée.
+Les changements de contrat sensible exigent les tests positifs et négatifs
+adaptés et les preuves de persistance nécessaires. Supabase local/Docker reste
+interdit; les migrations éditables résident uniquement dans
+`apps/web/supabase/migrations/` et suivent le runbook Supabase lié.
 
-- Une correction simple et localisée ne nécessite pas de dossier spec. Pour un macro-lot ou un lot XL complexe, utiliser le document de chantier existant ; n'en créer un que si aucun owner documentaire adapté n'existe.
-- Dans ce document, garder une matrice concise et traçable : `ID | comportement attendu | invariant | scénario de validation | preuve nécessaire`. Écrire le comportement en langage métier, idéalement sous la forme Given/When/Then (Étant donné / Quand / Alors), puis lier chaque ligne à un ou plusieurs tests/scénarios observables. Inclure les cas interdits ou négatifs pertinents au risque.
-- Identifier les dépendances entre lots et les owners/callers concernés, puis formuler une `STOP CONDITION` vérifiable couvrant les exigences, invariants, preuves et publication applicables. Les jalons ordonnent le travail ; ils ne remplacent pas cette condition.
-- Séparer explicitement les exigences produit, les décisions techniques, les candidats d'implémentation et les preuves exécutées. Une décision ou un candidat ne prouve pas le comportement ; un scénario prévu n'est pas une preuve exécutée. Référencer les contrats `CURRENT` canoniques au lieu de recopier leur contenu.
-- Cette discipline décrit et relie les critères d'acceptation ; elle n'impose ni syntaxe/outillage BDD, ni Cucumber/Spec Kit, ni réécriture systématique des specs historiques. Elle ne modifie pas la taille indicative des lots ni leurs critères de risque.
+### R03 — Validation proportionnée
 
-## 3. Invariants de développement et qualité
+Choisir les tests et contrôles qui couvrent les fichiers, leurs consommateurs
+directs et le risque du changement. Commencer par la validation ciblée. Élargir
+seulement si un impact partagé ou un résultat l'exige. Réutiliser une preuve
+compatible lorsque le SHA/arbre, les sources, les tests et la configuration
+n'ont pas changé. Ne pas relancer une preuve inchangée.
 
-1. **Un seul owner par comportement.** Identifier l'owner canonique avant toute écriture ; réutiliser/étendre plutôt que créer une seconde vérité. Si aucun owner sûr n'existe, `STOP`.
-2. **Aucun changement silencieux de contrat sensible.** AuthN/AuthZ, RLS, ownership, scope, privilèges, PII, SEO, consentement et logique métier exigent une évolution explicitement bornée, testée (positif + négatif) et documentée `CURRENT`.
-3. **Preuves typées et substance.** Distinguer `STATIC_CONTRACT` ≠ `EXECUTED_BEHAVIOR` ≠ `INTEGRATION_PROOF` (`documentation/development/TESTING.md`). Un changement de comportement exige des tests comportementaux et régressions proportionnés au risque et une mise à jour des documents `CURRENT`. Jusqu'à nouvel ordre, V8 Web et Mobile reste en observation pour tous les lots : absence, invalidité ou résultat sous cible ne bloque ni commit ni publication. Les objectifs nominaux, la tolérance maximale de cinq points et les baselines restent inchangés. Les invariants critiques de sécurité, autorisation, intégrité des données et persistance restent testés, de même que les preuves PostgreSQL/RLS, concurrence ou E2E applicables, qui ne sont pas des preuves V8. Le périmètre mesuré, lorsqu'une observation est produite, vient du diff Git exact du candidat ; une moyenne n'efface pas les insuffisances documentées. Web et Mobile restent des périmètres distincts. Aucune cible nominale, baseline ou exclusion n'est modifiée par cette suspension. Sans exécution PostgreSQL autorisée, déclarer `DB_SEMANTICS_NOT_EXECUTED`.
-4. **Matrice UI/UX gelée (lots 01 à 11)** : dans `PLAN_MACRO_LOTS_UI_UX_CODEX.md`, ne pas modifier `documentation/design-system/MATRICE_ASTUCES_UI_UX_CLEANMYMAP.md` ni créer de copie avant le lot 12 (`STOP` sinon).
-5. **Documentation canonique dans le même lot** : mettre à jour les sources spécialisées et fiches `CURRENT` concernées ; signaler `DOCUMENTATION_DRIFT` pour une fiche protégée devenue fausse (`documentation/AGENTS.md`).
-6. **Auto-revue contradictoire, STOP CONDITION et publication** : rechercher chemins de contournement, incompatibilités et effets de bord avant clôture. Une possibilité (« pourrait », « éventuellement ») n'est pas une implémentation (`EXISTING_VERIFIED`, `NOT_APPLICABLE`, `PARTIEL` ou `BLOCKED`).
-7. **Diagnostics CI/Playwright compacts d'abord** : lire d'abord le diagnostic de l'exécution concernée dans `artifacts/ci/playwright-diagnostics/<candidate-sha>/<execution-id>.json` ; conserver `artifacts/ci/playwright-diagnostic.json` comme ancien emplacement de rapports déjà produits. Ne consulter les preuves brutes locales qu'après avoir identifié la signature et les indices pertinents dans le diagnostic ; ne jamais publier ces preuves brutes par commodité.
-8. **Boucle d'échec proportionnée** : à partir du premier signal compact, résoudre d'abord l'infrastructure et le setup, puis reproduire le scénario minimal avec ses dépendances obligatoires via les sélecteurs E2E/SQL et runners locaux existants. Pour les échecs Playwright/SQL locaux, conserver le journal ignoré `artifacts/validation/investigation-state.json` ; pour une signature déjà présente, exécuter `node scripts/ci/validation-investigation-state.mjs retry-check --signature-id=<sha256> --files=<chemins pertinents>` avant toute relance. Après deux échecs de la même signature, toute relance exige une hypothèse causale nouvelle et l'indice qui la distingue des hypothèses précédentes. Noter correction, résultat et prochaine action. Ne réutiliser qu'une preuve dont candidat, base, sources, tests, configuration et politique passent le vérificateur canonique ; ne pas répéter un contrôle déjà réussi sur le même candidat si le hook ou la CI le rejoue déjà. Élargir après réussite ciblée et conserver les campagnes finales obligatoires sur le candidat exact. Cette règle ne change pas V8, assertions, codes de sortie ou contrats de sécurité/AuthN.
-9. **Modularité, dead code et duplication** : exports privés par défaut ; ne pas déplacer intact un monolithe ni contourner `quality:complexity`, `quality:top-heavy`, Knip ou jscpd par baseline/exclusion/raccourcissement cosmétique. Procédures et registres : `conventions-modularisation.md`, `TESTING.md`, `scripts/AGENTS.md`. Un lot non mobile ne modifie pas `apps/mobile/**` ni ses baselines/justifications.
+Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING` ou
+`NOT_RUN`. Une preuve absente n'est pas un succès. `FULL` est réservé aux
+demandes explicites d'audit global; il ne fait pas partie du développement
+courant ni d'une publication Git ordinaire. Les contrôles de release et de
+déploiement ne s'appliquent que lorsqu'une release ou un déploiement est
+demandé.
 
-## 4. Règles universelles d'exécution et de livraison
+### R04 — Contrats et documentation
 
-`AGENTS.md` est l'unique owner des règles universelles ci-dessous. Les documents scoped, skills et procédures les précisent pour leur domaine sans les redéfinir. `CHATGPT.md` précise la contribution ChatGPT et la réception indépendante. Le travail courant reste sur `main` dans le checkout canonique ; ne pas créer de branche, clone ou worktree.
+Chaque comportement a un owner canonique. Mettre à jour un contrat ou une fiche
+`CURRENT` uniquement lorsque le contrat concerné évolue ou que son contenu
+deviendrait faux. Les notes de travail, audits, candidats et plans ne remplacent
+pas le contrat. Ne pas corriger une dette technique ou une anomalie secondaire
+sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
-### R01 — CONTINUITÉ
-Poursuivre toutes les actions réalisables jusqu'à la `STOP CONDITION`. Un jalon, un budget indicatif, un test réussi ou une validation restante ne justifie pas une clôture prématurée.
+### R05 — Git partagé et publication
 
-### R02 — PUBLICATION INCRÉMENTALE PAR LOT
-Décomposer le travail par dépendances et former, pour chaque lot cohérent attribué, un index isolé et un candidat immuable. Exécuter sur ce candidat les contrôles rapides et toutes les validations longues obligatoires avant commit. Si elles passent, commiter exactement l'arbre validé, puis pousser et vérifier immédiatement ce lot par le publisher canonique. Si un contrôle échoue, diagnostiquer et corriger ; seules les modifications dont le défaut obligatoire est démontré et reste non résolu peuvent demeurer dirty, unstaged et non publiées. Préserver les hunks étrangers. Publier sans attendre tous les lots indépendants conformes, même si le chantier global reste incomplet. Pour un commit historique bloqué, ne pas réécrire l'historique : publier tout préfixe conforme, corriger forward-only si possible et justifier chaque descendant retenu par son blocage démontré. L'absence de couverture V8, de convergence Git globale, de worktree propre ou d'attribution historique ne bloque pas la publication d'un lot conforme. `COVERAGE_ENFORCEMENT_SUSPENDED=true` suspend uniquement V8, pas les tests comportementaux ni les autres preuves obligatoires.
+Le travail reste sur `main`; ne pas créer branche, clone ou worktree. Au début
+d'un lot, avant un push et avant clôture, récupérer `origin/main` et examiner
+les commits en avance/en retard. Synchroniser les commits conservés selon
+`npm run publish:main`; ne jamais réécrire l'historique ou forcer le push.
 
-### R03 — ÉTATS DE LIVRAISON
-Distinguer `COMMIT_READY`, `COMMITTED_SNAPSHOT`, `PUSH_READY`, `PUBLISHED`, `INTEGRATION_VALIDATED`, `RELEASE_READY` et `COMPLETED`. `COMMIT_READY` signifie que le diff attribué et son candidat immuable isolé ont passé les contrôles rapides et toutes les validations pré-commit obligatoires. Le commit reproduit exactement cet arbre ; un commit conforme déclenche immédiatement sa publication. `COMMITTED_SNAPSHOT` est l'instantané du lot validé, mais seul `PUBLISHED` atteste le push normal et la vérification du SHA distant. `PUSH_READY` exige la candidate exacte, les preuves, hooks et protections obligatoires. `INTEGRATION_VALIDATED`, `RELEASE_READY` et `COMPLETED` gardent leurs critères distincts. Un lot conforme ne reste pas local en attente d'une validation globale. Avant une clôture partielle, inventorier les changements restants, démontrer leurs dépendances bloquantes, puis publier tous les sous-ensembles indépendants conformes. Tout compte rendu final qui laisse un lot conforme non commité ou non poussé sans tentative de publication et justification factuelle est interdit. Décrire séparément les lots publiés, les seuls défauts démontrés non résolus, leurs dépendants et les preuves manquantes.
+Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
+les fichiers non suivis. Stager seulement les chemins attribués, de préférence
+avec l'index isolé canonique décrit dans `scripts/AGENTS.md`. En cas de
+collision, laisser le fichier intact et poursuivre le travail indépendant.
+Committer et pousser lorsque c'est demandé; publication Git, intégration et
+réception de release sont des états distincts. Un push prouve seulement le SHA
+effectivement présent sur la branche distante.
 
-### R04 — SAUVEGARDE DES CANDIDATS
-Si le runtime ne peut pas être publié en sécurité, publier les véritables artefacts `CANDIDATE` dans `documentation/specs/<chantier>/` : fichiers complets ou patches applicables, SQL, tests pertinents et manifeste avec correspondance exacte source/cible. Un manifeste seul ne sauvegarde pas les candidats. Chaque artefact déclaré doit exister, être hashé et avoir une correspondance sûre. Ne pas dupliquer les candidats déjà intégrés ni activer prématurément une migration. Ces candidats durables sont distincts des sorties éphémères `artifacts/validation/prepush-candidate/`.
+### R06 — Clôture
 
-### R05 — BLOCAGE DÉMONTRÉ
-Tout statut `BLOCKED` identifie contrôle, résultat exact, cause, fichiers et dépendances concernés, périmètre bloqué et action nécessaire. Un échec localisé ne bloque que son lot et ses dépendants démontrés. Les causes corrigeables dans le lot sont diagnostiquées et corrigées ; sinon leurs modifications restent dirty et non staged, tandis que les lots indépendants sont validés, commités et publiés. Un commit historique bloqué empêche les descendants de le sauter : publier le préfixe validé ou chercher une correction forward-only sûre. Ne jamais pousser un candidat rejeté par un contrôle obligatoire ni contourner hook/protection.
+Terminer quand le comportement demandé est réalisé et que ses validations
+proportionnées passent. Ne pas retenir une fonctionnalité pour des travaux
+hors périmètre. Rapporter brièvement les changements, validations réelles,
+commit/push éventuels et limites matérielles. Ne jamais annoncer une release,
+un déploiement ou une preuve qui n'a pas été observé.
 
-### R06 — DÉBLOCAGE AUTONOME
-Construire un candidat immuable par index isolé et exécuter dessus les contrôles rapides et longs requis avant commit. Pour chaque lot vert, `valider → commiter exactement l'arbre → pousser et vérifier` immédiatement. Pour un échec obligatoire, `diagnostiquer → corriger → revalider`; si un défaut reste démontré et non résolu, isoler uniquement ses modifications hors staging et poursuivre les lots indépendants. Inclure les validations comportementales, sécurité, intégrité, AuthZ et preuves d'intégration applicables. Un chantier global incomplet, une observation V8 absente, un worktree dirty, une branche non convergée ou une attribution historique inconnue n'empêche pas la publication d'un lot indépendant conforme. Ne demander confirmation que pour une attribution, décision ou permission réellement manquante.
+## Périmètres sensibles
 
-### R07 — ATTRIBUTION MULTI-WRITER
-Chaque writer peut travailler simultanément sur `main` dans le checkout canonique ; un worktree dirty ne bloque jamais les opérations indépendantes. Chaque commit courant contient uniquement le staging attribué à son lot ; les changements étrangers staged, unstaged ou untracked sont préservés et exclus. Plusieurs lots ne partagent un commit que si attribution et validation de chacun sont explicites. Une collision de contenu bloque uniquement les opérations dépendantes. Les validations longues s'exécutent sur des candidats immuables avant le verrou. `publication-finalization` ne sérialise que la vérification des refs, la mise à jour cohérente de l'index/commit attribué et le push final. Si HEAD ou origin/main avance de manière compatible pendant la validation, recalculer le candidat et réexécuter les validations qui en dépendent ; une divergence réelle reste bloquante.
+- **Web** : `apps/web/AGENTS.md`; API : `apps/web/src/app/api/AGENTS.md`.
+- **Supabase et SQL** : `apps/web/supabase/AGENTS.md` et
+  `documentation/operations/runbook-supabase-convergence.md`.
+- **Mobile** : `apps/mobile/AGENTS.md`.
+- **Scripts et Git** : `scripts/AGENTS.md`.
+- **Documentation** : `documentation/AGENTS.md`.
+- **E2E** : `e2e/AGENTS.md` et `documentation/development/TESTING.md`.
+- **Tests et preuves** : `documentation/development/TESTING.md`.
+- **GitHub Actions** : `.github/AGENTS.md`.
+- **Python** : `maintenance/python/AGENTS.md`.
 
-Avant publication, le publisher inventorie automatiquement chaque commit en avance depuis ses objets Git : SHA, auteur, committer, parents, tree et chemins modifiés. Le post-commit enregistre ces faits ; la vérification de publication récupère de façon idempotente les enregistrements manquants après interruption. Cette provenance ne déduit ni le responsable du lot ni le publisher. Les attributions de lot existantes restent intactes et sont informatives ; une attribution inconnue, partielle ou historique au niveau des hunks ne bloque pas seule la publication et ne demande aucune confirmation humaine. Ne jamais dériver un owner du diff net, d'un scope Vercel ou du worktree. Aucun écrasement, stash, nettoyage destructif, branche, clone, worktree supplémentaire, réécriture d'historique ou force-push.
+## Sécurité et publication externe
 
-**Protection du dirty state étranger.** Un fichier déjà dirty ou untracked qui contient des modifications étrangères ou non attribuées reste intact : ne pas éditer, supprimer, restaurer, stager, unstager, commiter ni réattribuer ces changements. Cela inclut les fichiers avec des hunks étrangers dans l'index. Le travail propre au lot reste éditable dans son périmètre attribué. La synchronisation Git peut matérialiser uniquement les chemins propres compatibles ; elle ne doit jamais altérer le contenu, le staging ou l'état des changements dirty protégés. En cas de collision, préserver le fichier et coordonner son owner ; ne pas utiliser stash, reset, clean ou une réécriture d'historique pour débloquer la synchronisation.
+Les secrets restent côté serveur; valider les entrées non fiables et
+l'autorisation au serveur. Préserver les données existantes et appliquer le
+moindre privilège. Les actions distantes (déploiement, migration production,
+publication, suppression, notification ou écriture en base) exigent une demande
+explicite. Un déploiement suit `documentation/operations/runbook-deploiement.md`
+et sa validation DEPLOY; aucune release ne découle d'un push seul.
 
-Une divergence de refs n'est pas en soi un conflit de contenu : après fetch, le publisher compare les ancêtres puis, sous `publication-finalization`, utilise `read-tree -m -u` pour faire converger l'index et le checkout sur un fast-forward ou merge compatible. Les chemins propres qui changent entre les arbres sont matérialisés ; les modifications étrangères staged, unstaged et untracked restent intactes, et une collision de contenu est refusée. La mise à jour de `refs/heads/main` est protégée par comparaison avec l'ancienne valeur attendue (CAS). Si ce CAS échoue, le publisher relit la ref réelle et tente la récupération index/checkout sous verrou ; un échec de récupération reste explicite et ne déclenche ni reset ni force-push. Une fusion à deux parents conserve les SHAs historiques et sa provenance Git est vérifiée sans exiger d'attribution manuelle des hunks hérités. Si le candidat change pendant une validation, invalider cette preuve et recommencer sur le candidat exact. En mode `DEPLOY`, toute différence avec le SHA attendu reste bloquante.
-
-**Fenêtre critique index/commit et ordre des verrous.** L'index attribué est construit avec `GIT_INDEX_FILE` séparé depuis HEAD et ne consomme jamais le staging partagé d'un autre writer. Sous `publication-finalization`, relire HEAD et les refs distantes, confirmer que la base de l'index/candidat est toujours valide, puis commiter et vérifier le SHA, le parent et l'allowlist exacte. `FULL` acquiert d'abord son verrou d'évidence, effectue les validations longues, puis prend le verrou de finalisation pour le commit/push ; il les libère en ordre inverse. Le publisher valide avant la finalisation, puis prend ce verrou avant les opérations Git de refs/push. Lorsqu'un commit assisté utilise l'index temporaire `GIT_INDEX_FILE`, son hook pre-commit hérite du token et entre en mode imbriqué ; aucun chemin ne prend de nouveau le verrou `FULL` ou n'attend l'index partagé en tenant uniquement le verrou de finalisation. Le pre-push direct ne prend le verrou qu'après les validations, pour la phase finale et la durée du processus Git. Ne pas lancer `git add`/`git add -p` pendant la finalisation active ; poursuivre les validations immuables indépendantes. Si `git commit` renvoie une erreur ou est interrompu, vérifier d'abord si HEAD a avancé et inspecter le commit réel avant nouvelle tentative ; le code retour seul ne prouve ni l'absence ni la présence du commit. Si un hunk étranger a été inclus, ne pas amender, réinitialiser ou réécrire l'historique : établir son owner et sa validation, puis coordonner une attribution explicite ou une correction forward-only sûre.
-
-### R08 — TRANSFERT DE RESPONSABILITÉ
-Si un défaut étranger bloque le lot et que son owner n'est plus disponible, organiser une réattribution explicite limitée au défaut démontré. Ne pas absorber silencieusement un chantier étranger. L'utilisateur autorise de manière permanente la reprise bornée des déficits de tests et de couverture qui empêchent la publication des commits locaux non publiés : identifier les commits, chemins, auteurs et owners concernés, coordonner les writers actifs, puis déclarer explicitement l'attribution du correctif de tests et de ses éventuelles corrections runtime indispensables au contrat déjà attendu. Cette autorisation ne couvre ni les nouvelles fonctionnalités étrangères, ni les conflits avec un writer actif, ni la réécriture de l'historique.
-
-### R09 — VALIDATIONS PROPORTIONNÉES
-Distinguer contrôles rapides, validations longues pré-commit, observations V8, intégration et release. Le pre-commit vérifie sur `STAGED` l'intégrité, l'attribution, la sécurité, la syntaxe, la gouvernance et l'historique ; les validations longues obligatoires s'exécutent ensuite sur le candidat immuable construit depuis l'index isolé, avant de créer le commit. Si elles passent, commiter exactement cet arbre puis publier immédiatement le lot. Tout `FAIL` appelle le diagnostic puis, s'il est corrigeable, une correction et une nouvelle validation du candidat exact ; seuls les changements affectés par un défaut obligatoire démontré et non résolu restent non commis. Jusqu'à nouvel ordre, l'application du seuil V8 est suspendue pour tous les lots, y compris les exigences Web par fichier et Mobile ; l'absence, l'invalidité ou l'insuffisance d'une preuve V8 reste informative. La bascule unique est `COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs` : `true` suspend, `false` restaure les exigences configurées, sans variable d'environnement ni changement de seuil. Les contrôles comportementaux, de sécurité/intégrité, AuthZ, persistance et les preuves PostgreSQL/RLS, concurrence et E2E demeurent obligatoires selon leur périmètre. Chaque rapport est rattaché au SHA exact. Ne jamais bloquer un lot conforme sur une campagne globale incomplète ; publier les sous-ensembles indépendants immédiatement après réussite des contrôles obligatoires.
-
-Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED` vaut `false`, le flux ciblé applique la politique incrémentale uniquement aux scopes actifs : un lot cumulatif inférieur à 100 lignes ajoutées + supprimées peut recevoir `EXEMPT_SMALL_DIFF` (sans être présenté comme PASS V8), sauf changement critique, fichier binaire, lockfile ou fichier généré ; à partir de 100 lignes, les preuves V8 par fichier sont requises. Une mesure initiale couvre tout le périmètre, puis les itérations ne remesurent que les fichiers déficitaires ; les fichiers conformes ou tolérés restent dans la preuve composite. Toute exemption respecte l'absence de déficit obligatoire préexistant. `FULL` et `RELEASE` gardent leurs preuves globales distinctes. La suspension actuelle reste active ; ces règles ne la lèvent pas.
-
-La preuve **per-lot** conserve structurellement l'identité du candidat et de sa base exacts, l'union Git des chemins concernés, les tests exécutés et leurs empreintes ; elle ne remplace jamais les preuves globales de release. Ces champs restent requis dans les deux états de `COVERAGE_ENFORCEMENT_SUSPENDED` : `true` rend V8 informatif et supprime seulement ses exigences de rapport, tandis que `false` rétablit les mesures et rapports canoniques. Dans les deux cas, les tests comportementaux, l'identité du candidat, les contrôles de sécurité/intégrité et les preuves indépendantes (dont PostgreSQL) restent exigés.
-
-**Reprise de la file de publication.** Au début du lot, avant le push et avant le compte rendu final, reprendre obligatoirement la file des commits existants conformément aux modalités MAIN-ONLY ci-dessous, même si le lot courant n'a produit aucun commit. Identifier les commits locaux en avance et inventorier leurs auteurs, parents, trees et chemins Git. Les déficits V8 antérieurs restent des observations jusqu'à la levée explicite de la suspension et ne justifient pas de retarder les lots ou leur publication. Les échecs comportementaux, de sécurité, d'intégrité ou d'autres preuves toujours obligatoires restent à corriger selon R05/R08/R09. Un push porte sur le candidat final exact et l'union des changements des commits envoyés, même ensuite annulés ; aucun owner de lot n'est inventé et l'absence d'attribution explicite ne bloque pas. Un commit intermédiaire n'impose pas à lui seul un rebase. En cas de conflit réel ou de défaut hors autorisation, coordonner R07/R08, poursuivre les actions indépendantes et appliquer R05 avant toute clôture partielle.
-
-**Boucle courte.** Examiner l'ensemble des résultats d'une campagne avant de corriger ; grouper par signature, lire les consommateurs, fixtures, assertions et contrats, rechercher la cause racine et les occurrences similaires, puis lancer d'abord le plus petit test discriminant. Ne pas répéter une campagne inchangée ; après deux échecs de même signature, appliquer la règle de diagnostic ci-dessus avant toute relance, y compris CI. Ces mesures ne remplacent jamais le gate complet du périmètre exact. Réutiliser une preuve conforme uniquement si son identité complète est validée par le gate canonique. Le registre anti-relance existant est l'unique registre ; l'étendre aux validations CI pertinentes plutôt que créer un registre concurrent.
-
-**Performance du cycle.** Mesurer les coûts démontrés avant d'optimiser en distinguant durée murale, CPU, attente, exécutions parallèles, installations, matérialisations, contrôles et campagnes redondantes. Réutiliser les mécanismes de mesure existants ; ne pas créer un second reporting. Les objectifs indicatifs couvrent analyse, implémentation, validation et publication : correction simple (<50 lignes) 2–5 min ; petit lot (50–200) 5–10 min ; lot intermédiaire (200–500) 10–20 min ; macro-lot transversal 15–30 min ; lot complexe ou critique selon les preuves réellement requises. La taille n'est pas un seuil de qualité et la criticité prime. En cas de dépassement significatif, identifier la cause et choisir le chemin le plus court satisfaisant la même `STOP CONDITION`. Ces objectifs ne justifient ni omission d'un contrôle ni clôture prématurée. Le budget `FAST` de 360 secondes est un plafond, jamais une durée normale à consommer.
-
-Lorsqu'un contrôle échoue et semble préexistant, comparer le même contrôle sur le SHA exact de la base fraîchement fetchée et sur le candidat immuable. Vérifier l'ancestry des commits allégués et comparer findings, fichiers, dépendances et codes de sortie ; ne pas inférer « local », « distant » ou « préexistant » depuis un ancien compte rendu, l'auteur ou le seul worktree. Un finding identique sur la base et la candidate peut établir qu'il est préexistant et indépendant du diff, mais ne transforme jamais un hook obligatoire qui renvoie `FAIL` sur la candidate en succès et n'autorise aucun bypass. Vérifier le comportement réel du publisher avant de conclure que l'exception R09 permet de publier ; si le contrôle bloquant ne possède pas de mécanisme canonique de baseline, obtenir sa correction par l'owner autorisé ou conserver `PUSH_READY` comme non atteint.
-
-### R10 — ABSENCE DE DÉPENDANCE CIRCULAIRE
-Une preuve exigeant un SHA déjà publié ne peut pas conditionner cette même publication. Lorsqu'une mesure ciblée V8 est produite, elle se rattache au SHA candidat exact et à sa base ; pendant la suspension elle reste facultative et informative. Les rapports globaux post-publication sont également non bloquants tant que la suspension est active ; leur contrat reprend après réactivation. Un préflight Supabase `BLOCKED`/`DIVERGED` ne bloque pas un push Git par ailleurs sûr. L'application distante des migrations sensibles reste soumise au runbook et aux preuves PostgreSQL requises ; publier du code n'atteste pas l'application DB.
-
-### R11 — PROTECTIONS DISTANTES
-Avant une publication concernée, vérifier en lecture seule les règles GitHub actives, les acteurs de bypass, leurs conditions et l'identité courante. Un bypass est autorisé uniquement lorsqu'un ruleset actif l'accorde explicitement à cette identité pour la règle `update` de la branche cible ; un message `Bypassed rule violations` est alors acceptable uniquement si ses violations listées se limitent à cette règle d'update. Cette autorisation ne dispense jamais des hooks, contrôles obligatoires, protections de sécurité ni des gardes de suppression et non-fast-forward. Tout autre bypass, règle violée, acteur non confirmé ou état distant incertain bloque la publication. Ne jamais modifier une protection ni neutraliser un contrôle pour obtenir un push accepté.
-
-### R12 — CLÔTURE CONTRÔLÉE
-Ne jamais clore `PARTIEL` tant que les changements restants n'ont pas été inventoriés, leurs dépendances bloquantes démontrées et tous les lots indépendants conformes publiés. Chaque lot passe ses contrôles rapides et longs obligatoires sur un candidat immuable issu d'un index isolé, puis est commité et poussé immédiatement dès réussite. Seules les modifications affectées par un défaut obligatoire démontré et non résolu restent dirty/non staged. Pour un commit historique bloqué, ne pas réécrire l'historique ; pousser le préfixe conforme et réparer forward-only sans perte lorsque possible. La clôture d'un lot indépendant exige son commit, ses contrôles exacts et la vérification du push ; elle ne dépend ni de la couverture V8, ni d'un worktree propre, ni de `HEAD = origin/main`, ni d'une attribution historique. Aucun compte rendu final ne peut laisser des modifications conformes non commitées ou non poussées sans tentative de publication et justification factuelle. La clôture du chantier entier conserve sa STOP CONDITION.
-
-### Application obligatoire de R05, R06, R07 et R12 aux changements concurrents
-La présence de changements étrangers staged, unstaged ou untracked — y compris dans le même fichier — ne bloque pas un lot indépendant. Conserver intact le fichier dirty étranger, y compris son staging ; utiliser un index isolé pour les chemins propres ou exclusivement attribués au lot. Ne pas modifier un fichier dirty étranger sous prétexte de sélectionner un hunk indépendant. Une collision réelle bloque seulement les opérations dépendantes. Aucun lot indépendant publié n'exige la convergence `HEAD = origin/main` ni un worktree propre ; hooks, validations et protections restent obligatoires pour le candidat poussé.
-
-### MAIN-ONLY / MULTI-WRITER COORDONNÉ : modalités
-Au démarrage, capturer `HEAD`, l'état distant utile, l'index, les chemins dirty/untracked et l'allowlist attribuée. Le worktree dirty n'arrête pas les opérations indépendantes. Préserver les changements étrangers et les exclure des commits du lot ; aucun changement ultérieur n'étend cette attribution. Avant commit, relire les chemins attribués et le staged exact. Distinguer les scopes `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE` selon les guides scoped.
-
-**Synchronisation obligatoire des commits existants.** Au démarrage, avant chaque push et avant toute clôture, fetcher `origin/main` et comparer les refs (`git rev-list --left-right --count HEAD...origin/main`). Tout agent responsable du checkout doit reprendre la file de publication, indépendamment de l'auteur des commits, même sans nouveau commit dans son lot. Si les refs diffèrent, lancer `npm run publish:main` pour valider et pousser les commits locaux en avance, intégrer par fast-forward les commits distants manquants si le checkout est seulement en retard, ou réconcilier une divergence compatible en préservant les SHAs et le dirty state selon R07. Si un autre publisher détient le verrou, coordonner la finalisation et vérifier de nouveau les refs après son passage. Seul `0/0` atteste la convergence ; `0/N` exige une synchronisation, pas un constat de convergence. Chaque push vise le candidat exact d'un lot indépendant dont les dépendances sont prouvées. Traiter les commits antérieurs selon leur état de validation ; si un préfixe est publié, vérifier le SHA distant correspondant sans exiger la convergence globale. S'il n'y a pas de candidat valide à publier, ne pas lancer de push. Les changements dirty, commits locaux bloqués et preuves manquantes sont consignés séparément. Aucun hook, contrôle obligatoire, protection GitHub ni garde fast-forward ne peut être contourné. La convergence globale est une étape de synchronisation, pas une condition de clôture d'un lot publié. L'absence de convergence n'autorise toutefois jamais à omettre la reprise obligatoire de la file : avant de terminer, vérifier de nouveau les refs et publier tout préfixe conforme encore en attente. Consigner l'avance/retard résiduels et le contrôle ou la collision précise qui empêche la synchronisation sûre ; ni le caractère étranger d'un commit ni la seule présence de fichiers dirty ne constituent un blocage.
-
-Le message de commit suit `type(scope): résultat` et, pour un changement fonctionnel, contient `POURQUOI`, `CHANGEMENTS ET CONTRATS`, `TESTS ET PREUVES`, couverture par workspace ou `NOT_MEASURED`, `DOCUMENTATION` et `LIMITES OU SUITE`.
-## 5. Sécurité, Supabase et environnement d'exécution
-
-- **Secrets et frontières** : jamais de secret, token, cookie, session, PII ou stack trace exposé ; `service_role` uniquement côté serveur ; valider entrées, AuthN/AuthZ, ownership, scope et RLS côté serveur. Ne jamais contourner une sécurité pour réparer un test ni transformer un proxy en mesure. Security deception : `documentation/security/SECURITY.md`.
-- **Supabase lié uniquement — Docker local en pause** : ni Docker, ni WSL, ni conteneur, ni `supabase start`/`status`/`db reset`. Unique arbre éditable : `apps/web/supabase/migrations/`. Privilégier systématiquement les migrations forward-only ; ne modifier une migration existante que si l'ordre d'exécution démontre que toute correction forward-only est impossible. Préflight obligatoire `npm run supabase:migration:preflight -- --dry-run` et application exclusive par CLI liée selon `apps/web/supabase/AGENTS.md` et `documentation/operations/runbook-supabase-convergence.md`. Dès qu'une file publiée atteint `READY_TO_APPLY` et que ses preuves obligatoires, son backup requis par le risque et les contrôles de cible passent, l'appliquer avec `npx supabase db push --linked --yes` dans le même lot, sans demander d'autorisation répétée. Si une précondition échoue, résoudre le blocage avant application puis reprendre automatiquement. Le préflight classe les effets exécutables en `ORDINARY`, `SENSITIVE` ou `REVIEW_REQUIRED` : seuls les changements sensibles exigent leurs preuves PostgreSQL ciblées; une migration ordinaire compatible ne dépend pas d'un replay complet. Les mots présents uniquement dans commentaires, chaînes ou documentation ne suffisent pas à classer un risque. `.github/workflows/supabase-convergence.yml` reste strictement read-only.
-- **Artefacts et commandes Web** : `work/` interdit à la racine ; sorties temporaires/audits sous `artifacts/` (`scripts/AGENTS.md`, `host-environment.md`). Exécuter Vitest/Vite/ESLint Web dans `apps/web` (`npm run test -w apps/web -- ...`, etc.), jamais depuis la racine.
-- **Déploiement Vercel et diagnostic CLI** : suivre `documentation/operations/runbook-deploiement.md` (`checks:deploy`, `release:check --profile=deploy`, puis déploiement canonique depuis la racine lorsque l'auto-déploiement Git est désactivé). DEPLOY est autonome de FULL et, si la production active n'a pas de provenance Git vérifiable, établit explicitement une nouvelle référence sans fabriquer de SHA historique. Déployer d'abord avec `vercel deploy --prod --skip-domain --yes --scope maxdperso`, vérifier le deployment READY, son SHA/tree/empreinte, les endpoints et les parcours critiques, puis promouvoir vers `cleanmymap.fr`. Avant de classer un échec CLI en `HOST_ENVIRONMENT`, exécuter le diagnostic réseau/CLI borné de `documentation/development/host-environment.md`.
-- **Validation proportionnée** : `DEVELOPMENT` (`npm run checks:fast`, budget 360 s) selon le risque réel sans dupliquer les hooks ; le pre-commit audite les secrets staged et le pre-push revérifie les secrets du candidat exact et sa gouvernance documentaire. FAST n'exécute pas ces contrôles redondants. `FULL` uniquement sur demande explicite ou lorsqu'une procédure l'exige distinctement ; il n'est pas une dépendance de DEPLOY. `RELEASE` accepte soit FULL vert, soit l'attestation DEPLOY autonome avec ses contrôles essentiels au déploiement Web. Détails : `TESTING.md` et `scripts/AGENTS.md`.
-- **Découverte facultative** : QMD max 1 refresh / 24 h (`qmd update -c CleanMyMap`), GitNexus facultatif (`TESTING.md`).
-
-## 6. Routage scoped (lecture obligatoire selon périmètre)
-
-| Domaine | Source |
-|---|---|
-| Web, Next.js, UI | `apps/web/AGENTS.md` |
-| Concision textes UI Web/Mobile | `documentation/design-system/UI_COPY_CONCISION.md` |
-| API | `apps/web/src/app/api/AGENTS.md` |
-| Supabase, migrations, SQL | `apps/web/supabase/AGENTS.md`, `documentation/operations/runbook-supabase-convergence.md` |
-| Scripts web | `apps/web/scripts/AGENTS.md` |
-| Scripts, Git, hooks, ratchets | `scripts/AGENTS.md` |
-| GitHub Actions | `.github/AGENTS.md` |
-| Mobile | `apps/mobile/AGENTS.md` |
-| Python | `maintenance/python/AGENTS.md` |
-| Documentation | `documentation/AGENTS.md` |
-| E2E | `e2e/AGENTS.md` |
-| Tests, preuves, couverture | `documentation/development/TESTING.md`, `documentation/development/testing-quality-coverage.md` |
-| Architecture modulaire | `documentation/development/conventions-modularisation.md` |
-| Qualité, prévention, host | `documentation/development/repo-quality-rules.md`, `documentation/development/host-environment.md` |
-| Sécurité | `documentation/security/` |
-
-## 7. Clôture et réponse
-
-Clôturer lorsque objectif, invariants et preuves suffisantes sont démontrés et qu'aucun changement étranger n'a été écrasé. Réponse finale en français, concise, avec résultat, commit éventuel, statut exact des preuves (`PASS`, `FAIL`, `PENDING`, `BLOCKED`, `NOT_RUN`, `DB_SEMANTICS_NOT_EXECUTED`) et limites matérielles.
-
-### LEGACY / COMPATIBILITY
-
-Les anciens noms, coordinateurs et métadonnées de migration décrivent uniquement l'historique ; ils ne gouvernent aucun nouveau lot.
+La suspension actuelle de l'enforcement V8 reste définie par
+`COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`.
+Ne pas modifier seuils, baselines, exclusions ou règles de sécurité pour faire
+passer un lot.

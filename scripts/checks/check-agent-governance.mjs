@@ -39,13 +39,13 @@ const skippedDirectories = new Set([
 ]);
 
 const requiredMarkers = new Map([
-  ["AGENTS.md", ["apps/web", "scripts", "documentation", "fichiers scoped", "MAIN-ONLY / MULTI-WRITER COORDONNÉ", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "per-lot", "publication-finalization", "pre-commit", "pre-push", "### R01 — CONTINUITÉ", "### R12 — CLÔTURE CONTRÔLÉE", "COMMIT_READY", "INTEGRATION_VALIDATED", "Bypassed rule violations"]],
+  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "CURRENT", "PASS", "NOT_RUN"]],
   ["apps/web/AGENTS.md", ["Next.js", "Server/Client", "Leaflet"]],
   ["apps/web/src/app/api/AGENTS.md", ["AuthN", "AuthZ", "contrat de réponse propre"]],
   ["apps/web/supabase/AGENTS.md", ["apps/web/supabase/migrations/", "unique", "RLS"]],
   ["apps/web/scripts/AGENTS.md", ["dry-run", "--apply", "provenance"]],
   ["apps/mobile/AGENTS.md", ["ClerkProvider", "Third-Party Auth", "`sub` Clerk", "distance_m"]],
-  ["scripts/AGENTS.md", ["audit", "cleanup", "provenance", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "publication-finalization", "empreintes", "pre-commit", "pre-push", "AGENTS.md` (R01–R12)", "refuse les chemins hors allowlist"]],
+  ["scripts/AGENTS.md", ["audit", "cleanup", "provenance", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "empreintes", "pre-commit", "pre-push", "AGENTS.md` est l'owner unique du workflow général (R01–R06)", "chemins hors allowlist sont refusés"]],
   [".github/AGENTS.md", ["permissions", "CodeQL", "check:github-actions"]],
   ["maintenance/python/AGENTS.md", ["hors du", "requirements", "pytest"]],
   ["documentation/AGENTS.md", ["état actuel", "historique", "public"]],
@@ -118,7 +118,7 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   if (!chatgpt) findings.push("CHATGPT.md: missing CURRENT workflow doctrine.");
   const root = rootAgents ?? "";
   const scopedFiles = ["scripts/AGENTS.md", "CHATGPT.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
-  for (const marker of Array.from({ length: 12 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`)) {
+  for (const marker of Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`)) {
     const count = root.split(/\r?\n/).filter((line) => line.startsWith(marker)).length;
     if (count !== 1) findings.push(`AGENTS.md: ${marker} must occur exactly once (found ${count}).`);
   }
@@ -158,7 +158,7 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   }
   const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").toLocaleLowerCase("fr-FR");
   if (!normalizedChatgpt.includes("réception indépendante")) findings.push("CHATGPT.md: independent result reception boundary is missing.");
-  if (root && !root.includes("`COMMIT_READY`")) findings.push("AGENTS.md: delivery states are missing.");
+  if (root && !root.includes("publication Git")) findings.push("AGENTS.md: Git publication boundary is missing.");
 }
 
 function walk(view) {

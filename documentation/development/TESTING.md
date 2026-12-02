@@ -2,255 +2,33 @@
 
 Guide canonique de validation du dépôt CleanMyMap.
 
-## Principe
+## Développement courant
 
-Une commande ne doit jamais être présentée comme « globale » si elle ne couvre qu'une partie du dépôt.
+`DEVELOPMENT` est le mode par défaut. Choisir les contrôles selon le changement
+et les risques directs; commencer par les tests ciblés et élargir seulement si
+le périmètre, un échec ou une preuve manquante le justifie. Une modification
+documentaire n'exige pas de test runtime. Réutiliser toute preuve dont le
+candidat, les sources et la configuration n'ont pas changé.
 
-Le workflow CleanMyMap distingue les modes `DEVELOPMENT`, `FULL`, `DEPLOY` et
-`RELEASE`. DEPLOY valide les exigences essentielles d'un candidat Web pour
-Vercel indépendamment de FULL ; RELEASE accepte une preuve FULL globale ou une
-attestation DEPLOY autonome lorsque la cible est une release Web. Les tests
-spécialisés restent des briques appelables séparément.
-
-Les quality/security gates distinguent `PASS` (aucune anomalie bloquante ni
-avertissement), `PASS_WITH_WARNINGS` (contrôle exécuté, avertissements visibles
-et motivés, sans anomalie bloquante), `FAIL` (violation démontrée) et `BLOCKED`
-(contrôle impossible ou preuve indisponible). Un avertissement reste présent
-dans le JSON de preuve et les résumés CI ; il ne devient jamais un succès
-silencieux. `BLOCKED` n'est ni exécuté avec succès ni accepté comme passage.
-Les défauts secondaires documentaires peuvent avertir ; les violations de
-gouvernance canonique, secrets, migrations, skills ou données privées restent
-bloquantes selon le contrat spécialisé.
-
-## Attribution, scopes et preuves de livraison
-
-Au démarrage, chaque exécution capture sa référence initiale (`HEAD`,
-`origin/main`, index, chemins tracked dirty et untracked) et l'allowlist de ses
-fichiers attribués. Référence et périmètre restent gelés jusqu'à la clôture.
-Un worktree dirty n'arrête pas les opérations indépendantes. Chaque commit
-contient uniquement les changements explicitement attribués et validés pour
-son lot ; les changements étrangers staged, unstaged ou untracked sont
-préservés et exclus. Plusieurs lots ne partagent un commit qu'avec attribution
-et validation explicites pour chacun. Une écriture concurrente sur le même
-chemin est une collision à préserver et signaler ; elle bloque seulement les
-opérations dépendant de ce chemin.
-
-Une évolution ultérieure de `HEAD`, `origin/main`, de l'index ou du worktree ne
-déclenche ni extension de périmètre, ni resynchronisation fonctionnelle, ni
-rejeu de preuve, ni nouvelle validation globale. Les validations globales
-utilisent les candidats immuables des mécanismes existants dans `scripts/ci`
-(arbre statique par SHA ou `DYNAMIC_CANDIDATE`). Une preuve issue du worktree
-mutable ne peut être attribuée à un SHA. Le rapport conserve tout échec observé
-sur le candidat vérifié : corriger uniquement les causes attribuables au lot,
-et signaler séparément les défauts préexistants ou étrangers.
-
-Les règles universelles R01–R12 ont une source unique dans la gouvernance
-racine. Le
-périmètre d'un commit (lot courant attribué) est distinct du périmètre d'un push
-(tous les commits locaux validés en avance sur `origin/main`, quel que soit
-leur writer). Le publisher inventorie automatiquement les commits Git, leurs
-auteurs, parents, trees et chemins réellement modifiés. Le responsable du lot
-reste une donnée distincte ; s'il est inconnu, il n'est pas inféré et cette
-absence seule ne bloque pas la publication.
-Appliquer les modalités MAIN-ONLY d'`AGENTS.md` : au début et à la fin du lot,
-fetcher puis vérifier la divergence, et reprendre la file avec `npm run publish:main`
-si les refs diffèrent, même sans nouveau commit. Un checkout seulement en retard
-est synchronisé par fast-forward compatible ; les fichiers dirty étrangers et
-leur staging restent intacts. Une fois le retard résorbé,
-si aucun commit n'est en avance, constater la convergence sans lancer de push.
-La clôture d'un lot suit validation du candidat exact, commit attribué, push et
-vérification post-fetch de son SHA publié. Un worktree dirty, des commits locaux
-bloqués ou une divergence globale ne bloquent pas ce lot indépendant. Le
-compte-rendu distingue les lots publiés, modifications dirty préservées,
-commits non publiables, dépendances bloquantes et validations manquantes. Les
-hooks, contrôles de sécurité, protections et fast-forward restent obligatoires.
-
-Les provenances sont distinctes et doivent être affichées : `WORKTREE_LIVE`
-pour le checkout mouvant, `STAGED` pour l'index exact, `COMMITTED_SNAPSHOT`
-pour un arbre Git immuable identifié par SHA, et `PUSH_CANDIDATE` pour les refs
-réellement transmises au push. Une mesure `WORKTREE_LIVE` est informative si
-le checkout évolue et ne constitue jamais une preuve reproductible d'un SHA.
-Les exigences de candidat exact pour `FULL`, SonarQube, les releases et le push
-restent obligatoires au moment de leur opération ; elles ne bloquent pas les
-diagnostics locaux.
-
-Les états `COMMIT_READY`, `PUSH_READY`, `PUBLISHED`, `INTEGRATION_VALIDATED`,
-`RELEASE_READY` et `COMPLETED` ont des préconditions distinctes définies en
-R03. Les scopes ci-dessus décrivent la provenance d'une preuve, pas l'état de
-livraison. `PUBLISHED` exige un push conforme; un bypass est recevable uniquement
-pour l'update explicitement autorisé par le ruleset à l'identité courante, puis
-un fetch qui prouve le SHA de la candidate effectivement poussée ; il ne signifie
-ni convergence globale, intégration runtime, release, ni réception finale. Un statut `BLOCKED` contient le
-contrôle exécuté, son résultat, sa cause, le périmètre et l'action requise
-(R05). Une exigence impossible à mesurer est `NOT_RUN` ou `BLOCKED`, jamais
-`PASS`.
-
-Le hook pre-commit contrôle rapidement le diff `STAGED` attribué (intégrité,
-sécurité, syntaxe, gouvernance et historique des migrations). Les contrôles
-comportementaux ciblés et validations longues pré-commit sont exécutés sur le
-candidat immuable construit depuis un index isolé. Si ces contrôles passent,
-commiter exactement son arbre. Tout contrôle canonique exigeant le SHA commité
-reste obligatoire avant le push ; après sa réussite, pousser et vérifier
-immédiatement le lot. Un commit conforme ne reste pas local en attente d'une
-campagne globale. Un échec obligatoire est diagnostiqué et corrigé avant
-commit ; seules les modifications touchées par un défaut obligatoire démontré
-et non résolu restent dirty, hors staging. Avant une clôture partielle,
-inventorier les changements restants, démontrer leurs dépendances bloquantes et
-publier chaque sous-ensemble indépendant conforme. Un chantier global
-incomplet, l'absence V8, un worktree dirty, une divergence globale ou une
-attribution historique inconnue ne bloque pas un lot conforme. Un rapport final
-justifie factuellement tout lot conforme sans commit/push tenté. Jusqu'à nouvel
-ordre, les mesures V8 restent informatives pour
-tous les lots : leur absence, invalidité ou niveau sous cible ne bloque ni
-commit ni publication. Les invariants critiques restent obligatoires.
-
-La preuve de lot inclut le parent et l'arbre Git du candidat, empreintes des
-sources et tests exécutés, arbre des dépendances, configuration, politique,
-rapport V8 et dénominateurs par fichier. Une dépendance, source, test,
-configuration ou politique différente invalide toute preuve dont l'identité
-est affectée. Au pre-push, l'attribution, la sécurité et l'intégrité sont
-vérifiées séparément pour chaque commit de `PUSH_CANDIDATE`. Jusqu'à nouvel
-ordre, les rapports V8 éventuellement produits sur le candidat final exact
-restent informatifs ; une preuve absente ou invalide ne bloque pas la
-publication. Les preuves comportementales, sécurité et intégrité restent
-distinctes et obligatoires selon le contrat.
-Ces preuves autorisent uniquement la publication : elles ne valent pas
-couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. FULL conserve
-ses contrôles globaux ; DEPLOY et RELEASE exigent les contrôles correspondant
-à leurs profils et à la cible, tandis que la mesure V8 reste informative
-pendant la suspension. Un échec global
-préexistant hors périmètre ne bloque une publication incrémentale que si la base
-est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
-dépendance affectée non validée ou preuve ciblée manquante bloque.
-
-### Cycle de validation et publication indépendante
-
-Construire un index isolé et un candidat immuable par sous-ensemble cohérent.
-Exécuter sur cet arbre les contrôles rapides bloquants et toutes les validations
-longues pré-commit obligatoires. Tout gate qui requiert le SHA commité reste
-exécuté sur ce commit exact et doit réussir avant le push. Si un contrôle échoue, diagnostiquer et
-corriger le lot ; si un défaut obligatoire demeure démontré et non résolu,
-laisser uniquement les changements concernés dirty, hors staging/candidat.
-Les changements étrangers staged, unstaged et untracked sont préservés. Après
-réussite, commiter exactement le candidat puis pousser immédiatement chaque lot
-indépendant et vérifier son SHA distant.
-Pour un historique déjà commité, publier le préfixe validé ; le premier préfixe
-en échec bloque seulement ses descendants. Ne pas réécrire l'historique ; une
-correction ultérieure doit préserver tout son contenu. La convergence globale
-de `HEAD` et `origin/main` et un worktree propre ne conditionnent pas la clôture
-d'un lot publié. La suspension V8 ne suspend aucun contrôle comportemental,
-sécurité, intégrité, AuthZ ou d'intégration obligatoire.
-Avant toute clôture partielle, inventorier les changements restants, démontrer
-leurs dépendances bloquantes et publier tous les sous-ensembles indépendants
-conformes. L'absence V8, l'absence de convergence globale, un worktree dirty ou
-une attribution historique inconnue ne bloque pas. Un rapport final ne peut
-laisser un changement conforme non commité ou non poussé sans tentative de
-publication et justification factuelle.
-
-### Réduire les relances sans réduire la preuve
-
-Avant toute correction, lire le résultat complet de la campagne, ses diagnostics
-compacts et les entrées pertinentes du registre anti-relance. Regrouper les
-assertions apparentées, inspecter leurs fixtures, callers et contrats, puis
-exécuter le plus petit test discriminant. Une campagne inchangée n'est pas
-relancée sans nouvelle hypothèse et indice; après deux échecs de même signature,
-respecter strictement le protocole de `AGENTS.md` et `scripts/AGENTS.md`.
-Pour PostgreSQL, inclure dans la revue préalable les contraintes, triggers,
-grants/RLS, setup des rôles et données persistées. Distinguer une fixture
-invalide, une assertion métier fausse, un refus AuthZ attendu ou inattendu et
-une régression SQL avant toute relance.
-
-Planifier une campagne sensible à partir de toutes les preuves requises avant
-son lancement. Une campagne SQL `DEVELOPMENT` peut sélectionner ensemble les
-cibles indépendantes. Le préflight lié accepte plusieurs artefacts authentifiés
-avec un argument `--evidence=<chemin>` répété ; chaque provenance, stage,
-statut et empreinte est vérifié séparément, et seules les entrées exactes
-concordantes couvrent l'obligation. Il expose l'ensemble des entrées manquantes
-à la fois. `SKIPPED`, `NOT_RUN`, artefact invalide ou digest divergent ne sont
-jamais assimilés à `PASS`.
-
-Mesurer le cycle entier avec les reporters existants et distinguer la durée
-murale du temps des cas, du démarrage, des installations, des attentes et du
-travail parallèle. Comparer uniquement des candidats et protocoles équivalents ;
-les objectifs de durée et le budget FAST sont gouvernés par R09 dans
-`AGENTS.md`. Une preuve locale rapide guide l'itération mais ne remplace jamais
-le gate final obligatoire sur le candidat immuable.
-
-### Itération diagnostique après un échec
-
-Lire d'abord le diagnostic compact et grouper par signature. Suivre le premier
-signal causal observable : corriger ou établir le setup, le runner, la
-disponibilité DB ou l'authentification avant d'interpréter une cascade
-d'assertions métier. Reproduire d'abord un seul scénario pertinent avec ses
-dépendances obligatoires, en s'appuyant sur `select-e2e-sql-plan.mjs`, le
-catalogue de projets Playwright et les runners SQL/validation ciblée existants.
-Après réussite, élargir aux consommateurs liés puis aux campagnes obligatoires.
-
-Les reporters Playwright compact et Supabase SQL inscrivent les échecs locaux
-dans `artifacts/validation/investigation-state.json` (fichier ignoré, local,
-borné aux 200 dernières tentatives). L'entrée garde SHA/arbre/scope candidat,
-signature SHA-256, empreintes des fichiers pertinents, hypothèses, corrections,
-résultats et prochaine action. Pour un échec CI distant, l'agent peut créer la
-même entrée ainsi :
+Exemples de commandes ciblées :
 
 ```bash
-node scripts/ci/validation-investigation-state.mjs record-failure --signature-id=<id-du-diagnostic> --candidate-sha=<sha> --files=<chemin-test,chemin-runtime> --phase=<phase> --scenario=<scénario> --file=<fichier> --assertion=<assertion> --category=<catégorie>
+npm run test -w apps/web -- <fichier-ou-motif>
+npm run mobile:test -- <fichier-ou-motif>
+npm run test:scripts -- <fichier-ou-motif>
 ```
 
-Avant de relancer, vérifier l'état de la signature et des entrées pertinentes :
+Les hooks protègent les commits et pushes selon leurs scopes; ils ne constituent
+pas une obligation de release. Publication Git et réception de release sont
+indépendantes. `FULL` est réservé à une demande explicite d'audit global.
+N'utiliser DEPLOY/RELEASE que lorsqu'un déploiement ou une release est demandé,
+selon `documentation/operations/runbook-deploiement.md`.
 
-```bash
-node scripts/ci/validation-investigation-state.mjs retry-check --signature-id=<id-du-diagnostic> --files=<chemin-test,chemin-runtime>
-```
-
-Après deux échecs de même signature, le contrôle retourne
-`DIAGNOSIS_REQUIRED` et le code 2. Une relance exige alors une hypothèse
-causale différente des précédentes et un indice observé, passés avec
-`--hypothesis=<cause> --evidence=<indice>` ; joindre aussi `--correction`,
-`--result` et `--next-action` lorsque ces éléments sont établis. Le contrôle
-note la décision mais n'exécute aucune commande de test. Un changement de
-fichier pertinent est mesuré, sans dispenser de l'hypothèse nouvelle après
-deux échecs. Une preuve déjà produite n'est réutilisable que par son gate
-canonique après vérification de son identité complète. Cette règle évite les
-passes répétées de diagnostique, mais ne supprime ni n'écourte une campagne
-finale requise sur le candidat exact. La politique V8 actuelle et tous les
-contrats, assertions, codes de sortie et protections restent inchangés.
-
-### Comparer un contrôle en échec à la base
-
-Avant de qualifier un échec de préexistant, fetcher `origin/main`, geler le SHA
-de base et le SHA candidat, puis exécuter le **même contrôle** sur les deux
-arbres immuables avec leurs codes de sortie et findings. Vérifier l'ancestry du
-commit ou du fichier allégué ; un auteur, un nom de branche ou un ancien
-compte rendu ne prouve pas qu'un changement est local ou distant. L'échec est
-indépendant uniquement si la même violation existe sur la base, n'est ni
-introduite ni aggravée par les commits candidats, et si les chemins et
-consommateurs montrent qu'elle ne dépend pas du lot. Conserver les deux
-commandes, SHA, résultats et owner dans le diagnostic compact.
-
-Cette qualification ne neutralise pas un hook obligatoire : si le contrôle
-canonique s'exécute sur la candidate et renvoie toujours un code non nul,
-`PUSH_READY` n'est pas atteint. Vérifier si le publisher possède explicitement
-un traitement de baseline pour ce contrôle ; en son absence, ne pas pousser
-pour « confirmer » l'échec ni contourner le hook. Coordonner avec l'owner du
-contrôle pour corriger la base ou attendre une procédure canonique qui
-conserve le même niveau de protection.
-
-Lorsque `COVERAGE_ENFORCEMENT_SUSPENDED` est basculé à `false`, la voie de
-publication ciblée applique l'incrémentalité Web : première mesure de tous les
-fichiers runtime instrumentables du lot, conservation des fichiers conformes ou
-tolérés, puis nouvelles mesures limitées aux déficits. Le rapport composite
-garde les dénominateurs et la provenance par fichier. Les lots de moins de 100
-lignes ajoutées et supprimées cumulées peuvent être `EXEMPT_SMALL_DIFF` sans
-être qualifiés de PASS V8 ; fichiers critiques, générés, lockfiles et binaires
-restent mesurés. À 100 lignes ou plus, V8 est obligatoire. Cette règle ne
-s'applique pas pendant la suspension actuellement active et ne remplace jamais
-les campagnes globales `FULL`/`RELEASE`.
-
-## Coordination des campagnes lourdes
-
-Dans un `DYNAMIC_CANDIDATE`, `run-dynamic-candidate-check.mjs` résout les alias `npm run` depuis les scripts réels de `package.json`, puis acquiert une seule fois `validation-campaign-lock.mjs` autour de l'exécution. Sont sérialisés les tests Playwright complets, compatibilité, pilote visuel, navigation et persistants, ainsi que `checks:full` et ses alias. `test:e2e:list` reste une simple découverte et peut s'exécuter en parallèle. Le verrou de campagne n'est pas le verrou d'évidence `FULL`; les chemins qui n'entrent pas par ce runner ne doivent pas tenter une acquisition imbriquée. Les contrôles légers (lint, nommage et découverte Playwright) restent parallèles. La suite `validation-campaign-lock.test.mjs` protège la classification des commandes canoniques et la séparation avec les contrôles légers.
-
+Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
+identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
+d'échec, lire d'abord le diagnostic compact, isoler la cause et relancer
+uniquement après un changement pertinent ou une nouvelle hypothèse qui peut
+modifier le résultat. Préserver les fichiers dirty étrangers.
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :
@@ -539,74 +317,13 @@ compteurs sont agrégés depuis les numérateurs et dénominateurs ; les éléme
 non couverts gardent leurs localisations Istanbul lorsque leur hash est
 attesté. Voir [`testing-quality-coverage.md`](./testing-quality-coverage.md).
 
-### Reprise autonome des rejets et des commits locaux en attente
+### Échecs et relances
 
-Application opérationnelle de R05, R06, R07, R08, R09 et R12 :
-
-1. Au démarrage, fetcher main et relever HEAD, divergence, index et fichiers
-   étrangers. Si des commits locaux sont en avance, vérifier l'inventaire Git
-   produit automatiquement pour chaque SHA (auteur, parents, tree et chemins).
-   Le candidat de publication est le tip final,
-   pas le premier commit en attente ; le périmètre inclut l'union des chemins
-   de la plage selon le moteur canonique. Un ancien rapport FAIL n'est pas une
-   preuve d'échec du nouveau tip.
-2. Si un rejet est connu, lire d'abord le diagnostic du SHA/base exact, les
-   compteurs et seuils par fichier, la provenance et les tests exécutés.
-   Séparer erreur d'exécution, preuve absente, déficit mesuré et erreur du
-   garde. Examiner les lignes/fonctions/branches non exercées et les
-   consommateurs pertinents ; si aucun rapport exploitable n'existe, produire
-   la mesure ciblée canonique. Les rapports d'un SHA antérieur orientent le
-   diagnostic seulement.
-3. Déclarer la reprise bornée des tests manquants des commits locaux
-   concernés selon R08, sans écraser les modifications des writers actifs.
-   Ajouter les cas utiles (positif, négatif, limites, erreurs, permissions,
-   transitions ou concurrence selon le contrat). Corriger le runtime
-   seulement si un défaut du contrat est démontré et attribué. Ne pas
-   modifier les tests pour ratifier une régression.
-4. Pendant les corrections, utiliser Vitest sur les suites réellement
-   affectées, éventuellement avec V8 sur les sources déficitaires, pour
-   obtenir un retour rapide. Ces exécutions WORKTREE sont des diagnostics,
-   jamais des preuves de publication. Regrouper les ajouts cohérents ; ne
-   relancer que si une correction ou un changement d'entrée peut modifier le
-   résultat. Éviter toute suite globale ou installation non nécessaire.
-5. Relire et commiter uniquement les chemins attribués, avec les hooks normaux.
-   Recalculer le candidat et exécuter les tests comportementaux affectés dans
-   l'arbre exact. Le runner ciblé
-   `scripts/ci/run-targeted-web-coverage.mjs --base-ref=<SHA complet>` sélectionne
-   les suites à partir du candidat ; jusqu'à nouvel ordre il n'active pas V8.
-6. Corriger les échecs de tests comportementaux ou d'autres contrôles toujours
-   obligatoires selon R05/R09. L'absence, l'invalidité ou le niveau d'une preuve
-   V8 ne demande aucune itération ni ne bloque la publication pendant la
-   suspension. Si une observation est produite, rattacher son origine au SHA
-   exact et éviter de réutiliser des données périmées comme résultat mesuré.
-7. Publier normalement après validation du candidat exact et des contrôles
-   obligatoires ; l'attribution inconnue ou incomplète reste informative.
-   Puis fetcher et vérifier 0/0. Une reprise réellement impossible applique
-   R05 : obstacle externe démontré, chemins/owners concernés, solutions
-   autorisées tentées et action externe nécessaire. Préserver les autres
-   writers, sans amend/rebase/reset/force-push ni bypass de hook.
-
-Le coût de cette boucle doit être observable : temps de matérialisation,
-sélection, exécution Vitest/V8, génération et vérification de preuve,
-nombre de tests/fichiers exécutés et temps total. Un déficit de couverture
-ne se résout pas par diminution des seuils, exclusion, modification des
-dénominateurs, suppression de tests ou faux PASS. Les diagnostics de
-publication sont destinés aux agents : privilégier une sortie structurée
-compacte dérivée des évaluateurs existants, plutôt qu'un rapport HTML ou
-une lecture exhaustive des logs à chaque itération.
-
-Un test doit protéger un invariant identifiable et non reproduire la structure
-actuelle de l'implémentation. Rechercher l'élément par son ID, sa clé ou son
-prédicat métier ; `items[0]` ou `items[1]` n'est acceptable que lorsque l'ordre
-fait partie du contrat testé.
-
-Pour une règle à seuil, couvrir lorsque pertinent : juste sous le seuil,
-exactement au seuil, juste au-dessus, absence ou valeur nulle, et interaction
-avec le niveau de seuil supérieur. Une assertion doit nommer ou vérifier la
-frontière qu'elle protège ; ajouter un second test avec les mêmes entrées et
-les mêmes assertions n'est pas une nouvelle preuve. Il doit couvrir une autre
-frontière, un autre contrat public ou être consolidé.
-
+Examiner le premier signal du diagnostic compact, puis consulter uniquement
+l'artefact brut nécessaire pour comprendre le scénario. Corriger la cause
+attribuable au changement; une correction indépendante reste hors périmètre.
+Réutiliser les preuves dont les entrées pertinentes sont identiques et ne pas
+relancer une campagne inchangée.
 ## Artefacts de validation
 
 ### Pilote de régression visuelle Playwright

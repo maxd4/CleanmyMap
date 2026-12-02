@@ -98,6 +98,6 @@ Traiter uniquement les violations, stale baselines ou deltas réellement signal�
 - ne pas relancer le même moteur hors runner pour fabriquer un second rapport ;
 - ne pas modifier baseline, seuil, grâce, exclusion ou justification pendant un audit read-only ;
 - ne pas transformer les artefacts en nouvelle source de vérité ;
-- ne pas lancer `checks:full` pour un audit read-only ni pour clôturer un lot ;
-  l'utiliser uniquement avant un déploiement Vercel ou dans un prompt
-  explicitement dédié à `checks:full`.
+- garder l'audit borné aux deltas et zones concernés ; `FULL` est réservé à
+  une demande explicite d'audit global et ne conditionne pas une fonctionnalité
+  ni une publication Git ordinaire.
