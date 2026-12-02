@@ -267,7 +267,7 @@ export function buildBehavioralProof(suite, execution) {
   return {
     schemaVersion: 1,
     kind: "playwright-behavioral-proof",
-    execution: { candidateSha: execution.sha, candidateTreeSha: execution.treeSha, id: execution.id ?? null, attestable: true },
+    execution: { candidateSha: execution.sha, candidateTreeSha: execution.treeSha, id: execution.id ?? null, completedAt: execution.completedAt ?? new Date().toISOString(), attestable: true },
     passedScenarios: [...new Set(passedScenarios)].sort(),
   };
 }
@@ -311,6 +311,7 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       candidateTreeSha: candidateIdentity?.attestable ? candidateIdentity.treeSha : null,
       scope: candidateIdentity?.scope ?? "UNVERIFIED",
       attestable: candidateIdentity?.attestable === true,
+      completedAt: new Date().toISOString(),
     },
     stats,
     failures: groups,
@@ -433,6 +434,7 @@ export class CompactPlaywrightDiagnosticsReporter {
       sha: candidateIdentity.sha,
       treeSha: candidateIdentity.treeSha,
       id: this.executionId,
+      completedAt: diagnostic.execution.completedAt,
       attestable: candidateIdentity.attestable,
     });
     if (behavioralProof && !relativeOutput.startsWith("../") && !path.isAbsolute(relativeOutput)) {

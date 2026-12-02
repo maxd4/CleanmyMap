@@ -250,6 +250,6 @@ Le reporter enregistre toutes les signatures attestées avant la troncature du d
 npm run browser:anomalies:generate
 ```
 
-Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.
+Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Pour passer à `VERIFIED`, la preuve doit correspondre au scénario exact et son horodatage doit suivre la dernière preuve d’échec de ce scénario.
 
 Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.

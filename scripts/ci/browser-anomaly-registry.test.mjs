@@ -74,12 +74,12 @@ test("requires a corrected behavioral proof for VERIFIED and enforces status tra
   mkdirSync(path.dirname(path.join(root, reference)), { recursive: true });
   writeFileSync(path.join(root, reference), JSON.stringify({
     schemaVersion: 1, kind: "playwright-behavioral-proof",
-    execution: { candidateSha: sha, candidateTreeSha: treeSha, id: "run-1", attestable: true },
+    execution: { candidateSha: sha, candidateTreeSha: treeSha, id: "run-1", completedAt: "2026-12-02T12:00:00.000Z", attestable: true },
     passedScenarios: ["pilot › corrected scenario › chromium"],
   }));
   const registry = { schemaVersion: 1, anomalies: [{ id: "BA-AAAAAAAAAAAA", status: "FIXED", priority: "P2", category: "test", proofs: [
-    { sha, scenario: "pilot › corrected scenario › chromium", signatureId: "recorded-failure" },
-    { sha, scenario: "pilot › other scenario › chromium", signatureId: "other-recorded-failure" },
+    { sha, scenario: "pilot › corrected scenario › chromium", signatureId: "recorded-failure", observedAt: "2026-12-02T11:00:00.000Z" },
+    { sha, scenario: "pilot › other scenario › chromium", signatureId: "other-recorded-failure", observedAt: "2026-12-02T11:00:00.000Z" },
   ], environments: [] }] };
   assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "x", reference, corrected: true, behavioral: true }, { repositoryRoot: root }), /recorded failure scenario/);
   assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "pilot › other scenario › chromium", reference, corrected: true, behavioral: true }, { repositoryRoot: root }), /exact passing scenario/);
@@ -91,12 +91,36 @@ test("requires a corrected behavioral proof for VERIFIED and enforces status tra
 });
 
 test("reopens verified anomalies only when a new candidate failure proof appears", () => {
-  const prior = { id: "BA-AAAAAAAAAAAA", status: "VERIFIED", priority: "P2", category: "test", proofs: [{ sha: "1".repeat(40), signatureId: null, scenario: "old scenario", reference: "artifacts/old-proof.json", behavioral: true, corrected: true }], environments: [] };
-  const reimport = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN" }]);
+  const failure = { sha: "1".repeat(40), signatureId: "same-signature", executionId: "run-old", scenario: "scenario", observedAt: "2026-12-02T10:00:00.000Z" };
+  const correction = { sha: "1".repeat(40), signatureId: null, scenario: "scenario", reference: "artifacts/proof.json", behavioral: true, corrected: true };
+  const prior = { id: "BA-AAAAAAAAAAAA", status: "VERIFIED", priority: "P2", category: "test", proofs: [failure, correction], environments: [] };
+  const reimport = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN", proofs: [failure] }]);
   assert.equal(reimport.anomalies[0].status, "VERIFIED");
-  const regression = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN", lastSeenSha: "2".repeat(40), proofs: [{ sha: "2".repeat(40), signatureId: "sig-new", executionId: "run-new" }] }]);
+  const regression = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN", proofs: [{ ...failure, executionId: "run-new", observedAt: "2026-12-02T12:00:00.000Z" }] }]);
   assert.equal(regression.anomalies[0].status, "INVESTIGATING");
-  assert.equal(regression.anomalies[0].proofs.length, 2);
+  assert.equal(regression.anomalies[0].proofs.length, 3);
+});
+
+test("rejects behavioral proof completed before the latest failure for that scenario", (t) => {
+  const { root, sha } = fixture(t);
+  const treeSha = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim();
+  const reference = "artifacts/ci/playwright-diagnostics/proof.json";
+  const filename = path.join(root, reference);
+  mkdirSync(path.dirname(filename), { recursive: true });
+  const scenario = "pilot › corrected scenario › chromium";
+  const registry = { schemaVersion: 1, anomalies: [{ id: "BA-AAAAAAAAAAAA", status: "FIXED", priority: "P2", category: "test", proofs: [
+    { sha, scenario, signatureId: "latest-failure", observedAt: "2026-12-02T12:00:00.000Z" },
+  ], environments: [] }] };
+  const writeProof = (completedAt) => writeFileSync(filename, JSON.stringify({
+    schemaVersion: 1, kind: "playwright-behavioral-proof",
+    execution: { candidateSha: sha, candidateTreeSha: treeSha, id: "run-proof", completedAt, attestable: true },
+    passedScenarios: [scenario],
+  }));
+  writeProof("2026-12-02T11:59:59.000Z");
+  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario, reference }, { repositoryRoot: root }), /predates the latest recorded failure/);
+  writeProof("2026-12-02T12:00:01.000Z");
+  transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario, reference }, { repositoryRoot: root });
+  assert.equal(registry.anomalies[0].status, "VERIFIED");
 });
 
 test("renders the exact reference for unbound measurement evidence", () => {
