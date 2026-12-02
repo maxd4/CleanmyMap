@@ -62,7 +62,7 @@ export function AdminPillLink({ href, children, subdued = false, className }: { 
 }
 
 export function AdminSectionHeader({ eyebrow, title, description, action, className }: { eyebrow: string; title?: string; description?: string; action?: ReactNode; className?: string }) {
-  return <SectionHeader eyebrow={eyebrow} title={title} subtitle={description} action={action} titleSize={title ? "sm" : undefined} className={className} eyebrowClassName="cmm-text-caption font-black uppercase tracking-[0.22em] text-stone-900/80" subtitleClassName="text-sm text-stone-600" />;
+  return <SectionHeader eyebrow={eyebrow} title={title} subtitle={description} action={action} titleSize={title ? "sm" : undefined} className={className} eyebrowClassName="cmm-text-caption font-black uppercase tracking-[0.22em] !text-stone-800" titleClassName="!text-stone-950" subtitleClassName="text-sm !text-stone-700" />;
 }
 
 const OPERATIONAL_METRIC_STATUS: Record<AdminOperationalMetricAvailability, { label: string; tone: "emerald" | "amber" | "rose" }> = {

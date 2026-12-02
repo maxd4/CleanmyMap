@@ -32,7 +32,7 @@ export function ReportsPeriodControls(props: {
     <div className="space-y-3">
       <label
         htmlFor="reports-web-document-period"
-        className="block text-sm font-black text-slate-900"
+        className="block text-sm font-black cmm-text-primary"
       >
         Période
       </label>
@@ -56,7 +56,7 @@ export function ReportsPeriodControls(props: {
             onChange={(event) =>
               props.onPeriodChange(event.target.value as SelectedPeriodId)
             }
-            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-600 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
+            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
           >
             <option value="thirty_days">30 jours</option>
             <option value="three_months">3 mois</option>
@@ -70,7 +70,7 @@ export function ReportsPeriodControls(props: {
       )}
       {!props.singleAction && props.period === "custom_range" ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-slate-600">
+          <label className="text-xs font-semibold cmm-text-secondary">
             Du
             <input
               type="date"
@@ -84,7 +84,7 @@ export function ReportsPeriodControls(props: {
               className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none focus:border-red-300"
             />
           </label>
-          <label className="text-xs font-semibold text-slate-600">
+          <label className="text-xs font-semibold cmm-text-secondary">
             Au
             <input
               type="date"
@@ -109,7 +109,7 @@ export function ReportsPeriodControls(props: {
               La date de début doit précéder la date de fin.
             </p>
           ) : null}
-          <p className="text-xs leading-5 text-slate-500 sm:col-span-2">
+          <p className="text-xs leading-5 cmm-text-secondary sm:col-span-2">
             Dates civiles inclusives, interprétées en UTC sur la date métier de
             l&apos;action.
           </p>
@@ -129,7 +129,7 @@ export function ReportsScopeControls(props: {
     <div className="space-y-3">
       <label
         htmlFor="reports-web-document-scope"
-        className="block text-sm font-black text-slate-900"
+        className="block text-sm font-black cmm-text-primary"
       >
         Périmètre du rapport
       </label>
@@ -156,7 +156,7 @@ export function ReportsScopeControls(props: {
             id="reports-web-document-scope"
             value={props.selectedScopeValue}
             onChange={(event) => props.onScopeChange(event.target.value)}
-            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-600 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
+            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
           >
             <option value="">Sélectionner un périmètre</option>
             <optgroup label="Général">
@@ -207,7 +207,7 @@ export function ReportsOptionControls(props: {
       <div className="space-y-2">
         <label
           htmlFor="reports-web-document-detail-level"
-          className="block text-sm font-black text-slate-900"
+          className="block text-sm font-black cmm-text-primary"
         >
           Niveau de détail
         </label>
@@ -218,7 +218,7 @@ export function ReportsOptionControls(props: {
             props.onDetailLevelChange(event.target.value as DetailLevelId)
           }
           aria-describedby="reports-web-document-detail-level-description"
-          className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-600 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
+          className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
         >
           {DETAIL_LEVEL_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
@@ -228,7 +228,7 @@ export function ReportsOptionControls(props: {
         </select>
         <p
           id="reports-web-document-detail-level-description"
-          className="text-xs leading-5 text-slate-500"
+          className="text-xs leading-5 cmm-text-secondary"
         >
           {detailLevelDescription(props.detailLevel)}
         </p>
@@ -236,7 +236,7 @@ export function ReportsOptionControls(props: {
       <div className="space-y-2">
         <label
           htmlFor="reports-web-document-theme"
-          className="block text-sm font-black text-slate-900"
+          className="block text-sm font-black cmm-text-primary"
         >
           Thème PDF
         </label>
@@ -247,7 +247,7 @@ export function ReportsOptionControls(props: {
             props.onThemeChange(event.target.value as ReportPdfTheme)
           }
           aria-describedby="reports-web-document-theme-description"
-          className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-600 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
+          className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
         >
           {REPORT_PDF_THEME_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
@@ -257,7 +257,7 @@ export function ReportsOptionControls(props: {
         </select>
         <p
           id="reports-web-document-theme-description"
-          className="text-xs leading-5 text-slate-500"
+          className="text-xs leading-5 cmm-text-secondary"
         >
           {
             REPORT_PDF_THEME_OPTIONS.find((option) => option.id === props.theme)
@@ -275,7 +275,7 @@ export function ReportsModuleControls(props: {
 }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+      <div className="flex items-center gap-2 text-sm font-black cmm-text-primary">
         Modules optionnels
         <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 text-xs font-black text-slate-400">
           i

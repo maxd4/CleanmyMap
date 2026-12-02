@@ -29,9 +29,9 @@ type PageStructureCardTone = Extract<
 >;
 
 const sectionTitleClasses: Record<SectionTitleSize, string> = {
-  sm: "text-lg font-black tracking-tight text-stone-950 sm:text-xl",
-  md: "text-xl font-black tracking-tight text-stone-950 sm:text-2xl",
-  lg: "text-2xl font-black tracking-tight text-stone-950 sm:text-3xl",
+  sm: "text-lg font-black tracking-tight cmm-text-primary sm:text-xl",
+  md: "text-xl font-black tracking-tight cmm-text-primary sm:text-2xl",
+  lg: "text-2xl font-black tracking-tight cmm-text-primary sm:text-3xl",
 };
 
 const actionToneClasses: Record<PageStructureCardTone, string> = {
@@ -68,6 +68,7 @@ export type SectionHeaderProps = {
   titleSize?: SectionTitleSize;
   className?: string;
   eyebrowClassName?: string;
+  titleClassName?: string;
   subtitleClassName?: string;
   actionClassName?: string;
 };
@@ -82,6 +83,7 @@ export function SectionHeader({
   titleSize = "md",
   className,
   eyebrowClassName,
+  titleClassName,
   subtitleClassName,
   actionClassName,
 }: SectionHeaderProps) {
@@ -105,7 +107,7 @@ export function SectionHeader({
           {eyebrow ? (
             <span
               className={cn(
-                "cmm-text-caption font-black uppercase tracking-[0.24em] text-stone-500",
+                "cmm-text-caption font-black uppercase tracking-[0.24em] cmm-text-muted",
                 eyebrowClassName,
               )}
             >
@@ -123,11 +125,11 @@ export function SectionHeader({
         )}
       >
         <div className={cn("min-w-0", action ? "flex-1" : "w-full")}>
-          {title ? <h2 className={sectionTitleClasses[titleSize]}>{title}</h2> : null}
+          {title ? <h2 className={cn(sectionTitleClasses[titleSize], titleClassName)}>{title}</h2> : null}
           {subtitle ? (
             <p
               className={cn(
-                "mt-2 max-w-3xl text-sm leading-relaxed text-stone-600 sm:text-base",
+                "mt-2 max-w-3xl text-sm leading-relaxed cmm-text-secondary sm:text-base",
                 isCenter ? "mx-auto" : null,
                 subtitleClassName,
               )}
@@ -187,7 +189,7 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="cmm-text-caption font-black uppercase tracking-[0.22em] text-stone-500">
+          <p className="cmm-text-caption font-black uppercase tracking-[0.22em] cmm-text-secondary">
             {label}
           </p>
           {source ? (
@@ -200,22 +202,22 @@ export function StatCard({
       </div>
 
       <div className="mt-5 flex flex-wrap items-baseline gap-2">
-        <span className={cn("font-black tracking-tight text-stone-950 tabular-nums", valueSizeClasses)}>
+        <span className={cn("font-black tracking-tight cmm-text-primary tabular-nums", valueSizeClasses)}>
           {value}
         </span>
         {unit ? (
-          <span className="text-sm font-semibold tracking-wide text-stone-600">
+          <span className="text-sm font-semibold tracking-wide cmm-text-secondary">
             {unit}
           </span>
         ) : null}
       </div>
 
       {period ? (
-        <p className="mt-3 text-sm font-medium text-stone-600">{period}</p>
+        <p className="mt-3 text-sm font-medium cmm-text-secondary">{period}</p>
       ) : null}
 
       {description ? (
-        <p className="mt-4 text-sm leading-relaxed text-stone-600">{description}</p>
+        <p className="mt-4 text-sm leading-relaxed cmm-text-secondary">{description}</p>
       ) : null}
 
       {footer ? <div className="mt-4">{footer}</div> : null}

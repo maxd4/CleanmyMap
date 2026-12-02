@@ -25,7 +25,7 @@ export type ReportsWebDocumentPreviewProps = {
 function SummaryValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
-      <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+      <dt className="text-xs font-semibold text-slate-900">{label}</dt>
       <dd className="mt-1 break-words text-sm font-bold leading-5 text-slate-950">{value}</dd>
     </div>
   );
@@ -66,11 +66,11 @@ export function ReportsWebDocumentPreview({
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="cmm-text-caption font-semibold text-rose-700">Étape 2 · Vérification</p>
-          <h3 id="reports-summary-title" className="mt-1 text-xl font-bold tracking-tight text-slate-950">
+          <p className="cmm-text-caption font-semibold cmm-text-danger">Étape 2 · Vérification</p>
+          <h3 id="reports-summary-title" className="mt-1 text-xl font-bold tracking-tight cmm-text-primary">
             Résumé du rapport
           </h3>
-          <p className="mt-1 text-sm leading-5 text-slate-600">
+          <p className="mt-1 text-sm leading-5 cmm-text-secondary">
             Vérifiez le périmètre et les données avant de générer le PDF.
           </p>
         </div>
@@ -114,10 +114,10 @@ export function ReportsWebDocumentPreview({
         >
           <div>
             <p className="text-xs font-semibold text-red-600">Aperçu</p>
-            <h4 className="mt-1 text-lg font-bold tracking-tight text-slate-950">
+            <h4 className="mt-1 text-lg font-bold tracking-tight cmm-text-primary">
               Première page du PDF
             </h4>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
+            <p className="mt-1 text-sm leading-6 cmm-text-secondary">
               Aperçu partiel de la première page uniquement ; ce n&apos;est pas le PDF complet.
             </p>
           </div>

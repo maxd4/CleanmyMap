@@ -80,12 +80,12 @@ export function ModerationByBlockPanel({
               </span>
             </div>
 
-            <p className="cmm-text-body mt-3">
+            <p className="mt-3 text-sm leading-relaxed text-stone-800">
               {block.description}
             </p>
 
             {block.details.length > 0 ? (
-              <ul className="cmm-text-small cmm-text-secondary mt-3 space-y-2">
+              <ul className="cmm-text-small mt-3 space-y-2 text-stone-800">
                 {block.details.map((detail) => (
                   <li
                     key={`${block.id}-${detail}`}
@@ -107,7 +107,7 @@ export function ModerationByBlockPanel({
                     <p className="text-sm font-semibold text-stone-950">
                       {sample.label}
                     </p>
-                    <p className="cmm-text-caption cmm-text-muted mt-1">
+                    <p className="cmm-text-caption mt-1 text-stone-700">
                       {sample.meta}
                     </p>
                   </div>

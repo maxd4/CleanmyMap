@@ -60,7 +60,7 @@ export function ReportsWebDocumentPreparation({
   return (
     <section aria-labelledby="reports-configuration-title" className="min-w-0">
       <CmmCard tone="family" className="space-y-5">
-      <div><p className="cmm-text-caption font-semibold text-rose-700">Étape 1 · Sélection</p><h3 id="reports-configuration-title" className="mt-1 text-xl font-bold tracking-tight text-slate-950">Configuration</h3><p className="mt-1 text-sm leading-5 text-slate-600">Période, périmètre et modules du rapport.</p></div>
+      <div><p className="cmm-text-caption font-semibold cmm-text-danger">Étape 1 · Sélection</p><h3 id="reports-configuration-title" className="mt-1 text-xl font-bold tracking-tight cmm-text-primary">Configuration</h3><p className="mt-1 text-sm leading-5 cmm-text-secondary">Période, périmètre et modules du rapport.</p></div>
       <div className="mt-5 space-y-5">
         {resumeNotice && resumeNotice.length > 0 ? <div data-testid="reports-resume-notice" role="status" className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"><p className="font-black">Configuration reprise</p>{resumeNotice.map((line) => <p key={line}>{line}</p>)}</div> : null}
         <div className="grid gap-4 sm:grid-cols-2">

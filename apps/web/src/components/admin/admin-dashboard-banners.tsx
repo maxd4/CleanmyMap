@@ -14,7 +14,7 @@ export const INFO_VARIANT_CLASSES = {
 const INFO_VARIANT_TEXT_CLASSES = {
   muted: { eyebrow: "text-white", title: "text-white", description: "text-white", chip: "border-white/12 bg-white/10 text-white" },
   warm: { eyebrow: "text-amber-100/78", title: "text-white", description: "text-white", chip: "border-white/12 bg-white/10 text-white" },
-  light: { eyebrow: "text-stone-800/78", title: "text-stone-950", description: "text-stone-600", chip: "border-stone-200/80 bg-white/72 text-stone-700" },
+  light: { eyebrow: "text-stone-800/78", title: "text-stone-950", description: "text-stone-700", chip: "border-stone-200/80 bg-white/72 text-stone-700" },
 } as const;
 
 export const ACTION_ICON_TONES = {
