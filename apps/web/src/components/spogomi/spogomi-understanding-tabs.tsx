@@ -7,6 +7,8 @@ import { CmmIcon } from "@/components/ui/cmm-icon";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { buildSpogomiEventHref } from "@/lib/spogomi/navigation-intent";
 
+type UnderstandingSource = { href: string; label: string; description: string; verifiedAt: string };
+
 export type SpogomiUnderstandingExample = {
   id: string;
   text: string;
@@ -107,11 +109,27 @@ export type SpogomiUnderstandingCopy = {
   rulesDescription: string;
   rulesCasual: string;
   rulesWorldCup: string;
+  rulesCategories: string;
   rulesSafety: string;
   rulesSanctions: string;
   rulesHistoricalExamplesTitle: string;
   rulesPrivacyNote: string;
   examples: SpogomiUnderstandingExample[];
+  participantsNav: string;
+  refereesNav: string;
+  casualNav: string;
+  worldCupNav: string;
+  documentsNav: string;
+  documentationLink: string;
+  refereeSectionTitle: string;
+  refereeSectionDescription: string;
+  guideNotice: string;
+  editionNotice: string;
+  documentsTitle: string;
+  documentsDescription: string;
+  sourceVerifiedOn: string;
+  pdfAvailabilityNote: string;
+  officialSources: UnderstandingSource[];
 };
 
 const steps = [
@@ -172,7 +190,7 @@ function renderStepBody(
     return (
       <>
         {s.beforeRules}
-        <StepLink href="/spogomi#spogomi-formats-rules">{s.rulesLink}</StepLink>
+        <StepLink href="/spogomi/reglements-documents#participants">{s.rulesLink}</StepLink>
         {s.beforeEvent}
         <StepLink href="/spogomi#spogomi-events">{s.eventLink}</StepLink>
         {s.beforeAccount}
@@ -214,7 +232,7 @@ function renderStepBody(
     return (
       <>
         {s.beforeRules}
-        <StepLink href="/spogomi#spogomi-formats-rules">{s.rulesLink}</StepLink>
+        <StepLink href="/spogomi/reglements-documents#participants">{s.rulesLink}</StepLink>
         {s.after}
       </>
     );
@@ -255,12 +273,56 @@ function renderStepBody(
 export function SpogomiUnderstandingTabs({
   copy,
   context = {},
+  variant = "library",
 }: {
   copy: SpogomiUnderstandingCopy;
   context?: SpogomiUnderstandingContext;
+  variant?: "overview" | "library";
 }) {
+  if (variant === "overview") {
+    return (
+      <div className="space-y-6" data-testid="spogomi-understanding-overview">
+        <section id="spogomi-how-it-works" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-how-it-works-title">
+          <div>
+            <h2 id="spogomi-how-it-works-title" className="text-2xl font-black text-slate-950">{copy.howItWorksTitle}</h2>
+            <p className="cmm-text-body mt-2 max-w-4xl">{copy.howItWorksDescription}</p>
+          </div>
+          <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label={copy.howItWorksTitle} data-testid="spogomi-process-timeline">
+            {steps.map((step, index) => {
+              const Icon = step.icon;
+              return <li key={step.titleKey} className="min-w-0" data-testid={`spogomi-process-step-${index + 1}`}>
+                <CmmCard tone="emerald" variant="glass" size="sm" className="flex h-full items-center gap-3 p-4">
+                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white"><CmmIcon icon={Icon} size="md" /></span>
+                  <span className="text-lg font-black text-emerald-800">{index + 1}.</span>
+                  <h3 className="font-black leading-snug text-slate-950">{copy[step.titleKey]}</h3>
+                </CmmCard>
+              </li>;
+            })}
+          </ol>
+        </section>
+        <section id="spogomi-formats-rules" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-formats-title">
+          <div>
+            <h2 id="spogomi-formats-title" className="text-2xl font-black text-slate-950">{copy.formatsTitle}</h2>
+            <p className="cmm-text-body mt-2 max-w-4xl">{copy.formatsDescription}</p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <FormatSummary id="casual" title={copy.casualTitle} teamSize={copy.casualTeamSize} collection={copy.casualCollection} sorting={copy.casualSorting} difference={copy.casualDifference} copy={copy} />
+            <FormatSummary id="world-cup" title={copy.worldCupTitle} teamSize={copy.worldCupTeamSize} collection={copy.worldCupCollection} sorting={copy.worldCupSorting} difference={copy.worldCupDifference} copy={copy} />
+          </div>
+        </section>
+        <p className="cmm-text-body rounded-2xl border border-emerald-200 bg-white/80 p-4">{copy.guideNotice} <Link href="/spogomi/reglements-documents" className={stepLinkClassName}>{copy.documentationLink}</Link></p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-8" data-testid="spogomi-understanding-sections">
+      <nav aria-label={copy.formatsTitle} className="rounded-2xl border border-emerald-200 bg-white/80 p-4">
+        <ul className="flex flex-wrap gap-2">{[
+          ["#participants", copy.participantsNav], ["#arbitres", copy.refereesNav], ["#casual", copy.casualNav], ["#world-cup", copy.worldCupNav], ["#documents", copy.documentsNav],
+        ].map(([href, label]) => <li key={href}><a className="inline-flex min-h-11 items-center rounded-full border border-emerald-200 px-4 font-bold text-emerald-950 underline decoration-emerald-700 underline-offset-2 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700" href={href}>{label}</a></li>)}</ul>
+      </nav>
+      <p className="rounded-xl border-l-4 border-sky-600 bg-sky-50 p-4 text-sm leading-6 text-slate-900">{copy.guideNotice} {copy.editionNotice}</p>
+      <div id="participants" className="scroll-mt-24" aria-hidden="true" />
       <section id="spogomi-how-it-works" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-how-it-works-title">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-lg font-black uppercase tracking-[0.14em] text-emerald-700 sm:text-xl">01</span>
@@ -291,6 +353,11 @@ export function SpogomiUnderstandingTabs({
             );
           })}
         </ol>
+      </section>
+
+      <section id="arbitres" className="scroll-mt-6 space-y-3" aria-labelledby="spogomi-referees-title">
+        <h2 id="spogomi-referees-title" className="text-2xl font-black text-slate-950">{copy.refereeSectionTitle}</h2>
+        <CmmCard tone="sky" variant="glass" className="space-y-3 p-5"><p className="cmm-text-body">{copy.refereeSectionDescription}</p><p className="cmm-text-small">{copy.editionNotice}</p></CmmCard>
       </section>
 
       <section id="spogomi-formats-rules" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-formats-title">
@@ -344,12 +411,14 @@ export function SpogomiUnderstandingTabs({
             detailsLabel={copy.formatDetailsLabel}
           />
         </div>
+        <p className="cmm-text-small">{copy.editionNotice}</p>
         <CmmDisclosure summary={copy.commonRulesTitle} tone="slate" size="sm">
           <div className="space-y-4 text-slate-950">
             <p className="cmm-text-body">{copy.rulesDescription}</p>
             <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
               <li>{copy.rulesCasual}</li>
               <li>{copy.rulesWorldCup}</li>
+              <li>{copy.rulesCategories}</li>
               <li>{copy.rulesSafety}</li>
               <li>{copy.rulesSanctions}</li>
             </ul>
@@ -370,8 +439,29 @@ export function SpogomiUnderstandingTabs({
           </div>
         </CmmDisclosure>
       </section>
+
+      <section id="documents" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-documents-title">
+        <h2 id="spogomi-documents-title" className="text-2xl font-black text-slate-950">{copy.documentsTitle}</h2>
+        <p className="cmm-text-body">{copy.documentsDescription}</p>
+        <div className="grid gap-3 md:grid-cols-2">{copy.officialSources.map((source) => <CmmCard key={source.href} as="article" tone="slate" variant="glass" className="space-y-2 p-4">
+          <h3 className="font-black text-slate-950"><a href={source.href} target="_blank" rel="noopener noreferrer" className="underline decoration-2 underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">{source.label}</a></h3>
+          <p className="cmm-text-small">{source.description}</p>
+          <p className="text-xs text-slate-600">{copy.sourceVerifiedOn} {source.verifiedAt}</p>
+        </CmmCard>)}</div>
+        <CmmCard tone="emerald" variant="glass" className="space-y-3 p-5"><h3 className="text-lg font-black text-emerald-950">{copy.rulesHistoricalExamplesTitle}</h3><ul className="list-disc space-y-3 pl-5 text-sm leading-6">{copy.examples.map((example) => <li key={example.id}><span>{example.text}</span>{" "}<a href={example.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-900 underline">{example.sourceLabel}</a>{example.additionalSources?.map((source) => <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-emerald-900 underline">{source.label}</a>)}</li>)}</ul></CmmCard>
+        <p className="cmm-text-small rounded-xl border border-slate-200 bg-white/80 p-4">{copy.pdfAvailabilityNote}</p>
+      </section>
     </div>
   );
+}
+
+function FormatSummary({ id, title, teamSize, collection, sorting, difference, copy }: { id: string; title: string; teamSize: string; collection: string; sorting: string; difference: string; copy: SpogomiUnderstandingCopy }) {
+  return <div id={id} className="scroll-mt-24"><CmmCard as="article" tone="emerald" variant="glass" className="space-y-3 p-4" data-testid={`spogomi-format-summary-${id}`}>
+    <h3 className="text-lg font-black text-emerald-950">{title}</h3>
+    <dl className="grid grid-cols-3 gap-2 text-center">{[[copy.metricTeamSize, teamSize, copy.metricPeople], [copy.metricCollection, collection, copy.metricMinutes], [copy.metricSorting, sorting, copy.metricMinutes]].map(([label, value, unit]) => <div key={label} className="rounded-xl bg-emerald-50 p-2"><dt className="text-xs font-bold text-slate-700">{label}</dt><dd className="mt-1 font-black text-emerald-950">{value} <span className="text-xs">{unit}</span></dd></div>)}</dl>
+    <p className="cmm-text-small"><strong>{copy.formatDifferenceLabel} :</strong> {difference}</p>
+    <a className={stepLinkClassName} href={`/spogomi/reglements-documents#${id}`}>{copy.documentationLink}</a>
+  </CmmCard></div>;
 }
 
 function FormatBlock({
@@ -418,6 +508,7 @@ function FormatBlock({
   detailsLabel: string;
 }) {
   return (
+    <div id={id} className="scroll-mt-24">
     <CmmCard
       as="article"
       tone="emerald"
@@ -452,6 +543,7 @@ function FormatBlock({
         </div>
       </CmmDisclosure>
     </CmmCard>
+    </div>
   );
 }
 

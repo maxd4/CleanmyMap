@@ -268,6 +268,7 @@
     "rulesTab": "Rules & safety",
     "worldTab": "The movement worldwide",
     "presentationTitle": "What is SPOGOMI?",
+      "indexSubtitle": "Understand the event sequence, compare formats, and explore published competitions.",
       "howItWorksTitle": "What is a SPOGOMI competition?",
       "howItWorksDescription": "An edition follows a shared sequence: teams form, collect within a defined area, return their waste, sort and weigh it, then calculate the points.",
       "stepTeamsTitle": "Register & Prepare for a SPOGOMI Event",
@@ -344,13 +345,33 @@
       "rulesDescription": "A competition takes place in a delimited area: teams move by walking, collect from the ground, then sort and weigh the waste. Categories and quantities determine the points; penalties or disqualification may apply under the published rules.",
       "rulesCasual": "General format: teams of 2 to 5, 40 minutes of collection followed by 20 minutes of sorting; local adaptations published for the edition prevail.",
       "rulesWorldCup": "World Cup: teams of 3; categories and weighed quantities determine the points, with national qualifiers. In the regulatory context published for 2027, parental consent is required for minors and, if a member is under 12, the team must include a responsible adult aged 18 or over.",
+      "rulesCategories": "Examples of categories shown by the Japanese Federation include combustible and non-combustible waste, bottles/cans, PET bottles, and cigarette butts. Exact categories and scoring depend on the edition’s rules and local sorting guidance.",
       "rulesSafety": "Safety: walking is mandatory, teams must stay within 10 m, remain in the delimited area, and follow traffic rules. Hazardous waste, bulky waste, and waste from bins are excluded from collection.",
       "rulesSanctions": "Sanctions: penalties and disqualification may apply under the published rules. Disqualification after a 10-minute delay is an example published by ARTEMA, not a universal rule.",
       "rulesHistoricalExamplesTitle": "Sourced historical examples",
       "rulesHistoricalExampleNice": "Nice — 16/03/2024: Casual, 80 participants and 203 kg of waste reported by ARTEMA.",
       "rulesHistoricalExampleParis": "Paris — 26/04/2025: World Cup semifinal; collection from 3 p.m. to 4 p.m., followed by sorting and weighing.",
       "rulesHistoricalExampleBobigny": "Bobigny — 24/05/2025: French final, 28 teams, 349.7 kg, won by MML.",
-      "rulesPrivacyNote": "Privacy note: team members’ personal data remains private, and results become public only after effective publication."
+      "rulesPrivacyNote": "Privacy note: team members’ personal data remains private, and results become public only after effective publication.",
+      "library": {
+        "pageTitle": "SPOGOMI rules and documents",
+        "pageDescription": "Educational guides, Casual and World Cup references, the referee pathway, and official or historical sources—clearly separated from each edition’s applicable rules.",
+        "backToSpogomi": "Back to SPOGOMI",
+        "participants": "Participants",
+        "referees": "Referees",
+        "casual": "Casual",
+        "worldCup": "World Cup",
+        "documents": "Official documents and archives",
+        "openDetails": "Read details and sources",
+        "refereeTitle": "Referee pathway",
+        "refereeDescription": "The pathway offered on CleanMyMap includes an application, a theory quiz, practical validation, an organizer decision, and authorization for a division. This describes the platform workflow; it is not official Federation training or an authorization. Instructions, judging methods, sorting, weighing, and applicable sanctions must be confirmed in the edition’s rules.",
+        "guideNotice": "These are CleanMyMap educational guides based on public references and sourced examples. They are not official rules.",
+        "editionNotice": "The applicable rules are those published by the organizer for the specific edition. Local rules, durations, categories, scoring, and sanctions can vary; a historical example does not automatically apply to another competition.",
+        "documentsTitle": "Official documents and archives",
+        "documentsDescription": "The links below point to their publishers and include a scope note. They are external references and do not replace the rules published for an edition in France.",
+        "sourceVerifiedOn": "URL and provenance verified on",
+        "pdfAvailabilityNote": "No PDF is hosted in this section at the moment. A document will be added only when its URL, publisher, and provenance can be verified and its distribution is authorized. Check the edition page for its applicable rules."
+      }
     }
   }
 }

@@ -91,6 +91,8 @@ describe("/spogomi pedagogical index", () => {
     expect(markup).toContain("03");
     expect(markup).toContain("04");
     expect(markup).toContain("Aucune compétition SPOGOMI publiée");
+    expect(markup).toContain('href="/spogomi/reglements-documents"');
+    expect(markup).not.toContain("https://spogomi.or.jp/rule/");
     expect(markup).toContain('id="spogomi-registration"');
     expect(markup).toContain('id="spogomi-attestations"');
     expect(mocks.listPublishedSpogomiEvents).toHaveBeenCalledTimes(1);

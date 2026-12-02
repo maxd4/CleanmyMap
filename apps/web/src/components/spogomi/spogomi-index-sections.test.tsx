@@ -9,6 +9,7 @@ import enMessages from "@/locales/en.json";
 import {
   SpogomiInternational,
   SpogomiPublicEvents,
+  SpogomiRegulationsLibrary,
   SpogomiUnderstanding,
 } from "./spogomi-index-sections";
 import { SpogomiUnderstandingTabs } from "./spogomi-understanding-tabs";
@@ -90,16 +91,17 @@ describe("SpogomiUnderstanding", () => {
     expect(markup).toContain("Trier et peser");
     expect(markup).toContain("Casual");
     expect(markup).toContain("World Cup");
-    expect(markup).toContain("Règles communes et détails sourcés");
+    expect(markup).toContain('href="/spogomi/reglements-documents"');
+    expect(markup).not.toContain("Règles communes et détails sourcés");
     expect(markup.indexOf("spogomi-how-it-works")).toBeLessThan(
       markup.indexOf("spogomi-formats-rules"),
     );
     expect(markup).toContain('data-testid="spogomi-process-timeline"');
     expect(markup.match(/data-testid="spogomi-process-step-/g)).toHaveLength(5);
-    expect(markup).toContain('data-testid="spogomi-format-card-casual"');
-    expect(markup).toContain('data-testid="spogomi-format-card-world-cup"');
-    expect(markup.match(/data-testid="spogomi-format-metrics"/g)).toHaveLength(2);
-    expect(markup.match(/<details open=""/g)).toHaveLength(2);
+    expect(markup).toContain('data-testid="spogomi-format-summary-casual"');
+    expect(markup).toContain('data-testid="spogomi-format-summary-world-cup"');
+    expect(markup).toContain('href="/spogomi/reglements-documents"');
+    expect(markup).not.toContain("rulesSafety");
     expect(markup).toContain("Événement non officiel avec un règlement allégé");
     expect(markup).toContain("Événement compétitif officiel issu du programme SPOGOMI World Cup avec règlement strict");
     expect(markup).not.toContain("repère général");
@@ -277,14 +279,10 @@ describe("SpogomiPublicEvents", () => {
   });
 
   it("renders the 5 interactive pedagogical steps in FR and EN with safe contextual links and removes redundant paragraphs", () => {
-    const createTranslator = (messages: Record<string, unknown>) => (key: string) => {
-      const [ns, prop] = key.split(".");
-      const section = (messages.spogomi as Record<string, Record<string, string>>)?.[ns];
-      return section?.[prop] ?? key;
-    };
+    const createTranslator = (messages: Record<string, unknown>) => (key: string) => key.split(".").reduce<unknown>((value, part) => value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined, messages.spogomi) as string ?? key;
 
     const frAnonMarkup = renderToStaticMarkup(
-      <SpogomiUnderstanding locale="fr" t={createTranslator(frMessages)} isSignedIn={false} />,
+      <SpogomiRegulationsLibrary locale="fr" t={createTranslator(frMessages)} />,
     );
     expect(frAnonMarkup).toContain("S’inscrire &amp; Se préparer à un événement SPOGOMI");
     expect(frAnonMarkup).toContain("Avant l’événement");
@@ -292,14 +290,25 @@ describe("SpogomiPublicEvents", () => {
     expect(frAnonMarkup).toContain("Tri et pesée");
     expect(frAnonMarkup).toContain("Calcul des points, Classements et Récompenses");
     expect(frAnonMarkup).toContain("md:grid-cols-2 xl:grid-cols-3");
+    expect(frAnonMarkup).toContain('href="#participants"');
+    expect(frAnonMarkup).toContain('href="#arbitres"');
+    expect(frAnonMarkup).toContain('href="#casual"');
+    expect(frAnonMarkup).toContain('href="#world-cup"');
+    expect(frAnonMarkup).toContain('href="#documents"');
     expect(frAnonMarkup).not.toContain("xl:grid-cols-5");
-    expect(frAnonMarkup).toContain('href="/spogomi#spogomi-formats-rules"');
+    expect(frAnonMarkup).toContain('href="/spogomi/reglements-documents#participants"');
     expect(frAnonMarkup).toContain('href="/spogomi#spogomi-events"');
     expect(frAnonMarkup).toContain('href="/sign-in?redirect_url=%2Fspogomi"');
     expect(frAnonMarkup).not.toContain('href="/spogomi/mes-evenements?parcours=referees"');
     expect(frAnonMarkup).toContain("modalités d’accompagnement arbitral et les éventuelles sanctions dépendent du règlement applicable à l’édition");
     expect(frAnonMarkup).toContain("numérique et/ou papier selon l’organisation de l’édition");
     expect(frAnonMarkup).toContain("consolider manuellement les résultats");
+    expect(frAnonMarkup).toContain("Le parcours proposé sur CleanMyMap comprend une candidature, un quiz théorique, une validation pratique");
+    expect(frAnonMarkup).toContain("Exemples de catégories présentées par la Fédération japonaise");
+    expect(frAnonMarkup).toContain("Ces pages sont des guides pédagogiques CleanMyMap");
+    expect(frAnonMarkup).toContain("Le règlement applicable est celui que l’organisateur publie pour l’édition concernée");
+    expect(frAnonMarkup).toContain("https://spogomi.or.jp/rule/");
+    expect(frAnonMarkup).toContain("Aucun PDF n’est hébergé dans cette rubrique");
     expect(frAnonMarkup).toContain('href="/sections/messagerie?tab=discussions&amp;channel=community"');
     expect(frAnonMarkup).toContain("underline decoration-2");
     expect(frAnonMarkup).toContain("focus-visible:ring-2");
@@ -311,26 +320,30 @@ describe("SpogomiPublicEvents", () => {
     expect(frAnonMarkup).not.toContain("/actions/");
 
     const frSignedMarkup = renderToStaticMarkup(
-      <SpogomiUnderstanding locale="fr" t={createTranslator(frMessages)} isSignedIn={true} />,
+      <SpogomiRegulationsLibrary locale="fr" t={createTranslator(frMessages)} isSignedIn={true} />,
     );
     expect(frSignedMarkup).toContain('href="/spogomi/mes-evenements"');
 
     const enMarkup = renderToStaticMarkup(
-      <SpogomiUnderstanding locale="en" t={createTranslator(enMessages)} isSignedIn={false} />,
+      <SpogomiRegulationsLibrary locale="en" t={createTranslator(enMessages)} />,
     );
     expect(enMarkup).toContain("Register &amp; Prepare for a SPOGOMI Event");
     expect(enMarkup).toContain("Points Calculation, Rankings &amp; Rewards");
+    expect(enMarkup).toContain("Official documents and archives");
+    expect(enMarkup).toContain("CleanMyMap educational guides based on public references");
+    expect(enMarkup).toContain("No PDF is hosted in this section");
 
     // Authorized operationsHref and publicActionHref are rendered only when explicitly provided
     const contextualMarkup = renderToStaticMarkup(
       <SpogomiUnderstandingTabs
         copy={{
-          ...((frMessages.spogomi as Record<string, Record<string, string>>).understanding as unknown as Parameters<typeof SpogomiUnderstandingTabs>[0]["copy"]),
+          ...((frMessages.spogomi as unknown as Record<string, Record<string, string>>).understanding as unknown as Parameters<typeof SpogomiUnderstandingTabs>[0]["copy"]),
           casualTitle: "Casual",
           casualDescription: "Casual desc",
           worldCupTitle: "World Cup",
           worldCupDescription: "WC desc",
           examples: [],
+          officialSources: [],
           stepSegments: {
             step1: {
               beforeRules: "Lire ",

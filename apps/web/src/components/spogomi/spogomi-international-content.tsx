@@ -25,6 +25,7 @@ export type SpogomiInternationalContentProps = {
   news: SpogomiInternationalNews[];
   externalEvents: SpogomiExternalEvent[];
   visibleSections?: readonly ("world" | "news" | "events")[];
+  showSources?: boolean;
   copy: {
     worldTitle: string;
     worldDescription: string;
@@ -73,6 +74,7 @@ export function SpogomiInternationalContent({
   news,
   externalEvents,
   visibleSections = ["events", "news"],
+  showSources = true,
   copy,
 }: SpogomiInternationalContentProps) {
   const [year, setYear] = useState<number | null>(null);
@@ -251,7 +253,7 @@ export function SpogomiInternationalContent({
         <div className="space-y-4 text-sm leading-6 text-slate-900" data-testid="spogomi-international-world">
           <p>{copy.worldDescription}</p>
           <p>{copy.cleanMyMapRole}</p>
-          <div data-testid="spogomi-international-sources">
+          {showSources ? <div data-testid="spogomi-international-sources">
             <p className="font-black text-slate-950">{copy.officialSources}</p>
             <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white/60 px-4">
               {sources.map((source) => (
@@ -272,7 +274,7 @@ export function SpogomiInternationalContent({
                 </li>
               ))}
             </ul>
-          </div>
+          </div> : null}
         </div>
       </CmmDisclosure>
     </section>

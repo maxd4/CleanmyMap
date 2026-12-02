@@ -541,3 +541,9 @@ Une projection absente, invalide ou non disponible est signalée comme indisponi
 ### Équipes publiques personnalisées
 
 La fiche publique reconnaît « Mon équipe » uniquement à partir de la liaison Clerk vérifiée de l’utilisateur courant et de la projection d’équipe correspondante. La projection renvoie l’identifiant d’équipe et de division, sans roster nominatif. Un changement de compte, une déconnexion, une erreur ou une liaison non vérifiée rétablit l’ordre public standard. Les places sont affichées seulement lorsque le compte serveur des participants inscrits et la taille maximale configurée sont disponibles. La division World Cup utilise trois compétiteurs; un arbitre référent demeure affiché séparément. La capacité World Cup configurée affiche les parcours de rattachement et d’arbitrage.
+
+### Bibliothèque publique des règlements et documents SPOGOMI
+
+`/spogomi/reglements-documents` réutilise les traductions pédagogiques, le déroulé en cinq étapes, les formats Casual et World Cup et les exemples historiques du domaine SPOGOMI. Les quatre ancres Participants, Arbitres, Casual et World Cup donnent accès aux repères; une cinquième section distingue les sources externes et archives. La qualification d’arbitre y décrit uniquement le workflow de la plateforme et ne vaut pas formation ou habilitation officielle.
+
+La rubrique sépare les guides CleanMyMap des références publiées et du règlement effectif d’une édition, lequel reste celui de l’organisateur. Les URLs et éditeurs actuellement listés ont été vérifiés le 2 décembre 2026. Aucun PDF ni copie d’archive n’est hébergé; un document ne peut être référencé qu’avec une provenance vérifiable et des droits de diffusion appropriés. `/spogomi` conserve la chronologie, un comparatif synthétique, les compétitions et les informations internationales, puis renvoie vers cette bibliothèque pour les détails.

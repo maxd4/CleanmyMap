@@ -475,6 +475,7 @@ function buildUnderstandingCopy(
     rulesDescription: t("understanding.rulesDescription"),
     rulesCasual: t("understanding.rulesCasual"),
     rulesWorldCup: t("understanding.rulesWorldCup"),
+    rulesCategories: t("understanding.rulesCategories"),
     rulesSafety: t("understanding.rulesSafety"),
     rulesSanctions: t("understanding.rulesSanctions"),
     rulesHistoricalExamplesTitle: t(
@@ -490,6 +491,26 @@ function buildUnderstandingCopy(
         href: source.href,
         label: source.label[locale],
       })),
+    })),
+    participantsNav: t("understanding.library.participants"),
+    refereesNav: t("understanding.library.referees"),
+    casualNav: t("understanding.library.casual"),
+    worldCupNav: t("understanding.library.worldCup"),
+    documentsNav: t("understanding.library.documents"),
+    documentationLink: t("understanding.library.openDetails"),
+    refereeSectionTitle: t("understanding.library.refereeTitle"),
+    refereeSectionDescription: t("understanding.library.refereeDescription"),
+    guideNotice: t("understanding.library.guideNotice"),
+    editionNotice: t("understanding.library.editionNotice"),
+    documentsTitle: t("understanding.library.documentsTitle"),
+    documentsDescription: t("understanding.library.documentsDescription"),
+    sourceVerifiedOn: t("understanding.library.sourceVerifiedOn"),
+    pdfAvailabilityNote: t("understanding.library.pdfAvailabilityNote"),
+    officialSources: SPOGOMI_INTERNATIONAL_SOURCES.map((source) => ({
+      href: source.href,
+      label: source.label[locale],
+      description: source.description[locale],
+      verifiedAt: source.verifiedAt,
     })),
   };
 }
@@ -507,8 +528,13 @@ export function SpogomiUnderstanding({
     <SpogomiUnderstandingTabs
       copy={buildUnderstandingCopy(locale, t)}
       context={{ isSignedIn }}
+      variant="overview"
     />
   );
+}
+
+export function SpogomiRegulationsLibrary({ locale, t, isSignedIn = false }: { locale: Locale; t: Translate; isSignedIn?: boolean }) {
+  return <SpogomiUnderstandingTabs copy={buildUnderstandingCopy(locale, t)} context={{ isSignedIn }} variant="library" />;
 }
 
 export function SpogomiInternational({
@@ -535,6 +561,7 @@ export function SpogomiInternational({
       <SpogomiInternationalContent
         {...buildInternational(locale, t)}
         visibleSections={["events", "news"]}
+        showSources={false}
       />
     </div>
   );

@@ -44,8 +44,8 @@ describe("SpogomiInternationalContent", () => {
     expect(markup).toContain('data-testid="spogomi-international-news-list"');
     expect(markup).toContain('data-testid="spogomi-international-events-list"');
     expect(markup).toContain("https://spogomi.or.jp/");
-    expect(markup).toContain("8 novembre 2026");
-    expect(markup).not.toContain("Vérifié le 2026-11-08");
+    expect(markup).toContain("2 décembre 2026");
+    expect(markup).not.toContain("Vérifié le 2026-12-02");
     expect(markup).toContain("Règles générales japonaises");
     expect(markup).toContain("40 pays et régions annoncés");
     expect(markup).toContain("5 novembre 2026");

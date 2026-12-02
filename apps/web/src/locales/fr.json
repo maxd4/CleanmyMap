@@ -268,6 +268,7 @@
     "rulesTab": "Règlement & sécurité",
     "worldTab": "Le mouvement dans le monde",
     "presentationTitle": "Qu’est-ce que SPOGOMI ?",
+      "indexSubtitle": "Comprendre le déroulement, comparer les formats et découvrir les éditions publiées.",
       "howItWorksTitle": "Qu’est-ce qu’une compétition SPOGOMI ?",
       "howItWorksDescription": "Une édition suit un déroulé commun : les équipes se forment, collectent dans une zone définie, rapportent les déchets, puis les trient et les font peser avant le calcul des points.",
       "stepTeamsTitle": "S’inscrire & Se préparer à un événement SPOGOMI",
@@ -344,13 +345,33 @@
       "rulesDescription": "Une épreuve se déroule dans une zone délimitée : les équipes se déplacent en marchant, collectent au sol, puis trient et font peser les déchets. Les catégories et quantités déterminent les points ; des pénalités ou une disqualification peuvent s’appliquer selon le règlement publié.",
       "rulesCasual": "Format général : équipes de 2 à 5, 40 min de collecte puis 20 min de tri ; les adaptations locales publiées pour l’édition prévalent.",
       "rulesWorldCup": "World Cup : équipes de 3 ; les catégories et les quantités pesées déterminent les points, avec des qualifications nationales. Dans le contexte réglementaire publié pour 2027, le consentement parental est demandé pour les mineurs et, si un membre a moins de 12 ans, l’équipe doit inclure un adulte responsable de 18 ans ou plus.",
+      "rulesCategories": "Exemples de catégories présentées par la Fédération japonaise : déchets combustibles et non combustibles, bouteilles/canettes, bouteilles en PET et mégots. Les catégories exactes et leur barème dépendent du règlement de l’édition et des consignes locales de tri.",
       "rulesSafety": "Sécurité : marche obligatoire, équipe groupée sur 10 m maximum, zone délimitée et circulation respectée. Les déchets dangereux, les encombrants et le contenu des poubelles sont exclus de la collecte.",
       "rulesSanctions": "Sanctions : des pénalités et une disqualification sont possibles selon le règlement publié. La disqualification après 10 min de retard est un exemple publié par ARTEMA, pas une règle universelle.",
       "rulesHistoricalExamplesTitle": "Exemples historiques sourcés",
       "rulesHistoricalExampleNice": "Nice — 16/03/2024 : Casual, 80 participants et 203 kg de déchets rapportés par ARTEMA.",
       "rulesHistoricalExampleParis": "Paris — 26/04/2025 : demi-finale World Cup ; collecte de 15 h à 16 h, puis tri et pesée.",
       "rulesHistoricalExampleBobigny": "Bobigny — 24/05/2025 : finale française, 28 équipes, 349,7 kg et victoire de MML.",
-      "rulesPrivacyNote": "Note confidentialité : les données nominatives des équipes restent privées et les résultats ne deviennent publics qu’après leur publication effective."
+      "rulesPrivacyNote": "Note confidentialité : les données nominatives des équipes restent privées et les résultats ne deviennent publics qu’après leur publication effective.",
+      "library": {
+        "pageTitle": "Règlements et documents SPOGOMI",
+        "pageDescription": "Guides pédagogiques, repères Casual et World Cup, parcours arbitre et références officielles ou historiques, clairement distingués des règles d’une édition.",
+        "backToSpogomi": "Retour à SPOGOMI",
+        "participants": "Participants",
+        "referees": "Arbitres",
+        "casual": "Casual",
+        "worldCup": "World Cup",
+        "documents": "Documents officiels et archives",
+        "openDetails": "Consulter les détails et les sources",
+        "refereeTitle": "Parcours arbitre",
+        "refereeDescription": "Le parcours proposé sur CleanMyMap comprend une candidature, un quiz théorique, une validation pratique, une décision de l’organisateur et une habilitation associée à une division. Cette présentation décrit les étapes de la plateforme ; elle ne constitue ni une formation officielle de la Fédération ni une habilitation. Les consignes, méthodes de jugement, de tri, de pesée et les sanctions applicables doivent être confirmées dans le règlement de l’édition.",
+        "guideNotice": "Ces pages sont des guides pédagogiques CleanMyMap fondés sur des références publiques et des exemples sourcés. Elles ne constituent pas un règlement officiel.",
+        "editionNotice": "Le règlement applicable est celui que l’organisateur publie pour l’édition concernée. Les règles locales, les durées, catégories, barèmes et sanctions peuvent varier ; un exemple historique ne s’applique pas automatiquement à une autre compétition.",
+        "documentsTitle": "Documents officiels et archives",
+        "documentsDescription": "Les liens ci-dessous renvoient vers leurs éditeurs et sont présentés avec leur portée. Ce sont des références externes : elles ne remplacent pas le règlement publié pour une édition française.",
+        "sourceVerifiedOn": "URL et provenance vérifiées le",
+        "pdfAvailabilityNote": "Aucun PDF n’est hébergé dans cette rubrique pour le moment. Un document ne sera ajouté que si son URL, son éditeur et sa provenance sont vérifiables et que sa diffusion est autorisée. Consultez la fiche de l’édition pour son règlement applicable."
+      }
     }
   }
 }

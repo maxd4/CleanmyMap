@@ -45,7 +45,7 @@ export type SpogomiExternalEvent = {
   cleanMyMapEventId: null;
 };
 
-const SPOGOMI_EDITORIAL_VERIFIED_AT = "2026-11-08";
+const SPOGOMI_EDITORIAL_VERIFIED_AT = "2026-12-02";
 
 export const SPOGOMI_INTERNATIONAL_SOURCES: SpogomiInternationalSource[] = [
   {

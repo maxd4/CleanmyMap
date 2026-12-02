@@ -43,7 +43,7 @@ export default async function SpogomiIndexPage() {
           family={resolvePageFamily("/spogomi")}
           tone="emerald"
           title="SPOGOMI"
-          subtitle="Comprenez le déroulement, comparez les formats et découvrez les éditions publiées."
+          subtitle={t("understanding.indexSubtitle")}
         />
         <SpogomiUnderstanding
           locale={locale}
