@@ -74,7 +74,6 @@ const DEPENDENCY_AUDIT_CONTROL_FILES = new Set([
   "documentation/security/dependency-advisory-governance.md",
   "scripts/checks/quality-evidence.mjs",
   "scripts/ci/write-security-summary.mjs",
-  ".github/workflows/ci.yml",
 ]);
 
 function normalizePath(file) {

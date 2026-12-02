@@ -127,6 +127,10 @@ test("dependency graph and audit-control relevance are distinct", () => {
     scope: "changed",
     changedFiles: ["apps/web/src/app/page.tsx"],
   });
+  const ciWorkflowPlan = createValidationPlan({
+    scope: "changed",
+    changedFiles: [".github/workflows/ci.yml"],
+  });
 
   assert.equal(lockfilePlan.dependencyGraphRelevant, true);
   assert.equal(lockfilePlan.dependencyAuditRelevant, true);
@@ -138,6 +142,7 @@ test("dependency graph and audit-control relevance are distinct", () => {
   assert.equal(semgrepToolPlan.securityToolingRelevant, true);
   assert.equal(webSourcePlan.dependencyAuditRelevant, false);
   assert.equal(webSourcePlan.securityToolingRelevant, false);
+  assert.equal(ciWorkflowPlan.dependencyAuditRelevant, false);
 });
 
 test("heavy commands are excluded from parallel static phases", () => {
