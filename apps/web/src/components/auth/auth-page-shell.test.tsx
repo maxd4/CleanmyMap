@@ -1,6 +1,21 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AUTH_CLERK_APPEARANCE, AuthPageShell } from "./auth-page-shell";
+import {
+  AUTH_CLERK_SIGN_IN_APPEARANCE,
+  AUTH_CLERK_SIGN_UP_APPEARANCE,
+  AuthPageShell,
+} from "./auth-page-shell";
+
+function contrastRatio(foreground: string, background: string) {
+  const luminance = (color: string) => {
+    const channels = color.replace("#", "").match(/.{2}/g)!.map((channel) => Number.parseInt(channel, 16) / 255);
+    const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722;
+  };
+  const first = luminance(foreground);
+  const second = luminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
 
 describe("AuthPageShell", () => {
   it.each([
@@ -28,13 +43,31 @@ describe("AuthPageShell", () => {
     expect(markup).not.toContain("<h1");
     expect(markup).not.toContain("bg-slate-950");
     expect(markup).not.toContain("bg-indigo");
+    if (variant === "sign-in") {
+      expect(markup).toContain("bg-amber-50/50");
+      expect(markup).toContain("bg-[linear-gradient(160deg,#78350f_0%,#a16207_100%)]");
+      expect(markup).toContain('class="text-sm leading-relaxed text-white"');
+      expect(markup).not.toContain("emerald");
+    } else {
+      expect(markup).toContain("bg-emerald-50/40");
+      expect(markup).toContain("bg-[linear-gradient(160deg,#052e22_0%,#064e3b_100%)]");
+      expect(markup).not.toContain("amber");
+    }
   });
 
-  it("uses emerald Clerk appearance with visible subtitle and single shell-level switch", () => {
-    expect(AUTH_CLERK_APPEARANCE.elements.footerAction).toContain("hidden");
-    expect(AUTH_CLERK_APPEARANCE.elements.logoBox).toContain("hidden");
-    expect(AUTH_CLERK_APPEARANCE.elements.headerSubtitle).not.toContain("hidden");
-    expect(AUTH_CLERK_APPEARANCE.variables.colorPrimary).toBe("#059669");
-    expect(AUTH_CLERK_APPEARANCE.elements.formButtonPrimary).toContain("bg-emerald-600");
+  it("keeps independent gold sign-in and emerald sign-up Clerk appearances", () => {
+    for (const appearance of [AUTH_CLERK_SIGN_IN_APPEARANCE, AUTH_CLERK_SIGN_UP_APPEARANCE]) {
+      expect(appearance.elements.footerAction).toContain("hidden");
+      expect(appearance.elements.logoBox).toContain("hidden");
+      expect(appearance.elements.headerSubtitle).not.toContain("hidden");
+    }
+    expect(AUTH_CLERK_SIGN_IN_APPEARANCE.variables.colorPrimary).toBe("#9a5d00");
+    expect(AUTH_CLERK_SIGN_IN_APPEARANCE.elements.formButtonPrimary).toContain("bg-amber-700");
+    expect(AUTH_CLERK_SIGN_UP_APPEARANCE.variables.colorPrimary).toBe("#047857");
+    expect(AUTH_CLERK_SIGN_UP_APPEARANCE.elements.formButtonPrimary).toContain("bg-emerald-600");
+    expect(AUTH_CLERK_SIGN_IN_APPEARANCE.elements.formFieldInput).toContain("border-amber-300");
+    expect(AUTH_CLERK_SIGN_UP_APPEARANCE.elements.formFieldInput).toContain("border-slate-200");
+    expect(contrastRatio(AUTH_CLERK_SIGN_IN_APPEARANCE.variables.colorPrimary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(AUTH_CLERK_SIGN_UP_APPEARANCE.variables.colorPrimary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 });

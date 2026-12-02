@@ -57,12 +57,14 @@ rattacher la route au parcours métier `/actions/new`. Sur mobile, le formulaire
 est prioritaire et le panneau éditorial disparaît au profit d'une identité
 CleanMyMap compacte.
 
-Le composant Clerk natif conserve le formulaire d’inscription, Google/OAuth (LinkedIn OpenID Connect prêt côté code et prise en charge des noms initiaux dans `account-setup-identity.ts`, mais bloqué tant que le fournisseur n’est pas activé dans Clerk Dashboard avec les identifiants LinkedIn),
-la validation, les erreurs, le paramètre de referral et la redirection sûre
-vers l’onboarding puis la destination d’origine. Le titre Clerk reste la
-hiérarchie principale du panneau
-d’authentification ; aucun titre d’inscription redondant n’est ajouté autour
-du formulaire.
+Le composant Clerk natif conserve le formulaire d’inscription, les boutons
+Google et LinkedIn activés sur l'instance liée, la validation, les erreurs, le
+paramètre de referral et la redirection sûre vers l’onboarding puis la
+destination d’origine. L'inscription OAuth n'impose pas de pseudo ni d'adresse
+e-mail saisis par le formulaire ; les comptes OAuth existants restent admis.
+La palette est emerald, indépendante de la palette dorée de `/sign-in`. Le
+titre Clerk reste la hiérarchie principale du panneau d’authentification ;
+aucun titre d’inscription redondant n’est ajouté autour du formulaire.
 
 ## Références legacy
 

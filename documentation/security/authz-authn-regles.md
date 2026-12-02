@@ -79,6 +79,20 @@ flowchart LR
 
 Clerk est le fournisseur d'identité principal du web.
 
+Sur `/sign-in`, le champ combiné accepte l'adresse e-mail ou le username
+authentifié par Clerk. Ce username est un identifiant Clerk et reste distinct
+de `public.profiles.handle`, qui est un pseudonyme de profil métier : ne jamais
+chercher un compte Clerk via le handle, synchroniser ces valeurs implicitement
+ou révéler les adresses e-mail pendant la résolution. Les comptes existants
+créés uniquement par OAuth restent valides et n'ont pas à ajouter un mot de
+passe ni un username pour conserver leur identité.
+
+Les erreurs visibles d'identifiant et de mot de passe sont uniformes. La
+prévention complète de l'énumération des comptes exige aussi le niveau Strict
+de la protection Clerk ; le seul texte générique du formulaire ne remplace pas
+ce réglage d'instance. Vérifier ce niveau séparément sur les instances
+Development et Production.
+
 Les entrées Web d'authentification utilisent une destination interne de retour
 unique, portée par `redirect_url` et validée par
 `apps/web/src/lib/auth/redirect-url.ts`. La validation conserve pathname,

@@ -43,7 +43,10 @@ describe("ClerkLocalizationProvider", () => {
 
     expect(localization.formFieldLabel__username).toBe("Pseudo");
     expect(localization.formFieldInputPlaceholder__username).toBe("Pseudo");
+    expect(localization.formFieldLabel__emailAddress_username).toBe("Adresse e-mail ou pseudo");
+    expect(localization.formFieldInputPlaceholder__emailAddress_username).toBe("Adresse e-mail ou pseudo");
     expect(localization.formFieldLabel__emailAddress).toBe("Adresse e-mail");
+    expect(localization.form_identifier_not_found).toBe(localization.form_password_incorrect);
     expect(mocks.clerkProps).toMatchObject(providerProps);
     expect(markup).toContain("auth-content");
   });

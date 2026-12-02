@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkLoaded, ClerkLoading, SignIn } from "@clerk/nextjs";
 import {
-  AUTH_CLERK_APPEARANCE,
+  AUTH_CLERK_SIGN_IN_APPEARANCE,
   AuthPageShell,
 } from "@/components/auth/auth-page-shell";
 import { ClerkHydrationGate } from "@/components/auth/clerk-hydration-gate";
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
 function SignInLoadingState() {
   return (
     <div className="space-y-4 motion-safe:animate-pulse">
-      <div className="h-11 rounded-xl border border-slate-200 bg-slate-100" />
-      <div className="h-11 rounded-xl border border-slate-200 bg-slate-100" />
-      <div className="h-11 rounded-xl bg-emerald-600" />
+      <div className="h-11 rounded-xl border border-amber-300 bg-amber-50" />
+      <div className="h-11 rounded-xl border border-amber-300 bg-amber-50" />
+      <div className="h-11 rounded-xl bg-amber-700" />
       <p className="pt-2 text-sm text-slate-500">
         Chargement sécurisé de l&apos;authentification...
       </p>
@@ -59,7 +59,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
             forceRedirectUrl={forceRedirectUrl}
             fallbackRedirectUrl={HOME_ROUTE}
             signUpUrl={signUpHref}
-            appearance={AUTH_CLERK_APPEARANCE}
+            appearance={AUTH_CLERK_SIGN_IN_APPEARANCE}
           />
         </ClerkLoaded>
       </ClerkHydrationGate>

@@ -16,8 +16,8 @@ vi.mock("@clerk/nextjs", () => ({
   ),
 }));
 vi.mock("@/components/auth/auth-page-shell", () => ({
-  AUTH_CLERK_APPEARANCE: {
-    variables: { colorPrimary: "#a06c00" },
+  AUTH_CLERK_SIGN_IN_APPEARANCE: {
+    variables: { colorPrimary: "#9a5d00" },
     elements: { footerAction: "hidden", headerSubtitle: "hidden" },
   },
   AuthPageShell: ({ children, switchHref }: { children: React.ReactNode; switchHref?: string }) => (

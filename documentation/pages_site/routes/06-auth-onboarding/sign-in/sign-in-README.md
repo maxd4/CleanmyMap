@@ -18,13 +18,14 @@
   page d'origine après connexion, y compris après OAuth. Sans destination
   valide, Clerk utilise l'accueil. Le lien vers l'inscription conserve le même
   contexte.
-- **Palette attendue** : canvas emerald sobre (`bg-emerald-50/40`),
-  panneau éditorial vert profond compact (35–40 % desktop) et panneau
-  formulaire blanc dominant (60–65 % desktop) avec CTA emerald (`#059669`)
+- **Palette attendue** : canvas doré clair (`bg-amber-50/50`), panneau
+  éditorial brun-or compact (35–40 % desktop) et panneau formulaire blanc
+  dominant (60–65 % desktop) avec CTA doré (`#9a5d00`). Les champs, le focus,
+  les liens et l'état de chargement partagent cette palette.
 - **Scope** : shell Auth & Onboarding partagé, surface Clerk de connexion, retour vers l'accueil, bascule unique vers l'inscription et liens discrets CGU/confidentialité.
 - **Terminée** : oui pour le parcours actuellement livré
-- **Couleurs actuellement détectées** : canvas emerald sobre, panneau éditorial
-  vert profond, surface Clerk blanche unifiée et CTA principal emerald
+- **Couleurs actuellement détectées** : canvas doré clair, panneau éditorial
+  brun-or, surface Clerk blanche unifiée et CTA principal doré
 - **Incohérences de couleurs** : aucune ; le shell reste autonome et la
   surface Clerk conserve ses composants natifs, sa validation et ses erreurs.
 - **Risque de conflit avec les couleurs existantes** : moyen : éviter une dérive vers une esthétique admin ou cartographique.
@@ -51,16 +52,27 @@
 ## Composition UI
 
 La page utilise le shell partagé Auth & Onboarding : sur desktop, un panneau
-éditorial emerald sombre accompagne une surface Clerk claire et compacte ; le
-canvas, les halos et les bordures reprennent la grammaire du bloc Agir sans
-rattacher la route au parcours métier `/actions/new`. Sur mobile, le formulaire
-est prioritaire et le panneau éditorial disparaît au profit d'une identité
-CleanMyMap compacte.
+éditorial brun-or accompagne une surface Clerk claire et compacte ; le canvas,
+les bordures, le focus, les liens et le CTA restent dorés. Sur mobile, le
+formulaire est prioritaire et le panneau éditorial disparaît au profit d'une
+identité CleanMyMap compacte. Les proportions 38/62 et les seuils responsive du
+shell sont partagés avec `/sign-up`.
 
-Le composant Clerk natif conserve le formulaire, les OAuth (Google/e-mail actifs, LinkedIn OpenID Connect prêt côté code mais bloqué tant que le fournisseur n’est pas activé dans Clerk Dashboard avec les identifiants LinkedIn), la validation, les erreurs et la redirection contextuelle validée par la primitive auth commune.
-Le titre Clerk reste la hiérarchie
-principale du panneau d’authentification ; aucun titre de connexion redondant
-n’est ajouté autour du formulaire.
+Le composant Clerk natif conserve ensemble le champ identifiant (adresse
+e-mail ou pseudo Clerk) et le mot de passe, son affichage/masquage, la
+récupération du mot de passe, les erreurs, la validation et les facteurs de
+session (dont MFA et Device Trust). Google et LinkedIn sont rendus par la même
+instance Clerk ; les requêtes observées en Production utilisent
+`clerk.cleanmymap.fr`. La connexion ne résout jamais un pseudo à partir de
+`profiles.handle` et ne révèle pas l'adresse e-mail d'un autre compte. Les
+erreurs d'identifiant ou de mot de passe sont présentées avec un message
+uniforme. La prévention complète de l'énumération reste aussi dépendante du
+réglage Strict de l'instance Clerk, à contrôler séparément en Development et
+Production.
+
+La redirection contextuelle reste validée par la primitive auth commune. Le
+titre Clerk est la hiérarchie principale du panneau ; aucun titre de connexion
+redondant n’est ajouté autour du formulaire.
 
 ## Références legacy
 

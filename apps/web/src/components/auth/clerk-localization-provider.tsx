@@ -28,8 +28,19 @@ export function ClerkLocalizationProvider({
  const localization = locale === "fr"
   ? {
       ...frFR,
+      formFieldLabel__emailAddress_username: "Adresse e-mail ou pseudo",
+      formFieldInputPlaceholder__emailAddress_username:
+        "Adresse e-mail ou pseudo",
       formFieldLabel__username: "Pseudo",
       formFieldInputPlaceholder__username: "Pseudo",
+      form_identifier_not_found:
+        "Adresse ou mot de passe incorrect. Vérifiez vos identifiants puis réessayez.",
+      form_password_incorrect:
+        "Adresse ou mot de passe incorrect. Vérifiez vos identifiants puis réessayez.",
+      form_password_validation_failed:
+        "Adresse ou mot de passe incorrect. Vérifiez vos identifiants puis réessayez.",
+      form_password_or_identifier_incorrect:
+        "Adresse ou mot de passe incorrect. Vérifiez vos identifiants puis réessayez.",
       signIn: {
         ...frFR.signIn,
         start: {

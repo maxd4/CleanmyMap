@@ -5,44 +5,79 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 
 type AuthPageVariant = "sign-in" | "sign-up";
 
-/**
- * Shared appearance for the native Clerk surfaces used by sign-in and sign-up.
- * Keeps Clerk as the owner of auth flows, OAuth providers, validation, and
- * mandatory legal/branding notices while aligning controls with CleanMyMap emerald tokens.
- */
-export const AUTH_CLERK_APPEARANCE = {
-  variables: {
-    colorPrimary: "#059669",
-    colorText: "#0f172a",
-    borderRadius: "0.75rem",
+type AuthPalette = {
+  primary: string;
+  border: string;
+  hoverBorder: string;
+  hoverSurface: string;
+  focus: string;
+  focusSoft: string;
+  ring: string;
+  button: string;
+  buttonHover: string;
+};
+
+const AUTH_PALETTES: Record<AuthPageVariant, AuthPalette> = {
+  "sign-in": {
+    primary: "#9a5d00",
+    border: "border-amber-300",
+    hoverBorder: "hover:border-amber-600",
+    hoverSurface: "hover:bg-amber-50/70",
+    focus: "focus:border-amber-700",
+    focusSoft: "focus:ring-amber-700/20",
+    ring: "focus-visible:ring-amber-700",
+    button: "border-amber-700 bg-amber-700",
+    buttonHover: "hover:border-amber-800 hover:bg-amber-800",
   },
-  elements: {
-    rootBox: "!w-full !min-w-0",
-    cardBox: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !shadow-none",
-    card: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !py-0 !px-1 !shadow-none",
-    main: "!w-full !min-w-0",
-    form: "!w-full !min-w-0",
-    logoBox: "!hidden",
-    header: "mb-5 text-left",
-    headerTitle: "text-2xl font-bold tracking-tight text-slate-950 sm:text-[1.75rem]",
-    headerSubtitle: "mt-1.5 text-sm text-slate-600",
-    socialButtonsBlockButton:
-      "min-h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-800 shadow-none transition-colors hover:border-emerald-500 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
-    socialButtonsBlockButtonText: "font-medium text-slate-800",
-    dividerLine: "bg-slate-200",
-    dividerText: "text-xs font-medium text-slate-500",
-    formFieldLabel: "text-sm font-medium text-slate-800",
-    formFieldInput:
-      "min-h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-950 placeholder:text-slate-400 shadow-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20",
-    formFieldInputShowPasswordButton:
-      "min-h-11 min-w-11 text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
-    formButtonPrimary:
-      "min-h-11 w-full rounded-xl border border-emerald-600 bg-emerald-600 font-semibold text-white shadow-none transition-colors hover:border-emerald-700 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2",
-    footerAction: "!hidden",
-    footer: "mt-4 !bg-transparent",
-    alert: "rounded-xl border border-red-200 bg-red-50 text-red-800",
+  "sign-up": {
+    primary: "#047857",
+    border: "border-slate-200",
+    hoverBorder: "hover:border-emerald-500",
+    hoverSurface: "hover:bg-emerald-50/60",
+    focus: "focus:border-emerald-600",
+    focusSoft: "focus:ring-emerald-600/20",
+    ring: "focus-visible:ring-emerald-600",
+    button: "border-emerald-600 bg-emerald-600",
+    buttonHover: "hover:border-emerald-700 hover:bg-emerald-700",
   },
-} as const;
+};
+
+function buildClerkAppearance(variant: AuthPageVariant) {
+  const palette = AUTH_PALETTES[variant];
+  return {
+    variables: {
+      colorPrimary: palette.primary,
+      colorText: "#0f172a",
+      borderRadius: "0.75rem",
+    },
+    elements: {
+      rootBox: "!w-full !min-w-0",
+      cardBox: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !shadow-none",
+      card: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !py-0 !px-1 !shadow-none",
+      main: "!w-full !min-w-0",
+      form: "!w-full !min-w-0",
+      logoBox: "!hidden",
+      header: "mb-5 text-left",
+      headerTitle: "text-2xl font-bold tracking-tight text-slate-950 sm:text-[1.75rem]",
+      headerSubtitle: "mt-1.5 text-sm text-slate-600",
+      socialButtonsBlockButton: `min-h-11 w-full rounded-xl border ${palette.border} bg-white text-slate-800 shadow-none transition-colors ${palette.hoverBorder} ${palette.hoverSurface} focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
+      socialButtonsBlockButtonText: "font-medium text-slate-800",
+      dividerLine: "bg-slate-200",
+      dividerText: "text-xs font-medium text-slate-500",
+      formFieldLabel: "text-sm font-medium text-slate-800",
+      formFieldInput: `min-h-11 w-full rounded-xl border ${palette.border} bg-white text-slate-950 placeholder:text-slate-400 shadow-none ${palette.focus} focus:ring-2 ${palette.focusSoft}`,
+      formFieldInputShowPasswordButton: `min-h-11 min-w-11 text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
+      formFieldAction: `font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
+      formButtonPrimary: `min-h-11 w-full rounded-xl border font-semibold text-white shadow-none transition-colors ${palette.button} ${palette.buttonHover} focus-visible:outline-none focus-visible:ring-2 ${palette.ring} focus-visible:ring-offset-2 focus-visible:ring-offset-white`,
+      footerAction: "!hidden",
+      footer: "mt-4 !bg-transparent",
+      alert: "rounded-xl border border-red-200 bg-red-50 text-red-800",
+    },
+  } as const;
+}
+
+export const AUTH_CLERK_SIGN_IN_APPEARANCE = buildClerkAppearance("sign-in");
+export const AUTH_CLERK_SIGN_UP_APPEARANCE = buildClerkAppearance("sign-up");
 
 type AuthPageShellProps = {
   children: ReactNode;
@@ -77,17 +112,39 @@ const AUTH_COPY: Record<AuthPageVariant, AuthCopy> = {
   },
 };
 
+const SHELL_CLASSES: Record<AuthPageVariant, { canvas: string; card: string; editorial: string; description: string; homeLink: string; switchLink: string; legalLink: string }> = {
+  "sign-in": {
+    canvas: "bg-amber-50/50",
+    card: "border-amber-200/90 shadow-[0_24px_60px_-28px_rgba(120,53,15,0.25)]",
+    editorial: "bg-[linear-gradient(160deg,#78350f_0%,#a16207_100%)]",
+    description: "text-white",
+    homeLink: "hover:bg-amber-50 hover:text-amber-950 focus-visible:ring-amber-700",
+    switchLink: "text-amber-800 hover:text-amber-950 focus-visible:ring-amber-700",
+    legalLink: "hover:text-amber-900 focus-visible:ring-amber-700",
+  },
+  "sign-up": {
+    canvas: "bg-emerald-50/40",
+    card: "border-emerald-200/80 shadow-[0_24px_60px_-28px_rgba(6,78,59,0.22)]",
+    editorial: "bg-[linear-gradient(160deg,#052e22_0%,#064e3b_100%)]",
+    description: "text-emerald-100/90",
+    homeLink: "hover:bg-emerald-50 hover:text-emerald-900 focus-visible:ring-emerald-600",
+    switchLink: "text-emerald-700 hover:text-emerald-900 focus-visible:ring-emerald-600",
+    legalLink: "hover:text-emerald-800 focus-visible:ring-emerald-600",
+  },
+};
+
 export function AuthPageShell({ children, variant, switchHref }: AuthPageShellProps) {
   const copy = AUTH_COPY[variant];
+  const classes = SHELL_CLASSES[variant];
 
   return (
     <main
-      className="min-h-screen bg-emerald-50/40 px-4 py-6 sm:px-6 sm:py-10 lg:px-8"
+      className={`min-h-screen px-4 py-6 sm:px-6 sm:py-10 lg:px-8 ${classes.canvas}`}
       data-auth-page={variant}
     >
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1060px] items-center justify-center">
-        <div className="w-full max-w-md overflow-hidden rounded-3xl border border-emerald-200/80 bg-white shadow-[0_24px_60px_-28px_rgba(6,78,59,0.22)] lg:grid lg:max-w-none lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)]">
-          <aside className="hidden flex-col justify-between bg-[linear-gradient(160deg,#052e22_0%,#064e3b_100%)] p-8 text-white lg:flex xl:p-10">
+        <div className={`w-full max-w-md overflow-hidden rounded-3xl border bg-white lg:grid lg:max-w-none lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)] ${classes.card}`}>
+          <aside className={`hidden flex-col justify-between p-8 text-white lg:flex xl:p-10 ${classes.editorial}`}>
             <BrandLogo
               variant="darkSurface"
               alt="CleanMyMap"
@@ -100,7 +157,7 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
               <h2 className="text-2xl font-bold tracking-tight text-white">
                 {copy.editorialTitle}
               </h2>
-              <p className="text-sm leading-relaxed text-emerald-100/90">
+              <p className={`text-sm leading-relaxed ${classes.description}`}>
                 {copy.editorialDescription}
               </p>
             </div>
@@ -120,7 +177,7 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
                 </div>
                 <Link
                   href="/"
-                  className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                  className={`ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${classes.homeLink}`}
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   <span>Accueil</span>
@@ -135,7 +192,7 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
                 {copy.switchPrompt}{" "}
                 <Link
                   href={switchHref ?? copy.switchHref}
-                  className="font-semibold text-emerald-700 underline-offset-4 transition-colors hover:text-emerald-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                  className={`font-semibold underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${classes.switchLink}`}
                 >
                   {copy.switchLabel}
                 </Link>
@@ -143,14 +200,14 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
               <p className="text-xs text-slate-500">
                 <Link
                   href="/conditions-generales-utilisation"
-                  className="underline-offset-4 transition-colors hover:text-emerald-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+                  className={`underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${classes.legalLink}`}
                 >
                   CGU
                 </Link>
                 {" · "}
                 <Link
                   href="/politique-confidentialite"
-                  className="underline-offset-4 transition-colors hover:text-emerald-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+                  className={`underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${classes.legalLink}`}
                 >
                   Confidentialité
                 </Link>

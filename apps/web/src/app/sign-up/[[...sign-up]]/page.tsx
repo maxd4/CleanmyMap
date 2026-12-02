@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkLoaded, ClerkLoading, SignUp } from "@clerk/nextjs";
-import { AUTH_CLERK_APPEARANCE, AuthPageShell } from "@/components/auth/auth-page-shell";
+import { AUTH_CLERK_SIGN_UP_APPEARANCE, AuthPageShell } from "@/components/auth/auth-page-shell";
 import { ClerkHydrationGate } from "@/components/auth/clerk-hydration-gate";
 import {
   buildSignInRedirectHref,
@@ -59,7 +59,7 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
             forceRedirectUrl={completionRedirectUrl}
             fallbackRedirectUrl={completionRedirectUrl}
             signInUrl={signInHref}
-            appearance={AUTH_CLERK_APPEARANCE}
+            appearance={AUTH_CLERK_SIGN_UP_APPEARANCE}
           />
         </ClerkLoaded>
       </ClerkHydrationGate>
