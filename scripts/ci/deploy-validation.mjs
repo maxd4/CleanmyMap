@@ -173,7 +173,42 @@ function vercelQueryString(teamId) {
   return query ? `?${query.slice(1)}` : "";
 }
 
-async function fetchVercelJson(fetchImpl, url, token) {
+function resolveVercelCliEntry() {
+  const candidates = [
+    process.env.VERCEL_CLI_ENTRY,
+    process.env.APPDATA ? path.join(process.env.APPDATA, "npm", "node_modules", "vercel", "dist", "vc.js") : "",
+    process.env.NPM_CONFIG_PREFIX ? path.join(process.env.NPM_CONFIG_PREFIX, "node_modules", "vercel", "dist", "vc.js") : "",
+    path.join(process.cwd(), "node_modules", "vercel", "dist", "vc.js"),
+  ].filter(Boolean);
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? "";
+}
+
+function requestVercelApiWithCli(url) {
+  const parsedUrl = new URL(url);
+  if (parsedUrl.origin !== VERCEL_API_BASE) throw new Error("VERCEL_CLI_API_ORIGIN_INVALID");
+  const cliEntry = resolveVercelCliEntry();
+  if (process.platform === "win32" && !cliEntry) throw new Error("VERCEL_CLI_ENTRY_UNAVAILABLE");
+  const command = cliEntry ? process.execPath : "vercel";
+  const args = cliEntry
+    ? [cliEntry, "api", `${parsedUrl.pathname}${parsedUrl.search}`, "--scope", "maxdperso", "--raw"]
+    : ["api", `${parsedUrl.pathname}${parsedUrl.search}`, "--scope", "maxdperso", "--raw"];
+  const output = execFileSync(command, args, {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    shell: false,
+    windowsHide: true,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  try {
+    return JSON.parse(output);
+  } catch {
+    throw new Error("VERCEL_CLI_API_RESPONSE_INVALID");
+  }
+}
+
+async function fetchVercelJson(fetchImpl, url, token, cliApiRequest = requestVercelApiWithCli) {
+  if (!token) return cliApiRequest(url);
   const response = await fetchImpl(url, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
   });
@@ -199,19 +234,20 @@ export async function inspectVercelProduction({
   proof,
   fetchImpl = globalThis.fetch,
   token = process.env.VERCEL_TOKEN?.trim() || "",
+  cliApiRequest = requestVercelApiWithCli,
   projectId = process.env.VERCEL_PROJECT_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.projectId || "",
   teamId = process.env.VERCEL_ORG_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.orgId || "",
 } = {}) {
-  if (!token || typeof fetchImpl !== "function" || !projectId || !proof?.deploymentId || !proof?.productionAlias) {
+  if ((token && typeof fetchImpl !== "function") || !projectId || !proof?.deploymentId || !proof?.productionAlias) {
     return { valid: false, reason: "DEPLOY_VERCEL_AUTH_UNAVAILABLE" };
   }
   try {
     const expectedSha = proof.sha ?? proof.commitSha ?? proof.gitCommitSha ?? "";
     const query = vercelQueryString(teamId);
-    const project = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${query}`, token);
-    const deployment = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v13/deployments/${encodeURIComponent(proof.deploymentId)}${query}`, token);
-    const aliases = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v2/deployments/${encodeURIComponent(proof.deploymentId)}/aliases${query}`, token);
-    const alias = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v4/aliases/${encodeURIComponent(proof.productionAlias)}${query}`, token);
+    const project = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${query}`, token, cliApiRequest);
+    const deployment = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v13/deployments/${encodeURIComponent(proof.deploymentId)}${query}`, token, cliApiRequest);
+    const aliases = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v2/deployments/${encodeURIComponent(proof.deploymentId)}/aliases${query}`, token, cliApiRequest);
+    const alias = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v4/aliases/${encodeURIComponent(proof.productionAlias)}${query}`, token, cliApiRequest);
     const repository = resolveVercelRepository(project, deployment);
     const meta = deployment.meta ?? {};
     const verifiedCliProvenance = meta.cleanmymapProvenanceVersion === "1"
@@ -277,21 +313,22 @@ export async function inspectVercelProductionBootstrap({
   repositoryRoot,
   fetchImpl = globalThis.fetch,
   token = process.env.VERCEL_TOKEN?.trim() || "",
+  cliApiRequest = requestVercelApiWithCli,
   projectId = process.env.VERCEL_PROJECT_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.projectId || "",
   teamId = process.env.VERCEL_ORG_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.orgId || "",
   productionAlias = "cleanmymap.fr",
 } = {}) {
-  if (!token || typeof fetchImpl !== "function" || !projectId) {
+  if ((token && typeof fetchImpl !== "function") || !projectId) {
     return { valid: false, reason: "DEPLOY_VERCEL_AUTH_UNAVAILABLE" };
   }
   try {
     const query = vercelQueryString(teamId);
-    const project = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${query}`, token);
-    const alias = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v4/aliases/${encodeURIComponent(productionAlias)}${query}`, token);
+    const project = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${query}`, token, cliApiRequest);
+    const alias = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v4/aliases/${encodeURIComponent(productionAlias)}${query}`, token, cliApiRequest);
     const deploymentId = alias?.deploymentId ?? alias?.deployment?.id ?? "";
     if (!deploymentId) return { valid: false, reason: "DEPLOY_BOOTSTRAP_PRODUCTION_ALIAS_UNRESOLVED" };
-    const deployment = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v13/deployments/${encodeURIComponent(deploymentId)}${query}`, token);
-    const aliases = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v2/deployments/${encodeURIComponent(deploymentId)}/aliases${query}`, token);
+    const deployment = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v13/deployments/${encodeURIComponent(deploymentId)}${query}`, token, cliApiRequest);
+    const aliases = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v2/deployments/${encodeURIComponent(deploymentId)}/aliases${query}`, token, cliApiRequest);
     const repository = resolveVercelRepository(project, deployment);
     const deploymentAliases = (Array.isArray(aliases) ? aliases : aliases.aliases ?? [])
       .map((entry) => typeof entry === "string" ? entry : entry?.alias)

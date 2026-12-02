@@ -100,6 +100,11 @@ Mobile, Python, couverture globale, matrice Playwright exhaustive et audit
 architectural restent hors du profil sans lien démontré. Ne lancer aucune
 commande CLI `vercel deploy` directe pour contourner ce contrôle.
 
+Les inspections API utilisent `VERCEL_TOKEN` lorsqu'il est défini ; sinon elles
+passent par `vercel api` et la session CLI déjà authentifiée. Aucun jeton n'est
+copié dans les preuves ou affiché par le runner. Une session CLI non authentifiée
+ou incapable de lire le projet bloque DEPLOY.
+
 Pour une campagne DEPLOY autorisée à publier automatiquement, fournir en plus
 la liste complète des fichiers attribués au chantier courant :
 

@@ -154,6 +154,26 @@ test("bootstrap inspection recognizes an active READY production without inventi
   assert.equal(response.reference.vercelInspection.deploymentId, "dpl_test");
 });
 
+test("bootstrap inspection can use the authenticated Vercel CLI API without exposing a token", async () => {
+  const calls = [];
+  const fetch = makeVercelFetch("a".repeat(40), { deployment: { gitSource: undefined } });
+  const response = await inspectVercelProductionBootstrap({
+    repositoryRoot: process.cwd(),
+    token: "",
+    projectId: "prj_test",
+    teamId: "team_test",
+    cliApiRequest: async (url) => {
+      calls.push(url);
+      const result = await fetch(url);
+      return result.json();
+    },
+  });
+
+  assert.equal(response.valid, true);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every((url) => url.startsWith("https://api.vercel.com/")));
+});
+
 test("bootstrap inspection refuses to hide available historical Git provenance", async () => {
   const response = await inspectVercelProductionBootstrap({
     repositoryRoot: process.cwd(),
