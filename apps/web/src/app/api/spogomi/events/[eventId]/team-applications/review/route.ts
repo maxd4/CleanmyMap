@@ -27,15 +27,17 @@ export async function GET(_request: Request, context: { params: Promise<{ eventI
     if ("response" in gate) return gate.response;
     const { supabase } = gate;
     const config = await loadSpogomiTeamSelectionConfig(supabase, eventId);
-    const submissions = await supabase.from("spogomi_team_applications").select("id,event_id,division_id,team_name,referrer_clerk_id,members,answers,challenge_version,challenge_duration_minutes,challenge_photo_storage_path,challenge_comment,status,decision_revision,selected_team_id,submitted_at").eq("event_id", eventId).order("submitted_at", { ascending: true });
+    const submissions = await supabase.from("spogomi_team_applications").select("id,event_id,division_id,team_name,referrer_clerk_id,members,answers,questionnaire_version,questionnaire_snapshot,challenge_version,challenge_duration_minutes,challenge_photo_storage_path,challenge_comment,status,decision_revision,selected_team_id,submitted_at,challenge_photo_deleted_at").eq("event_id", eventId).order("submitted_at", { ascending: true });
     if (submissions.error) throw submissions.error;
     const applications = await Promise.all((submissions.data ?? []).map(async (row) => {
-      const [decisions, signed] = await Promise.all([
+      const [decisions, signed, rosterMembers] = await Promise.all([
         supabase.from("spogomi_team_application_decisions").select("decision_revision,decision,team_challenge_decision,team_challenge_reason,reason,actor_clerk_id,decided_at").eq("application_id", row.id).order("decision_revision", { ascending: true }),
-        supabase.storage.from(BUCKET).createSignedUrl(String(row.challenge_photo_storage_path), 300),
+        row.challenge_photo_deleted_at ? Promise.resolve({ data: null, error: new Error("expired") }) : supabase.storage.from(BUCKET).createSignedUrl(String(row.challenge_photo_storage_path), 300),
+        supabase.from("spogomi_team_application_roster_members").select("member_ordinal,declared_member_id,declared_name,participant_id,team_id").eq("application_id", row.id).order("member_ordinal", { ascending: true }),
       ]);
       if (decisions.error) throw decisions.error;
-      return { id: row.id, divisionId: row.division_id, teamName: row.team_name, referrerClerkId: row.referrer_clerk_id, members: row.members, answers: row.answers, challengeVersion: row.challenge_version, challengeDurationMinutes: row.challenge_duration_minutes, challengeComment: row.challenge_comment, challengePhotoUrl: signed.error ? null : signed.data?.signedUrl ?? null, status: row.status, revision: row.decision_revision, selectedTeamId: row.selected_team_id, submittedAt: row.submitted_at, decisions: decisions.data ?? [] };
+      if (rosterMembers.error) throw rosterMembers.error;
+      return { id: row.id, divisionId: row.division_id, teamName: row.team_name, referrerClerkId: row.referrer_clerk_id, members: row.members, answers: row.answers, questionnaireVersion: row.questionnaire_version, questionnaireSnapshot: row.questionnaire_snapshot, challengeVersion: row.challenge_version, challengeDurationMinutes: row.challenge_duration_minutes, challengeComment: row.challenge_comment, challengePhotoUrl: signed.error ? null : signed.data?.signedUrl ?? null, challengePhotoDeleted: Boolean(row.challenge_photo_deleted_at), status: row.status, revision: row.decision_revision, selectedTeamId: row.selected_team_id, rosterMembers: rosterMembers.data ?? [], submittedAt: row.submitted_at, decisions: decisions.data ?? [] };
     }));
     return NextResponse.json({ config, applications });
   } catch (error) { return failure(error); }

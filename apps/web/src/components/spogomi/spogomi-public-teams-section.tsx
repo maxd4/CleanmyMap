@@ -19,6 +19,7 @@ type IdentityPayload = { state?: string; team?: { teamId?: string; divisionId?: 
 export function SpogomiPublicTeamsSection(props: {
   eventId: string; eventSlug: string; lifecycle: string; teams: Team[]; divisionId: string | null;
   divisionType: "casual" | "world_cup" | undefined; teamCapacityLimit: number | null; refereeHref: string;
+  teamSelectionEnabled?: boolean; applicationOpen?: boolean;
 }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const [identity, setIdentity] = useState<{ key: string; teamId: string; divisionId: string } | null>(null);
@@ -58,6 +59,10 @@ export function SpogomiPublicTeamsSection(props: {
   const closed = props.lifecycle === "finished" || props.lifecycle === "cancelled";
 
   return <div id="spogomi-team-list" className="space-y-4">
+    {props.divisionType === "world_cup" && props.teamSelectionEnabled ? <CmmCard tone="emerald" variant="outlined" className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div><h3 className="font-bold text-emerald-950">Candidature collective World Cup</h3><p className="cmm-text-small text-slate-700">{props.applicationOpen ? "La période est ouverte pour une équipe de trois." : "Les candidatures sont momentanément fermées. Consultez le statut de votre dossier."}</p></div>
+      <Link className="inline-flex min-h-11 items-center rounded-lg px-3 font-bold text-emerald-900 underline" href="#team-application">{props.applicationOpen ? "Déposer une candidature" : "Suivre le parcours"}</Link>
+    </CmmCard> : null}
     {capacityReached ? <CmmCard tone="amber" variant="outlined" className="space-y-2 p-4" aria-label="Capacité World Cup atteinte">
       <h3 className="font-bold text-amber-950">Capacité World Cup atteinte</h3>
       <p className="cmm-text-body">Cette édition a atteint sa capacité de {props.teamCapacityLimit} équipes World Cup. Vous pouvez rejoindre une équipe incomplète ou proposer votre candidature comme arbitre.</p>

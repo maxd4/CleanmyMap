@@ -25,11 +25,11 @@ describe("collective team selection service", () => {
     expect(updated).not.toHaveProperty("actorClerkId");
   });
   it("preserves optimistic organizer decisions and explicit roster conversion", async () => {
-    const rpc = vi.fn().mockResolvedValueOnce({ data: { applicationId: "app", status: "selected", revision: 2, actorClerkId: "organizer", decidedAt: "now" }, error: null }).mockResolvedValueOnce({ data: { teamId: "team", alreadyConverted: true }, error: null });
+    const rpc = vi.fn().mockResolvedValueOnce({ data: { applicationId: "app", status: "selected", revision: 2, actorClerkId: "organizer", decidedAt: "now" }, error: null }).mockResolvedValueOnce({ data: { teamId: "team", alreadyConverted: false, compositionRevision: 10 }, error: null });
     const decision = await decideSpogomiTeamApplication({ supabase: { rpc } as never, eventId: "event", applicationId: "app", actorClerkId: "organizer", decision: "selected", reason: "Revue humaine", expectedRevision: 1, teamChallengeDecision: "approved", teamChallengeReason: "Photo et défi vérifiés." });
     const conversion = await convertSpogomiTeamApplication({ supabase: { rpc } as never, eventId: "event", applicationId: "app", actorClerkId: "organizer", expectedCompositionRevision: 7 });
     expect(decision.revision).toBe(2);
-    expect(conversion).toEqual({ teamId: "team", alreadyConverted: true });
+    expect(conversion).toEqual({ teamId: "team", alreadyConverted: false, compositionRevision: 10 });
     expect(rpc.mock.calls[0][0]).toBe("spogomi_decide_team_application");
     expect(rpc.mock.calls[1][0]).toBe("spogomi_convert_team_application");
   });

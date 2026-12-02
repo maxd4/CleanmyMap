@@ -4,6 +4,7 @@ export type SpogomiJourneyStepKey =
   | "quiz"
   | "registration"
   | "admission"
+  | "team_application"
   | "identity"
   | "team"
   | "practical"
@@ -40,6 +41,7 @@ export type SpogomiEventJourneyInput = {
   registrationStatus: "not_open" | "open" | "closed" | "capacity_reached";
   directRegistrationAvailable: boolean;
   activeRegistrationRequest?: boolean;
+  teamApplicationStatus?: "submitted" | "selected" | "waitlisted" | "rejected" | "withdrawn" | "converted" | "unavailable" | null;
   resultsStatus: "unavailable" | "provisional" | "certified" | "published";
   quizStatus: "passed" | "missing" | "unavailable";
   admissionStatus: "pending" | "approved" | "rejected" | "cancelled" | "none" | "unavailable";
@@ -80,6 +82,12 @@ function buildSteps(input: SpogomiEventJourneyInput): SpogomiJourneyStep[] {
         : input.admissionStatus === "unavailable" ? "indeterminate"
           : input.lifecycle === "finished" || input.lifecycle === "cancelled" ? "later"
             : "todo";
+  const teamApplicationStatus: SpogomiJourneyStatus = !input.isAuthenticated
+    ? "access_required"
+    : input.teamApplicationStatus === "unavailable" ? "indeterminate"
+    : input.teamApplicationStatus === "submitted" || input.teamApplicationStatus === "selected" || input.teamApplicationStatus === "waitlisted" ? "pending"
+        : input.teamApplicationStatus === "converted" ? "validated"
+          : input.teamApplicationStatus === "rejected" || input.teamApplicationStatus === "withdrawn" ? "later" : "todo";
   const registrationStatus: SpogomiJourneyStatus = !input.isAuthenticated
     ? "access_required"
     : input.lifecycle === "in_progress" && input.admissionStatus !== "pending" && input.admissionStatus !== "approved" ? "todo"
@@ -116,6 +124,7 @@ function buildSteps(input: SpogomiEventJourneyInput): SpogomiJourneyStep[] {
     { key: "quiz", title: "Valider le quiz obligatoire", description: "Lire le règlement applicable puis répondre au quiz de la division et à sa version en vigueur.", status: input.lifecycle === "in_progress" ? "later" : quizStatus, href: input.lifecycle === "in_progress" ? null : sportsHref(input, "quiz", "#spogomi-sports-registration") },
     { key: "registration", title: input.lifecycle === "in_progress" ? "Signaler une présence à régulariser" : "Demander son inscription sportive", description: input.lifecycle === "in_progress" ? "Transmettre une régularisation de présence pendant l’épreuve." : "Envoyer une nouvelle demande uniquement après validation du quiz et si les inscriptions sont autorisées.", status: registrationStatus, href: sportsHref(input, "registration", "#spogomi-sports-registration") },
     { key: "admission", title: "Suivre sa demande d’admission", description: "La décision de l’organisation ne réserve pas de place et reste distincte du rattachement à une équipe.", status: admissionStatus, href: sportsHref(input, "admission", "#spogomi-sports-registration") },
+    { key: "team_application", title: "Suivre la candidature collective", description: "La candidature World Cup est examinée par l’organisation ; elle ne devient une équipe officielle qu’après sélection et conversion.", status: teamApplicationStatus, href: sportsHref(input, "team_application", "#team-application") },
     { key: "identity", title: "Rattacher son compte", description: "Saisir le code individuel remis par l’organisation lorsque l’admission est vérifiée.", status: identityStatus, href: sportsHref(input, "identity", "#spogomi-identity") },
     { key: "team", title: "Rejoindre ou retrouver son équipe", description: "Utiliser une équipe publiée ou une invitation autorisée ; le roster reste privé.", status: teamStatus, href: sportsHref(input, "team", "#spogomi-teams") },
     { key: "practical", title: "Lire les informations pratiques", description: "Retrouver le lieu, les horaires, le parcours et les consignes vérifiées avant l’épreuve.", status: practicalStatus, href: "#spogomi-practical-information" },
@@ -132,6 +141,7 @@ function nextCompetitorStep(input: SpogomiEventJourneyInput, steps: readonly Spo
     return (["results", "contributions", "attestations", "practical"] as const).map((key) => byKey.get(key)!).find((step) => step.status === "todo" || step.status === "indeterminate") ?? byKey.get("practical")!;
   }
   if (input.lifecycle !== "in_progress" && (input.admissionStatus === "unavailable" || input.activeRegistrationRequest)) return byKey.get("admission")!;
+  if (["submitted", "selected", "waitlisted"].includes(input.teamApplicationStatus ?? "")) return byKey.get("team_application")!;
   if (input.admissionStatus === "pending") return byKey.get("admission")!;
   if (input.admissionStatus === "approved" && input.identityStatus === "identity_unlinked") return byKey.get("identity")!;
   if (input.admissionStatus === "approved" && !input.teamLinked) return byKey.get("team")!;

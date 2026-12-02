@@ -33,6 +33,7 @@ function emptyInput(event: SpogomiPublicEvent, selectedDivisionId: string | null
     organizerSpaceHref: null,
     refereeSpaceHref: null,
     refereeCapabilities: [],
+    teamApplicationStatus: null,
     signInHref,
     signInHrefByStep,
   };
@@ -108,6 +109,17 @@ export async function loadSpogomiEventJourney(params: {
 
   const input: SpogomiEventJourneyInput = { ...base, isAuthenticated: true, privateProofStatus: "available" };
   const quizProofs: Record<string, string> = {};
+  if (division?.type === "world_cup") {
+    try {
+      const config = await supabase.from("spogomi_team_selection_config").select("enabled").eq("event_id", params.event.id).maybeSingle();
+      if (config.error) throw config.error;
+      if (config.data?.enabled) {
+        const application = await supabase.from("spogomi_team_applications").select("status").eq("event_id", params.event.id).eq("division_id", division.id).eq("referrer_clerk_id", params.userId).order("submitted_at", { ascending: false }).limit(1).maybeSingle();
+        if (application.error) throw application.error;
+        input.teamApplicationStatus = (application.data?.status as SpogomiEventJourneyInput["teamApplicationStatus"]) ?? null;
+      }
+    } catch { input.teamApplicationStatus = "unavailable"; }
+  }
   try {
     const requests = await listSpogomiAdmissionRequestsForRequester(supabase, { eventId: params.event.id, requesterClerkId: params.userId });
     input.admissionStatus = admissionStatus(requests, division?.id ?? null);

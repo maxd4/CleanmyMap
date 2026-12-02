@@ -104,6 +104,7 @@ export default async function SpogomiPublicEventPage({
       quiz: signInHrefFor("quiz"),
       registration: signInHrefFor("registration"),
       admission: signInHrefFor("registration"),
+      team_application: signInHrefFor("registration"),
       identity: signInHrefFor("identity"),
       team: signInHrefFor("team"),
       contributions: signInHrefFor("contributions"),
@@ -364,6 +365,8 @@ export default async function SpogomiPublicEventPage({
                   divisionType={selectedDivisionType}
                   teamCapacityLimit={selectedDivisionCapacity?.teamCapacityLimit ?? null}
                   refereeHref={`/spogomi/${encodeURIComponent(event.slug)}#spogomi-referee-application`}
+                  teamSelectionEnabled={selectedDivisionType === "world_cup" && teamSelectionConfig.enabled}
+                  applicationOpen={selectedDivision?.registrationStatus === "open"}
                 />
               </CmmCard>
             </section>
@@ -429,6 +432,7 @@ export default async function SpogomiPublicEventPage({
                 config={teamSelectionConfig}
                 isAuthenticated={Boolean(userId)}
                 signInHref={signInHrefFor("registration")}
+                applicationOpen={selectedDivision?.registrationStatus === "open"}
               /> :
               <div id="spogomi-sports-registration">
                 <CmmCard

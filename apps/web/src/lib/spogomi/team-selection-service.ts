@@ -67,11 +67,15 @@ export async function decideSpogomiTeamApplication(params: { supabase: SupabaseC
   });
 }
 export async function convertSpogomiTeamApplication(params: { supabase: SupabaseClient; eventId: string; applicationId: string; actorClerkId: string; expectedCompositionRevision: number }) {
-  return requiredResult(await params.supabase.rpc("spogomi_convert_team_application", { p_event_id: params.eventId, p_application_id: params.applicationId, p_actor_clerk_id: params.actorClerkId, p_expected_composition_revision: params.expectedCompositionRevision }), (value) => {
+  const conversion = requiredResult(await params.supabase.rpc("spogomi_convert_team_application", { p_event_id: params.eventId, p_application_id: params.applicationId, p_actor_clerk_id: params.actorClerkId, p_expected_composition_revision: params.expectedCompositionRevision }), (value) => {
     const row = object(value);
     if (typeof row.teamId !== "string" || typeof row.alreadyConverted !== "boolean") throw new Error("invalid");
-    return { teamId: row.teamId, alreadyConverted: row.alreadyConverted };
+    return { teamId: row.teamId, alreadyConverted: row.alreadyConverted, compositionRevision: Number.isInteger(row.compositionRevision) ? row.compositionRevision as number : null };
   });
+  if (conversion.compositionRevision !== null) return conversion;
+  const revision = await params.supabase.from("spogomi_events").select("composition_revision").eq("id", params.eventId).maybeSingle();
+  if (revision.error || !revision.data || !Number.isInteger(Number(revision.data.composition_revision))) throw new SpogomiTeamSelectionError("La révision de composition après conversion est indisponible.", "unavailable");
+  return { ...conversion, compositionRevision: Number(revision.data.composition_revision) };
 }
 export async function withdrawSpogomiTeamApplication(params: { supabase: SupabaseClient; eventId: string; applicationId: string; actorClerkId: string }) {
   return requiredResult(await params.supabase.rpc("spogomi_withdraw_team_application", { p_event_id: params.eventId, p_application_id: params.applicationId, p_actor_clerk_id: params.actorClerkId }), (value) => {

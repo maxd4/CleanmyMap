@@ -35,6 +35,13 @@ describe("SPOGOMI event journey", () => {
     expect(journey.steps.find((step) => step.key === "registration")).toMatchObject({ status: "pending" });
   });
 
+  it("projects collective application states separately from individual admission", () => {
+    expect(buildSpogomiEventJourney(input({ teamApplicationStatus: "submitted" })).next).toMatchObject({ key: "team_application", status: "pending" });
+    expect(buildSpogomiEventJourney(input({ teamApplicationStatus: "selected" })).next).toMatchObject({ key: "team_application", status: "pending" });
+    expect(buildSpogomiEventJourney(input({ teamApplicationStatus: "converted" })).steps.find((step) => step.key === "team_application")).toMatchObject({ status: "validated" });
+    expect(buildSpogomiEventJourney(input({ teamApplicationStatus: "unavailable" })).steps.find((step) => step.key === "team_application")).toMatchObject({ status: "indeterminate" });
+  });
+
   it("moves an accepted participant through account, team and practical information", () => {
     expect(buildSpogomiEventJourney(input({ quizStatus: "passed", admissionStatus: "approved" })).next).toMatchObject({ key: "identity", status: "todo" });
     expect(buildSpogomiEventJourney(input({ quizStatus: "passed", admissionStatus: "approved", identityStatus: "identity_verified" })).next).toMatchObject({ key: "team", status: "todo" });
