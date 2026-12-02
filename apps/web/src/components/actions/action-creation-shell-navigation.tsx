@@ -26,12 +26,14 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export function ActionLifecycleNavigation({
   actionId,
   activeSpace,
+  activeTab = "before",
   searchParams,
   fr,
   onSelectSpace,
 }: {
   actionId: string | null;
   activeSpace: ActionCreationSpace;
+  activeTab?: ActionCreationTab;
   searchParams?: SearchParams;
   fr: boolean;
   onSelectSpace?: (space: ActionCreationSpace) => void;
@@ -39,7 +41,7 @@ export function ActionLifecycleNavigation({
   if (!actionId) {
     return (
       <JoinActionTabs
-        activeTab="before"
+        activeTab={activeTab}
         ariaLabel={fr ? "Onglets du parcours d’action" : "Action flow tabs"}
         idPrefix="action-creation-tab"
         tabs={[

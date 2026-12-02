@@ -12,7 +12,6 @@ import type { ActiveRole } from "@/lib/domain-language";
 import type { CountryCode } from "@/lib/user-location-preference";
 import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
 import { ActionBeforePersistenceStatus, type BeforeActionPersistenceStatus } from "./persistence-status";
-import { ActionSearchCountryField } from "./action-search-country-field";
 import { ActionCreationActionBar, type ActionCreationActionBarConfig } from "../../action-creation-action-bar";
 
 export function ActionBeforeFormView({
@@ -82,7 +81,6 @@ export function ActionBeforeFormView({
         <ActionBeforePersistenceStatus status={persistenceStatus} onRetry={onRetryDraftLoad} />
         {sectioned ? null : <CmmCard tone="emerald" variant="default" size="md"><h2 className="text-xl font-black tracking-tight text-emerald-950">Préparer une action future</h2></CmmCard>}
         <form onSubmit={(event) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(event); }} className="space-y-3">
-          {activeSection !== "preparer" ? <div className="flex justify-end"><ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} /></div> : null}
           {sectioned ? (
             <ActionBeforeSectionedContent
               activeSection={activeSection}
@@ -91,6 +89,7 @@ export function ActionBeforeFormView({
               updateField={updateField}
               updateFields={updateFields}
               countryCode={countryCode}
+              onCountryCodeChange={onCountryCodeChange}
               userMetadata={userMetadata}
               showGroupJoinHelp={showGroupJoinHelp}
               onToggleGroupJoinHelp={onToggleGroupJoinHelp}
@@ -107,7 +106,7 @@ export function ActionBeforeFormView({
             <>
               <div className="space-y-3">
                 <IdentityAndSharingSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} actionId={actionId} organizationScoped={organizationScoped} organizationName={organizationName} isExistingAction={isExistingAction} />
-                <PlannedActionSection form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} />
+                <PlannedActionSection form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} onCountryCodeChange={onCountryCodeChange} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} />
                 <PreparationAndSafetySection form={form} updateField={updateField} updateFields={updateFields} />
               </div>
               {validationIssues.length > 0 || errorMessage ? <div className="rounded-[1.5rem] border border-rose-200/70 bg-[#FFF7F8] px-4 py-3 text-sm leading-6 text-rose-950"><div className="flex items-center gap-2 font-semibold"><AlertTriangle size={16} className="text-rose-500" />La préparation n&apos;a pas encore pu être enregistrée</div>{validationIssues.length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-rose-800/80">{validationIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}{errorMessage && validationIssues.length === 0 ? <p className="mt-2 text-xs text-rose-800/80">{errorMessage}</p> : null}</div> : null}

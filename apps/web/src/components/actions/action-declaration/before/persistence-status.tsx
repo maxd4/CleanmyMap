@@ -12,7 +12,7 @@ const STATUS_COPY: Record<Exclude<BeforeActionPersistenceStatus, "clean">, { lab
 };
 
 export function ActionBeforePersistenceStatus({ status, onRetry }: { status: BeforeActionPersistenceStatus; onRetry?: () => void }) {
-  if (status === "clean") return null;
+  if (status === "clean" || status === "local") return null;
   const copy = STATUS_COPY[status];
   const Icon = status === "error" ? AlertTriangle : status === "account" ? CheckCircle2 : Cloud;
   return (

@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Link2, RefreshCw, Shield, X } from "lucide-react";
+import { Check, Copy, Link2, RefreshCw, X } from "lucide-react";
 import type { ActionAccessMode } from "@/lib/actions/types";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { QRCodeDialog } from "@/components/ui/qrcode-dialog";
-import { FieldShell, SectionLabel } from "./ui";
 
 type InviteLinkState = {
   active: boolean;
@@ -125,28 +124,28 @@ function PrivateActionAccessSectionState({
   }
 
   return (
-    <section aria-labelledby="before-access-mode-title" className="border-t border-emerald-100/80 pt-5">
-      <SectionLabel icon={Shield} title={en ? "Visibility and access" : "Visibilité et accès"} />
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        {showModeControl ? <FieldShell label={en ? "Access mode" : "Mode d’accès"}>
-          <label className="flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
+    <section aria-labelledby="before-access-mode-title" className="space-y-2">
+      <fieldset className="grid gap-2 sm:grid-cols-2">
+        <legend id="before-access-mode-title" className="text-sm font-bold text-emerald-950 sm:col-span-2">{en ? "Visibility" : "Visibilité"}</legend>
+        {showModeControl ? <>
+          <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "public" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={accessMode === "public"} onChange={() => onChange("public")} />
-            <span><strong className="block">{en ? "Public" : "Publique"}</strong><span className="text-xs text-emerald-950">{en ? "The current public flow remains available." : "Le parcours public actuel reste disponible."}</span></span>
+            <strong>{en ? "Public" : "Publique"}</strong>
           </label>
-          <label className="mt-2 flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
+          <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "invite_link" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => onChange("invite_link")} />
-            <span><strong className="block">{en ? "Private, by invitation" : "Privée, sur invitation"}</strong><span className="text-xs text-emerald-950">{en ? "Hidden from public cards, search, reports and exports." : "Invisible dans les cartes, recherches, rapports et exports publics."}</span></span>
+            <strong>{en ? "Private, by invitation" : "Privée, sur invitation"}</strong>
           </label>
-          {organizationScoped ? <label className="mt-2 flex cursor-pointer gap-3 rounded-2xl border border-emerald-200/70 bg-white/80 p-3 text-sm text-emerald-950">
+          {organizationScoped ? <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 sm:col-span-2 ${accessMode === "internal" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
             <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
           </label> : null}
-        </FieldShell> : null}
+        </> : null}
         {accessMode === "invite_link" ? (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-950">
-            <div className="flex items-start gap-2"><Link2 size={17} className="mt-0.5 shrink-0" /><p>{en ? "Registration or join request; attendance is not confirmed. Anyone with the link can forward it. This link does not verify company membership." : "Inscription ou demande d’ajout ; présence non confirmée. Toute personne possédant le lien peut le transmettre. Ce lien ne vérifie pas l’appartenance à une entreprise."}</p></div>
-            {!actionId ? <p className="mt-3 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : (
-              <div className="mt-3 space-y-2">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:col-span-2">
+            <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "A request does not confirm attendance. Anyone with the link can forward it; membership is not verified." : "Une demande ne confirme pas la présence. Toute personne disposant du lien peut le transmettre ; l’appartenance n’est pas vérifiée."}</p></div>
+            {!actionId ? <p className="mt-1 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : (
+              <div className="mt-2 space-y-2">
                 <div className="flex flex-wrap gap-2">
                   <CmmButton type="button" tone="primary" variant="pill" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ generateLink(); }} disabled={busy}>
                     {busy ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}{link?.active ? en ? "Renew link" : "Renouveler le lien" : en ? "Generate link" : "Générer le lien"}
@@ -164,7 +163,7 @@ function PrivateActionAccessSectionState({
           </div>
         ) : null}
         {accessMode === "internal" ? <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{en ? "The collection is limited to active members of this organization. Membership is checked whenever the collection is read or joined." : "La collecte est réservée aux membres actifs de cette organisation. L’adhésion est vérifiée à chaque consultation et inscription."}</p> : null}
-      </div>
+      </fieldset>
     </section>
   );
 }

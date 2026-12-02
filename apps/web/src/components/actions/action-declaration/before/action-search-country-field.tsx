@@ -21,11 +21,10 @@ export function ActionSearchCountryField({
   onChange: (countryCode: CountryCode) => void;
 }) {
   return (
-    <div className="w-full max-w-xs">
+    <div className="w-full min-w-32 max-w-48">
       <CmmField
         id="action-search-country"
-        label="Pays des suggestions"
-        hint="Recherche d’adresse uniquement."
+        label="Pays"
       >
         <CmmSelect
           value={countryCode}

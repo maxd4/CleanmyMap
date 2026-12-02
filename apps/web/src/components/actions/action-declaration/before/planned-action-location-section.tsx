@@ -11,6 +11,7 @@ import { SectionHeading } from "./ui";
 import { hasValidCoordinatePair, toOptionalNumber } from "../payload-numbers";
 import { resolveTimeZoneAtCoordinates } from "@/lib/weather/open-meteo-client";
 import { DEFAULT_ACTION_TIME_ZONE } from "@/lib/time/civil-date";
+import { ActionSearchCountryField } from "./action-search-country-field";
 
 export { hasValidCoordinatePair } from "../payload-numbers";
 
@@ -90,6 +91,7 @@ export function MeetingLocationFields({
   countryCode,
   hasAttemptedSubmit,
   validationIssueFields,
+  onCountryCodeChange,
 }: BaseSectionProps) {
   const timezoneResolutionVersion = useRef(0);
   const missingDeparture = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "departureLocationLabel"));
@@ -120,18 +122,21 @@ export function MeetingLocationFields({
 
   return (
     <div className="space-y-2">
-      <ActionAddressAutocomplete
-        id="before-departure-location"
-        label="Lieu d’action et point de rendez-vous"
-        helperText="Adresse du lieu d’action."
-        placeholder="Adresse, lieu ou entrée principale"
-        value={form.departureLocationLabel}
-        coordinates={coordinates}
-        onChange={updateDepartureLocation}
-        countryCode={countryCode}
-        ariaInvalid={missingDeparture}
-        ariaDescribedBy={missingDeparture ? "before-departure-location-error" : undefined}
-      />
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <ActionAddressAutocomplete
+          id="before-departure-location"
+          label="Lieu d’action et point de rendez-vous"
+          helperText="Adresse du lieu d’action."
+          placeholder="Adresse, lieu ou entrée principale"
+          value={form.departureLocationLabel}
+          coordinates={coordinates}
+          onChange={updateDepartureLocation}
+          countryCode={countryCode}
+          ariaInvalid={missingDeparture}
+          ariaDescribedBy={missingDeparture ? "before-departure-location-error" : undefined}
+        />
+        {onCountryCodeChange ? <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} /> : null}
+      </div>
       {missingDeparture ? <span id="before-departure-location-error" className="block text-xs font-medium text-rose-700">Indiquez le point de rendez-vous avant d’enregistrer.</span> : null}
     </div>
   );

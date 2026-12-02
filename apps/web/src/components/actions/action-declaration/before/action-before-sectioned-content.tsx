@@ -16,6 +16,7 @@ type SectionedContentProps = {
   updateField: BeforeActionFieldUpdater;
   updateFields: (updates: Partial<FormState>) => void;
   countryCode?: CountryCode;
+  onCountryCodeChange?: (countryCode: CountryCode) => void;
   userMetadata: {
     userId: string;
     activeRole?: ActiveRole;
@@ -42,6 +43,7 @@ export function ActionBeforeSectionedContent({
   updateField,
   updateFields,
   countryCode,
+  onCountryCodeChange,
   userMetadata,
   showGroupJoinHelp,
   onToggleGroupJoinHelp,
@@ -61,6 +63,7 @@ export function ActionBeforeSectionedContent({
         updateField={updateField}
         updateFields={updateFields}
         countryCode={countryCode}
+        onCountryCodeChange={onCountryCodeChange}
         hasAttemptedSubmit={validationIssueFields.length > 0}
         validationIssueFields={validationIssueFields}
         userMetadata={userMetadata}

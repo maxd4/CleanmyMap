@@ -9,6 +9,7 @@ export type BaseSectionProps = {
   hasAttemptedSubmit?: boolean;
   validationIssueFields?: readonly string[];
   countryCode?: CountryCode;
+  onCountryCodeChange?: (countryCode: CountryCode) => void;
   actionId?: string | null;
   organizationScoped?: boolean;
 };

@@ -35,7 +35,7 @@ type Props = {
 
 export function getOrganizerFieldPresentation(organizerType: FormState["organizerType"]) {
   switch (organizerType) {
-    case "spontaneous": return { label: "Créateur ou référent", description: "Le créateur reste le référent de cette action." };
+    case "spontaneous": return { label: "Organisateur", description: "Le créateur reste le référent de cette action." };
     case "association": return { label: "Association organisatrice", description: "Choisissez ou saisissez l’association qui porte l’action." };
     case "student_association": return { label: "Association étudiante organisatrice", description: "L’établissement peut être déclaré séparément comme initiateur ou partenaire." };
     case "company": return { label: "Entreprise organisatrice", description: "Une association peut être ajoutée comme partenaire, avec son rôle." };
@@ -64,7 +64,7 @@ export function ActionOrganizerTypeChoices({ value, required, invalid, described
         {organizerTypeOrder.map((organizerType) => (
           <label
             key={organizerType}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition focus-within:ring-2 focus-within:ring-emerald-500/30 ${value === organizerType ? "border-emerald-600 bg-emerald-50 text-emerald-950" : "border-emerald-200 bg-white text-emerald-900 hover:bg-emerald-50/60"}`}
+            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition focus-within:ring-2 focus-within:ring-emerald-500/30 ${value === organizerType ? "border-emerald-600 bg-emerald-50 text-emerald-950" : "border-slate-300 bg-white text-emerald-900 hover:border-emerald-400 hover:bg-emerald-50/60"}`}
           >
             <input
               type="radio"

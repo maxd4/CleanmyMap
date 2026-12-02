@@ -1,11 +1,9 @@
 "use client";
 
-import { ClipboardList } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { CmmField, CmmInput, CmmTextarea } from "@/components/ui/cmm-field";
+import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import { MeetingLocationFields } from "./planned-action-location-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
-import { SectionLabel } from "./ui";
 import { hasValidationIssue, RequiredMark, type BaseSectionProps } from "./section-contract";
 import { VolunteerForecast } from "./planned-action-volunteer-section";
 import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
@@ -17,6 +15,7 @@ import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choic
 type EssentialActionSectionProps = Pick<
   BaseSectionProps,
   "form" | "updateField" | "updateFields" | "countryCode" | "hasAttemptedSubmit" | "validationIssueFields"
+  | "onCountryCodeChange"
 > & {
   userMetadata: { userId: string; activeRole?: ActiveRole; handle?: string; username?: string; displayName?: string };
   showGroupJoinHelp: boolean;
@@ -29,6 +28,7 @@ export function EssentialActionSection({
   updateField,
   updateFields,
   countryCode,
+  onCountryCodeChange,
   hasAttemptedSubmit = false,
   validationIssueFields = [],
   userMetadata,
@@ -39,18 +39,22 @@ export function EssentialActionSection({
   const missingTitle = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionTitle"));
   const splitDetail = getVolunteerParticipationDisclosureDetail(form);
   return (
-    <CmmCard tone="emerald" variant="default" size="md">
-      <div className="space-y-4">
-        <SectionLabel
-          icon={ClipboardList}
-          title="Les informations essentielles"
+    <CmmCard tone="slate" variant="default" size="md">
+      <div className="space-y-3">
+        <ActionTypeChoices
+          plannedObjective={form.plannedObjective}
+          plogging={form.plogging}
+          onChange={(choice) => {
+            const updates = getActionTypeFormUpdates(choice);
+            if (updateFields) updateFields(updates);
+            else for (const [field, value] of Object.entries(updates)) updateField(field as keyof typeof form, value as never);
+          }}
         />
 
-        <section aria-labelledby="before-essential-identity" className="space-y-2">
-          <h4 id="before-essential-identity" className="text-base font-black text-emerald-950">Identité de l’action</h4>
-          <div className="grid gap-3 md:grid-cols-2">
+        <section className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(18rem,1fr)]">
             <CmmField
-              className="md:col-span-2"
+              className="w-full"
               id="before-action-title"
               label={<span>Titre de l’action<RequiredMark /></span>}
               error={missingTitle ? "Indiquez un titre avant d’enregistrer." : undefined}
@@ -62,27 +66,14 @@ export function EssentialActionSection({
                 placeholder="Ex. Nettoyage des berges"
               />
             </CmmField>
-            <CmmField id="before-action-short-description" label="Description courte">
-              <CmmTextarea
+            <CmmField id="before-action-short-description" label="Description courte" className="w-full">
+              <CmmInput
+                type="text"
                 value={form.shortDescription}
                 onChange={(event) => updateField("shortDescription", event.target.value)}
-                rows={2}
                 placeholder="Ex. Ramassage des déchets sur le secteur nord."
               />
             </CmmField>
-            <ActionTypeChoices
-              plannedObjective={form.plannedObjective}
-              plogging={form.plogging}
-              onChange={(choice) => {
-                const updates = getActionTypeFormUpdates(choice);
-                if (updateFields) updateFields(updates);
-                else {
-                  for (const [field, value] of Object.entries(updates)) {
-                    updateField(field as keyof typeof form, value as never);
-                  }
-                }
-              }}
-            />
           </div>
         </section>
 
@@ -102,11 +93,12 @@ export function EssentialActionSection({
             hasAttemptedSubmit={hasAttemptedSubmit}
             validationIssueFields={validationIssueFields}
             countryCode={countryCode}
+            onCountryCodeChange={onCountryCodeChange}
           />
         </section>
 
-        <section aria-labelledby="before-essential-organization" className="space-y-2">
-          <h4 id="before-essential-organization" className="text-base font-black text-emerald-950">Organisation et visibilité</h4>
+        <section className="space-y-2">
+          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_12rem]">
           <IdentityAndSharingSection
             form={form}
             updateField={updateField}
@@ -122,10 +114,10 @@ export function EssentialActionSection({
             isExistingAction={isExistingAction}
           />
           <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
+          </div>
         </section>
 
-        <section aria-labelledby="before-essential-mode" className="space-y-2">
-          <h4 id="before-essential-mode" className="text-base font-black text-emerald-950">Mode de collecte</h4>
+        <section className="space-y-2">
           <InterventionModeFields form={form} updateFields={updateFields} />
         </section>
 

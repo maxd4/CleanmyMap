@@ -16,6 +16,7 @@ export function PlannedActionSection({
   validationIssueFields,
   updateFields,
   countryCode,
+  onCountryCodeChange,
 }: BaseSectionProps) {
   return (
     <CmmCard tone="emerald" variant="glass" size="lg">
@@ -30,6 +31,7 @@ export function PlannedActionSection({
           hasAttemptedSubmit={hasAttemptedSubmit}
           validationIssueFields={validationIssueFields}
           countryCode={countryCode}
+          onCountryCodeChange={onCountryCodeChange}
         />
         <PlannedActionVolunteerSection form={form} updateField={updateField} validationIssueFields={validationIssueFields} />
       </div>

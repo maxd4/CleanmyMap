@@ -33,6 +33,17 @@ describe("WorkflowStepper", () => {
 });
 
 describe("action creation navigation interactions", () => {
+  it("marks the active before or after declaration tab from the current route state", () => {
+    const before = renderToStaticMarkup(<ActionLifecycleNavigation actionId={null} activeSpace="prepare" activeTab="before" fr />);
+    const after = renderToStaticMarkup(<ActionLifecycleNavigation actionId={null} activeSpace="prepare" activeTab="after" fr />);
+    expect(before).toContain('id="action-creation-tab-before"');
+    expect(before).toContain('aria-selected="true"');
+    expect(after).toContain('id="action-creation-tab-after"');
+    expect(after).toContain('aria-selected="true"');
+    expect(after).toContain("Déclarer une action réalisée");
+    expect(after).toMatch(/id="action-creation-tab-after"[^>]*aria-selected="true"[^>]*class="[^"]*bg-emerald-700 text-white/);
+  });
+
   it("selects a route-less action space and section through their accessible controls", async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const host = document.createElement("div");

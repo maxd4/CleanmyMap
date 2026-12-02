@@ -58,6 +58,11 @@ describe("EssentialActionSection", () => {
     expect(markup).not.toContain('id="before-longitude"');
     expect(markup).toContain('id="before-volunteers-count"');
     expect(markup).toContain('data-testid="intervention-mode-selector"');
+    expect(markup).toContain("Organisation");
+    expect(markup).toContain("Visibilité");
+    expect(markup).not.toContain("Les informations essentielles");
+    expect(markup).not.toContain("Identité de l’action");
+    expect(markup).not.toContain("Mode de collecte</h4>");
     expect(markup).not.toContain("Difficulté");
   });
 
