@@ -2,7 +2,7 @@
 
 Registre généré depuis les diagnostics Playwright compacts attestés et les anomalies conservées. Ne pas modifier ce fichier directement ; utiliser la commande de génération documentée.
 
-Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIED 0.
+Total : **21** — OPEN 15 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIED 0.
 
 ## Campagnes historiques importées
 
@@ -20,6 +20,17 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Observé : Error: family-legal WCAG AA contrast failures
 - Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
 - Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
+
+### BA-233818533D70 — OPEN · P3 · test
+
+- Page / fonctionnalité : desktop-chromium / desktop-chromium
+- Domaine / composant : browser-tests / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : [32m"rendered"[39m
+- Observé : [31mundefined[39m
+- Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
 
 ### BA-3D54A738FD78 — INVESTIGATING · P3 · test
@@ -107,7 +118,7 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Attendu : [32m1.91[39m
 - Observé : [31m4.0041069566148515[39m
 - Diagnostic : hypothèse non prouvée — Le diagnostic établit un échec de scénario, mais pas une régression runtime.
-- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
+- Preuves : desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json; desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json; desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
 
 ### BA-A4B34B8E5FBD — BLOCKED · P2 · infrastructure
@@ -197,6 +208,39 @@ Total : **17** — OPEN 11 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Diagnostic : hypothèse non prouvée — Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.
 - Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
 - Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
+
+### BA-F01000000001 — OPEN · P2 · accessibility
+
+- Page / fonctionnalité : Administration / mesure de contraste des textes
+- Domaine / composant : accessibility / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Mesurer le contraste des textes visibles ou démontrer leur occultation.
+- Observé : 15 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.
+- Diagnostic : hypothèse non prouvée — L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée.
+- Preuves : family-administration · mesure de contraste, UNBOUND_WORKTREE · run local 24380 · /admin · 1920px
+- Correction envisagée : Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.
+
+### BA-F01000000002 — OPEN · P2 · accessibility
+
+- Page / fonctionnalité : Rapports / mesure de contraste des textes
+- Domaine / composant : accessibility / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Mesurer le contraste des textes visibles ou démontrer leur occultation.
+- Observé : 3 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.
+- Diagnostic : hypothèse non prouvée — L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée.
+- Preuves : exception-reports-impact · mesure de contraste, UNBOUND_WORKTREE · run local 24380 · /reports · 1280px
+- Correction envisagée : Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.
+
+### BA-F01000000003 — OPEN · P2 · accessibility
+
+- Page / fonctionnalité : Explorer / mesure de contraste des textes
+- Domaine / composant : accessibility / visual-regression-primitives.spec.ts
+- Navigateurs : chromium
+- Attendu : Mesurer le contraste des textes visibles ou démontrer leur occultation.
+- Observé : 6 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.
+- Diagnostic : hypothèse non prouvée — L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée.
+- Preuves : exception-explorer-sommaire · mesure de contraste, UNBOUND_WORKTREE · run local 27028 · /explorer · 390px
+- Correction envisagée : Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.
 
 ## Actualisation et sélection
 

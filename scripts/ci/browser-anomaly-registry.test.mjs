@@ -73,6 +73,18 @@ test("requires a corrected behavioral proof for VERIFIED and enforces status tra
   assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "BLOCKED"), /Invalid status transition/);
 });
 
+test("renders the exact reference for unbound measurement evidence", () => {
+  const registry = { schemaVersion: 1, anomalies: [{
+    id: "BA-AAAAAAAAAAAA", status: "OPEN", priority: "P2", category: "accessibility",
+    page: "Admin", feature: "mesure de contraste", domain: "accessibility", component: "visual-regression-primitives.spec.ts",
+    environments: [{ browser: "chromium" }], expected: "Mesurer le contraste du texte visible.", observed: "MEASUREMENT_UNAVAILABLE; la conformité AA n'est pas établie.",
+    diagnosis: { kind: "HYPOTHESIS", cause: null, hypothesis: "Le masque de glyphes n'a pas été détecté; l'occultation n'est pas démontrée." },
+    proofs: [{ sha: "UNBOUND_WORKTREE", scenario: "Admin contraste", reference: "UNBOUND_WORKTREE · run local · /admin" }],
+    proposedFix: "Fiabiliser la mesure et réévaluer le texte visible.",
+  }] };
+  assert.match(renderReadme(registry), /UNBOUND_WORKTREE · run local · \/admin/);
+});
+
 test("generation persists old records, emits a generated README, and sanitizes private data", (t) => {
   const { root, sha, diagnostic } = fixture(t);
   const diagDir = path.join(root, "artifacts/ci/playwright-diagnostics", sha);

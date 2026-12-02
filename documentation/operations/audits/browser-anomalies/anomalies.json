@@ -59,6 +59,48 @@
       "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
     },
     {
+      "id": "BA-233818533D70",
+      "status": "OPEN",
+      "priority": "P3",
+      "category": "test",
+      "domain": "browser-tests",
+      "page": "desktop-chromium",
+      "feature": "desktop-chromium",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": null,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "\u001b[32m\"rendered\"\u001b[39m",
+      "observed": "\u001b[31mundefined\u001b[39m",
+      "reproduction": [
+        "Exécuter le scénario Playwright « desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium » avec le sélecteur existant correspondant."
+      ],
+      "proofs": [
+        {
+          "sha": "c36890b28bd28df7ba9320ce992478d7e1904ed8",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/c36890b28bd28df7ba9320ce992478d7e1904ed8/*.json#signatureId=6c9a93787959d2fa325437f1e8c8e077c099a4db4e82b403443ae9e661c10b6f",
+          "signatureId": "6c9a93787959d2fa325437f1e8c8e077c099a4db4e82b403443ae9e661c10b6f"
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "Le diagnostic établit un échec de scénario, mais pas une régression runtime."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
+      "firstSeenSha": "c36890b28bd28df7ba9320ce992478d7e1904ed8",
+      "lastSeenSha": "c36890b28bd28df7ba9320ce992478d7e1904ed8"
+    },
+    {
       "id": "BA-3D54A738FD78",
       "status": "INVESTIGATING",
       "priority": "P3",
@@ -414,6 +456,18 @@
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
           "reference": "artifacts/ci/playwright-diagnostics/19ed134be6ea12065525931a09198f9f6a13042f/*.json#signatureId=610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
           "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84"
+        },
+        {
+          "sha": "5d0006f8efe20ac890268a3b25fbd29091af4c04",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/5d0006f8efe20ac890268a3b25fbd29091af4c04/*.json#signatureId=0ca6674ef99a938a28bf2fffb7c4828b233ab6a420efb57687542cdd5cb3cf85",
+          "signatureId": "0ca6674ef99a938a28bf2fffb7c4828b233ab6a420efb57687542cdd5cb3cf85"
+        },
+        {
+          "sha": "223409ccaa3c9c81a64d1032d0d3972cf319a86c",
+          "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
+          "reference": "artifacts/ci/playwright-diagnostics/223409ccaa3c9c81a64d1032d0d3972cf319a86c/*.json#signatureId=610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
+          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84"
         }
       ],
       "diagnosis": {
@@ -424,7 +478,7 @@
       "runtimeFiles": [],
       "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
       "firstSeenSha": "19ed134be6ea12065525931a09198f9f6a13042f",
-      "lastSeenSha": "19ed134be6ea12065525931a09198f9f6a13042f"
+      "lastSeenSha": "5d0006f8efe20ac890268a3b25fbd29091af4c04"
     },
     {
       "id": "BA-A4B34B8E5FBD",
@@ -777,6 +831,66 @@
       "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
       "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
       "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
+    }
+    ,{
+      "id": "BA-F01000000001",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Administration",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [{ "browser": "chromium", "os": null, "viewport": 1920, "locale": null, "theme": null, "displayMode": null }],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "15 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
+      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "family-administration · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 24380 · /admin · 1920px", "signatureId": null }],
+      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
+    },
+    {
+      "id": "BA-F01000000002",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Rapports",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [{ "browser": "chromium", "os": null, "viewport": 1280, "locale": null, "theme": null, "displayMode": null }],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "3 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
+      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "exception-reports-impact · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 24380 · /reports · 1280px", "signatureId": null }],
+      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
+    },
+    {
+      "id": "BA-F01000000003",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Explorer",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [{ "browser": "chromium", "os": null, "viewport": 390, "locale": null, "theme": null, "displayMode": null }],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "6 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
+      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "exception-explorer-sommaire · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 27028 · /explorer · 390px", "signatureId": null }],
+      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
     }
   ]
 }
