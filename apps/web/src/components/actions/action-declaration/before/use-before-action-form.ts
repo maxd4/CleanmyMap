@@ -10,7 +10,6 @@ import {
 } from "../draft-storage";
 import {
   buildPreActionSummaryNote,
-  sanitizePreActionForm,
   type ActionBeforeDeclarationFormProps,
   type TerminalPreActionStatus,
 } from "./model";
@@ -82,7 +81,7 @@ function useBeforeActionDraftHydration({
     setForm(nextForm);
     onFormChangeRef.current?.(nextForm);
     saveDraft(
-      sanitizePreActionForm(nextForm),
+      nextForm,
       undefined,
       null,
       null,
@@ -103,7 +102,7 @@ function continueToComplete(
   onPassToComplete: (actionId: string) => void | Promise<void>,
 ): void | Promise<void> {
   if (!createdId) return;
-  saveDraft(sanitizePreActionForm(form), undefined, null, actionId ?? createdId, creationRequestId);
+  saveDraft(form, undefined, null, actionId ?? createdId, creationRequestId);
   return onPassToComplete(createdId);
 }
 

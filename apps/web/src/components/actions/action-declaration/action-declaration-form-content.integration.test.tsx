@@ -33,6 +33,14 @@ vi.mock("./action-declaration-form-sections", () => ({
     onSetGeometryValid: () => void;
   }) => (
     <div>
+      <label htmlFor="action-title">Titre de l’action</label>
+      <input id="action-title" value={form.actionTitle} onChange={(event) => identity.updateField("actionTitle", event.target.value)} />
+      <label htmlFor="action-description">Description</label>
+      <input id="action-description" value={form.shortDescription} onChange={(event) => identity.updateField("shortDescription", event.target.value)} />
+      <label htmlFor="action-address">Adresse</label>
+      <input id="action-address" value={form.departureLocationLabel} onChange={(event) => identity.updateField("departureLocationLabel", event.target.value)} />
+      <label htmlFor="action-organizer">Organisateur</label>
+      <input id="action-organizer" value={form.organizerName} onChange={(event) => identity.updateField("organizerName", event.target.value)} />
       <label htmlFor="action-organizer-type">Type de structure</label>
       <select
         id="action-organizer-type"
@@ -281,6 +289,25 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
     });
 
     expect(country.value).toBe("BE");
+    await act(async () => root.unmount());
+  });
+
+  it("preserves character-by-character text entry in the realized-action form", async () => {
+    const { container, root } = renderHarness();
+    for (const [id, value] of [
+      ["action-title", "Titre saisi "],
+      ["action-description", "Description saisie "],
+      ["action-address", "12 rue des Fleurs "],
+      ["action-organizer", "Association locale "],
+    ]) {
+      const input = container.querySelector(`#${id}`) as HTMLInputElement;
+      let typed = "";
+      for (const character of value) {
+        typed += character;
+        await act(async () => { setControlValue(input, typed); });
+        expect(input.value).toBe(typed);
+      }
+    }
     await act(async () => root.unmount());
   });
 

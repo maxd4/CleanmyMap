@@ -140,6 +140,48 @@ describe("before-action workflow behavior", () => {
     renderer.unmount();
   });
 
+  it("preserves every typed character and trailing space in text fields and local drafts", async () => {
+    let latest!: ReturnType<typeof useBeforeActionFieldUpdates>;
+    let observedForm!: FormState;
+    function Harness() {
+      const [form, setForm] = useState(validForm());
+      observedForm = form;
+      latest = useBeforeActionFieldUpdates({
+        form,
+        creationRequestId: "creation-typing",
+        submissionState: "idle",
+        persistenceStatus: "clean",
+        isAuthenticated: false,
+        setForm,
+        setPersistenceStatus: () => undefined,
+        setSubmissionState: () => undefined,
+        setErrorMessage: () => undefined,
+        setValidationIssues: () => undefined,
+        setValidationIssueFields: () => undefined,
+      });
+      return null;
+    }
+
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<Harness />); });
+    const cases = [
+      ["actionTitle", "Mon titre "],
+      ["shortDescription", "Description courte "],
+      ["departureLocationLabel", "12 rue des Fleurs "],
+      ["organizerName", "Association locale "],
+    ] as const;
+    for (const [field, text] of cases) {
+      let typed = "";
+      for (const character of text) {
+        typed += character;
+        await act(async () => { latest.updateField(field, typed); });
+        expect(observedForm[field]).toBe(typed);
+        expect(saveDraftMock.mock.lastCall?.[0][field]).toBe(typed);
+      }
+    }
+    renderer.unmount();
+  });
+
   it("keeps the pending submission lock, reports validation and recovers from a persistence error", async () => {
     const setters = {
       submission: stateSetter<"idle" | "pending" | "success" | "error">("idle"),
@@ -214,7 +256,7 @@ describe("before-action workflow behavior", () => {
     };
     const onPersisted = vi.fn();
     const submit = useBeforeActionSubmission({
-      form: validForm(), submissionState: "idle", actionId: null, creationRequestId: "creation-1",
+      form: { ...validForm(), actionTitle: "Collecte locale ", shortDescription: "Description courte ", departureLocationLabel: "Parc central " }, submissionState: "idle", actionId: null, creationRequestId: "creation-1",
       linkedEventId: "event-1", userMetadata: { userId: "user-1" }, isAuthenticated: true, persistenceStatus: "local",
       setSubmissionState: setters.submission.setter, setPersistenceStatus: setters.persistence.setter, setErrorMessage: setters.error.setter,
       setValidationIssues: setters.issues.setter, setValidationIssueFields: setters.fields.setter, setCreatedId: setters.id.setter,
@@ -222,6 +264,13 @@ describe("before-action workflow behavior", () => {
     });
     await submit();
     expect(createActionMock).toHaveBeenCalledWith(expect.anything(), { idempotencyKey: "creation-1" });
+    expect(createActionMock.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
+      preparationData: expect.objectContaining({
+        actionTitle: "Collecte locale",
+        shortDescription: "Description courte",
+        pointDeRendezVous: "Parc central",
+      }),
+    }));
     expect(onPersisted).toHaveBeenCalledWith("action-created");
     expect(setters.id.get()).toBe("action-created");
     expect(setters.submission.get()).toBe("success");

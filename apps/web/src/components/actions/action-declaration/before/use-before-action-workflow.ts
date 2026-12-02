@@ -7,7 +7,7 @@ import { createAction, fetchActionById, publishAction, updateAction, type Action
 import { loadPreparationAction } from "../../action-preparation-context-hook";
 import type { FormState } from "../model";
 import type { CreateActionPayload } from "@/lib/actions/types";
-import { isResumablePreAction, sanitizePreActionForm, type ActionBeforeDeclarationFormProps, type BeforeActionFieldUpdater, type TerminalPreActionStatus } from "./model";
+import { isResumablePreAction, sanitizePreActionForm, sanitizePreActionFormForEditing, type ActionBeforeDeclarationFormProps, type BeforeActionFieldUpdater, type TerminalPreActionStatus } from "./model";
 import { applyOrganizerFormUpdates } from "./organizer-form-state";
 import { buildBeforeActionPayload, validateBeforeActionForm, type BeforeValidationField } from "./form-logic";
 import type { ActionPreparationContext } from "@/lib/actions/action-preparation-context";
@@ -278,13 +278,18 @@ export function useBeforeActionFieldUpdates({
       hasTrackedStartRef.current = true;
       trackFunnel("start_form", "quick", { source: "action_before_declaration_form", recordType: form.recordType, routePath: typeof window !== "undefined" ? window.location.pathname : null, formVariant: "quick", linkedEventId: linkedEventId ?? null }).catch(() => undefined);
     }
-    const nextForm = sanitizePreActionForm({ ...form, ...updates } as FormState);
+    const rawForm = { ...form, ...updates } as FormState;
+    const nextForm = sanitizePreActionFormForEditing(rawForm);
     if ("routeStyle" in updates) nextForm.routeStyle = "souple";
     if (updates.routeTopology === "loop" && nextForm.recordType === "action") {
       nextForm.arrivalLocationLabel = "";
       nextForm.arrivalCoordinates = null;
     }
     applyOrganizerFormUpdates(nextForm, form, updates);
+    // Organizer side effects maintain their coupled fields; restore their raw
+    // text afterwards so trailing spaces survive the current keystroke.
+    nextForm.associationName = rawForm.associationName;
+    nextForm.organizerName = rawForm.organizerName;
     setForm(nextForm); onFormChange?.(nextForm);
     const savedAt = saveDraft(nextForm, undefined, null, draftActionId ?? null, creationRequestId);
     setPersistenceStatus(

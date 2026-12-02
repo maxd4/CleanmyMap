@@ -245,6 +245,42 @@ export function sanitizePreActionForm(form: FormState): FormState {
   return next;
 }
 
+const PRE_ACTION_EDITING_TEXT_FIELDS = [
+  "actionTitle",
+  "shortDescription",
+  "communeZoneLabel",
+  "actionDate",
+  "meetingTime",
+  "departureTime",
+  "eventStartTime",
+  "eventEndTime",
+  "locationLabel",
+  "departureLocationLabel",
+  "accessibility",
+  "accessibilityAlternativeRouteVersionId",
+  "safetyInstructions",
+  "recommendedMaterials",
+  "organizerAccounts",
+  "volunteersCount",
+  "childrenCount",
+  "adultCount",
+  "retiredCount",
+  "actorName",
+  "associationName",
+  "organizerName",
+  "durationMinutes",
+  "plannedRouteDescription",
+] as const satisfies readonly (keyof FormState)[];
+
+/** Apply business invariants without rewriting text the user is still editing. */
+export function sanitizePreActionFormForEditing(form: FormState): FormState {
+  const next = sanitizePreActionForm(form);
+  for (const field of PRE_ACTION_EDITING_TEXT_FIELDS) {
+    next[field] = form[field] as never;
+  }
+  return next;
+}
+
 export function buildPreActionSummaryNote(form: FormState): string | null {
   const chunks = [
     form.actionTitle.trim(),
