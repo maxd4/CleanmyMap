@@ -64,6 +64,7 @@ const SPOGOMI_SQL_CONTRACTS = Object.freeze([
   "apps/web/supabase/tests/spogomi-registration-quiz.sql",
   "apps/web/supabase/tests/spogomi-referee-qualification.sql",
   "apps/web/supabase/tests/spogomi-team-referees.sql",
+  "apps/web/supabase/tests/spogomi-team-selection-capacity.pgtap.sql",
   "apps/web/supabase/tests/spogomi-transactional-contract.sql",
   "apps/web/supabase/tests/spogomi-volunteer-help-proposals.pgtap.sql",
   "apps/web/supabase/tests/spogomi-mixed-division-smoke.sql",

@@ -19,6 +19,10 @@ const fixMigration = readFileSync(
   new URL("../../../supabase/migrations/20261015000021_spogomi_admission_authorization_and_replay_fix.sql", import.meta.url),
   "utf8",
 );
+const uuidDivisionFix = readFileSync(
+  new URL("../../../supabase/migrations/20261202000012_spogomi_admission_uuid_division_fix.sql", import.meta.url),
+  "utf8",
+);
 
 function query(data: unknown[] = [], single: unknown = null) {
   const chain = {
@@ -244,6 +248,12 @@ describe("SPOGOMI admission requests", () => {
     expect(migration).toContain("request_kind in ('registration', 'presence_regularization')");
     expect(migration).toMatch(/revoke all on function public\.create_spogomi_admission_request[\s\S]+grant execute on function public\.create_spogomi_admission_request[\s\S]+to service_role/i);
     expect(migration).not.toContain("action_participants");
+  });
+
+  it("resolves a unique division without applying an unsupported UUID aggregate", () => {
+    expect(uuidDivisionFix).toContain("order by id limit 1");
+    expect(uuidDivisionFix).not.toMatch(/min\s*\(\s*id\s*\)/i);
+    expect(uuidDivisionFix).toMatch(/revoke all on function public\.create_spogomi_admission_request[\s\S]+grant execute on function public\.create_spogomi_admission_request[\s\S]+to service_role/i);
   });
 
   it("authorizes admission transitions before idempotent replay and compares the full request scope", () => {

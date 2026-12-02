@@ -241,7 +241,9 @@ begin
 
   if not exists (
     select 1 from public.create_spogomi_admission_request(
-      v_event_id, null, v_user_id, 'registration', v_division_id,
+      -- Omit division on a single-division edition: the canonical fallback
+      -- must resolve the UUID deterministically and preserve the quiz scope.
+      v_event_id, null, v_user_id, 'registration', null,
       'registration after verified quiz'
     )
   ) then
