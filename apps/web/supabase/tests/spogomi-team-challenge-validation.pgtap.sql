@@ -1,9 +1,4 @@
 begin;
-set local role service_role;
-select set_config('request.jwt.claims', '{"role":"service_role"}', true);
-select set_config('request.jwt.claim.role', 'service_role', true);
-select plan(13);
-
 -- Stable quiz and referee fixtures isolate the division projection from their owners.
 create or replace function public.spogomi_registration_quiz_definition(p_event_id uuid,p_division_id uuid)
 returns jsonb language sql stable set search_path=pg_catalog,public as $$
@@ -11,6 +6,11 @@ returns jsonb language sql stable set search_path=pg_catalog,public as $$
 $$;
 create or replace function public.spogomi_team_referee_status(p_event_id uuid,p_division_id uuid,p_team_id uuid)
 returns text language sql stable set search_path=pg_catalog,public as $$ select 'assigned'::text $$;
+
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select set_config('request.jwt.claim.role', 'service_role', true);
+select plan(13);
 
 create temporary table validation_fixture_ids(event_id uuid,application_id uuid,application_team_id uuid) on commit drop;
 
