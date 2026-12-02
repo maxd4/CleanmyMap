@@ -101,8 +101,9 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     await page.getByRole("button", { name: "Enregistrer le brouillon", exact: true }).click();
     interactions += 1;
     const saveResponse = await saveResponsePromise;
+    const saveResponseBody = await saveResponse.json();
     expect(saveResponse.status()).toBeGreaterThanOrEqual(200);
-    expect(saveResponse.status()).toBeLessThan(300);
+    expect(saveResponse.status(), JSON.stringify(saveResponseBody)).toBeLessThan(300);
     await expect(page.getByRole("heading", { name: /Vérifier avant publication|Validation administrative en cours/ })).toBeVisible();
 
     const publish = page.getByRole("button", { name: "Publier l’action", exact: true });
