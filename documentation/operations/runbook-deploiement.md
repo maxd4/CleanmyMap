@@ -73,12 +73,26 @@ Le bootstrap atteste l'alias actif et l'absence de provenance via l'API Vercel,
 sans attribuer de SHA historique. Il valide l'inventaire Web du candidat publié
 sur `origin/main` et reste indépendant de FULL.
 
+Si la provenance du deployment actif est vérifiable mais que le diff entre ce
+SHA et le candidat publié ne contient aucun changement Web (par exemple une
+correction du pipeline de release), conserver la référence Vercel vérifiée et
+demander explicitement la validation complète de l'inventaire Web :
+
+```powershell
+npm run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json> --validate-web-inventory
+```
+
+Cette preuve conserve les chemins réellement modifiés dans `changedFiles`, et
+enregistre séparément `validationScope: WEB_INVENTORY` et les fichiers Web
+effectivement validés. Elle n'invente aucune provenance et reste autonome de
+FULL.
+
 En présence de fichiers non suivis étrangers dans le checkout multi-writer,
 exécuter la validation `DEPLOY` et le déploiement CLI exclusivement sur l'arbre
 Git publié (`DYNAMIC_CANDIDATE` sous `artifacts/validation/prepush-candidate/<sha>/`) :
 
 ```powershell
-node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=reuse -- run checks:deploy -- --bootstrap-unverified-production
+node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=reuse -- run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json> --validate-web-inventory
 npm run release:check -- --sha=<sha-candidat> --target=production --profile=deploy
 node scripts/ci/run-dynamic-candidate-check.mjs --ref=<sha-candidat> --command=vercel --dependency-mode=reuse -- deploy --prod --skip-domain --yes --scope maxdperso
 ```
@@ -133,9 +147,11 @@ commit suivant annule un changement. Le diff depuis Production Vercel détermine
 les contrôles DEPLOY, jamais l'attribution des commits du push.
 
 Cette preuve DEPLOY est distincte de FULL et couvre le diff Web depuis la
-Production vérifiée lorsque son SHA est attesté. En bootstrap sans provenance,
-elle couvre l'inventaire Web complet du candidat publié sans attribuer de SHA à
-l'ancien deployment. Dans les deux cas, elle confirme le projet `web`, la
+Production vérifiée lorsque son SHA est attesté. Avec `--validate-web-inventory`,
+elle couvre l'inventaire Web complet tout en conservant la provenance attestée
+et le diff réel. En bootstrap sans provenance, elle couvre l'inventaire Web
+complet du candidat publié sans attribuer de SHA à l'ancien deployment. Dans
+tous les cas, elle confirme le projet `web`, la
 racine `apps/web`, la cible `production` et le commit candidat. DEPLOY produit
 `RELEASE_READY: YES` sans FULL lorsque tous ses contrôles planifiés passent.
 Cette validation ne déclenche aucun deployment.

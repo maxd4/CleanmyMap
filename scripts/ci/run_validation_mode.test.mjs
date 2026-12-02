@@ -39,6 +39,7 @@ test("parses commit-scoped publication attribution independently from candidate 
     deploymentReferenceSha: "",
     deploymentProofPath: "",
     bootstrapUnverifiedProduction: false,
+    validateWebInventory: false,
     autoPublish: false,
     candidateFiles: ["current-lot.ts"],
     publishAttributions: [
@@ -55,6 +56,10 @@ test("parses the explicit bootstrap option without a production SHA or proof fil
   assert.equal(parsed.bootstrapUnverifiedProduction, true);
   assert.equal(parsed.deploymentReferenceSha, "");
   assert.equal(parsed.deploymentProofPath, "");
+});
+
+test("parses the verified Web inventory deployment option", () => {
+  assert.equal(parseArgs(["--mode=DEPLOY", "--validate-web-inventory"]).validateWebInventory, true);
 });
 
 test("resolves npm through Node and npm-cli.js on Windows", () => {

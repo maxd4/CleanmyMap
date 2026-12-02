@@ -216,7 +216,9 @@ export function evaluateReleaseGate({
     && deployScope.baseSha === evidence.baseSha
     && (deployScope.productionBaseSha ?? deployScope.baseSha) === (evidence.productionBaseSha ?? evidence.baseSha)
     && (deployScope.publicationBaseSha ?? deployScope.baseSha) === (evidence.publicationBaseSha ?? evidence.baseSha)
-    && sameItems(deployScope.changedFiles, evidence.changedFiles));
+    && sameItems(deployScope.changedFiles, evidence.changedFiles)
+    && sameItems(deployScope.validationFiles ?? deployScope.changedFiles, evidence.validationFiles ?? evidence.changedFiles)
+    && (deployScope.validationScope ?? "DIFF") === (evidence.validationScope ?? "DIFF"));
   const provenanceVerified = Boolean(
     isCanonicalRepository(provenance?.repository)
       && provenance.branch === "main"
@@ -338,10 +340,12 @@ async function main() {
       candidateScope: deployCandidateScope,
       candidateSha: sha,
       baseRef: evidence.baseRef,
-      changedFiles: evidence.changedFiles,
+      changedFiles: evidence.validationFiles ?? evidence.changedFiles,
+      validateWebInventory: evidence.validationScope === "WEB_INVENTORY",
       publicationReference: evidence.publicationReference,
       dependencyGraphChanged: evidence.dependencyGraphChanged === true,
       bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+      validateWebInventory: evidence?.validationScope === "WEB_INVENTORY",
     })
     : null;
   const deployScope = profile === "deploy" && evidence
@@ -352,6 +356,7 @@ async function main() {
       publicationReference: evidence.publicationReference,
       candidateScope: deployCandidateScope,
       bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+      validateWebInventory: evidence?.validationScope === "WEB_INVENTORY",
     })
     : null;
   const provenance = readCandidateProvenance(sha);

@@ -50,6 +50,7 @@ export function parseArgs(argv) {
     deploymentReferenceSha: "",
     deploymentProofPath: "",
     bootstrapUnverifiedProduction: false,
+    validateWebInventory: false,
     autoPublish: false,
     candidateFiles: [],
     publishAttributions: [],
@@ -91,6 +92,8 @@ export function parseArgs(argv) {
       options.autoPublish = true;
     } else if (arg === "--bootstrap-unverified-production") {
       options.bootstrapUnverifiedProduction = true;
+    } else if (arg === "--validate-web-inventory") {
+      options.validateWebInventory = true;
     } else if (arg === "--candidate-file" && next) {
       options.candidateFiles.push(next);
       index += 1;
@@ -545,6 +548,7 @@ async function runValidationModeAttempt(
         deploymentReference: options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null,
         deploymentProof,
         bootstrapUnverifiedProduction: options.bootstrapUnverifiedProduction,
+        validateWebInventory: options.validateWebInventory,
         candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
@@ -557,14 +561,18 @@ async function runValidationModeAttempt(
       : effectiveOptions.changedFiles.length > 0
         ? effectiveOptions.changedFiles
         : getCandidateFiles(effectiveOptions.candidateScope, candidateContentRoot);
+    const validationFiles = effectiveOptions.mode === "DEPLOY"
+      ? deployScope?.validationFiles ?? changedFiles
+      : changedFiles;
     const plan = createModeValidationPlan({
       ...effectiveOptions,
       candidateSha,
-      changedFiles,
+      changedFiles: validationFiles,
       baseRef: deployScope?.baseRef || options.baseRef || options.deploymentReferenceSha || "origin/main",
       publicationReference: deployScope?.publicationReference
         ?? (options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null),
       bootstrapUnverifiedProduction: deployScope?.bootstrapProductionReference === true,
+      validateWebInventory: deployScope?.validationScope === "WEB_INVENTORY",
       publicationProofPath: options.deploymentProofPath,
       dependencyGraphChanged: deployScope?.dependencyGraphChanged,
       candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
@@ -573,7 +581,7 @@ async function runValidationModeAttempt(
     const candidateFingerprint = createCandidateFingerprint({
       repositoryRoot: candidateContentRoot,
       candidateScope: plan.candidateScope,
-      changedFiles,
+      changedFiles: validationFiles,
       candidateSha,
       freezeCandidateFiles: plan.mode === "FULL",
     });
@@ -728,6 +736,7 @@ async function runValidationModeAttempt(
         baseRef: options.baseRef,
         deploymentReference: options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null,
         deploymentProof,
+        validateWebInventory: options.validateWebInventory,
         candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
@@ -744,7 +753,9 @@ async function runValidationModeAttempt(
       ? createCandidateFingerprint({
         repositoryRoot: candidateContentRoot,
         candidateScope: plan.candidateScope,
-        changedFiles: completionChangedFiles,
+        changedFiles: plan.mode === "DEPLOY"
+          ? completionDeployScope?.validationFiles ?? completionChangedFiles
+          : completionChangedFiles,
         candidateSha,
         freezeCandidateFiles: plan.mode === "FULL",
       })
@@ -772,6 +783,8 @@ async function runValidationModeAttempt(
             && completionDeployScope.productionBaseSha === deployScope.productionBaseSha
             && completionDeployScope.publicationBaseSha === deployScope.publicationBaseSha
             && completionDeployScope.publicationReference?.sha === deployScope.publicationReference?.sha
+            && completionDeployScope.validationScope === deployScope.validationScope
+            && JSON.stringify(completionDeployScope.validationFiles) === JSON.stringify(deployScope.validationFiles)
             && completionSha === candidateSha
             && completionFingerprint === candidateFingerprint
             && dynamicStable
@@ -869,6 +882,8 @@ async function runValidationModeAttempt(
           repositoryRoot,
           candidateScope: "WORKTREE",
           changedFiles: finalScope.changedFiles,
+          validationFiles: finalScope.validationFiles,
+          validationScope: finalScope.validationScope,
           candidateSha: committed.commitSha,
         });
         writeDeployValidationEvidence({
@@ -887,6 +902,8 @@ async function runValidationModeAttempt(
           publicationReference: finalScope.publicationReference,
           dependencyGraphChanged: Boolean(finalScope.dependencyGraphChanged),
           changedFiles: finalScope.changedFiles,
+          validationFiles: finalScope.validationFiles,
+          validationScope: finalScope.validationScope,
           scopeEstablished: true,
           passed,
           failed: [],
@@ -966,6 +983,8 @@ async function runValidationModeAttempt(
         baselineMode: deployScope?.bootstrapProductionReference ? "BOOTSTRAP_UNVERIFIED_PRODUCTION" : "VERIFIED_PRODUCTION",
         dependencyGraphChanged: Boolean(deployScope?.dependencyGraphChanged),
         changedFiles,
+        validationFiles: deployScope?.validationFiles ?? changedFiles,
+        validationScope: deployScope?.validationScope ?? "DIFF",
         scopeEstablished: Boolean(deployScope?.valid),
         passed,
         failed,

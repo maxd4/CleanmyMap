@@ -305,6 +305,24 @@ test("bootstrap DEPLOY stays independent of FULL and selects only essential Web 
   assert.equal(plan.domains.pythonRelevant, false);
 });
 
+test("verified DEPLOY can validate the Web inventory without broad cross-workspace gates", () => {
+  const plan = createModeValidationPlan({
+    mode: "DEPLOY",
+    candidateSha: "a".repeat(40),
+    baseRef: "b".repeat(40),
+    validateWebInventory: true,
+    changedFiles: ["apps/web/src/app/page.tsx", "apps/web/src/app/api/health/route.ts"],
+  });
+  const checks = ids(plan);
+  for (const id of ["deploy-candidate", "security-secrets", "deploy-web-security", "deploy-regression", "typecheck", "lint", "build", "audit:vercel-ci", "vercel-deploy-preflight", "supabase-migration-preflight"]) {
+    assert.ok(checks.includes(id), `missing Web inventory DEPLOY check ${id}`);
+  }
+  for (const id of ["mobile:test", "python-tests", "test:e2e", "quality:coverage", "quality:cycles", "vitest-targeted", "deploy-smoke", "scripts-tests-targeted"]) {
+    assert.equal(checks.includes(id), false, `${id} must not run for Web inventory DEPLOY`);
+  }
+  assert.ok(plan.checks.find((check) => check.id === "deploy-candidate").command.args.includes("--validate-web-inventory"));
+});
+
 test("FULL runs the equivalent mobile suite once and keeps coverage status separate", () => {
   const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/App.tsx"] });
   const mobileTests = plan.checks.find((check) => check.id === "mobile:test");

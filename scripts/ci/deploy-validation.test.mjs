@@ -137,6 +137,35 @@ test("DEPLOY uses the verified Production SHA and includes the cumulative Web di
   }
 });
 
+test("verified DEPLOY accepts a non-Web release diff when the full published Web inventory is requested", async () => {
+  const root = makeRepository();
+  try {
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default function Page() {}\n");
+    git(root, ["add", "--", "."]);
+    git(root, ["commit", "--quiet", "-m", "web baseline"]);
+    const productionSha = git(root, ["rev-parse", "HEAD"]);
+    fs.writeFileSync(path.join(root, "README.md"), "release docs\n");
+    git(root, ["add", "--", "README.md"]);
+    git(root, ["commit", "--quiet", "-m", "release docs"]);
+    const candidateSha = git(root, ["rev-parse", "HEAD"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", candidateSha]);
+    const result = await resolveDeployCandidate({
+      repositoryRoot: root,
+      candidateSha,
+      deploymentReference: { sha: productionSha },
+      deploymentProof: proof(productionSha),
+      validateWebInventory: true,
+    });
+    assert.equal(result.valid, true);
+    assert.equal(result.baseSha, productionSha);
+    assert.deepEqual(result.changedFiles, ["README.md"]);
+    assert.deepEqual(result.validationFiles, ["apps/web/src/page.tsx"]);
+    assert.equal(result.validationScope, "WEB_INVENTORY");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("bootstrap inspection recognizes an active READY production without inventing a historical Git SHA", async () => {
   const sha = "a".repeat(40);
   const response = await inspectVercelProductionBootstrap({

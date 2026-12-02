@@ -494,6 +494,7 @@ export async function resolveDeployCandidate({
   deploymentReference = null,
   deploymentProof = null,
   bootstrapUnverifiedProduction = false,
+  validateWebInventory = false,
   vercelClient,
   candidateTreeSha = "",
   candidateScope = "WORKTREE",
@@ -511,6 +512,8 @@ export async function resolveDeployCandidate({
     productionBaseSha: "",
     publicationBaseSha: "",
     changedFiles: [],
+    validationFiles: [],
+    validationScope: "DIFF",
     webChangedFiles: [],
     unsupportedFiles: [],
     mobileChangedFiles: [],
@@ -607,11 +610,17 @@ export async function resolveDeployCandidate({
     result.publicationBaseSha = publicationBaseSha;
     result.bootstrapProductionReference = true;
     result.changedFiles = listCandidateWebFiles(repositoryRoot, requestedSha);
+    result.validationFiles = result.changedFiles;
+    result.validationScope = "BOOTSTRAP_WEB_INVENTORY";
   } else {
     result.baseSha = verifiedPublication.reference.sha;
     result.productionBaseSha = result.baseSha;
     result.baseRef = verifiedPublication.reference.sha;
     result.changedFiles = listDiffFiles(repositoryRoot, result.baseSha, result.candidateTreeSha);
+    result.validationFiles = validateWebInventory
+      ? listCandidateWebFiles(repositoryRoot, requestedSha)
+      : result.changedFiles;
+    result.validationScope = validateWebInventory ? "WEB_INVENTORY" : "DIFF";
   }
   result.webChangedFiles = result.changedFiles.filter((file) => isWebRelevantFile(file) || isSharedWebContractPath(file));
   result.unsupportedFiles = result.changedFiles.filter(isUnsupportedDeployPath);
@@ -642,7 +651,7 @@ export async function resolveDeployCandidate({
     result.reason = "DEPLOY_SCOPE_NOT_WEB_ONLY";
     return result;
   }
-  if (result.webChangedFiles.length === 0) {
+  if (result.webChangedFiles.length === 0 && !validateWebInventory) {
     result.reason = "DEPLOY_NO_WEB_DIFF";
     return result;
   }

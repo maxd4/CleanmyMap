@@ -739,6 +739,7 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
         `--sha=${candidateSha || "HEAD"}`,
         `--base-ref=${baseRef}`,
         ...(domains.bootstrapUnverifiedProductionReference ? ["--bootstrap-unverified-production"] : []),
+        ...(domains.validateWebInventory ? ["--validate-web-inventory"] : []),
         ...(domains.publicationReferenceSha ? [`--deployment-ref=${domains.publicationReferenceSha}`] : []),
         ...(domains.publicationProofPath ? [`--deployment-proof=${domains.publicationProofPath}`] : []),
         ...(domains.candidateTreeSha ? [`--candidate-tree=${domains.candidateTreeSha}`] : []),
@@ -791,7 +792,7 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
     estimatedSeconds: 45,
     command: npmCommand("test:regression-gates"),
   });
-  if (!domains.bootstrapUnverifiedProductionReference) {
+  if (!domains.bootstrapUnverifiedProductionReference && !domains.validateWebInventory) {
     addDeployTargetedVitest(checks, resolveAssociatedWebTestFiles(files));
   }
   addDeployCheck(checks, {
@@ -848,7 +849,7 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
     });
   }
   addDeployMigrationChecks({ checks, files, domains });
-  if (domains.bootstrapUnverifiedProductionReference) {
+  if (domains.bootstrapUnverifiedProductionReference || domains.validateWebInventory) {
     addDeployCheck(checks, {
       id: "supabase-migration-preflight",
       label: "Compatibilité de la file Supabase liée (lecture seule)",
@@ -891,6 +892,7 @@ function finalizeModeValidationPlan({ normalizedMode, normalizedScope, files, do
       "candidateTreeSha",
       "allowDirtyCandidate",
       "bootstrapUnverifiedProductionReference",
+      "validateWebInventory",
     ].includes(key)),
   );
   return Object.freeze({
@@ -917,6 +919,7 @@ export function createModeValidationPlan({
   candidateTreeSha = "",
   allowDirtyCandidate = false,
   bootstrapUnverifiedProduction = false,
+  validateWebInventory = false,
 } = {}) {
   const input = normalizePlanInput({ mode, candidateScope, changedFiles });
   const domains = {
@@ -927,8 +930,9 @@ export function createModeValidationPlan({
     candidateTreeSha,
     allowDirtyCandidate,
     bootstrapUnverifiedProductionReference: bootstrapUnverifiedProduction,
+    validateWebInventory,
   };
-  if (input.normalizedMode === "DEPLOY" && bootstrapUnverifiedProduction) {
+  if (input.normalizedMode === "DEPLOY" && (bootstrapUnverifiedProduction || validateWebInventory)) {
     Object.assign(domains, {
       webRelevant: true,
       webRuntimeRelevant: true,
@@ -942,7 +946,9 @@ export function createModeValidationPlan({
       pythonRelevant: false,
       e2eRelevant: false,
       deploySmokeRelevant: false,
+      scriptsRelevant: false,
       architectureImportRelevant: false,
+      deploySmokeRelevant: false,
     });
   }
   const checks = [];

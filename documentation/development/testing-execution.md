@@ -496,6 +496,12 @@ provenance Git et valide l'inventaire Web du candidat publié. Il n'écrit pas d
 référence historique. Ses contrôles couvrent build, sécurité, intégrité,
 configuration Vercel, compatibilité Supabase et tests critiques sélectionnés.
 
+Lorsque le SHA de production est vérifié mais que le diff publié n'a aucun
+changement Web, `--validate-web-inventory` conserve la référence attestée et
+valide l'inventaire Web complet. La preuve sépare le diff Git réel du scope
+`WEB_INVENTORY`; elle ne requiert ni FULL ni une campagne Mobile, Python, E2E ou
+de couverture globale.
+
 Pour publier automatiquement la candidate validée sur `origin/main`, le
 workflow explicite ajoute une attribution complète des fichiers du chantier :
 

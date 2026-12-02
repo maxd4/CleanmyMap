@@ -366,6 +366,45 @@ test("release gate accepts a distinct DEPLOY attestation for the exact Web candi
   assert.equal(result.ready, true);
 });
 
+test("release gate accepts a verified production reference with an attested Web inventory scope", () => {
+  const validationFiles = ["apps/web/src/app/page.tsx", "apps/web/src/app/api/health/route.ts"];
+  const evidence = {
+    ...deployEvidence,
+    changedFiles: ["scripts/ci/release-gate.mjs"],
+    validationFiles,
+    validationScope: "WEB_INVENTORY",
+  };
+  const scope = {
+    ...deployScope,
+    changedFiles: evidence.changedFiles,
+    validationFiles,
+    validationScope: "WEB_INVENTORY",
+  };
+  const result = evaluateReleaseGate({
+    evidence,
+    current: sha,
+    clean: true,
+    deploymentEnabled,
+    provenance,
+    profile: "deploy",
+    requiredChecks: deployRequiredChecks,
+    deployScope: scope,
+  });
+  assert.equal(result.ready, true, JSON.stringify(result));
+
+  const tampered = evaluateReleaseGate({
+    evidence,
+    current: sha,
+    clean: true,
+    deploymentEnabled,
+    provenance,
+    profile: "deploy",
+    requiredChecks: deployRequiredChecks,
+    deployScope: { ...scope, validationFiles: ["apps/web/src/app/page.tsx"] },
+  });
+  assert.equal(tampered.ready, false);
+});
+
 test("release gate accepts first-production bootstrap without claiming a historical SHA", () => {
   const inspection = {
     verified: true,

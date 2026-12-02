@@ -10,6 +10,7 @@ const proofArgument = process.argv.find((arg) => arg.startsWith("--deployment-pr
 const treeArgument = process.argv.find((arg) => arg.startsWith("--candidate-tree="));
 const allowDirtyCandidate = process.argv.includes("--allow-dirty-candidate");
 const bootstrapUnverifiedProduction = process.argv.includes("--bootstrap-unverified-production");
+const validateWebInventory = process.argv.includes("--validate-web-inventory");
 let deploymentProof = null;
 if (proofArgument) {
   try {
@@ -26,6 +27,7 @@ const result = await resolveDeployCandidate({
   deploymentReference: deploymentArgument ? { sha: deploymentArgument.slice("--deployment-ref=".length) } : null,
   deploymentProof,
   bootstrapUnverifiedProduction,
+  validateWebInventory,
   candidateSha: shaArgument?.slice("--sha=".length),
   candidateTreeSha: treeArgument?.slice("--candidate-tree=".length) || "",
   candidateScope: process.env.CMM_VALIDATION_SCOPE === "DYNAMIC_CANDIDATE" ? "DYNAMIC_CANDIDATE" : "WORKTREE",
