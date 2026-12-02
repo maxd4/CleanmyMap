@@ -91,6 +91,10 @@ describe("SpogomiEventPathChooser", () => {
     expect(markup).toContain("/spogomi/paris-2026?division=world_cup");
     expect(markup).toContain("#quiz");
     expect(markup).toContain("#registration");
+    expect(markup).toContain("Candidature collective");
+    expect(markup).toContain("décision relève de l’organisation");
+    expect(markup).toContain("Le quiz vérifie les connaissances du règlement");
+    expect(markup).toContain("Devenir arbitre");
     expect(markup.match(/data-cmm-card-tone=/g)).toHaveLength(1);
     expect(markup).not.toContain("Votre prochaine étape");
   });

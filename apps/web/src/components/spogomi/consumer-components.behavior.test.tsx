@@ -65,6 +65,7 @@ async function flushEffects(): Promise<void> {
 
 import { SpogomiAdmissionRequestCard } from "./spogomi-admission-request-card";
 import { SpogomiRegistrationQuiz } from "./spogomi-registration-quiz";
+import { SpogomiRefereeApplicationCard } from "./spogomi-referee-application-card";
 import { SpogomiAdmissionRequestsPanel } from "./spogomi-admission-requests-panel";
 import { SpogomiContextLink } from "./spogomi-context-link";
 import { SpogomiCountdown } from "./spogomi-countdown";
@@ -122,6 +123,29 @@ const observerProjection = (eventName: string, teamName: string) => ({
 });
 
 describe("SPOGOMI consumer components", () => {
+  it("explains the participant quiz purpose, unchanged thresholds, optional experience and sports values", () => {
+    const markup = renderToStaticMarkup(<SpogomiRegistrationQuiz eventId="event-1" divisionId="division-1" divisionLabel="Casual" onPassed={() => undefined} />);
+
+    expect(markup).toContain("ne sert pas à sélectionner une équipe");
+    expect(markup).toContain("toutes les questions critiques");
+    expect(markup).toContain("au moins 80 % sur les autres");
+    expect(markup).toContain("informations facultatives séparées");
+    expect(markup).toContain("fair-play");
+    expect(markup).toContain("respect des adversaires");
+  });
+
+  it("marks referee preparation topics as unvalidated and keeps division and authority boundaries clear", () => {
+    const markup = renderToStaticMarkup(<SpogomiRefereeApplicationCard eventId="event-1" isAuthenticated divisions={[{ id: "division-casual", type: "casual" }]} signInHref="/sign-in" />);
+
+    expect(markup).toContain("à valider par l’organisatrice");
+    expect(markup).toContain("Tri et classification");
+    expect(markup).toContain("Situations ambiguës");
+    expect(markup).toContain("ni qualification ni permission");
+    expect(markup).toContain("outil IA officiel de la Federation");
+    expect(markup).toContain("Parcours et qualification pour la division Casual");
+    expect(markup).toContain("Aucun assistant IA CleanMyMap n’est proposé");
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     authState.isLoaded = true;

@@ -326,6 +326,16 @@ permutation serveur dépend de l'édition, de la division et de la question,
 jamais des libellés ou de l'association correcte. La clé de correction reste
 uniquement côté serveur et la définition publique ne la contient jamais.
 
+L'interface précise que ce quiz mesure la connaissance du règlement de la
+division ; il ne constitue pas un entretien de motivation ni une sélection
+d'équipe. Les réponses aux questions du quiz sont obligatoires, y compris les
+questions non critiques qui entrent dans le seuil de 80 %. Seules les
+informations d'expérience de cleanwalk sont facultatives. Les erreurs
+présentent les explications renvoyées par le serveur. Les valeurs sportives
+présentées au participant sont l'esprit d'équipe, le fair-play, le respect des
+adversaires, l'équité, la sécurité et le respect du règlement ; elles
+n'introduisent aucune règle officielle supplémentaire.
+
 `spogomi_submit_registration_quiz` vérifie les réponses côté serveur et
 enregistre uniquement une preuve minimale liée au compte Clerk, à l'édition,
 à la division, à `quiz_version` et à la révision du contrat d'inscription.
@@ -384,6 +394,29 @@ capacités correspondantes sont retirées. Un refus post-habilitation révoque
 également les accès actifs et chaque transition reste auditée.
 Les triggers et RPC empêchent également qu’un compte soit compétiteur et
 arbitre actif de la même édition, y compris via une autre voie d’admission.
+
+La fiche sépare visuellement les trois démarches : une candidature collective
+de sélection, lorsqu'elle est proposée pour l'édition, reste une décision
+humaine sur un dossier d'équipe ; le quiz réglementaire du participant vérifie
+les connaissances et reste lié à l'inscription sportive ; le parcours arbitre
+reste lié à une candidature et une qualification distinctes. Ni le
+questionnaire de motivation ni le défi collectif ne remplacent le quiz
+réglementaire. Les candidatures bénévoles gardent leur formulaire et leur
+parcours propres.
+
+#### Trame pédagogique arbitrale `PLAN`
+
+Les sujets de préparation affichés — règlement, tri et classification,
+jugement et notation, pesée, sanctions, situations ambiguës, impartialité et
+cohérence des décisions — sont explicitement présentés comme une trame à
+valider par l'organisatrice, pas comme un programme officiel approuvé. Le quiz
+et les habilitations continuent de dépendre des définitions, corrections,
+versions réglementaires, preuves et décisions serveur existantes, séparément
+pour Casual et World Cup. La nomination ou le titre Head Referee n'accorde par
+lui-même aucune qualification ni permission. Le lien vers l'outil IA officiel
+de la Federation reste un emplacement sans URL : il ne sera publié qu'après
+vérification de la référence et de ses conditions d'utilisation ; aucun
+assistant autonome n'est créé.
 
 ### Cycle de vie et changements substantiels
 
