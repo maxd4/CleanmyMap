@@ -53,6 +53,15 @@ test("checks pgTAP plans from parsed top-level assertion calls, ignoring comment
   assert.equal(result.ok, true, JSON.stringify(result.errors));
 });
 
+test("counts table_privs_are as a pgTAP assertion", async () => {
+  const result = await validateSqlText([
+    "select plan(2);",
+    "select table_privs_are('public', 'items', 'anon', array[]::text[], 'no public access');",
+    "select ok(true, 'second assertion');",
+  ].join("\n"), "apps/web/supabase/tests/table-privileges-plan.pgtap.sql");
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+});
+
 test("rejects pgTAP plan mismatches before PostgreSQL execution", async () => {
   const result = await validateSqlText([
     "select plan(3);",

@@ -10,7 +10,7 @@ const SQL_PATH = /^(?:apps\/web\/supabase\/(?:migrations|tests)\/.*\.sql|apps\/w
 const PGTAP_PATH = /^apps\/web\/supabase\/tests\/.*\.pgtap\.sql$/u;
 const MODIFYING_STATEMENTS = new Set(["InsertStmt", "UpdateStmt", "DeleteStmt", "MergeStmt"]);
 const PGTAP_ASSERTIONS = new Set([
-  "alike", "bag_eq", "col_not_null", "function_privs_are", "has_column", "has_function",
+  "alike", "bag_eq", "col_not_null", "function_privs_are", "table_privs_are", "has_column", "has_function",
   "has_index", "has_table", "is", "isnt", "lives_ok", "ok", "results_eq", "set_eq", "throws_ok",
 ]);
 

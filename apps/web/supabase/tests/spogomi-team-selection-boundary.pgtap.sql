@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(23);
 
 select has_table('public','spogomi_team_selection_config','collective selection configuration table exists');
 select has_table('public','spogomi_team_applications','applications are separate from individual admissions');
