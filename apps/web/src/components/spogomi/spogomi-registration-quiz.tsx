@@ -60,6 +60,7 @@ export function SpogomiRegistrationQuiz({ eventId, divisionId, divisionLabel, on
   }, [divisionId, eventId]);
 
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
+  const guideAnchor = divisionLabel.toLowerCase().includes("world") ? "world-cup" : "casual";
 
   async function submit() {
     if (!quiz || answeredCount !== quiz.questions.length) {
@@ -91,6 +92,7 @@ export function SpogomiRegistrationQuiz({ eventId, divisionId, divisionLabel, on
       <p className="mt-1 text-sm text-slate-700">Ce quiz vérifie votre connaissance du règlement publié pour cette édition et cette division ; il ne sert pas à sélectionner une équipe et n’évalue pas votre motivation.</p>
       <p className="text-sm text-slate-700">Répondez correctement à toutes les questions critiques, puis obtenez au moins 80 % sur les autres. Les questions du quiz sont obligatoires. Vous pouvez recommencer autant de fois que nécessaire ; les erreurs sont expliquées après vérification.</p>
       <p className="text-sm text-slate-700">L’expérience de cleanwalk et son commentaire sont des informations facultatives séparées, sans effet sur la réussite.</p>
+      <a href={`/spogomi/reglements-documents?division=${guideAnchor}#${guideAnchor}`} className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Préparer mon quiz · guide général {divisionLabel}</a>
       <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 p-3 text-sm text-emerald-950" aria-label="Valeurs sportives SPOGOMI">
         <p className="font-bold">Valeurs sportives SPOGOMI</p>
         <p className="mt-1">Esprit d’équipe, fair-play, respect des adversaires, équité, sécurité et respect du règlement.</p>

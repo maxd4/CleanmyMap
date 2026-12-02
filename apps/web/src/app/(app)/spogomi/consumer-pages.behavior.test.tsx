@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null }) }));
 
 const mocks = vi.hoisted(() => ({
   loadPublishedSpogomiEventBySlug: vi.fn(),
@@ -216,8 +217,8 @@ const event = {
     },
   ],
   divisions: [
-    { id: "division-casual", type: "casual" },
-    { id: "division-world", type: "world_cup" },
+    { id: "division-casual", type: "casual", regulationVersion: "casual-v3", regulationStatus: "complete", regulationSourceReference: "https://rules.example.test/casual-v3" },
+    { id: "division-world", type: "world_cup", regulationVersion: "world-v2", regulationStatus: "incomplete", regulationSourceReference: null },
   ],
   route: {
     fileName: "route.gpx",
@@ -286,6 +287,9 @@ describe("SPOGOMI consumer pages", () => {
     expect(markup).toContain("route.gpx");
     expect(markup).toContain("Alpha");
     expect(markup).toContain("Informations pratiques");
+    expect(markup).toContain("Règlement de cette division · version casual-v3");
+    expect(markup).toContain('href="https://rules.example.test/casual-v3"');
+    expect(markup).toContain('href="/spogomi/reglements-documents?division=casual#casual"');
     expect(markup).toContain("Entrée nord");
     expect(markup).toContain("Contact public vérifié");
     expect(markup).toContain("Horaires officiels par division");
@@ -322,6 +326,27 @@ describe("SPOGOMI consumer pages", () => {
     expect(markup).not.toContain('data-testid="admission"');
     expect(markup).not.toContain('data-team-id="team-1"');
     expect(markup).not.toContain("focus=registration");
+  });
+
+  it("keeps the selected World Cup guide contextual and states when its regulation is unavailable", async () => {
+    const markup = renderToStaticMarkup(await SpogomiPublicEventPage({
+      params: Promise.resolve({ eventSlug: "paris-2026" }),
+      searchParams: Promise.resolve({ division: "world_cup" }),
+    }));
+    expect(markup).toContain("World Cup");
+    expect(markup).toContain("Le règlement applicable à cette division n’est pas encore disponible publiquement.");
+    expect(markup).toContain('href="/spogomi/reglements-documents?division=world-cup#world-cup"');
+    expect(markup).not.toContain('href="https://rules.example.test/casual-v3"');
+  });
+
+  it("does not publish an edition regulation reference over HTTP", async () => {
+    mocks.loadPublishedSpogomiEventBySlug.mockResolvedValueOnce({
+      ...event,
+      divisions: [{ ...event.divisions[0], regulationSourceReference: "http://rules.example.test/casual-v3" }],
+    });
+    const markup = renderToStaticMarkup(await SpogomiPublicEventPage({ params: Promise.resolve({ eventSlug: "paris-2026" }) }));
+    expect(markup).toContain("Le règlement applicable à cette division n’est pas encore disponible publiquement.");
+    expect(markup).not.toContain('href="http://rules.example.test/casual-v3"');
   });
 
   it("renders the synthetic Cachan edition through the same five-tab read-only navigation", async () => {

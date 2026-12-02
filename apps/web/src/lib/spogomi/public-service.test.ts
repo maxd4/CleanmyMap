@@ -290,6 +290,8 @@ describe("SPOGOMI public identity and lifecycle", () => {
       event_id: "event-1",
       division_type: "casual",
       regulation_version: "reg-v1",
+      regulation_status: "complete",
+      regulation_source_reference: "https://rules.example.test/reg-v1",
       regulation_config: {},
     };
     const supabase = {
@@ -337,5 +339,6 @@ describe("SPOGOMI public identity and lifecycle", () => {
 
     const event = await loadPublishedSpogomiEventBySlug("paris-2026", supabase as never);
     expect(event?.teams[0]?.refereeStatus).toBe("assigned");
+    expect(event?.divisions[0]).toMatchObject({ regulationVersion: "reg-v1", regulationStatus: "complete", regulationSourceReference: "https://rules.example.test/reg-v1" });
   });
 });

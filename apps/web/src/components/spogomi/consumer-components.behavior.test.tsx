@@ -132,6 +132,10 @@ describe("SPOGOMI consumer components", () => {
     expect(markup).toContain("informations facultatives séparées");
     expect(markup).toContain("fair-play");
     expect(markup).toContain("respect des adversaires");
+    expect(markup).toContain("Préparer mon quiz · guide général Casual");
+    expect(markup).toContain("?division=casual#casual");
+    const worldCupMarkup = renderToStaticMarkup(<SpogomiRegistrationQuiz eventId="event-1" divisionId="world" divisionLabel="World Cup" onPassed={() => undefined} />);
+    expect(worldCupMarkup).toContain("?division=world-cup#world-cup");
   });
 
   it("marks referee preparation topics as unvalidated and keeps division and authority boundaries clear", () => {
@@ -144,6 +148,9 @@ describe("SPOGOMI consumer components", () => {
     expect(markup).toContain("outil IA officiel de la Federation");
     expect(markup).toContain("Parcours et qualification pour la division Casual");
     expect(markup).toContain("Aucun assistant IA CleanMyMap n’est proposé");
+    expect(markup).toContain('href="/spogomi/reglements-documents?division=casual#arbitres"');
+    const worldCupMarkup = renderToStaticMarkup(<SpogomiRefereeApplicationCard eventId="event-1" isAuthenticated divisions={[{ id: "division-world", type: "world_cup" }]} signInHref="/sign-in" />);
+    expect(worldCupMarkup).toContain('href="/spogomi/reglements-documents?division=world-cup#arbitres"');
   });
 
   beforeEach(() => {

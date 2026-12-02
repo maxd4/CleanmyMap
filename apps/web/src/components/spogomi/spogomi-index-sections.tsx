@@ -500,6 +500,8 @@ function buildUnderstandingCopy(
     documentationLink: t("understanding.library.openDetails"),
     refereeSectionTitle: t("understanding.library.refereeTitle"),
     refereeSectionDescription: t("understanding.library.refereeDescription"),
+    participantQuizGuide: t("understanding.library.participantQuizGuide"),
+    refereeQuizGuide: t("understanding.library.refereeQuizGuide"),
     guideNotice: t("understanding.library.guideNotice"),
     editionNotice: t("understanding.library.editionNotice"),
     documentsTitle: t("understanding.library.documentsTitle"),

@@ -123,6 +123,8 @@ export type SpogomiUnderstandingCopy = {
   documentationLink: string;
   refereeSectionTitle: string;
   refereeSectionDescription: string;
+  participantQuizGuide: string;
+  refereeQuizGuide: string;
   guideNotice: string;
   editionNotice: string;
   documentsTitle: string;
@@ -323,6 +325,10 @@ export function SpogomiUnderstandingTabs({
       </nav>
       <p className="rounded-xl border-l-4 border-sky-600 bg-sky-50 p-4 text-sm leading-6 text-slate-900">{copy.guideNotice} {copy.editionNotice}</p>
       <div id="participants" className="scroll-mt-24" aria-hidden="true" />
+      <section className="space-y-2 rounded-2xl border border-emerald-200 bg-white/80 p-5" aria-labelledby="spogomi-participant-quiz-guide-title">
+        <h2 id="spogomi-participant-quiz-guide-title" className="text-xl font-black text-emerald-950">{copy.participantsNav} · quiz réglementaire</h2>
+        <p className="cmm-text-body">{copy.participantQuizGuide}</p>
+      </section>
       <section id="spogomi-how-it-works" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-how-it-works-title">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-lg font-black uppercase tracking-[0.14em] text-emerald-700 sm:text-xl">01</span>
@@ -357,7 +363,7 @@ export function SpogomiUnderstandingTabs({
 
       <section id="arbitres" className="scroll-mt-6 space-y-3" aria-labelledby="spogomi-referees-title">
         <h2 id="spogomi-referees-title" className="text-2xl font-black text-slate-950">{copy.refereeSectionTitle}</h2>
-        <CmmCard tone="sky" variant="glass" className="space-y-3 p-5"><p className="cmm-text-body">{copy.refereeSectionDescription}</p><p className="cmm-text-small">{copy.editionNotice}</p></CmmCard>
+        <CmmCard tone="sky" variant="glass" className="space-y-3 p-5"><p className="cmm-text-body">{copy.refereeSectionDescription}</p><h3 className="font-black text-slate-950">{copy.refereesNav} · quiz théorique</h3><p className="cmm-text-body">{copy.refereeQuizGuide}</p><p className="cmm-text-small">{copy.editionNotice}</p></CmmCard>
       </section>
 
       <section id="spogomi-formats-rules" className="scroll-mt-6 space-y-4" aria-labelledby="spogomi-formats-title">

@@ -67,6 +67,8 @@ export function SpogomiRefereeApplicationCard({ eventId, isAuthenticated, divisi
   }, [loadApplication]);
 
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
+  const selectedDivisionType = divisions.find((division) => division.id === divisionId)?.type ?? "casual";
+  const refereeGuideHref = `/spogomi/reglements-documents?division=${selectedDivisionType === "world_cup" ? "world-cup" : "casual"}#arbitres`;
 
   async function apply() {
     if (!divisionId) return;
@@ -121,6 +123,7 @@ export function SpogomiRefereeApplicationCard({ eventId, isAuthenticated, divisi
     <div className="flex items-start gap-3"><Gavel className="mt-1 shrink-0 text-emerald-700" aria-hidden="true" /><div><p className="cmm-text-caption font-black uppercase tracking-[0.14em] text-emerald-700">Parcours indépendant</p><h2 id="spogomi-referee-application-title" className="text-xl font-black text-emerald-950">Devenir arbitre</h2><p className="cmm-text-body mt-1 text-slate-900">La candidature, le quiz et la validation pratique ne créent ni équipe, ni inscription sportive, ni habilitation automatique.</p></div></div>
     <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/80 p-4" aria-labelledby="spogomi-referee-preparation-title">
       <h3 id="spogomi-referee-preparation-title" className="font-black text-amber-950">Repères de préparation · à valider par l’organisatrice</h3>
+      <a href={refereeGuideHref} className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Consulter le guide d’arbitrage · {selectedDivisionType === "world_cup" ? "World Cup" : "Casual"}</a>
       <p className="text-sm text-amber-950">Cette trame est une proposition de sujets, pas un programme officiel validé. Les questions et critères applicables restent ceux du quiz serveur et du règlement versionné de la division.</p>
       <ul className="grid list-disc gap-x-6 gap-y-1 pl-5 text-sm text-amber-950 sm:grid-cols-2">
         <li>Règlement de la division</li><li>Tri et classification</li><li>Jugement et notation</li><li>Pesée</li><li>Sanctions</li><li>Situations ambiguës</li><li>Impartialité</li><li>Cohérence des décisions</li>

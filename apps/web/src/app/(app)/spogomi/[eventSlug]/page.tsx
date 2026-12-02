@@ -77,6 +77,14 @@ export default async function SpogomiPublicEventPage({
     ? event.teams.filter((team) => team.divisionType === selectedDivisionType)
     : event.teams;
   const selectedDivisionCapacity = selectedDivision ? event.divisions.find((division) => division.id === selectedDivision.id) : null;
+  const regulationReferenceHref = (() => {
+    if (selectedDivision?.regulationStatus !== "complete" || !selectedDivision.regulationSourceReference) return null;
+    try {
+      const source = new URL(selectedDivision.regulationSourceReference);
+      return source.protocol === "https:" && !source.username && !source.password ? source.href : null;
+    } catch { return null; }
+  })();
+  const regulationGuideAnchor = selectedDivisionType === "world_cup" ? "world-cup" : "casual";
   const signInHrefFor = (focus: SpogomiEventFocus) =>
     buildSpogomiEventSignInHref(event.slug, {
       focus,
@@ -184,6 +192,16 @@ export default async function SpogomiPublicEventPage({
             { label: "Visibilité", value: resultsLabel },
           ]}
         />
+        {selectedDivision ? <CmmCard tone="emerald" variant="glass" className="space-y-3 p-5" aria-labelledby="spogomi-edition-regulation-title">
+          <div>
+            <h2 id="spogomi-edition-regulation-title" className="text-lg font-black text-emerald-950">Règlements et documents · {selectedDivisionType === "world_cup" ? "World Cup" : "Casual"}</h2>
+            {regulationReferenceHref && selectedDivision.regulationVersion ? <p className="mt-1 text-sm text-slate-800">Règlement de cette division · version {selectedDivision.regulationVersion} · référence publiée par l’organisation.</p> : <p role="status" className="mt-1 text-sm font-semibold text-amber-900">Le règlement applicable à cette division n’est pas encore disponible publiquement.</p>}
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {regulationReferenceHref ? <a href={regulationReferenceHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Consulter le règlement publié · {selectedDivision.regulationVersion}</a> : null}
+            <Link href={`/spogomi/reglements-documents?division=${regulationGuideAnchor}#${regulationGuideAnchor}`} className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Guide général {selectedDivisionType === "world_cup" ? "World Cup" : "Casual"}</Link>
+          </div>
+        </CmmCard> : null}
         {isSpogomiCachanDemoEvent(event) ? (
           <SpogomiSyntheticDemoNotice>
             <p>

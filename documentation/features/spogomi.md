@@ -547,3 +547,9 @@ La fiche publique reconnaît « Mon équipe » uniquement à partir de la liaiso
 `/spogomi/reglements-documents` réutilise les traductions pédagogiques, le déroulé en cinq étapes, les formats Casual et World Cup et les exemples historiques du domaine SPOGOMI. Les quatre ancres Participants, Arbitres, Casual et World Cup donnent accès aux repères; une cinquième section distingue les sources externes et archives. La qualification d’arbitre y décrit uniquement le workflow de la plateforme et ne vaut pas formation ou habilitation officielle.
 
 La rubrique sépare les guides CleanMyMap des références publiées et du règlement effectif d’une édition, lequel reste celui de l’organisateur. Les URLs et éditeurs actuellement listés ont été vérifiés le 2 décembre 2026. Aucun PDF ni copie d’archive n’est hébergé; un document ne peut être référencé qu’avec une provenance vérifiable et des droits de diffusion appropriés. `/spogomi` conserve la chronologie, un comparatif synthétique, les compétitions et les informations internationales, puis renvoie vers cette bibliothèque pour les détails.
+
+### Accès contextuel aux règlements et aux quiz SPOGOMI
+
+Les formulaires de quiz participant et arbitre renvoient vers leurs guides généraux dans `/spogomi/reglements-documents`, avec le format choisi. La bibliothèque décrit les thèmes, les seuils et les limites de tentatives des contrats existants, sans exposer de corrections privées. Les quiz conservent leurs consignes, erreurs, progression et actions sur place.
+
+La fiche publique d’événement montre la référence et la version de la division sélectionnée uniquement lorsque son règlement est marqué complet et que sa référence est une URL HTTPS publiable. Dans les autres cas, elle indique que le règlement applicable n’est pas disponible et ne propose que le guide général étiqueté comme tel. La fiche conserve ses informations de sécurité, ses contacts et son assistance.

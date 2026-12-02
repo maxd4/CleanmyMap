@@ -42,6 +42,9 @@ type SpogomiPublicTeam = {
 type SpogomiPublicDivision = {
   id: string;
   type: "casual" | "world_cup";
+  regulationVersion: string | null;
+  regulationStatus: "incomplete" | "complete" | null;
+  regulationSourceReference: string | null;
   registrationStatus: SpogomiRegistrationStatus;
   registeredCount: number;
   capacity: number | null;
@@ -121,6 +124,9 @@ type PublicDivisionRegistrationRow = {
   division_type: "casual" | "world_cup";
   regulation_config: unknown;
   team_size_config?: unknown;
+  regulation_version?: string | null;
+  regulation_status?: "incomplete" | "complete" | null;
+  regulation_source_reference?: string | null;
 };
 
 type PublicParticipantRegistrationRow = {
@@ -159,6 +165,9 @@ function buildPublicRegistrationProjection(
     return {
       id: String(division.id),
       type: division.division_type,
+      regulationVersion: typeof division.regulation_version === "string" ? division.regulation_version : null,
+      regulationStatus: division.regulation_status === "complete" || division.regulation_status === "incomplete" ? division.regulation_status : null,
+      regulationSourceReference: typeof division.regulation_source_reference === "string" ? division.regulation_source_reference : null,
       registrationStatus,
       registeredCount,
       capacity: capacityProjection.value,
@@ -300,7 +309,7 @@ async function loadPublicRegistrationProjection(
     ? { data: providedDivisions, error: null }
     : await supabase
       .from("spogomi_divisions")
-      .select("id, division_type, regulation_config, team_size_config")
+      .select("id, division_type, regulation_config, team_size_config, regulation_version, regulation_status, regulation_source_reference")
       .eq("event_id", row.id)
       .order("division_type", { ascending: true });
   if (divisionsResult.error) throw divisionsResult.error;
@@ -325,7 +334,7 @@ async function loadPublicRegistrationProjections(
   const eventIds = rows.map((row) => row.id);
   const divisionsResult = await supabase
     .from("spogomi_divisions")
-    .select("event_id, id, division_type, regulation_config, team_size_config")
+    .select("event_id, id, division_type, regulation_config, team_size_config, regulation_version, regulation_status, regulation_source_reference")
     .in("event_id", eventIds)
     .order("event_id", { ascending: true })
     .order("division_type", { ascending: true });
@@ -378,7 +387,7 @@ function mapEvent(
   row: PublicEventRow,
   publishableActionIds: Set<string>,
   teams: SpogomiPublicTeam[] = [],
-  divisions: Array<Pick<SpogomiPublicDivision, "id" | "type">> = [],
+  divisions: Array<Pick<SpogomiPublicDivision, "id" | "type" | "regulationVersion" | "regulationStatus" | "regulationSourceReference">> = [],
   route: SpogomiPublicRoute | null = null,
   routes: SpogomiPublicRoute[] = route ? [route] : [],
   practicalInformation: SpogomiPublicPracticalInformation | null = null,
@@ -486,7 +495,7 @@ export async function loadPublishedSpogomiEventBySlug(
   if (!row) return null;
   const actionIds = await loadPublicActionHrefs(supabase, [row.action_id]);
   const [divisionsResult, teamsResult, routeResult, projection, actionPreparation, operationsResult] = await Promise.all([
-    supabase.from("spogomi_divisions").select("id, division_type, regulation_version, regulation_config, team_size_config").eq("event_id", row.id).order("division_type"),
+    supabase.from("spogomi_divisions").select("id, division_type, regulation_version, regulation_status, regulation_source_reference, regulation_config, team_size_config").eq("event_id", row.id).order("division_type"),
     row.state === "cancelled" ? Promise.resolve({ data: [], error: null }) : supabase
       .from("spogomi_teams")
       .select("id, division_id, team_number, public_name, composition_state")
@@ -532,6 +541,9 @@ export async function loadPublishedSpogomiEventBySlug(
   const divisions = (divisionsResult.data ?? []).map((division) => ({
     id: String(division.id),
     type: division.division_type === "world_cup" ? "world_cup" as const : "casual" as const,
+    regulationVersion: typeof division.regulation_version === "string" ? division.regulation_version : null,
+    regulationStatus: division.regulation_status === "complete" || division.regulation_status === "incomplete" ? division.regulation_status : null,
+    regulationSourceReference: typeof division.regulation_source_reference === "string" ? division.regulation_source_reference : null,
   }));
   const practicalInformation = buildSpogomiPublicPracticalInformation({
     actionPreparationData: actionPreparation as Parameters<typeof buildSpogomiPublicPracticalInformation>[0]["actionPreparationData"],

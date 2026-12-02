@@ -307,6 +307,10 @@ describe("SpogomiPublicEvents", () => {
     expect(frAnonMarkup).toContain("Exemples de catégories présentées par la Fédération japonaise");
     expect(frAnonMarkup).toContain("Ces pages sont des guides pédagogiques CleanMyMap");
     expect(frAnonMarkup).toContain("Le règlement applicable est celui que l’organisateur publie pour l’édition concernée");
+    expect(frAnonMarkup).toContain("contact et l’assistance de l’édition");
+    expect(frAnonMarkup).toContain("ne fixe pas de nombre maximal de tentatives");
+    expect(frAnonMarkup).toContain("10 par heure");
+    expect(frAnonMarkup).toContain("les réponses correctes ne sont pas publiées");
     expect(frAnonMarkup).toContain("https://spogomi.or.jp/rule/");
     expect(frAnonMarkup).toContain("Aucun PDF n’est hébergé dans cette rubrique");
     expect(frAnonMarkup).toContain('href="/sections/messagerie?tab=discussions&amp;channel=community"');
@@ -332,6 +336,8 @@ describe("SpogomiPublicEvents", () => {
     expect(enMarkup).toContain("Official documents and archives");
     expect(enMarkup).toContain("CleanMyMap educational guides based on public references");
     expect(enMarkup).toContain("No PDF is hosted in this section");
+    expect(enMarkup).toContain("The current contract sets no maximum number of attempts");
+    expect(enMarkup).toContain("limits attempts to 10 per hour");
 
     // Authorized operationsHref and publicActionHref are rendered only when explicitly provided
     const contextualMarkup = renderToStaticMarkup(
