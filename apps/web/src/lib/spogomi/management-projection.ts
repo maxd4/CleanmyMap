@@ -8,6 +8,7 @@ import { selectSpogomiRouteForDivision } from "./route-types";
 import type { SpogomiRouteProjection } from "./route-types";
 import { computeSpogomiTeamRefereeReadiness } from "./team-referees";
 import { loadSpogomiTeamRefereeState } from "./team-referee-service";
+import { loadSpogomiWorldCupDivisionTeamValidations } from "./team-validation-service";
 
 function mapManagementParticipants(participants: Array<Record<string, unknown>>) {
   return participants.map((participant) => ({ ...participant, composition_eligible: isCachanTicketCompositionEligible({ sourceSystem: participant.source_system as string | null, ticketStatus: participant.ticket_status as string | null, ticketDeleted: Boolean(participant.ticket_deleted), registrationStatus: String(participant.registration_status) }) }));
@@ -92,6 +93,35 @@ export async function loadSpogomiManagementProjection(params: {
     teams: teamRows,
     assignments: teamReferees,
   });
+  const activeDivision = (divisions.data ?? []).find((division) => String(division.id) === String(effectiveDivisionId));
+  let teamValidationAvailable: boolean | null = null;
+  let teamValidationById = new Map<string, Awaited<ReturnType<typeof loadSpogomiWorldCupDivisionTeamValidations>>[number]["validation"]>();
+  if (activeDivision?.division_type === "world_cup" && effectiveDivisionId) {
+    try {
+      const validations = await loadSpogomiWorldCupDivisionTeamValidations({ supabase, eventId: event.id, divisionId: effectiveDivisionId });
+      teamValidationById = new Map(validations.map((item) => [item.teamId, item.validation]));
+      teamValidationAvailable = true;
+    } catch {
+      // Validation evidence may be unavailable while a forward migration is pending.
+      // Keep the roster projection usable and make the unavailable state explicit.
+      teamValidationAvailable = false;
+    }
+  }
+  const persistedParticipants = (participants.data ?? []) as Array<Record<string, unknown>>;
+  const activeCompetitorIdsByTeam = new Map<string, string[]>();
+  for (const participant of persistedParticipants) {
+    if (participant.registration_status !== "registered" || typeof participant.team_id !== "string") continue;
+    const ids = activeCompetitorIdsByTeam.get(participant.team_id) ?? [];
+    ids.push(String(participant.id));
+    activeCompetitorIdsByTeam.set(participant.team_id, ids);
+  }
+  const teamReadiness = teamRows.map((team) => ({
+    teamId: team.id,
+    divisionId: team.division_id,
+    activeCompetitorIds: activeCompetitorIdsByTeam.get(team.id) ?? [],
+    activeCompetitorCount: (activeCompetitorIdsByTeam.get(team.id) ?? []).length,
+    validation: teamValidationAvailable === true ? teamValidationById.get(team.id) ?? null : null,
+  }));
 
   return {
     event,
@@ -101,6 +131,7 @@ export async function loadSpogomiManagementProjection(params: {
     teamReferees,
     refereeCandidates,
     teamRefereeReadiness,
+    teamReadiness: activeDivision ? { divisionId: String(activeDivision.id), divisionType: activeDivision.division_type, available: teamValidationAvailable !== false, teams: teamReadiness } : null,
     routes: (routes.data ?? []) as SpogomiRouteProjection[],
     route: selectSpogomiRouteForDivision((routes.data ?? []) as SpogomiRouteProjection[], effectiveDivisionId),
     eventAccess: eventAccess.data ?? [],

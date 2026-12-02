@@ -81,6 +81,27 @@ describe("SPOGOMI management projection", () => {
     expect(fixture.queries.get("spogomi_participants")?.[2].calls.eq).toContainEqual(["division_id", "casual"]);
   });
 
+  it("loads World Cup readiness once for the active division and counts only persisted active competitors", async () => {
+    const fixture = supabaseFor({
+      spogomi_divisions: [{ id: "world", division_type: "world_cup" }],
+      spogomi_participants: [
+        { id: "p-1", team_id: "team-1", registration_status: "registered" },
+        { id: "p-2", team_id: "team-1", registration_status: "registered" },
+        { id: "p-3", team_id: "team-1", registration_status: "registered" },
+        { id: "p-4", team_id: "team-1", registration_status: "withdrawn" },
+      ],
+      spogomi_teams: [{ id: "team-1", division_id: "world", team_number: 1, public_name: "World 1" }],
+    });
+    fixture.client.rpc.mockImplementation((async (name: string) => name === "spogomi_world_cup_division_team_validations"
+      ? { data: [{ teamId: "team-1", validation: { valid: true, quizProofCount: 3, teamChallengeSubmitted: true, teamChallengeDecision: "approved", teamRefereeStatus: "assigned", compositionRevision: "2", regulationVersion: "wc-v2" } }], error: null }
+      : name === "spogomi_registration_readiness"
+        ? { data: { eventId: "event-1", ready: false, policy: {}, editionItems: [], divisions: [] }, error: null }
+        : { data: null, error: null }) as never);
+    const result = await loadSpogomiManagementProjection({ supabase: fixture.supabase, event, divisionId: "world" });
+    expect(result.teamReadiness).toMatchObject({ divisionId: "world", divisionType: "world_cup", available: true, teams: [{ teamId: "team-1", activeCompetitorCount: 3, activeCompetitorIds: ["p-1", "p-2", "p-3"], validation: { valid: true, quizProofCount: 3 } }] });
+    expect(fixture.client.rpc.mock.calls.filter(([name]) => name === "spogomi_world_cup_division_team_validations")).toHaveLength(1);
+  });
+
   it("does not hide database failures behind an empty management projection", async () => {
     const fixture = supabaseFor({ spogomi_divisions: [] }, { spogomi_divisions: { message: "division read failed" } });
     await expect(loadSpogomiManagementProjection({ supabase: fixture.supabase, event })).rejects.toMatchObject({ message: "division read failed" });

@@ -60,6 +60,27 @@ export type WorkspaceData = {
     public_name: string;
     composition_state: string;
   }>;
+  /** Persisted-only readiness snapshot; composition drafts never rewrite this projection. */
+  teamReadiness?: {
+    divisionId: string;
+    divisionType: SpogomiDivisionType;
+    available: boolean;
+    teams: Array<{
+      teamId: string;
+      divisionId: string;
+      activeCompetitorCount: number;
+      activeCompetitorIds: string[];
+      validation: {
+        valid: boolean;
+        quizProofCount: number;
+        teamChallengeSubmitted: boolean;
+        teamChallengeDecision: string;
+        teamRefereeStatus: string;
+        compositionRevision: string;
+        regulationVersion: string;
+      } | null;
+    }>;
+  } | null;
   teamReferees?: SpogomiTeamRefereePrivateProjection[];
   refereeCandidates?: SpogomiTeamRefereeCandidate[];
   teamRefereeReadiness?: SpogomiTeamRefereeReadiness;

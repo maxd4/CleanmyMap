@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { decideSpogomiTeamChallenge, loadSpogomiWorldCupDivisionTeamValidations, loadSpogomiWorldCupTeamValidation, SpogomiTeamValidationError, submitSpogomiTeamChallenge } from "./team-validation-service";
+
+const result = { valid: false, quizProofCount: 2, teamChallengeSubmitted: true, teamChallengeDecision: "pending", teamRefereeStatus: "unavailable", compositionRevision: "12", regulationVersion: "wc-v2" };
+
+describe("World Cup team validation service", () => {
+  it("preserves a failed server decision as failed without implicit approval", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: result, error: null });
+    const validation = await loadSpogomiWorldCupTeamValidation({ supabase: { rpc } as never, eventId: "event", divisionId: "world", teamId: "team" });
+    expect(validation.valid).toBe(false);
+    expect(validation.quizProofCount).toBe(2);
+    expect(rpc).toHaveBeenCalledWith("spogomi_world_cup_team_validation", { p_event_id: "event", p_division_id: "world", p_team_id: "team" });
+  });
+
+  it("fails closed when the private server projection is malformed or unavailable", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { ...result, valid: "true" }, error: null });
+    await expect(loadSpogomiWorldCupTeamValidation({ supabase: { rpc } as never, eventId: "event", divisionId: "world", teamId: "team" })).rejects.toBeInstanceOf(SpogomiTeamValidationError);
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "P0002", message: "missing" } });
+    await expect(loadSpogomiWorldCupTeamValidation({ supabase: { rpc } as never, eventId: "event", divisionId: "world", teamId: "team" })).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
+  it("loads all persisted team proof snapshots with one division-scoped RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ teamId: "team-1", validation: result }], error: null });
+    await expect(loadSpogomiWorldCupDivisionTeamValidations({ supabase: { rpc } as never, eventId: "event", divisionId: "world" })).resolves.toEqual([{ teamId: "team-1", validation: result }]);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("spogomi_world_cup_division_team_validations", { p_event_id: "event", p_division_id: "world" });
+  });
+
+  it("submits the versioned 30-minute challenge without exposing the photo path in its response", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { submissionId: "submission-1", submissionRevision: 1, submittedAt: "2026-12-02T00:00:00Z", status: "pending" }, error: null });
+    const submission = await submitSpogomiTeamChallenge({ supabase: { rpc } as never, eventId: "event", divisionId: "world", teamId: "team", actorClerkId: "member-1", photoStoragePath: "private/path", comment: "Défi réalisé.", challengeVersion: "spogomi-team-challenge-v1" });
+    expect(rpc).toHaveBeenCalledWith("spogomi_submit_team_challenge", expect.objectContaining({ p_duration_minutes: 30, p_photo_storage_path: "private/path", p_challenge_version: "spogomi-team-challenge-v1" }));
+    expect(submission).not.toHaveProperty("photoStoragePath");
+  });
+
+  it("requires the organizer decision response to match the submitted optimistic revision", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { decisionId: "decision-1", revision: 3, decision: "approved", decidedAt: "2026-12-02T00:00:00Z", actorClerkId: "organizer-1" }, error: null });
+    const decision = await decideSpogomiTeamChallenge({ supabase: { rpc } as never, eventId: "event", divisionId: "world", teamId: "team", submissionId: "submission-1", actorClerkId: "organizer-1", decision: "approved", reason: "Vérifié.", expectedDecisionRevision: 2 });
+    expect(rpc).toHaveBeenCalledWith("spogomi_decide_team_challenge", expect.objectContaining({ p_expected_decision_revision: 2 }));
+    expect(decision.revision).toBe(3);
+  });
+});

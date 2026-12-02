@@ -9,6 +9,7 @@ import {
   computeSpogomiTeamRefereeReadiness,
   formatSpogomiTeamMobilizedSummary,
 } from "@/lib/spogomi/team-referees";
+import { filterSpogomiTeamReadiness, projectSpogomiTeamReadiness, type SpogomiTeamReadinessFilter, type SpogomiTeamReadinessItem } from "@/lib/spogomi/team-readiness";
 
 type Props = {
   data: WorkspaceData;
@@ -38,6 +39,23 @@ function TeamSizeNotice({ divisionType, count, minMembers, maxMembers }: { divis
   return <p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-bold text-amber-900">{invalidWorldCup ? "World Cup : une équipe doit compter exactement 3 places avant verrouillage. Le brouillon reste modifiable." : "Casual : cette équipe est hors des bornes configurées ; le brouillon reste modifiable."}</p>;
 }
 
+const readinessLabels: Record<SpogomiTeamReadinessFilter, string> = {
+  all: "Toutes",
+  validated: "Validées",
+  awaiting: "À valider",
+  incomplete: "Incomplètes",
+  without_referee: "Sans arbitre",
+};
+const readinessDescriptions: Record<SpogomiTeamReadinessItem["label"], string> = {
+  validated: "Validée",
+  awaiting: "À valider",
+  incomplete: "Incomplète",
+  needs_review: "À examiner",
+  unavailable: "Données indisponibles",
+  informational: "Indicateurs uniquement · Casual",
+  draft: "Brouillon non enregistré",
+};
+
 function PlaceRow({ participant, teams, props }: { participant: DraftParticipant; teams: DraftTeam[]; props: Props }) {
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(participant.display_name ?? "");
@@ -53,25 +71,29 @@ function PlaceRow({ participant, teams, props }: { participant: DraftParticipant
   </div>;
 }
 
-function TeamEditor({ team, members, props, minMembers, maxMembers }: { team: DraftTeam; members: DraftParticipant[]; props: Props; minMembers: number | null; maxMembers: number | null }) {
+function TeamEditor({ team, members, props, minMembers, maxMembers, readiness }: { team: DraftTeam; members: DraftParticipant[]; props: Props; minMembers: number | null; maxMembers: number | null; readiness: SpogomiTeamReadinessItem }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(team.public_name);
   const applyName = () => { if (name.trim()) { props.onRenameTeam(team.id, name); setEditing(false); } };
   const startEditing = () => { setName(team.public_name); setEditing(true); };
   const teamReferee = (props.data.teamReferees ?? []).find((item) => item.teamId === team.id);
   const refereeDivisionId = team.division_id ?? props.activeDivisionId ?? undefined;
-  return <section className="rounded-xl border border-slate-200 bg-white/80 p-3" aria-label={`${team.public_name}, ${members.length} places`}><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1">{editing ? <label className="text-sm font-bold">Nom public de l’équipe<input aria-label={`Nom public de l’équipe ${team.team_number}`} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} disabled={props.busy || !props.compositionEditable} /></label> : <h4 className="font-black">{team.public_name}</h4>}<span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-bold">{members.length} place(s)</span><p className="mt-1 text-xs font-semibold text-slate-700">{formatSpogomiTeamMobilizedSummary(props.divisionType, members.length)}</p></div>{editing ? <div className="flex gap-2"><CmmButton type="button" size="sm" tone="primary" disabled={props.busy || !name.trim()} onClick={applyName}>Appliquer</CmmButton><CmmButton type="button" size="sm" tone="secondary" disabled={props.busy} onClick={() => { setName(team.public_name); setEditing(false); }}>Annuler</CmmButton></div> : <CmmButton type="button" size="sm" tone="secondary" disabled={props.busy || !props.compositionEditable || team.composition_state !== "draft"} onClick={startEditing}>Renommer</CmmButton>}</div><TeamSizeNotice divisionType={props.divisionType} count={members.length} minMembers={minMembers} maxMembers={maxMembers} /><SpogomiTeamRefereeSlot teamId={team.id} teamName={team.public_name} divisionId={refereeDivisionId} divisionType={props.divisionType} status={teamReferee?.status ?? "to_assign"} refereeDisplayName={teamReferee?.refereeDisplayName ?? null} refereeClerkId={teamReferee?.refereeClerkId ?? null} conflictReason={teamReferee?.conflictReason ?? null} showIdentity={true} editable={Boolean(props.onAssignTeamReferee)} busy={props.busy} candidates={props.data.refereeCandidates ?? []} onAssign={props.onAssignTeamReferee && refereeDivisionId ? (clerkId) => props.onAssignTeamReferee?.(team.id, refereeDivisionId, clerkId) : undefined} onRevoke={props.onRevokeTeamReferee && refereeDivisionId ? () => props.onRevokeTeamReferee?.(team.id, refereeDivisionId) : undefined} /><div className="mt-3 space-y-2">{members.length ? members.map((participant) => <PlaceRow key={`${participant.id}-${participant.display_name ?? ""}`} participant={participant} teams={props.draft.teams} props={props} />) : <p className="text-sm text-slate-600">Équipe vide : vous pouvez y affecter une place.</p>}</div></section>;
+  const readinessLabel = readiness.staleDraft ? `Brouillon modifié · état enregistré : ${readinessDescriptions[readiness.label]}` : readinessDescriptions[readiness.label];
+  return <section className="rounded-xl border border-slate-200 bg-white/80 p-3" aria-label={`${team.public_name}, ${members.length} places`}><div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1">{editing ? <label className="text-sm font-bold">Nom public de l’équipe<input aria-label={`Nom public de l’équipe ${team.team_number}`} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} disabled={props.busy || !props.compositionEditable} /></label> : <h4 className="font-black">{team.public_name}</h4>}<span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-bold">{members.length} place(s)</span><p className="mt-1 text-xs font-semibold text-slate-700">{formatSpogomiTeamMobilizedSummary(props.divisionType, members.length)}</p></div>{editing ? <div className="flex gap-2"><CmmButton type="button" size="sm" tone="primary" disabled={props.busy || !name.trim()} onClick={applyName}>Appliquer</CmmButton><CmmButton type="button" size="sm" tone="secondary" disabled={props.busy} onClick={() => { setName(team.public_name); setEditing(false); }}>Annuler</CmmButton></div> : <CmmButton type="button" size="sm" tone="secondary" disabled={props.busy || !props.compositionEditable || team.composition_state !== "draft"} onClick={startEditing}>Renommer</CmmButton>}</div><div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2"><p className="text-xs font-black text-slate-900">{readinessLabel}{readiness.persisted ? ` · ${readiness.activeCompetitorCount} compétiteur(s) actifs enregistrés` : ""}</p>{readiness.reasons.map((reason) => <p key={reason} className="mt-1 text-xs text-slate-700">{reason}</p>)}</div><TeamSizeNotice divisionType={props.divisionType} count={members.length} minMembers={minMembers} maxMembers={maxMembers} /><SpogomiTeamRefereeSlot teamId={team.id} teamName={team.public_name} divisionId={refereeDivisionId} divisionType={props.divisionType} status={teamReferee?.status ?? "to_assign"} refereeDisplayName={teamReferee?.refereeDisplayName ?? null} refereeClerkId={teamReferee?.refereeClerkId ?? null} conflictReason={teamReferee?.conflictReason ?? null} showIdentity={true} editable={Boolean(props.onAssignTeamReferee)} busy={props.busy} candidates={props.data.refereeCandidates ?? []} onAssign={props.onAssignTeamReferee && refereeDivisionId ? (clerkId) => props.onAssignTeamReferee?.(team.id, refereeDivisionId, clerkId) : undefined} onRevoke={props.onRevokeTeamReferee && refereeDivisionId ? () => props.onRevokeTeamReferee?.(team.id, refereeDivisionId) : undefined} /><div className="mt-3 space-y-2">{members.length ? members.map((participant) => <PlaceRow key={`${participant.id}-${participant.display_name ?? ""}`} participant={participant} teams={props.draft.teams} props={props} />) : <p className="text-sm text-slate-600">Équipe vide : vous pouvez y affecter une place.</p>}</div></section>;
 }
 
 export function SpogomiManualTeamEditor(props: Props) {
   const [teamName, setTeamName] = useState("");
   const [placeLabel, setPlaceLabel] = useState("");
+  const [readinessFilter, setReadinessFilter] = useState<SpogomiTeamReadinessFilter>("all");
   const participants = props.draft.participants;
   const teams = props.draft.teams;
   const minMembers = props.data.divisions.find((division) => division.id === props.activeDivisionId)?.team_size_config?.casual?.minMembers ?? props.data.event.team_size_config?.casual?.minMembers ?? null;
   const maxMembers = props.data.divisions.find((division) => division.id === props.activeDivisionId)?.team_size_config?.casual?.maxMembers ?? props.data.event.team_size_config?.casual?.maxMembers ?? null;
   const unassigned = participants.filter((participant) => !participant.team_id);
   const persistedTeams = teams.filter((team) => !team.id.startsWith("local-team-"));
+  const readinessProjection = projectSpogomiTeamReadiness({ divisionType: props.divisionType, teams: teams.map((team) => ({ id: team.id, currentCompetitorIds: participants.filter((participant) => participant.team_id === team.id && participant.registration_status === "registered").map((participant) => participant.id) })), persisted: props.data.teamReadiness ?? null, refereeAssignments: props.data.teamReferees ?? [], casualMinimumMembers: minMembers });
+  const filteredTeams = filterSpogomiTeamReadiness(teams, readinessProjection.items, readinessFilter);
   const refereeReadiness = computeSpogomiTeamRefereeReadiness({
     teams: persistedTeams,
     assignments: (props.data.teamReferees ?? []).filter(
@@ -131,9 +153,20 @@ export function SpogomiManualTeamEditor(props: Props) {
           ) : null}
         </div>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-2">
-        {teams.map((team) => <TeamEditor key={`${team.id}-${team.public_name}`} team={team} members={participants.filter((participant) => participant.team_id === team.id)} props={props} minMembers={minMembers} maxMembers={maxMembers} />)}
-      </div>
+      <section aria-label="Filtres de préparation des équipes" className="space-y-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les équipes">
+          {(["all", "validated", "awaiting", "incomplete", "without_referee"] as const).map((filter) => {
+            const count = readinessProjection.counts[filter === "without_referee" ? "withoutReferee" : filter];
+            return <button key={filter} type="button" aria-pressed={readinessFilter === filter} onClick={() => setReadinessFilter(filter)} className={`min-h-10 rounded-full border px-3 py-2 text-sm font-bold ${readinessFilter === filter ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}>{readinessLabels[filter]} <span aria-label={`${count} équipes`}>({count})</span></button>;
+          })}
+        </div>
+        {props.data.teamReadiness?.available === false && props.divisionType === "world_cup" ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Les preuves de validation World Cup sont indisponibles. Aucune équipe n’est présentée comme validée; la liste des équipes et les autres opérations restent accessibles.</p> : null}
+        {props.draft.teams.some((team) => !team.id.startsWith("local-team-") && team.composition_state !== "draft") ? <p className="text-xs text-slate-700">Les équipes verrouillées restent visibles; leurs compositions ne sont pas modifiées par ces filtres.</p> : null}
+        <div className="grid gap-3 md:grid-cols-2">
+          {filteredTeams.map((team) => <TeamEditor key={`${team.id}-${team.public_name}`} team={team} members={participants.filter((participant) => participant.team_id === team.id)} props={props} minMembers={minMembers} maxMembers={maxMembers} readiness={readinessProjection.items.find((item) => item.teamId === team.id)!} />)}
+          {!filteredTeams.length ? <p className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-slate-700">Aucune équipe ne correspond à ce filtre.</p> : null}
+        </div>
+      </section>
     </div>
   );
 }
