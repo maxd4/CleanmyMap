@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createInitialFormState } from "../payload";
-import type { ActionMaterialSuggestion } from "@/lib/actions/preparation-contract";
 import {
   actionWorkflowStateLabel,
   buildPublicationSummary,
@@ -122,28 +121,37 @@ describe("sanitizePreActionForm", () => {
 });
 
 describe("buildPublicationSummary", () => {
-  it("preserves optional planning context in the canonical pre-action payload summary", () => {
+  it("renders only the compact fields needed to review publication", () => {
     const form = createInitialFormState("Maxence", "action");
+    form.actionTitle = "Cleanwalk du samedi";
+    form.actionDate = "2026-09-20";
+    form.meetingTime = "09:00";
+    form.departureTime = "09:15";
+    form.departureLocationLabel = "Place de la mairie";
+    form.organizerName = "Association locale";
     const summary = buildPublicationSummary({
       ...form,
       plannedObjective: "nettoyage" as const,
       placeType: "parc",
       estimatedDifficulty: "facile" as const,
     });
-    expect(summary.find((item) => item.label === "Itinéraire")?.value).toContain("Boucle");
+    expect(summary).toEqual([
+      { label: "Titre", value: "Cleanwalk du samedi" },
+      { label: "Date / heure", value: "2026-09-20 · rendez-vous 09:00 · départ 09:15" },
+      { label: "Lieu", value: "Place de la mairie" },
+      { label: "Organisateur", value: "Association locale" },
+    ]);
   });
 
-  it("keeps the structured checklist and renders canonical material labels", () => {
+  it("maps the same compact summary from persisted action data", () => {
     const form = {
       ...createInitialFormState("Maxence", "action"),
       actionTitle: "Nettoyage test",
       actionDate: "2026-09-20",
+      meetingTime: "10:00",
+      departureTime: "10:15",
+      organizerName: "Association test",
       departureLocationLabel: "Place de la mairie",
-      suggestedMaterials: ["gloves", "grabbers"] as ActionMaterialSuggestion[],
-      preparationChecklist: [
-        { key: "materials_checked", label: "Matériel vérifié", checked: true },
-        { key: "briefing", label: "Briefing", checked: false },
-      ],
     };
     const formSummary = buildPublicationSummary(form);
     const persistedSummary = buildPublicationSummary({
@@ -155,24 +163,19 @@ describe("buildPublicationSummary", () => {
       departureLocationLabel: "Place de la mairie",
       arrivalLocationLabel: "Place de la mairie",
       volunteersCount: 0,
+      organizerName: "Association test",
       preparationData: {
         actionTitle: "Nettoyage test",
+        organizerName: "Association test",
         actionDate: "2026-09-20",
+        meetingTime: "10:00",
+        departureTime: "10:15",
         pointDeRendezVous: "Place de la mairie",
-        suggestedMaterials: ["gloves", "grabbers"],
-        preparationChecklist: [
-          { key: "materials_checked", label: "Matériel vérifié", checked: true },
-          { key: "briefing", label: "Briefing", checked: false },
-        ],
       },
     } as never);
 
-    expect(formSummary.find((item) => item.label === "Préparation")?.value)
-      .toContain("Suggestions rapides : Gants, Pinces");
-    expect(formSummary.find((item) => item.label === "Préparation")?.value)
-      .toContain("Checklist : 1/2 vérifiée(s)");
-    expect(persistedSummary.find((item) => item.label === "Préparation"))
-      .toEqual(formSummary.find((item) => item.label === "Préparation"));
+    expect(formSummary).toHaveLength(4);
+    expect(persistedSummary).toEqual(formSummary);
   });
 
   it("derives the read-only action state from canonical persisted fields", () => {
@@ -199,7 +202,7 @@ describe("buildPublicationSummary", () => {
     expect(actionWorkflowStateLabel(source as never)).toBe(expected);
   });
 
-  it("maps the canonical published action to the final recap", () => {
+  it("does not add route, weather, or logistics details to the quick recap", () => {
     const summary = buildPublicationSummary({
       id: "action-42",
       actionDate: "2026-09-20",
@@ -209,7 +212,11 @@ describe("buildPublicationSummary", () => {
       departureLocationLabel: "Place de la mairie",
       arrivalLocationLabel: "Quai de Seine",
       volunteersCount: 8,
+      organizerName: "Association locale",
       preparationData: {
+        actionTitle: "Cleanwalk publiée",
+        meetingTime: "09:00",
+        departureTime: "09:15",
         volunteersExpected: 8,
         safetyInstructions: "Rester en groupe.",
         logisticsNotes: "Vérifier l'autorisation du lieu.",
@@ -227,17 +234,15 @@ describe("buildPublicationSummary", () => {
       },
     } as never);
 
-    expect(summary).toEqual(expect.arrayContaining([
-      { label: "Itinéraire", value: "Place de la mairie → Quai de Seine · 2 groupe(s)" },
-      { label: "Date / heure", value: "2026-09-20 · 09:00 · à 11:00" },
-      { label: "Météo", value: "Non disponible dans les données canoniques de cette action" },
-      { label: "Informations logistiques", value: "Vérifier l'autorisation du lieu." },
-      { label: "Bénévoles recherchés", value: "8" },
-      { label: "Consignes principales", value: "Rester en groupe." },
-    ]));
+    expect(summary).toEqual([
+      { label: "Titre", value: "Cleanwalk publiée" },
+      { label: "Date / heure", value: "2026-09-20 · rendez-vous 09:00 · départ 09:15" },
+      { label: "Lieu", value: "Place de la mairie" },
+      { label: "Organisateur", value: "Association locale" },
+    ]);
   });
 
-  it("states when weather and Paris formalities are not part of the canonical data", () => {
+  it("uses safe placeholders for missing quick-review values", () => {
     const form = createInitialFormState("Maxence", "action");
     const summary = buildPublicationSummary({
       ...form,
@@ -246,7 +251,7 @@ describe("buildPublicationSummary", () => {
       actionDate: "2026-09-20",
     });
 
-    expect(summary.find((item) => item.label === "Météo")?.value).toContain("Non disponible");
-    expect(summary.find((item) => item.label === "Informations logistiques")?.value).toContain("à vérifier");
+    expect(summary.find((item) => item.label === "Titre")?.value).toBe("Nettoyage test");
+    expect(summary.find((item) => item.label === "Organisateur")?.value).toBe("Organisateur à renseigner");
   });
 });

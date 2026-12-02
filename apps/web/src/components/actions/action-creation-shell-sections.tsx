@@ -1,65 +1,51 @@
-import { CheckCircle2, CloudSun, ClipboardList, Map, Navigation, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { ClipboardList, Map } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { RouteSection } from "@/components/sections/rubriques/route";
 import { WeatherSection } from "@/components/sections/rubriques/weather/weather-section";
 import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
 import { ACTION_CREATION_SECTION_LABELS, type ActionCreationSectionState } from "@/lib/actions/action-creation-sections";
 import type { ActionCreationPanelId, ActionCreationSectionId, ActionCreationSpace, ActionCreationSubsectionId } from "@/lib/actions/action-creation-routes";
-import { CmmCard } from "@/components/ui/cmm-card";
-import { isRouteInterventionMode } from "@/lib/actions/intervention-mode";
+import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { ActionLifecycleNavigation, ActionCreationSectionNavigation } from "./action-creation-shell-navigation";
 import { ActionBeforeDeclarationForm } from "./action-declaration/before/form";
 import { PageHeader } from "@/components/ui/page-header";
 import type { ActionCreationSharedViewProps } from "./action-creation-shell.types";
-import type { FormState } from "./action-declaration/model";
 
-function ActionCreationContextPreview({
-  fr,
-  actionId,
-  form,
-  activeSection,
-}: {
-  fr: boolean;
-  actionId: string | null;
-  form: Partial<FormState>;
-  activeSection: ActionCreationSectionId;
-}) {
-  const valueOrFallback = (value: string | undefined, fallback: string) => value?.trim() || fallback;
-  return (
-    <aside className="space-y-4" aria-label={fr ? "Aperçu contextuel de l’action" : "Action context preview"} data-testid="action-creation-context-preview">
-      <CmmCard tone="emerald" variant="outlined" size="md">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700">{fr ? "Aperçu" : "Preview"}</p><h2 className="mt-1 text-lg font-black text-emerald-950">{valueOrFallback(form.actionTitle, fr ? "Votre action" : "Your action")}</h2></div><Map size={20} className="text-emerald-600" aria-hidden="true" /></div>
-          <dl className="space-y-3 text-sm">
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{fr ? "Objectif" : "Objective"}</dt><dd className="mt-1 text-emerald-950">{valueOrFallback(form.shortDescription, fr ? "À préciser" : "To specify")}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{fr ? "Lieu" : "Place"}</dt><dd className="mt-1 text-emerald-950">{valueOrFallback(form.departureLocationLabel || form.locationLabel, fr ? "À préciser" : "To specify")}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Date</dt><dd className="mt-1 text-emerald-950">{valueOrFallback(form.actionDate, fr ? "À préciser" : "To specify")}</dd></div>
-            <div><dt className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{fr ? "Organisateur" : "Organizer"}</dt><dd className="mt-1 text-emerald-950">{valueOrFallback(form.organizerName, fr ? "À préciser" : "To specify")}</dd></div>
-          </dl>
-          <div className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900/75"><CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /><span>{fr ? `Étape active : ${ACTION_CREATION_SECTION_LABELS[activeSection].fr}. Les modifications restent sur la même action.` : `Active step: ${ACTION_CREATION_SECTION_LABELS[activeSection].en}. Changes stay on the same action.`}</span></div>
-          {actionId ? <p className="text-xs font-mono text-emerald-900/55">{fr ? "Référence" : "Reference"}: {actionId}</p> : null}
-        </div>
-      </CmmCard>
-      <CmmCard tone="emerald" variant="muted" size="sm"><div className="flex items-start gap-2 text-sm text-emerald-900/75"><Users size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /><p>{fr ? "Vous pouvez changer d’étape à tout moment. Une étape incomplète reste à compléter." : "You can change steps at any time. An incomplete step remains to be completed."}</p></div></CmmCard>
-    </aside>
-  );
+const DEFINITION_FIELDS = new Set([
+  "actionTitle", "actionDate", "associationName", "organizerType", "departureLocationLabel",
+  "meetingTime", "departureTime", "durationMinutes", "volunteersCount", "volunteerParticipation",
+]);
+
+function OnDemandDisclosure({ summary, defaultOpen = false, children }: { summary: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [activated, setActivated] = useState(defaultOpen);
+  return <CmmDisclosure
+    summary={summary}
+    open={open}
+    onToggle={(nextOpen) => {
+      setOpen(nextOpen);
+      if (nextOpen) setActivated(true);
+    }}
+    tone="emerald"
+    size="sm"
+  >{activated ? children : null}</CmmDisclosure>;
 }
+
 export function ActionCreationSectionContent({
   activeSection,
   initialSubsection,
-  formSnapshot,
   initialPanel,
   onNavigateSection,
   ...viewProps
 }: ActionCreationSharedViewProps & {
   activeSection: ActionCreationSectionId;
   initialSubsection?: ActionCreationSubsectionId;
-  formSnapshot: Partial<FormState>;
   initialPanel: ActionCreationPanelId;
   onNavigateSection: (section: ActionCreationSectionId) => void;
 }) {
   const { currentActionId, formProps, preparationContext, formalitiesReadiness, localDevAuth, draftContext, onFormChange, onActionPersisted, onFormalitiesReadiness, onPassToComplete, onPreparationSelection, actionBar, draftResetVersion } = viewProps;
   const routeRequested = initialPanel === "itineraire" || initialSubsection === "route";
+  const weatherRequested = initialPanel === "meteo";
   return (
     <div className="space-y-4">
       <ActionBeforeDeclarationForm
@@ -67,7 +53,7 @@ export function ActionCreationSectionContent({
         {...formProps}
         actionBar={actionBar}
         onEditDefinition={(field) => {
-          const targetSection = field === "arrivalLocationLabel" ? "preparer" : "definir";
+          const targetSection = field === undefined || DEFINITION_FIELDS.has(field) ? "definir" : "preparer";
           if (targetSection !== activeSection) onNavigateSection(targetSection);
         }}
         initialActionId={currentActionId}
@@ -82,25 +68,15 @@ export function ActionCreationSectionContent({
       />
       {activeSection === "preparer" ? (
         <div data-active-subsection={initialSubsection ?? "terrain"}>
-          <div className={`grid gap-4 ${routeRequested ? "" : "xl:grid-cols-2"}`}>
-            <CmmCard tone="emerald" variant="glass" size="lg" className={routeRequested ? "xl:col-span-2" : undefined}>
-              <div className="space-y-3">
-                <div className="flex items-center gap-2"><Navigation size={18} className="text-emerald-700" aria-hidden="true" /><h3 className="text-lg font-black text-emerald-950">Carte et itinéraire</h3></div>
-                {(() => {
-                  const selectedMode = formSnapshot.interventionMode?.mode ?? (formSnapshot.operationalRoute ? "itinerary" : "fixed_area");
-                  return isRouteInterventionMode(selectedMode)
-                    ? <EffectiveAuthStateProvider localDevAuth={localDevAuth}><RouteSection actionId={currentActionId} /></EffectiveAuthStateProvider>
-                    : <p data-testid="fixed-area-route-state" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-950">Mode zone fixe actif : la carte et le rendez-vous suffisent. Le planificateur d’itinéraire reste fermé.</p>;
-                })()}
-              </div>
-            </CmmCard>
-            <CmmCard tone="emerald" variant="glass" size="lg" className={routeRequested ? "xl:col-span-2" : undefined}>
-              <div className="space-y-3">
-                <div className="flex items-center gap-2"><CloudSun size={18} className="text-emerald-700" aria-hidden="true" /><h3 className="text-lg font-black text-emerald-950">Météo et créneau</h3></div>
-                <WeatherSection draftContext={draftContext} preparationContext={preparationContext} onEditActionContext={() => onNavigateSection("definir")} canonicalActionContext compactSummary onPreparationSelection={onPreparationSelection} territoryPreference={viewProps.territoryPreference} />
-              </div>
-            </CmmCard>
-          </div>
+          <section aria-label="Options avancées" className="space-y-2">
+            <h3 className="text-base font-black text-emerald-950">Options avancées</h3>
+            <OnDemandDisclosure key={routeRequested ? "route-requested" : "route-idle"} summary="Planificateur d’itinéraire" defaultOpen={routeRequested}>
+              <EffectiveAuthStateProvider localDevAuth={localDevAuth}><RouteSection actionId={currentActionId} /></EffectiveAuthStateProvider>
+            </OnDemandDisclosure>
+            <OnDemandDisclosure key={weatherRequested ? "weather-requested" : "weather-idle"} summary="Prévisions météo" defaultOpen={weatherRequested}>
+              <WeatherSection draftContext={draftContext} preparationContext={preparationContext} onEditActionContext={() => onNavigateSection("definir")} canonicalActionContext compactSummary onPreparationSelection={onPreparationSelection} territoryPreference={viewProps.territoryPreference} />
+            </OnDemandDisclosure>
+          </section>
         </div>
       ) : null}
     </div>
@@ -110,7 +86,6 @@ export function ActionCreationSectionsView({
   state,
   fr,
   content,
-  formSnapshot,
   currentActionId,
   activeSpace,
   transitionError,
@@ -121,7 +96,6 @@ export function ActionCreationSectionsView({
   state: ActionCreationSectionState;
   fr: boolean;
   content: ReactNode;
-  formSnapshot: Partial<FormState>;
   currentActionId: string | null;
   activeSpace: ActionCreationSpace;
   transitionError: string | null;
@@ -136,19 +110,14 @@ export function ActionCreationSectionsView({
     <div data-testid="action-creation-shell" data-workflow-section={activeSection} className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ECF8EF] via-white to-[#F7FCF8] px-3 py-4 md:px-5 md:py-6">
       <div className="pointer-events-none absolute inset-0 exhaustive-only"><div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-emerald-200/45 blur-[110px]" /><div className="absolute right-0 top-8 h-80 w-80 rounded-full bg-emerald-100/50 blur-[120px]" /></div>
       <div className="cmm-page-width relative space-y-5">
-        <PageHeader tone="emerald" title={fr ? "Organiser une action" : "Organize an action"} subtitle={fr ? "Définissez votre action, puis préparez-la et publiez-la." : "Define your action, then prepare and publish it."} />
+        <PageHeader tone="emerald" title={fr ? "Organiser une action" : "Organize an action"} />
         <ActionLifecycleNavigation actionId={currentActionId} activeSpace={activeSpace} fr={fr} searchParams={actionCreationSearchParams} onSelectSpace={onSelectSpace} />
         <ActionCreationSectionNavigation state={state} fr={fr} onSelect={onSelect} />
         {transitionError ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">{transitionError}</p> : null}
         <main aria-labelledby={`action-creation-section-${activeSection}`} className="min-w-0 space-y-4">
-          <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700" aria-hidden="true">{icon}</span><div><h2 id={`action-creation-section-${activeSection}`} className="text-xl font-black text-emerald-950">{labels[fr ? "fr" : "en"]}</h2><p className="cmm-text-body cmm-text-primary mt-1">{labels.description[fr ? "fr" : "en"]}</p></div></div>
+          <div className="flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700" aria-hidden="true">{icon}</span><h2 id={`action-creation-section-${activeSection}`} className="text-xl font-black text-emerald-950">{labels[fr ? "fr" : "en"]}</h2></div>
           {content}
         </main>
-        {activeSection === "preparer" ? (
-          <div className="max-w-5xl">
-            <ActionCreationContextPreview fr={fr} actionId={currentActionId} form={formSnapshot} activeSection={activeSection} />
-          </div>
-        ) : null}
       </div>
     </div>
   );

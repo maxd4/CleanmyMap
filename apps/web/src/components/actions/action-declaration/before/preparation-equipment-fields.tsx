@@ -108,7 +108,7 @@ function EquipmentSummary({
   );
 }
 
-export function PreparationEquipmentFields({ form, updateField }: BaseSectionProps) {
+export function PreparationEquipmentFields({ form, updateField, includeBringSection = true }: BaseSectionProps & { includeBringSection?: boolean }) {
   const providedMaterialsError = characterLimitError(form.materialsProvided, "Le matériel fourni", PREPARATION_FIELD_LIMITS.materialsProvided);
   const weatherRequest = createActionPreparationWeatherRequest({
     actionDate: form.actionDate,
@@ -148,14 +148,14 @@ export function PreparationEquipmentFields({ form, updateField }: BaseSectionPro
 
   return (
     <div className="space-y-4" data-testid="preparation-equipment-fields">
-      <section aria-labelledby="before-materials-bring-title" className="space-y-3">
+      {includeBringSection ? <section aria-labelledby="before-materials-bring-title" className="space-y-3">
         <h3 id="before-materials-bring-title" className="text-sm font-bold text-emerald-950">À apporter</h3>
         <PreparationMaterialFields form={form} updateField={updateField} />
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3" data-testid="preparation-waste-recommendations">
           <p className="cmm-text-caption font-bold uppercase tracking-wide text-emerald-800">Conseils liés aux déchets attendus</p>
           <ChecklistLines values={wasteRecommendations} empty={form.wasteCategories?.length ? "Aucun conseil matériel supplémentaire pour les catégories choisies." : "Renseignez les catégories attendues pour afficher les conseils du catalogue."} />
         </div>
-      </section>
+      </section> : null}
 
       <section aria-labelledby="before-materials-provided-title" className="space-y-3 border-t border-slate-200 pt-4">
         <h3 id="before-materials-provided-title" className="text-sm font-bold text-sky-950">Fourni sur place</h3>

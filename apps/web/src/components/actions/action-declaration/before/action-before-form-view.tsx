@@ -82,9 +82,7 @@ export function ActionBeforeFormView({
         <ActionBeforePersistenceStatus status={persistenceStatus} onRetry={onRetryDraftLoad} />
         {sectioned ? null : <CmmCard tone="emerald" variant="default" size="md"><h2 className="text-xl font-black tracking-tight text-emerald-950">Préparer une action future</h2></CmmCard>}
         <form onSubmit={(event) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(event); }} className="space-y-3">
-          <div className="flex justify-end">
-            <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} />
-          </div>
+          {activeSection !== "preparer" ? <div className="flex justify-end"><ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} /></div> : null}
           {sectioned ? (
             <ActionBeforeSectionedContent
               activeSection={activeSection}

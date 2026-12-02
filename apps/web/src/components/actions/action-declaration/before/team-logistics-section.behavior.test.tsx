@@ -49,63 +49,45 @@ afterEach(() => {
 });
 
 describe("TeamLogisticsSection", () => {
-  it("keeps the call-list entry point informational before save and loads the shared registry after an actionId arrives", async () => {
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
-      if (String(url).includes("/form-editors")) {
-        return new Response(JSON.stringify({
-          actionId: "action-after-save",
-          actionPhase: "pre_action",
-          editorIds: [],
-        }), { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-      if (String(url).includes("attendance-registry")) {
-        return new Response(JSON.stringify({
-          actionId: "action-after-save",
-          entries: [],
-          declared: { total: null, adults: null, retired: null, children: null },
-          canMarkPresent: false,
-        }), { status: 200, headers: { "Content-Type": "application/json" } });
-      }
-      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const form = createInitialFormState("Organisateur", "action");
-
-    renderTeam(form);
-    expect(host.querySelector("#team-logistics-attendance-registry")?.textContent).toContain("accessible après l’enregistrement de l’action");
-    expect(host.querySelector('[data-testid="action-attendance-registry-preparation"]')).toBeNull();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("attendance-registry"))).toBe(false);
-
-    renderTeam(form, [], "action-after-save");
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(host.querySelector('[data-testid="action-attendance-registry-preparation"]')).not.toBeNull();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/actions/action-after-save/attendance-registry"))).toBe(true);
-  });
-
-  it("shows four named main disclosures and keeps essential safety guidance visible", () => {
+  it("shows common materials and participant message directly while keeping management panels closed", () => {
     renderTeam(createInitialFormState("Organisateur", "action"));
 
-    const mainDisclosures = ["coordination", "equipment", "safety", "flow"].map((name) =>
+    expect(host.querySelectorAll("#before-materials-complement")).toHaveLength(1);
+    expect(host.querySelectorAll("#before-participant-message")).toHaveLength(1);
+    expect(host.querySelectorAll("#team-logistics-attendance-registry")).toHaveLength(0);
+    expect(host.querySelector("#team-logistics-invitations summary")?.textContent).toBe("Invitations");
+    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).toBe("Coordination et partenaires");
+    expect(host.querySelector("#team-logistics-equipment summary")?.textContent).toBe("Matériel avancé");
+    expect(Array.from(host.querySelectorAll<HTMLDetailsElement>("#team-logistics-section details")).every((item) => !item.open)).toBe(true);
+    expect(host.querySelector('[data-testid="common-material-choices"]')?.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
+  });
+
+  it("keeps safety guidance inside its collapsed, context-sensitive panel", () => {
+    renderTeam(createInitialFormState("Organisateur", "action"));
+
+    const mainDisclosures = ["coordination", "invitations", "equipment", "safety", "flow"].map((name) =>
       host.querySelector<HTMLDetailsElement>(`#team-logistics-${name}`),
     ).filter((item): item is HTMLDetailsElement => item !== null);
     expect(mainDisclosures.map((item) => item.id)).toEqual([
       "team-logistics-coordination",
+      "team-logistics-invitations",
       "team-logistics-equipment",
       "team-logistics-safety",
       "team-logistics-flow",
     ]);
     expect(mainDisclosures.map((item) => item.querySelector("summary")?.textContent?.trim())).toEqual([
-      expect.stringContaining("Coordination et participants"),
-      expect.stringContaining("Matériel et équipements"),
+      "Coordination et partenaires",
+      "Invitations",
+      "Matériel avancé",
       expect.stringContaining("Sécurité et accessibilité"),
-      expect.stringContaining("Logistique et déroulement"),
+      "Logistique et checklist",
     ]);
     expect(mainDisclosures.every((item) => !item.open)).toBe(true);
-    expect(host.textContent).toContain("Ne ramasser que les déchets identifiés et sûrs");
-    expect(host.textContent).toContain("Ne pas toucher aux objets dangereux");
-    const essentialRule = Array.from(host.querySelectorAll("li")).find((item) => item.textContent?.includes("Ne pas toucher aux objets dangereux"));
+    expect(host.textContent).toContain("Ne ramasser que les déchets clairement identifiés");
+    expect(host.textContent).toContain("Ne pas toucher aux seringues");
+    const essentialRule = Array.from(host.querySelectorAll("li")).find((item) => item.textContent?.includes("Ne pas toucher aux seringues"));
     expect(essentialRule).not.toBeNull();
-    expect(essentialRule?.closest("details")).toBeNull();
+    expect(essentialRule?.closest("#team-logistics-safety")).not.toBeNull();
     const safetyPanel = host.querySelector<HTMLDetailsElement>("#team-logistics-safety");
     expect(safetyPanel?.querySelector("summary")?.textContent).toContain("Sécurité et accessibilité");
     const fullGuideSummary = Array.from(safetyPanel?.querySelectorAll("summary") ?? [])
@@ -116,28 +98,20 @@ describe("TeamLogisticsSection", () => {
     expect(host.querySelectorAll("#before-volunteer-registration-title")).toHaveLength(1);
   });
 
-  it("summarizes declared partners, organizer accounts, invitees, and expected headcount separately", () => {
+  it("does not repeat zero counts or long coordination explanations", () => {
     const form = createInitialFormState("Lycée Ellipse", "action");
     form.organizerName = "Lycée Ellipse";
-    form.volunteersCount = "50";
     form.organizerAccounts = "account-1";
-    form.participantAccounts = ["member-1", "member-2"];
     form.organizationalRelations = {
       ...form.organizationalRelations,
       partners: [{ organizerType: "association", name: "Association locale", role: "logistics" }],
     };
     renderTeam(form);
 
-    const summary = host.querySelector("#team-logistics-coordination summary")?.textContent ?? "";
-    expect(summary).toContain("1 partenaire déclaré");
-    expect(summary).toContain("1 compte organisateur sélectionné");
-    expect(summary).toContain("2 membres sélectionnés pour invitation");
-    expect(summary).toContain("Effectif attendu : 50 (prévision)");
-    expect(host.textContent).toContain("Lycée Ellipse");
-    expect(host.textContent).toContain("Alex Martin");
-    expect(host.textContent).toContain("Les partenaires déclarés décrivent l’organisation et n’accordent pas d’accès");
-    expect(host.textContent).toContain("ne confirment ni inscription ni présence");
-    expect(host.textContent).toContain("les responsabilités terrain s’appuient sur les participations confirmées");
+    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).toBe("Coordination et partenaires");
+    expect(host.querySelector("#team-logistics-invitations summary")?.textContent).toBe("Invitations");
+    expect(host.textContent).not.toContain("1 partenaire déclaré");
+    expect(host.querySelector("#team-logistics-coordination summary")?.textContent).not.toContain("Lycée Ellipse");
   });
 
   it("opens the disclosure that contains a field validation issue", () => {
@@ -148,7 +122,7 @@ describe("TeamLogisticsSection", () => {
     expect(host.querySelector<HTMLDetailsElement>("#team-logistics-coordination")?.open).toBe(false);
   });
 
-  it("shows contextual school and multiple-zone preparation guidance without inferring attendance", () => {
+  it("keeps contextual school and multi-zone explanations out of the quick form", () => {
     const form = createInitialFormState("Lycée", "action");
     form.organizerType = "school";
     form.actionContext = "school";
@@ -156,9 +130,7 @@ describe("TeamLogisticsSection", () => {
     form.interventionMode = { mode: "multi_zone" } as FormState["interventionMode"];
     renderTeam(form);
 
-    expect(host.textContent).toContain("pas des obligations légales universelles");
-    expect(host.textContent).toContain("Plusieurs groupes ou zones");
-    expect(host.textContent).toContain("Aucun nombre de groupes ni de personnes présentes n’est déduit automatiquement");
+    expect(host.querySelector<HTMLDetailsElement>("#team-logistics-safety")?.open).toBe(false);
   });
 
   it("does not infer a school group from the organizer type alone", () => {
@@ -171,16 +143,12 @@ describe("TeamLogisticsSection", () => {
     expect(host.textContent).not.toContain("ne déduisent ni présence ni nombre de mineurs");
   });
 
-  it.each([
-    ["fixed_area", "Zone fixe : repérer les accès piétons"],
-    ["itinerary", "Itinéraire : parcourir les traversées"],
-    ["multi_zone", "Plusieurs groupes ou zones : convenir des limites"],
-  ] as const)("shows only the terrain prompt for %s mode", (mode, prompt) => {
+  it.each(["fixed_area", "itinerary", "multi_zone"] as const)("keeps mode-specific safety details behind the safety panel for %s", (mode) => {
     const form = createInitialFormState("Organisateur", "action");
     form.interventionMode = { mode, version: "intervention-mode-v1" };
     renderTeam(form);
 
-    expect(host.textContent).toContain(prompt);
+    expect(host.querySelector<HTMLDetailsElement>("#team-logistics-safety")?.open).toBe(false);
   });
 
   it("opens accessibility details for validation and invalidates route evidence when the alternative changes", () => {

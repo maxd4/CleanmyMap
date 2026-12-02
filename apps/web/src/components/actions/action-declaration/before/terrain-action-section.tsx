@@ -28,22 +28,22 @@ export function TerrainActionSection({
   onEditDefinition,
   actionId,
 }: BaseSectionProps & { onEditDefinition?: () => void }) {
-  const [mobilePanel, setMobilePanel] = useState<"map" | "settings">("settings");
+  const [mobilePanel, setMobilePanel] = useState<"map" | "settings">("map");
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const [gpxBusy, setGpxBusy] = useState(false);
   const [gpxError, setGpxError] = useState<string | null>(null);
   const mode = form.interventionMode?.mode ?? (form.operationalRoute ? "itinerary" : "fixed_area");
   return (
-    <CmmCard tone="emerald" variant="glass" size="lg">
-      <div className="space-y-5">
-        <SectionLabel icon={MapPinned} title="Carte et parcours" />
+    <CmmCard tone="emerald" variant="glass" size="md">
+      <div className="space-y-3">
+        <SectionLabel icon={MapPinned} title="Terrain" />
         <div className="flex gap-2 rounded-2xl border border-emerald-100 bg-white p-2 lg:hidden" role="tablist" aria-label="Affichage terrain">
           {(["settings", "map"] as const).map((panel) => <button key={panel} type="button" role="tab" aria-selected={mobilePanel === panel} onClick={() => setMobilePanel(panel)} className={cn("flex-1 rounded-xl px-3 py-2 text-sm font-bold", mobilePanel === panel ? "bg-emerald-600 text-white" : "text-emerald-900")}>{panel === "map" ? "Carte" : "Paramètres"}</button>)}
         </div>
         <div className={cn(mobilePanel === "map" ? "block" : "hidden", "lg:block")}>
           <TerrainMapPanel form={form} onEditDefinition={onEditDefinition} />
         </div>
-        <div className={cn(mobilePanel === "settings" ? "block" : "hidden", "space-y-5 lg:block")}>
+        <div className={cn(mobilePanel === "settings" ? "block" : "hidden", "space-y-3 lg:block")}>
           {isRouteInterventionMode(mode) ? <>
             <RouteTopologyFieldset form={form} updateField={updateField} />
             <RouteDestinationField
@@ -54,7 +54,7 @@ export function TerrainActionSection({
               validationIssueFields={validationIssueFields}
               countryCode={countryCode}
             />
-          </> : <p className="rounded-2xl border border-sky-200/70 bg-sky-50/70 px-4 py-3 text-sm leading-6 text-sky-950">Zone fixe : secteur et rendez-vous.</p>}
+          </> : null}
         </div>
         {isRouteInterventionMode(mode) && form.operationalRoute ? (
           <CmmDisclosure
@@ -71,6 +71,7 @@ export function TerrainActionSection({
         ) : null}
         {isRouteInterventionMode(mode) ? <ActionRouteEntryPanel
           intent="planned"
+          compact
           description={form.plannedRouteDescription ?? ""}
           onDescriptionChange={(plannedRouteDescription) => updateField("plannedRouteDescription", plannedRouteDescription)}
           gpxContent={<div className="space-y-3 rounded-xl border border-violet-200 bg-white p-3">

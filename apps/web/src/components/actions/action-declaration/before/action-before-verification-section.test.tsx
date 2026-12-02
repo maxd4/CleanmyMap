@@ -27,13 +27,13 @@ describe("ActionBeforeVerificationSection", () => {
     );
 
     expect(markup).toContain('data-testid="action-publication-review-groups"');
-    expect(markup).toContain("À traiter avant de continuer");
+    expect(markup).toContain("Publication");
     expect(markup).toContain("À vérifier");
-    expect(markup).toContain("Suggestion ·");
+    expect(markup).toContain("Suggestions facultatives");
     const preview = markup.match(/data-testid="action-volunteer-preview"[\s\S]*?<\/div>\s*<div class="flex flex-wrap items-center/)?.[0] ?? "";
     expect(preview).not.toContain("NOTE INTERNE NE PAS PUBLIER");
     expect(markup).toContain("Informations pratiques publiques");
-    expect(markup).toContain("Début");
+    expect(markup).toContain("Date / heure");
     expect(markup).toContain("Formalités locales");
     expect(markup).toContain("Comment interpréter la qualification");
     expect(markup.match(/Le créneau doit être confirmé\./g)).toHaveLength(1);

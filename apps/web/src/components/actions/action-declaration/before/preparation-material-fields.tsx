@@ -3,7 +3,6 @@ import { CmmField, CmmTextarea } from "@/components/ui/cmm-field";
 import type { BaseSectionProps } from "./section-contract";
 import {
   characterLimitError,
-  characterLimitHint,
   PREPARATION_FIELD_LIMITS,
 } from "./preparation-field-utils";
 
@@ -23,7 +22,7 @@ export function PreparationMaterialFields({ form, updateField }: BaseSectionProp
 
   return (
     <div className="space-y-4">
-      <fieldset className="space-y-2">
+      <fieldset className="space-y-2" data-testid="common-material-choices">
         <legend className="text-sm font-semibold text-emerald-950">Matériel à apporter par les bénévoles</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {ACTION_MATERIAL_SUGGESTIONS.map((option) => (
@@ -40,12 +39,7 @@ export function PreparationMaterialFields({ form, updateField }: BaseSectionProp
         </div>
       </fieldset>
 
-      <CmmField
-        id="before-materials-complement"
-        label="Complément libre à apporter (facultatif)"
-        hint={`À apporter. ${characterLimitHint(form.recommendedMaterials, PREPARATION_FIELD_LIMITS.recommendedMaterials)}`}
-        error={recommendedError}
-      >
+      <CmmField id="before-materials-complement" label="Autre matériel (facultatif)" error={recommendedError}>
         <CmmTextarea
           value={form.recommendedMaterials}
           onChange={(event) => updateField("recommendedMaterials", event.target.value)}

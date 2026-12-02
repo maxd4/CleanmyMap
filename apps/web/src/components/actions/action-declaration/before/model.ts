@@ -12,10 +12,7 @@ import { normalizeParticipantAccounts, parseOrganizerAccounts } from "../payload
 import {
   normalizeAssociationSelectionForPrefill,
 } from "@/lib/actions/association-options";
-import { resolveActionRouteTopology } from "@/lib/actions/route-topology";
-import { buildPreparationSummaryDetails } from "./preparation-summary";
 import type { ActionCreationSectionId } from "@/lib/actions/action-creation-sections";
-import { buildPlannerWeatherRequest, isPlannerWeatherContextCompatible } from "@/lib/weather/planner-weather";
 
 export type SelectOption = {
   value: string;
@@ -123,106 +120,34 @@ function textValue(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function formatWeather(source: PublicationSummarySource): string {
-  const preparation = preparationDataFrom(source);
-  const weather = preparation.routeVersioning?.active.calculation.weatherContext ??
-    preparation.routeCalibrationContext?.plannerSnapshot?.weatherContext;
-  const weatherRequest = buildPlannerWeatherRequest({
-    latitude: "latitude" in source ? source.latitude : null,
-    longitude: "longitude" in source ? source.longitude : null,
-    actionDate: "actionDate" in source ? source.actionDate : preparation.actionDate,
-    scheduledStartTime: "eventStartTime" in source
-      ? source.eventStartTime ?? preparation.meetingTime ?? preparation.departureTime
-      : preparation.meetingTime ?? preparation.departureTime,
-    scheduledEndTime: "eventEndTime" in source ? source.eventEndTime : null,
-    timeZone: "actionTimezone" in source ? source.actionTimezone : null,
-  });
-  if (!isPlannerWeatherContextCompatible(weather, weatherRequest)) {
-    return "Non disponible dans les données canoniques de cette action";
-  }
-
-  const temperature = weather.summary?.temperatureC;
-  return typeof temperature === "number" && Number.isFinite(temperature)
-    ? `Prévision disponible · ${temperature} °C`
-    : "Prévision disponible";
-}
-
-function formatItinerary(source: PublicationSummarySource): string {
-  const preparation = preparationDataFrom(source);
-  const routeCount = preparation.operationalRoute?.routes.length ?? 0;
-  const departure = textValue(
-    "departureLocationLabel" in source
-      ? source.departureLocationLabel
-      : preparation.pointDeRendezVous,
-    "Point de départ non renseigné",
-  );
-  const arrival = textValue(
-    "arrivalLocationLabel" in source
-      ? source.arrivalLocationLabel
-      : preparation.zoneCiblePrevue,
-    "Zone cible non renseignée",
-  );
-  const topology = resolveActionRouteTopology({
-    topology: preparation.routeTopology,
-    arrivalLocationLabel: "arrivalLocationLabel" in source ? source.arrivalLocationLabel : preparation.zoneCiblePrevue,
-    recordType: "action",
-  });
-  const route = topology === "point_to_point"
-    ? `${departure} → ${arrival}`
-    : `Boucle · ${departure}`;
-  return routeCount > 0 ? `${route} · ${routeCount} groupe(s)` : route;
-}
-
 export function buildPublicationSummary(
   source: PublicationSummarySource,
 ): PublicationSummaryItem[] {
   const preparation = preparationDataFrom(source);
   const actionDate = "actionDate" in source ? source.actionDate : preparation.actionDate;
-  const startTime =
-    "eventStartTime" in source
-      ? source.eventStartTime ?? preparation.meetingTime ?? preparation.departureTime
-      : preparation.meetingTime ?? preparation.departureTime;
-  const endTime = "eventEndTime" in source ? source.eventEndTime : undefined;
+  const meetingTime = "meetingTime" in source ? source.meetingTime : preparation.meetingTime;
+  const departureTime = "departureTime" in source ? source.departureTime : preparation.departureTime;
   const location = textValue(
     "departureLocationLabel" in source
       ? source.departureLocationLabel
       : preparation.pointDeRendezVous ?? preparation.communeZoneLabel,
     "Lieu non renseigné",
   );
-  const volunteers =
-    typeof preparation.volunteersExpected === "number"
-      ? String(preparation.volunteersExpected)
-      : "preparationData" in source
-        ? "Non renseigné"
-        : source.volunteersCount.trim() || "Non renseigné";
-  const safetyInstructions = textValue(
-    preparation.safetyInstructions,
-    "Aucune consigne principale renseignée",
+  const title = textValue(preparation.actionTitle, "Titre à renseigner");
+  const organizer = textValue(
+    "organizerName" in source ? source.organizerName : undefined,
+    "Organisateur à renseigner",
   );
-  const preparationDetails = buildPreparationSummaryDetails(preparation);
-  const logisticsNotes = textValue(
-    preparation.logisticsNotes,
-    "Non renseignée — à vérifier selon le lieu et l'itinéraire",
-  );
-
   return [
-    { label: "Itinéraire", value: formatItinerary(source) },
-    { label: "État de l'action", value: actionWorkflowStateLabel(source) },
+    { label: "Titre", value: title },
     {
       label: "Date / heure",
-      value: [actionDate, startTime, endTime ? `à ${endTime}` : null]
+      value: [actionDate, meetingTime ? `rendez-vous ${meetingTime}` : null, departureTime ? `départ ${departureTime}` : null]
         .filter(Boolean)
-        .join(" · ") || "Date et horaire non renseignés",
+        .join(" · ") || "Date et horaires à renseigner",
     },
     { label: "Lieu", value: location },
-    {
-      label: "Préparation",
-      value: preparationDetails,
-    },
-    { label: "Météo", value: formatWeather(source) },
-    { label: "Informations logistiques", value: logisticsNotes },
-    { label: "Bénévoles recherchés", value: volunteers },
-    { label: "Consignes principales", value: safetyInstructions },
+    { label: "Organisateur", value: organizer },
   ];
 }
 

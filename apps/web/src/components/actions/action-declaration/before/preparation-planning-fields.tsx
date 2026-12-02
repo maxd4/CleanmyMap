@@ -11,16 +11,16 @@ import { DIFFICULTY_OPTIONS } from "./model";
 import { SectionLabel } from "./ui";
 
 export function PreparationPlanningFields(
-  props: BaseSectionProps & { embedded?: boolean },
+  props: BaseSectionProps & { embedded?: boolean; includeParticipantMessage?: boolean },
 ) {
-  const { form, updateField, embedded = false } = props;
+  const { form, updateField, embedded = false, includeParticipantMessage = true } = props;
   const content = (
     <div className="space-y-5">
         <SectionLabel
           icon={ClipboardList}
           title="Prévisions et informations pratiques"
         />
-        <CmmField
+        {includeParticipantMessage ? <CmmField
           id="before-participant-message"
           label="Message complémentaire aux participants"
           hint="Consigne d’accueil."
@@ -31,7 +31,7 @@ export function PreparationPlanningFields(
             rows={3}
             placeholder="Ex. Merci d’arriver 10 minutes avant."
           />
-        </CmmField>
+        </CmmField> : null}
         <div className="grid gap-4 md:grid-cols-2">
           <SelectField
             label="Type de zone"

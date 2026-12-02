@@ -54,7 +54,7 @@ describe("ActionCreationActionBar", () => {
     expect(bar.className).toContain("flex-col");
     expect(bar.className).toContain("sm:flex-row");
     expect(bar.textContent).toContain("Supprimer le brouillon");
-    expect(bar.textContent).toContain("Étape précédente");
+    expect(bar.textContent).toContain("Précédent");
     expect(bar.textContent).toContain("Suivant");
     expect(bar.querySelectorAll('button[type="submit"]')).toHaveLength(0);
     expect(bar.querySelectorAll("button")[0]?.textContent).toContain("Supprimer le brouillon");
@@ -64,7 +64,7 @@ describe("ActionCreationActionBar", () => {
     renderActionBar(config({ isFinalStep: true, onNext: undefined }));
 
     const bar = host.querySelector('[data-testid="action-creation-action-bar"]')!;
-    expect(bar.textContent).toContain("Enregistrer la préparation");
+    expect(bar.textContent).toContain("Enregistrer le brouillon");
     expect(bar.textContent).not.toContain("Suivant");
     expect(bar.querySelectorAll('button[type="submit"]')).toHaveLength(1);
   });

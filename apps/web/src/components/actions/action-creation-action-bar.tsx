@@ -80,12 +80,12 @@ export function ActionCreationActionBar({
             onClick={config.onPrevious}
           >
             <ArrowLeft size={14} aria-hidden="true" />
-            {fr ? "Étape précédente" : "Previous step"}
+            {fr ? "Précédent" : "Previous"}
           </CmmButton>
           {config.isFinalStep ? (
             <CmmButton type="submit" tone="primary" variant="pill" size="sm" disabled={submissionPending}>
               {submissionPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={14} aria-hidden="true" />}
-              {submissionPending ? fr ? "Enregistrement…" : "Saving…" : fr ? "Enregistrer la préparation" : "Save preparation"}
+              {submissionPending ? fr ? "Enregistrement…" : "Saving…" : fr ? "Enregistrer le brouillon" : "Save draft"}
             </CmmButton>
           ) : (
             <CmmButton type="button" tone="primary" variant="pill" size="sm" disabled={submissionPending || !config.onNext} onClick={config.onNext}>

@@ -32,7 +32,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(modeHtml).toContain("Itinéraire");
     expect(modeHtml).toContain("Plusieurs groupes");
     expect(html).not.toContain('data-testid="intervention-mode-selector"');
-    expect(html).toContain("Zone fixe : secteur et rendez-vous.");
+    expect(html).not.toContain("Zone fixe : secteur et rendez-vous.");
     expect(html).not.toContain('id="before-departure-location"');
     expect(html).not.toContain('id="before-action-date"');
     expect(html).not.toContain('id="before-meeting-time"');
@@ -50,7 +50,7 @@ describe("ActionBeforeDeclarationForm", () => {
       onEditDefinition: vi.fn(),
     }));
 
-    expect(html).toContain("Lieu principal : Quai nord");
+    expect(html).toContain("Quai nord");
     expect(html).toContain("Modifier");
     expect(html).not.toContain('id="before-departure-location"');
   });
@@ -77,7 +77,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain('data-testid="before-action-stepper"');
     expect(html).not.toContain("Déclarer avant l&#x27;action");
     expect(html).not.toContain("Préparer le formulaire de groupe");
-    expect(html).toContain("Enregistrer la préparation");
+    expect(html).toContain("Enregistrer le brouillon");
     expect(html).not.toContain("Enregistrement privé.");
     expect(html).not.toContain("La publication reste explicite et ne crée jamais une seconde action.");
     expect(html.match(/data-testid="action-creation-action-bar"/g)).toHaveLength(1);
@@ -267,7 +267,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Balisser");
     expect(html).toContain("Consignes particulières de l&#x27;organisateur");
     expect(html).toContain("Matériel ou contribution annoncée sur place");
-    expect(html).toContain("Complément libre à apporter (facultatif)");
+    expect(html).toContain("Autre matériel (facultatif)");
     expect(html).toContain("Précisions d&#x27;accessibilité");
     expect(html).toContain("Déroulement opérationnel");
     expect(html).toContain('class="cmm-disclosure"');
@@ -424,16 +424,17 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    expect(html.indexOf("Coordination et participants")).toBeLessThan(html.indexOf("Matériel et équipements"));
-    expect(html.indexOf("Matériel et équipements")).toBeLessThan(html.indexOf("Sécurité et accessibilité"));
-    expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Logistique et déroulement"));
+    expect(html.indexOf("Coordination et partenaires")).toBeLessThan(html.indexOf("Invitations"));
+    expect(html.indexOf("Invitations")).toBeLessThan(html.indexOf("Matériel avancé"));
+    expect(html.indexOf("Matériel avancé")).toBeLessThan(html.indexOf("Sécurité et accessibilité"));
+    expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Logistique et checklist"));
     expect(html.indexOf("Partenaires et comptes associés")).toBeLessThan(html.indexOf("Inscriptions des bénévoles"));
     expect(html).toContain("Acceptée");
     expect(html).toContain("Refusée");
     expect(html).toContain("Retirée");
     expect(html).toContain("Invitation après publication · présence non confirmée.");
     expect(html).toContain("Non évaluée");
-    expect(html).toContain("Les consignes de l’organisateur et les règles locales restent prioritaires.");
+    expect(html).toContain('id="team-logistics-safety"');
     expect(html).toContain("Notes logistiques internes");
     expect(html).toContain("Déroulement opérationnel");
     expect(html).not.toContain('id="before-organizer-structure"');

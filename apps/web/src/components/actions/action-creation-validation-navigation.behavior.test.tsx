@@ -166,7 +166,6 @@ describe("action creation validation navigation", () => {
             onPreparationContextChange={vi.fn()}
             activeSection={activeSection}
             initialSubsection="route"
-            formSnapshot={form}
             initialPanel={"itineraire" as ActionCreationPanelId}
             onNavigateSection={navigateSection}
           />
@@ -220,6 +219,14 @@ describe("action creation validation navigation", () => {
 
   it("keeps the weather Modifier button pointed at Define", async () => {
     const { navigateSection } = await renderScenario("arrivalLocationLabel");
+    const weatherDisclosure = Array.from(container.querySelectorAll("details"))
+      .find((details) => details.querySelector("summary")?.textContent?.includes("Prévisions météo")) as HTMLDetailsElement | undefined;
+    await act(async () => {
+      if (weatherDisclosure) {
+        weatherDisclosure.open = true;
+        weatherDisclosure.dispatchEvent(new Event("toggle"));
+      }
+    });
     const button = container.querySelector('[data-testid="weather-edit-action"]') as HTMLButtonElement | null;
 
     expect(button?.textContent?.trim()).toBe("Modifier");

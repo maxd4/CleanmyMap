@@ -433,7 +433,7 @@ describe("ActionCreationShell", () => {
     expect(beforeFormPropsMock).toHaveBeenCalledWith(expect.objectContaining({ activeSection: "preparer", initialActionId: "action-42" }));
   });
 
-  it("exposes the two new stages and opens the requested preparation stage", () => {
+  it("keeps advanced route and weather modules inside on-demand panels", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"],
@@ -451,20 +451,16 @@ describe("ActionCreationShell", () => {
     expect(markup).toContain("Organiser une action");
     expect(markup).toContain("Préparer et publier");
     expect(markup).toContain('data-workflow-section="preparer"');
-    expect(markup).not.toContain('data-testid="route-engine"');
-    expect(markup).toContain('data-testid="fixed-area-route-state"');
+    expect(markup).toContain('data-testid="route-engine"');
+    expect(markup).toContain('<details open="" data-disclosure-tone="emerald"');
     expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
       actionBar: expect.objectContaining({ isFinalStep: true, previousDisabled: false }),
     }));
-    expect(markup).toContain('data-testid="weather-engine"');
-    expect(weatherSectionPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      canonicalActionContext: true,
-      compactSummary: true,
-      onEditActionContext: expect.any(Function),
-    }));
-    const mainEnd = markup.indexOf("</main>");
-    const preview = markup.indexOf('data-testid="action-creation-context-preview"');
-    expect(preview).toBeGreaterThan(mainEnd);
+    expect(markup).not.toContain('data-testid="weather-engine"');
+    expect(markup).toContain("Options avancées");
+    expect(markup).toContain("Prévisions météo");
+    expect(weatherSectionPropsMock).not.toHaveBeenCalled();
+    expect(markup).not.toContain('data-testid="action-creation-context-preview"');
     expect(markup).toContain('data-testid="pre-formulaire-engine"');
     expect(beforeFormPropsMock).toHaveBeenCalledTimes(1);
     expect(beforeFormPropsMock).toHaveBeenCalledWith(
@@ -475,7 +471,7 @@ describe("ActionCreationShell", () => {
     );
   });
 
-  it("shows the contextual preview below the form only in the preparation stage", () => {
+  it("removes the repeated contextual preview from the preparation stage", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"],
@@ -487,10 +483,7 @@ describe("ActionCreationShell", () => {
       } as ComponentProps<typeof ActionCreationShell>),
     );
 
-    const mainEnd = markup.indexOf("</main>");
-    const preview = markup.indexOf('data-testid="action-creation-context-preview"');
-    expect(mainEnd).toBeGreaterThan(-1);
-    expect(preview).toBeGreaterThan(mainEnd);
+    expect(markup).not.toContain('data-testid="action-creation-context-preview"');
   });
 
   it.each([
@@ -572,8 +565,8 @@ describe("ActionCreationShell", () => {
     );
 
     expect(markup).toContain('data-workflow-section="preparer"');
-    expect(markup).not.toContain('data-testid="route-engine"');
-    expect(markup).toContain('data-testid="fixed-area-route-state"');
+    expect(markup).toContain('data-testid="route-engine"');
+    expect(markup).toContain('<details open="" data-disclosure-tone="emerald"');
   });
 
   it("keeps the legacy guided journey available behind the migration flag", () => {

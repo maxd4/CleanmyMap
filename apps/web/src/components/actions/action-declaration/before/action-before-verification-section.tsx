@@ -147,7 +147,6 @@ function ActionBeforeVerificationView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-black tracking-tight text-emerald-950">Vérifier et publier</h3>
-          <p className="cmm-text-body cmm-text-primary mt-1 max-w-2xl text-sm">Enregistrez le brouillon ici. La publication reste une confirmation distincte.</p>
         </div>
         <CmmPill tone={readinessTone} size="sm">{readinessLabel}</CmmPill>
       </div>
@@ -168,18 +167,27 @@ const FIELD_LABELS: Record<string, string> = {
   departureLocationLabel: "Rendez-vous", arrivalLocationLabel: "Arrivée", meetingTime: "Heure de rendez-vous",
   departureTime: "Heure de départ", durationMinutes: "Durée", eventStartTime: "Début", eventEndTime: "Fin",
   volunteersCount: "Effectif prévu", volunteerParticipation: "Répartition des bénévoles",
+  participantMessage: "Message aux participants", recommendedMaterials: "Matériel à apporter",
+  materialsProvided: "Matériel fourni", placeType: "Type de zone", estimatedDifficulty: "Difficulté",
+  equipmentInventory: "Équipements", refreshmentsProvided: "Convivialité", safetyInstructions: "Consignes de sécurité",
+  accessibility: "Accessibilité", accessibilityStatus: "État d’accessibilité", logisticsNotes: "Notes logistiques",
+  preparationChecklist: "Checklist", checklistBeforeDeparture: "Checklist de départ",
+  organizationalRelations: "Partenaires", organizerAccounts: "Organisateurs associés",
+  participantAccounts: "Invitations", groupJoinEnabled: "Inscriptions",
 };
 
 function ActionBeforeReviewGroups({ corrections, checks, suggestions, errorMessage, validationIssueFields, onEditDefinition }: Pick<ActionBeforeVerificationViewProps, "corrections" | "checks" | "suggestions" | "validationIssueFields" | "onEditDefinition"> & { errorMessage: string | null }) {
   return <section className="space-y-2" data-testid="action-publication-review-groups" aria-labelledby="action-review-title">
-    <h3 id="action-review-title" className="text-sm font-black text-slate-900">À traiter avant de continuer</h3>
-    {errorMessage || corrections.length || checks.length || suggestions.length ? <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800">
-      {errorMessage && !corrections.includes(errorMessage) ? <li role="alert" className="font-semibold text-rose-800">{errorMessage}</li> : null}
-      {corrections.map((item) => <li key={`correction-${item}`}>{item}</li>)}
-      {checks.map((item) => <li key={`check-${item}`}><span className="font-semibold text-amber-900">À vérifier · </span>{item}</li>)}
-      {suggestions.map((item) => <li key={`suggestion-${item}`}><span className="font-semibold text-sky-900">Suggestion · </span>{item}</li>)}
-      {validationIssueFields.length && onEditDefinition ? <li className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2"><span>Accéder aux champs concernés :</span>{Array.from(new Set(validationIssueFields)).map((field) => <CmmButton key={field} type="button" tone="tertiary" variant="pill" size="sm" onClick={() => onEditDefinition(field)}>{FIELD_LABELS[field] ?? "Modifier dans Définir"}</CmmButton>)}</li> : null}
-    </ul> : <p className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950">Aucun blocage de formulaire détecté. Formalités à vérifier selon le contexte.</p>}
+    <h3 id="action-review-title" className="text-sm font-black text-slate-900">Publication</h3>
+    {errorMessage && !corrections.includes(errorMessage) ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-900">{errorMessage}</p> : null}
+    {corrections.length ? <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-950" data-testid="action-publication-blockers">
+      <h4 className="font-bold">À corriger</h4>
+      <ul className="list-disc space-y-1 pl-5">{corrections.map((item) => <li key={`correction-${item}`}>{item}</li>)}</ul>
+      {validationIssueFields.length && onEditDefinition ? <div className="flex flex-wrap gap-2 border-t border-rose-200 pt-2" aria-label="Accéder aux champs à corriger">{Array.from(new Set(validationIssueFields)).map((field) => <CmmButton key={field} type="button" tone="tertiary" variant="pill" size="sm" onClick={() => onEditDefinition(field)}>{FIELD_LABELS[field] ?? "Modifier"}</CmmButton>)}</div> : null}
+    </div> : null}
+    {checks.length ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950"><h4 className="font-bold">À vérifier</h4><ul className="mt-1 list-disc space-y-1 pl-5">{checks.map((item) => <li key={`check-${item}`}>{item}</li>)}</ul></div> : null}
+    {suggestions.length ? <CmmDisclosure summary="Suggestions facultatives" tone="sky" size="sm"><ul className="list-disc space-y-1 pl-5 text-sm text-sky-950">{suggestions.map((item) => <li key={`suggestion-${item}`}>{item}</li>)}</ul></CmmDisclosure> : null}
+    {!errorMessage && corrections.length === 0 && checks.length === 0 ? <p className="text-sm text-emerald-950">Aucun blocage détecté.</p> : null}
   </section>;
 }
 
