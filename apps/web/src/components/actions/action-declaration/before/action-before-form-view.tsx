@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
@@ -13,6 +13,7 @@ import type { CountryCode } from "@/lib/user-location-preference";
 import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
 import { ActionBeforePersistenceStatus, type BeforeActionPersistenceStatus } from "./persistence-status";
 import { ActionCreationActionBar, type ActionCreationActionBarConfig } from "../../action-creation-action-bar";
+import { uploadActionRouteReference } from "@/lib/actions/action-media/action-route-reference-client";
 
 export function ActionBeforeFormView({
   activeSection,
@@ -74,6 +75,24 @@ export function ActionBeforeFormView({
   actionBar: ActionCreationActionBarConfig;
 }) {
   const sectioned = activeSection !== "all";
+  const [pendingRouteReferenceImage, setPendingRouteReferenceImage] = useState<File | null>(null);
+  const [routeReferenceUploadError, setRouteReferenceUploadError] = useState<string | null>(null);
+  const [routeReferenceUploadRetry, setRouteReferenceUploadRetry] = useState(0);
+  const pendingUploadAttemptRef = useRef<File | null>(null);
+
+  useEffect(() => {
+    if (!actionId || !pendingRouteReferenceImage || pendingUploadAttemptRef.current === pendingRouteReferenceImage) return;
+    pendingUploadAttemptRef.current = pendingRouteReferenceImage;
+    void uploadActionRouteReference(actionId, pendingRouteReferenceImage).then((media) => {
+      updateField("routeReferenceImageMediaId", media.id);
+      setPendingRouteReferenceImage(null);
+      setRouteReferenceUploadError(null);
+      pendingUploadAttemptRef.current = null;
+    }).catch((error: unknown) => {
+      pendingUploadAttemptRef.current = null;
+      setRouteReferenceUploadError(error instanceof Error ? error.message : "L’image de référence n’a pas pu être envoyée.");
+    });
+  }, [actionId, pendingRouteReferenceImage, routeReferenceUploadRetry, updateField]);
 
   return (
     <div className="relative overflow-hidden bg-slate-50 px-3 py-4 sm:px-4 md:py-5">
@@ -99,6 +118,8 @@ export function ActionBeforeFormView({
               errorMessage={errorMessage}
               guidedReadiness={guidedReadiness}
               actionId={actionId}
+              pendingRouteReferenceImage={pendingRouteReferenceImage}
+              onPendingRouteReferenceImageChange={setPendingRouteReferenceImage}
               isExistingAction={isExistingAction}
               onFormalitiesReadiness={onFormalitiesReadiness}
             />
@@ -112,6 +133,7 @@ export function ActionBeforeFormView({
               {validationIssues.length > 0 || errorMessage ? <div className="rounded-[1.5rem] border border-rose-200/70 bg-[#FFF7F8] px-4 py-3 text-sm leading-6 text-rose-950"><div className="flex items-center gap-2 font-semibold"><AlertTriangle size={16} className="text-rose-500" />La préparation n&apos;a pas encore pu être enregistrée</div>{validationIssues.length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-rose-800/80">{validationIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}{errorMessage && validationIssues.length === 0 ? <p className="mt-2 text-xs text-rose-800/80">{errorMessage}</p> : null}</div> : null}
             </>
           )}
+          {pendingRouteReferenceImage && routeReferenceUploadError ? <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">{routeReferenceUploadError}{actionId ? <button type="button" className="ml-2 font-bold underline" onClick={() => { pendingUploadAttemptRef.current = null; setRouteReferenceUploadError(null); setRouteReferenceUploadRetry((count) => count + 1); }}>Réessayer</button> : null}</p> : null}
           <ActionCreationActionBar config={actionBar} submissionPending={submissionState === "pending"} />
         </form>
       </div>

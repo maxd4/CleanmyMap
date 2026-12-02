@@ -14,7 +14,7 @@ import { TerrainActionSection } from "./terrain-action-section";
 import { TeamLogisticsSection } from "./team-logistics-section";
 
 describe("ActionBeforeDeclarationForm", () => {
-  it("keeps the collection mode in Define and a fixed-area preparation out of route controls", () => {
+  it("keeps advanced collection modes out of the standard optional route section", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.interventionMode = { version: "intervention-mode-v1", mode: "fixed_area" };
     const modeHtml = renderToStaticMarkup(React.createElement(InterventionModeFields, { form, updateFields: vi.fn() }));
@@ -33,16 +33,21 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(modeHtml).toContain("Plusieurs groupes");
     expect(html).not.toContain('data-testid="intervention-mode-selector"');
     expect(html).not.toContain("Zone fixe : secteur et rendez-vous.");
-    expect(html).not.toContain('id="before-departure-location"');
-    expect(html).not.toContain('id="before-action-date"');
-    expect(html).not.toContain('id="before-meeting-time"');
-    expect(html).not.toContain("Type de parcours");
+    expect(html).toContain(">Décrire</button>");
+    expect(html).toContain(">Importer GPX</button>");
+    expect(html).toContain(">Ajouter une image</button>");
+    expect(html).not.toContain("Coordonnées avancées");
+    expect(html).not.toContain('data-testid="terrain-map-panel"');
   });
 
-  it("shows the main place read-only with a return to Define", () => {
+  it("shows a compact planned route preview only when a GPX trace is available", () => {
     const form = createInitialFormState("Aperçu local", "action");
-    form.communeZoneLabel = "Paris 15e";
-    form.departureLocationLabel = "Quai nord";
+    form.plannedRouteGpx = {
+      files: [{ fileId: "planned-1", fileName: "boucle.gpx", provenance: "planned", segments: [{ traceIndex: 0, coordinates: [[2.3, 48.8], [2.31, 48.81]], distanceKm: 1, pointCount: 2, topology: "loop" }] }],
+      observedDistanceKm: 1, pointCount: 2, segmentCount: 1, traceCount: 1,
+      segmentTopologies: ["loop"], segmentDistancesKm: [1], segmentPointCounts: [2],
+      provenance: "planned", gpxImportProvenance: "planned",
+    } as NonNullable<typeof form.plannedRouteGpx>;
     const html = renderToStaticMarkup(React.createElement(TerrainActionSection, {
       form,
       updateField: vi.fn(),
@@ -50,8 +55,8 @@ describe("ActionBeforeDeclarationForm", () => {
       onEditDefinition: vi.fn(),
     }));
 
-    expect(html).toContain("Quai nord");
-    expect(html).toContain("Modifier");
+    expect(html).toContain("Parcours prévu");
+    expect(html).toContain("Aperçu du parcours prévu");
     expect(html).not.toContain('id="before-departure-location"');
   });
 
@@ -82,9 +87,9 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("La publication reste explicite et ne crée jamais une seconde action.");
     expect(html.match(/data-testid="action-creation-action-bar"/g)).toHaveLength(1);
     expect(html.match(/type="submit"/g)).toHaveLength(1);
-    expect(html).toContain("Identité et organisation");
+    expect(html).toContain("Organisation et comptes associés");
     expect(html).toContain("Type de structure");
-    expect(html).toContain("Établissement scolaire/universitaire");
+    expect(html).toContain("Établissement scolaire ou universitaire");
     expect(html).toContain("Action prévue");
     expect(html).toContain("Préparation et sécurité");
     expect(html).toContain("Déchets attendus");
@@ -389,7 +394,7 @@ describe("ActionBeforeDeclarationForm", () => {
     );
 
     expect(html).toContain('data-clerk-user-id="user-creator"');
-    expect(html).toContain('value="Maxence"');
+    expect(html).toContain('data-clerk-user-id="user-creator">Maxence</span>');
     expect(html).toContain("@maxence_deroome");
     expect(html).toContain("Organisateurs associés");
     expect(html).toContain("Inscriptions des bénévoles");

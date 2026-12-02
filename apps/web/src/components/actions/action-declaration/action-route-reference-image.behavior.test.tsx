@@ -51,6 +51,24 @@ afterEach(() => {
 });
 
 describe("ActionRouteReferenceImage recovery", () => {
+  it("keeps a pre-save image selection local until an action id exists", async () => {
+    const mounted = document.createElement("div");
+    document.body.append(mounted);
+    host = mounted;
+    root = createRoot(host);
+    const onPendingFileChange = vi.fn();
+    await act(async () => { root.render(<ActionRouteReferenceImage actionId={null} mediaId={null} onMediaIdChange={vi.fn()} onPendingFileChange={onPendingFileChange} />); });
+    const file = new File(["photo"], "parcours.jpg", { type: "image/jpeg" });
+    const input = mounted.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      Object.defineProperty(input, "files", { configurable: true, value: [file] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(onPendingFileChange).toHaveBeenCalledWith(file);
+    expect(mediaClient.uploadActionRouteReference).not.toHaveBeenCalled();
+  });
+
   it("completes a replacement and refreshes the list without the removed image", async () => {
     const old = media("old");
     const next = media("next");

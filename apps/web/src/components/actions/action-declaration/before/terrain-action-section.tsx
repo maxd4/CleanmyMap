@@ -27,12 +27,30 @@ export function TerrainActionSection({
   validationIssueFields,
   onEditDefinition,
   actionId,
-}: BaseSectionProps & { onEditDefinition?: () => void }) {
+  pendingRouteReferenceImage,
+  onPendingRouteReferenceImageChange,
+}: BaseSectionProps & { onEditDefinition?: () => void; pendingRouteReferenceImage?: File | null; onPendingRouteReferenceImageChange?: (file: File | null) => void }) {
   const [mobilePanel, setMobilePanel] = useState<"map" | "settings">("map");
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const [gpxBusy, setGpxBusy] = useState(false);
   const [gpxError, setGpxError] = useState<string | null>(null);
   const mode = form.interventionMode?.mode ?? (form.operationalRoute ? "itinerary" : "fixed_area");
+  const routeEntryPanel = <ActionRouteEntryPanel
+    intent="planned"
+    description={form.plannedRouteDescription ?? ""}
+    onDescriptionChange={(plannedRouteDescription) => updateField("plannedRouteDescription", plannedRouteDescription)}
+    gpxContent={<div className="space-y-3 rounded-xl border border-violet-200 bg-white p-3">
+      <input ref={gpxInputRef} type="file" multiple accept=".gpx,application/gpx+xml,application/xml,text/xml" className="sr-only" aria-label="Importer un ou plusieurs fichiers GPX prévus" onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; if (!files.length) return; setGpxBusy(true); setGpxError(null); void parsePlannedGpxFiles(files, form.routeTopology).then(({ metadata, errors }) => { const previous = form.plannedRouteGpx?.files ?? []; const merged = [...previous, ...(metadata.files ?? [])]; const segments = merged.flatMap((file) => file.segments); updateField("plannedRouteGpx", { ...metadata, files: merged, observedDistanceKm: Number(segments.reduce((sum, segment) => sum + segment.distanceKm, 0).toFixed(3)), pointCount: segments.reduce((sum, segment) => sum + segment.pointCount, 0), segmentCount: segments.length, traceCount: new Set(segments.map((segment) => `${segment.fileId ?? segment.fileName}:${segment.traceIndex}`)).size, segmentTopologies: segments.map((segment) => segment.topology), segmentDistancesKm: segments.map((segment) => segment.distanceKm), segmentPointCounts: segments.map((segment) => segment.pointCount), provenance: merged.length > 0 && merged.every((file) => file.provenance === "planned") ? "planned" : "unknown", gpxImportProvenance: merged.some((file) => file.provenance === "planned") ? "planned" : "unknown" }); setGpxError(errors.length ? errors.join(" · ") : null); }).catch((error: unknown) => setGpxError(error instanceof Error ? error.message : "Le GPX n’a pas pu être lu.")).finally(() => setGpxBusy(false)); }} />
+      <button type="button" disabled={gpxBusy} onClick={() => gpxInputRef.current?.click()} className="min-h-11 rounded-xl border border-violet-300 px-3 py-2 text-sm font-semibold text-violet-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 disabled:opacity-50">{gpxBusy ? "Lecture du GPX…" : "Choisir un ou plusieurs fichiers GPX"}</button>
+      {form.plannedRouteGpx?.files?.length ? <div className="space-y-2"><p className="text-sm font-semibold text-violet-950">{form.plannedRouteGpx.files.length} fichier(s) · {form.plannedRouteGpx.segmentCount ?? 0} segment(s) · {form.plannedRouteGpx.observedDistanceKm.toFixed(2).replace(".", ",")} km prévus · provenance GPX</p>{form.plannedRouteGpx.files.map((file, index) => <p key={file.fileId ?? `${file.fileName}-${index}`} className="break-words text-sm text-slate-700">{file.fileName}{file.error ? ` · ${file.error}` : " · parcours prévu"}</p>)}<button type="button" onClick={() => updateField("plannedRouteGpx", null)} className="min-h-11 text-sm font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600">Supprimer les fichiers GPX prévus</button></div> : <p className="text-sm text-slate-600">Le tracé GPX reste un parcours prévu, jamais une trace observée.</p>}
+      {gpxError ? <p role="alert" className="text-sm text-rose-700">{gpxError}</p> : null}
+    </div>}
+    imageContent={<ActionRouteReferenceImage actionId={actionId} mediaId={form.routeReferenceImageMediaId} onMediaIdChange={(id) => updateField("routeReferenceImageMediaId", id)} pendingFile={pendingRouteReferenceImage} onPendingFileChange={onPendingRouteReferenceImageChange} />}
+  />;
+  if (mode !== "multi_zone") {
+    const hasPlannedTrace = form.plannedRouteGpx?.files?.some((file) => file.segments.some((segment) => segment.coordinates.length > 1));
+    return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3">{routeEntryPanel}{hasPlannedTrace ? <TerrainMapPanel form={form} compact /> : null}{form.operationalRoute ? <CmmDisclosure summary={<ActionFormDisclosureSummary label="Parcours opérationnel existant" detail="prévu · non observé" />} tone="emerald" size="sm"><OperationalRouteEditor operationalRoute={form.operationalRoute} onChange={(operationalRoute) => updateField("operationalRoute", operationalRoute)} compact /></CmmDisclosure> : null}</div></CmmCard>;
+  }
   return (
     <CmmCard tone="emerald" variant="glass" size="md">
       <div className="space-y-3">
@@ -69,19 +87,7 @@ export function TerrainActionSection({
             />
           </CmmDisclosure>
         ) : null}
-        {isRouteInterventionMode(mode) ? <ActionRouteEntryPanel
-          intent="planned"
-          compact
-          description={form.plannedRouteDescription ?? ""}
-          onDescriptionChange={(plannedRouteDescription) => updateField("plannedRouteDescription", plannedRouteDescription)}
-          gpxContent={<div className="space-y-3 rounded-xl border border-violet-200 bg-white p-3">
-            <input ref={gpxInputRef} type="file" multiple accept=".gpx,application/gpx+xml,application/xml,text/xml" className="sr-only" aria-label="Importer un ou plusieurs fichiers GPX prévus" onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; if (!files.length) return; setGpxBusy(true); setGpxError(null); void parsePlannedGpxFiles(files, form.routeTopology).then(({ metadata, errors }) => { const previous = form.plannedRouteGpx?.files ?? []; const merged = [...previous, ...(metadata.files ?? [])]; const segments = merged.flatMap((file) => file.segments); updateField("plannedRouteGpx", { ...metadata, files: merged, observedDistanceKm: Number(segments.reduce((sum, segment) => sum + segment.distanceKm, 0).toFixed(3)), pointCount: segments.reduce((sum, segment) => sum + segment.pointCount, 0), segmentCount: segments.length, traceCount: new Set(segments.map((segment) => `${segment.fileId ?? segment.fileName}:${segment.traceIndex}`)).size, segmentTopologies: segments.map((segment) => segment.topology), segmentDistancesKm: segments.map((segment) => segment.distanceKm), segmentPointCounts: segments.map((segment) => segment.pointCount), provenance: merged.length > 0 && merged.every((file) => file.provenance === "planned") ? "planned" : "unknown", gpxImportProvenance: merged.some((file) => file.provenance === "planned") ? "planned" : "unknown" }); setGpxError(errors.length ? errors.join(" · ") : null); }).catch((error: unknown) => setGpxError(error instanceof Error ? error.message : "Le GPX n’a pas pu être lu.")).finally(() => setGpxBusy(false)); }} />
-            <button type="button" disabled={gpxBusy} onClick={() => gpxInputRef.current?.click()} className="min-h-11 rounded-xl border border-violet-300 px-3 py-2 text-sm font-semibold text-violet-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 disabled:opacity-50">{gpxBusy ? "Lecture du GPX…" : "Choisir un ou plusieurs fichiers GPX"}</button>
-            {form.plannedRouteGpx?.files?.length ? <div className="space-y-2"><p className="text-sm font-semibold text-violet-950">{form.plannedRouteGpx.files.length} fichier(s) · {form.plannedRouteGpx.segmentCount ?? 0} segment(s) · {form.plannedRouteGpx.observedDistanceKm.toFixed(2).replace(".", ",")} km prévus · provenance GPX</p>{form.plannedRouteGpx.files.map((file, index) => <p key={file.fileId ?? `${file.fileName}-${index}`} className="break-words text-sm text-slate-700">{file.fileName}{file.error ? ` · ${file.error}` : " · parcours prévu"}</p>)}<button type="button" onClick={() => updateField("plannedRouteGpx", null)} className="min-h-11 text-sm font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600">Supprimer les fichiers GPX prévus</button></div> : <p className="text-sm text-slate-600">Le tracé GPX reste un parcours prévu, jamais une trace observée.</p>}
-            {gpxError ? <p role="alert" className="text-sm text-rose-700">{gpxError}</p> : null}
-          </div>}
-          imageContent={<ActionRouteReferenceImage actionId={actionId} mediaId={form.routeReferenceImageMediaId} onMediaIdChange={(id) => updateField("routeReferenceImageMediaId", id)} />}
-        /> : null}
+        {isRouteInterventionMode(mode) ? routeEntryPanel : null}
         <CmmDisclosure
           summary={<ActionFormDisclosureSummary label="Coordonnées avancées" detail={hasValidCoordinatePair(form.latitude, form.longitude) ? "coordonnées renseignées" : "facultatives"} />}
           tone="emerald"

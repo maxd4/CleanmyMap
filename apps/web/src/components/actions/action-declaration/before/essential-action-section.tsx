@@ -8,7 +8,7 @@ import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { VolunteerForecast } from "./planned-action-volunteer-section";
 import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
-import { InterventionModeFields } from "./intervention-mode-fields";
+import { RouteTopologyFieldset } from "../action-location-inputs";
 import type { ActiveRole } from "@/lib/domain-language";
 import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choices";
 
@@ -91,6 +91,7 @@ export function EssentialActionSection({
 
         <section aria-labelledby="before-essential-location" className="space-y-2 py-4">
           <h4 id="before-essential-location" className="text-base font-black text-emerald-950">Lieu et rendez-vous</h4>
+          {form.interventionMode?.mode !== "multi_zone" ? <RouteTopologyFieldset form={form} updateField={updateField} compact minimal /> : null}
           <MeetingLocationFields
             form={form}
             updateField={updateField}
@@ -122,10 +123,6 @@ export function EssentialActionSection({
         <section aria-labelledby="before-essential-participants" className="space-y-2 py-4">
           <h4 id="before-essential-participants" className="text-base font-black text-emerald-950">Participants</h4>
           <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
-        </section>
-
-        <section className="space-y-2 py-4">
-          <InterventionModeFields form={form} updateFields={updateFields} />
         </section>
 
       </div>

@@ -57,7 +57,7 @@ describe("EssentialActionSection", () => {
     expect(markup).not.toContain('id="before-latitude"');
     expect(markup).not.toContain('id="before-longitude"');
     expect(markup).toContain('id="before-volunteers-count"');
-    expect(markup).toContain('data-testid="intervention-mode-selector"');
+    expect(markup).not.toContain('data-testid="intervention-mode-selector"');
     expect(markup).toContain("Organisation");
     expect(markup).toContain("Visibilité");
     expect(markup).not.toContain("Les informations essentielles");
@@ -66,7 +66,7 @@ describe("EssentialActionSection", () => {
     expect(markup).not.toContain("Difficulté");
   });
 
-  it("keeps hidden legacy schedule values and leaves arrival for preparation", () => {
+  it("keeps hidden legacy schedule values and validates the arrival in the first step", () => {
     const form = {
       ...createInitialFormState("Alice"),
       actionTitle: "Nettoyage du quai",
@@ -85,7 +85,7 @@ describe("EssentialActionSection", () => {
     expect(markup).toContain('id="before-action-event-start"');
     expect(markup).toContain('id="before-action-event-end"');
     expect(markup).toContain('>Créneau global enregistré</span>');
-    expect(markup).not.toContain('id="before-arrival-location"');
+    expect(markup).toContain('id="before-arrival-location"');
     expect(markup).not.toContain("aucune arrivée pour une boucle");
   });
 });

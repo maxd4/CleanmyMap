@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { Navigation } from "lucide-react";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
@@ -12,6 +11,7 @@ import { hasValidCoordinatePair, toOptionalNumber } from "../payload-numbers";
 import { resolveTimeZoneAtCoordinates } from "@/lib/weather/open-meteo-client";
 import { DEFAULT_ACTION_TIME_ZONE } from "@/lib/time/civil-date";
 import { ActionSearchCountryField } from "./action-search-country-field";
+import { RouteTopologyFieldset } from "../action-location-inputs";
 
 export { hasValidCoordinatePair } from "../payload-numbers";
 
@@ -47,6 +47,7 @@ export function PlannedActionLocationSection({
   return (
     <section aria-labelledby="before-action-location" className="space-y-3">
       <SectionHeading id="before-action-location" title="Localisation et parcours" />
+      {form.interventionMode?.mode !== "multi_zone" ? <RouteTopologyFieldset form={form} updateField={updateField} compact minimal /> : null}
       <div className="grid gap-3 lg:grid-cols-2">
         <MeetingLocationFields
           form={form}
@@ -57,14 +58,6 @@ export function PlannedActionLocationSection({
           countryCode={countryCode}
         />
       </div>
-      <RouteDestinationField
-        form={form}
-        updateField={updateField}
-        updateFields={updateFields}
-        hasAttemptedSubmit={hasAttemptedSubmit}
-        validationIssueFields={validationIssueFields}
-        countryCode={countryCode}
-      />
       {form.operationalRoute ? (
         <CmmDisclosure summary={<ActionFormDisclosureSummary label="Parcours existant" detail="parcours calculé conservé" />} tone="emerald" size="sm">
           <p className="mb-3 text-sm text-emerald-950">Parcours calculé conservé.</p>
@@ -120,9 +113,11 @@ export function MeetingLocationFields({
     }
   };
 
+  const showArrival = form.interventionMode?.mode !== "multi_zone" && form.routeTopology === "point_to_point";
   return (
     <div className="space-y-2">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+      <div className={showArrival ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]"}>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <ActionAddressAutocomplete
           id="before-departure-location"
           label={<span>Lieu d’action et point de rendez-vous<RequiredMark /></span>}
@@ -138,6 +133,8 @@ export function MeetingLocationFields({
           ariaDescribedBy={missingDeparture ? "before-departure-location-error" : undefined}
         />
         {onCountryCodeChange ? <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} /> : null}
+        </div>
+        {showArrival ? <RouteDestinationField form={form} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={hasAttemptedSubmit} validationIssueFields={validationIssueFields} /> : null}
       </div>
       {missingDeparture ? <span id="before-departure-location-error" className="block text-xs font-medium text-rose-700">Indiquez le point de rendez-vous avant d’enregistrer.</span> : null}
     </div>
@@ -151,18 +148,11 @@ export function RouteDestinationField({
   hasAttemptedSubmit,
   validationIssueFields,
 }: BaseSectionProps) {
-  if (form.routeTopology !== "point_to_point") {
-    return (
-      <p className="flex items-start gap-2 rounded-2xl border border-sky-200/70 bg-sky-50/70 px-4 py-3 text-xs leading-5 text-sky-900/75 md:col-span-2">
-        <Navigation size={15} className="mt-0.5 shrink-0 text-sky-700" aria-hidden="true" />
-        <span><strong>Boucle :</strong> le lieu d’action reste le point de rendez-vous ; aucune arrivée distincte n’est ajoutée.</span>
-      </p>
-    );
-  }
+  if (form.routeTopology !== "point_to_point") return null;
 
   const missingArrival = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "arrivalLocationLabel"));
   return (
-    <div className="space-y-2 md:col-span-2">
+    <div className="min-w-0 space-y-2">
       <ActionAddressAutocomplete
         id="before-arrival-location"
         label={<span>Arrivée<RequiredMark /></span>}

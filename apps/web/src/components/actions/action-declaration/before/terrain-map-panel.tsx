@@ -13,7 +13,7 @@ const TerrainMapCanvas = dynamic(
   { ssr: false },
 );
 
-export function TerrainMapPanel({ form, onEditDefinition }: { form: FormState; onEditDefinition?: () => void }) {
+export function TerrainMapPanel({ form, onEditDefinition, compact = false }: { form: FormState; onEditDefinition?: () => void; compact?: boolean }) {
   const { ref, isInView } = useInViewOnce<HTMLDivElement>({ rootMargin: "260px 0px" });
   const hasCoordinates = hasValidCoordinatePair(form.latitude, form.longitude);
   const plannedRoutes = form.plannedRouteGpx?.files?.flatMap((file) => file.segments.map((segment) => segment.coordinates)) ?? [];
@@ -26,11 +26,11 @@ export function TerrainMapPanel({ form, onEditDefinition }: { form: FormState; o
       <div className="flex items-center justify-between gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><MapPinned size={16} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-black text-emerald-950">{form.departureLocationLabel.trim() || form.locationLabel.trim() || form.communeZoneLabel.trim() || "Lieu à préciser"}</h3>
+          <h3 className="text-base font-black text-emerald-950">{compact ? "Aperçu du parcours prévu" : form.departureLocationLabel.trim() || form.locationLabel.trim() || form.communeZoneLabel.trim() || "Lieu à préciser"}</h3>
         </div>
         {onEditDefinition ? <CmmButton type="button" tone="tertiary" variant="pill" size="sm" onClick={onEditDefinition}>Modifier</CmmButton> : null}
       </div>
-      <div ref={ref} className="relative h-40 overflow-hidden rounded-2xl border border-emerald-200/70 bg-emerald-50/70 sm:h-48" aria-label="Carte du secteur d’intervention">
+      <div ref={ref} className={`relative overflow-hidden rounded-2xl border border-emerald-200/70 bg-emerald-50/70 ${compact ? "h-28 sm:h-32" : "h-40 sm:h-48"}`} aria-label="Carte du secteur d’intervention">
         {hasMapLocation && isInView ? <TerrainMapCanvas coordinate={coordinate} label={hasCoordinates ? "Point de rendez-vous confirmé" : "Parcours GPX prévu"} plannedRoutes={plannedRoutes} /> : (
           <div className="flex h-full items-center justify-center p-6 text-center">
             <div className="max-w-sm space-y-2 text-emerald-950">

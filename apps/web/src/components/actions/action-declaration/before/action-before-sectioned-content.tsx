@@ -8,6 +8,9 @@ import type { ActiveRole } from "@/lib/domain-language";
 import type { BeforeActionFieldUpdater } from "./model";
 import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
 import type { CountryCode } from "@/lib/user-location-preference";
+import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
+import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
+import { InterventionModeFields } from "./intervention-mode-fields";
 
 type SectionedContentProps = {
   activeSection: ActionCreationSectionId;
@@ -32,6 +35,8 @@ type SectionedContentProps = {
   errorMessage: string | null;
   guidedReadiness: "unknown" | "ready" | "blocked";
   actionId?: string | null;
+  pendingRouteReferenceImage?: File | null;
+  onPendingRouteReferenceImageChange?: (file: File | null) => void;
   isExistingAction?: boolean;
   onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
 };
@@ -53,6 +58,8 @@ export function ActionBeforeSectionedContent({
   errorMessage,
   guidedReadiness,
   actionId,
+  pendingRouteReferenceImage,
+  onPendingRouteReferenceImageChange,
   isExistingAction = false,
   onFormalitiesReadiness,
 }: SectionedContentProps) {
@@ -77,7 +84,7 @@ export function ActionBeforeSectionedContent({
   return (
     <div className="space-y-5">
       <section aria-labelledby="action-preparation-terrain-title" className="space-y-3">
-        <h3 id="action-preparation-terrain-title" className="text-xl font-black text-emerald-950">Terrain</h3>
+        <h3 id="action-preparation-terrain-title" className="text-xl font-black text-emerald-950">{form.interventionMode?.mode === "multi_zone" ? "Terrain" : "Itinéraire facultatif"}</h3>
         <TerrainActionSection
           form={form}
           updateField={updateField}
@@ -87,8 +94,14 @@ export function ActionBeforeSectionedContent({
           validationIssueFields={validationIssueFields}
           onEditDefinition={onEditDefinition}
           actionId={actionId}
+          pendingRouteReferenceImage={pendingRouteReferenceImage ?? null}
+          onPendingRouteReferenceImageChange={onPendingRouteReferenceImageChange}
         />
       </section>
+      <CmmDisclosure summary={<ActionFormDisclosureSummary label="Coordination avancée" detail={form.interventionMode?.mode === "multi_zone" ? "plusieurs groupes" : undefined} />} tone="emerald" size="sm">
+        <p className="mb-3 text-sm text-slate-700">Réglage réservé aux actions coordonnées en plusieurs groupes.</p>
+        <InterventionModeFields form={form} updateFields={updateFields} />
+      </CmmDisclosure>
       <section aria-labelledby="action-preparation-team-title" className="space-y-3">
         <h3 id="action-preparation-team-title" className="text-xl font-black text-emerald-950">Équipe et logistique</h3>
         <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} invitationStatuses={invitationStatuses} validationIssueFields={validationIssueFields} actionId={actionId} isExistingAction={isExistingAction} />

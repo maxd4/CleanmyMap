@@ -95,7 +95,7 @@ export function RouteTopologyFieldset({
       <legend className={minimal ? "sr-only" : "px-1 text-xs font-bold uppercase tracking-[0.16em] text-sky-900/65"}>Type de parcours</legend>
       <div className={cn(compact || minimal ? "mt-1.5 gap-1.5" : "mt-2 gap-2", "flex flex-wrap")}>
         {[
-          { value: "loop" as const, title: "Boucle", description: "Retour explicite au point de départ." },
+          { value: "loop" as const, title: "Aller-retour / Boucle", description: "Retour au point de départ." },
           { value: "point_to_point" as const, title: "Départ → arrivée", description: "Arrivée obligatoire, sans retour automatique." },
         ].map((option) => {
           const selected = form.routeTopology === option.value;
