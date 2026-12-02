@@ -13,8 +13,25 @@ const atomicClaimMigration = readFileSync(
   new URL("../../../supabase/migrations/20261019000001_atomic_private_action_post_claim.sql", import.meta.url),
   "utf8",
 );
+const privateCodeMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261202000005_private_action_access_codes.sql", import.meta.url),
+  "utf8",
+);
 
 describe("private action invitation migration contract", () => {
+  it("keeps short codes hash-only, private and independently expiring/revocable", () => {
+    expect(privateCodeMigration).toContain("access_code_hash text");
+    expect(privateCodeMigration).toContain("access_code_expires_at timestamptz");
+    expect(privateCodeMigration).toContain("access_code_revoked_at timestamptz");
+    expect(privateCodeMigration).toContain("unique index if not exists action_invitation_links_access_code_hash_idx");
+    expect(privateCodeMigration).toContain("access_code_hash = p_token_hash");
+    expect(privateCodeMigration).toContain("access_code_expires_at <= v_now");
+    expect(privateCodeMigration).toContain("access_code_revoked_at is not null");
+    expect(privateCodeMigration).toContain("registration_status = 'confirmed'");
+    expect(privateCodeMigration).toContain("p_code_hash");
+    expect(privateCodeMigration).toContain("grant execute on function public.set_action_private_access_code(uuid, text, text) to service_role");
+    expect(privateCodeMigration).not.toMatch(/grant execute on function public\.(?:set_action_private_access_code|revoke_action_private_access_code)[\s\S]*?to (?:public|anon|authenticated)/i);
+  });
   it("keeps access, moderation and publication as separate persisted boundaries", () => {
     expect(migration).toContain("access_mode text not null default 'public'");
     expect(migration).toContain("check (access_mode in ('public', 'invite_link'))");

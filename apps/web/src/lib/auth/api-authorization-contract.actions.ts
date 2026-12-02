@@ -477,6 +477,31 @@ export const actionsAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "actions/[actionId]/private-code": {
+    GET: {
+      expected: "Authenticated action owner/organizer or admin/max reads only whether its private code is active and its expiry",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireActionRequestAccess + loadActionById + canonical organizer IDs + canManageAction; no code or hash in response",
+      evidence: ["requireActionRequestAccess", "loadActionById", "canManageAction", "access_code_expires_at"],
+      evidenceScope: "module",
+    },
+    POST: {
+      expected: "Authenticated action owner/organizer or admin/max rotates a private access code without storing its plaintext",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireActionRequestAccess + canManageAction + strict format + server HMAC + service-only set_action_private_access_code RPC",
+      evidence: ["requireActionRequestAccess", "canManageAction", "hashPrivateAccessCode", "set_action_private_access_code"],
+      evidenceScope: "module",
+    },
+  },
+  "actions/private-code": {
+    POST: {
+      expected: "Fail-closed rate-limited short-code lookup returns a bounded private projection; registration requires Clerk and is directly confirmed atomically",
+      dimensions: ["authentication", "public-safe"],
+      actual: "8-character allowlisted code + HMAC lookup + 5/300-second fail-closed rate limit + minimal preview; register intent rechecks the code under the existing idempotent private registration RPC with authenticated userId",
+      evidence: ["verifyRateLimit", "isPrivateAccessCodeFormat", "hashPrivateAccessCode", "request_private_action_registration", "requireActionRequestAccess"],
+      evidenceScope: "module",
+    },
+  },
   "actions/invite/[token]": {
     GET: {
       expected: "Public bounded projection for a valid, unrevoked private invitation token",

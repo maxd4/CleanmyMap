@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Link2, RefreshCw, X } from "lucide-react";
 import type { ActionAccessMode } from "@/lib/actions/types";
+import { createPrivateAccessCode } from "@/lib/actions/private-access-code-client";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { QRCodeDialog } from "@/components/ui/qrcode-dialog";
 
@@ -16,7 +17,7 @@ type InviteLinkState = {
 
 type AccessProps = { accessMode: ActionAccessMode; actionId?: string | null; onChange: (mode: ActionAccessMode) => void; locale?: "fr" | "en"; showModeControl?: boolean; organizationScoped?: boolean; onInvitationUrlChange?: (url: string) => void };
 export function PrivateActionAccessSection(props: AccessProps) {
-  return <PrivateActionAccessSectionState key={`${props.actionId ?? ""}:${props.accessMode}`} {...props} />;
+  return <PrivateActionAccessSectionState {...props} />;
 }
 function PrivateActionAccessSectionState({
   accessMode,
@@ -41,8 +42,42 @@ function PrivateActionAccessSectionState({
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accessCode, setAccessCode] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeSaved, setCodeSaved] = useState<boolean | null>(null);
   const requestId = useRef(0);
   const readController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!actionId || accessMode !== "invite_link" || accessCode) return;
+    let active = true;
+    void fetch(`/api/actions/${encodeURIComponent(actionId)}/private-code`, { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error("private_code_status_unavailable");
+        if (active) setCodeSaved(Boolean(body.active));
+      })
+      .catch(() => { if (active) setCodeSaved(false); });
+    return () => { active = false; };
+  }, [accessCode, accessMode, actionId]);
+
+  useEffect(() => {
+    if (!actionId || accessMode !== "invite_link" || !accessCode) return;
+    let active = true;
+    setCodeBusy(true);
+    void fetch(`/api/actions/${encodeURIComponent(actionId)}/private-code`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: accessCode }),
+    }).then(async (response) => {
+      if (!response.ok) throw new Error(en ? "Unable to save the private access code." : "Impossible d’enregistrer le code d’accès privé.");
+      if (active) setCodeSaved(true);
+    }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : (en ? "An error occurred." : "Une erreur est survenue."));
+    }).finally(() => { if (active) setCodeBusy(false); });
+    return () => { active = false; };
+  }, [accessCode, accessMode, actionId, en]);
 
   useEffect(() => {
     const request = ++requestId.current;
@@ -132,18 +167,25 @@ function PrivateActionAccessSectionState({
             <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={accessMode === "public"} onChange={() => onChange("public")} />
             <strong>{en ? "Public" : "Publique"}</strong>
           </label>
-          <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "invite_link" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
-            <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => onChange("invite_link")} />
-            <strong>{en ? "Private, by invitation" : "Privée, sur invitation"}</strong>
-          </label>
+          <div className={`flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "invite_link" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
+            <label className="flex min-h-8 cursor-pointer items-center gap-2">
+              <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => { if (!accessCode) { setCodeSaved(false); setAccessCode(createPrivateAccessCode()); } onChange("invite_link"); }} />
+              <strong>{en ? "Private, by invitation" : "Privée, sur invitation"}</strong>
+            </label>
+            {accessMode === "invite_link" ? <>
+              {accessCode ? <code className="rounded-md border border-emerald-200 bg-white px-2 py-1 font-mono font-bold tracking-widest" aria-label={en ? "Private access code" : "Code d’accès privé"}>{accessCode}</code> : <span className="text-xs text-slate-600">{codeSaved ? (en ? "Code active" : "Code actif · régénérer pour le partager") : (en ? "Generate an access code" : "Générez un code d’accès")}</span>}
+              {accessCode ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={codeBusy || !actionId || codeSaved !== true} onClick={() => { void navigator.clipboard.writeText(accessCode).then(() => setCodeCopied(true)).catch(() => setError(en ? "Clipboard unavailable." : "Presse-papiers indisponible.")); }}>{codeCopied ? <Check size={14} /> : <Copy size={14} />}{codeCopied ? en ? "Copied" : "Copié" : en ? "Copy" : "Copier"}</CmmButton> : null}
+              <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={codeBusy} onClick={() => { setCodeSaved(false); setAccessCode(createPrivateAccessCode()); }}><RefreshCw size={14} />{en ? "Regenerate" : "Régénérer"}</CmmButton>
+            </> : null}
+          </div>
           {organizationScoped ? <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 sm:col-span-2 ${accessMode === "internal" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
             <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
           </label> : null}
         </> : null}
         {accessMode === "invite_link" ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:col-span-2">
-            <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "A request does not confirm attendance. Anyone with the link can forward it; membership is not verified." : "Une demande ne confirme pas la présence. Toute personne disposant du lien peut le transmettre ; l’appartenance n’est pas vérifiée."}</p></div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 sm:col-span-2">
+            <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "Manage the existing invitation link." : "Gérez le lien d’invitation existant."}</p></div>
             {!actionId ? <p className="mt-1 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : (
               <div className="mt-2 space-y-2">
                 <div className="flex flex-wrap gap-2">

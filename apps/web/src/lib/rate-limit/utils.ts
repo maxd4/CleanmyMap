@@ -186,6 +186,7 @@ const CREDENTIAL_PATHS = [
 ] as const;
 
 const CREDENTIAL_PATTERNS = [
+  /^\/api\/actions\/private-code(?:\/|$)/,
   /^\/api\/spogomi\/events\/[^/]+\/participants\/[^/]+\/identity-code(?:\/|$)/,
   /^\/api\/spogomi\/events\/[^/]+\/teams\/[^/]+\/access(?:\/|$)/,
 ] as const;

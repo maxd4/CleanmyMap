@@ -15,10 +15,12 @@ import { JoinActionTabs } from "./rejoindre-une-action.tabs";
 import { ChatActionShareDialog } from "@/components/chat/chat-action-share-dialog";
 import { ActionNeedsPanel } from "../community/action-needs-panel";
 import { refreshCommunityDigest } from "@/lib/community/digest-http";
+import { PrivateActionCodeJoinDialog } from "@/components/actions/private-action-code-join-dialog";
 
 export function JoinActionSection() {
   const controller = useJoinFormSectionController();
   const [shareActionId, setShareActionId] = useState<string | null>(null);
+  const [privateCodeDialogOpen, setPrivateCodeDialogOpen] = useState(false);
   useEffect(() => {
     void refreshCommunityDigest();
   }, []);
@@ -64,6 +66,11 @@ export function JoinActionSection() {
           </div>
         </section>
 
+      <div className="flex justify-end">
+        <button type="button" className="rounded-full border border-amber-500 bg-amber-400 px-4 py-2 text-sm font-bold text-amber-950 shadow-sm transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2" onClick={() => setPrivateCodeDialogOpen(true)}>
+          {controller.fr ? "Rejoindre une action privée" : "Join a private action"}
+        </button>
+      </div>
       <JoinActionTabs
         activeTab={controller.activeTab}
         focusActionId={controller.focusActionId}
@@ -124,6 +131,7 @@ export function JoinActionSection() {
       </div>
 
       {shareActionId ? <ChatActionShareDialog actionId={shareActionId} onClose={() => setShareActionId(null)} /> : null}
+      {privateCodeDialogOpen ? <PrivateActionCodeJoinDialog fr={controller.fr} onClose={() => setPrivateCodeDialogOpen(false)} /> : null}
 
       <JoinFormConfirmationDialog
         fr={fr}
