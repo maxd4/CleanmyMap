@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
+import { attachCompleteFailureSignatures, buildBehavioralProof, buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
 
 function report(errors) {
   return {
@@ -74,6 +74,17 @@ test("uses final status and failures, counting recovered retries as flaky rather
   assert.equal(result.diagnostic.outcome, "PASS");
   assert.deepEqual(result.diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
   assert.equal(result.diagnostic.failures.length, 0);
+});
+
+test("behavioral proofs include only exact scenarios with a final expected pass on an attestable candidate", () => {
+  const suite = { allTests: () => [
+    { title: "fixed contrast", titlePath: () => ["visual", "fixed contrast"], parent: { project: () => ({ name: "chromium" }) }, outcome: () => "expected", expectedStatus: "passed", results: [{ status: "passed" }] },
+    { title: "recovered retry", titlePath: () => ["visual", "recovered retry"], parent: { project: () => ({ name: "chromium" }) }, outcome: () => "flaky", expectedStatus: "passed", results: [{ status: "passed" }] },
+    { title: "skipped", titlePath: () => ["visual", "skipped"], parent: { project: () => ({ name: "chromium" }) }, outcome: () => "skipped", expectedStatus: "skipped", results: [{ status: "skipped" }] },
+  ] };
+  const proof = buildBehavioralProof(suite, { sha: "a".repeat(40), treeSha: "b".repeat(40), id: "run-1", attestable: true });
+  assert.deepEqual(proof.passedScenarios, ["visual › fixed contrast › chromium"]);
+  assert.equal(buildBehavioralProof(suite, { sha: "UNVERIFIED", treeSha: "UNVERIFIED", attestable: false }), null);
 });
 
 test("projects terminal failures from Playwright FullResult test objects and omits recovered retries", () => {
@@ -231,6 +242,10 @@ test("bounds agent output to the requested byte limit while retaining the full s
   assert.equal(result.diagnostic.truncated, true);
   assert.equal(result.investigationFailures.length, 40);
   assert.equal(result.diagnostic.failures.length < result.investigationFailures.length, true);
+  const complete = attachCompleteFailureSignatures(result.diagnostic, result.investigationFailures);
+  assert.equal(complete.failures.length, 40);
+  assert.equal(complete.totalSignatures, 40);
+  assert.equal(complete.omittedSignatures, 0);
 });
 
 test("reporter writes compact output to a private local path and keeps the default cap", (context) => {

@@ -198,17 +198,6 @@ Total : **21** — OPEN 15 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Preuves : desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium, artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json
 - Correction envisagée : Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.
 
-### BA-FCE11BC7C28D — INVESTIGATING · P2 · compatibility
-
-- Page / fonctionnalité : Feedback et préférences / interactions Feedback, préférences et calques
-- Domaine / composant : cross-browser-interactions / scénarios E2E (fichiers exacts non conservés)
-- Navigateurs : chromium, firefox, webkit
-- Attendu : Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.
-- Observé : Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.
-- Diagnostic : hypothèse non prouvée — Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.
-- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
-- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
-
 ### BA-F01000000001 — OPEN · P2 · accessibility
 
 - Page / fonctionnalité : Administration / mesure de contraste des textes
@@ -242,9 +231,20 @@ Total : **21** — OPEN 15 · INVESTIGATING 5 · BLOCKED 1 · FIXED 0 · VERIFIE
 - Preuves : exception-explorer-sommaire · mesure de contraste, UNBOUND_WORKTREE · run local 27028 · /explorer · 390px
 - Correction envisagée : Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.
 
+### BA-FCE11BC7C28D — INVESTIGATING · P2 · compatibility
+
+- Page / fonctionnalité : Feedback et préférences / interactions Feedback, préférences et calques
+- Domaine / composant : cross-browser-interactions / scénarios E2E (fichiers exacts non conservés)
+- Navigateurs : chromium, firefox, webkit
+- Attendu : Les interactions ciblées restent fonctionnelles dans chaque projet navigateur.
+- Observé : Des interactions Feedback et préférences, ainsi qu’une interaction de calque WebKit, figurent parmi les échecs rapportés.
+- Diagnostic : hypothèse non prouvée — Le résumé historique ne contient pas les assertions ni les traces nécessaires pour attribuer ces échecs au runtime, aux tests ou à l’infrastructure.
+- Preuves : npm run test:e2e:compat — campagne isolée, documentation/specs/cross-platform-compatibility/README_CODEX.md
+- Correction envisagée : Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.
+
 ## Actualisation et sélection
 
-Après une campagne Playwright, importer les nouveaux diagnostics compacts attestés et régénérer ce résumé :
+Le reporter enregistre toutes les signatures attestées avant la troncature du diagnostic compact et avant la rétention. Les anciennes anomalies et les incertitudes historiques sont conservées.
 
 ```bash
 npm run browser:anomalies:generate

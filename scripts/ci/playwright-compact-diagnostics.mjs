@@ -251,6 +251,37 @@ function summaryStats(report, suite) {
   return null;
 }
 
+export function buildBehavioralProof(suite, execution) {
+  if (!execution?.attestable || !/^[a-f0-9]{40}$/i.test(execution.sha ?? "") || !/^[a-f0-9]{40}$/i.test(execution.treeSha ?? "")
+    || !suite || typeof suite.allTests !== "function") return null;
+  const passedScenarios = [];
+  for (const test of suite.allTests()) {
+    const outcome = typeof test.outcome === "function" ? test.outcome() : test.status;
+    const finalResult = Array.isArray(test.results) ? test.results.at(-1) : null;
+    if (outcome !== "expected" || test.expectedStatus !== "passed" || finalResult?.status !== "passed") continue;
+    const projectName = test.parent?.project?.()?.name;
+    const titlePath = typeof test.titlePath === "function" ? test.titlePath() : [test.title].filter(Boolean);
+    const scenario = clean([...titlePath, projectName].filter(Boolean).join(" › "));
+    if (scenario) passedScenarios.push(scenario);
+  }
+  return {
+    schemaVersion: 1,
+    kind: "playwright-behavioral-proof",
+    execution: { candidateSha: execution.sha, candidateTreeSha: execution.treeSha, id: execution.id ?? null, attestable: true },
+    passedScenarios: [...new Set(passedScenarios)].sort(),
+  };
+}
+
+export function attachCompleteFailureSignatures(diagnostic, investigationFailures) {
+  return {
+    ...diagnostic,
+    failures: investigationFailures.map(({ signatureId, signature }) => ({ ...signature, signatureId })),
+    totalSignatures: investigationFailures.length,
+    omittedSignatures: 0,
+    truncated: false,
+  };
+}
+
 function fitsWithin(output, maxBytes) {
   const serialized = `${JSON.stringify(output)}\n`;
   return { serialized, bytes: Buffer.byteLength(serialized), fits: Buffer.byteLength(serialized) <= maxBytes };
@@ -397,6 +428,25 @@ export class CompactPlaywrightDiagnosticsReporter {
     const output = path.resolve(this.repositoryRoot, this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, serialized, "utf8");
+    const relativeOutput = path.relative(this.repositoryRoot, output).replaceAll("\\", "/");
+    const behavioralProof = buildBehavioralProof(this.suite, {
+      sha: candidateIdentity.sha,
+      treeSha: candidateIdentity.treeSha,
+      id: this.executionId,
+      attestable: candidateIdentity.attestable,
+    });
+    if (behavioralProof && !relativeOutput.startsWith("../") && !path.isAbsolute(relativeOutput)) {
+      writeFileSync(`${output}.behavior.json`, `${JSON.stringify(behavioralProof, null, 2)}\n`, "utf8");
+    }
+    try {
+      const fullDiagnostic = attachCompleteFailureSignatures(diagnostic, investigationFailures);
+      generateRegistry({
+        repositoryRoot: this.repositoryRoot,
+        incomingDiagnostics: [{ diagnostic: fullDiagnostic, reference: relativeOutput }],
+      });
+    } catch (error) {
+      console.error(`[browser-anomaly-registry] deferred: ${error instanceof Error ? error.message : "generation failed"}`);
+    }
     const failureCount = diagnostic.stats?.unexpected ?? diagnostic.failures.reduce((sum, failure) => sum + failure.occurrences, 0);
     console.log(`[playwright-diagnostic] ${failureCount} final failures; ${bytes} bytes; execution=${this.executionId}; detail=${path.relative(this.repositoryRoot, output)}`);
     const localStateAllowed = this.recordInvestigationStateInCi || (process.env.GITHUB_ACTIONS !== "true" && process.env.CI !== "true");
@@ -424,8 +474,6 @@ export class CompactPlaywrightDiagnosticsReporter {
     }
     try { pruneArtifactRetention({ root: this.repositoryRoot, apply: true, scope: "compact-diagnostics", logger: () => {} }); }
     catch (error) { console.error(`[artifact-retention] deferred: ${error.message}`); }
-    try { generateRegistry({ repositoryRoot: this.repositoryRoot }); }
-    catch (error) { console.error(`[browser-anomaly-registry] deferred: ${error instanceof Error ? error.message : "generation failed"}`); }
   }
 }
 

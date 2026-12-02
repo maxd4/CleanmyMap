@@ -1,8 +1,11 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
+import { resolvePathWithinRoot } from "./safe-paths.mjs";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const REGISTRY_DIRECTORY = "documentation/operations/audits/browser-anomalies";
@@ -21,6 +24,13 @@ const TRANSITIONS = {
 };
 const HISTORICAL_COMPATIBILITY_SHA = "121dbbd30544166ba3e180d549110fe77e534038";
 const HISTORICAL_COMPATIBILITY_SOURCE = "documentation/specs/cross-platform-compatibility/README_CODEX.md";
+
+function atomicWrite(filename, contents) {
+  mkdirSync(path.dirname(filename), { recursive: true });
+  const temporary = `${filename}.${process.pid}.${randomUUID()}.tmp`;
+  try { writeFileSync(temporary, contents, { flag: "wx" }); renameSync(temporary, filename); }
+  finally { try { unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; } }
+}
 
 const historicalFindingDefinitions = [
   {
@@ -98,7 +108,7 @@ export function historicalCompatibilityCampaign(previous = { campaigns: [] }) {
 
 const safeText = (value, limit = 500) => {
   if (typeof value !== "string") return null;
-  return value
+  return redactDiagnosticSecrets(value)
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]")
     .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[redacted-id]")
     .replace(/(authorization|cookie|token|session|password|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
@@ -149,6 +159,27 @@ function getCommitTree(root, sha) {
   catch { return null; }
 }
 
+function verifyBehavioralProof(proof, repositoryRoot) {
+  if (!proof || !/^[a-f0-9]{40}$/i.test(proof.sha ?? "") || typeof proof.scenario !== "string" || !proof.scenario.trim() || typeof proof.reference !== "string") {
+    throw new Error("VERIFIED requires a readable behavioral proof bound to a candidate SHA and exact scenario.");
+  }
+  const relative = proof.reference.replaceAll("\\", "/");
+  if (!relative || path.posix.isAbsolute(relative) || relative.split("/").some((part) => part === "..")) throw new Error("Behavioral proof reference must be repository-relative.");
+  const filename = resolvePathWithinRoot(repositoryRoot, relative, { label: "browser anomaly behavioral proof" });
+  let evidence;
+  try { evidence = JSON.parse(readFileSync(filename, "utf8")); }
+  catch { throw new Error("Behavioral proof file is missing or invalid JSON."); }
+  const execution = evidence?.execution;
+  if (evidence?.schemaVersion !== 1 || evidence?.kind !== "playwright-behavioral-proof"
+    || execution?.attestable !== true || execution.candidateSha !== proof.sha
+    || !/^[a-f0-9]{40}$/i.test(execution.candidateTreeSha ?? "")
+    || getCommitTree(repositoryRoot, proof.sha) !== execution.candidateTreeSha
+    || !Array.isArray(evidence.passedScenarios) || !evidence.passedScenarios.includes(proof.scenario)) {
+    throw new Error("Behavioral proof does not match the candidate tree and exact passing scenario.");
+  }
+  return { sha: proof.sha, scenario: safeText(proof.scenario), reference: relative, signatureId: null, behavioral: true, corrected: true, candidateTreeSha: execution.candidateTreeSha, executionId: execution.id };
+}
+
 export function diagnosticToAnomalies(diagnostic, proofReference, { repositoryRoot = ROOT } = {}) {
   const execution = diagnostic?.execution;
   if (diagnostic?.kind !== "playwright-compact-diagnostic" || execution?.attestable !== true || !/^[a-f0-9]{40}$/i.test(execution.candidateSha ?? "") || !/^[a-f0-9]{40}$/i.test(execution.candidateTreeSha ?? "")) return [];
@@ -175,7 +206,7 @@ export function diagnosticToAnomalies(diagnostic, proofReference, { repositoryRo
         expected: safeText(failure.expected) ?? "Respecter le contrat du scénario Playwright.",
         observed: safeText(failure.actual ?? failure.detail) ?? "Le scénario compact a signalé un échec.",
         reproduction: [`Exécuter le scénario Playwright « ${scenario} » avec le sélecteur existant correspondant.`],
-        proofs: [{ sha: execution.candidateSha, scenario, reference: safeText(stableProofReference || proofReference, 300), signatureId: failure.signatureId }],
+        proofs: [{ sha: execution.candidateSha, scenario, reference: safeText(proofReference ?? stableProofReference, 300), signatureId: failure.signatureId, executionId: execution.id ?? null }],
         diagnosis: { kind: "HYPOTHESIS", cause: null, hypothesis: category === "infrastructure" ? "Un conflit local de ressource/runner est indiqué par le diagnostic ; la cause et son propriétaire ne sont pas établis." : "Le diagnostic établit un échec de scénario, mais pas une régression runtime." },
         runtimeFiles: [],
         proposedFix: "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
@@ -192,11 +223,14 @@ export function mergeRegistry(previous, incoming) {
     if (!current) { map.set(next.id, next); continue; }
     current.lastSeenSha = next.lastSeenSha;
     current.proofs = [...current.proofs];
+    let newFailureProof = false;
     for (const proof of next.proofs) {
       const index = current.proofs.findIndex((old) => old.sha === proof.sha && old.signatureId === proof.signatureId);
       if (index < 0) current.proofs.push(proof);
       else current.proofs[index] = { ...current.proofs[index], ...proof };
+      if (index < 0) newFailureProof = true;
     }
+    if (newFailureProof && current.status === "VERIFIED") current.status = "INVESTIGATING";
     current.environments = [...current.environments, ...next.environments.filter((env) => !current.environments.some((old) => JSON.stringify(old) === JSON.stringify(env)))];
     // Missing from this campaign never closes or downgrades a durable anomaly.
   }
@@ -206,16 +240,16 @@ export function mergeRegistry(previous, incoming) {
   return registry;
 }
 
-export function transitionStatus(registry, id, status, proof) {
+export function transitionStatus(registry, id, status, proof, { repositoryRoot = ROOT } = {}) {
   if (!STATUSES.has(status)) throw new Error(`Unknown anomaly status: ${status}`);
   const item = registry.anomalies.find((entry) => entry.id === id);
   if (!item) throw new Error(`Unknown anomaly id: ${id}`);
   if (!TRANSITIONS[item.status]?.has(status)) throw new Error(`Invalid status transition ${item.status} → ${status}`);
   if (status === "VERIFIED") {
-    if (!proof || !/^[a-f0-9]{40}$/i.test(proof.sha ?? "") || !proof.scenario || !proof.reference || proof.behavioral !== true || proof.corrected !== true) {
-      throw new Error("VERIFIED requires a corrected=true behavioral proof for its SHA, scenario, and reference.");
+    if (!item.proofs.some((existing) => existing.signatureId && existing.scenario === proof?.scenario)) {
+      throw new Error("VERIFIED scenario must match an exact recorded failure scenario for this anomaly.");
     }
-    item.proofs.push({ sha: proof.sha, scenario: safeText(proof.scenario), reference: safeText(proof.reference), signatureId: null, behavioral: true, corrected: true });
+    item.proofs.push(verifyBehavioralProof(proof, repositoryRoot));
   }
   item.status = status;
   return registry;
@@ -247,9 +281,9 @@ export function renderReadme(registry) {
   if (!registry.anomalies.length) lines.push("Aucune anomalie enregistrée.");
   for (const item of registry.anomalies) {
     const browsers = [...new Set(item.environments.map((environment) => environment.browser).filter(Boolean))].join(", ") || "inconnu";
-    lines.push(`### ${item.id} — ${item.status} · ${item.priority} · ${item.category}`, "", `- Page / fonctionnalité : ${item.page} / ${item.feature}`, `- Domaine / composant : ${item.domain} / ${item.component ?? "inconnu"}`, `- Navigateurs : ${browsers}`, `- Attendu : ${item.expected}`, `- Observé : ${item.observed}`, `- Diagnostic : ${item.diagnosis.kind === "DEMONSTRATED" ? item.diagnosis.cause : `hypothèse non prouvée — ${item.diagnosis.hypothesis}`}`, `- Preuves : ${item.proofs.map((proof) => `${proof.scenario}, ${proof.sha === "UNBOUND_WORKTREE" ? proof.reference : proof.reference.startsWith("documentation/") ? proof.reference : "artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json"}`).join("; ")}`, `- Correction envisagée : ${item.proposedFix}`, "");
+    lines.push(`### ${item.id} — ${item.status} · ${item.priority} · ${item.category}`, "", `- Page / fonctionnalité : ${item.page} / ${item.feature}`, `- Domaine / composant : ${item.domain} / ${item.component ?? "inconnu"}`, `- Navigateurs : ${browsers}`, `- Attendu : ${item.expected}`, `- Observé : ${item.observed}`, `- Diagnostic : ${item.diagnosis.kind === "DEMONSTRATED" ? item.diagnosis.cause : `hypothèse non prouvée — ${item.diagnosis.hypothesis}`}`, `- Preuves : ${item.proofs.map((proof) => `${proof.scenario}, ${proof.behavioral === true || proof.sha === "UNBOUND_WORKTREE" ? proof.reference : proof.reference.startsWith("documentation/") ? proof.reference : "artifacts/ci/playwright-diagnostics/<candidate-sha>/*.json"}`).join("; ")}`, `- Correction envisagée : ${item.proposedFix}`, "");
   }
-  lines.push("## Actualisation et sélection", "", "Après une campagne Playwright, importer les nouveaux diagnostics compacts attestés et régénérer ce résumé :", "", "```bash", "npm run browser:anomalies:generate", "```", "", "Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.", "", "Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.", "");
+  lines.push("## Actualisation et sélection", "", "Le reporter enregistre toutes les signatures attestées avant la troncature du diagnostic compact et avant la rétention. Les anciennes anomalies et les incertitudes historiques sont conservées.", "", "```bash", "npm run browser:anomalies:generate", "```", "", "Le JSON conserve les anomalies absentes des campagnes récentes. Les environnements absents des diagnostics restent `null`. Les statuts se changent avec `node scripts/ci/browser-anomaly-registry.mjs status <ID> <STATUT>` ; le passage à `VERIFIED` exige `sha=… scenario=… reference=… corrected=true behavioral=true`.", "", "Sélectionner un futur chantier sans campagne globale : `node scripts/ci/browser-anomaly-registry.mjs select <champ> <valeur>`, avec `page`, `domain`, `priority`, `browser` ou `cause`.", "");
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
@@ -272,20 +306,20 @@ function readDiagnostics(directory, repositoryRoot) {
   return out;
 }
 
-export function generateRegistry({ repositoryRoot = ROOT, diagnosticsDirectory, registryPath, readmePath } = {}) {
+export function generateRegistry({ repositoryRoot = ROOT, diagnosticsDirectory, registryPath, readmePath, incomingDiagnostics = [] } = {}) {
   const directory = diagnosticsDirectory ?? path.join(repositoryRoot, DIAGNOSTICS_DIRECTORY);
   const jsonPath = registryPath ?? path.join(repositoryRoot, REGISTRY_FILE);
   const markdownPath = readmePath ?? path.join(repositoryRoot, README_FILE);
-  const previous = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, "utf8")) : { schemaVersion: 1, anomalies: [] };
-  const historicalShaPresent = getCommitTree(repositoryRoot, HISTORICAL_COMPATIBILITY_SHA) !== null;
-  const previousWithCampaign = historicalShaPresent
-    ? { ...previous, campaigns: historicalCompatibilityCampaign(previous) }
-    : previous;
-  const registry = mergeRegistry(previousWithCampaign, [...(historicalShaPresent ? historicalCompatibilityFindings() : []), ...readDiagnostics(directory, repositoryRoot)]);
-  mkdirSync(path.dirname(jsonPath), { recursive: true });
-  writeFileSync(jsonPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
-  writeFileSync(markdownPath, renderReadme(registry), "utf8");
-  return registry;
+  return withArtifactLifecycleLock(repositoryRoot, () => {
+    const previous = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, "utf8")) : { schemaVersion: 1, anomalies: [] };
+    const historicalShaPresent = getCommitTree(repositoryRoot, HISTORICAL_COMPATIBILITY_SHA) !== null;
+    const previousWithCampaign = historicalShaPresent ? { ...previous, campaigns: historicalCompatibilityCampaign(previous) } : previous;
+    const direct = incomingDiagnostics.flatMap(({ diagnostic, reference }) => diagnosticToAnomalies(diagnostic, reference, { repositoryRoot }));
+    const registry = mergeRegistry(previousWithCampaign, [...(historicalShaPresent ? historicalCompatibilityFindings() : []), ...readDiagnostics(directory, repositoryRoot), ...direct]);
+    atomicWrite(jsonPath, `${JSON.stringify(registry, null, 2)}\n`);
+    atomicWrite(markdownPath, renderReadme(registry));
+    return registry;
+  });
 }
 
 function main(argv) {
@@ -298,23 +332,25 @@ function main(argv) {
   if (command === "status") {
     const [id, status, ...proofArgs] = args;
     const registryPath = path.join(ROOT, REGISTRY_FILE);
-    const registry = JSON.parse(readFileSync(registryPath, "utf8"));
-    const proof = Object.fromEntries(proofArgs.map((arg) => { const index = arg.indexOf("="); return [arg.slice(0, index), arg.slice(index + 1)]; }));
-    if (proof.behavioral) proof.behavioral = proof.behavioral === "true";
-    if (proof.corrected) proof.corrected = proof.corrected === "true";
-    transitionStatus(registry, id, status, proof);
-    writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`, "utf8");
-    writeFileSync(path.join(ROOT, README_FILE), renderReadme(registry), "utf8");
+    withArtifactLifecycleLock(ROOT, () => {
+      const registry = JSON.parse(readFileSync(registryPath, "utf8"));
+      const proof = Object.fromEntries(proofArgs.map((arg) => { const index = arg.indexOf("="); return [arg.slice(0, index), arg.slice(index + 1)]; }));
+      transitionStatus(registry, id, status, proof, { repositoryRoot: ROOT });
+      atomicWrite(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
+      atomicWrite(path.join(ROOT, README_FILE), renderReadme(registry));
+    });
     return;
   }
   if (command === "select") {
     const [field, value] = args;
-    const registry = JSON.parse(readFileSync(path.join(ROOT, REGISTRY_FILE), "utf8"));
-    const rows = registry.anomalies.filter((item) => field === "browser" ? item.environments.some((env) => env.browser === value) : field === "cause" ? item.diagnosis.cause === value || item.diagnosis.hypothesis === value : item[field] === value);
-    console.log(JSON.stringify(rows, null, 2));
+    withArtifactLifecycleLock(ROOT, () => {
+      const registry = JSON.parse(readFileSync(path.join(ROOT, REGISTRY_FILE), "utf8"));
+      const rows = registry.anomalies.filter((item) => field === "browser" ? item.environments.some((env) => env.browser === value) : field === "cause" ? item.diagnosis.cause === value || item.diagnosis.hypothesis === value : item[field] === value);
+      console.log(JSON.stringify(rows, null, 2));
+    });
     return;
   }
-  throw new Error("Usage: node scripts/ci/browser-anomaly-registry.mjs generate | status <id> <status> [sha=… scenario=… reference=… corrected=true behavioral=true] | select <field> <value>");
+  throw new Error("Usage: node scripts/ci/browser-anomaly-registry.mjs generate | status <id> <status> [sha=<40-char-sha> scenario=<exact-title> reference=<repository-relative-proof-json>] | select <field> <value>");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

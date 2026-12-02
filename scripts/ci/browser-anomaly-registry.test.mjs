@@ -1,10 +1,12 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
 import { diagnosticToAnomalies, generateRegistry, historicalCompatibilityCampaign, historicalCompatibilityFindings, mergeRegistry, renderReadme, transitionStatus, validateRegistry } from "./browser-anomaly-registry.mjs";
+import { attachCompleteFailureSignatures, buildCompactPlaywrightDiagnostic } from "./playwright-compact-diagnostics.mjs";
 
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "browser-anomalies-"));
@@ -65,12 +67,36 @@ test("imports the historical 28-case compatibility campaign as deduplicated, cau
   assert.match(renderReadme(merged), /README_CODEX\.md/);
 });
 
-test("requires a corrected behavioral proof for VERIFIED and enforces status transitions", () => {
-  const registry = { schemaVersion: 1, anomalies: [{ id: "BA-AAAAAAAAAAAA", status: "FIXED", priority: "P2", category: "test", proofs: [], environments: [] }] };
-  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha: "1".repeat(40), scenario: "x", reference: "proof" }), /behavioral proof/);
-  transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha: "1".repeat(40), scenario: "x", reference: "proof", corrected: true, behavioral: true });
+test("requires a corrected behavioral proof for VERIFIED and enforces status transitions", (t) => {
+  const { root, sha } = fixture(t);
+  const treeSha = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim();
+  const reference = "artifacts/ci/playwright-diagnostics/proof.json";
+  mkdirSync(path.dirname(path.join(root, reference)), { recursive: true });
+  writeFileSync(path.join(root, reference), JSON.stringify({
+    schemaVersion: 1, kind: "playwright-behavioral-proof",
+    execution: { candidateSha: sha, candidateTreeSha: treeSha, id: "run-1", attestable: true },
+    passedScenarios: ["pilot › corrected scenario › chromium"],
+  }));
+  const registry = { schemaVersion: 1, anomalies: [{ id: "BA-AAAAAAAAAAAA", status: "FIXED", priority: "P2", category: "test", proofs: [
+    { sha, scenario: "pilot › corrected scenario › chromium", signatureId: "recorded-failure" },
+    { sha, scenario: "pilot › other scenario › chromium", signatureId: "other-recorded-failure" },
+  ], environments: [] }] };
+  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "x", reference, corrected: true, behavioral: true }, { repositoryRoot: root }), /recorded failure scenario/);
+  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "pilot › other scenario › chromium", reference, corrected: true, behavioral: true }, { repositoryRoot: root }), /exact passing scenario/);
+  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha: "1".repeat(40), scenario: "pilot › corrected scenario › chromium", reference, corrected: true, behavioral: true }, { repositoryRoot: root }), /does not match/);
+  assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "pilot › corrected scenario › chromium", reference: "artifacts/missing.json", corrected: true, behavioral: true }, { repositoryRoot: root }), /missing or invalid/);
+  transitionStatus(registry, "BA-AAAAAAAAAAAA", "VERIFIED", { sha, scenario: "pilot › corrected scenario › chromium", reference, corrected: true, behavioral: true }, { repositoryRoot: root });
   assert.equal(validateRegistry(registry), true);
   assert.throws(() => transitionStatus(registry, "BA-AAAAAAAAAAAA", "BLOCKED"), /Invalid status transition/);
+});
+
+test("reopens verified anomalies only when a new candidate failure proof appears", () => {
+  const prior = { id: "BA-AAAAAAAAAAAA", status: "VERIFIED", priority: "P2", category: "test", proofs: [{ sha: "1".repeat(40), signatureId: null, scenario: "old scenario", reference: "artifacts/old-proof.json", behavioral: true, corrected: true }], environments: [] };
+  const reimport = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN" }]);
+  assert.equal(reimport.anomalies[0].status, "VERIFIED");
+  const regression = mergeRegistry({ schemaVersion: 1, anomalies: [prior] }, [{ ...structuredClone(prior), status: "OPEN", lastSeenSha: "2".repeat(40), proofs: [{ sha: "2".repeat(40), signatureId: "sig-new", executionId: "run-new" }] }]);
+  assert.equal(regression.anomalies[0].status, "INVESTIGATING");
+  assert.equal(regression.anomalies[0].proofs.length, 2);
 });
 
 test("renders the exact reference for unbound measurement evidence", () => {
@@ -101,6 +127,57 @@ test("generation persists old records, emits a generated README, and sanitizes p
   assert.doesNotMatch(json, /synthetic_value|person@example\.invalid|\?token=fake/);
   assert.match(readFileSync(readmePath, "utf8"), /BA-[A-F0-9]{12}/);
   assert.equal(renderReadme(second).includes("HYPOTHESIS"), false);
-  assert.match(json, /\*\.json#signatureId=/);
+  assert.match(json, new RegExp(`artifacts/ci/playwright-diagnostics/${sha}/run\\.json`));
   assert.match(json, /hypothesis/);
+});
+
+test("registers every full signature before the compact diagnostic truncates its failure list", (t) => {
+  const { root, sha } = fixture(t);
+  const treeSha = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim();
+  const errors = Array.from({ length: 18 }, (_, index) => ({
+    title: `scenario ${index}`, projectName: "chromium", status: "unexpected",
+    results: [{ status: "failed", errors: [{ message: `Expected: visible-${index}\nReceived: hidden-${index}`, expected: `visible-${index}`, actual: `hidden-${index}` }] }],
+  }));
+  const suiteReport = { status: "failed", suites: [{ title: "pilot", file: "visual.spec.ts", specs: errors.map((item) => ({ title: item.title, file: "visual.spec.ts", tests: [item] })) }] };
+  const result = buildCompactPlaywrightDiagnostic(suiteReport, {
+    maxBytes: 1200,
+    candidateIdentity: { attestable: true, sha, treeSha, scope: "DYNAMIC_CANDIDATE" },
+    executionId: "many-failures",
+  });
+  assert.equal(result.investigationFailures.length, 18);
+  assert.ok(result.diagnostic.omittedSignatures > 0);
+  const fullDiagnostic = attachCompleteFailureSignatures(result.diagnostic, result.investigationFailures);
+  const registry = generateRegistry({
+    repositoryRoot: root,
+    diagnosticsDirectory: path.join(root, "no-diagnostics"),
+    registryPath: path.join(root, "documentation/anomalies.json"),
+    readmePath: path.join(root, "documentation/README.md"),
+    incomingDiagnostics: [{ diagnostic: fullDiagnostic, reference: "artifacts/ci/playwright-diagnostics/proof.json" }],
+  });
+  assert.equal(registry.anomalies.length, 18);
+});
+
+test("serializes concurrent registry generations without losing either update", async (t) => {
+  const { root, sha, diagnostic } = fixture(t);
+  const registryPath = path.join(root, "documentation/anomalies.json");
+  const readmePath = path.join(root, "documentation/README.md");
+  const dirs = ["first", "second"].map((name) => path.join(root, "artifacts/ci", name));
+  dirs.forEach((dir, index) => {
+    mkdirSync(path.join(dir, sha), { recursive: true });
+    const item = diagnostic({ scenario: `visual › failure-${index}`, signatureId: String(index + 1).repeat(64) });
+    writeFileSync(path.join(dir, sha, "run.json"), JSON.stringify(item));
+  });
+  const moduleUrl = pathToFileURL(path.resolve("scripts/ci/browser-anomaly-registry.mjs")).href;
+  const run = (directory) => new Promise((resolve, reject) => {
+    const source = `import { generateRegistry } from ${JSON.stringify(moduleUrl)}; generateRegistry({ repositoryRoot: ${JSON.stringify(root)}, diagnosticsDirectory: ${JSON.stringify(directory)}, registryPath: ${JSON.stringify(registryPath)}, readmePath: ${JSON.stringify(readmePath)} });`;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", source], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.setEncoding("utf8"); child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("exit", (code) => code === 0 ? resolve() : reject(new Error(stderr || `registry child exited ${code}`)));
+  });
+  await Promise.all(dirs.map(run));
+  const registry = JSON.parse(readFileSync(registryPath, "utf8"));
+  assert.equal(registry.anomalies.length, 2);
+  assert.deepEqual(registry.anomalies.map((item) => item.lastSeenSha), [sha, sha]);
 });

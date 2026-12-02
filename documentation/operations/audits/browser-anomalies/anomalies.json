@@ -44,8 +44,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-legal › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=e6d7244e3b2c7ed4e7e53c0277216cc2937bc2723b6a2571021b842774acb8a4",
-          "signatureId": "e6d7244e3b2c7ed4e7e53c0277216cc2937bc2723b6a2571021b842774acb8a4"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "e6d7244e3b2c7ed4e7e53c0277216cc2937bc2723b6a2571021b842774acb8a4",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -86,8 +87,9 @@
         {
           "sha": "c36890b28bd28df7ba9320ce992478d7e1904ed8",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/c36890b28bd28df7ba9320ce992478d7e1904ed8/*.json#signatureId=6c9a93787959d2fa325437f1e8c8e077c099a4db4e82b403443ae9e661c10b6f",
-          "signatureId": "6c9a93787959d2fa325437f1e8c8e077c099a4db4e82b403443ae9e661c10b6f"
+          "reference": "artifacts/ci/playwright-diagnostics/c36890b28bd28df7ba9320ce992478d7e1904ed8/local-26840-[redacted-id].json",
+          "signatureId": "6c9a93787959d2fa325437f1e8c8e077c099a4db4e82b403443ae9e661c10b6f",
+          "executionId": "local-26840-13a27fe9-def4-4bd4-a200-d5cf74e90fdb"
         }
       ],
       "diagnosis": {
@@ -170,8 +172,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-reseau-discussions › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=440419f2e5ff3fde4f25f81710b9bb87c822f883dbd843c70c02819a282ff2ea",
-          "signatureId": "440419f2e5ff3fde4f25f81710b9bb87c822f883dbd843c70c02819a282ff2ea"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "440419f2e5ff3fde4f25f81710b9bb87c822f883dbd843c70c02819a282ff2ea",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -212,8 +215,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-homepage › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=48128dfee1ad6fa723ebcaac7365cbe30b554bd3c1653760bb0e4bbe958fd41e",
-          "signatureId": "48128dfee1ad6fa723ebcaac7365cbe30b554bd3c1653760bb0e4bbe958fd41e"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "48128dfee1ad6fa723ebcaac7365cbe30b554bd3c1653760bb0e4bbe958fd41e",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -412,8 +416,9 @@
         {
           "sha": "cde867ef004799343720028debed8bfdf0d24829",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · exception-explorer-sommaire › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=41c71037537ad1f245f37c00de982043df7439f98c5754d5121c657e2e961c12",
-          "signatureId": "41c71037537ad1f245f37c00de982043df7439f98c5754d5121c657e2e961c12"
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/local-21980-[redacted-id].json",
+          "signatureId": "41c71037537ad1f245f37c00de982043df7439f98c5754d5121c657e2e961c12",
+          "executionId": "local-21980-fb1d9097-162d-4469-b3f5-4df53e603dd4"
         }
       ],
       "diagnosis": {
@@ -454,20 +459,23 @@
         {
           "sha": "19ed134be6ea12065525931a09198f9f6a13042f",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/19ed134be6ea12065525931a09198f9f6a13042f/*.json#signatureId=610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
-          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84"
+          "reference": "artifacts/ci/playwright-diagnostics/19ed134be6ea12065525931a09198f9f6a13042f/local-13736-[redacted-id].json",
+          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
+          "executionId": "local-13736-8056aaff-8dcb-4635-9668-c77ae18c9de3"
         },
         {
           "sha": "5d0006f8efe20ac890268a3b25fbd29091af4c04",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/5d0006f8efe20ac890268a3b25fbd29091af4c04/*.json#signatureId=0ca6674ef99a938a28bf2fffb7c4828b233ab6a420efb57687542cdd5cb3cf85",
-          "signatureId": "0ca6674ef99a938a28bf2fffb7c4828b233ab6a420efb57687542cdd5cb3cf85"
+          "reference": "artifacts/ci/playwright-diagnostics/5d0006f8efe20ac890268a3b25fbd29091af4c04/local-14120-[redacted-id].json",
+          "signatureId": "0ca6674ef99a938a28bf2fffb7c4828b233ab6a420efb57687542cdd5cb3cf85",
+          "executionId": "local-14120-151cf85d-4f96-40a3-945e-272567db3e20"
         },
         {
           "sha": "223409ccaa3c9c81a64d1032d0d3972cf319a86c",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › contrast instrument matches calibrated WCAG 2.2 fixtures › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/223409ccaa3c9c81a64d1032d0d3972cf319a86c/*.json#signatureId=610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
-          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84"
+          "reference": "artifacts/ci/playwright-diagnostics/223409ccaa3c9c81a64d1032d0d3972cf319a86c/local-25400-[redacted-id].json",
+          "signatureId": "610b903452cfb35c434b28d9631c9cb3ed82a7ddc6e7d385a61b93007708df84",
+          "executionId": "local-25400-f0aa218a-6ee7-4a3f-818c-52d4a963f0cc"
         }
       ],
       "diagnosis": {
@@ -508,8 +516,9 @@
         {
           "sha": "9ec98f1155a99ef08929affb671988b9ab0f951d",
           "scenario": "Playwright runner",
-          "reference": "artifacts/ci/playwright-diagnostics/9ec98f1155a99ef08929affb671988b9ab0f951d/*.json#signatureId=fd4bfa863a41a48fb9bb448e48ffd1ad6e93bcf4245f975b1533cc93a3e51a77",
-          "signatureId": "fd4bfa863a41a48fb9bb448e48ffd1ad6e93bcf4245f975b1533cc93a3e51a77"
+          "reference": "artifacts/ci/playwright-diagnostics/9ec98f1155a99ef08929affb671988b9ab0f951d/local-18616-[redacted-id].json",
+          "signatureId": "fd4bfa863a41a48fb9bb448e48ffd1ad6e93bcf4245f975b1533cc93a3e51a77",
+          "executionId": "local-18616-392635ca-ca05-4292-ace1-985e39e64fd2"
         }
       ],
       "diagnosis": {
@@ -550,8 +559,9 @@
         {
           "sha": "cde867ef004799343720028debed8bfdf0d24829",
           "scenario": "desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · exception-reports-impact @protected › desktop-chromium-authenticated",
-          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=3234dbbb3800a4b1b92a0ac0cbff4e8a18ba9c1dc0bf9bb4876ed10c9f8897df",
-          "signatureId": "3234dbbb3800a4b1b92a0ac0cbff4e8a18ba9c1dc0bf9bb4876ed10c9f8897df"
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/local-21980-[redacted-id].json",
+          "signatureId": "3234dbbb3800a4b1b92a0ac0cbff4e8a18ba9c1dc0bf9bb4876ed10c9f8897df",
+          "executionId": "local-21980-fb1d9097-162d-4469-b3f5-4df53e603dd4"
         }
       ],
       "diagnosis": {
@@ -592,8 +602,9 @@
         {
           "sha": "430547e8444f8ad8039d570b864bf34b64d05237",
           "scenario": "clerk-setup › global.setup.ts › global setup › clerk-setup",
-          "reference": "artifacts/ci/playwright-diagnostics/430547e8444f8ad8039d570b864bf34b64d05237/*.json#signatureId=46b74155db3e03757a9b2bb02bbd55eff877c5a6ab337eeade9db216dc9e79c2",
-          "signatureId": "46b74155db3e03757a9b2bb02bbd55eff877c5a6ab337eeade9db216dc9e79c2"
+          "reference": "artifacts/ci/playwright-diagnostics/430547e8444f8ad8039d570b864bf34b64d05237/local-5996-[redacted-id].json",
+          "signatureId": "46b74155db3e03757a9b2bb02bbd55eff877c5a6ab337eeade9db216dc9e79c2",
+          "executionId": "local-5996-396af3b0-c250-4d22-adbd-7c6f649d96c8"
         }
       ],
       "diagnosis": {
@@ -634,8 +645,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-auth-onboarding › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=97dcf82dbcd00fad866a03905a8baef975a04776c0b2d0900436d1d56385b58b",
-          "signatureId": "97dcf82dbcd00fad866a03905a8baef975a04776c0b2d0900436d1d56385b58b"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "97dcf82dbcd00fad866a03905a8baef975a04776c0b2d0900436d1d56385b58b",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -676,8 +688,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-apprendre › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=be1de37dda772f817b513154d3512c7ea1ecabce384d02f1ad9e2e6a94910227",
-          "signatureId": "be1de37dda772f817b513154d3512c7ea1ecabce384d02f1ad9e2e6a94910227"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "be1de37dda772f817b513154d3512c7ea1ecabce384d02f1ad9e2e6a94910227",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -718,8 +731,9 @@
         {
           "sha": "cde867ef004799343720028debed8bfdf0d24829",
           "scenario": "desktop-chromium-authenticated › visual-regression-primitives.spec.ts › visual family evidence · family-administration @protected › desktop-chromium-authenticated",
-          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/*.json#signatureId=d617e77fe29020719ab38ab1c2474007f88bd0a760f5f1f2d87a0448b9a6777e",
-          "signatureId": "d617e77fe29020719ab38ab1c2474007f88bd0a760f5f1f2d87a0448b9a6777e"
+          "reference": "artifacts/ci/playwright-diagnostics/cde867ef004799343720028debed8bfdf0d24829/local-21980-[redacted-id].json",
+          "signatureId": "d617e77fe29020719ab38ab1c2474007f88bd0a760f5f1f2d87a0448b9a6777e",
+          "executionId": "local-21980-fb1d9097-162d-4469-b3f5-4df53e603dd4"
         }
       ],
       "diagnosis": {
@@ -760,8 +774,9 @@
         {
           "sha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
           "scenario": "desktop-chromium › visual-regression-primitives.spec.ts › visual family evidence · family-systeme › desktop-chromium",
-          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/*.json#signatureId=f9e345441782f2f93cf8d18cdf3b21a66f6243fc75aec2d5f55ee3d605faabbe",
-          "signatureId": "f9e345441782f2f93cf8d18cdf3b21a66f6243fc75aec2d5f55ee3d605faabbe"
+          "reference": "artifacts/ci/playwright-diagnostics/cabd0c6162f7af37e6974dfb5a0ec34738dd3896/local-6204-[redacted-id].json",
+          "signatureId": "f9e345441782f2f93cf8d18cdf3b21a66f6243fc75aec2d5f55ee3d605faabbe",
+          "executionId": "local-6204-7340f897-9294-4819-bc11-0ae593c56000"
         }
       ],
       "diagnosis": {
@@ -773,6 +788,132 @@
       "proposedFix": "Reproduire le scénario minimal, puis attribuer la cause au runtime, au test ou à l’infrastructure avant correction.",
       "firstSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896",
       "lastSeenSha": "cabd0c6162f7af37e6974dfb5a0ec34738dd3896"
+    },
+    {
+      "id": "BA-F01000000001",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Administration",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": 1920,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "15 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": [
+        "Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."
+      ],
+      "proofs": [
+        {
+          "sha": "UNBOUND_WORKTREE",
+          "scenario": "family-administration · mesure de contraste",
+          "reference": "UNBOUND_WORKTREE · run local 24380 · /admin · 1920px",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
+    },
+    {
+      "id": "BA-F01000000002",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Rapports",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": 1280,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "3 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": [
+        "Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."
+      ],
+      "proofs": [
+        {
+          "sha": "UNBOUND_WORKTREE",
+          "scenario": "exception-reports-impact · mesure de contraste",
+          "reference": "UNBOUND_WORKTREE · run local 24380 · /reports · 1280px",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
+    },
+    {
+      "id": "BA-F01000000003",
+      "status": "OPEN",
+      "priority": "P2",
+      "category": "accessibility",
+      "domain": "accessibility",
+      "page": "Explorer",
+      "feature": "mesure de contraste des textes",
+      "component": "visual-regression-primitives.spec.ts",
+      "environments": [
+        {
+          "browser": "chromium",
+          "os": null,
+          "viewport": 390,
+          "locale": null,
+          "theme": null,
+          "displayMode": null
+        }
+      ],
+      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
+      "observed": "6 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
+      "reproduction": [
+        "Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."
+      ],
+      "proofs": [
+        {
+          "sha": "UNBOUND_WORKTREE",
+          "scenario": "exception-explorer-sommaire · mesure de contraste",
+          "reference": "UNBOUND_WORKTREE · run local 27028 · /explorer · 390px",
+          "signatureId": null
+        }
+      ],
+      "diagnosis": {
+        "kind": "HYPOTHESIS",
+        "cause": null,
+        "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée."
+      },
+      "runtimeFiles": [],
+      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
+      "firstSeenSha": "UNBOUND_WORKTREE",
+      "lastSeenSha": "UNBOUND_WORKTREE"
     },
     {
       "id": "BA-FCE11BC7C28D",
@@ -831,66 +972,6 @@
       "proposedFix": "Récupérer la preuve ciblée disponible puis corriger uniquement après attribution causale.",
       "firstSeenSha": "121dbbd30544166ba3e180d549110fe77e534038",
       "lastSeenSha": "121dbbd30544166ba3e180d549110fe77e534038"
-    }
-    ,{
-      "id": "BA-F01000000001",
-      "status": "OPEN",
-      "priority": "P2",
-      "category": "accessibility",
-      "domain": "accessibility",
-      "page": "Administration",
-      "feature": "mesure de contraste des textes",
-      "component": "visual-regression-primitives.spec.ts",
-      "environments": [{ "browser": "chromium", "os": null, "viewport": 1920, "locale": null, "theme": null, "displayMode": null }],
-      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
-      "observed": "15 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
-      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
-      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "family-administration · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 24380 · /admin · 1920px", "signatureId": null }],
-      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
-      "runtimeFiles": [],
-      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
-      "firstSeenSha": "UNBOUND_WORKTREE",
-      "lastSeenSha": "UNBOUND_WORKTREE"
-    },
-    {
-      "id": "BA-F01000000002",
-      "status": "OPEN",
-      "priority": "P2",
-      "category": "accessibility",
-      "domain": "accessibility",
-      "page": "Rapports",
-      "feature": "mesure de contraste des textes",
-      "component": "visual-regression-primitives.spec.ts",
-      "environments": [{ "browser": "chromium", "os": null, "viewport": 1280, "locale": null, "theme": null, "displayMode": null }],
-      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
-      "observed": "3 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
-      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
-      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "exception-reports-impact · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 24380 · /reports · 1280px", "signatureId": null }],
-      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
-      "runtimeFiles": [],
-      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
-      "firstSeenSha": "UNBOUND_WORKTREE",
-      "lastSeenSha": "UNBOUND_WORKTREE"
-    },
-    {
-      "id": "BA-F01000000003",
-      "status": "OPEN",
-      "priority": "P2",
-      "category": "accessibility",
-      "domain": "accessibility",
-      "page": "Explorer",
-      "feature": "mesure de contraste des textes",
-      "component": "visual-regression-primitives.spec.ts",
-      "environments": [{ "browser": "chromium", "os": null, "viewport": 390, "locale": null, "theme": null, "displayMode": null }],
-      "expected": "Mesurer le contraste des textes visibles ou démontrer leur occultation.",
-      "observed": "6 candidats signalés MEASUREMENT_UNAVAILABLE (visible-glyph-mask-not-detected); la conformité AA n'est pas établie.",
-      "reproduction": ["Consulter l'artefact UNBOUND_WORKTREE cité; il s'agit d'une observation non liée à un commit."],
-      "proofs": [{ "sha": "UNBOUND_WORKTREE", "scenario": "exception-explorer-sommaire · mesure de contraste", "reference": "UNBOUND_WORKTREE · run local 27028 · /explorer · 390px", "signatureId": null }],
-      "diagnosis": { "kind": "HYPOTHESIS", "cause": null, "hypothesis": "L'instrument n'a pas détecté le masque de glyphes; l'occultation n'est pas démontrée." },
-      "runtimeFiles": [],
-      "proposedFix": "Fiabiliser la mesure puis réévaluer les textes concernés; ne pas les exempter sans preuve d'occultation.",
-      "firstSeenSha": "UNBOUND_WORKTREE",
-      "lastSeenSha": "UNBOUND_WORKTREE"
     }
   ]
 }
