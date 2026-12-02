@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { decideSpogomiTeamChallenge, loadSpogomiWorldCupDivisionTeamValidations, loadSpogomiWorldCupTeamValidation, SpogomiTeamValidationError, submitSpogomiTeamChallenge } from "./team-validation-service";
 
-const result = { valid: false, quizProofCount: 2, teamChallengeSubmitted: true, teamChallengeDecision: "pending", teamRefereeStatus: "unavailable", compositionRevision: "12", regulationVersion: "wc-v2" };
+const result = { valid: false, status: "challenge_pending", activeCompetitorCount: 3, verifiedIdentityCount: 3, quizProofCount: 2, teamChallengeSubmitted: true, teamChallengeDecision: "pending", teamRefereeStatus: "unavailable", compositionRevision: "12", regulationVersion: "wc-v2" };
 
 describe("World Cup team validation service", () => {
   it("preserves a failed server decision as failed without implicit approval", async () => {

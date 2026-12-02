@@ -42,10 +42,10 @@ export async function loadSpogomiWorldCupTeamValidation(params: { supabase: Supa
   if (result.error) throw mapError(result.error);
   if (!result.data || typeof result.data !== "object") throw new SpogomiTeamValidationError("La projection de validation est indisponible.", "validation");
   const value = result.data as Record<string, unknown>;
-  if (typeof value.valid !== "boolean" || !Number.isInteger(value.quizProofCount) || typeof value.teamChallengeSubmitted !== "boolean" || typeof value.teamChallengeDecision !== "string" || typeof value.teamRefereeStatus !== "string" || typeof value.compositionRevision !== "string" || typeof value.regulationVersion !== "string") {
+  if (typeof value.valid !== "boolean" || typeof value.status !== "string" || !Number.isInteger(value.activeCompetitorCount) || !Number.isInteger(value.verifiedIdentityCount) || !Number.isInteger(value.quizProofCount) || typeof value.teamChallengeSubmitted !== "boolean" || typeof value.teamChallengeDecision !== "string" || typeof value.teamRefereeStatus !== "string" || typeof value.compositionRevision !== "string" || typeof value.regulationVersion !== "string") {
     throw new SpogomiTeamValidationError("La projection de validation est invalide.", "validation");
   }
-  return value as { valid: boolean; quizProofCount: number; teamChallengeSubmitted: boolean; teamChallengeDecision: string; teamRefereeStatus: string; compositionRevision: string; regulationVersion: string };
+  return value as { valid: boolean; status: string; activeCompetitorCount: number; verifiedIdentityCount: number; quizProofCount: number; teamChallengeSubmitted: boolean; teamChallengeDecision: string; teamChallengeSource?: string; teamRefereeStatus: string; compositionRevision: string; compositionSignature?: string; regulationVersion: string; quizVersion?: string };
 }
 
 export type SpogomiWorldCupTeamValidation = Awaited<ReturnType<typeof loadSpogomiWorldCupTeamValidation>>;
@@ -60,7 +60,7 @@ export async function loadSpogomiWorldCupDivisionTeamValidations(params: { supab
     const row = entry as Record<string, unknown>;
     if (typeof row.teamId !== "string" || !row.validation || typeof row.validation !== "object") throw new SpogomiTeamValidationError("La projection de validation de la division est invalide.", "unavailable");
     const value = row.validation as Record<string, unknown>;
-    if (typeof value.valid !== "boolean" || !Number.isInteger(value.quizProofCount) || typeof value.teamChallengeSubmitted !== "boolean" || typeof value.teamChallengeDecision !== "string" || typeof value.teamRefereeStatus !== "string" || typeof value.compositionRevision !== "string" || typeof value.regulationVersion !== "string") throw new SpogomiTeamValidationError("La projection de validation de la division est invalide.", "unavailable");
+    if (typeof value.valid !== "boolean" || typeof value.status !== "string" || !Number.isInteger(value.activeCompetitorCount) || !Number.isInteger(value.verifiedIdentityCount) || !Number.isInteger(value.quizProofCount) || typeof value.teamChallengeSubmitted !== "boolean" || typeof value.teamChallengeDecision !== "string" || typeof value.teamRefereeStatus !== "string" || typeof value.compositionRevision !== "string" || typeof value.regulationVersion !== "string") throw new SpogomiTeamValidationError("La projection de validation de la division est invalide.", "unavailable");
     return { teamId: row.teamId, validation: value as SpogomiWorldCupTeamValidation };
   });
   return validations;

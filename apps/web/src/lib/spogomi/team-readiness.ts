@@ -16,10 +16,14 @@ export type SpogomiTeamReadinessItem = {
 
 type Validation = {
   valid: boolean;
+  status?: string;
+  activeCompetitorCount?: number;
+  verifiedIdentityCount?: number;
   quizProofCount: number;
   teamChallengeSubmitted: boolean;
   teamChallengeDecision: string;
   teamRefereeStatus: string;
+  teamChallengeSource?: string;
 } | null;
 
 export function projectSpogomiTeamReadiness(params: {
@@ -54,15 +58,17 @@ export function projectSpogomiTeamReadiness(params: {
         reasons.push("Données de validation indisponibles; aucun statut validé ne peut être confirmé.");
       } else {
         const validation = snapshot.validation;
+        if (validation.verifiedIdentityCount !== undefined && validation.verifiedIdentityCount !== 3) reasons.push(`Compte CleanMyMap vérifié manquant pour ${Math.max(0, 3 - validation.verifiedIdentityCount)} compétiteur(s).`);
         if (validation.quizProofCount !== 3) reasons.push(`Quiz courant validé manquant pour ${Math.max(0, 3 - validation.quizProofCount)} compétiteur(s).`);
         if (!validation.teamChallengeSubmitted) reasons.push("Aucune soumission actuelle du défi Team n’est enregistrée.");
         else if (validation.teamChallengeDecision === "pending") reasons.push("Le défi Team attend une décision administrative.");
         else if (validation.teamChallengeDecision !== "approved") reasons.push("Le défi Team n’est pas approuvé par un administrateur habilité.");
+        if (validation.teamChallengeSource === "collective_application" && validation.teamChallengeDecision === "approved") reasons.push("Le défi Team approuvé lors de la candidature collective est réutilisé; aucune seconde photo n’est requise.");
         if (validation.teamRefereeStatus !== "assigned") reasons.push("L’habilitation ou l’attribution de l’arbitre n’est plus valide.");
         if (!validation.valid && validation.quizProofCount === 3 && validation.teamChallengeDecision === "approved" && validation.teamRefereeStatus === "assigned") reasons.push("Les preuves courantes ne permettent pas de confirmer la validation complète.");
       }
       const awaiting = activeCompetitorCount === 3 && params.persisted?.available === true && snapshot.validation?.teamChallengeSubmitted === true && snapshot.validation.teamChallengeDecision === "pending";
-      const validated = activeCompetitorCount === 3 && snapshot.validation?.valid === true && snapshot.validation.quizProofCount === 3 && snapshot.validation.teamChallengeDecision === "approved" && snapshot.validation.teamRefereeStatus === "assigned" && !withoutReferee;
+      const validated = activeCompetitorCount === 3 && snapshot.validation?.activeCompetitorCount === 3 && snapshot.validation.verifiedIdentityCount === 3 && snapshot.validation.valid === true && snapshot.validation.quizProofCount === 3 && snapshot.validation.teamChallengeDecision === "approved" && snapshot.validation.teamRefereeStatus === "assigned" && !withoutReferee;
       const unavailable = !params.persisted?.available || !snapshot.validation;
       return { teamId: team.id, persisted: true, staleDraft, activeCompetitorCount, label: incomplete ? "incomplete" : validated ? "validated" : awaiting ? "awaiting" : unavailable ? "unavailable" : "needs_review", reasons, validated, awaiting, incomplete, withoutReferee };
     }

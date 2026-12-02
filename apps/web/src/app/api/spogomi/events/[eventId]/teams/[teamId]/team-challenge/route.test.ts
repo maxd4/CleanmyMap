@@ -20,6 +20,25 @@ describe("team challenge route confidentiality", () => {
     expect(mocks.supabase).not.toHaveBeenCalled();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
+  it("returns the already approved collective challenge without requiring or uploading another photo", async () => {
+    mocks.auth.mockResolvedValue({ ok: true, userId: "member-1" });
+    mocks.rate.mockResolvedValue(null);
+    const makeQuery = (result: unknown) => {
+      const query: Record<string, unknown> = {};
+      for (const method of ["select", "eq", "limit", "not", "order"]) query[method] = vi.fn(() => query);
+      query.maybeSingle = vi.fn(async () => result);
+      return query;
+    };
+    const supabase = { from: vi.fn((table: string) => table === "spogomi_participants" ? makeQuery({ data: { id: "place-1" }, error: null }) : makeQuery({ data: { id: "submission-1", submission_revision: 1, source_application_id: "application-1" }, error: null })), storage: { from: vi.fn() } };
+    mocks.supabase.mockReturnValue(supabase);
+    const form = new FormData();
+    form.set("divisionId", "11111111-1111-4111-8111-111111111111");
+    const response = await POST(new Request("https://example.test", { method: "POST", body: form }), { params: Promise.resolve({ eventId: "22222222-2222-4222-8222-222222222222", teamId: "33333333-3333-4333-8333-333333333333" }) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ submission: { submissionId: "submission-1", status: "approved", reusedCollectiveApplication: true } });
+    expect(supabase.storage.from).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it("rejects unauthenticated challenge decisions before organizer access or persistence", async () => {
     const response = await PATCH(new Request("https://example.test", { method: "PATCH", body: "{}" }), { params: Promise.resolve({ eventId: "event", teamId: "team" }) });
     expect(response.status).toBe(401);

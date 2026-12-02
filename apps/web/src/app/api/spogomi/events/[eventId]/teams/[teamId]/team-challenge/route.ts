@@ -32,6 +32,15 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     const { eventId, teamId } = await context.params;
     const form = await request.formData();
     const divisionId = String(form.get("divisionId") ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(teamId) || !/^[0-9a-f-]{36}$/i.test(divisionId)) return validationErrorResponse({ body: ["Équipe ou division invalide."] });
+    const supabase = getSupabaseServerClient(true);
+    const [membership, applicationChallenge] = await Promise.all([
+      supabase.from("spogomi_participants").select("id").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).eq("clerk_id", access.userId).eq("registration_status", "registered").limit(1).maybeSingle(),
+      supabase.from("spogomi_team_challenge_submissions").select("id,submission_revision,source_application_id").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).not("source_application_id", "is", null).order("submission_revision", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (membership.error || applicationChallenge.error) throw membership.error ?? applicationChallenge.error;
+    if (!membership.data) throw new SpogomiTeamValidationError("La soumission est réservée à un compétiteur de cette équipe.", "forbidden");
+    if (applicationChallenge.data) return NextResponse.json({ submission: { submissionId: applicationChallenge.data.id, submissionRevision: applicationChallenge.data.submission_revision, status: "approved", reusedCollectiveApplication: true } });
     const comment = String(form.get("comment") ?? "").trim();
     const challengeVersion = "spogomi-team-challenge-v1";
     const photo = form.get("photo");
@@ -52,7 +61,6 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     const decodedMime = metadata.format === "jpeg" ? "image/jpeg" : metadata.format === "png" ? "image/png" : metadata.format === "webp" ? "image/webp" : null;
     if (decodedMime !== photo.type || !metadata.width || !metadata.height) return validationErrorResponse({ body: ["La photo n’est pas une image JPEG, PNG ou WebP valide."] });
     validateMediaUploadInput({ originalName: photo.name || "challenge", mimeType: photo.type, sizeBytes: photo.size, width: metadata.width, height: metadata.height, clientUploadId: randomUUID() }, { allowedMimeTypes: ACTION_MEDIA_ALLOWED_MIME_TYPES, maxSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES, createError: (message) => new Error(message) });
-    const supabase = getSupabaseServerClient(true);
     await assertSpogomiTeamChallengeSubmissionAccess({ supabase, eventId, divisionId, teamId, actorClerkId: access.userId });
     const path = `${eventId}/${divisionId}/${teamId}/${access.userId}/${randomUUID()}.${extension(photo.type)}`;
     const upload = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: photo.type, upsert: false, metadata: buildStorageBusinessMetadata({ businessDomain: "pieces_jointes_photo", sourceTable: "spogomi_team_challenge_submissions", businessContext: "team_challenge" }) });
@@ -93,13 +101,21 @@ export async function GET(request: Request, context: { params: Promise<{ eventId
     if ("response" in authorized) return authorized.response;
     const divisionId = new URL(request.url).searchParams.get("divisionId");
     if (!divisionId || !/^[0-9a-f-]{36}$/i.test(divisionId)) return validationErrorResponse({ query: ["Division invalide."] });
-    const result = await supabase.from("spogomi_team_challenge_submissions").select("id, division_id, challenge_version, submission_revision, duration_minutes, photo_storage_path, comment, submitted_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("submission_revision", { ascending: false }).limit(1).maybeSingle();
+    const result = await supabase.from("spogomi_team_challenge_submissions").select("id, division_id, challenge_version, submission_revision, duration_minutes, photo_storage_path, photo_bucket_id, source_application_id, source_application_decision_id, comment, submitted_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("submission_revision", { ascending: false }).limit(1).maybeSingle();
     if (result.error) throw result.error;
     if (!result.data) return NextResponse.json({ submission: null });
-    const decisions = await supabase.from("spogomi_team_challenge_decisions").select("id, submission_id, decision_revision, decision, reason, actor_clerk_id, decided_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("decision_revision", { ascending: true });
+    const decisions = result.data.source_application_decision_id
+      ? await supabase.from("spogomi_team_application_decisions").select("id, application_id, decision_revision, team_challenge_decision, team_challenge_reason, actor_clerk_id, decided_at").eq("id", result.data.source_application_decision_id).limit(1)
+      : await supabase.from("spogomi_team_challenge_decisions").select("id, submission_id, decision_revision, decision, reason, actor_clerk_id, decided_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("decision_revision", { ascending: true });
     if (decisions.error) throw decisions.error;
-    const signed = await supabase.storage.from(BUCKET).createSignedUrl(String(result.data.photo_storage_path), 300);
-    if (signed.error || !signed.data?.signedUrl) return NextResponse.json({ error: "La preuve privée n’est pas disponible." }, { status: 404 });
-    return NextResponse.json({ submission: { id: result.data.id, revision: result.data.submission_revision, divisionId, challengeVersion: result.data.challenge_version, durationMinutes: result.data.duration_minutes, comment: result.data.comment, submittedAt: result.data.submitted_at, photoUrl: signed.data.signedUrl, decisions: decisions.data ?? [] } });
+    const signed = await supabase.storage.from(String(result.data.photo_bucket_id ?? BUCKET)).createSignedUrl(String(result.data.photo_storage_path), 300);
+    if ((signed.error || !signed.data?.signedUrl) && !result.data.source_application_id) return NextResponse.json({ error: "La preuve privée n’est pas disponible." }, { status: 404 });
+    const decisionHistory = result.data.source_application_decision_id
+      ? (decisions.data ?? []).map((decision) => {
+        const applicationDecision = decision as { id: string; decision_revision: number; team_challenge_decision: string | null; team_challenge_reason: string | null; actor_clerk_id: string; decided_at: string };
+        return { id: applicationDecision.id, submission_id: result.data!.id, decision_revision: applicationDecision.decision_revision, decision: applicationDecision.team_challenge_decision, reason: applicationDecision.team_challenge_reason, actor_clerk_id: applicationDecision.actor_clerk_id, decided_at: applicationDecision.decided_at };
+      })
+      : (decisions.data ?? []).map((decision) => decision as { id: string; submission_id: string; decision_revision: number; decision: string; reason: string; actor_clerk_id: string; decided_at: string });
+    return NextResponse.json({ submission: { id: result.data.id, revision: result.data.submission_revision, divisionId, challengeVersion: result.data.challenge_version, durationMinutes: result.data.duration_minutes, comment: result.data.comment, submittedAt: result.data.submitted_at, photoUrl: signed.data?.signedUrl ?? null, reusedCollectiveApplication: Boolean(result.data.source_application_id), decisions: decisionHistory } });
   } catch (error) { return failure(error); }
 }
