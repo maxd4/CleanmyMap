@@ -111,6 +111,19 @@ jobs:
           npm run security:secrets -- --ref="$CANDIDATE_SHA"
           node scripts/checks/check-documentation-governance.mjs --ref="$CANDIDATE_SHA"
 
+      - name: Run complementary repository checks
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          node scripts/checks/check-root-file-hygiene.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-canonical-workspaces.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-agent-governance.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-agent-skill-mirrors.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-stack-doc-drift.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-9c-public-facades.mjs --ref="$CANDIDATE_SHA"
+
       - name: Secrets security summary
         if: ${{ always() && steps.checkout.outcome == 'success' && steps.setup_node.outcome == 'success' }}
         run: node scripts/ci/write-security-summary.mjs --gates=secrets,documentation-governance

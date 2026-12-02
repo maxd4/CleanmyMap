@@ -239,6 +239,23 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.doesNotMatch(workflow, /web-validation:/);
 });
 
+test("CI owns complementary repository governance checks outside the local push gate", async () => {
+  const workflow = await readRepoFile(".github/workflows/ci.yml");
+  const scoped = await readRepoFile(".github/AGENTS.md");
+  const complementaryStep = workflow.match(/- name: Run complementary repository checks[\s\S]*?(?=\n      - name:|\n\n  [a-z0-9-]+:)/)?.[0] ?? "";
+
+  assert.notEqual(complementaryStep, "");
+  for (const check of [
+    "check-root-file-hygiene.mjs",
+    "check-canonical-workspaces.mjs",
+    "check-agent-governance.mjs",
+    "check-agent-skill-mirrors.mjs",
+    "check-stack-doc-drift.mjs",
+    "check-9c-public-facades.mjs",
+  ]) assert.match(complementaryStep, new RegExp(check.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(scoped, /résultat ne retarde pas le commit ou le push local/i);
+});
+
 test("pre-push derives gates from the Git protocol candidate and keeps manual fallback separate", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
