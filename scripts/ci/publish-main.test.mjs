@@ -807,7 +807,7 @@ test("fast-forward materializes remote-only files without disturbing dirty local
   }
 });
 
-test("publishes a clean two-parent merge without consuming staged, unstaged, or untracked work", async () => {
+test("publishes a clean two-parent merge when optional attribution registry is unavailable", async () => {
   const root = fixtureRepository();
   const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-origin-"));
   const bare = path.join(remoteRoot, "origin.git");
@@ -837,6 +837,8 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
     execFileSync("git", ["add", "staged.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "README.md"), "unstaged foreign\n");
     fs.writeFileSync(path.join(root, "untracked.txt"), "untracked foreign\n");
+    fs.writeFileSync(path.join(root, ".git", "cleanmymap-commit-attribution"), "registry unavailable\n");
+    const publisherLogs = [];
     const runGitCommand = (args) => {
       try { return { status: 0, stdout: execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
       catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
@@ -849,8 +851,10 @@ test("publishes a clean two-parent merge without consuming staged, unstaged, or 
       coverageGate: () => {},
       verifyAuthorization: async () => ({ login: "fixture-publisher" }),
       acquireFinalizationLock: () => ({ token: "fixture-lock", release() {} }),
+      log: (message) => publisherLogs.push(message),
     });
 
+    assert.ok(publisherLogs.some((message) => message.includes("Optional merge attribution metadata was not recorded")));
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), published);
     assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), published);
     assert.equal(execFileSync("git", ["ls-tree", "-r", "--name-only", published, "--", "documentation/specs/pages-site-capture"], { cwd: root, encoding: "utf8" }).trim(), "");

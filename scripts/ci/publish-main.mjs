@@ -598,8 +598,16 @@ export async function publishMain({
             log("A writer advanced a parent during merge preparation; rebuilding the isolated merge candidate.");
             continue;
           }
-          const provenance = finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, publisher: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
-          if (provenance.treeSha !== treeSha || JSON.stringify(provenance.parentShas) !== JSON.stringify([localSha, remoteSha])) throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
+          const mergeIdentity = gitText(runGitCommand, ["rev-list", "--parents", "-n", "1", mergeSha]).split(/\s+/);
+          const verifiedTreeSha = gitText(runGitCommand, ["rev-parse", `${mergeSha}^{tree}`]);
+          if (mergeIdentity[0] !== mergeSha || JSON.stringify(mergeIdentity.slice(1)) !== JSON.stringify([localSha, remoteSha]) || verifiedTreeSha !== treeSha) {
+            throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
+          }
+          try {
+            finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, publisher: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
+          } catch (error) {
+            log(`Optional merge attribution metadata was not recorded: ${error instanceof Error ? error.message : String(error)}`);
+          }
           try { moveMainAndCheckout(runGitCommand, localSha, mergeSha, "merge finalization"); }
           catch (error) {
             if (/Local main advanced during merge finalization/.test(error instanceof Error ? error.message : String(error))) {
