@@ -20,4 +20,4 @@ Les filtres organisateur utilisent ces projections persistées. « Validées » 
 
 La migration forward-only est `20261202000010_spogomi_team_challenge_application_reuse.sql`. Le contrat SQL pgTAP construit une division avec une équipe valide, une incomplète, une en attente, une équipe issue d’une candidature collective et une équipe complète sans quiz courant. Il vérifie la projection, la non-duplication de la décision et la réutilisation du bucket photo.
 
-La preuve réelle PostgreSQL doit être rattachée à l’exécution `supabase-sql-proof-ephemeral` après publication. Aucun changement Casual, migration distante ou donnée de production n’est requis.
+Le contrat pgTAP a été exécuté sur PostgreSQL éphémère avec succès : 13/13 assertions pour `spogomi-team-challenge-validation.pgtap.sql`, workflow `supabase-sql-proof-ephemeral` run `46958012149`, candidat `50b9e5e366f99cfb9a89ccb31e0ca97b6abf5968`. Le replay applique les migrations et le seed dans une base jetable; aucune migration distante ni donnée de production n’est utilisée.
