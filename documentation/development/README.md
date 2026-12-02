@@ -20,6 +20,7 @@ Statut : `CURRENT` (routage). La gouvernance applicable est celle de la racine e
 | Lint / diagnostic statique | [`lint-refactor-playbook.md`](./lint-refactor-playbook.md) | Playbook de correction |
 | Versions runtime/outillage | [`runtime-version-matrix.md`](./runtime-version-matrix.md) | Instantané explicatif ; manifestes font foi |
 | Environnement host et Git | [`host-environment.md`](./host-environment.md) | Diagnostic local spécialisé |
+| Horizon de développement 2027 | [Programme 2027 Web/Mobile](./roadmap-2027-dev-web-mobile-codex.md) | PLAN / référence, [file des prompts](../plans/README.md) distincte |
 | Développement courant | [`testing-execution.md`](./testing-execution.md) | DEVELOPMENT par défaut; validations ciblées |
 | Kaizen, audit ciblé | [`kaizen/README.md`](./kaizen/README.md) | Doctrine et méthode |
 

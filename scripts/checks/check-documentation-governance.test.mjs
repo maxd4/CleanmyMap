@@ -72,7 +72,7 @@ describe("documentation roadmap governance", () => {
 
   it("does not block an internal technical reference to a versioned plan", () => {
     const view = createView({
-      "documentation/plans/ateliers_DU.md": "See documentation/plans/rapport_impact/impact_IA.md\n",
+      "documentation/operations/audits/ateliers_DU.md": "See documentation/plans/rapport_impact/impact_IA.md\n",
       [DEPENDENCY_ADVISORY_PATH]: DEPENDENCY_ADVISORY_CONTENT,
     });
 
@@ -83,14 +83,14 @@ describe("documentation roadmap governance", () => {
 
   it("uses the public registry to reject an internal path on a public CURRENT page", () => {
     const view = createView({
-      "documentation/plans/ateliers_DU.md": "> Statut documentaire : CURRENT\nConsulter AGENTS.md avant toute modification.\n",
+      "documentation/operations/audits/ateliers_DU.md": "> Statut documentaire : CURRENT\nConsulter AGENTS.md avant toute modification.\n",
       [DEPENDENCY_ADVISORY_PATH]: DEPENDENCY_ADVISORY_CONTENT,
     });
 
     const violations = validateDocumentationGovernance(view);
 
     assert.ok(violations.some((violation) =>
-      violation.file === "documentation/plans/ateliers_DU.md" && violation.severity === "BLOCKING",
+      violation.file === "documentation/operations/audits/ateliers_DU.md" && violation.severity === "BLOCKING",
     ));
   });
 
@@ -128,7 +128,7 @@ describe("documentation roadmap governance", () => {
 
   it("keeps historical-public internal references visible as warnings", () => {
     const view = createView({
-      "documentation/plans/ateliers_DU.md": "> Statut documentaire : HISTORY\nVoir plans/ancien-plan.md.\n",
+      "documentation/operations/audits/ateliers_DU.md": "> Statut documentaire : HISTORY\nVoir plans/ancien-plan.md.\n",
       [DEPENDENCY_ADVISORY_PATH]: DEPENDENCY_ADVISORY_CONTENT,
     });
     const findings = validateDocumentationGovernance(view);

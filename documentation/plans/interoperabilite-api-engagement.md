@@ -1,4 +1,20 @@
-# Interopérabilité des collectes citoyennes avec API Engagement
+# Prompt Codex : Interopérabilité et multidiffusion des collectes
+
+**Statut : PLAN / EXECUTION.** Rang 05 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
+
+## Instructions à exécuter
+
+Après réception du socle de synchronisation, qualifier API Engagement, JeVeuxAider et les partenaires. Réutiliser le moteur existant pour l'entrée publique autorisée, la déduplication et la diffusion. Ne pas activer les canaux, candidatures nominatives, annonceur ou agendas sans droits et accords démontrés.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Pilote autorisé, identité et provenance stables, diffusion et candidatures vérifiées ; canaux sans droit/accès explicitement non activés.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Interopérabilité des collectes citoyennes avec API Engagement
 
 **Statut : PLAN / PROPOSITION.** Aucun partenariat, accès, déploiement ou nouveau comportement CURRENT n'est affirmé par ce document.
 

@@ -1,4 +1,20 @@
-# PLAN | Enrichissement du risque de pollution par les infrastructures et micro-lieux urbains
+# Prompt Codex : Micro-lieux et risque de pollution
+
+**Statut : PLAN / EXECUTION.** Rang 10 dans la [file d'exécution](./README.md). Priorité : P2 conditionnel.
+
+## Instructions à exécuter
+
+Préserver le snapshot OSM et le calque pilote 5e/6e documentés. Exécuter phase 0, catalogue, droits et échantillons indépendamment de l'activation. Ne poursuivre phases 1 à 4 que lorsque les conditions d'entrée de la section 2 sont démontrées. Appliquer taxonomie, contrat spatial, déduplication, recalcul borné et 13 scénarios de la section 10. Aucun coefficient actif sans calibration indépendante.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Catalogue et pilote conservés et vérifiés ; seules les phases admissibles sont intégrées, aucun score non calibré activé ; conditions manquantes identifiées.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## PLAN | Enrichissement du risque de pollution par les infrastructures et micro-lieux urbains
 
 **Statut : `PLAN / PARTIAL PILOT` - snapshot OSM et calque UI livrés ; contrat complet différé.**<br>
 **Objet :** conserver le catalogue des données urbaines et le contrat d'intégration future des micro-lieux dans les scores prédictifs de mégots et de déchets de CleanMyMap.<br>

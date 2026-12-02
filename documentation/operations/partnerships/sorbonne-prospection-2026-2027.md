@@ -6,9 +6,9 @@
 
 ## Objet et périmètre
 
-Suivre les demandes de présentation, de collaboration, de mise en relation, de stand et d'expérimentation de CleanMyMap dans les campus de Sorbonne Université et, de manière secondaire, dans les autres universités « Sorbonne ». Ce fichier **complète** la [roadmap hors code](./roadmap-2027-hors-code.md) et la [base des prospects dépollution](../operations/partnerships/prospects-depollution-france.md) ; il ne remplace ni les orientations du projet ni un CRM.
+Suivre les demandes de présentation, de collaboration, de mise en relation, de stand et d'expérimentation de CleanMyMap dans les campus de Sorbonne Université et, de manière secondaire, dans les autres universités « Sorbonne ». Ce fichier **complète** la [roadmap hors code](../roadmap-2027-hors-code.md) et la [base des prospects dépollution](prospects-depollution-france.md) ; il ne remplace ni les orientations du projet ni un CRM.
 
-**Proposition réaliste à communiquer :** CleanMyMap propose sur le Web la préparation et la consultation d'actions, une carte et des bilans dont les données doivent conserver leur provenance. Les ateliers, partenariats, événements, protocole scientifique co-conçu et application mobile distribuée restent des objectifs ou des propositions. Voir [PRD `CURRENT`](../product/vision-et-objectifs.md) et [ateliers `PLAN`](./ateliers-sensibilisation/README.md).
+**Proposition réaliste à communiquer :** CleanMyMap propose sur le Web la préparation et la consultation d'actions, une carte et des bilans dont les données doivent conserver leur provenance. Les ateliers, partenariats, événements, protocole scientifique co-conçu et application mobile distribuée restent des objectifs ou des propositions. Voir [PRD `CURRENT`](../../product/vision-et-objectifs.md) et [ateliers `PLAN`](../../plans/ateliers-sensibilisation/README.md).
 
 ### Règles avant l'envoi
 

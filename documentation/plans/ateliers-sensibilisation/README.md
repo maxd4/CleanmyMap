@@ -54,7 +54,7 @@ Le catalogue recense [24 références de ressources externes](ressources/README.
 
 - Candidature Culture-ActionS : liste initiale des cinq ateliers.
 - Budget Culture-ActionS : scénarios de séances A1 à A5 et **118,98 euros de matériel mutualisé** prévisionnel pour les cinq, sans ventilation par atelier établie ici.
-- [Roadmap hors code](../roadmap-2027-hors-code.md) : exécution, partenariats, responsabilités et preuves.
+- [Roadmap hors code](../../operations/roadmap-2027-hors-code.md) : exécution, partenariats, responsabilités et preuves.
 - [Mode École CURRENT](../../pages_site/routes/05-apprendre/learn-ecole/learn-ecole-README.md) : support numérique de quiz et d'atelier de 30 ou 60 minutes pour la 6e à la 3e, distinct des animations physiques.
 - [Business model PLAN](../../product/business-model.md) : hypothèses de tarification; aucune prestation vendue n'est démontrée par ces fiches.
 

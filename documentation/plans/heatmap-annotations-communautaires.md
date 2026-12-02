@@ -1,4 +1,20 @@
-# PLAN | Calque communautaire de pollution et annotations administratives
+# Prompt Codex : Annotations et corrections de pollution
+
+**Statut : PLAN / EXECUTION.** Rang 11 dans la [file d'exécution](./README.md). Priorité : P2 conditionnel.
+
+## Instructions à exécuter
+
+Après stabilisation du modèle segmentaire et preuve du gate §1.2, exécuter A à F dans l'ordre défini. Réutiliser le modèle unique et les observations existantes. Implémenter les quatre commandes administratives avec AuthZ, réversibilité, audit, bornes et résolution attestée ; prouver les transitions et la concurrence. Relier les projections versionnées à la carte et au planner. Ne pas attendre l'activation d'un facteur socio-démographique.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Les quatre commandes et la persistance des observations respectent les invariants de la section 12 ; carte/planner cohérents, autorisations et preuves exécutées.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## PLAN | Calque communautaire de pollution et annotations administratives
 
 **Statut documentaire : `PLAN`, non implémenté.**
 

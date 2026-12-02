@@ -1,4 +1,20 @@
-# Synchronisation automatique des actions externes
+# Prompt Codex : Synchronisation opérationnelle des actions externes
+
+**Statut : PLAN / EXECUTION.** Rang 04 dans la [file d'exécution](./README.md). Priorité : P1.
+
+## Instructions à exécuter
+
+Le socle SYNC-A est documenté comme intégré dans specs/README.md : vérifier et compléter uniquement les écarts et preuves manquantes. Exécuter B pour les sources autorisées ; exécuter C uniquement après preuve d'accord, base juridique et accès nominatif. Respecter rapprochement, idempotence, propriété des champs et reprises.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Socle reçu et flux autorisés idempotents, traçables et testés ; inscriptions privées désactivées tant que les conditions ne sont pas prouvées.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Synchronisation automatique des actions externes
 
 **Statut : `PLAN`**. Spécification de chantier, non preuve de fonctionnalité déployée.
 

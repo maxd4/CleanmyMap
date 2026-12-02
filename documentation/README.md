@@ -63,6 +63,7 @@ domaines métier.
 | Fonctionnalités | `features/README.md` |
 | SPOGOMI | `features/spogomi.md` et `features/spogomi-references/README.md` |
 | Produit | `product/README.md` |
+| File d'exécution Codex | [plans/README.md](plans/README.md) |
 | Exploitation | `operations/README.md` |
 | Application mobile : EAS, APK et contrôles Android | `../apps/mobile/README.md` |
 | Sécurité | `security/README.md` |

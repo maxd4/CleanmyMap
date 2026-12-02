@@ -1,4 +1,20 @@
-# PLAN | Matrice de pondération socio-démographique de la heatmap par tronçons
+# Prompt Codex : Étude socio-démographique du risque
+
+**Statut : PLAN / EXECUTION.** Rang 12 dans la [file d'exécution](./README.md). Priorité : P3 recherche différée.
+
+## Instructions à exécuter
+
+Exécuter l'étude comparative hors échantillon A/B/C de la section 7, avec unités homogènes, appariement de rues, analyses de sensibilité, couverture et biais. Matrices numériques = hypothèses de simulation. Neutraliser le revenu en runtime tant qu'une amélioration indépendante et une analyse de biais acceptable ne sont pas démontrées. Éviter le double comptage de densité ; conserver les résultats négatifs.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Étude reproductible et décision explicite fondée sur des preuves ; à défaut de données ou de gain démontré, maintien du modèle CURRENT sans activation.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## PLAN | Matrice de pondération socio-démographique de la heatmap par tronçons
 
 **Projet :** CleanMyMap
 **Statut :** `PLAN / DEFERRED / HYPOTHESIS`, non implémenté, non calibré

@@ -1,4 +1,20 @@
-# Plan | Données externes de déchets, historique et infrastructures
+# Prompt Codex : Qualification et pilotes de données externes
+
+**Statut : PLAN / EXECUTION.** Rang 07 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
+
+## Instructions à exécuter
+
+Exécuter X0 pour chaque source prioritaire (licence, accès, date, couverture, granularité, coût, échantillon, données personnelles), puis X1 et suivants uniquement pour les sources éligibles. Pilotes bornés OpenLitterMap/ADEME et réemploi OSM lorsque les droits sont établis. Distinguer observation, historique et infrastructure ; vérifier import idempotent, déduplication et projection. Aucun effet sur le classement sans preuve.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Chaque source candidate prioritaire possède une décision documentée ; les pilotes éligibles sont importés et validés, les autres non activés.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Plan | Données externes de déchets, historique et infrastructures
 
 **Statut : PLAN / INVENTAIRE CANDIDAT.** Référence dépôt lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Le recensement fourni est daté du 23 octobre 2026 ; licences, accès, fréquence, couverture et conditions indiquées ci-dessous sont des pistes issues de ce recensement, **non revérifiées lors de cette réécriture**. Vérification primaire par source et par jeu de données avant ingestion, redistribution ou activation. Pas de garantie de couverture nationale ou de temps réel.
 

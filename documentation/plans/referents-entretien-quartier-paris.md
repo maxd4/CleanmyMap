@@ -1,4 +1,20 @@
-# Référents de l'entretien du quartier et coordination citoyenne à Paris
+# Prompt Codex : Référents de l'entretien de quartier
+
+**Statut : PLAN / EXECUTION.** Rang 06 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
+
+## Instructions à exécuter
+
+Exécuter le macro-lot initial de la section 8 : enrichir l'Annuaire et les référentiels territoriaux existants à partir de sources datées et vérifiées. Séparer fonction, institution, personne, territoire et relation ; aucune nouvelle table, rôle, affectation ou coopération fictive. Préserver la confidentialité.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Projections et données éditoriales pertinentes intégrées avec provenance, tests de l'Annuaire réussis ; coordination avancée maintenue conditionnelle.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Référents de l'entretien du quartier et coordination citoyenne à Paris
 
 **Statut : PLAN.** Recherche institutionnelle actualisée le 24 novembre 2026. Les preuves sont datées et qualifiées individuellement. Les éléments relatifs à la Ville sont distincts de la cible produit CleanMyMap. Aucun mandat, partenariat municipal ni accès à un système de la Ville n'est acquis.
 

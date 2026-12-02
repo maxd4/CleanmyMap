@@ -1,4 +1,20 @@
-# Plan | Validation scientifique, calibration et parcours réellement nettoyés
+# Prompt Codex : Collecte et calibration scientifique du planner
+
+**Statut : PLAN / EXECUTION.** Rang 08 dans la [file d'exécution](./README.md). Priorité : P1 recherche.
+
+## Instructions à exécuter
+
+Exécuter D1/D3 puis F1a/F2a/E1a : météo versionnée, corridors, protocole comparatif, dataset et qualité descriptive. Préparer les campagnes terrain et mener D2/E2/E3/E4 uniquement avec observations admissibles. Promouvoir F1b/F2b puis diffuser F3 seulement après validation indépendante ; G1 reste conditionné à la roadmap mobile. Préserver unités, provenance, hypothèses et résultats négatifs.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Collecte et chaîne de preuve utilisables, décisions documentées, aucun coefficient promu sans preuve ; recherches dépendantes de données absentes explicitement différées.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Plan | Validation scientifique, calibration et parcours réellement nettoyés
 
 **Statut : PLAN / RECHERCHE.** Référence lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Les lots D1 à G1 sont des objectifs de recherche et d'intégration conditionnelle, non des changements de formules déjà autorisés.
 

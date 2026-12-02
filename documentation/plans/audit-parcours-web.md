@@ -1,4 +1,20 @@
-# Plan | Audit navigateur et réception des parcours Web
+# Prompt Codex : Réception des parcours Web
+
+**Statut : PLAN / EXECUTION.** Rang 02 dans la [file d'exécution](./README.md). Priorité : P0.
+
+## Instructions à exécuter
+
+Exécuter la réception route-first A01 et suivantes après stabilisation des candidats concernés. Prioriser les anomalies critiques Actions/Reports et les frontières d'accès ; réutiliser les preuves compatibles. Corriger les défauts reproduits dans leur owner et poursuivre les surfaces indépendantes.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Chaque route active possède une réception proportionnée ou un blocage identifié ; les défauts critiques du périmètre reçu sont corrigés et vérifiés.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Plan | Audit navigateur et réception des parcours Web
 
 **Statut : PLAN.** Référence lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Priorisation d'une campagne locale, non constat de défauts actuels. Ne remplace ni la [roadmap produit](../product/roadmap-priorisee.md), ni l'[index des routes](../pages_site/INDEX.md), ni le [plan macro-lots UI/UX](./PLAN_MACRO_LOTS_UI_UX_CODEX.md).
 

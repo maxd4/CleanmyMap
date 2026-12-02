@@ -6,7 +6,7 @@
 >
 > **Horizon :** novembre 2026 à décembre 2027. Échéances ajustables aux financements, disponibilités, autorisations et résultats observés.
 >
-> **Autorité :** ce document décrit l'exécution entrepreneuriale. Les hypothèses et règles économiques restent dans `documentation/product/business-model.md`, le cadre de transition dans `documentation/legal/association-ess-transition-plan.md`, et l'ordre produit global dans `documentation/product/roadmap-priorisee.md`. **Aucun financement, partenariat, statut juridique ou chiffre d'affaires n'est tenu pour acquis.** Pour le code, voir [`roadmap-2027-dev-web-mobile-codex.md`](./roadmap-2027-dev-web-mobile-codex.md).
+> **Autorité :** ce document décrit l'exécution entrepreneuriale. Les hypothèses et règles économiques restent dans `documentation/product/business-model.md`, le cadre de transition dans `documentation/legal/association-ess-transition-plan.md`, et l'ordre produit global dans `documentation/product/roadmap-priorisee.md`. **Aucun financement, partenariat, statut juridique ou chiffre d'affaires n'est tenu pour acquis.** Pour le code, voir [`roadmap-2027-dev-web-mobile-codex.md`](../development/roadmap-2027-dev-web-mobile-codex.md).
 
 ## 1. Objectif 2027 et point de départ
 
@@ -268,7 +268,7 @@ Ne pas publier un chiffre de participation, kg ou mégots quand sa mesure n'est 
 - [`business-model.md`](../product/business-model.md) : offres, fourchettes, scénarios hypothétiques.
 - [`association-ess-transition-plan.md`](../legal/association-ess-transition-plan.md) : structure, formalités, assurances, données et actifs.
 - [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) : indicateurs, provenance et limites scientifiques.
-- [`roadmap-2027-dev-web-mobile-codex.md`](./roadmap-2027-dev-web-mobile-codex.md) : feuille technique associée.
+- [`roadmap-2027-dev-web-mobile-codex.md`](../development/roadmap-2027-dev-web-mobile-codex.md) : feuille technique associée.
 
 ### Suivi SNEE et justificatifs : ne pas recopier les données privées ici
 

@@ -1,12 +1,14 @@
 # Roadmap 2027 : développement web, mobile et IA avec Codex
 
+**Rôle :** horizon et programme de référence ; ne pas lancer ce document comme un chantier indépendant de la [file d'exécution](../plans/README.md).
+
 > **Statut : `PLAN / EXECUTION 2027` ; document prévisionnel, non attestation d'implémentation.**
 >
 > **Périmètre :** code, expérience utilisateur, API, données, sécurité, tests, infrastructure et application native `apps/mobile` de CleanMyMap. L'IA désigne ici principalement l'assistance au développement par Codex ; toute fonctionnalité d'IA destinée aux utilisateurs demeure conditionnelle.
 >
 > **Horizon :** novembre 2026 à décembre 2027. Dates trimestrielles indicatives, à replanifier selon les preuves terrain et la capacité de développement.
 >
-> **Autorité :** ce fichier décline dans le temps `documentation/product/roadmap-priorisee.md`. Il **ne crée pas un second ordre canonique** et ne remplace ni le code sur `main`, ni les contrats de domaine, ni le plan déjà existant `documentation/plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md`. Pour les actions sans code, voir [`roadmap-2027-hors-code.md`](./roadmap-2027-hors-code.md).
+> **Autorité :** ce fichier décline dans le temps `documentation/product/roadmap-priorisee.md`. Il **ne crée pas un second ordre canonique** et ne remplace ni le code sur `main`, ni les contrats de domaine, ni le plan déjà existant `documentation/plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md`. Pour les actions sans code, voir [`roadmap-2027-hors-code.md`](../operations/roadmap-2027-hors-code.md).
 
 ## 1. Objectif produit et règle de décision
 
@@ -197,6 +199,6 @@ L'agenda est recalibré tous les trimestres à partir des preuves de la roadmap 
 - [`vision-et-objectifs.md`](../product/vision-et-objectifs.md) : problème, acteurs et limites.
 - [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) et [`methodologie-carte-actions.md`](../product/methodologie-carte-actions.md) : statuts de mesure, proxy et projections.
 - [`business-model.md`](../product/business-model.md) : hypothèses économiques, pas un contrat de facturation.
-- [`PLAN_MACRO_LOTS_UI_UX_CODEX.md`](./PLAN_MACRO_LOTS_UI_UX_CODEX.md) : lots UX déjà planifiés et protections de matrice.
-- [`master-architecture.md`](../architecture/master-architecture.md) et [`TESTING.md`](../development/TESTING.md) : frontières et niveaux de preuve.
+- [`PLAN_MACRO_LOTS_UI_UX_CODEX.md`](../plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md) : lots UX déjà planifiés et protections de matrice.
+- [`master-architecture.md`](../architecture/master-architecture.md) et [`TESTING.md`](TESTING.md) : frontières et niveaux de preuve.
 - [`apps/mobile/AGENTS.md`](../../apps/mobile/AGENTS.md), [`AGENTS.md`](../../AGENTS.md), [`CHATGPT.md`](../../CHATGPT.md) : exécution et règles scoped.

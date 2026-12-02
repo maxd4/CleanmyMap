@@ -1,10 +1,12 @@
 # Index de découverte des 13 chantiers fonctionnels
 
+**Rôle :** index thématique, distinct de la [file d'exécution ordonnée](../plans/README.md).
+
 > **Statut : PLAN / INDEX INTERNE**, mise à jour du 1er décembre 2026 après deux passes hybrides, sur `1200d6c312e7151581debdc3d768de98784cce88` (revue initiale du 27 novembre sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`). Ce fichier centralise les chemins et la lecture des intentions produit dispersées dans le dépôt. Il ne constitue ni une nouvelle roadmap, ni un registre de fonctionnalités CURRENT, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
 
 ## Mode d'emploi
 
-Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider de l'ordre, puis de l'[index des routes](../pages_site/INDEX.md) et des sources spécialisées ci-dessous. Les plans temporaires de réception sont indexés dans [specs/README.md](../specs/README.md). Lire les contrats réellement consommés et leurs tests avant de qualifier une capacité comme manquante, de modifier une source ou de préparer un lot.
+Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre, puis de l'[index des routes](../pages_site/INDEX.md) et des sources spécialisées ci-dessous. Les plans temporaires de réception sont indexés dans [specs/README.md](../specs/README.md). Lire les contrats réellement consommés et leurs tests avant de qualifier une capacité comme manquante, de modifier une source ou de préparer un lot.
 
 - **Socle documenté** : capacité décrite dans une source CURRENT au SHA de référence. Son fonctionnement, sa CI et son déploiement doivent être prouvés séparément. Ne pas recréer le socle.
 - **Backlog à requalifier** : idée dans un inventaire, une liste ouverte ou une ancienne spécification ; son absence effective du code n'a pas été auditée.
@@ -15,15 +17,15 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 | ID | Chantier | Source de décision ou d'orientation principale | État de réception / suite |
 |---|---|---|---|
 | 01 | Apprentissage et pédagogie | [Backlog Apprendre](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md) | PARTIEL : correctif de progression publié et candidat consommé ; reprendre le backlog restant. |
-| 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](../product/specification-rappels-cognitifs.md) | Socle existant ; requalifier révision et preuves anti-rejeu. |
+| 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](specification-rappels-cognitifs.md) | Socle existant ; requalifier révision et preuves anti-rejeu. |
 | 03 | Mode École | Même backlog, section 5 | LEARN-4 reçu selon le registre ; extensions scolaires à requalifier. |
-| 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](README.md) | Pilote documenté ; calibration et généralisation non prouvées. |
-| 05 | Itinéraires intelligents et sciences participatives | [Calibration du planner](calibration-scientifique-planner.md) | Socle planner ; calibration et preuves terrain ouvertes. |
-| 06 | Interopérabilité et données externes | [Synchronisation](synchronisation-actions-externes.md) ; [API Engagement](interoperabilite-api-engagement.md) ; [données externes](donnees-externes-cartographie-dechets.md) | SYNC-A intégré selon le registre ; réception SQL et droits externes à qualifier. |
-| 07 | Communauté et engagement citoyen | [Dimension communautaire](../product/dimension-communautaire.md) | Socle existant ; messagerie et notifications mobiles à recevoir. |
+| 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](../plans/README.md) | Pilote documenté ; calibration et généralisation non prouvées. |
+| 05 | Itinéraires intelligents et sciences participatives | [Calibration du planner](../plans/calibration-scientifique-planner.md) | Socle planner ; calibration et preuves terrain ouvertes. |
+| 06 | Interopérabilité et données externes | [Synchronisation](../plans/synchronisation-actions-externes.md) ; [API Engagement](../plans/interoperabilite-api-engagement.md) ; [données externes](../plans/donnees-externes-cartographie-dechets.md) | SYNC-A intégré selon le registre ; réception SQL et droits externes à qualifier. |
+| 07 | Communauté et engagement citoyen | [Dimension communautaire](dimension-communautaire.md) | Socle existant ; messagerie et notifications mobiles à recevoir. |
 | 08 | Objectifs, défis et campagnes | [Objectifs mesurables et progression collective](../features/reports/impact-goals-and-progression.md) | PLAN : étendre les campagnes existantes seulement après qualification. |
-| 09 | Rapports d'impact et parcours scientifique | [Paramètres rapports](../features/reports/reports-generation-parameters.md) ; [décisions ouvertes](../product/decisions-en-attente.md) | Quatre onglets publiés ; réception fonctionnelle et extensions ouvertes. |
-| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](../product/persona-entreprise-rse.md) | Socle organisations documenté ; preuves multicomptes et PDF privés ouverts. |
+| 09 | Rapports d'impact et parcours scientifique | [Paramètres rapports](../features/reports/reports-generation-parameters.md) ; [décisions ouvertes](decisions-en-attente.md) | Quatre onglets publiés ; réception fonctionnelle et extensions ouvertes. |
+| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](persona-entreprise-rse.md) | Socle organisations documenté ; preuves multicomptes et PDF privés ouverts. |
 | 11 | Empreinte environnementale de l'IA | [Passation](../specs/empreinte-ia/README_CODEX.md) ; [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) | Socle publié dans Rapports ; réception SQL/RLS/E2E et lot 3 ouverts. |
 | 12 | Mobile inspiré de Strava | [README mobile](../../apps/mobile/README.md) ; [matrice fonctionnelle](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) | CANDIDATE : 75 artefacts, tests renforcés ; intégration native restante. |
 | 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [manifeste expansion](../specs/gamification-expansion/README_CODEX.md) | PARTIEL : 18 mécaniques intégrées selon manifeste ; réconciliation corrigée ; économie v3 non activée. |
@@ -56,7 +58,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 | Qualité des contenus (34, 35, 36) | Bibliographie/tiroir commun, niveau de preuve, date de vérification | Aucun chiffre ni conclusion sans provenance ; mêmes composants dans le bloc |
 | Guides pratiques (10 à 15) | Objets non standard, assistant de tri par matière/état/lieu, diagnostic compost, solutions territoriales, réemploi avant traitement, fiches avant/pendant/après cleanwalk | Une consigne contextualisée et une destination admissible, pas un catalogue de consignes génériques dupliqué |
 
-**Dépendances et limites.** Les solutions locales rejoignent le chantier 06 pour leurs référentiels, et les exercices rejoignent 02. Les contenus suivent le [protocole scientifique](../product/SCIENTIFIC_PROTOCOL.md). Les mini-simulations scientifiques, le module autonome mégots et l'extension autonome de sobriété numérique ont été écartés dans le registre NON_PERTINENT ; ne pas les réintroduire via un nouveau nom. La page Empreinte IA suit ses propres décisions plus récentes (11).
+**Dépendances et limites.** Les solutions locales rejoignent le chantier 06 pour leurs référentiels, et les exercices rejoignent 02. Les contenus suivent le [protocole scientifique](SCIENTIFIC_PROTOCOL.md). Les mini-simulations scientifiques, le module autonome mégots et l'extension autonome de sobriété numérique ont été écartés dans le registre NON_PERTINENT ; ne pas les réintroduire via un nouveau nom. La page Empreinte IA suit ses propres décisions plus récentes (11).
 
 **Réception proposée.** Vérifier chaque idée contre les pages, composants, registre éditorial et tests actuels ; établir les écarts restant réels. Préférer la consultation locale sobre, l'accès clavier, les sources vérifiées et un seul prochain CTA. Les cases non cochées du backlog ne démontrent pas l'absence du runtime.
 
@@ -64,7 +66,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 **Finalité.** Approfondir les connaissances sans créer un LMS ni multiplier des banques de questions. Le quiz et la progression d'apprentissage existent ; réutiliser le moteur individuel et les formats canoniques.
 
-**Sources de vérité.** [Backlog, section 4](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [spécification des rappels cognitifs](../product/specification-rappels-cognitifs.md) pour les intentions et labels, [cartographie des compétences](../features/quiz/quiz_competences_map.md) pour une analyse contextualisée de la couverture (ne pas traiter son nombre historique de questions comme le catalogue courant). Les règles XP sont celles du [moteur gamification](../features/gamification/GAMIFICATION_ENGINE.md), pas celles du document cognitif.
+**Sources de vérité.** [Backlog, section 4](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [spécification des rappels cognitifs](specification-rappels-cognitifs.md) pour les intentions et labels, [cartographie des compétences](../features/quiz/quiz_competences_map.md) pour une analyse contextualisée de la couverture (ne pas traiter son nombre historique de questions comme le catalogue courant). Les règles XP sont celles du [moteur gamification](../features/gamification/GAMIFICATION_ENGINE.md), pas celles du document cognitif.
 
 | Groupe | Périmètre à requalifier |
 |---|---|
@@ -81,7 +83,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 **Socle documenté.** Le mode École est une page canonique du bloc Apprendre et une porte d'entrée vers les ateliers. La promesse sans compte élève reste applicable.
 
-**Sources de vérité.** [Backlog Apprendre, section 5](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [fiche d'entrée du bloc](../pages_site/routes/05-apprendre/apprendre-README.md) et fiche de la route retrouvée depuis l'[index des pages](../pages_site/INDEX.md). Les [plans d'ateliers](README.md) ne constituent pas des preuves de réalisation scolaire.
+**Sources de vérité.** [Backlog Apprendre, section 5](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [fiche d'entrée du bloc](../pages_site/routes/05-apprendre/apprendre-README.md) et fiche de la route retrouvée depuis l'[index des pages](../pages_site/INDEX.md). Les [plans d'ateliers](../plans/README.md) ne constituent pas des preuves de réalisation scolaire.
 
 | Fonction | Détail du périmètre à requalifier |
 |---|---|
@@ -102,12 +104,12 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 | Extension | Source propriétaire | Statut / décision restante |
 |---|---|---|
-| Extension spatiale du pilote, hotspots cliquables, micro-lieux, voies et activités urbaines | [Micro-lieux et infrastructures](enrichissement-micro-lieux-risque-pollution.md) | PLAN / PARTIAL PILOT : données géoréférencées, droits, fraîcheur et raccordement au graphe |
-| Calques risques déchets/mégots, affluence, propreté, événements, serviceabilité, zones évitées et confiance | [Calques du planner](calques-carte-itineraire.md) | PLAN : projections du même modèle, affichage seulement si trace source disponible |
+| Extension spatiale du pilote, hotspots cliquables, micro-lieux, voies et activités urbaines | [Micro-lieux et infrastructures](../plans/enrichissement-micro-lieux-risque-pollution.md) | PLAN / PARTIAL PILOT : données géoréférencées, droits, fraîcheur et raccordement au graphe |
+| Calques risques déchets/mégots, affluence, propreté, événements, serviceabilité, zones évitées et confiance | [Calques du planner](../plans/calques-carte-itineraire.md) | PLAN : projections du même modèle, affichage seulement si trace source disponible |
 | Valeur marginale bénévole | Même plan des calques | Conditionnelle à un score réellement calculé ; serviceabilité municipale ≠ fréquence de passage |
-| Calque public de pollution prédite, annotations et corrections administratives | [Annotations communautaires](heatmap-annotations-communautaires.md) | PLAN : cinq niveaux, corrections motivées, versionnées, auditables et réversibles ; conflits géométriques à arbitrer |
-| Pondération socio-démographique | [Plan de pondération](ponderation-socio-demographique-heatmap.md) | PLAN / DEFERRED / HYPOTHESIS : calibration indépendante et analyse des biais ; aucune causalité du revenu établie |
-| Historique de repollution | [Méthodologie carte/actions](../product/methodologie-carte-actions.md) | Requalifier les extensions à partir du contrat actuel ; prédiction ≠ observation actuelle |
+| Calque public de pollution prédite, annotations et corrections administratives | [Annotations communautaires](../plans/heatmap-annotations-communautaires.md) | PLAN : cinq niveaux, corrections motivées, versionnées, auditables et réversibles ; conflits géométriques à arbitrer |
+| Pondération socio-démographique | [Plan de pondération](../plans/ponderation-socio-demographique-heatmap.md) | PLAN / DEFERRED / HYPOTHESIS : calibration indépendante et analyse des biais ; aucune causalité du revenu établie |
+| Historique de repollution | [Méthodologie carte/actions](methodologie-carte-actions.md) | Requalifier les extensions à partir du contrat actuel ; prédiction ≠ observation actuelle |
 
 **Dépendances.** Les observations et infrastructures externes du 06 alimentent uniquement les catégories compatibles ; le planner du 05 consomme le même référentiel spatial. La porte d'entrée du plan d'annotations exige notamment graphe piéton versionné, scores distincts, chargement borné, références spatiales communes et preuve du pilote. Pas de deuxième moteur client ou de coefficient présenté comme mesuré.
 
@@ -117,7 +119,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 **Finalité.** Optimiser une intervention réelle sous contraintes et apprendre des écarts entre le parcours proposé et le terrain. Ne pas confondre optimisation déterministe et appel à un modèle d'IA.
 
-**Sources de vérité.** [Calibration scientifique du planner](calibration-scientifique-planner.md), [couverture GPS multi-groupes](../product/couverture-gps-multi-groupes.md) (socle CURRENT / évolutions TARGET), [calques explicables](calques-carte-itineraire.md), [arbitrages ouverts](../product/decisions-en-attente.md) et [protocole scientifique](../product/SCIENTIFIC_PROTOCOL.md). Le plan de calibration porte les jalons et leurs conditions, non une preuve qu'ils sont exécutés.
+**Sources de vérité.** [Calibration scientifique du planner](../plans/calibration-scientifique-planner.md), [couverture GPS multi-groupes](couverture-gps-multi-groupes.md) (socle CURRENT / évolutions TARGET), [calques explicables](../plans/calques-carte-itineraire.md), [arbitrages ouverts](decisions-en-attente.md) et [protocole scientifique](SCIENTIFIC_PROTOCOL.md). Le plan de calibration porte les jalons et leurs conditions, non une preuve qu'ils sont exécutés.
 
 | Lot du plan | Travail à qualifier |
 |---|---|
@@ -140,13 +142,13 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 | Flux | Source propriétaire | Périmètre et état documentaire |
 |---|---|---|
-| Synchronisation opérationnelle | [Plan de synchronisation externe](synchronisation-actions-externes.md), [registre des specs SYNC-A](../specs/README.md) | Moteur/commandes/cron publiés selon le registre ; réception transactionnelle à vérifier ; activation de sources autorisées et inscriptions privées encore conditionnelles |
-| Publication unique et diffusion | [Interopérabilité API Engagement](interoperabilite-api-engagement.md) | PLAN / PROPOSITION : pilote Brigade Verte Paris, JVeuxAider comme source candidate, API Engagement diffuseur, relais J'agis pour la nature et Un Geste pour la Mer ; accords non présumés |
+| Synchronisation opérationnelle | [Plan de synchronisation externe](../plans/synchronisation-actions-externes.md), [registre des specs SYNC-A](../specs/README.md) | Moteur/commandes/cron publiés selon le registre ; réception transactionnelle à vérifier ; activation de sources autorisées et inscriptions privées encore conditionnelles |
+| Publication unique et diffusion | [Interopérabilité API Engagement](../plans/interoperabilite-api-engagement.md) | PLAN / PROPOSITION : pilote Brigade Verte Paris, JVeuxAider comme source candidate, API Engagement diffuseur, relais J'agis pour la nature et Un Geste pour la Mer ; accords non présumés |
 | Inscriptions externes | Plan de synchronisation, lot C | Mandat et accès privé distincts du droit de diffusion ; rapprochement sans transformer inscription en présence ou compte |
 | Widgets, flux ICS/JSON, agendas locaux | Plan API Engagement, sections 7 et 8 | Préférer widget officiel ; widget CleanMyMap ou redistribution seulement si besoin/droits non couverts ; annonceur différé |
-| Observations et historiques de déchets | [Inventaire des données externes](donnees-externes-cartographie-dechets.md), sections A à C | OpenLitterMap, Plastic Origins, Dans Ma Rue, OSM, Marine LitterWatch, EMODnet, OSPAR ; TrashOut, Litterati, MerTerre, Surfrider et autres sous conditions d'accès/licence |
+| Observations et historiques de déchets | [Inventaire des données externes](../plans/donnees-externes-cartographie-dechets.md), sections A à C | OpenLitterMap, Plastic Origins, Dans Ma Rue, OSM, Marine LitterWatch, EMODnet, OSPAR ; TrashOut, Litterati, MerTerre, Surfrider et autres sous conditions d'accès/licence |
 | Infrastructures et contexte | Même inventaire, sections D et E | ADEME, SINOE, OSM, collectivités : points de tri, corbeilles, cendriers, composteurs, réemploi, services ; qualifier capacité/horaires/usage |
-| API scientifique avancée | [Décisions ouvertes](../product/decisions-en-attente.md) | Arbitrer formats, quotas, AuthN et données autorisées au-delà de l'explorateur Open Data existant |
+| API scientifique avancée | [Décisions ouvertes](decisions-en-attente.md) | Arbitrer formats, quotas, AuthN et données autorisées au-delà de l'explorateur Open Data existant |
 
 **Dépendances et frontières.** Réutiliser le moteur external-sync, les owners Actions, les références d'organisateurs et le registre privé de présence. Un événement peut avoir plusieurs annonces ; identifier occurrence, provenance et révisions, ne pas fusionner deux dates différentes. Les indisponibilités ne valent pas annulation, les boucles import→annonceur sont interdites. Les licences et accords mentionnés sont des candidats documentés ; accès, export exhaustif et redistribution réels non prouvés ici. Préserver le [contrat Open Data de la page](../pages_site/routes/04-reseau-discussions/open-data/open-data-README.md).
 
@@ -154,7 +156,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 ## 07. Communauté et engagement citoyen
 
-**Sources de vérité.** [Dimension communautaire](../product/dimension-communautaire.md) pour les axes et propositions, [actions collectives](../features/group-action.md) pour les relations et la participation, [messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) pour les échanges, [ambition territoriale](../product/ambition-territoriale-paris.md) pour l'expérimentation. Ne pas utiliser l'ancien MVP communautaire comme liste de capacités absentes.
+**Sources de vérité.** [Dimension communautaire](dimension-communautaire.md) pour les axes et propositions, [actions collectives](../features/group-action.md) pour les relations et la participation, [messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) pour les échanges, [ambition territoriale](ambition-territoriale-paris.md) pour l'expérimentation. Ne pas utiliser l'ancien MVP communautaire comme liste de capacités absentes.
 
 | Groupe | Proposition ou reliquat | État / limite |
 |---|---|---|
@@ -193,10 +195,10 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 | Extension | Source propriétaire | Reliquat / décision |
 |---|---|---|
-| Rédaction assistée par IA | [Export Markdown IA](../features/reports/ai-markdown-export.md) ; [roadmap](../product/roadmap-priorisee.md) | PLAN : projection sûre, modèle évalué, JSON structuré, validation factuelle, template PDF existant, relecture et coût |
+| Rédaction assistée par IA | [Export Markdown IA](../features/reports/ai-markdown-export.md) ; [roadmap](roadmap-priorisee.md) | PLAN : projection sûre, modèle évalué, JSON structuré, validation factuelle, template PDF existant, relecture et coût |
 | Paramètres et filtres avancés | [Paramètres de génération](../features/reports/reports-generation-parameters.md) | Requalifier les tableaux hérités avec les filtres CURRENT ; programmes, organisation, liens GPS/action, avant/après, fidélisation, surface seulement avec sources canoniques |
 | Rapports de campagne et d'organisation | [Objectifs collectifs](../features/reports/impact-goals-and-progression.md) et [organisations CURRENT](../features/enterprise-organizations-CURRENT.md) | Bilan privé organisationnel déjà présent en agrégats/CSV ; PDF et historique privés restent ouverts ; ne pas dupliquer la génération |
-| Parcours scientifique | [Décisions en attente](../product/decisions-en-attente.md) | Personnalisation, provenance, qualité, couverture, comparaison temporelle/territoriale, exports spécialisés ; capacités serveur non arbitrées |
+| Parcours scientifique | [Décisions en attente](decisions-en-attente.md) | Personnalisation, provenance, qualité, couverture, comparaison temporelle/territoriale, exports spécialisés ; capacités serveur non arbitrées |
 
 **Dépendances et limites.** Priorité canonique P0 : rapport fiable issu d'une action réelle et réutilisation du snapshot. 05/06 pour les données et incertitudes ; 08/10 pour les scopes et campagnes. Ne pas traiter zéro/inconnu comme équivalents, ni attribuer un résultat d'impact par IA, ni donner accès à des données personnelles parce que le rôle UX est scientifique.
 
@@ -204,7 +206,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 ## 10. Entreprises, associations et RSE
 
-**Source de vérité prioritaire.** Le [contrat Organisations entreprise CURRENT](../features/enterprise-organizations-CURRENT.md) est plus précis pour l'état livré que les listes d'idées du [persona](../product/persona-entreprise-rse.md), les [arbitrages](../product/decisions-en-attente.md) et le [manifeste candidat](../specs/entreprise-rse/README_CODEX.md). Ceux-ci ne permettent pas de requalifier les fonctionnalités déjà décrites comme absentes.
+**Source de vérité prioritaire.** Le [contrat Organisations entreprise CURRENT](../features/enterprise-organizations-CURRENT.md) est plus précis pour l'état livré que les listes d'idées du [persona](persona-entreprise-rse.md), les [arbitrages](decisions-en-attente.md) et le [manifeste candidat](../specs/entreprise-rse/README_CODEX.md). Ceux-ci ne permettent pas de requalifier les fonctionnalités déjà décrites comme absentes.
 
 **Socle documenté :** workspace `/sponsor-portal?tab=organization`, bootstrap administratif, adhésions/invitations, transfert de responsabilité, établissements, rattachement d'action admissible, campagnes et bilan privé agrégé/CSV. La source rapporte une preuve pgTAP éphémère au candidat identifié ; elle ne démontre pas l'état de la base liée ni un E2E navigateur→Supabase réel.
 
@@ -243,7 +245,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 ## 12. Application mobile inspirée de Strava
 
-**Sources de vérité.** [README mobile](../../apps/mobile/README.md) pour le statut runtime et la V1 ; [matrice Strava](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) pour les idées, identifiants A-H et priorités proposées ; [roadmap 2027 Web/mobile](roadmap-2027-dev-web-mobile-codex.md) pour l'horizon prévisionnel. Les fiches de référence UI liées depuis la matrice détaillent les surfaces. Le README mobile prévaut sur une ancienne idée de navigation.
+**Sources de vérité.** [README mobile](../../apps/mobile/README.md) pour le statut runtime et la V1 ; [matrice Strava](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) pour les idées, identifiants A-H et priorités proposées ; [roadmap 2027 Web/mobile](../development/roadmap-2027-dev-web-mobile-codex.md) pour l'horizon prévisionnel. Les fiches de référence UI liées depuis la matrice détaillent les surfaces. Le README mobile prévaut sur une ancienne idée de navigation.
 
 **Socle documenté.** Agir / Carte / Compte, Clerk, missions GPS owner-scoped, buffer/reprise locale, finalisation serveur, contact d'urgence, parcours natifs de participation/création/signalement et ponts Web. Application en développement actif, non prête pour production. Ne pas confondre pont Web et capacité native.
 
@@ -264,7 +266,7 @@ Partir de la [roadmap priorisée](../product/roadmap-priorisee.md) pour décider
 
 ## 13. Extension de la gamification
 
-**Sources de vérité.** [Spécification canonique CURRENT](../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md), [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md), [direction non compétitive](../product/gamification-non-competitive.md), [inventaire des surfaces](../product/gamification-inventory.md) et [extension candidate](../specs/gamification-expansion/README_CODEX.md). Le refactor du moteur est intégré ; sa réception structurelle finale reste suivie dans son dossier temporaire. L'extension demeure un chantier distinct avec ses propres décisions et preuves. Le registre runtime est l'autorité des IDs, règles et catégories ; l'inventaire produit n'est pas un second registre.
+**Sources de vérité.** [Spécification canonique CURRENT](../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md), [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md), [direction non compétitive](gamification-non-competitive.md), [inventaire des surfaces](gamification-inventory.md) et [extension candidate](../specs/gamification-expansion/README_CODEX.md). Le refactor du moteur est intégré ; sa réception structurelle finale reste suivie dans son dossier temporaire. L'extension demeure un chantier distinct avec ses propres décisions et preuves. Le registre runtime est l'autorité des IDs, règles et catégories ; l'inventaire produit n'est pas un second registre.
 
 | Groupe | Travail restant d'après les manifestes |
 |---|---|
@@ -290,6 +292,6 @@ Les numéros 01 à 13 sont des identifiants de navigation, pas des rangs de prio
 - 12 : consomme les contrats métier communs sans recréer les calculs.
 - 13 : dépend d'abord de sa propre réception moteur, puis de preuves admissibles des domaines auxquels il se raccorde.
 
-**Autorités transversales :** [vision produit](../product/vision-et-objectifs.md), [roadmap](../product/roadmap-priorisee.md), [gouvernance documentaire](../AGENTS.md), [politique documentaire](../development/DOCUMENTATION_POLICY.md), [protocole scientifique](../product/SCIENTIFIC_PROTOCOL.md), [données](../architecture/data-governance.md) et [AuthN/AuthZ](../security/authz-authn-regles.md). Aucun document de cet index ne remplace les AGENTS scoped ni les tests et les contrats du checkout.
+**Autorités transversales :** [vision produit](vision-et-objectifs.md), [roadmap](roadmap-priorisee.md), [gouvernance documentaire](../AGENTS.md), [politique documentaire](../development/DOCUMENTATION_POLICY.md), [protocole scientifique](SCIENTIFIC_PROTOCOL.md), [données](../architecture/data-governance.md) et [AuthN/AuthZ](../security/authz-authn-regles.md). Aucun document de cet index ne remplace les AGENTS scoped ni les tests et les contrats du checkout.
 
 **Maintenance et clôture.** Lorsqu'un chantier est ouvert ou reçu, relire son propriétaire, le code, les tests et ses consommateurs ; mettre à jour les contrats concernés, qualifier les preuves et retirer les plans/candidats consommés conformément à leur cycle de vie. Maintenir ici les liens et le périmètre de découverte sans recopier les seuils, schémas ni statuts runtime évolutifs. La condition d'arrêt de cet index est un routage exploitable des treize familles, sans nouveau contrat métier ni modification du produit. L'exhaustivité de tous les fichiers Markdown et l'absence runtime de chaque idée de backlog ne sont pas démontrées par cette revue.

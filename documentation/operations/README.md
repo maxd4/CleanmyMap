@@ -21,7 +21,7 @@ services, coûts, incidents et diagnostics opérationnels.
 | Sessions agents | [agent-memory-governance.md](./agent-memory-governance.md), [session-standard-runbook.md](./session-standard-runbook.md) | Mémoire volatile ≠ vérité du code |
 | Partage de données / contenus | [DATA_PROTECTION_POLICY.md](./DATA_PROTECTION_POLICY.md), [CONTENT_VALIDATION_WORKFLOW.md](./CONTENT_VALIDATION_WORKFLOW.md) | Processus proposé ≠ preuve de revue |
 | CI/CD | [ci-cd-metrics-report.md](./ci-cd-metrics-report.md) | Commande disponible ≠ métrique observée |
-| DU et études | Index interne des plans | Plan ≠ réalisation |
+| DU et études | [Audits DU](./audits/README.md), [rapport protégé](../plans/rapport_impact/impact_IA.md) | Historique ≠ réalisation actuelle |
 
 Un README route vers le contrat, sans dupliquer ses étapes. Les fichiers `CHANGELOG.md` et `audits/` conservent la provenance historique. Pour une source CURRENT, confronter au code/tests puis aux services réellement observés, avec SHA, période et incertitudes.
 
@@ -116,3 +116,10 @@ En cas d'incident :
 3. vérifier les logs et diagnostics actuels ;
 4. ne pas appliquer une conclusion d'audit historique comme état présent ;
 5. documenter l'historique seulement lorsqu'il apporte une trace durable.
+
+## Terrain, partenariats et prospection
+
+- [Programme 2027 hors code](./roadmap-2027-hors-code.md) (`PLAN`).
+- [Vérifications matériel et déchets à Paris](./partnerships/CleanMyMap_Paris_verifications_manuelles_materiel_dechets.md) : questions et confirmations opérationnelles manquantes.
+- [Plogging et filière mégots à Paris](./partnerships/plogging-et-filiere-megots-paris.md) : prospection et logistique conditionnelles.
+- [Prospection Sorbonne](./partnerships/sorbonne-prospection-2026-2027.md) : démarches et événements à confirmer.

@@ -80,6 +80,14 @@ describe("public documentation registry", () => {
     );
   });
 
+  it("serves the historical DU documents from their new owner without widening public routes", () => {
+    expect(findPublicDocumentationByApiSlug("atelier_DU")?.canonicalPath).toBe("operations/audits/ateliers_DU.md");
+    expect(findPublicDocumentationByApiSlug("journal_DU")?.canonicalPath).toBe("operations/audits/journal_impact_DU.md");
+    expect(findPublicDocumentationByApiSlug("journal_impact_DU")?.canonicalPath).toBe("operations/audits/journal_impact_DU.md");
+    expect(findPublicDocumentationByDocsPath("plans/journal_impact_DU.md")?.canonicalPath).toBe("operations/audits/journal_impact_DU.md");
+    expect(findPublicDocumentationByDocsPath("operations/audits/journal_impact_DU.md")).toBeUndefined();
+  });
+
   it("resolves only the registered route identifiers", () => {
     expect(findPublicDocumentationByDocsPath("operations/platform-cost-governance.md")).toBeUndefined();
     expect(findPublicDocumentationByDocsPath("../plans/rapport_impact/impact_IA.md")).toBeUndefined();

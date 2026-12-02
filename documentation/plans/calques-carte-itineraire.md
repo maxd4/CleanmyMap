@@ -1,4 +1,20 @@
-# Plan | Calques explicables de la carte de création d'itinéraire
+# Prompt Codex : Calques explicables de la carte d'itinéraire
+
+**Statut : PLAN / EXECUTION.** Rang 09 dans la [file d'exécution](./README.md). Priorité : P1.
+
+## Instructions à exécuter
+
+Exécuter L1 à L4 sur les projections réellement disponibles : panneau de calques, légendes, repères canoniques, explication du résultat, contrôle de consommation. Réutiliser Leaflet et la projection segmentaire. Ne pas inventer contribution, confiance, zone évitée ou fréquence de nettoiement. Tester bascule, sélection, accessibilité, couverture, absence de recalcul non nécessaire et cohérence carte/planner.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Calques disponibles utilisables et explicables, limites visibles, aucune seconde formule ni requête redondante.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Plan | Calques explicables de la carte de création d'itinéraire
 
 **Statut : PLAN, prolongement du pilote CURRENT.** Référence lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Surface canonique : `/actions/new?panel=itineraire` ; `/sections/route` est une redirection de compatibilité. Voir [méthodologie du planner](../architecture/methodologie-creation-itineraire.md) et [projection segmentaire](../architecture/paris-street-pollution-heatmap.md).
 

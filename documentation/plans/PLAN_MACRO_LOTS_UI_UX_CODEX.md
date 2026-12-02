@@ -1,4 +1,20 @@
-# Plan de macro-lots Codex : extensions UI/UX CleanMyMap
+# Prompt Codex : Convergence UI/UX
+
+**Statut : PLAN / EXECUTION.** Rang 01 dans la [file d'exécution](./README.md). Priorité : P0/P1.
+
+## Instructions à exécuter
+
+Confronter les 48 IDs aux owners et preuves actuels ; ne reprendre aucun acquis. Exécuter les macro-lots 01 à 12 dans l'ordre interne, en priorisant les états, l'accessibilité et les parcours Actions/Reports critiques. Appliquer les gates natives et préserver la matrice jusqu'au lot 12.
+
+Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
+
+**STOP CONDITION :** Les 48 IDs sont qualifiés avec preuves ou blocage concret, les changements utiles publiés et la matrice alignée sur le runtime reçu.
+
+## Contrat détaillé et provenance
+
+Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
+
+## Plan de macro-lots Codex : extensions UI/UX CleanMyMap
 
 > **Statut : `PLAN / EXECUTION`, non normatif.** Document de travail pour des lots successifs sur `main`, pas un nouveau contrat de design system.
 >

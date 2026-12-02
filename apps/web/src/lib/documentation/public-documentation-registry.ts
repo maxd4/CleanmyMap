@@ -47,14 +47,14 @@ export const PUBLIC_DOCUMENTATION: readonly PublicDocumentationEntry[] = [
   },
   {
     name: "Ateliers DU",
-    canonicalPath: "plans/ateliers_DU.md",
+    canonicalPath: "operations/audits/ateliers_DU.md",
     apiRoutes: [{ slug: "atelier_DU", filename: "atelier_DU.md" }],
     filename: "atelier_DU.md",
     kind: "markdown",
   },
   {
     name: "Journal DU",
-    canonicalPath: "plans/journal_impact_DU.md",
+    canonicalPath: "operations/audits/journal_impact_DU.md",
     docsPath: "plans/journal_impact_DU.md",
     apiRoutes: [
       { slug: "journal_DU", filename: "journal_DU.md" },
