@@ -227,24 +227,6 @@ function assertNoCommand(log, command) {
   assert.ok(!log.split(/\r?\n/).some((line) => line === command), `unexpected command: ${command}\n${log}`);
 }
 
-const criticalStaticScripts = [
-  "scripts/checks/check-env-contract.mjs",
-  "scripts/checks/check-root-file-hygiene.mjs",
-  "scripts/checks/check-canonical-workspaces.mjs",
-  "scripts/checks/check-github-actions-security.mjs",
-  "scripts/checks/check-lockfile-policy.mjs",
-];
-
-function candidateCheckCommand(ref) {
-  return [
-    "node scripts/ci/run-static-candidate-check.mjs",
-    `--ref=${ref}`,
-    ...criticalStaticScripts.map((script) => `--script=${script}`),
-    "--",
-    `--ref=${ref}`,
-  ].join(" ");
-}
-
 function dynamicCandidateCommand(ref, command, commandArguments = [], dependencyMode = "reuse") {
   return [
     "node scripts/ci/run-dynamic-candidate-check.mjs",
@@ -265,7 +247,7 @@ test("docs-only push ignores a foreign web commit in HEAD", () => {
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /mode = push-protocol/);
   assert.match(result.output, /Quick PUSH_CANDIDATE checks/);
-  assertCommand(result.log, candidateCheckCommand("refs/docs-local"));
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/docs-local --candidate-range=refs/docs-remote..refs/docs-local");
   assertNoCommand(result.log, "npm run lint");
   assertNoCommand(result.log, "npm run typecheck");
@@ -276,18 +258,18 @@ test("docs-only push ignores a foreign web commit in HEAD", () => {
   assertCommand(result.log, "node scripts/ci/check-patch-whitespace.mjs --range=refs/docs-remote..refs/docs-local");
 });
 
-test("web push keeps only quick candidate gates by default", () => {
+test("web push runs essential candidate gates without making behavioral suites or coverage a publication gate", () => {
   const result = runGuard({
     records: ["refs/heads/web refs/web-local refs/heads/main refs/web-remote"],
     rangeFiles: { "refs/web-remote..refs/web-local": ["apps/web/src/lib/example.ts"] },
   });
 
   assert.equal(result.status, 0, result.output);
-  assert.match(result.output, /Pre-push quick guardrail passed/);
-  assert.match(result.output, /PREPUSH_STATIC_RUNNER_INVOCATIONS: 1/);
+  assert.match(result.output, /Pre-push essential guardrail passed/);
+  assert.match(result.output, /PREPUSH_STATIC_RUNNER_INVOCATIONS: 0/);
   assert.match(result.output, /PREPUSH_TOTAL_SECONDS:/);
   assert.match(result.output, /GUARD_STEP_SECONDS:/);
-  assertCommand(result.log, candidateCheckCommand("refs/web-local"));
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/web-local --candidate-range=refs/web-remote..refs/web-local");
   assertCommand(result.log, "node scripts/ci/check-patch-whitespace.mjs --range=refs/web-remote..refs/web-local");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "lint"]));
@@ -295,20 +277,32 @@ test("web push keeps only quick candidate gates by default", () => {
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));
   assertNoCommand(result.log, "npm run test:scripts");
   assertNoCommand(result.log, "scripts/checks/validation-policy.mjs");
-  assertCommandPrefix(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertNoCommand(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
-  assertCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
+  assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
     "scripts/ci/run-targeted-web-coverage.mjs",
     "--base-ref=refs/web-remote",
   ]));
-  assert.match(result.output, /targeted Web runner validated the same exact candidate and full publication requirements/);
+  assert.match(result.output, /behavioral suites and coverage .* do not gate Git publication/);
   assert.doesNotMatch(result.output, /PREPUSH_WEB_SCOPE_SELECTION_SECONDS/);
   assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertNoCommand(result.log, "vercel build");
   assert.doesNotMatch(result.log, /duplication-publication\.mjs/);
 });
 
-test("an exact behavioral proof plus the independent coverage gate skips duplicate Web validation", () => {
+test("pre-push retains candidate security checks for changed workflow configuration", () => {
+  const result = runGuard({
+    records: ["refs/heads/ci refs/ci-local refs/heads/main refs/ci-remote"],
+    rangeFiles: { "refs/ci-remote..refs/ci-local": [".github/workflows/ci.yml"] },
+  });
+
+  assert.equal(result.status, 0, result.output);
+  assertCommandPrefix(result.log, "node scripts/ci/run-static-candidate-check.mjs --ref=refs/ci-local --script=scripts/checks/check-github-actions-security.mjs -- --ref=refs/ci-local");
+  assertNoCommand(result.log, "scripts/checks/check-root-file-hygiene.mjs");
+  assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/ci-local --candidate-range=refs/ci-remote..refs/ci-local");
+});
+
+test("pre-push leaves behavioral and coverage validation to CI even when a prior proof exists", () => {
   const result = runGuard({
     behaviorProofExit: 0,
     records: ["refs/heads/web refs/web-local refs/heads/main refs/web-remote"],
@@ -316,13 +310,13 @@ test("an exact behavioral proof plus the independent coverage gate skips duplica
   });
 
   assert.equal(result.status, 0, result.output);
-  assertCommandPrefix(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
-  assertCommandPrefix(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertNoCommand(result.log, "node scripts/ci/behavioral-validation-proof.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
+  assertNoCommand(result.log, "node scripts/ci/coverage-publication.mjs --candidate-ref=refs/web-local --base-ref=refs/web-remote");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "node", [
     "scripts/ci/run-targeted-web-coverage.mjs",
     "--base-ref=refs/web-remote",
   ]));
-  assert.match(result.output, /targeted Web runner validated the same exact candidate and full publication requirements/);
+  assert.match(result.output, /behavioral suites and coverage .* do not gate Git publication/);
 });
 
 test("web candidate ignores a foreign artifact lockfile during quick checks", () => {
@@ -334,7 +328,7 @@ test("web candidate ignores a foreign artifact lockfile during quick checks", ()
   });
 
   assert.equal(result.status, 0, result.output);
-  assertCommandCount(result.log, candidateCheckCommand("refs/web-local"), 1);
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "lint"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "typecheck"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/web-local", "npm", ["run", "build"], "isolated"));
@@ -368,7 +362,7 @@ test("script push remains quick without dynamic script tests", () => {
   });
 
   assert.equal(result.status, 0, result.output);
-  assert.match(result.output, /Pre-push quick guardrail passed/);
+  assert.match(result.output, /Pre-push essential guardrail passed/);
   assertNoCommand(result.log, dynamicCandidateCommand("refs/scripts-local", "npm", ["run", "test:scripts"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/scripts-local", "npm", ["run", "lint"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/scripts-local", "npm", ["run", "typecheck"]));
@@ -382,7 +376,7 @@ test("Supabase push keeps the quick candidate path", () => {
   });
 
   assert.equal(result.status, 0, result.output);
-  assertCommand(result.log, candidateCheckCommand("refs/db-local"));
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertNoCommand(result.log, dynamicCandidateCommand("refs/db-local", "npm", ["run", "lint"]));
   assertNoCommand(result.log, dynamicCandidateCommand("refs/db-local", "npm", ["run", "typecheck"]));
   assertNoCommand(result.log, "audit-supabase-migration-trees.mjs");
@@ -401,8 +395,7 @@ test("multi-ref push validates each exact candidate without heavy gates", () => 
   });
 
   assert.equal(result.status, 0, result.output);
-  assertCommandCount(result.log, candidateCheckCommand("refs/docs-local"), 1);
-  assertCommandCount(result.log, candidateCheckCommand("refs/scripts-local"), 1);
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertCommandCount(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/docs-local --candidate-range=refs/docs-remote..refs/docs-local --candidate-ref=refs/scripts-local --candidate-range=refs/scripts-remote..refs/scripts-local", 1);
   assertNoCommand(result.log, "npm run test:scripts");
   assertNoCommand(result.log, "scripts/checks/check-doc-visuals.mjs");
@@ -476,8 +469,8 @@ test("manual invocation keeps the documented fallback visible", () => {
 
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /mode = manual-fallback/);
-  assert.match(result.output, /Pre-push quick guardrail passed/);
-  assertCommand(result.log, candidateCheckCommand("HEAD"));
+  assert.match(result.output, /Pre-push essential guardrail passed/);
+  assertNoCommand(result.log, "run-static-candidate-check.mjs");
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=HEAD --candidate-range=remote-main-sha...HEAD");
   assertNoCommand(result.log, "npm run lint");
 });
@@ -488,7 +481,7 @@ test("coverage publication receives Git refs and derives its own exact file set"
   assert.doesNotMatch(GUARD_SOURCE, /changed-files-file/);
 });
 
-test("test-only Web changes keep the independent coverage proof guard", () => {
+test("test-only Web changes leave behavioral and coverage proofs to CI", () => {
   const result = runGuard({
     records: ["refs/heads/web refs/web-local refs/heads/main refs/web-remote"],
     rangeFiles: { "refs/web-remote..refs/web-local": ["apps/web/src/lib/example.test.ts"] },
@@ -496,5 +489,5 @@ test("test-only Web changes keep the independent coverage proof guard", () => {
 
   assert.equal(result.status, 0, result.output);
   assertNoCommand(result.log, "node scripts/ci/run-dynamic-candidate-check.mjs --ref=refs/web-local --command=node --dependency-mode=reuse -- scripts/ci/run-targeted-web-coverage.mjs --base-ref=refs/web-remote");
-  assert.match(result.output, /coverage publication proof \(refs\/web-local\)/);
+  assert.match(result.output, /behavioral suites and coverage .* do not gate Git publication/);
 });

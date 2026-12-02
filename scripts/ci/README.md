@@ -11,7 +11,7 @@ et les invariants Git dans [`AGENTS.md`](../AGENTS.md).
 Depuis la racine :
 
 ```bash
-npm run checks:fast
+npm run checks:development
 npm run checks:full
 npm run precommit:guard
 npm run prepush:guard

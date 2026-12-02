@@ -49,7 +49,7 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
   assert.doesNotMatch(guard, /pre_push_guard\.ps1|npm run build|vercel build|-IncludeBuild/);
   assert.doesNotMatch(guard, /check-readable-typography|Invoke-GuardStep[^\n]*(?:eslint|vitest)/i);
   const quickCheck = await readRepoFile("scripts/checks/check_changed_quick.ps1");
-  assert.doesNotMatch(quickCheck, /&\s+(?:node\s+.*eslint|\$npmCommand[^\r\n]*run\s+test)/i, "pre-commit quick checks must not duplicate FAST behavior checks");
+  assert.doesNotMatch(quickCheck, /&\s+(?:node\s+.*eslint|\$npmCommand[^\r\n]*run\s+test)/i, "pre-commit quick checks must not duplicate DEVELOPMENT behavior checks");
   assert.match(quickCheck, /py_compile/);
 });
 

@@ -118,7 +118,7 @@ test("rejects a DYNAMIC_CANDIDATE scope declared without a verified materializat
   for (const key of Object.keys(saved)) delete process.env[key];
   try {
     await assert.rejects(
-      runValidationMode({ mode: "FAST", candidateScope: "DYNAMIC_CANDIDATE", changedFiles: [] }, { repositoryRoot: process.cwd() }),
+      runValidationMode({ mode: "DEVELOPMENT", candidateScope: "DYNAMIC_CANDIDATE", changedFiles: [] }, { repositoryRoot: process.cwd() }),
       /DYNAMIC_CANDIDATE_REQUIRES_VERIFIED_MATERIALIZATION/,
     );
   } finally {
@@ -410,28 +410,28 @@ test("stores mode evidence below the canonical artifacts root", () => {
   );
 });
 
-test("FULL reuses FAST evidence only for the exact unchanged candidate", async () => {
+test("FULL reuses DEVELOPMENT evidence only for the exact unchanged candidate", async () => {
   const root = makeRepository();
   initializeGitFixture(root);
   const options = {
     candidateScope: "WORKTREE",
     changedFiles: ["documentation/development/TESTING.md"],
   };
-  const fastCalls = [];
+  const developmentCalls = [];
   const fullCalls = [];
   try {
     assert.equal(
-      await runValidationMode({ ...options, mode: "FAST" }, {
+      await runValidationMode({ ...options, mode: "DEVELOPMENT" }, {
         repositoryRoot: root,
         runCheck: async (check) => {
-          fastCalls.push(check.id);
+          developmentCalls.push(check.id);
           return { status: "PASS", exitCode: 0 };
         },
       }),
       0,
     );
-    assert.equal(fastCalls.includes("documentation-governance"), false);
-    assert.equal(fastCalls.includes("security-secrets"), false);
+    assert.equal(developmentCalls.includes("documentation-governance"), false);
+    assert.equal(developmentCalls.includes("security-secrets"), false);
 
     assert.equal(
       await runValidationMode({ ...options, mode: "FULL" }, {
@@ -730,7 +730,7 @@ test("a foreign origin/main SHA advance does not trigger a global validation rer
 test("runner keeps unknown failures as FAIL and never turns verified foreign proof into PASS", async () => {
   const root = makeRepository();
   const options = {
-    mode: "FAST",
+    mode: "DEVELOPMENT",
     candidateScope: "WORKTREE",
     changedFiles: ["documentation/development/TESTING.md"],
   };
@@ -951,7 +951,7 @@ test("each late-started check begins at zero and keeps a monotone local duration
   let first = true;
   try {
     assert.equal(await runValidationMode({
-      mode: "FAST",
+      mode: "DEVELOPMENT",
       candidateScope: "WORKTREE",
       changedFiles: ["documentation/development/TESTING.md"],
       maxParallel: 1,
@@ -987,7 +987,7 @@ test("progress reports monotone completion and noninteractive final metrics", as
   const root = makeRepository();
   try {
     const result = await runValidationMode({
-      mode: "FAST",
+      mode: "DEVELOPMENT",
       candidateScope: "WORKTREE",
       changedFiles: ["documentation/development/TESTING.md"],
       maxParallel: 2,
@@ -999,7 +999,7 @@ test("progress reports monotone completion and noninteractive final metrics", as
     });
     assert.equal(result, 0);
     const progress = lines
-      .filter((line) => String(line).includes("[FAST]"))
+      .filter((line) => String(line).includes("[DEVELOPMENT]"))
       .map((line) => Number(String(line).match(/\((\d+)%\)/)?.[1]))
       .filter(Number.isFinite);
     assert.ok(progress.length > 0);
@@ -1031,7 +1031,7 @@ test("interactive progress uses terminal refreshes", async () => {
   const root = makeRepository();
   try {
     assert.equal(await runValidationMode({
-      mode: "FAST",
+      mode: "DEVELOPMENT",
       candidateScope: "WORKTREE",
       changedFiles: ["documentation/development/TESTING.md"],
       maxParallel: 1,
@@ -1043,7 +1043,7 @@ test("interactive progress uses terminal refreshes", async () => {
       runCheck: async () => ({ status: "PASS", elapsedSeconds: 0.01 }),
     }), 0);
     assert.ok(output.some((value) => value.includes("\r")));
-    assert.ok(logs.some((line) => String(line).includes("VALIDATION_MODE: FAST")));
+    assert.ok(logs.some((line) => String(line).includes("VALIDATION_MODE: DEVELOPMENT")));
   } finally {
     removeFixture(root);
   }

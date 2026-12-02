@@ -57,7 +57,7 @@ test("erreur ESLint reste non nulle avec le même seuil", () => {
   assert.match(`${result.stdout}\n${result.stderr}`, /error/);
 });
 
-test("FAST ciblé et FULL utilisent le contrat lint canonique", () => {
+test("DEVELOPMENT ciblé et FULL utilisent le contrat lint canonique", () => {
   const packageJson = JSON.parse(readFileSync(join(repositoryRoot, "apps/web/package.json"), "utf8"));
   assert.equal(packageJson.scripts.lint, "eslint src --max-warnings=0");
 
@@ -68,12 +68,12 @@ test("FAST ciblé et FULL utilisent le contrat lint canonique", () => {
   assert.match(JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8")).scripts["quality:mobile-coverage"], /^npm run mobile:coverage && node scripts\/checks\/check-coverage\.mjs --scope=mobile(?:$| && )/);
   assert.match(readFileSync(join(repositoryRoot, "apps/mobile/eslint.config.mjs"), "utf8"), /react-native|reactHooks|typescript-eslint|tseslint/);
 
-  const fast = createModeValidationPlan({
-    mode: "FAST",
+  const development = createModeValidationPlan({
+    mode: "DEVELOPMENT",
     changedFiles: ["apps/web/src/lib/chat/polls.ts"],
   });
   assert.deepEqual(
-    fast.checks.find((check) => check.id === "lint-targeted").command.args,
+    development.checks.find((check) => check.id === "lint-targeted").command.args,
     ["eslint", "--max-warnings=0", "--config", "apps/web/eslint.config.mjs", "apps/web/src/lib/chat/polls.ts"],
   );
 
@@ -87,11 +87,11 @@ test("FAST ciblé et FULL utilisent le contrat lint canonique", () => {
   });
 
   const mobile = createModeValidationPlan({
-    mode: "FAST",
+    mode: "DEVELOPMENT",
     changedFiles: ["apps/mobile/App.tsx"],
   });
-  assert.deepEqual(mobile.checks.find((check) => check.id === "mobile-lint").command, {
-    executable: "npm",
-    args: ["run", "mobile:lint"],
+  assert.deepEqual(mobile.checks.find((check) => check.id === "mobile-lint-targeted").command, {
+    executable: "npx",
+    args: ["eslint", "--config", "apps/mobile/eslint.config.mjs", "apps/mobile/App.tsx"],
   });
 });

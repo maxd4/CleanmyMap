@@ -208,22 +208,21 @@ Validation mobile ciblée :
 
 ```bash
 npm run mobile:typecheck
-npm run mobile:test
+npm run mobile:test -- <fichier-ou-motif>
 npm run mobile:security
 npm run mobile:lint
 ```
 
-En `DEVELOPMENT`, sélectionner les tests et contrôles à partir des fichiers,
-consommateurs et dépendances mobiles établis ; le fallback reste complet si le
-scope est incertain. Suivre les objectifs de durée de R09 dans `AGENTS.md` sans
-réduire AuthZ, sécurité, typecheck, lint ou tests comportementaux.
+En `DEVELOPMENT`, sélectionner les tests et contrôles selon les fichiers,
+consommateurs et dépendances concernés. Commencer par le contrôle ciblé et
+l'élargir si le risque ou le résultat le justifie. Les preuves AuthZ, sécurité
+et intégrité restent obligatoires lorsque le changement les touche.
 
-La suite mobile et ses rapports de couverture peuvent être produits par
-`mobile-validation` sur chaque push vers `main` et chaque Pull Request ciblant
-`main`. Jusqu'à nouvel ordre, les métriques V8 sont informatives et ne bloquent
-ni publication ni FULL. La suite de tests, le typecheck, la sécurité et le lint
-restent distincts. Le producteur de rapport reste aussi disponible en FULL et
-en pré-release de code avec :
+La CI peut exécuter la suite mobile et publier ses rapports sur les commits
+concernés. Tout lot conforme est commité et poussé immédiatement sur `main`;
+une suite complète ou la couverture V8 ne conditionne pas ce push. Les métriques
+V8 sont informatives. Tests, typecheck, sécurité et lint restent des preuves distinctes. Le producteur de
+rapport est disponible sur demande avec :
 
 ```bash
 npm run quality:mobile-coverage

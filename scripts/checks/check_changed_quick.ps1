@@ -136,7 +136,7 @@ if ($IncludeBuild) {
     $npmCommand = Get-NpmCommand
 }
 
-Write-Host "[quick] Skip ESLint/Vitest (targeted behavior checks run in FAST or CI)."
+Write-Host "[quick] Skip ESLint/Vitest (targeted behavior checks run in DEVELOPMENT or CI)."
 
 $existingPythonFiles = @($pythonFiles | Where-Object { Test-Path -LiteralPath $_ })
 if ($existingPythonFiles.Count -gt 0) {

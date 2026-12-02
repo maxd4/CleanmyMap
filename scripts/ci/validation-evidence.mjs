@@ -688,7 +688,7 @@ export function removePathWithRetry(
   }
 }
 
-export function readFastValidationEvidence({
+export function readDevelopmentValidationEvidence({
   repositoryRoot = process.cwd(),
   candidateFingerprint,
 } = {}) {
@@ -702,7 +702,7 @@ export function readFastValidationEvidence({
   }
 }
 
-export function writeFastValidationEvidence({
+export function writeDevelopmentValidationEvidence({
   repositoryRoot = process.cwd(),
   candidateFingerprint,
   entries = new Map(),

@@ -11,16 +11,16 @@ import { createFilesystemRepositoryView } from "./repository-view.mjs";
 
 function createValidFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-agent-governance-"));
-  const rules = Array.from({ length: 12 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} — RULE`).join("\n");
+  const rules = Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} — RULE`).join("\n");
   const content = {
-    "AGENTS.md": ["apps/web scripts documentation fichiers scoped MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE per-lot publication-finalization pre-commit pre-push `COMMIT_READY` INTEGRATION_VALIDATED Bypassed rule violations", rules.replace("R01 — RULE", "R01 — CONTINUITÉ").replace("R12 — RULE", "R12 — CLÔTURE CONTRÔLÉE"), "### LEGACY / COMPATIBILITY", "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire"].join("\n"),
-    "CHATGPT.md": "AGENTS.md est l'autorité unique. Contribution directe et réception indépendante après publication.",
+    "AGENTS.md": ["apps/web scripts documentation DEVELOPMENT sécurité intégrité FULL origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication Git dirty étrangers CURRENT PASS NOT_RUN chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", rules.replace("R01 — RULE", "R01 — DÉVELOPPEMENT").replace("R06 — RULE", "R06 — CLÔTURE"), "Une demande d'implémentation impose une modification effective du code. Des lots indépendants cohérents avancent face à un obstacle concret, démontré et non résoluble.", "### LEGACY / COMPATIBILITY", "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire"].join("\n"),
+    "CHATGPT.md": "AGENTS.md est l'autorité unique. Contribution directe et réception indépendante après publication. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement.",
     "apps/web/AGENTS.md": "Next.js Server/Client Leaflet",
     "apps/web/src/app/api/AGENTS.md": "AuthN AuthZ contrat de réponse propre",
     "apps/web/supabase/AGENTS.md": "apps/web/supabase/migrations/ unique RLS",
     "apps/web/scripts/AGENTS.md": "dry-run --apply provenance",
     "apps/mobile/AGENTS.md": "ClerkProvider Third-Party Auth `sub` Clerk distance_m",
-    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication-finalization empreintes pre-commit pre-push. AGENTS.md` (R01–R12) refuse les chemins hors allowlist.",
+    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE empreintes pre-commit pre-push. AGENTS.md` est l'owner unique du workflow général (R01–R06), chemins hors allowlist sont refusés.",
     ".github/AGENTS.md": "permissions CodeQL check:github-actions",
     "maintenance/python/AGENTS.md": "hors du requirements pytest",
     "documentation/AGENTS.md": "état actuel historique public",
@@ -33,6 +33,18 @@ function createValidFixture() {
   }
 
   fs.writeFileSync(path.join(root, "CHATGPT.md"), `${content["CHATGPT.md"]}\n`);
+
+  const skillContract = "AGENTS.md R01 est l'autorité unique. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement sur main.\n";
+  for (const relativePath of [
+    ".agents/skills/cleanmymap-repo/SKILL.md",
+    ".agents/skills/cleanmymap-release-ci/SKILL.md",
+    ".codex/skills/cleanmymap-repo/SKILL.md",
+    ".codex/skills/cleanmymap-release-ci/SKILL.md",
+  ]) {
+    const skillPath = path.join(root, ...relativePath.split("/"));
+    fs.mkdirSync(path.dirname(skillPath), { recursive: true });
+    fs.writeFileSync(skillPath, skillContract);
+  }
 
   fs.mkdirSync(path.join(root, "apps", "web", "supabase", "migrations"), { recursive: true });
   return root;
@@ -119,6 +131,32 @@ describe("AGENTS hierarchy governance", () => {
     }
   });
 
+  it("requires implementation continuity and a demonstrated obstacle for partial closure", () => {
+    const fixture = createValidFixture();
+    const agentsPath = path.join(fixture, "AGENTS.md");
+    const current = fs.readFileSync(agentsPath, "utf8");
+    fs.writeFileSync(agentsPath, current.replace("Une demande d'implémentation impose une modification effective du code.", "Une demande peut s'arrêter après investigation."));
+    try {
+      const findings = validateAgentGovernance(fixture);
+      assert.ok(findings.some((finding) => finding.includes("implementation requests must require an effective code change")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects reintroducing a separate rapid development mode", () => {
+    const fixture = createValidFixture();
+    const guide = path.join(fixture, "scripts", "ci", "README.md");
+    fs.mkdirSync(path.dirname(guide), { recursive: true });
+    fs.writeFileSync(guide, "Use checks:fast for the FAST mode.\n");
+    try {
+      const findings = validateAgentGovernance(fixture);
+      assert.ok(findings.some((finding) => finding.includes("retired FAST development mode")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it("requires the independent reception boundary in ChatGPT guidance", () => {
     const fixture = createValidFixture();
     const chatgptPath = path.join(fixture, "CHATGPT.md");
@@ -139,7 +177,7 @@ describe("AGENTS hierarchy governance", () => {
     const fixture = createValidFixture();
     const agentsPath = path.join(fixture, "AGENTS.md");
     const current = fs.readFileSync(agentsPath, "utf8");
-    fs.writeFileSync(agentsPath, current.replace("PUSH_CANDIDATE", "PUBLICATION_PENDING PUSH_CANDIDATE"));
+    fs.writeFileSync(agentsPath, current.replace("publication Git", "PUBLICATION_PENDING publication Git"));
     try {
       const findings = validateAgentGovernance(fixture);
       assert.ok(findings.some((finding) => finding.includes("PUBLICATION_PENDING")));
@@ -152,7 +190,7 @@ describe("AGENTS hierarchy governance", () => {
     const fixture = createValidFixture();
     const agentsPath = path.join(fixture, "AGENTS.md");
     const current = fs.readFileSync(agentsPath, "utf8");
-    fs.writeFileSync(agentsPath, current.replace("PUSH_CANDIDATE", "MAIN-ONLY / SINGLE-WRITER PUSH_CANDIDATE"));
+    fs.writeFileSync(agentsPath, current.replace("publication Git", "MAIN-ONLY / SINGLE-WRITER publication Git"));
     try {
       const findings = validateAgentGovernance(fixture);
       assert.ok(findings.some((finding) => finding.includes("MAIN-ONLY / SINGLE-WRITER")));
@@ -187,6 +225,39 @@ describe("AGENTS hierarchy governance", () => {
       assert.ok(findings.some((finding) => finding.includes("contradictory delivery rule remains")));
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects every reintroduced optional-publication formulation in canonical and mirrored guidance", () => {
+    const regressions = [
+      ["AGENTS.md", "Commiter et pousser lorsque c'est demandé."],
+      ["CHATGPT.md", "Commiter/pousser seulement sur demande explicite."],
+      ["CHATGPT.md", "Committer et pousser uniquement si l'utilisateur le demande."],
+      ["AGENTS.md", "Committer/pousser uniquement sur demande explicite."],
+      [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
+      [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push éventuels."],
+      [".codex/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
+      [".codex/skills/cleanmymap-release-ci/SKILL.md", "Commit/push éventuels."],
+    ];
+
+    for (const [relativePath, regression] of regressions) {
+      const fixture = createValidFixture();
+      try {
+        const target = path.join(fixture, ...relativePath.split("/"));
+        if (relativePath === "AGENTS.md") {
+          const current = fs.readFileSync(target, "utf8");
+          fs.writeFileSync(target, current.replace("### LEGACY / COMPATIBILITY", `${regression}\n### LEGACY / COMPATIBILITY`));
+        } else {
+          fs.appendFileSync(target, `\n${regression}\n`);
+        }
+        const findings = validateAgentGovernance(fixture);
+        assert.ok(
+          findings.some((finding) => finding.includes("contradictory delivery rule remains") || finding.includes("optional Git publication is forbidden")),
+          `${relativePath} must reject: ${regression}`,
+        );
+      } finally {
+        fs.rmSync(fixture, { recursive: true, force: true });
+      }
     }
   });
 

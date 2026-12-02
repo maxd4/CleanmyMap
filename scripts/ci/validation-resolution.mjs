@@ -13,7 +13,7 @@ const TEST_SUFFIXES = Object.freeze([
 
 /**
  * Contracts that are intentionally not co-located with the migration which
- * they protect. Keep this registry explicit so FAST never falls back to all
+ * they protect. Keep this registry explicit so DEVELOPMENT never falls back to all
  * Vitest or all script tests for a small database change.
  */
 const MIGRATION_CONTRACT_REGISTRY = Object.freeze([
@@ -169,8 +169,8 @@ function getScriptTestCandidates(file) {
 }
 
 /**
- * Resolve only directly associated script tests for FAST. FULL owns the
- * complete script suite; FAST must never fan out to all script tests merely
+ * Resolve only directly associated script tests for DEVELOPMENT. FULL owns the
+ * complete script suite; DEVELOPMENT must never fan out to all script tests merely
  * because one script changed.
  */
 export function resolveAssociatedScriptTestFiles(changedFiles = [], { existingFiles } = {}) {

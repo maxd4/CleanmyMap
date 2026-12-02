@@ -39,13 +39,13 @@ const skippedDirectories = new Set([
 ]);
 
 const requiredMarkers = new Map([
-  ["AGENTS.md", ["apps/web", "scripts", "documentation", "fichiers scoped", "MAIN-ONLY / MULTI-WRITER COORDONNÉ", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "per-lot", "publication-finalization", "pre-commit", "pre-push", "### R01 — CONTINUITÉ", "### R12 — CLÔTURE CONTRÔLÉE", "COMMIT_READY", "INTEGRATION_VALIDATED", "Bypassed rule violations"]],
+  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", "CURRENT", "PASS", "NOT_RUN"]],
   ["apps/web/AGENTS.md", ["Next.js", "Server/Client", "Leaflet"]],
   ["apps/web/src/app/api/AGENTS.md", ["AuthN", "AuthZ", "contrat de réponse propre"]],
   ["apps/web/supabase/AGENTS.md", ["apps/web/supabase/migrations/", "unique", "RLS"]],
   ["apps/web/scripts/AGENTS.md", ["dry-run", "--apply", "provenance"]],
   ["apps/mobile/AGENTS.md", ["ClerkProvider", "Third-Party Auth", "`sub` Clerk", "distance_m"]],
-  ["scripts/AGENTS.md", ["audit", "cleanup", "provenance", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "publication-finalization", "empreintes", "pre-commit", "pre-push", "AGENTS.md` (R01–R12)", "refuse les chemins hors allowlist"]],
+  ["scripts/AGENTS.md", ["audit", "cleanup", "provenance", "origin/main", "STAGED", "PUSH_CANDIDATE", "DYNAMIC_CANDIDATE", "empreintes", "pre-commit", "pre-push", "AGENTS.md` est l'owner unique du workflow général (R01–R06)", "chemins hors allowlist sont refusés"]],
   [".github/AGENTS.md", ["permissions", "CodeQL", "check:github-actions"]],
   ["maintenance/python/AGENTS.md", ["hors du", "requirements", "pytest"]],
   ["documentation/AGENTS.md", ["état actuel", "historique", "public"]],
@@ -118,7 +118,7 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   if (!chatgpt) findings.push("CHATGPT.md: missing CURRENT workflow doctrine.");
   const root = rootAgents ?? "";
   const scopedFiles = ["scripts/AGENTS.md", "CHATGPT.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
-  for (const marker of Array.from({ length: 12 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`)) {
+  for (const marker of Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`)) {
     const count = root.split(/\r?\n/).filter((line) => line.startsWith(marker)).length;
     if (count !== 1) findings.push(`AGENTS.md: ${marker} must occur exactly once (found ${count}).`);
   }
@@ -132,6 +132,11 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "tous les chemins tracked staged/unstaged et untracked du snapshot initial",
     "sans filtrage d'attribution", "sans filtrage d’attribution",
     "sans push tant que le mode reste actif",
+    "committer et pousser lorsque c'est demandé",
+    "commiter et pousser lorsque c'est demandé",
+    "commiter/pousser seulement sur demande explicite",
+    "commit/push seulement sur demande",
+    "commit/push éventuels",
     "commit local attribué de sauvegarde → tests comportementaux sur candidat commité",
     "créer d'abord un commit local attribué après les contrôles rapides. exécuter ensuite la preuve",
     "commit local attribué de sauvegarde → tests comportementaux",
@@ -141,13 +146,34 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     "documentation/development/TESTING.md",
     "documentation/development/testing-quality-coverage.md",
     "documentation/development/testing-execution.md",
+    "documentation/sessions/project_context.md",
     ".agents/skills/cleanmymap-repo/SKILL.md",
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
+    ".codex/skills/cleanmymap-repo/SKILL.md",
+    ".codex/skills/cleanmymap-release-ci/SKILL.md",
+    "scripts/ci/README.md",
+    "scripts/checks/README.md",
   ];
   for (const phrase of forbiddenPhrases) {
     for (const relativePath of governedWorkflowFiles) {
       const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "").toLocaleLowerCase("fr-FR");
       if (content.includes(phrase.toLocaleLowerCase("fr-FR"))) findings.push(`${relativePath}: contradictory delivery rule remains: ${phrase}.`);
+    }
+  }
+  const optionalPublicationPatterns = [
+    /\b(?:commit(?:ter|er)?|commiter)\s*(?:\/|et)\s*(?:push|pousser)\s+(?:seulement|uniquement)\s+(?:sur|à la)\s+demande(?: explicite)?\b/i,
+    /\bcommit\s*\/\s*push\s+éventuels?\b/i,
+    /\b(?:commit(?:ter|er)?|commiter)\s+et\s+pousser\s+(?:lorsque|quand)\s+c['’]est demandé\b/i,
+    /\b(?:commit(?:ter|er)?|commiter)\s+et\s+pousser\s+(?:uniquement|seulement)\s+si\s+(?:l['’]utilisateur\s+)?(?:le\s+)?demande\b/i,
+  ];
+  for (const relativePath of governedWorkflowFiles) {
+    const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "");
+    if (/checks:fast|\bmode\s+FAST\b|\bFAST\s+(?:mode|validation mode)/i.test(content)) {
+      findings.push(`${relativePath}: the retired FAST development mode must not be reintroduced.`);
+    }
+    for (const pattern of optionalPublicationPatterns) {
+      const match = content.match(pattern);
+      if (match) findings.push(`${relativePath}: optional Git publication is forbidden: ${match[0]}.`);
     }
   }
   for (const relativePath of governedWorkflowFiles) {
@@ -158,7 +184,16 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   }
   const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").toLocaleLowerCase("fr-FR");
   if (!normalizedChatgpt.includes("réception indépendante")) findings.push("CHATGPT.md: independent result reception boundary is missing.");
-  if (root && !root.includes("`COMMIT_READY`")) findings.push("AGENTS.md: delivery states are missing.");
+  if (root && !root.includes("publication Git")) findings.push("AGENTS.md: Git publication boundary is missing.");
+  if (!/demande d'implémentation impose une modification effective du code/i.test(root)) {
+    findings.push("AGENTS.md: implementation requests must require an effective code change.");
+  }
+  if (!/obstacle concret[\s\S]{0,100}démontré[\s\S]{0,100}non résoluble/i.test(root)) {
+    findings.push("AGENTS.md: partial closure must require a concrete, demonstrated, unresolved obstacle.");
+  }
+  if (!/lots indépendants cohérents/i.test(root)) {
+    findings.push("AGENTS.md: independent coherent lots must continue despite a blocked dependency.");
+  }
 }
 
 function walk(view) {
@@ -236,9 +271,9 @@ function validateMarkers(view, findings) {
       continue;
     }
 
-    const normalizedContent = content.replace(/\s+/g, " ");
+    const normalizedContent = content.replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
     for (const marker of markers) {
-      if (!normalizedContent.includes(marker)) {
+      if (!normalizedContent.includes(marker.toLocaleLowerCase("fr-FR"))) {
         findings.push(
           `${relativePath}: missing structural invariant marker \`${marker}\`. Keep the rule at this boundary.`,
         );

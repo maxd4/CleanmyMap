@@ -11,10 +11,10 @@ import {
   createValidationEvidenceKey,
   getCandidateTreeSha,
   getCandidateSha,
-  readFastValidationEvidence,
+  readDevelopmentValidationEvidence,
   writeFullValidationEvidence,
   writeDeployValidationEvidence,
-  writeFastValidationEvidence,
+  writeDevelopmentValidationEvidence,
   verifyDynamicCandidateMaterialization,
 } from "./validation-evidence.mjs";
 import { resolveDeployCandidate } from "./deploy-validation.mjs";
@@ -41,7 +41,7 @@ import {
 
 export function parseArgs(argv) {
   const options = {
-    mode: "FAST",
+    mode: "DEVELOPMENT",
     candidateScope: "WORKTREE",
     changedFiles: [],
     maxParallel: 2,
@@ -575,11 +575,11 @@ async function runValidationModeAttempt(
     releaseFullValidationLock = plan.mode === "FULL"
       ? acquireFullValidationLock({ repositoryRoot, candidateSha })
       : () => {};
-    const fastEvidence = plan.mode === "FULL"
-      ? readFastValidationEvidence({ repositoryRoot, candidateFingerprint })
+    const developmentEvidence = plan.mode === "FULL"
+      ? readDevelopmentValidationEvidence({ repositoryRoot, candidateFingerprint })
       : new Map();
-    const fastEvidenceEntries = plan.mode === "FAST"
-      ? readFastValidationEvidence({ repositoryRoot, candidateFingerprint })
+    const developmentEvidenceEntries = plan.mode === "DEVELOPMENT"
+      ? readDevelopmentValidationEvidence({ repositoryRoot, candidateFingerprint })
       : new Map();
     const startedAt = performance.now();
     const maxParallel = options.maxParallel ?? 2;
@@ -615,8 +615,8 @@ async function runValidationModeAttempt(
           configuration: check.evidenceConfiguration,
         });
         evidenceKeys.set(check.id, evidenceKey);
-        if (plan.mode === "FULL" && fastEvidence.has(evidenceKey)) {
-          reused.push({ id: check.id, reason: "preuve FAST du même candidat et de la même commande" });
+        if (plan.mode === "FULL" && developmentEvidence.has(evidenceKey)) {
+          reused.push({ id: check.id, reason: "preuve DEVELOPMENT du même candidat et de la même commande" });
           progress.update(check, "REUSED", { durationSeconds: 0 });
         }
       }
@@ -647,16 +647,16 @@ async function runValidationModeAttempt(
           progress.update(check, state, { durationSeconds });
           if (state === "PASS") {
             passed.push(check.id);
-            if (plan.mode === "FAST") {
-              fastEvidenceEntries.set(evidenceKeys.get(check.id), {
+            if (plan.mode === "DEVELOPMENT") {
+              developmentEvidenceEntries.set(evidenceKeys.get(check.id), {
                 checkId: check.id,
                 command: check.command,
                 passedAt: new Date().toISOString(),
               });
-              writeFastValidationEvidence({
+              writeDevelopmentValidationEvidence({
                 repositoryRoot,
                 candidateFingerprint,
-                entries: fastEvidenceEntries,
+                entries: developmentEvidenceEntries,
               });
             }
             return;

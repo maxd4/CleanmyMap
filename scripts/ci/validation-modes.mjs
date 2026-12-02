@@ -17,7 +17,7 @@ import {
 import fs from "node:fs";
 
 export const VALIDATION_MODE_BUDGETS = Object.freeze({
-  FAST: 360,
+  DEVELOPMENT: 360,
   DEPLOY: 900,
   FULL: null,
 });
@@ -420,7 +420,7 @@ function addFullModeChecks({ checks, deduplicated, normalizedScope, baseRef, can
   );
 }
 
-function addFastFoundationalChecks({ checks, normalizedScope, semgrepRelevant, files }) {
+function addDevelopmentFoundationalChecks({ checks, normalizedScope, semgrepRelevant, files }) {
   if (semgrepRelevant) {
     const riskFiles = files.filter((file) => isSemgrepRelevantFile(file) && !isSemgrepToolingFile(file));
     const toolingChanged = files.some(isSemgrepToolingFile);
@@ -491,13 +491,13 @@ function addDependencyAuditCheck({ checks, relevant }) {
   });
 }
 
-function addFastRepositoryChecks({ checks, domains }) {
+function addDevelopmentRepositoryChecks({ checks, domains }) {
   addGitHubActionsCheck({ checks, relevant: domains.githubRelevant });
   addLockfileCheck({ checks, relevant: domains.lockfileRelevant });
   addDependencyAuditCheck({ checks, relevant: domains.dependencyGraphRelevant });
 }
 
-function addFastScriptChecks({ checks, files, scriptsRelevant, pythonRelevant }) {
+function addDevelopmentScriptChecks({ checks, files, scriptsRelevant, pythonRelevant }) {
   if (scriptsRelevant) {
     const scriptTests = resolveAssociatedScriptTestFiles(files);
     if (scriptTests.length > 0) {
@@ -536,7 +536,7 @@ function addFastScriptChecks({ checks, files, scriptsRelevant, pythonRelevant })
   }
 }
 
-function addFastMobileChecks({ checks, files, mobileRelevant }) {
+function addDevelopmentMobileChecks({ checks, files, mobileRelevant }) {
   if (!mobileRelevant) return;
   const sourceFiles = files.filter((file) => /^apps\/mobile\/.*\.(ts|tsx|js|jsx)$/.test(normalizePath(file)) && !/\.(test|spec)\./.test(file));
   const testFiles = resolveAssociatedMobileTestFiles(files);
@@ -546,7 +546,7 @@ function addFastMobileChecks({ checks, files, mobileRelevant }) {
       label: "Typecheck Mobile incrémental",
       estimatedSeconds: 20,
       critical: true,
-      command: npmCommand("mobile:typecheck", ["--", "--incremental", "--tsBuildInfoFile", "../../artifacts/validation/mobile-fast.tsbuildinfo"]),
+      command: npmCommand("mobile:typecheck", ["--", "--incremental", "--tsBuildInfoFile", "../../artifacts/validation/mobile-development.tsbuildinfo"]),
     });
   }
   if (testFiles.length > 0) {
@@ -581,7 +581,7 @@ function addFastMobileChecks({ checks, files, mobileRelevant }) {
   }
 }
 
-function addFastDatabaseChecks({ checks, migrationRelevant }) {
+function addDevelopmentDatabaseChecks({ checks, migrationRelevant }) {
   if (!migrationRelevant) return;
   addCheck(checks, {
     id: "supabase-migration-tree",
@@ -592,7 +592,7 @@ function addFastDatabaseChecks({ checks, migrationRelevant }) {
   });
 }
 
-function addFastMigrationChecks({ checks, migrationRelevant, migrationContracts }) {
+function addDevelopmentMigrationChecks({ checks, migrationRelevant, migrationContracts }) {
   if (!migrationRelevant) return;
   const migrationVitestTests = migrationContracts.flatMap((entry) => entry.vitestTests);
   for (const contract of migrationContracts.flatMap((entry) => entry.scriptTests)) {
@@ -609,7 +609,7 @@ function addFastMigrationChecks({ checks, migrationRelevant, migrationContracts 
   addTargetedVitest(checks, migrationVitestTests, 25);
 }
 
-function addFastWebTypecheck({ checks, files }) {
+function addDevelopmentWebTypecheck({ checks, files }) {
   if (!files.some((file) => isTypeScriptFile(file) && !/\.(test|spec)\.(ts|tsx)$/.test(normalizePath(file)))) return;
   addCheck(checks, {
     id: "typecheck",
@@ -620,7 +620,7 @@ function addFastWebTypecheck({ checks, files }) {
   });
 }
 
-function addFastWebLint({ checks, files, relevant }) {
+function addDevelopmentWebLint({ checks, files, relevant }) {
   if (!relevant) return;
   const lintFiles = files
     .filter(
@@ -649,26 +649,26 @@ function addFastWebLint({ checks, files, relevant }) {
   });
 }
 
-function addFastWebTests({ checks, files }) {
+function addDevelopmentWebTests({ checks, files }) {
   const changedTests = resolveAssociatedWebTestFiles(files);
   addTargetedVitest(checks, changedTests);
 }
 
-function addFastWebChecks({ checks, files, domains }) {
+function addDevelopmentWebChecks({ checks, files, domains }) {
   if (!domains.webRuntimeRelevant) return;
-  addFastWebTypecheck({ checks, files });
-  addFastWebLint({ checks, files, relevant: domains.webSourceRelevant });
-  addFastWebTests({ checks, files });
+  addDevelopmentWebTypecheck({ checks, files });
+  addDevelopmentWebLint({ checks, files, relevant: domains.webSourceRelevant });
+  addDevelopmentWebTests({ checks, files });
 }
 
-function addFastModeChecks(context) {
-  addFastFoundationalChecks({ ...context, files: context.files });
-  addFastRepositoryChecks({ checks: context.checks, domains: context });
-  addFastScriptChecks(context);
-  addFastMobileChecks(context);
-  addFastDatabaseChecks(context);
-  addFastMigrationChecks(context);
-  addFastWebChecks({ checks: context.checks, files: context.files, domains: context });
+function addDevelopmentModeChecks(context) {
+  addDevelopmentFoundationalChecks({ ...context, files: context.files });
+  addDevelopmentRepositoryChecks({ checks: context.checks, domains: context });
+  addDevelopmentScriptChecks(context);
+  addDevelopmentMobileChecks(context);
+  addDevelopmentDatabaseChecks(context);
+  addDevelopmentMigrationChecks(context);
+  addDevelopmentWebChecks({ checks: context.checks, files: context.files, domains: context });
   if (context.securityRelevant) {
     addCheck(context.checks, {
       id: "test:security",
@@ -758,7 +758,7 @@ function finalizeModeValidationPlan({ normalizedMode, normalizedScope, files, do
 }
 
 export function createModeValidationPlan({
-  mode = "FAST",
+  mode = "DEVELOPMENT",
   candidateScope = "WORKTREE",
   changedFiles = [],
   candidateSha = "",
@@ -831,7 +831,7 @@ export function createModeValidationPlan({
     });
   }
 
-  addFastModeChecks({
+  addDevelopmentModeChecks({
     checks,
     deduplicated,
     files: input.files,

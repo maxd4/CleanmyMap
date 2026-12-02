@@ -59,5 +59,5 @@ caractères interdits Windows (dont `COM¹` à `COM³` et `LPT¹` à `LPT³`), l
 suffixes de chemin ambigus et les séparateurs non portables. Une violation
 objective nouvelle est un `FAIL`, sauf exception
 historique chemin/règle explicitement documentée dans la baseline ; le dry-run
-ne produit aucun artefact. `checks:fast` exécute ces deux contrôles sans
+ne produit aucun artefact. `checks:development` exécute ces deux contrôles sans
 transformer les suggestions heuristiques en gate.

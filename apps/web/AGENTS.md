@@ -279,8 +279,8 @@ ne suffit pas.
 
 ## Validation web ciblée
 
-Pour une modification limitée à l'application web, utiliser les validations
-proportionnées au périmètre :
+Pour une modification limitée à l'application web, choisir les validations qui
+couvrent le comportement et les consommateurs affectés. Exemples de commandes :
 
 ```bash
 npm run typecheck -w apps/web
@@ -291,6 +291,9 @@ npm run test -w apps/web -- <test-file-or-pattern>
 Ajouter les checks de route, de documentation ou de sécurité lorsqu'ils sont
 directement concernés ; ne pas lancer une validation runtime globale pour une
 modification documentaire seule.
-Pour les changements de code, dériver les tests des consommateurs affectés avec
-les sélecteurs canoniques et les objectifs de durée de R09 dans `AGENTS.md` ;
-un graphe ou une frontière incertaine garde son fallback conservateur.
+Pour les changements de code, sélectionner les tests des consommateurs
+directement affectés. N'élargir le contrôle que si le risque ou le résultat le
+justifie; un changement documentaire n'exige pas de validation runtime globale.
+Tout lot conforme est commité et poussé immédiatement sur `main`; les preuves
+complémentaires relèvent de la CI et ne retardent pas la publication. Les hooks
+gardent les contrôles de sécurité, secrets et intégrité applicables.

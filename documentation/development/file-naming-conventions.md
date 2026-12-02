@@ -95,7 +95,7 @@ de conventions dans un même répertoire. Ils fournissent un motif et les
 chemins concernés pour une revue humaine ; une heuristique seule ne justifie
 ni `FAIL`, ni renommage, ni ajout d’exception.
 
-Les deux contrôles sont exécutés par `checks:fast`, avec une estimation de
+Les deux contrôles sont exécutés par `checks:development`, avec une estimation de
 deux secondes pour le nommage et une seconde pour l’intégrité des chemins.
 Les fixtures déterministes couvrent les fichiers réservés Next, un fichier
 applicatif kebab, un test canonique, `ActionStepLocation.tsx`, Python, une

@@ -1,75 +1,55 @@
 ---
 name: cleanmymap-repo
-description: "Socle de travail pour toute tâche visant le dépôt CleanMyMap. Active la lecture du main réel, des AGENTS scoped, des contrats concernés et des validations proportionnées, sans recopier la gouvernance du dépôt."
+description: "Socle de contribution au dépôt CleanMyMap : découverte ciblée, développement produit, validation proportionnée et protection du Git partagé."
 category: repository
 risk: safe
 source: local
-tags: "[cleanmymap, repository, governance, scope, validation]"
+tags: "[cleanmymap, repository, governance, validation]"
 ---
 
-# CleanMyMap — socle dépôt
-
-## But
-
-Orienter toute tâche CleanMyMap vers les **sources canoniques actuelles** sans transformer ce skill en seconde gouvernance.
+# CleanMyMap — dépôt
 
 ## Utiliser quand
 
-- une tâche touche le code, les tests, la documentation, les données ou l'infrastructure CleanMyMap ;
-- une modification doit être intégrée, validée ou publiée ;
-- plusieurs sources historiques ou anciennes conversations pourraient entrer en conflit.
+Toute tâche touche au code, aux tests, à la documentation ou aux données du
+dépôt.
 
-## Sources canoniques à lire d'abord
+## Sources
 
-1. état réel de `main` et du checkout ;
-2. `AGENTS.md` racine ;
-3. `AGENTS.md` scoped le plus proche des fichiers concernés ;
-4. documentation canonique du domaine ;
-5. code, callers, consommateurs et tests directement concernés.
+Commencer par l'état Git et les instructions de la zone. Lire le comportement,
+ses consommateurs directs, ses tests et le contrat canonique concernés. QMD
+facilite la découverte; les fichiers réels et le checkout font foi.
 
-Une ancienne conversation, un ancien SHA, un audit passé, QMD ou un snapshot ne remplace jamais l'état courant du dépôt.
+## Conduite
 
-## Règles de travail
-
-- `AGENTS.md` racine est l'unique owner des règles universelles (R01–R12) ; ce
-  skill et les instructions scoped ne les redéfinissent pas.
-
-- Travailler en `MAIN-ONLY / MULTI-WRITER COORDONNÉ` selon la gouvernance
-  actuelle : plusieurs writers peuvent agir sur des fichiers distincts, tandis
-  que les fichiers partagés, l’index et les références Git sont réconciliés
-  explicitement.
-- Préserver tout changement local ou fichier utilisateur préexistant ; ne jamais le restaurer ou l'écraser par commodité.
-- Stager uniquement le candidat du lot ; ne jamais utiliser `git add -A`, `reset`, `clean`, `stash` ou `force-push` pour masquer un conflit.
-- Pour tout lot, exécuter les contrôles rapides et validations longues obligatoires sur un candidat immuable issu d'un index isolé avant commit. Après réussite, commiter exactement ce candidat et le pousser immédiatement ; seules les modifications touchées par un défaut obligatoire démontré et non résolu restent dirty. Un worktree sale, une absence V8, une divergence globale ou une attribution historique inconnue ne bloque pas un lot indépendant conforme.
-- Traiter une **responsabilité cohérente** : ne pas créer de micro-lots par finding ou fichier quand les conséquences appartiennent au même contrat.
-- Avant une nouvelle abstraction, table, helper, service, source de données ou document, rechercher l'owner existant et préférer la convergence.
-- Les symboles sont privés par défaut ; un export, barrel ou alias doit correspondre à un consommateur ou contrat réel.
-- La taille seule ne justifie jamais une modularisation.
-- Une preuve ne justifie que ce qu'elle mesure : code présent ≠ test exécuté ≠ état distant ≠ preuve de production.
-
-## Routage vers les skills spécialisés
-
-N'activer un skill spécialisé que si son domaine est réellement concerné : sécurité, Supabase, UI/browser, formulaires, accessibilité, SEO, i18n, audits qualité, Next.js, React performance, TypeScript, diagnostic, TDD ou revue.
-
-Éviter d'empiler plusieurs skills génériques qui donnent la même méthode de travail.
+- `AGENTS.md` est l'unique owner des règles universelles. Les règles scoped
+  décrivent leurs contraintes de domaine sans recréer un workflow global.
+- Le produit est l'objectif principal; sécurité, autorisation, confidentialité
+  et intégrité des données sont impératives.
+- `DEVELOPMENT` est le mode par défaut. Choisir les validations ciblées selon
+  le changement et réutiliser toute preuve dont les entrées pertinentes sont
+  identiques. `FULL` est réservé aux audits globaux explicitement demandés.
+- Mettre à jour `CURRENT` seulement quand le contrat concerné change. Les
+  audits, refontes et dettes sans lien restent des chantiers séparés.
+- Préserver les fichiers, hunks, index et changements non suivis étrangers.
+  Rester sur `main`, synchroniser les commits conservés avant push et clôture,
+  et ne stager que le périmètre attribué.
+- Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
+  sur `main`. Reprendre aussi les commits publiables en attente,
+  indépendamment de leur auteur. La publication Git ne dépend ni de `FULL`, ni
+  d'une release, ni d'une couverture exhaustive.
+- Préserver les fichiers dirty étrangers et leur staging; ils seuls ne bloquent
+  pas un push indépendant. Garder les hooks de sécurité et d'intégrité actifs.
+- L'attribution du lot est automatique : les fichiers créés, modifiés ou
+  supprimés par l'agent lui appartiennent. Un fichier dirty préexistant non
+  touché reste étranger; s'il est modifié, préserver ses changements et valider
+  son contenu résultant complet. Git fournit la provenance des commits; aucune
+  déclaration d'owner ou confirmation n'est requise. Publier les commits locaux
+  en attente et synchroniser `origin/main` dès que possible.
 
 ## Validation
 
-Utiliser les commandes canoniques actuelles définies dans `scripts/AGENTS.md` et `documentation/development/TESTING.md`. Avant une clôture partielle, inventorier le dirty state, démontrer les dépendances des modifications conservées et publier tous les sous-ensembles indépendants conformes ; aucun compte rendu final ne laisse de changement conforme sans commit/push tenté et justification factuelle.
-Pour les corrections reproductibles et évolutions critiques couvertes par
-`TESTING.md`, définir les attentes métier avant le code et appliquer le cycle
-test-first qui y est décrit ; cette source reste l'unique owner de la méthode.
-
-Par défaut :
-
-```text
-validation ciblée utile
-→ checks:fast si le blast radius le justifie
-→ checks:full uniquement avant un déploiement Vercel ou dans un prompt dédié
-```
-
-Ne pas relancer une preuve déjà suffisante sur le même candidat sans raison.
-
-## Clôture
-
-Ne jamais annoncer un test, build, migration, push ou état distant comme validé sans preuve observée. Après publication, vérifier la convergence lorsque la gouvernance du lot le demande.
+Choisir le test le plus ciblé qui couvre le comportement, puis élargir si le
+risque ou un résultat l'exige. Ne pas répéter une preuve compatible. Rapporter
+les statuts réels et les limites sans transformer une preuve partielle en
+succès global.

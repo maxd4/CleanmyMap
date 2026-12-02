@@ -14,8 +14,8 @@ import {
   createCandidateFingerprint,
   createValidationEvidenceKey,
   getWorktreeCandidateFiles,
-  readFastValidationEvidence,
-  writeFastValidationEvidence,
+  readDevelopmentValidationEvidence,
+  writeDevelopmentValidationEvidence,
 } from "../ci/validation-evidence.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -75,7 +75,7 @@ function gitNexusEvidenceKey(repoDirectory, metadata, check) {
 function hasReusableGitNexusAnalyzeEvidence(repoDirectory, metadata) {
   if (!metadata?.lastCommit || metadata.lastCommit !== readCurrentHead(repoDirectory)) return false;
   const candidateFingerprint = gitNexusCandidateFingerprint(repoDirectory);
-  const entries = readFastValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
+  const entries = readDevelopmentValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
   const entry = entries.get(gitNexusEvidenceKey(repoDirectory, metadata, GITNEXUS_ANALYZE_CHECK));
   return Boolean(
     entry
@@ -88,7 +88,7 @@ function hasReusableGitNexusAnalyzeEvidence(repoDirectory, metadata) {
 function hasReusableGitNexusStatusEvidence(repoDirectory, metadata) {
   if (!metadata?.lastCommit || metadata.lastCommit !== readCurrentHead(repoDirectory)) return false;
   const candidateFingerprint = gitNexusCandidateFingerprint(repoDirectory);
-  const entries = readFastValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
+  const entries = readDevelopmentValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
   const entry = entries.get(gitNexusEvidenceKey(repoDirectory, metadata, GITNEXUS_STATUS_CHECK));
   return Boolean(
     entry
@@ -101,7 +101,7 @@ function hasReusableGitNexusStatusEvidence(repoDirectory, metadata) {
 function writeGitNexusEvidence(repoDirectory, metadata, check) {
   if (!metadata?.lastCommit) return;
   const candidateFingerprint = gitNexusCandidateFingerprint(repoDirectory);
-  const entries = readFastValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
+  const entries = readDevelopmentValidationEvidence({ repositoryRoot: repoDirectory, candidateFingerprint });
   entries.set(gitNexusEvidenceKey(repoDirectory, metadata, check), {
     checkId: check.id,
     command: check.command,
@@ -109,7 +109,7 @@ function writeGitNexusEvidence(repoDirectory, metadata, check) {
     runnerVersion: metadata.runnerIdentity?.cliVersion ?? null,
     passedAt: new Date().toISOString(),
   });
-  writeFastValidationEvidence({
+  writeDevelopmentValidationEvidence({
     repositoryRoot: repoDirectory,
     candidateFingerprint,
     entries,

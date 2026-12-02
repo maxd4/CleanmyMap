@@ -25,7 +25,7 @@ Utiliser les commandes npm canoniques depuis la racine :
 npm run check:doc-governance
 npm run check:stack-doc-drift
 npm run test:scripts
-npm run checks:fast
+npm run checks:development
 npm run checks:full
 ```
 

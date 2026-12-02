@@ -763,7 +763,7 @@ historiques ne sont jamais recalculées automatiquement.
 preuve absent/invalide produit `NOT_MEASURED` informatif et ne relance pas
 Vitest ni ne bloque. Dans la CI, les jobs Web lancent les tests comportementaux
 sans V8 obligatoire ; les rapports courts éventuels sont facultatifs.
-`checks:fast` n'ajoute pas une suite instrumentée.
+`checks:development` n'ajoute pas une suite instrumentée.
 
 Les étapes CI `Duplication ratchet` et `GitNexus cycle ratchet (skipped by
 policy)` restent exécutées avec `continue-on-error: true` afin de conserver

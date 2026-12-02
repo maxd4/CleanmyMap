@@ -67,7 +67,7 @@ Pour une tâche ordinaire, lire dans cet ordre :
 ## Points d'entrée de session et validation
 
 - Démarrage : `npm run session:bootstrap` et `npm run session:budget`.
-- Validation ciblée : `npm run checks:fast` (budget 180 s).
+- Validation ciblée : `npm run checks:development` (sélectionnée selon les fichiers touchés).
 - Gates applicatives : `npm run test:regression-gates` et tests ciblés du
   workspace concerné (`npm run test -w apps/web -- ...`).
 - Validation globale (`FULL`) : uniquement sur demande explicite ou préparation

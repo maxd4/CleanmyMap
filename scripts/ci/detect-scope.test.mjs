@@ -219,7 +219,7 @@ test("invalid events, modes, and SHAs fail closed", () => {
     /Unsupported GitHub event/,
   );
   assert.throws(
-    () => resolveCiScopeSelection({ eventName: "workflow_dispatch", validationMode: "FAST", eventSha: HEAD }),
+    () => resolveCiScopeSelection({ eventName: "workflow_dispatch", validationMode: "QUICK", eventSha: HEAD }),
     /Unsupported workflow_dispatch validation mode/,
   );
   assert.throws(

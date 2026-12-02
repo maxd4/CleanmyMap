@@ -32,7 +32,7 @@ tandis que les littéraux restent discriminants. Le numéro de ligne reste une
 information de diagnostic uniquement ; déplacer une fonction sans modifier son
 contenu ne change donc pas son identité ni son plafond.
 
-`checks:fast` reste ciblé pour les changements Web et mobile sans déclencher
+`checks:development` reste ciblé pour les changements Web et mobile sans déclencher
 automatiquement les ratchets structurels. `checks:full` et la CI FULL exécutent
 la mesure exhaustive des deux roots. `quality:top-heavy` réutilise lui aussi les roots
 `apps/web/src` et `apps/mobile` avec la même politique KIND ; il reste la
@@ -280,7 +280,7 @@ objectif arbitraire de 100 % ; chaque survivant reste un élément d'audit. Une
 assertion n'est ajoutée que lorsqu'elle protège un comportement métier réel,
 jamais pour tuer artificiellement un mutant statique.
 
-La mutation reste hors `checks:fast`, hors de la CI push quotidienne et hors du
+La mutation reste hors `checks:development`, hors de la CI push quotidienne et hors du
 FULL courant. Sa mesure réelle reste une validation manuelle/pré-release
 explicite ; elle ne doit pas être rendue silencieusement non bloquante pour
 entrer dans un mode quotidien.

@@ -20,7 +20,7 @@ import {
 import {
   createCandidateFingerprint,
   createValidationEvidenceKey,
-  writeFastValidationEvidence,
+  writeDevelopmentValidationEvidence,
 } from "../ci/validation-evidence.mjs";
 
 test("GitNexus audit accepts only the optional cycles flag", () => {
@@ -311,7 +311,7 @@ test("stale indexed commits never reuse evidence for the current candidate", asy
       ftsProfile: "full",
     },
   });
-  writeFastValidationEvidence({
+  writeDevelopmentValidationEvidence({
     repositoryRoot: repoRoot,
     candidateFingerprint,
     entries: new Map([[evidenceKey, {
@@ -366,7 +366,7 @@ test("partially stale worktrees do not reuse GitNexus evidence as audit proof", 
       ftsProfile: "full",
     },
   });
-  writeFastValidationEvidence({
+  writeDevelopmentValidationEvidence({
     repositoryRoot: repoRoot,
     candidateFingerprint,
     entries: new Map([[evidenceKey, {

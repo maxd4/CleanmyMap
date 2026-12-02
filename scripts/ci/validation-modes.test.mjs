@@ -18,22 +18,29 @@ function ids(plan) {
   return plan.checks.map((check) => check.id);
 }
 
-test("DEVELOPMENT docs-only keeps the fast plan targeted", () => {
-  const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["documentation/development/TESTING.md"] });
+test("DEVELOPMENT docs-only keeps the targeted plan", () => {
+  const plan = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: ["documentation/development/TESTING.md"] });
   assert.ok(ids(plan).includes("file-naming"));
   assert.equal(ids(plan).includes("documentation-governance"), false);
   assert.equal(ids(plan).includes("security-secrets"), false);
   assert.ok(!ids(plan).some((id) => ["test:coverage", "quality:duplication", "quality:cycles", "quality:dead-code", "test:e2e"].includes(id)));
   assert.ok(!ids(plan).includes("build"));
-  assert.equal(VALIDATION_MODE_BUDGETS.FAST, 360);
+  assert.equal(VALIDATION_MODE_BUDGETS.DEVELOPMENT, 360);
   assert.ok(plan.plannedSeconds <= 360);
   const full = createModeValidationPlan({ mode: "FULL", changedFiles: ["documentation/development/TESTING.md"] });
   assert.ok(ids(full).includes("documentation-governance"));
   assert.ok(ids(full).includes("security-secrets"));
 });
 
+test("the retired FAST mode is not accepted as a separate validation mode", () => {
+  assert.throws(
+    () => createModeValidationPlan({ mode: "FAST", changedFiles: [] }),
+    /Unsupported validation mode/,
+  );
+});
+
 test("DEVELOPMENT Web changes stay targeted without automatic quality ratchets", () => {
-  const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["apps/web/src/lib/chat/polls.ts"] });
+  const plan = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: ["apps/web/src/lib/chat/polls.ts"] });
   assert.ok(ids(plan).includes("typecheck"));
   assert.ok(ids(plan).includes("lint-targeted"));
   assert.ok(ids(plan).includes("vitest-targeted"));
@@ -48,7 +55,7 @@ test("DEVELOPMENT Web changes stay targeted without automatic quality ratchets",
 });
 
 test("DEVELOPMENT Mobile changes target affected files without organization-wide audits", () => {
-  const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["apps/mobile/features/account/account.tsx"] });
+  const plan = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: ["apps/mobile/features/account/account.tsx"] });
   assert.equal(ids(plan).includes("architecture-import-boundary"), false);
   assert.ok(ids(plan).includes("mobile-typecheck-incremental"));
   assert.ok(ids(plan).includes("mobile-lint-targeted"));
@@ -57,18 +64,18 @@ test("DEVELOPMENT Mobile changes target affected files without organization-wide
 });
 
 test("DEVELOPMENT script changes never fan out to the complete script suite", () => {
-  const plan = createModeValidationPlan({ mode: "FAST", changedFiles: ["scripts/ci/validation-modes.mjs"] });
+  const plan = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: ["scripts/ci/validation-modes.mjs"] });
   assert.ok(!ids(plan).includes("scripts-tests"));
   assert.ok(ids(plan).includes("scripts-tests-targeted"));
   assert.ok(!ids(plan).includes("quality:duplication"));
 });
 
-test("nested lockfiles preserve dead-code domain without changing FAST/FULL controls", () => {
+test("nested lockfiles preserve dead-code domain without changing DEVELOPMENT/FULL controls", () => {
   const changedFiles = ["tools/package-lock.json", "tools/README.txt"];
-  const fast = createModeValidationPlan({ mode: "FAST", changedFiles });
+  const development = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles });
   const full = createModeValidationPlan({ mode: "FULL", changedFiles });
 
-  assert.deepEqual(fast.domains, {
+  assert.deepEqual(development.domains, {
     docsRelevant: false,
     pagesSiteRelevant: false,
     webRelevant: false,
@@ -90,7 +97,7 @@ test("nested lockfiles preserve dead-code domain without changing FAST/FULL cont
     deadCodeRelevant: true,
     deploySmokeRelevant: false,
   });
-  assert.deepEqual(ids(fast), [
+  assert.deepEqual(ids(development), [
     "diff-check",
     "file-naming",
     "path-integrity",
@@ -98,7 +105,7 @@ test("nested lockfiles preserve dead-code domain without changing FAST/FULL cont
     "lockfile-policy",
     "dependency-audit",
   ]);
-  assert.ok(fast.checks.every((check) => check.id !== "quality:dead-code"));
+  assert.ok(development.checks.every((check) => check.id !== "quality:dead-code"));
   assert.equal(full.domains.deadCodeRelevant, true);
   assert.deepEqual(
     ids(full),
@@ -127,7 +134,7 @@ test("FULL is global even for documentation-only candidates", () => {
 });
 
 test("an empty DEVELOPMENT candidate stays targeted while empty FULL remains global", () => {
-  const development = createModeValidationPlan({ mode: "FAST", changedFiles: [] });
+  const development = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: [] });
   assert.equal(ids(development).includes("test:coverage"), false);
   assert.equal(ids(development).includes("quality:duplication"), false);
   assert.equal(ids(development).includes("quality:cycles"), false);
@@ -335,14 +342,14 @@ test("FULL annotates categories and protects known exclusive resources", () => {
   assert.equal(github.parallelizable, false);
 });
 
-test("migration families retain their specialized FAST contract", () => {
+test("migration families retain their specialized DEVELOPMENT contract", () => {
   const migration = "apps/web/supabase/migrations/20260915000021_action_registrations_browser_deny_policy.sql";
   assert.deepEqual(resolveMigrationContracts([migration]), [{
     family: "action_registrations",
     scriptTests: ["scripts/checks/action-registrations-contract.test.mjs"],
     vitestTests: [],
   }]);
-  const plan = createModeValidationPlan({ mode: "FAST", changedFiles: [migration] });
+  const plan = createModeValidationPlan({ mode: "DEVELOPMENT", changedFiles: [migration] });
   assert.ok(ids(plan).includes("action-registrations-contract"));
   assert.equal(ids(plan).includes("test:scripts"), false);
 });
@@ -370,8 +377,8 @@ test("co-located Web and script tests are resolved without inventing tests", () 
 });
 
 test("candidate scopes select the matching diff and secret boundaries", () => {
-  const worktreePlan = createModeValidationPlan({ mode: "FAST", candidateScope: "WORKTREE" });
-  const stagedPlan = createModeValidationPlan({ mode: "FAST", candidateScope: "STAGED" });
+  const worktreePlan = createModeValidationPlan({ mode: "DEVELOPMENT", candidateScope: "WORKTREE" });
+  const stagedPlan = createModeValidationPlan({ mode: "DEVELOPMENT", candidateScope: "STAGED" });
   assert.ok(ids(worktreePlan).includes("diff-check-staged"));
   assert.equal(ids(stagedPlan).includes("diff-check-staged"), false);
   assert.deepEqual(stagedPlan.checks[0].command.args, ["diff", "--cached", "--check"]);
@@ -412,7 +419,7 @@ test("sensitive Web boundaries select security proof without treating every sour
   }
   assert.equal(isSecurityRelevantFile("apps/web/src/lib/formatters/date.ts"), false);
   const actionPlan = createModeValidationPlan({
-    mode: "FAST",
+    mode: "DEVELOPMENT",
     changedFiles: ["apps/web/src/lib/actions/action-update-status.ts"],
   });
   assert.ok(ids(actionPlan).includes("test:security"));

@@ -163,27 +163,23 @@ correspondante, le résultat est `BLOCKED_ACCESS` et `RELEASE_READY` reste `NO`.
 
 ### DEVELOPMENT — défaut
 
-La boucle normale sélectionne selon le blast radius du `WORKTREE` :
+La boucle courante sélectionne les tests et contrôles selon les fichiers
+touchés, leurs consommateurs directs et le risque. Commencer par le test ciblé;
+`npm run checks:development` reste disponible lorsque plusieurs familles sont
+concernées ou qu'un contrôle coordonné est utile. Aucun budget de durée ne
+transforme une validation optionnelle en obligation.
 
-```bash
-npm run checks:fast
-```
-
-Le mode `DEVELOPMENT` est borné à 360 secondes. Il sélectionne les contrôles
-selon les fichiers modifiés, leurs consommateurs et le risque réel :
-
-- **Documentation pure** : diff et intégrité Git ciblés en DEVELOPMENT. La
-  gouvernance documentaire complète est appliquée avant publication par le
-  pre-push et reste incluse dans FULL ; elle n'est pas relancée à chaque boucle
-  FAST.
+- **Documentation pure** : relire le diff, vérifier les liens et exécuter le
+  check documentaire ciblé si le contenu ou ses règles l'exigent.
 - **Secrets** : l'audit reste obligatoire sur les fichiers staged au pre-commit
-  et sur le candidat exact au pre-push. FAST ne le duplique pas ; FULL et DEPLOY
+  et sur le candidat exact au pre-push. DEVELOPMENT ne le duplique pas ; FULL et DEPLOY
   conservent leurs contrôles canoniques.
 - **Correctif local non sensible** : tests de régression ciblés et contrôles
   techniques nécessaires, sans campagne massive ni mesure systématique de
   couverture avant/après.
-- **Lot fonctionnel substantiel** : campagne proportionnée au périmètre et à ses
-  consommateurs directs, avec mesure de couverture pertinente.
+- **Lot fonctionnel substantiel** : tests des parcours et consommateurs
+  directement concernés; une mesure de couverture reste facultative sauf
+  demande explicite ou obligation du domaine.
 - **Changement sensible** : toutes les preuves de sécurité, AuthN/AuthZ, RLS,
   PostgreSQL, concurrence et intégrité nécessaires.
 
@@ -237,22 +233,15 @@ E2E complète et les
 audits distants restent également hors DEVELOPMENT. Un contrôle différé est
 `SKIPPED_BY_POLICY`, jamais `PASS`.
 
-Pour un changement exécutable, la séquence de gouvernance de couverture est
-explicite : changement exécutable → tests adaptés → preuve comportementale et
-rapport V8 selon la politique → correction d'une violation → validation →
-commit/push. Le runner Web conserve une preuve comportementale liée au candidat
-et à sa base exacts, à l'arbre, aux tests réussis et aux empreintes de leurs
-sources. Le publisher et le hook pre-push vérifient cette preuve ; ils ne
-relancent Vitest que si elle est absente, invalide ou d'un mode insuffisant.
-Le contrôle V8 reste séparé et suit `COVERAGE_ENFORCEMENT_SUSPENDED` : suspendu,
-il n'est pas requis ; réactivé, le gate exige sa preuve exacte en plus de la
-preuve comportementale. Les validations longues s'exécutent sur candidat
-immuable avant le verrou `publication-finalization`. Sous verrou, le publisher
-rafraîchit les refs, confirme HEAD et origin/main, puis pousse. Si l'une avance
-de manière compatible, le candidat est recalculé et seules ses preuves
-dépendantes sont réexécutées ; une divergence reste bloquante. Une preuve
-absente, non exécutée, invalide ou en échec reste `FAIL`/`BLOCKED`, jamais
-`PASS`.
+Pour un changement exécutable, choisir des tests et contrôles ciblés selon le
+risque et les contrats touchés. Les suites comportementales larges et la
+couverture complémentaire relèvent de la CI; elles ne sont pas répétées par le
+pre-push et ne conditionnent pas la publication Git ordinaire. Le pre-push
+conserve les contrôles essentiels sur le candidat exact (protocole Git,
+whitespace, secrets, syntaxe SQL et configuration sensible directement
+touchée). Les invariants de sécurité, d'autorisation, d'intégrité et de
+persistance ainsi que les preuves sensibles nécessaires restent bloquants.
+`FULL` demeure réservé à une demande explicite d'audit global.
 
 La sélection est dérivée du diff Git du candidat : une modification
 documentaire seule ne déclenche pas de couverture ; le Web, le mobile, Node et
@@ -271,10 +260,9 @@ exact ; une installation réussie seule ne constitue pas une preuve de
 compatibilité, et ne remplace pas l'exécution des tests et de la couverture.
 Cette sélection n'élargit pas automatiquement les suites Web ou mobile.
 
-### FULL — préproduction exhaustive
+### FULL — audit global explicite
 
-`FULL` est déclenché uniquement sur demande explicite ou dans une préparation
-Vercel explicitement demandée :
+`FULL` s'exécute uniquement lorsqu'un audit global est explicitement demandé :
 
 ```bash
 npm run checks:full
@@ -289,12 +277,11 @@ par la suite Web complète ; une modification du candidat invalide toute preuve
 réutilisée. Les accès distants indisponibles restent `BLOCKED_ACCESS` et ne
 peuvent jamais produire un FULL vert.
 
-Lorsqu'un `FULL` est explicitement lancé, rapporter chaque échec actionnable
-avec son scope et sa preuve. Corriger les fichiers attribués au lot ; préserver
-et exclure les chemins étrangers conformément à R07. Un défaut étranger ne peut
-être pris en charge qu'après réattribution explicite (R08). Les blocages
-externes, décisionnels ou d'environnement restent `BLOCKED_*`, conservent leur
-preuve et ne peuvent pas être masqués ni comptés comme un succès.
+Lorsqu'un audit `FULL` est explicitement demandé, rapporter chaque échec
+actionnable avec son scope et sa preuve. Corriger uniquement les fichiers
+attribués à l'audit; préserver les changements étrangers et les dettes sans
+lien. Les blocages externes ou d'environnement restent `BLOCKED_*`, jamais un
+succès.
 
 Une exécution ne lance qu'un seul `FULL` : le runner refuse un second `FULL`
 concurrent et ne relance pas automatiquement la campagne lorsqu'une ref
@@ -624,26 +611,14 @@ Les classes `PREEXISTING_CI_FAILURE` et `HOST_ENVIRONMENT` décrivent la preuve
 du blocage ; elles ne rendent pas la validation courante verte et doivent
 rester distinctes de `PASS`, `FAIL` et `NOT_RUN`.
 
-Pour les validations pré-commit obligatoires, y compris couverture quand elle
-est bloquante, Vitest, Playwright sur Chromium/Firefox/WebKit, PostgreSQL, E2E,
-CI et intégration, construire un candidat immuable depuis un index isolé et
-exécuter la preuve avant commit. Après réussite, commiter exactement ce
-candidat. Les contrôles qui exigent son SHA commité doivent réussir sur ce SHA
-avant de pousser immédiatement et vérifier le SHA distant. Seules les
-modifications touchées par un défaut obligatoire démontré et non résolu restent
-dirty/hors staging. Avant une clôture partielle, inventorier les changements,
-démontrer les dépendances bloquantes et publier les lots indépendants conformes.
-Un worktree dirty, l'absence V8, une divergence globale ou une attribution
-historique inconnue ne bloque pas ; justifier factuellement toute publication
-non réalisée dans le rapport final. Un échec exige diagnostic et correction attribuée avant
-nouvelle validation ; seuls les changements affectés par un défaut obligatoire
-démontré et non résolu restent dirty/hors staging. Publier chaque sous-ensemble
-indépendant conforme, même si une campagne globale échoue ou reste incomplète.
-Avant toute clôture partielle, inventorier les changements restants, démontrer
-leurs dépendances bloquantes et publier les lots indépendants conformes. Un
-worktree dirty, une absence V8, une divergence globale ou une attribution
-historique inconnue ne bloque pas. Ne jamais contourner un hook, une protection
-GitHub ou un contrôle obligatoire.
+Pour chaque lot fonctionnel conforme, valider les risques directement touchés,
+commiter exactement le candidat attribué et le pousser immédiatement sur `main`;
+vérifier le SHA distant. Les contrôles complémentaires sont transférés à la CI
+et ne conditionnent pas le push. En cas d'échec d'un contrôle essentiel,
+corriger sa cause ou publier les lots indépendants conformes. Les changements
+étrangers staged, unstaged ou untracked restent intacts et ne bloquent pas seuls
+un candidat indépendant. Ne jamais contourner les contrôles de secrets,
+AuthN/AuthZ, RLS, intégrité, hooks ou protections Git.
 Les résultats historiques Firefox/WebKit ci-dessus ne changent pas de statut
 avant qu'une nouvelle campagne réelle soit exécutée sur le candidat courant.
 
@@ -706,7 +681,7 @@ une preuve requise pour satisfaire un budget de temps ou de contexte.
 ### Itérations Web locales et télémétrie Vitest
 
 Le runner canonique `scripts/ci/run-targeted-web-coverage.mjs` conserve sa
-sélection `vitest related` complète pour les preuves de commit/publication. Il
+sélection `vitest related` lorsqu'une mesure ciblée de couverture est demandée. Il
 accepte un override ponctuel `--maxWorkers=2|4|6|11`; le défaut Vitest reste
 inchangé. Il journalise les suites sélectionnées, les phases réellement
 horodatées, la durée totale, le temps CPU, le RSS maximal échantillonné et le
@@ -738,4 +713,5 @@ ses limites, chemins non importés et associations indirectes doivent rester
 considérés. La validation finale garde tous les consommateurs sélectionnés par
 Vitest. Pour `env.ts`, l'import partagé provoque une sélection large par
 construction : la découverte graph-focus permet d'itérer sur les tests proches
-à faible profondeur, puis la campagne complète reste requise avant publication.
+à faible profondeur. La campagne complète est réservée à l'audit explicite et
+ne conditionne pas le push du lot.
