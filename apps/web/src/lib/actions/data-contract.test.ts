@@ -494,7 +494,6 @@ it("round trips a complete point-to-point create payload without losing domain f
     },
     metadata: {
       organizerId: payload.organizerId,
-      interventionMode: payload.preparationData.interventionMode,
       preparationData: payload.preparationData,
       cigaretteButtsMeasurements: payload.cigaretteButtsMeasurements,
       volunteerParticipation: payload.volunteerParticipation,

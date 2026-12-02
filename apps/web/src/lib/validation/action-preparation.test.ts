@@ -12,6 +12,7 @@ describe("HTTP preparation data contract", () => {
     form.organizerType = "spontaneous";
     form.organizerName = "Alice";
     form.volunteersCount = "1";
+    form.interventionMode = { version: "intervention-mode-v1", mode: "itinerary" };
 
     const payload = buildCreateActionPayload({
       form,
@@ -27,6 +28,7 @@ describe("HTTP preparation data contract", () => {
     expect(legacy.success).toBe(true);
     if (!legacy.success) return;
     expect(legacy.data.preparationData?.accessibilityStatus).toBe("not_evaluated");
+    expect(legacy.data.preparationData?.interventionMode).toEqual({ version: "intervention-mode-v1", mode: "itinerary" });
     expect(legacy.data.preparationData?.preparationChecklist).toHaveLength(4);
 
     const contractPayload = toContractCreatePayload(payload);
@@ -34,6 +36,7 @@ describe("HTTP preparation data contract", () => {
     expect(contract.success).toBe(true);
     if (contract.success) {
       expect(contract.data.preparationData?.accessibilityStatus).toBe("not_evaluated");
+      expect(contract.data.preparationData?.interventionMode).toEqual({ version: "intervention-mode-v1", mode: "itinerary" });
       expect(contract.data.preparationData?.preparationChecklist).toHaveLength(4);
     }
     expect(createActionSchema.safeParse({

@@ -80,7 +80,9 @@ describe("createActionSchema core declarations", () => {
       metadata: {
         ...basePayload,
         organizerType: "spontaneous",
-        interventionMode: { version: "intervention-mode-v1", mode: "fixed_area" },
+        preparationData: {
+          interventionMode: { version: "intervention-mode-v1", mode: "fixed_area" },
+        },
         wasteBreakdown: undefined,
         plannerSnapshotProof: null,
       },

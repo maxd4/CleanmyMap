@@ -36,10 +36,6 @@ const actionPhaseSchema = z.enum([
   "post_action_complete",
 ]);
 const actionContextSchema = z.enum(["citizen", "company", "school"]);
-const actionInterventionModeSchema = z.object({
-  version: z.literal("intervention-mode-v1"),
-  mode: z.enum(["fixed_area", "itinerary", "multi_zone"]),
-}).strict();
 const organizationLinkSchema = z.object({
   organizationId: z.string().uuid(),
   siteId: z.string().uuid().nullable(),
@@ -370,7 +366,6 @@ const createActionContractSchema = z.object({
     notes: z.string().max(1000).optional(),
     routeStyle: z.enum(["direct", "souple"]).optional(),
     routeTopology: z.enum(["loop", "point_to_point"]).optional(),
-    interventionMode: actionInterventionModeSchema.optional(),
     routeAdjustmentMessage: z.string().max(500).optional(),
     departureLocationLabel: z.string().min(2).max(200).optional(),
     arrivalLocationLabel: z.string().min(2).max(200).optional(),

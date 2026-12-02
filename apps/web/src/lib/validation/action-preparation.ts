@@ -35,6 +35,7 @@ import type {
 } from "@/lib/actions/preparation-contract";
 import { isOrganizerType } from "@/lib/actions/organizer-type";
 import type { OrganizerType } from "@/lib/actions/organizer-type";
+import { ACTION_INTERVENTION_MODES } from "@/lib/actions/intervention-mode";
 
 export const routeCalibrationContextSchema = z.custom<RouteCalibrationContext>(
   isRouteCalibrationContext,
@@ -119,6 +120,10 @@ export const preparationDataSchema = z
   .object({
     organizerReferenceStatus: z.enum(["referenced", "declared_unreferenced"]).optional(),
     organizationalRelations: organizationalRelationsSchema.optional(),
+    interventionMode: z.object({
+      version: z.literal("intervention-mode-v1"),
+      mode: z.enum(ACTION_INTERVENTION_MODES),
+    }).strict().optional(),
     actionTitle: z.string().max(200).optional(),
     shortDescription: z.string().max(1000).optional(),
     communeZoneLabel: z.string().max(200).optional(),
