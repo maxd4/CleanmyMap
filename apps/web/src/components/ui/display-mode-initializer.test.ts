@@ -1,6 +1,7 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { DISPLAY_MODE_INITIALIZER_SCRIPT } from "./display-mode-initializer";
+import { DISPLAY_MODE_INITIALIZER_SCRIPT, DisplayModeInitializer } from "./display-mode-initializer";
+import { CAPTURE_MODE_INITIALIZER_SCRIPT, CaptureModeInitializer } from "./capture-mode-initializer";
 
 function runInitializer(values: Record<string, string | null>) {
   const documentElement = {
@@ -21,6 +22,24 @@ function runInitializer(values: Record<string, string | null>) {
 }
 
 describe("display mode initializer", () => {
+  it("renders both early initializers through Next Script without raw script children", () => {
+    const display = DisplayModeInitializer();
+    const capture = CaptureModeInitializer();
+
+    expect(display.type).not.toBe("script");
+    expect(display.props).toMatchObject({
+      id: "cleanmymap-display-mode-initializer",
+      strategy: "beforeInteractive",
+      dangerouslySetInnerHTML: { __html: DISPLAY_MODE_INITIALIZER_SCRIPT },
+    });
+    expect(capture.type).not.toBe("script");
+    expect(capture.props).toMatchObject({
+      id: "cleanmymap-capture-mode-initializer",
+      strategy: "beforeInteractive",
+      dangerouslySetInnerHTML: { __html: CAPTURE_MODE_INITIALIZER_SCRIPT },
+    });
+  });
+
   it("only reads allowlisted UI preferences before paint", () => {
     expect(DISPLAY_MODE_INITIALIZER_SCRIPT).toContain(
       'window.localStorage.getItem("cleanmymap.locale")',

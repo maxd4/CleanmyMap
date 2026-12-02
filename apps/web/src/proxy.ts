@@ -298,11 +298,12 @@ export async function proxy(req: NextRequest, evt: NextFetchEvent) {
     return seoRedirect;
   }
 
-  if (isDevAuthBypassEnabled(req.headers.get("host"))) {
-    return nextWithSeoHeaders(req);
-  }
-
-  if (shouldSkipClerkForAnonymousPublicRequest(req)) {
+  // Even when local page protection is bypassed, run Clerk middleware so
+  // server components and API handlers calling auth() receive request context.
+  if (
+    !isDevAuthBypassEnabled(req.headers.get("host")) &&
+    shouldSkipClerkForAnonymousPublicRequest(req)
+  ) {
     return nextWithSeoHeaders(req);
   }
 

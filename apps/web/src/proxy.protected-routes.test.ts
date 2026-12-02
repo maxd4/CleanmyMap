@@ -10,7 +10,7 @@ vi.mock("@clerk/nextjs/server", () => {
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from("local-dev.clerk.accounts.dev$").toString("base64")}`;
   process.env.CLERK_SECRET_KEY = "sk_test_local_dev_secret";
   return {
-    clerkMiddleware: (handler: (auth: unknown, req: NextRequest, evt: unknown) => unknown) =>
+    clerkMiddleware: (handler: (auth: { protect: () => void }, req: NextRequest, evt: unknown) => unknown) =>
       async (req: NextRequest, evt: unknown) => {
         if (clerkMiddlewareFailure.enabled) {
           throw new Error("Clerk unavailable");
@@ -394,6 +394,18 @@ describe("proxy route context", () => {
 
     expect(response?.status).toBe(200);
     expect(response?.headers.get("location")).toBeNull();
+  });
+
+  it("keeps Clerk request context enabled for local bypass pages that call auth()", async () => {
+    devAuthBypassEnabledMock.mockReturnValue(true);
+
+    const response = await proxy(
+      new NextRequest("http://localhost/actions/new"),
+      {} as never,
+    );
+
+    expect(response?.status).toBe(200);
+    expect(clerkContextRequestMock).toHaveBeenCalledWith("/actions/new", null);
   });
 
 });
