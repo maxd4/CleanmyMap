@@ -1,7 +1,7 @@
 import { buildCreateActionPayload } from "../payload";
 import type { FormState } from "../model";
 import type { ActionPhotoAsset, ActionVisionEstimate, CreateActionPayload } from "@/lib/actions/types";
-import { getTimeContractValidationIssues } from "@/lib/actions/time-contract";
+import { ACTION_DURATION_MAX_MINUTES, getTimeContractValidationIssues } from "@/lib/actions/time-contract";
 import {
   getVolunteerForecastValidationMessage,
   type VolunteerParticipationInput,
@@ -20,8 +20,6 @@ export type BeforeValidationField =
   | "meetingTime"
   | "departureTime"
   | "durationMinutes"
-  | "eventStartTime"
-  | "eventEndTime"
   | "volunteersCount"
   | "volunteerParticipation";
 
@@ -45,21 +43,25 @@ export function validateBeforeActionForm(form: FormState): BeforeValidationIssue
   const duration = toOptionalNumber(durationInput);
   if (
     durationInput &&
-    (duration === undefined || !Number.isInteger(duration) || duration < 0)
+    (duration === undefined || !Number.isInteger(duration) || duration < 0 || duration > ACTION_DURATION_MAX_MINUTES)
   ) {
     issues.push({
       field: "durationMinutes",
-      message: "La durée estimée doit être un nombre entier positif ou nul.",
+      message: "La durée estimée doit être comprise entre 0 et 24 heures.",
     });
   }
   const timeIssues = getTimeContractValidationIssues({
     actionDurationMinutes: duration,
-    startTime: form.eventStartTime,
-    endTime: form.eventEndTime,
+    startTime: "",
+    endTime: "",
     meetingTime: form.meetingTime,
     departureTime: form.departureTime,
   });
-  issues.push(...timeIssues);
+  for (const issue of timeIssues) {
+    if (issue.field === "meetingTime" || issue.field === "departureTime" || issue.field === "durationMinutes") {
+      issues.push({ field: issue.field, message: issue.message });
+    }
+  }
 
   const volunteerForecast = validateVolunteerForecastForm(form);
   issues.push(...volunteerForecast);

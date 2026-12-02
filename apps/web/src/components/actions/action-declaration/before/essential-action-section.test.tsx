@@ -39,12 +39,21 @@ describe("EssentialActionSection", () => {
     expect(markup).toContain("Titre de l’action");
     expect(markup).toContain("Description courte");
     expect(markup).toContain("Type d’action");
-    expect(markup).toContain("Commune ou secteur");
+    expect(markup).toContain("Cleanwalk");
+    expect(markup).toContain("Plogging");
+    expect(markup).toContain("Lieu propre");
+    expect(markup).toContain('href="/signalement"');
     expect(markup).toContain("Date prévue");
     expect(markup).toContain("Heure de rendez-vous");
     expect(markup).toContain("Heure de départ");
     expect(markup).toContain("Durée estimée");
-    expect(markup).toContain("Point de rendez-vous");
+    expect(markup).toContain("Lieu d’action et point de rendez-vous");
+    expect(markup).toContain('id="before-duration-minutes-hours"');
+    expect(markup).toContain('id="before-duration-minutes-minutes"');
+    expect(markup).not.toContain("Commune ou secteur");
+    expect(markup).not.toContain("Fuseau horaire");
+    expect(markup).not.toContain("Créneau global");
+    expect(markup).not.toContain('type="range"');
     expect(markup).not.toContain('id="before-latitude"');
     expect(markup).not.toContain('id="before-longitude"');
     expect(markup).toContain('id="before-volunteers-count"');
@@ -52,7 +61,7 @@ describe("EssentialActionSection", () => {
     expect(markup).not.toContain("Difficulté");
   });
 
-  it("keeps the persisted global window and leaves arrival for preparation", () => {
+  it("keeps hidden legacy schedule values and leaves arrival for preparation", () => {
     const form = {
       ...createInitialFormState("Alice"),
       actionTitle: "Nettoyage du quai",
@@ -68,8 +77,8 @@ describe("EssentialActionSection", () => {
     };
     const markup = renderEssential(form);
 
-    expect(markup).toMatch(/id="before-action-event-start"[^>]*value="08:30"/);
-    expect(markup).toMatch(/id="before-action-event-end"[^>]*value="11:00"/);
+    expect(markup).not.toContain('id="before-action-event-start"');
+    expect(markup).not.toContain('id="before-action-event-end"');
     expect(markup).not.toContain('id="before-arrival-location"');
     expect(markup).not.toContain("aucune arrivée pour une boucle");
   });

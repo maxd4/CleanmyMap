@@ -65,7 +65,7 @@ export function IdentityAndSharingSection({
   const missingAssociation = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "associationName"));
 
   const content = (
-    <div className="space-y-6">
+    <div className="space-y-3">
         <SectionLabel
           icon={ClipboardList}
           title={fieldMode === "coordination" ? "Partenaires et comptes associés" : "Identité et organisation"}
@@ -173,7 +173,7 @@ function IdentityFieldGrid({
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
       <FieldShell label="Référent ou créateur">
         <input
           value={creatorDisplayName}

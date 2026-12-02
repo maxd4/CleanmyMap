@@ -2,9 +2,7 @@
 
 import { ClipboardList } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { CmmField, CmmInput, CmmSelect, CmmTextarea } from "@/components/ui/cmm-field";
-import type { FormState } from "../model";
-import { PLANNED_OBJECTIVE_OPTIONS } from "./model";
+import { CmmField, CmmInput, CmmTextarea } from "@/components/ui/cmm-field";
 import { MeetingLocationFields } from "./planned-action-location-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
 import { SectionLabel } from "./ui";
@@ -14,6 +12,7 @@ import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunte
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 import { InterventionModeFields } from "./intervention-mode-fields";
 import type { ActiveRole } from "@/lib/domain-language";
+import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choices";
 
 type EssentialActionSectionProps = Pick<
   BaseSectionProps,
@@ -40,17 +39,18 @@ export function EssentialActionSection({
   const missingTitle = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionTitle"));
   const splitDetail = getVolunteerParticipationDisclosureDetail(form);
   return (
-    <CmmCard tone="emerald" variant="glass" size="lg">
-      <div className="space-y-6">
+    <CmmCard tone="emerald" variant="default" size="md">
+      <div className="space-y-4">
         <SectionLabel
           icon={ClipboardList}
           title="Les informations essentielles"
         />
 
-        <section aria-labelledby="before-essential-identity" className="space-y-3">
+        <section aria-labelledby="before-essential-identity" className="space-y-2">
           <h4 id="before-essential-identity" className="text-base font-black text-emerald-950">Identité de l’action</h4>
-          <div className="grid gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
             <CmmField
+              className="md:col-span-2"
               id="before-action-title"
               label={<span>Titre de l’action<RequiredMark /></span>}
               error={missingTitle ? "Indiquez un titre avant d’enregistrer." : undefined}
@@ -62,7 +62,7 @@ export function EssentialActionSection({
                 placeholder="Ex. Nettoyage des berges"
               />
             </CmmField>
-            <CmmField id="before-action-short-description" label="Description courte" hint="Quelques mots.">
+            <CmmField id="before-action-short-description" label="Description courte">
               <CmmTextarea
                 value={form.shortDescription}
                 onChange={(event) => updateField("shortDescription", event.target.value)}
@@ -70,25 +70,19 @@ export function EssentialActionSection({
                 placeholder="Ex. Ramassage des déchets sur le secteur nord."
               />
             </CmmField>
-            <div className="grid gap-4 md:grid-cols-2">
-              <CmmField id="before-action-objective" label="Type d’action">
-                <CmmSelect
-                  value={form.plannedObjective}
-                  onChange={(event) => updateField("plannedObjective", event.target.value as FormState["plannedObjective"])}
-                >
-                  <option value="" disabled>Sélectionnez un type d’action</option>
-                  {PLANNED_OBJECTIVE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </CmmSelect>
-              </CmmField>
-              <CmmField id="before-commune-zone" label="Commune ou secteur" hint="Zone principale.">
-                <CmmInput
-                  type="text"
-                  value={form.communeZoneLabel}
-                  onChange={(event) => updateField("communeZoneLabel", event.target.value)}
-                  placeholder="Ex. Paris 15e, berges nord"
-                />
-              </CmmField>
-            </div>
+            <ActionTypeChoices
+              plannedObjective={form.plannedObjective}
+              plogging={form.plogging}
+              onChange={(choice) => {
+                const updates = getActionTypeFormUpdates(choice);
+                if (updateFields) updateFields(updates);
+                else {
+                  for (const [field, value] of Object.entries(updates)) {
+                    updateField(field as keyof typeof form, value as never);
+                  }
+                }
+              }}
+            />
           </div>
         </section>
 
@@ -99,7 +93,7 @@ export function EssentialActionSection({
           validationIssueFields={validationIssueFields}
         />
 
-        <section aria-labelledby="before-essential-location" className="space-y-3">
+        <section aria-labelledby="before-essential-location" className="space-y-2">
           <h4 id="before-essential-location" className="text-base font-black text-emerald-950">Lieu et rendez-vous</h4>
           <MeetingLocationFields
             form={form}
@@ -111,7 +105,7 @@ export function EssentialActionSection({
           />
         </section>
 
-        <section aria-labelledby="before-essential-organization" className="space-y-3">
+        <section aria-labelledby="before-essential-organization" className="space-y-2">
           <h4 id="before-essential-organization" className="text-base font-black text-emerald-950">Organisation et visibilité</h4>
           <IdentityAndSharingSection
             form={form}
@@ -130,7 +124,7 @@ export function EssentialActionSection({
           <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
         </section>
 
-        <section aria-labelledby="before-essential-mode" className="space-y-3">
+        <section aria-labelledby="before-essential-mode" className="space-y-2">
           <h4 id="before-essential-mode" className="text-base font-black text-emerald-950">Mode de collecte</h4>
           <InterventionModeFields form={form} updateFields={updateFields} />
         </section>

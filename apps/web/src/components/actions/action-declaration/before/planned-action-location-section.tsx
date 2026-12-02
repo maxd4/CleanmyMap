@@ -24,15 +24,7 @@ export function PlannedActionLocationSection({
   return (
     <section aria-labelledby="before-action-location" className="space-y-3">
       <SectionHeading id="before-action-location" title="Localisation et parcours" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CmmField id="before-commune-zone" label="Commune ou secteur d’intervention" hint="Secteur principal, indépendant du rendez-vous et de l’arrivée.">
-          <CmmInput
-            type="text"
-            value={form.communeZoneLabel}
-            onChange={(event) => updateField("communeZoneLabel", event.target.value)}
-            placeholder="Ex. Paris 15e, berges nord"
-          />
-        </CmmField>
+      <div className="grid gap-3 lg:grid-cols-2">
         <MeetingLocationFields
           form={form}
           updateField={updateField}
@@ -93,13 +85,13 @@ export function MeetingLocationFields({
     <div className="space-y-2">
       <ActionAddressAutocomplete
         id="before-departure-location"
-        label="Point de rendez-vous précis"
-        placeholder="Ex. Entrée principale, côté métro"
+        label="Lieu d’action et point de rendez-vous"
+        helperText="Adresse du lieu d’action."
+        placeholder="Adresse, lieu ou entrée principale"
         value={form.departureLocationLabel}
         coordinates={coordinates}
         onChange={updateDepartureLocation}
         countryCode={countryCode}
-        helperText="Adresse exacte du rendez-vous"
         ariaInvalid={missingDeparture}
         ariaDescribedBy={missingDeparture ? "before-departure-location-error" : undefined}
       />
@@ -119,7 +111,7 @@ export function RouteDestinationField({
     return (
       <p className="flex items-start gap-2 rounded-2xl border border-sky-200/70 bg-sky-50/70 px-4 py-3 text-xs leading-5 text-sky-900/75 md:col-span-2">
         <Navigation size={15} className="mt-0.5 shrink-0 text-sky-700" aria-hidden="true" />
-        <span><strong>Boucle :</strong> le secteur d’intervention reste celui indiqué ci-dessus ; aucun point d’arrivée distinct n’est fabriqué.</span>
+        <span><strong>Boucle :</strong> le lieu d’action reste le point de rendez-vous ; aucune arrivée distincte n’est ajoutée.</span>
       </p>
     );
   }

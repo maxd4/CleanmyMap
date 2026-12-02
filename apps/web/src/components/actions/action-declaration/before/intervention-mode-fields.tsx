@@ -39,16 +39,16 @@ export function InterventionModeFields({
   return (
     <fieldset className="space-y-3" data-testid="intervention-mode-selector">
       <legend className="text-sm font-black text-emerald-950">Mode de collecte</legend>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-2 md:grid-cols-3">
         {ACTION_INTERVENTION_MODES.map((option) => {
           const selected = mode === option;
           const copy = option === "fixed_area"
-            ? { title: "Zone fixe", description: "Un lieu et un rendez-vous, sans itinéraire." }
+            ? { title: "Zone fixe", description: "Un lieu, sans itinéraire." }
             : option === "itinerary"
-              ? { title: "Itinéraire", description: "Une boucle ou un parcours avec arrivée." }
-              : { title: "Plusieurs groupes", description: "Plusieurs zones ou parcours coordonnés." };
+              ? { title: "Itinéraire", description: "Boucle ou parcours." }
+              : { title: "Plusieurs groupes", description: "Zones ou parcours coordonnés." };
           return (
-            <label key={option} className={cn("cursor-pointer rounded-2xl border p-4 transition", selected ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/15" : "border-emerald-100 bg-white hover:border-emerald-300")}>
+            <label key={option} className={cn("cursor-pointer rounded-2xl border p-3 transition focus-within:ring-2 focus-within:ring-emerald-600", selected ? "border-emerald-500 bg-emerald-50" : "border-slate-300 bg-white hover:border-emerald-500")}>
               <input type="radio" name="intervention-mode" value={option} checked={selected} onChange={() => updateMode(option)} className="sr-only" />
               <span className="block text-sm font-black text-emerald-950">{copy.title}</span>
               <span className="mt-1 block text-xs leading-5 text-emerald-950">{copy.description}</span>
@@ -56,26 +56,6 @@ export function InterventionModeFields({
           );
         })}
       </div>
-      {mode === "itinerary" ? (
-        <div className="rounded-2xl border border-emerald-100 bg-white p-4">
-          <label className="flex items-start gap-3 text-sm font-bold text-emerald-950">
-            <input
-              type="checkbox"
-              checked={form.plogging}
-              onChange={(event) => updateFields?.({ plogging: event.target.checked })}
-              className="mt-0.5 size-4 accent-emerald-700"
-              data-testid="plogging-checkbox"
-            />
-            <span>
-              Plogging
-              <span className="mt-1 block font-normal leading-5 text-emerald-900">
-                Collecte de déchets pendant une course ou un parcours sportif.
-                <a className="ml-1 underline" href="/learn/bonnes-pratiques#plogging">Découvrir le plogging</a>
-              </span>
-            </span>
-          </label>
-        </div>
-      ) : null}
       {pendingFixedAreaConfirmation ? (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert" data-testid="fixed-area-route-replacement-confirmation">
           <p className="font-black">Remplacer le parcours conservé par une zone fixe ?</p>

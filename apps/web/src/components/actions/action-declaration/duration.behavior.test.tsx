@@ -100,11 +100,8 @@ describe("action duration declaration behavior", () => {
     }
   });
 
-  it.each([
-    [false, "complete"],
-    [true, "pre-action"],
-  ])("supports blank → explicit zero → blank in the %s form", (beforeForm) => {
-    exerciseBlankZeroBlank(beforeForm);
+  it("supports blank → explicit zero → blank in the post-action form", () => {
+    exerciseBlankZeroBlank(false);
   });
 
   it("synchronizes slider changes to editable hours and quarter-hour minutes", () => {
@@ -141,7 +138,8 @@ describe("action duration declaration behavior", () => {
     renderer.unmount();
   });
 
-  it.each([false, true])("preserves a historical non-quarter duration until an explicit edit in the %s form", (beforeForm) => {
+  it("preserves a historical non-quarter duration until an explicit edit in the post-action form", () => {
+    const beforeForm = false;
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(<ControlledDurationSection beforeForm={beforeForm} initialDurationMinutes="50" />);

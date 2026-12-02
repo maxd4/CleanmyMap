@@ -1,8 +1,6 @@
 import type { FormEvent } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { cn } from "@/lib/utils";
-import { getBlockClasses } from "@/lib/ui/block-accents";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 import { PlannedActionSection } from "./planned-action-section";
 import { PreparationAndSafetySection } from "./preparation-and-safety-section";
@@ -76,17 +74,17 @@ export function ActionBeforeFormView({
   onRetryDraftLoad?: () => void;
   actionBar: ActionCreationActionBarConfig;
 }) {
-  const actClasses = getBlockClasses("act");
   const sectioned = activeSection !== "all";
 
   return (
-    <div className={cn("relative overflow-hidden px-4 py-6 md:px-6 lg:px-8", actClasses.gradientDeep)}>
-      <div className="pointer-events-none absolute inset-0"><div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-emerald-200/50 blur-[110px]" /><div className="absolute right-0 top-8 h-80 w-80 rounded-full bg-emerald-100/55 blur-[120px]" /></div>
-      <div className="cmm-page-width relative space-y-6">
+    <div className="relative overflow-hidden bg-slate-50 px-3 py-4 sm:px-4 md:py-5">
+      <div className="cmm-page-width relative space-y-3">
         <ActionBeforePersistenceStatus status={persistenceStatus} onRetry={onRetryDraftLoad} />
-        {sectioned ? null : <CmmCard tone="emerald" variant="glass" size="lg"><div className="space-y-3"><h2 className="text-3xl font-black tracking-tight text-emerald-950">Préparer une action future</h2></div></CmmCard>}
-        <form onSubmit={(event) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(event); }} className="space-y-6">
-          <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} />
+        {sectioned ? null : <CmmCard tone="emerald" variant="default" size="md"><h2 className="text-xl font-black tracking-tight text-emerald-950">Préparer une action future</h2></CmmCard>}
+        <form onSubmit={(event) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(event); }} className="space-y-3">
+          <div className="flex justify-end">
+            <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} />
+          </div>
           {sectioned ? (
             <ActionBeforeSectionedContent
               activeSection={activeSection}
@@ -109,7 +107,7 @@ export function ActionBeforeFormView({
             />
           ) : (
             <>
-              <div className="space-y-6">
+              <div className="space-y-3">
                 <IdentityAndSharingSection form={form} updateField={updateField} updateFields={updateFields} userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} actionId={actionId} organizationScoped={organizationScoped} organizationName={organizationName} isExistingAction={isExistingAction} />
                 <PlannedActionSection form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields} />
                 <PreparationAndSafetySection form={form} updateField={updateField} updateFields={updateFields} />

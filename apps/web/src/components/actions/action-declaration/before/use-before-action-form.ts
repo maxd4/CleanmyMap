@@ -26,6 +26,7 @@ import { buildBeforeActionFallbackForm } from "./before-action-form-conversions"
 import { useBeforeActionPersistence } from "./use-before-action-persistence";
 import { fetchActionDuplicatePrefill } from "@/lib/actions/http-action-editor";
 import { applyDuplicatePrefillPreservingLocalChanges } from "./duplicate-prefill";
+import type { BeforeValidationField } from "./form-logic";
 
 export { persistBeforeAction } from "./use-before-action-workflow";
 
@@ -151,7 +152,7 @@ function useBeforeActionFormRuntime({
   const [publicationConfirmationOpen, setPublicationConfirmationOpen] = useState(false);
   const [duplicateLoadedFor, setDuplicateLoadedFor] = useState<string | null>(null);
   const [validationIssues, setValidationIssues] = useState<string[]>([]);
-  const [validationIssueFields, setValidationIssueFields] = useState<Array<"actionTitle" | "actionDate" | "associationName" | "organizerType" | "departureLocationLabel" | "arrivalLocationLabel" | "meetingTime" | "departureTime" | "durationMinutes" | "eventStartTime" | "eventEndTime" | "volunteersCount" | "volunteerParticipation">>([]);
+  const [validationIssueFields, setValidationIssueFields] = useState<BeforeValidationField[]>([]);
   const [showGroupJoinHelp, setShowGroupJoinHelp] = useState(false);
   const persistedActionId = resolveBeforeActionMutationId(initialActionId, createdId);
   const currentFormRef = useRef(form);

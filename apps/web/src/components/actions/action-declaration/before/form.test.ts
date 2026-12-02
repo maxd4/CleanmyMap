@@ -89,12 +89,12 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Préparation et sécurité");
     expect(html).toContain("Déchets attendus");
     expect(html).toContain("Prévision de déchets (facultatif).");
-    expect(html).toContain("Point de rendez-vous précis");
-    expect(html).toContain("Commune ou secteur d’intervention");
+    expect(html).toContain("Lieu d’action et point de rendez-vous");
+    expect(html).not.toContain("Commune ou secteur d’intervention");
     expect(html).toContain("Boucle");
     expect(html).not.toContain("Zone cible prévue");
     expect(html).toContain('role="combobox"');
-    expect(html).toContain("Nombre de bénévoles attendus");
+    expect(html).toContain("Bénévoles attendus (facultatif)");
     expect(html).toContain("Répartition facultative");
     expect(html).toContain("Enfants");
     expect(html).toContain("Adultes");
@@ -109,14 +109,17 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Bénévoles et informations pratiques");
     expect(html).not.toContain("Localisation du rendez-vous");
     expect(html).not.toContain("État de préparation");
-    expect(html).toContain("Sélectionnez un type d’action");
+    expect(html).not.toContain("Type d’action prévue");
+    expect(html).toContain("Cleanwalk");
+    expect(html).toContain("Plogging");
+    expect(html).toContain('href="/signalement"');
     expect(html).toContain("Sélectionnez un type de zone");
     expect(html).toContain("Sélectionnez un niveau");
     expect(html).toContain("Date et horaires");
-    expect(html).toContain("Accueil des bénévoles au point de rendez-vous.");
-    expect(html).toContain("Départ effectif après le rendez-vous.");
-    expect(html).toContain("Début du créneau global");
-    expect(html).toContain("Fin du créneau global");
+    expect(html).not.toContain("Accueil des bénévoles au point de rendez-vous.");
+    expect(html).not.toContain("Départ effectif après le rendez-vous.");
+    expect(html).not.toContain("Début du créneau global");
+    expect(html).not.toContain("Fin du créneau global");
     expect(html).toContain("Inscriptions des bénévoles");
     expect(html).toContain("Inviter des membres");
     expect(html).toContain("coordonnées facultatives");
@@ -135,7 +138,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("Confirmer et publier");
 
     const presentationIndex = html.indexOf("Présentation");
-    const scheduleIndex = html.indexOf("Date et horaires principaux");
+    const scheduleIndex = html.indexOf("Date et horaires");
     const locationIndex = html.indexOf("Localisation et parcours");
     const practicalIndex = html.indexOf("Bénévoles et informations pratiques");
     expect(presentationIndex).toBeGreaterThan(-1);
@@ -176,13 +179,16 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toMatch(/id="before-action-date"[^>]*value=""/);
     expect(html).toMatch(/id="before-meeting-time"[^>]*value=""/);
     expect(html).toMatch(/id="before-departure-time"[^>]*value=""/);
-    expect(html).toMatch(/id="before-duration-minutes"[^>]*type="range"[^>]*aria-valuetext="Durée non renseignée"/);
-    expect(html).toContain("Date et horaires principaux");
-    expect(html).toContain("Créneau global");
+    expect(html).toContain("Date et horaires");
+    expect(html).not.toContain("Créneau global");
+    expect(html).not.toContain("Fuseau horaire");
+    expect(html).not.toContain('type="range"');
+    expect(html).toContain('id="before-duration-minutes-hours"');
+    expect(html).toContain('id="before-duration-minutes-minutes"');
     expect(html).not.toContain("Stockage précis ; affichage métier");
   });
 
-  it("keeps invalid global hours visible in the extracted schedule section", () => {
+  it("does not render hidden legacy global-hour values", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.eventStartTime = "25:00";
     form.eventEndTime = "10:00";
@@ -195,7 +201,8 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    expect(html).toContain("Les horaires doivent respecter le format HH:MM.");
+    expect(html).not.toContain("Les horaires doivent respecter le format HH:MM.");
+    expect(html).not.toContain("25:00");
   });
 
   it("keeps expected waste optional and derives safety guidance from the catalog", () => {
@@ -215,7 +222,8 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("1 catégorie");
     expect(html).toContain("Gants anti-coupure et contenant rigide adapté");
     expect(html).toContain("Balisser ou signaler la zone si la collecte n&#x27;est pas sûre.");
-    expect(html).toContain("1 h");
+    expect(html).toMatch(/id="before-duration-minutes-hours"[^>]*value="1"/);
+    expect(html).toMatch(/id="before-duration-minutes-minutes"[^>]*value="0"/);
     expect(html).not.toContain("Stockage précis ; affichage métier");
     expect(html).not.toContain("affichage métier");
     expect((html.match(/Déchets attendus/g) ?? []).length).toBe(1);

@@ -22,20 +22,16 @@ afterEach(() => {
   host.remove();
 });
 
-describe("InterventionModeFields plogging", () => {
-  it("offers the practice for itinerary mode without adding a geometry mode", () => {
+describe("InterventionModeFields", () => {
+  it("keeps the three operational modes separate from the action type choice", () => {
     const form = { ...createInitialFormState("Alice"), interventionMode: createActionInterventionMode("itinerary") };
     const updateFields = vi.fn();
     act(() => root.render(<InterventionModeFields form={form} updateFields={updateFields} />));
-    const checkbox = host.querySelector<HTMLInputElement>("[data-testid='plogging-checkbox']");
-    expect(checkbox).not.toBeNull();
+    expect(host.querySelector("[data-testid='plogging-checkbox']")).toBeNull();
     expect(host.querySelectorAll("input[type=radio]")).toHaveLength(3);
-    act(() => checkbox!.click());
-    expect(updateFields).toHaveBeenCalledWith({ plogging: true });
-    expect(host.querySelector("a[href='/learn/bonnes-pratiques#plogging']")).not.toBeNull();
   });
 
-  it("does not offer plogging as a substitute for an itinerary", () => {
+  it("keeps fixed-area mode separate from action type selection", () => {
     const form = { ...createInitialFormState("Alice"), interventionMode: createActionInterventionMode("fixed_area") };
     act(() => root.render(<InterventionModeFields form={form} updateFields={vi.fn()} />));
     expect(host.querySelector("[data-testid='plogging-checkbox']")).toBeNull();

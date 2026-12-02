@@ -120,7 +120,6 @@ describe("pre-action temporal validation", () => {
 
     expect(validateBeforeActionForm(form).map((issue) => issue.field)).toEqual([
       "departureTime",
-      "durationMinutes",
     ]);
 
     form.departureTime = "09:30";
@@ -136,6 +135,17 @@ describe("pre-action temporal validation", () => {
     form.departureTime = "09:00";
 
     expect(validateBeforeActionForm(form)).toEqual([]);
+  });
+
+  it("does not block an edit on hidden legacy global-window values", () => {
+    const form = buildValidPreActionForm();
+    form.eventStartTime = "25:00";
+    form.eventEndTime = "08:00";
+    form.durationMinutes = "1500";
+
+    expect(validateBeforeActionForm(form).map((issue) => issue.field)).toContain("durationMinutes");
+    expect(validateBeforeActionForm(form).map((issue) => issue.field)).not.toContain("eventStartTime");
+    expect(validateBeforeActionForm(form).map((issue) => issue.field)).not.toContain("eventEndTime");
   });
 });
 

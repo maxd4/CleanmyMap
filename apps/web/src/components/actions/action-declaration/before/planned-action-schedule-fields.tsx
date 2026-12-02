@@ -1,26 +1,16 @@
 import { CmmButton } from "@/components/ui/cmm-button";
-import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
-import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
 import {
-  deriveEventDurationMinutes,
-  deriveOrganizationMinutes,
   ACTION_DURATION_EXTENSION_MINUTES,
   ACTION_DURATION_INITIAL_MAX_MINUTES,
   ACTION_DURATION_MAX_MINUTES,
   ACTION_DURATION_STEP_MINUTES,
-  formatBusinessDurationMinutes,
   getTimeContractValidationIssues,
 } from "@/lib/actions/time-contract";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { toOptionalNumber } from "../payload-numbers";
 
-const ACTION_DURATION_MINUTE_OPTIONS = [
-  0,
-  ACTION_DURATION_STEP_MINUTES,
-  ACTION_DURATION_STEP_MINUTES * 2,
-  ACTION_DURATION_STEP_MINUTES * 3,
-] as const;
+const ACTION_DURATION_MINUTE_OPTIONS = [0, ACTION_DURATION_STEP_MINUTES, ACTION_DURATION_STEP_MINUTES * 2, ACTION_DURATION_STEP_MINUTES * 3] as const;
 
 export function ScheduleFields({
   form,
@@ -31,20 +21,21 @@ export function ScheduleFields({
   const missingDate = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionDate"));
   const temporalIssues = getTimeContractValidationIssues({
     actionDurationMinutes: toOptionalNumber(form.durationMinutes),
-    startTime: form.eventStartTime,
-    endTime: form.eventEndTime,
+    startTime: "",
+    endTime: "",
     meetingTime: form.meetingTime,
     departureTime: form.departureTime,
   });
   const durationInput = form.durationMinutes.trim();
-  const durationIssue = durationInput && toOptionalNumber(durationInput) === undefined
-    ? "La durée estimée doit être un nombre entier positif ou nul."
+  const parsedDuration = toOptionalNumber(durationInput);
+  const durationIssue = durationInput && (parsedDuration === undefined || !Number.isInteger(parsedDuration) || parsedDuration < 0 || parsedDuration > ACTION_DURATION_MAX_MINUTES)
+    ? "La durée estimée doit être comprise entre 0 et 24 heures."
     : temporalIssues.find((issue) => issue.field === "durationMinutes")?.message;
 
   return (
     <fieldset className="rounded-3xl border border-emerald-200/70 bg-white/75 p-4 md:p-5">
-      <legend className="px-2 text-base font-black text-emerald-950">Date et horaires principaux</legend>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <legend className="px-2 text-sm font-black text-emerald-950">Date et horaires</legend>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <CmmField
           id="before-action-date"
           label="Date prévue"
@@ -53,23 +44,9 @@ export function ScheduleFields({
         >
           <CmmInput type="date" value={form.actionDate} onChange={(event) => updateField("actionDate", event.target.value)} />
         </CmmField>
-        <CmmField
-          id="before-action-timezone"
-          label="Fuseau horaire (IANA)"
-          hint="Ex. Europe/Paris, America/Montreal"
-        >
-          <CmmInput
-            type="text"
-            autoComplete="off"
-            value={form.actionTimezone}
-            onChange={(event) => updateField("actionTimezone", event.target.value)}
-            placeholder="Europe/Paris"
-          />
-        </CmmField>
         <TimeField
           id="before-meeting-time"
           label="Heure de rendez-vous"
-          hint="Accueil des bénévoles au point de rendez-vous."
           value={form.meetingTime}
           field="meetingTime"
           updateField={updateField}
@@ -79,21 +56,69 @@ export function ScheduleFields({
         <TimeField
           id="before-departure-time"
           label="Heure de départ"
-          hint="Départ effectif après le rendez-vous."
           value={form.departureTime}
           field="departureTime"
           updateField={updateField}
           validationIssueFields={validationIssueFields}
           message={getTemporalIssueMessage(temporalIssues, "departureTime")}
         />
-        <ActionDurationSlider
+        <ActionDurationFields
           id="before-duration-minutes"
           value={form.durationMinutes}
           onChange={(value) => updateField("durationMinutes", value)}
           error={hasValidationIssue(validationIssueFields, "durationMinutes") ? durationIssue : undefined}
         />
       </div>
-      <GlobalTimeDisclosure form={form} updateField={updateField} validationIssueFields={validationIssueFields} />
+    </fieldset>
+  );
+}
+
+export function ActionDurationFields({
+  id,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const numericValue = toOptionalNumber(value);
+  const errorId = `${id}-error`;
+  const totalMinutes = numericValue !== undefined && Number.isInteger(numericValue) && numericValue >= 0
+    ? numericValue
+    : undefined;
+  const hours = totalMinutes === undefined ? "" : String(Math.floor(totalMinutes / 60));
+  const minutes = totalMinutes === undefined ? "" : String(totalMinutes % 60);
+  const describedBy = error ? errorId : undefined;
+
+  function updateDuration(nextHours: string, nextMinutes: string) {
+    if (nextHours === "" && nextMinutes === "") {
+      onChange("");
+      return;
+    }
+    const parsedHours = nextHours === "" ? 0 : Number(nextHours);
+    const parsedMinutes = nextMinutes === "" ? 0 : Number(nextMinutes);
+    const nextTotal = parsedHours * 60 + parsedMinutes;
+    if (!Number.isInteger(parsedHours) || !Number.isInteger(parsedMinutes)
+      || parsedHours < 0 || parsedHours > 24 || parsedMinutes < 0 || parsedMinutes > 59
+      || nextTotal > ACTION_DURATION_MAX_MINUTES) return;
+    onChange(String(nextTotal));
+  }
+
+  return (
+    <fieldset className="space-y-2">
+      <legend className="cmm-field-label">Durée estimée</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <CmmField id={`${id}-hours`} label="Heures">
+          <CmmInput type="number" min="0" max="24" step="1" inputMode="numeric" value={hours} onChange={(event) => updateDuration(event.target.value, minutes)} aria-describedby={describedBy} />
+        </CmmField>
+        <CmmField id={`${id}-minutes`} label="Minutes">
+          <CmmInput type="number" min="0" max="59" step="1" inputMode="numeric" value={minutes} onChange={(event) => updateDuration(hours, event.target.value)} aria-describedby={describedBy} />
+        </CmmField>
+      </div>
+      {error ? <p className="cmm-field-error" id={errorId} role="alert">{error}</p> : null}
     </fieldset>
   );
 }
@@ -281,56 +306,9 @@ export function extendActionDurationSliderMax(currentMax: number, selectedMinute
   return Math.min(ACTION_DURATION_MAX_MINUTES, currentMax + ACTION_DURATION_EXTENSION_MINUTES);
 }
 
-function GlobalTimeDisclosure({
-  form,
-  updateField,
-  validationIssueFields,
-}: Pick<BaseSectionProps, "form" | "updateField" | "validationIssueFields">) {
-  const event = deriveEventDurationMinutes(form.eventStartTime, form.eventEndTime);
-  const organization = deriveOrganizationMinutes({
-    actionDurationMinutes: toOptionalNumber(form.durationMinutes),
-    eventDurationMinutes: event.eventDurationMinutes,
-  });
-  const temporalIssues = getTimeContractValidationIssues({
-    actionDurationMinutes: toOptionalNumber(form.durationMinutes),
-    startTime: form.eventStartTime,
-    endTime: form.eventEndTime,
-    meetingTime: form.meetingTime,
-    departureTime: form.departureTime,
-  });
-
-  return (
-    <CmmDisclosure summary={<ActionFormDisclosureSummary label="Créneau global" detail={event.status === "available" ? `${form.eventStartTime}–${form.eventEndTime}` : "facultatif"} />} tone="emerald" size="sm">
-      <div className="grid gap-4 md:grid-cols-2">
-        <TimeField
-          id="before-action-event-start"
-          label="Début du créneau global"
-          hint="Début de l’accueil ou de l’organisation, le même jour que l’action."
-          value={form.eventStartTime}
-          field="eventStartTime"
-          updateField={updateField}
-          validationIssueFields={validationIssueFields}
-          message={getTemporalIssueMessage(temporalIssues, "eventStartTime")}
-        />
-        <TimeField
-          id="before-action-event-end"
-          label="Fin du créneau global"
-          hint="Fin de l’organisation et du rangement, le même jour que l’action."
-          value={form.eventEndTime}
-          field="eventEndTime"
-          updateField={updateField}
-          validationIssueFields={validationIssueFields}
-          message={getTemporalIssueMessage(temporalIssues, "eventEndTime")}
-        />
-      </div>
-      <ScheduleFeedback event={event} organization={organization} />
-    </CmmDisclosure>
-  );
-}
-
 function getTemporalIssueMessage(
   issues: ReturnType<typeof getTimeContractValidationIssues>,
-  field: "meetingTime" | "departureTime" | "eventStartTime" | "eventEndTime",
+  field: "meetingTime" | "departureTime",
 ): string | undefined {
   return issues.find((issue) => issue.field === field)?.message;
 }
@@ -338,7 +316,6 @@ function getTemporalIssueMessage(
 function TimeField({
   id,
   label,
-  hint,
   value,
   field,
   updateField,
@@ -347,36 +324,16 @@ function TimeField({
 }: {
   id: string;
   label: string;
-  hint?: string;
   value: string;
-  field: "meetingTime" | "departureTime" | "eventStartTime" | "eventEndTime";
+  field: "meetingTime" | "departureTime";
   updateField: BaseSectionProps["updateField"];
   validationIssueFields: BaseSectionProps["validationIssueFields"];
   message?: string;
 }) {
   const hasIssue = hasValidationIssue(validationIssueFields, field);
   return (
-    <CmmField label={label} hint={hint} error={hasIssue ? message : undefined}>
+    <CmmField label={label} error={hasIssue ? message : undefined}>
       <CmmInput id={id} type="time" value={value} onChange={(event) => updateField(field, event.target.value)} />
     </CmmField>
   );
-}
-
-function ScheduleFeedback({
-  event,
-  organization,
-}: {
-  event: ReturnType<typeof deriveEventDurationMinutes>;
-  organization: ReturnType<typeof deriveOrganizationMinutes>;
-}) {
-  if (event.status === "available") {
-    return <p className="mt-4 text-xs leading-5 text-emerald-950">Créneau total : {formatBusinessDurationMinutes(event.eventDurationMinutes)}{organization.status === "available" ? ` · Organisation : ${formatBusinessDurationMinutes(organization.organizationMinutes)}` : organization.status === "inconsistent" ? " · Incohérence : le créneau est inférieur au temps d’action." : ""}</p>;
-  }
-  if (event.status === "inconsistent") {
-    return <p className="mt-4 text-xs font-medium leading-5 text-rose-700">Incohérence : la fin de l’événement est antérieure au début le même jour.</p>;
-  }
-  if (event.status === "invalid") {
-    return <p className="mt-4 text-xs font-medium leading-5 text-rose-700">Les horaires doivent respecter le format HH:MM.</p>;
-  }
-  return null;
 }
