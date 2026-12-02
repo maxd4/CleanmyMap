@@ -13,7 +13,7 @@ import {
   normalizeAssociationSelectionForPrefill,
 } from "@/lib/actions/association-options";
 import type { ActionCreationSectionId } from "@/lib/actions/action-creation-sections";
-import { normalizeActionEquipmentNeeds } from "@/lib/actions/preparation-contract";
+import { normalizeActionEquipmentNeeds, normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 
 export type SelectOption = {
   value: string;
@@ -247,6 +247,22 @@ export function sanitizePreActionForm(form: FormState): FormState {
   }
   next.organizerId = next.organizerId?.trim() || null;
   next.durationMinutes = next.durationMinutes.trim();
+  const organizationalRelations = normalizeActionOrganizationalRelations(next.organizationalRelations);
+  if (organizationalRelations) {
+    next.organizationalRelations = organizationalRelations;
+    const hasStructureForecast =
+      organizationalRelations.primaryExpectedParticipants !== undefined ||
+      organizationalRelations.independentExpectedParticipants !== undefined ||
+      Boolean(organizationalRelations.coorganizers?.length);
+    if (hasStructureForecast) {
+      const legacyPrimaryCount = Number(next.volunteersCount);
+      const primaryCount = organizationalRelations.primaryExpectedParticipants ?? (Number.isFinite(legacyPrimaryCount) ? legacyPrimaryCount : 0);
+      next.volunteersCount = String(
+        primaryCount + (organizationalRelations.independentExpectedParticipants ?? 0)
+        + (organizationalRelations.coorganizers ?? []).reduce((sum, structure) => sum + structure.expectedParticipants, 0),
+      );
+    }
+  }
   next.equipmentNeeds = normalizeActionEquipmentNeeds(next.equipmentNeeds) ?? [];
 
   return next;

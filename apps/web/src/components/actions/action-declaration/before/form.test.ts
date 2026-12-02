@@ -87,7 +87,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("La publication reste explicite et ne crée jamais une seconde action.");
     expect(html.match(/data-testid="action-creation-action-bar"/g)).toHaveLength(1);
     expect(html.match(/type="submit"/g)).toHaveLength(1);
-    expect(html).toContain("Organisation et comptes associés");
+    expect(html).toContain("Organisation et participants");
     expect(html).toContain("Type de structure");
     expect(html).toContain("Établissement scolaire ou universitaire");
     expect(html).toContain("Action prévue");
@@ -99,8 +99,9 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Boucle");
     expect(html).not.toContain("Zone cible prévue");
     expect(html).toContain('role="combobox"');
-    expect(html).toContain("Bénévoles attendus (facultatif)");
-    expect(html).toContain("Répartition facultative");
+    expect(html).not.toContain("Bénévoles attendus (facultatif)");
+    expect(html).toContain("Effectif prévisionnel total");
+    expect(html).toContain("Répartition démographique facultative");
     expect(html).toContain("Enfants");
     expect(html).toContain("Adultes");
     expect(html).toContain("Retraités");
@@ -111,7 +112,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain("Présentation");
     expect(html).toContain("Localisation et parcours");
     expect(html).toContain("Options avancées");
-    expect(html).toContain("Bénévoles et informations pratiques");
+    expect(html).toContain("Participants et équipes");
     expect(html).not.toContain("Localisation du rendez-vous");
     expect(html).not.toContain("État de préparation");
     expect(html).not.toContain("Type d’action prévue");
@@ -124,7 +125,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("Départ effectif après le rendez-vous.");
     expect(html).not.toContain("Début du créneau global");
     expect(html).not.toContain("Fin du créneau global");
-    expect(html).toContain("Inscriptions des bénévoles");
+    expect(html).toContain("Visibilité et inscriptions");
     expect(html).toContain("Inviter des membres");
     expect(html).toContain("coordonnées facultatives");
     expect(html).toContain('class="cmm-disclosure"');
@@ -144,7 +145,7 @@ describe("ActionBeforeDeclarationForm", () => {
     const presentationIndex = html.indexOf("Présentation");
     const scheduleIndex = html.indexOf("Date et horaires");
     const locationIndex = html.indexOf("Localisation et parcours");
-    const practicalIndex = html.indexOf("Bénévoles et informations pratiques");
+    const practicalIndex = html.indexOf("Préparer l’action");
     expect(presentationIndex).toBeGreaterThan(-1);
     expect(scheduleIndex).toBeGreaterThan(presentationIndex);
     expect(locationIndex).toBeGreaterThan(scheduleIndex);
@@ -382,7 +383,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toMatch(/<p\b[^>]*role="status"[^>]*>Adresse sans coordonnées<\/p>/);
   });
 
-  it("keeps the authenticated creator read-only and separates co-organizers from participants", () => {
+  it("keeps co-organizers, invitations and participant teams under one management section", () => {
     const form = createInitialFormState("legacy-alias", "action");
     form.organizerType = "association";
     form.organizerAccounts = "user-organizer, user-organizer";
@@ -405,14 +406,13 @@ describe("ActionBeforeDeclarationForm", () => {
       } as ComponentProps<typeof IdentityAndSharingSection>),
     );
 
-    expect(html).toContain('data-clerk-user-id="user-creator"');
-    expect(html).toContain('data-clerk-user-id="user-creator">Maxence</span>');
-    expect(html).toContain("@maxence_deroome");
+    expect(html).toContain("Structure principale et coorganisatrices");
+    expect(html).toContain("Participants et équipes");
     expect(html).toContain("Organisateurs associés");
-    expect(html).toContain("Inscriptions des bénévoles");
+    expect(html).toContain("Visibilité et inscriptions");
     expect(html).toContain("Inviter des membres");
     expect(html).toContain("Autoriser les demandes d&#x27;inscription");
-    expect(html).toContain("Invitation après publication · présence non confirmée.");
+    expect(html).not.toContain("Invitation après publication · présence non confirmée.");
     expect(html).toContain("Rechercher");
     expect(html).toContain('type="search"');
     expect(html).not.toContain('value="legacy-alias"');
@@ -475,7 +475,6 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).toContain('id="before-group-join-enabled"');
     expect(html).toContain('for="before-group-join-enabled"');
     expect(html).toContain(countLabel);
-    expect(html).toContain("Ouverture après publication.");
-    expect(html).toContain("Invitation après publication · présence non confirmée.");
+    expect(html).toContain("Visibilité et inscriptions");
   });
 });

@@ -53,6 +53,17 @@ describe("pre-action volunteer forecast", () => {
     });
   });
 
+  it("accepts a structure-derived zero total without creating age categories", () => {
+    const form = buildValidPreActionForm();
+    form.volunteersCount = "0";
+    form.organizationalRelations = { primaryExpectedParticipants: 0, independentExpectedParticipants: 0 };
+
+    expect(validateBeforeActionForm(form)).toEqual([]);
+    const payload = buildBeforeActionPayload({ form, userMetadata: { userId: "user-creator" } });
+    expect(payload.volunteersCount).toBe(0);
+    expect(payload.preparationData?.volunteerParticipation).toEqual({ childrenCount: null, adultCount: null, retiredCount: null });
+  });
+
   it("rejects partial and incoherent category splits", () => {
     const form = buildValidPreActionForm();
     form.volunteersCount = "12";

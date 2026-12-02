@@ -5,20 +5,18 @@ import { CmmField, CmmInput } from "@/components/ui/cmm-field";
 import { MeetingLocationFields } from "./planned-action-location-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
-import { VolunteerForecast } from "./planned-action-volunteer-section";
-import { getVolunteerParticipationDisclosureDetail } from "@/lib/actions/volunteer-participation";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 import { RouteTopologyFieldset } from "../action-location-inputs";
 import type { ActiveRole } from "@/lib/domain-language";
 import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choices";
 import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
-import { ActionAttendanceRegistryEntryPoint } from "@/components/actions/action-attendance-registry-panel";
 
 type EssentialActionSectionProps = Pick<
   BaseSectionProps,
   "form" | "updateField" | "updateFields" | "countryCode" | "hasAttemptedSubmit" | "validationIssueFields"
   | "onCountryCodeChange"
 > & {
+  updateFields: NonNullable<BaseSectionProps["updateFields"]>;
   userMetadata: { userId: string; activeRole?: ActiveRole; handle?: string; username?: string; displayName?: string };
   showGroupJoinHelp: boolean;
   onToggleGroupJoinHelp: () => void;
@@ -47,7 +45,6 @@ export function EssentialActionSection({
   organizationName,
 }: EssentialActionSectionProps) {
   const missingTitle = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionTitle"));
-  const splitDetail = getVolunteerParticipationDisclosureDetail(form);
   return (
     <CmmCard tone="slate" variant="default" size="md">
       <div className="divide-y divide-slate-200/80">
@@ -122,7 +119,6 @@ export function EssentialActionSection({
             showGroupJoinHelp={showGroupJoinHelp}
             onToggleGroupJoinHelp={onToggleGroupJoinHelp}
             invitationStatuses={invitationStatuses}
-            fieldMode="all"
             embedded
             actionId={actionId}
             organizationScoped={organizationScoped}
@@ -131,15 +127,6 @@ export function EssentialActionSection({
             validationIssueFields={validationIssueFields}
             isExistingAction={isExistingAction}
           />
-        </section>
-
-        {actionId ? <section className="space-y-2 py-4" aria-label="Participants et équipes">
-          <ActionAttendanceRegistryEntryPoint actionId={actionId} mode="preparation" />
-        </section> : null}
-
-        <section aria-labelledby="before-essential-participants" className="space-y-2 py-4">
-          <h4 id="before-essential-participants" className="text-base font-black text-emerald-950">Participants</h4>
-          <VolunteerForecast form={form} updateField={updateField} splitDetail={splitDetail} validationIssueFields={validationIssueFields} />
         </section>
 
       </div>

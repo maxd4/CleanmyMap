@@ -15,7 +15,7 @@ type InviteLinkState = {
   revokedAt?: string | null;
 };
 
-type AccessProps = { accessMode: ActionAccessMode; actionId?: string | null; onChange: (mode: ActionAccessMode) => void; locale?: "fr" | "en"; showModeControl?: boolean; organizationScoped?: boolean; onInvitationUrlChange?: (url: string) => void };
+type AccessProps = { accessMode: ActionAccessMode; actionId?: string | null; onChange: (mode: ActionAccessMode) => void; locale?: "fr" | "en"; showModeControl?: boolean; showLegend?: boolean; showInvitationManagement?: boolean; organizationScoped?: boolean; onInvitationUrlChange?: (url: string) => void };
 export function PrivateActionAccessSection(props: AccessProps) {
   return <PrivateActionAccessSectionState {...props} />;
 }
@@ -25,6 +25,8 @@ function PrivateActionAccessSectionState({
   onChange,
   locale = "fr",
   showModeControl = true,
+  showLegend = true,
+  showInvitationManagement = true,
   organizationScoped = false,
   onInvitationUrlChange,
 }: {
@@ -33,6 +35,8 @@ function PrivateActionAccessSectionState({
   onChange: (mode: ActionAccessMode) => void;
   locale?: "fr" | "en";
   showModeControl?: boolean;
+  showLegend?: boolean;
+  showInvitationManagement?: boolean;
   organizationScoped?: boolean;
   onInvitationUrlChange?: (url: string) => void;
 }) {
@@ -161,7 +165,7 @@ function PrivateActionAccessSectionState({
   return (
     <section aria-labelledby="before-access-mode-title" className="space-y-2">
       <fieldset className="grid gap-2 sm:grid-cols-2">
-        <legend id="before-access-mode-title" className="text-sm font-bold text-emerald-950 sm:col-span-2">{en ? "Visibility" : "Visibilité"}</legend>
+      <legend id="before-access-mode-title" className={showLegend ? "text-sm font-bold text-emerald-950 sm:col-span-2" : "sr-only"}>{en ? "Visibility" : "Visibilité"}</legend>
         {showModeControl ? <>
           <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "public" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={accessMode === "public"} onChange={() => onChange("public")} />
@@ -183,7 +187,7 @@ function PrivateActionAccessSectionState({
             <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
           </label> : null}
         </> : null}
-        {accessMode === "invite_link" ? (
+        {showInvitationManagement && accessMode === "invite_link" ? (
           <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 sm:col-span-2">
             <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "Manage the existing invitation link." : "Gérez le lien d’invitation existant."}</p></div>
             {!actionId ? <p className="mt-1 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : (

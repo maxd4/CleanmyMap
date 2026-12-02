@@ -80,10 +80,10 @@ function validateVolunteerForecastForm(form: FormState): BeforeValidationIssue[]
   const totalInput = form.volunteersCount.trim();
   const total = parseVolunteerCount(totalInput);
 
-  if (totalInput && (total === undefined || total < 1)) {
+  if (totalInput && total === undefined) {
     issues.push({
       field: "volunteersCount",
-      message: "Le nombre de bénévoles attendus doit être un entier d'au moins 1.",
+      message: "Le nombre de bénévoles attendus doit être un entier positif ou nul.",
     });
   }
 

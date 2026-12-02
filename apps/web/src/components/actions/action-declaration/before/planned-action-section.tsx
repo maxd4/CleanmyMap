@@ -7,7 +7,7 @@ import type { BaseSectionProps } from "./section-contract";
 import { PlannedActionLocationSection } from "./planned-action-location-section";
 import { PlannedActionPresentationSection } from "./planned-action-presentation-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
-import { PlannedActionVolunteerSection } from "./planned-action-volunteer-section";
+import { ActionTypeChoices } from "./action-type-choices";
 
 export function PlannedActionSection({
   form,
@@ -33,7 +33,17 @@ export function PlannedActionSection({
           countryCode={countryCode}
           onCountryCodeChange={onCountryCodeChange}
         />
-        <PlannedActionVolunteerSection form={form} updateField={updateField} validationIssueFields={validationIssueFields} />
+        <ActionTypeChoices
+          plannedObjective={form.plannedObjective}
+          plogging={form.plogging}
+          onChange={(choice) => {
+            if (updateFields) updateFields({ plannedObjective: "nettoyage", plogging: choice === "plogging" });
+            else {
+              updateField("plannedObjective", "nettoyage");
+              updateField("plogging", choice === "plogging");
+            }
+          }}
+        />
       </div>
     </CmmCard>
   );

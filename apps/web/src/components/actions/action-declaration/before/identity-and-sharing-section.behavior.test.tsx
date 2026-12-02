@@ -18,13 +18,18 @@ vi.mock("./ui", () => ({
 vi.mock("../steps/action-organizer-type-choices", () => ({ ActionOrganizerTypeChoices: ({ onChange }: { onChange: (value: string) => void }) => createElement("button", { "data-testid": "organizer-type", onClick: () => onChange("spontaneous") }, "Spontaneous"), getOrganizerFieldPresentation: () => ({ label: "Organisateur", description: "Organisateur de l'action" }) }));
 vi.mock("../steps/action-organizational-relations-section", () => ({
   ActionOrganizationalRelationsSection: () => createElement("output", { "data-testid": "relations" }),
-  shouldShowActionOrganizationalRelations: (form: { associationName?: string }) => Boolean(form.associationName),
 }));
 
-import { IdentityAndSharingSection, VolunteerRegistrationPanel } from "./identity-and-sharing-section";
+import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 
 let host: HTMLDivElement;
 let root: Root;
+function setControlValue(element: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set;
+  setter?.call(element, value);
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+  element.dispatchEvent(new Event("change", { bubbles: true }));
+}
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
@@ -49,7 +54,6 @@ describe("IdentityAndSharingSection organization access", () => {
     vi.spyOn(crypto, "randomUUID").mockReturnValue("8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201");
     const value = props({
       organizationScoped: false,
-      fieldMode: "definition",
       form: { ...initialState, recordType: "action", organizerType: "association", organizerName: "Association principale", volunteersCount: "5" },
     });
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
@@ -58,7 +62,8 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(primaryType).not.toBeNull();
     expect(primarySearch).not.toBeNull();
     expect(primaryType!.value).toBe("association");
-    expect(primaryType!.closest(".grid")).toBe(primarySearch!.closest(".grid"));
+    expect(primaryType!.options[0]?.value).toBe("spontaneous");
+    expect(primaryType!.closest('[data-testid="primary-organizer-card"]')).toBe(primarySearch!.closest('[data-testid="primary-organizer-card"]'));
     expect(Boolean(primaryType!.compareDocumentPosition(primarySearch!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(host.textContent).toContain("Effectif prévu · structure principale");
     expect(host.textContent).toContain("Effectif prévisionnel total : 5");
@@ -70,6 +75,34 @@ describe("IdentityAndSharingSection organization access", () => {
         coorganizers: [expect.objectContaining({ structureKey: "8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201", organizerType: "association" })],
       }),
       volunteersCount: "5",
+    }));
+  });
+
+  it("calculates 60 + 1 participants once and writes the derived count when either source changes", async () => {
+    const updateFields = vi.fn();
+    const value = props({
+      organizationScoped: false,
+      form: {
+        ...initialState,
+        recordType: "action",
+        organizerType: "association",
+        organizerId: "association-main",
+        organizerName: "Association principale",
+        volunteersCount: "61",
+        organizationalRelations: { primaryExpectedParticipants: 60, independentExpectedParticipants: 1 },
+      },
+      updateFields,
+    });
+    await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
+    expect(host.querySelector('[data-testid="expected-participants-total"]')?.textContent).toBe("61");
+    const input = host.querySelector<HTMLInputElement>('[data-testid="primary-organizer-card"] input[type="number"]');
+    expect(input?.value).toBe("60");
+    await act(async () => {
+      setControlValue(input!, "59");
+    });
+    expect(updateFields).toHaveBeenCalledWith(expect.objectContaining({
+      volunteersCount: "60",
+      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 59, independentExpectedParticipants: 1 }),
     }));
   });
 
@@ -91,7 +124,6 @@ describe("IdentityAndSharingSection organization access", () => {
   it("shows the personal account as spontaneous primary organizer without a structure search", async () => {
     const value = props({
       organizationScoped: false,
-      fieldMode: "definition",
       form: { ...initialState, recordType: "action", organizerType: "spontaneous", organizerId: null, volunteersCount: "3" },
     });
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
@@ -101,31 +133,41 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(host.textContent).toContain("Effectif prévisionnel total : 3");
   });
 
-  it("keeps field modes distinct and sends private registration text for invitation access", async () => {
-    await act(async () => root.render(createElement(IdentityAndSharingSection, props({
-      fieldMode: "coordination", embedded: true,
-      form: { ...initialState, organizerType: "company", accessMode: "invite_link", groupJoinEnabled: true },
-    }) as never)));
-    expect(host.textContent).toContain("Partenaires et comptes associés");
-    expect(host.textContent).toContain("Demandes via lien privé.");
-    expect(host.querySelector('[data-testid="private-access"]')).toBeNull();
-    expect(host.querySelector('[data-testid="organizer-type"]')).toBeNull();
+  it("clears the primary structure when switching to spontaneous and preserves the forecast", async () => {
+    const updateFields = vi.fn();
+    const value = props({
+      organizationScoped: false,
+      updateFields,
+      form: {
+        ...initialState,
+        recordType: "action",
+        organizerType: "association",
+        organizerId: "association-1",
+        organizerName: "Association locale",
+        volunteersCount: "61",
+        organizationalRelations: { primaryExpectedParticipants: 60, independentExpectedParticipants: 1 },
+      },
+    });
+    await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
+    const organizerType = host.querySelector<HTMLSelectElement>("#before-organizer-type")!;
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(organizerType), "value")?.set;
+      setter?.call(organizerType, "spontaneous");
+      organizerType.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(updateFields).toHaveBeenLastCalledWith(expect.objectContaining({ organizerType: "spontaneous", organizerId: null }));
+    expect(host.querySelector('[data-testid="expected-participants-total"]')?.textContent).toBe("61");
   });
 
-  it("renders the embedded registration panel for public and private modes", async () => {
-    const updateField = vi.fn();
-    await act(async () => root.render(createElement(VolunteerRegistrationPanel, {
-      form: { ...initialState, accessMode: "public", groupJoinEnabled: false },
-      updateField, userMetadata: { userId: "user-1" }, showGroupJoinHelp: false,
-      onToggleGroupJoinHelp: vi.fn(), embedded: true,
-    })));
-    await act(async () => (host.querySelector('[data-testid="publish-group"]') as HTMLButtonElement).click());
-    expect(updateField).toHaveBeenCalledWith("groupJoinEnabled", true);
-    await act(async () => root.render(createElement(VolunteerRegistrationPanel, {
-      form: { ...initialState, accessMode: "internal", groupJoinEnabled: false },
-      updateField, userMetadata: { userId: "user-1" }, showGroupJoinHelp: false,
-      onToggleGroupJoinHelp: vi.fn(), embedded: true,
-    })));
-    expect(host.textContent).toContain("Les demandes publiques sont désactivées");
+  it("keeps visibility and registrations in the shared participants section", async () => {
+    await act(async () => root.render(createElement(IdentityAndSharingSection, props({
+      embedded: true,
+      form: { ...initialState, organizerType: "company", accessMode: "invite_link", groupJoinEnabled: true },
+    }) as never)));
+    expect(host.textContent).toContain("Participants et équipes");
+    expect(host.textContent).toContain("Visibilité et inscriptions");
+    expect(host.querySelector('[data-testid="private-access"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Demandes via lien privé.");
   });
 });

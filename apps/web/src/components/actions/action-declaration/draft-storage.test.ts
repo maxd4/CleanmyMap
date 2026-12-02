@@ -121,6 +121,28 @@ describe("action declaration draft storage", () => {
     expect(snapshot?.form.collectorsCountProvenance).toBe("user_confirmed");
   });
 
+  it("restores structure-based participant forecasts and their single derived total", () => {
+    installLocalStorage();
+    const draft = createInitialFormState("Alice");
+    draft.volunteersCount = "61";
+    draft.organizationalRelations = {
+      primaryExpectedParticipants: 60,
+      independentExpectedParticipants: 1,
+      coorganizers: [],
+      partners: [],
+    };
+
+    saveDraft(draft, "2026-05-13T10:45:00.000Z");
+
+    const restored = loadDraftSnapshot(createInitialFormState("Fallback"))?.form;
+    expect(restored?.organizationalRelations.primaryExpectedParticipants).toBe(60);
+    expect(restored?.organizationalRelations.independentExpectedParticipants).toBe(1);
+    expect(restored?.volunteersCount).toBe("61");
+    expect(restored?.childrenCount).toBe("");
+    expect(restored?.adultCount).toBe("");
+    expect(restored?.retiredCount).toBe("");
+  });
+
   it("keeps the creation request id when a draft is resumed", () => {
     installLocalStorage();
     const draft = createInitialFormState("Alice");

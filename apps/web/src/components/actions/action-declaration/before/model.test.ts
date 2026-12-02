@@ -46,6 +46,19 @@ describe("sanitizePreActionForm", () => {
     expect(form.organizerId).toBeNull();
   });
 
+  it("derives the total from primary and independent participant counts", () => {
+    const form = createInitialFormState("Maxence", "action");
+    const sanitized = sanitizePreActionForm({
+      ...form,
+      volunteersCount: "60",
+      organizationalRelations: { primaryExpectedParticipants: 60, independentExpectedParticipants: 1 },
+    });
+    expect(sanitized.volunteersCount).toBe("61");
+    expect(sanitized.childrenCount).toBe("");
+    expect(sanitized.adultCount).toBe("");
+    expect(sanitized.retiredCount).toBe("");
+  });
+
   it("removes final harvest fields while keeping expected waste categories", () => {
     const form = createInitialFormState("Maxence", "action");
 

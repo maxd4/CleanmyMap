@@ -57,6 +57,8 @@ describe("EssentialActionSection", () => {
     expect(markup).not.toContain('id="before-latitude"');
     expect(markup).not.toContain('id="before-longitude"');
     expect(markup).toContain('id="before-volunteers-count"');
+    expect(markup).toContain('data-testid="expected-participants-total">0</output>');
+    expect(markup).not.toContain('id="before-volunteers-count" type="number"');
     expect(markup).not.toContain('data-testid="intervention-mode-selector"');
     expect(markup).toContain("Organisation");
     expect(markup).toContain("Visibilité");
