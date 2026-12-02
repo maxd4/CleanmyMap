@@ -14,6 +14,8 @@ function mapManagementParticipants(participants: Array<Record<string, unknown>>)
   return participants.map((participant) => ({ ...participant, composition_eligible: isCachanTicketCompositionEligible({ sourceSystem: participant.source_system as string | null, ticketStatus: participant.ticket_status as string | null, ticketDeleted: Boolean(participant.ticket_deleted), registrationStatus: String(participant.registration_status) }) }));
 }
 
+type TeamProjectionRow = { id: string; division_id: string; team_number: number; public_name: string; composition_state: string; leader_participant_id?: string | null };
+
 /**
  * Organizer-only projection. The caller must have already passed the canonical
  * event-management guard; this projection intentionally contains roster data.
@@ -47,7 +49,7 @@ export async function loadSpogomiManagementProjection(params: {
     teamsQuery = teamsQuery.eq("division_id", effectiveDivisionId);
   }
 
-  const [participants, teams, routes, eventAccess, categoryRules, environmentMappings, registrationReadiness] = await Promise.all([
+  const [participants, teamsWithLeader, routes, eventAccess, categoryRules, environmentMappings, registrationReadiness] = await Promise.all([
     participantsQuery,
     teamsQuery,
     supabase
@@ -71,13 +73,23 @@ export async function loadSpogomiManagementProjection(params: {
     loadSpogomiRegistrationReadiness({ supabase, eventId: event.id }),
   ]);
   if (participants.error) throw participants.error;
-  if (teams.error) throw teams.error;
+  let teamRowsData: TeamProjectionRow[] = (teamsWithLeader.data ?? []) as TeamProjectionRow[];
+  let teamLeaderAvailable = true;
+  if (teamsWithLeader.error && /leader_participant_id|column .* does not exist/i.test(teamsWithLeader.error.message)) {
+    teamLeaderAvailable = false;
+    let fallbackTeamsQuery = supabase.from("spogomi_teams").select("id, division_id, team_number, public_name, composition_state").eq("event_id", event.id).order("team_number");
+    if (effectiveDivisionId) fallbackTeamsQuery = fallbackTeamsQuery.eq("division_id", effectiveDivisionId);
+    const fallbackTeams = await fallbackTeamsQuery;
+    if (fallbackTeams.error) throw fallbackTeams.error;
+    teamRowsData = (fallbackTeams.data ?? []) as TeamProjectionRow[];
+  }
+  if (teamsWithLeader.error && teamLeaderAvailable) throw teamsWithLeader.error;
   if (routes.error) throw routes.error;
   if (eventAccess.error) throw eventAccess.error;
   if (categoryRules.error) throw categoryRules.error;
   if (environmentMappings.error) throw environmentMappings.error;
 
-  const teamRows = (teams.data ?? []) as Array<{ id: string; division_id: string; public_name: string }>;
+  const teamRows = teamRowsData;
   const { teamReferees, refereeCandidates } = await loadSpogomiTeamRefereeState({
     supabase,
     eventId: event.id,
@@ -127,7 +139,8 @@ export async function loadSpogomiManagementProjection(params: {
     event,
     divisions: divisions.data ?? [],
     participants: mapManagementParticipants((participants.data ?? []) as Array<Record<string, unknown>>),
-    teams: teams.data ?? [],
+    teams: teamRowsData,
+    teamLeaderAvailable,
     teamReferees,
     refereeCandidates,
     teamRefereeReadiness,

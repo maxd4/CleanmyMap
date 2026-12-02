@@ -61,6 +61,7 @@ export type WorkspaceData = {
     composition_state: string;
     leader_participant_id?: string | null;
   }>;
+  teamLeaderAvailable?: boolean;
   /** Persisted-only readiness snapshot; composition drafts never rewrite this projection. */
   teamReadiness?: {
     divisionId: string;
@@ -73,6 +74,7 @@ export type WorkspaceData = {
       activeCompetitorIds: string[];
       validation: {
         valid: boolean;
+        verifiedIdentityCount?: number;
         quizProofCount: number;
         teamChallengeSubmitted: boolean;
         teamChallengeDecision: string;

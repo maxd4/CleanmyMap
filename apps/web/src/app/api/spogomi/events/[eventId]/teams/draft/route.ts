@@ -25,6 +25,10 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     if ("response" in authorized) return authorized.response;
     const parsed = await parseJsonBodyWithValidation(request, schema);
     if (!parsed.ok) return parsed.response;
+    if (parsed.data.teams.some((team) => team.leaderParticipantId !== null)) {
+      const leaderSchema = await supabase.from("spogomi_teams").select("leader_participant_id").eq("event_id", authorized.event.id).limit(1);
+      if (leaderSchema.error) return NextResponse.json({ error: "La désignation du chef d’équipe sera disponible après activation du schéma correspondant." }, { status: 503 });
+    }
     const result = await saveSpogomiCompositionDraft({ supabase, event: authorized.event, actorClerkId: access.userId, ...parsed.data });
     return NextResponse.json(result);
   } catch (error) {
