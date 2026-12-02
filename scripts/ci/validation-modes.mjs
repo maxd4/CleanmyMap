@@ -738,6 +738,7 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
         "scripts/ci/check-deploy-candidate.mjs",
         `--sha=${candidateSha || "HEAD"}`,
         `--base-ref=${baseRef}`,
+        ...(domains.bootstrapUnverifiedProductionReference ? ["--bootstrap-unverified-production"] : []),
         ...(domains.publicationReferenceSha ? [`--deployment-ref=${domains.publicationReferenceSha}`] : []),
         ...(domains.publicationProofPath ? [`--deployment-proof=${domains.publicationProofPath}`] : []),
         ...(domains.candidateTreeSha ? [`--candidate-tree=${domains.candidateTreeSha}`] : []),
@@ -790,7 +791,9 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
     estimatedSeconds: 45,
     command: npmCommand("test:regression-gates"),
   });
-  addDeployTargetedVitest(checks, resolveAssociatedWebTestFiles(files));
+  if (!domains.bootstrapUnverifiedProductionReference) {
+    addDeployTargetedVitest(checks, resolveAssociatedWebTestFiles(files));
+  }
   addDeployCheck(checks, {
     id: "typecheck",
     label: "Typecheck Web",
@@ -845,7 +848,15 @@ function addDeployModeChecks({ checks, files, domains, candidateSha, baseRef }) 
     });
   }
   addDeployMigrationChecks({ checks, files, domains });
-  if (domains.deploySmokeRelevant) {
+  if (domains.bootstrapUnverifiedProductionReference) {
+    addDeployCheck(checks, {
+      id: "supabase-migration-preflight",
+      label: "Compatibilité de la file Supabase liée (lecture seule)",
+      estimatedSeconds: 60,
+      command: npmCommand("supabase:migration:preflight", ["--", "--dry-run"]),
+    });
+  }
+  if (domains.deploySmokeRelevant && !domains.bootstrapUnverifiedProductionReference) {
     addDeployCheck(checks, {
       id: "deploy-smoke",
       label: "Smoke Web ciblé",
@@ -879,6 +890,7 @@ function finalizeModeValidationPlan({ normalizedMode, normalizedScope, files, do
       "e2eRelevant",
       "candidateTreeSha",
       "allowDirtyCandidate",
+      "bootstrapUnverifiedProductionReference",
     ].includes(key)),
   );
   return Object.freeze({
@@ -904,6 +916,7 @@ export function createModeValidationPlan({
   publicationProofPath = "",
   candidateTreeSha = "",
   allowDirtyCandidate = false,
+  bootstrapUnverifiedProduction = false,
 } = {}) {
   const input = normalizePlanInput({ mode, candidateScope, changedFiles });
   const domains = {
@@ -913,7 +926,25 @@ export function createModeValidationPlan({
     publicationProofPath,
     candidateTreeSha,
     allowDirtyCandidate,
+    bootstrapUnverifiedProductionReference: bootstrapUnverifiedProduction,
   };
+  if (input.normalizedMode === "DEPLOY" && bootstrapUnverifiedProduction) {
+    Object.assign(domains, {
+      webRelevant: true,
+      webRuntimeRelevant: true,
+      webSourceRelevant: true,
+      buildRelevant: true,
+      securityRelevant: true,
+      regressionRelevant: true,
+      supabaseRelevant: true,
+      migrationRelevant: false,
+      mobileRelevant: false,
+      pythonRelevant: false,
+      e2eRelevant: false,
+      deploySmokeRelevant: false,
+      architectureImportRelevant: false,
+    });
+  }
   const checks = [];
   const deduplicated = [];
   addInitialChecks({ checks, normalizedScope: input.normalizedScope });

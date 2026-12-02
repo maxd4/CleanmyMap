@@ -16,6 +16,10 @@ const REQUIRED_FULL_CHECK_IDS = Object.freeze(
 );
 const DEPLOY_VALIDATION_EVIDENCE_VERSION = 2;
 
+function isCanonicalRepository(value) {
+  return String(value ?? "").toLocaleLowerCase("en-US") === CANONICAL_REPOSITORY.toLocaleLowerCase("en-US");
+}
+
 function checkIds(entries) {
   return Array.isArray(entries)
     ? entries.map((entry) => (typeof entry === "string" ? entry : entry?.id)).filter(Boolean)
@@ -55,6 +59,35 @@ function sameItems(left, right) {
 }
 
 function isVerifiedPublicationReference(reference, validSha) {
+  if (reference?.mode === "BOOTSTRAP_UNVERIFIED_PRODUCTION") {
+    const inspection = reference.vercelInspection;
+    return Boolean(
+      reference.provider === "vercel"
+        && reference.projectName === "web"
+        && reference.rootDirectory === "apps/web"
+        && reference.verified === true
+        && reference.verificationMethod === "vercel-api-readonly-bootstrap-no-git-sha"
+        && reference.projectId
+        && reference.deploymentId
+        && reference.productionAlias === "cleanmymap.fr"
+        && inspection?.verified === true
+        && inspection.projectId === reference.projectId
+        && inspection.projectName === "web"
+        && inspection.rootDirectory === "apps/web"
+        && isCanonicalRepository(inspection.repository)
+        && inspection.deploymentId === reference.deploymentId
+        && inspection.deploymentProjectId === reference.projectId
+        && inspection.target === "production"
+        && inspection.readyState === "READY"
+        && inspection.gitSha === ""
+        && inspection.productionAlias === reference.productionAlias
+        && inspection.alias === reference.productionAlias
+        && inspection.aliasDeploymentId === reference.deploymentId
+        && inspection.aliasProjectId === reference.projectId
+        && inspection.aliasDeletedAt === null
+        && !reference.sha && !reference.proofSha,
+    );
+  }
   return Boolean(
     reference
       && reference.version === 1
@@ -73,7 +106,7 @@ function isVerifiedPublicationReference(reference, validSha) {
       && reference.vercelInspection.projectId === reference.projectId
       && reference.vercelInspection.projectName === "web"
       && reference.vercelInspection.rootDirectory === "apps/web"
-      && reference.vercelInspection.repository === CANONICAL_REPOSITORY
+      && isCanonicalRepository(reference.vercelInspection.repository)
       && reference.vercelInspection.deploymentId === reference.deploymentId
       && reference.vercelInspection.deploymentProjectId === reference.projectId
       && reference.vercelInspection.target === "production"
@@ -152,16 +185,25 @@ export function evaluateReleaseGate({
     && evidence.changedFiles.length > 0
     && typeof evidence.baseRef === "string"
     && evidence.baseRef.length > 0
-    && validSha(evidence.baseSha)
-    && validSha(evidence.productionBaseSha ?? evidence.baseSha)
-    && validSha(evidence.publicationBaseSha ?? evidence.baseSha)
+    && (evidence.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION"
+      ? evidence.baseRef === "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA"
+        && !evidence.baseSha && !evidence.productionBaseSha
+        && validSha(evidence.publicationBaseSha)
+        && isVerifiedPublicationReference(evidence.publicationReference, validSha)
+      : (evidence.baselineMode === "VERIFIED_PRODUCTION" || evidence.baselineMode === undefined)
+        && validSha(evidence.baseSha)
+        && validSha(evidence.productionBaseSha ?? evidence.baseSha)
+        && validSha(evidence.publicationBaseSha ?? evidence.baseSha))
     && validSha(evidence.candidateTreeSha)
     && validSha(evidence.completionTreeSha)
     && evidence.candidateTreeSha === evidence.completionTreeSha
     && evidence.scopeEstablished === true
     && evidence.scopeComplete === true
-    && isVerifiedPublicationReference(evidence.publicationReference, validSha)
-    && evidence.publicationReference.sha === evidence.baseSha
+    && (evidence.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION"
+      ? deployScope?.bootstrapProductionReference === true
+        && deployScope.publicationReference?.deploymentId === evidence.publicationReference?.deploymentId
+      : isVerifiedPublicationReference(evidence.publicationReference, validSha)
+        && evidence.publicationReference.sha === evidence.baseSha)
     && sameItems(evidence.plannedChecks, requiredChecks)
     && Array.isArray(evidence.passed)
     && Array.isArray(evidence.reused)
@@ -176,7 +218,7 @@ export function evaluateReleaseGate({
     && (deployScope.publicationBaseSha ?? deployScope.baseSha) === (evidence.publicationBaseSha ?? evidence.baseSha)
     && sameItems(deployScope.changedFiles, evidence.changedFiles));
   const provenanceVerified = Boolean(
-    provenance?.repository === CANONICAL_REPOSITORY
+    isCanonicalRepository(provenance?.repository)
       && provenance.branch === "main"
       && provenance.originVerified === true
       && (
@@ -236,7 +278,7 @@ function readCandidateProvenance(candidateSha) {
       branch,
       repository,
       originMainSha,
-      originVerified: repository === CANONICAL_REPOSITORY
+      originVerified: isCanonicalRepository(repository)
         && branch === "main"
         && candidateDescendsFromOriginBase,
       candidateDescendsFromOriginBase,
@@ -299,6 +341,7 @@ async function main() {
       changedFiles: evidence.changedFiles,
       publicationReference: evidence.publicationReference,
       dependencyGraphChanged: evidence.dependencyGraphChanged === true,
+      bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",
     })
     : null;
   const deployScope = profile === "deploy" && evidence
@@ -308,6 +351,7 @@ async function main() {
       baseRef: evidence.baseRef,
       publicationReference: evidence.publicationReference,
       candidateScope: deployCandidateScope,
+      bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",
     })
     : null;
   const provenance = readCandidateProvenance(sha);

@@ -7,11 +7,20 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
-import { installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
+import { assertStagedProductionDeploy, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
 const VALIDATION_EVIDENCE_URL = pathToFileURL(join(REPO_ROOT, "scripts", "ci", "validation-evidence.mjs")).href;
+
+test("production deployments are staged without assigning the production domain", () => {
+  assert.equal(assertStagedProductionDeploy("vercel", ["deploy", "--prod", "--skip-domain", "--yes"]), true);
+  assert.throws(
+    () => assertStagedProductionDeploy("vercel", ["deploy", "--prod", "--yes"]),
+    /VERCEL_PRODUCTION_DEPLOY_REQUIRES_SKIP_DOMAIN/,
+  );
+  assert.equal(assertStagedProductionDeploy("vercel", ["deploy", "--target=preview"]), true);
+});
 
 function git(root, args) {
   const env = { ...process.env };

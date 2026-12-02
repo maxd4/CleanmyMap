@@ -93,6 +93,8 @@ const deployEvidence = {
   attestationStatus: "ATTESTED_CANDIDATE",
   baseRef: deployBaseSha,
   baseSha: deployBaseSha,
+  baselineMode: "VERIFIED_PRODUCTION",
+  productionBaseSha: deployBaseSha,
   publicationReference: deployPublicationReference,
   dependencyGraphChanged: false,
   changedFiles: deployChangedFiles,
@@ -117,14 +119,15 @@ const deployScope = {
 };
 
 test("release gate requires exact SHA, clean worktree, and disabled main auto-deployment", () => {
-  assert.equal(evaluateReleaseGate({
+  const result = evaluateReleaseGate({
     evidence,
     current: sha,
     clean: true,
     deploymentEnabled,
     provenance,
     requiredChecks,
-  }).ready, true);
+  });
+  assert.equal(result.ready, true, JSON.stringify(result));
 
   assert.equal(evaluateReleaseGate({
     evidence,
@@ -361,6 +364,91 @@ test("release gate accepts a distinct DEPLOY attestation for the exact Web candi
     deployScope,
   });
   assert.equal(result.ready, true);
+});
+
+test("release gate accepts first-production bootstrap without claiming a historical SHA", () => {
+  const inspection = {
+    verified: true,
+    projectId: "prj_test",
+    projectName: "web",
+    rootDirectory: "apps/web",
+    repository: "maxd4/CleanMyMap",
+    deploymentId: "dpl_legacy_without_sha",
+    deploymentProjectId: "prj_test",
+    target: "production",
+    readyState: "READY",
+    gitSha: "",
+    productionAlias: "cleanmymap.fr",
+    alias: "cleanmymap.fr",
+    aliasDeploymentId: "dpl_legacy_without_sha",
+    aliasProjectId: "prj_test",
+    aliasDeletedAt: null,
+  };
+  const reference = {
+    mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+    provider: "vercel",
+    projectName: "web",
+    rootDirectory: "apps/web",
+    projectId: "prj_test",
+    deploymentId: "dpl_legacy_without_sha",
+    productionAlias: "cleanmymap.fr",
+    verified: true,
+    verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+    vercelInspection: inspection,
+  };
+  const evidence = {
+    ...deployEvidence,
+    baseRef: "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA",
+    baseSha: "",
+    baselineMode: "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+    productionBaseSha: "",
+    publicationBaseSha: sha,
+    publicationReference: reference,
+  };
+  const scope = {
+    ...deployScope,
+    baseSha: "",
+    productionBaseSha: "",
+    publicationBaseSha: sha,
+    publicationReference: reference,
+    bootstrapProductionReference: true,
+  };
+  const bootstrapResult = evaluateReleaseGate({
+    evidence,
+    current: sha,
+    clean: true,
+    deploymentEnabled,
+    provenance,
+    requiredChecks: deployRequiredChecks,
+    profile: "deploy",
+    deployScope: scope,
+  });
+  assert.equal(bootstrapResult.ready, true, JSON.stringify(bootstrapResult));
+});
+
+test("release gate rejects bootstrap evidence that invents or omits legacy production facts", () => {
+  const valid = {
+    mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+    provider: "vercel",
+    projectName: "web",
+    rootDirectory: "apps/web",
+    projectId: "prj_test",
+    deploymentId: "dpl_legacy_without_sha",
+    productionAlias: "cleanmymap.fr",
+    verified: true,
+    verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+    vercelInspection: { ...deployPublicationReference.vercelInspection, gitSha: "", deploymentId: "dpl_legacy_without_sha", aliasDeploymentId: "dpl_legacy_without_sha" },
+  };
+  const invalidCases = [
+    { ...valid, sha: deployBaseSha },
+    { ...valid, vercelInspection: { ...valid.vercelInspection, gitSha: deployBaseSha } },
+    { ...valid, vercelInspection: { ...valid.vercelInspection, aliasDeploymentId: "dpl_another" } },
+  ];
+  for (const reference of invalidCases) {
+    const evidence = { ...deployEvidence, baselineMode: "BOOTSTRAP_UNVERIFIED_PRODUCTION", baseRef: "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA", baseSha: "", productionBaseSha: "", publicationBaseSha: sha, publicationReference: reference };
+    const scope = { ...deployScope, baseSha: "", productionBaseSha: "", publicationBaseSha: sha, publicationReference: reference, bootstrapProductionReference: true };
+    assert.equal(evaluateReleaseGate({ evidence, current: sha, clean: true, deploymentEnabled, provenance, requiredChecks: deployRequiredChecks, profile: "deploy", deployScope: scope }).ready, false);
+  }
 });
 
 test("DEPLOY rejects stale SHA, missing proof, failed build, target errors and empty diff", () => {

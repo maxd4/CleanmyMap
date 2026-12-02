@@ -274,6 +274,37 @@ test("DEPLOY with no exploitable Web diff plans only the provenance gate", () =>
   assert.deepEqual(ids(plan), ["diff-check", "file-naming", "path-integrity", "deploy-candidate"]);
 });
 
+test("bootstrap DEPLOY stays independent of FULL and selects only essential Web controls", () => {
+  const plan = createModeValidationPlan({
+    mode: "DEPLOY",
+    candidateScope: "DYNAMIC_CANDIDATE",
+    candidateSha: "a".repeat(40),
+    baseRef: "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA",
+    bootstrapUnverifiedProduction: true,
+    changedFiles: [
+      "package.json",
+      "package-lock.json",
+      "apps/web/src/app/page.tsx",
+      "apps/web/supabase/migrations/20260101000000_example.sql",
+      "apps/web/src/app/api/actions/route.ts",
+      "e2e/homepage.spec.ts",
+      "apps/mobile/App.tsx",
+      "maintenance/python/src/app.py",
+    ],
+  });
+  const deployIds = ids(plan);
+  for (const id of ["deploy-candidate", "security-secrets", "deploy-web-security", "deploy-regression", "typecheck", "lint", "build", "audit:vercel-ci", "vercel-deploy-preflight", "dependency-audit", "supabase-migration-tree", "supabase-migration-preflight"]) {
+    assert.ok(deployIds.includes(id), `missing bootstrap DEPLOY check ${id}`);
+  }
+  for (const id of ["mobile:typecheck", "mobile:test", "mobile:security", "mobile:lint", "python-tests", "test:e2e", "e2e-artifact-security", "test:coverage", "quality:coverage", "quality:complexity", "quality:mutation", "quality:duplication", "quality:cycles", "vitest-targeted", "deploy-smoke", "action-registrations-contract"]) {
+    assert.equal(deployIds.includes(id), false, `${id} must not run in bootstrap DEPLOY`);
+  }
+  const candidateCheck = plan.checks.find((check) => check.id === "deploy-candidate");
+  assert.ok(candidateCheck.command.args.includes("--bootstrap-unverified-production"));
+  assert.equal(plan.domains.mobileRelevant, false);
+  assert.equal(plan.domains.pythonRelevant, false);
+});
+
 test("FULL runs the equivalent mobile suite once and keeps coverage status separate", () => {
   const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/App.tsx"] });
   const mobileTests = plan.checks.find((check) => check.id === "mobile:test");

@@ -49,6 +49,7 @@ export function parseArgs(argv) {
     baseRef: "",
     deploymentReferenceSha: "",
     deploymentProofPath: "",
+    bootstrapUnverifiedProduction: false,
     autoPublish: false,
     candidateFiles: [],
     publishAttributions: [],
@@ -88,6 +89,8 @@ export function parseArgs(argv) {
       options.deploymentProofPath = arg.slice("--deployment-proof=".length);
     } else if (arg === "--auto-publish") {
       options.autoPublish = true;
+    } else if (arg === "--bootstrap-unverified-production") {
+      options.bootstrapUnverifiedProduction = true;
     } else if (arg === "--candidate-file" && next) {
       options.candidateFiles.push(next);
       index += 1;
@@ -541,6 +544,7 @@ async function runValidationModeAttempt(
         baseRef: options.baseRef,
         deploymentReference: options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null,
         deploymentProof,
+        bootstrapUnverifiedProduction: options.bootstrapUnverifiedProduction,
         candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
@@ -560,6 +564,7 @@ async function runValidationModeAttempt(
       baseRef: deployScope?.baseRef || options.baseRef || options.deploymentReferenceSha || "origin/main",
       publicationReference: deployScope?.publicationReference
         ?? (options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null),
+      bootstrapUnverifiedProduction: deployScope?.bootstrapProductionReference === true,
       publicationProofPath: options.deploymentProofPath,
       dependencyGraphChanged: deployScope?.dependencyGraphChanged,
       candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
@@ -958,6 +963,7 @@ async function runValidationModeAttempt(
         productionBaseSha: deployScope?.productionBaseSha ?? deployScope?.baseSha ?? "",
         publicationBaseSha: deployScope?.publicationBaseSha ?? "",
         publicationReference: deployScope?.publicationReference ?? null,
+        baselineMode: deployScope?.bootstrapProductionReference ? "BOOTSTRAP_UNVERIFIED_PRODUCTION" : "VERIFIED_PRODUCTION",
         dependencyGraphChanged: Boolean(deployScope?.dependencyGraphChanged),
         changedFiles,
         scopeEstablished: Boolean(deployScope?.valid),

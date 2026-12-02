@@ -6,9 +6,11 @@ Guide canonique de validation du dépôt CleanMyMap.
 
 Une commande ne doit jamais être présentée comme « globale » si elle ne couvre qu'une partie du dépôt.
 
-Le workflow CleanMyMap distingue trois modes de validation : `DEVELOPMENT`,
-`FULL` et `RELEASE`. Les tests spécialisés restent des briques appelables
-séparément, pas des modes supplémentaires.
+Le workflow CleanMyMap distingue les modes `DEVELOPMENT`, `FULL`, `DEPLOY` et
+`RELEASE`. DEPLOY valide les exigences essentielles d'un candidat Web pour
+Vercel indépendamment de FULL ; RELEASE accepte une preuve FULL globale ou une
+attestation DEPLOY autonome lorsque la cible est une release Web. Les tests
+spécialisés restent des briques appelables séparément.
 
 Les quality/security gates distinguent `PASS` (aucune anomalie bloquante ni
 avertissement), `PASS_WITH_WARNINGS` (contrôle exécuté, avertissements visibles
@@ -113,9 +115,10 @@ restent informatifs ; une preuve absente ou invalide ne bloque pas la
 publication. Les preuves comportementales, sécurité et intégrité restent
 distinctes et obligatoires selon le contrat.
 Ces preuves autorisent uniquement la publication : elles ne valent pas
-couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. `FULL` et
-`RELEASE` gardent leurs tests et contrôles d'intégration, tandis que la mesure
-de couverture ne bloque pas pendant la suspension. Un échec global
+couverture globale, `INTEGRATION_VALIDATED` ni `RELEASE_READY`. FULL conserve
+ses contrôles globaux ; DEPLOY et RELEASE exigent les contrôles correspondant
+à leurs profils et à la cible, tandis que la mesure V8 reste informative
+pendant la suspension. Un échec global
 préexistant hors périmètre ne bloque une publication incrémentale que si la base
 est vérifiée et l'indépendance du défaut démontrée ; toute régression nouvelle,
 dépendance affectée non validée ou preuve ciblée manquante bloque.
@@ -724,7 +727,7 @@ dev:clean` combine le nettoyage et le redémarrage du développement.
 
 Les contrats communs et les niveaux de preuve restent dans ce fichier. Les procédures spécialisées sont réparties selon leur responsabilité :
 
-- [Exécution et CI](./testing-execution.md) — installation, modes `DEVELOPMENT`/`FULL`/`RELEASE`, sécurité CI, triage et commandes ciblées ;
+- [Exécution et CI](./testing-execution.md) — installation, modes `DEVELOPMENT`/`FULL`/`DEPLOY`/`RELEASE`, sécurité CI, triage et commandes ciblées ;
 - [Qualité et audits](./testing-quality.md) — couverture, croissance, complexité, dead code, mutation, duplication, cycles et Quality Audit ;
 - [Surfaces et intégration](./testing-platforms.md) — regression gates, E2E, TypeScript, build, mobile, QA UI, smoke, Clerk et protocole manuel Actions.
 

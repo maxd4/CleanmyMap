@@ -15,6 +15,10 @@ const CANONICAL_REPOSITORY = "maxd4/CleanmyMap";
 const DEPLOYMENT_REFERENCE_VERSION = 1;
 const VERCEL_API_BASE = "https://api.vercel.com";
 
+function isCanonicalRepository(value) {
+  return String(value ?? "").toLocaleLowerCase("en-US") === CANONICAL_REPOSITORY.toLocaleLowerCase("en-US");
+}
+
 function git(repositoryRoot, args, { allowFailure = false } = {}) {
   try {
     return execFileSync(gitExecutable(), args, {
@@ -108,6 +112,20 @@ function isSharedWebContractPath(file) {
 function normalizePublicationReference({ publicationReference, deploymentReference, deploymentProof } = {}) {
   const source = publicationReference ?? deploymentReference;
   const proof = source?.proof ?? deploymentProof ?? (source && typeof source === "object" ? source : null);
+  if (proof?.mode === "BOOTSTRAP_UNVERIFIED_PRODUCTION") {
+    return {
+      mode: proof.mode,
+      provider: proof.provider ?? "vercel",
+      projectName: proof.projectName ?? "",
+      rootDirectory: proof.rootDirectory ?? "",
+      projectId: proof.projectId ?? "",
+      deploymentId: proof.deploymentId ?? "",
+      productionAlias: proof.productionAlias ?? "",
+      verified: proof.verified === true,
+      verificationMethod: proof.verificationMethod ?? "",
+      vercelInspection: proof.vercelInspection ?? null,
+    };
+  }
   const sha = source?.sha ?? source?.commitSha ?? source?.gitCommitSha
     ?? proof?.sha ?? proof?.commitSha ?? proof?.gitCommitSha ?? "";
   if (!proof || typeof proof !== "object") return null;
@@ -213,7 +231,7 @@ export async function inspectVercelProduction({
         && proof.projectId === project.id
         && project.name === "web"
         && project.rootDirectory === "apps/web"
-        && repository === CANONICAL_REPOSITORY
+        && isCanonicalRepository(repository)
         && deployment.id === proof.deploymentId
         && deployment.projectId === project.id
         && deployment.target === "production"
@@ -255,6 +273,97 @@ export async function inspectVercelProduction({
   }
 }
 
+export async function inspectVercelProductionBootstrap({
+  repositoryRoot,
+  fetchImpl = globalThis.fetch,
+  token = process.env.VERCEL_TOKEN?.trim() || "",
+  projectId = process.env.VERCEL_PROJECT_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.projectId || "",
+  teamId = process.env.VERCEL_ORG_ID?.trim() || readLinkedVercelProject(repositoryRoot)?.orgId || "",
+  productionAlias = "cleanmymap.fr",
+} = {}) {
+  if (!token || typeof fetchImpl !== "function" || !projectId) {
+    return { valid: false, reason: "DEPLOY_VERCEL_AUTH_UNAVAILABLE" };
+  }
+  try {
+    const query = vercelQueryString(teamId);
+    const project = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${query}`, token);
+    const alias = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v4/aliases/${encodeURIComponent(productionAlias)}${query}`, token);
+    const deploymentId = alias?.deploymentId ?? alias?.deployment?.id ?? "";
+    if (!deploymentId) return { valid: false, reason: "DEPLOY_BOOTSTRAP_PRODUCTION_ALIAS_UNRESOLVED" };
+    const deployment = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v13/deployments/${encodeURIComponent(deploymentId)}${query}`, token);
+    const aliases = await fetchVercelJson(fetchImpl, `${VERCEL_API_BASE}/v2/deployments/${encodeURIComponent(deploymentId)}/aliases${query}`, token);
+    const repository = resolveVercelRepository(project, deployment);
+    const deploymentAliases = (Array.isArray(aliases) ? aliases : aliases.aliases ?? [])
+      .map((entry) => typeof entry === "string" ? entry : entry?.alias)
+      .filter(Boolean);
+    const gitSha = deployment.gitSource?.sha ?? deployment.meta?.githubCommitSha ?? deployment.meta?.gitCommitSha
+      ?? deployment.meta?.cleanmymapGitSha ?? "";
+    const inspection = {
+      verified: project.id === projectId
+        && project.name === "web"
+        && project.rootDirectory === "apps/web"
+        && isCanonicalRepository(repository)
+        && deployment.id === deploymentId
+        && deployment.projectId === project.id
+        && deployment.target === "production"
+        && deployment.readyState === "READY"
+        && alias.alias === productionAlias
+        && (alias.projectId ?? project.id) === project.id
+        && (alias.deletedAt ?? null) === null
+        && deploymentAliases.includes(productionAlias)
+        && !gitSha,
+      projectId: project.id ?? "",
+      projectName: project.name ?? "",
+      rootDirectory: project.rootDirectory ?? "",
+      repository,
+      deploymentId: deployment.id ?? "",
+      deploymentProjectId: deployment.projectId ?? "",
+      target: deployment.target ?? "",
+      readyState: deployment.readyState ?? "",
+      gitSha,
+      productionAlias,
+      aliases: deploymentAliases,
+      alias: alias.alias ?? "",
+      aliasDeploymentId: deploymentId,
+      aliasProjectId: alias.projectId ?? project.id ?? "",
+      aliasDeletedAt: alias.deletedAt ?? null,
+      verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+    };
+    if (gitSha) return { valid: false, inspection, reason: "DEPLOY_PRODUCTION_GIT_PROVENANCE_AVAILABLE" };
+    return inspection.verified
+      ? {
+        valid: true,
+        reference: {
+          mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+          provider: "vercel",
+          projectName: "web",
+          rootDirectory: "apps/web",
+          projectId,
+          deploymentId,
+          productionAlias,
+          verified: true,
+          verificationMethod: inspection.verificationMethod,
+          vercelInspection: inspection,
+        },
+        inspection,
+      }
+      : { valid: false, inspection, reason: "DEPLOY_BOOTSTRAP_PRODUCTION_INSPECTION_MISMATCH" };
+  } catch (error) {
+    return {
+      valid: false,
+      reason: "DEPLOY_VERCEL_VERIFICATION_UNAVAILABLE",
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function listCandidateWebFiles(repositoryRoot, candidateSha) {
+  return git(repositoryRoot, ["ls-tree", "-r", "--name-only", candidateSha])
+    .split(/\r?\n/)
+    .filter((file) => file && isWebRelevantFile(file))
+    .sort((left, right) => left.localeCompare(right, "en"));
+}
+
 export async function verifyPublicationReference({
   repositoryRoot,
   candidateSha,
@@ -262,9 +371,34 @@ export async function verifyPublicationReference({
   publicationReference,
   deploymentReference,
   deploymentProof,
+  bootstrapUnverifiedProduction = false,
   vercelClient,
 } = {}) {
   const reference = normalizePublicationReference({ publicationReference, deploymentReference, deploymentProof });
+  if (bootstrapUnverifiedProduction) {
+    if (!reference || reference.mode !== "BOOTSTRAP_UNVERIFIED_PRODUCTION"
+      || reference.provider !== "vercel" || reference.projectName !== "web"
+      || reference.rootDirectory !== "apps/web" || !reference.projectId
+      || !reference.deploymentId || reference.productionAlias !== "cleanmymap.fr"
+      || reference.verified !== true || reference.verificationMethod !== "vercel-api-readonly-bootstrap-no-git-sha"
+      || reference.vercelInspection?.verified !== true || reference.vercelInspection?.gitSha
+      || reference.vercelInspection?.deploymentId !== reference.deploymentId
+      || reference.vercelInspection?.alias !== reference.productionAlias) {
+      return { valid: false, reference, reason: "DEPLOY_BOOTSTRAP_PROOF_INVALID" };
+    }
+    const inspected = vercelClient
+      ? await vercelClient({ proof: reference, bootstrap: true })
+      : await inspectVercelProductionBootstrap({ repositoryRoot, productionAlias: reference.productionAlias });
+    if (!inspected.valid || inspected.reference?.deploymentId !== reference.deploymentId
+      || inspected.inspection?.verified !== true || inspected.inspection?.gitSha) {
+      return { valid: false, reference, reason: inspected.reason ?? "DEPLOY_BOOTSTRAP_PRODUCTION_CHANGED" };
+    }
+    const remoteMainSha = git(repositoryRoot, ["rev-parse", "--verify", "refs/remotes/origin/main"], { allowFailure: true });
+    if (candidateSha !== remoteMainSha) {
+      return { valid: false, reference, reason: "DEPLOY_BOOTSTRAP_CANDIDATE_NOT_PUBLISHED_MAIN" };
+    }
+    return { valid: true, reference, reason: "DEPLOY_BOOTSTRAP_REFERENCE_VERIFIED" };
+  }
   if (!reference || !SHA_PATTERN.test(reference.sha)) {
     return { valid: false, reference, reason: "DEPLOY_PUBLICATION_REFERENCE_UNVERIFIED" };
   }
@@ -322,6 +456,7 @@ export async function resolveDeployCandidate({
   publicationReference = null,
   deploymentReference = null,
   deploymentProof = null,
+  bootstrapUnverifiedProduction = false,
   vercelClient,
   candidateTreeSha = "",
   candidateScope = "WORKTREE",
@@ -384,7 +519,7 @@ export async function resolveDeployCandidate({
   const origin = git(repositoryRoot, ["remote", "get-url", "origin"], { allowFailure: true });
   const repositoryMatch = origin.match(/github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/i);
   result.repository = repositoryMatch?.[1] ?? "";
-  if (result.repository !== CANONICAL_REPOSITORY || result.branch !== "main") {
+  if (!isCanonicalRepository(result.repository) || result.branch !== "main") {
     result.reason = "DEPLOY_PROVENANCE_UNVERIFIED";
     return result;
   }
@@ -402,40 +537,66 @@ export async function resolveDeployCandidate({
   }
   result.publicationBaseSha = publicationBaseSha;
 
-  const publication = verifyPublicationReference({
+  let bootstrapReference = null;
+  if (bootstrapUnverifiedProduction && !publicationReference && !deploymentReference && !deploymentProof) {
+    const inspected = vercelClient
+      ? await vercelClient({ repositoryRoot, bootstrap: true })
+      : await inspectVercelProductionBootstrap({ repositoryRoot });
+    if (!inspected.valid) {
+      result.reason = inspected.reason ?? "DEPLOY_BOOTSTRAP_PRODUCTION_UNVERIFIED";
+      return result;
+    }
+    bootstrapReference = inspected.reference;
+  }
+
+  const publication = await verifyPublicationReference({
     repositoryRoot,
     candidateSha: requestedSha,
     baseRef,
-    publicationReference,
+    publicationReference: bootstrapReference ?? publicationReference,
     deploymentReference,
     deploymentProof,
+    bootstrapUnverifiedProduction,
     vercelClient,
   });
-  const verifiedPublication = await publication;
+  const verifiedPublication = publication;
   result.publicationReference = verifiedPublication.reference;
   if (!verifiedPublication.valid) {
     result.reason = verifiedPublication.reason;
     return result;
   }
-  result.baseSha = verifiedPublication.reference.sha;
-  result.productionBaseSha = result.baseSha;
-  result.baseRef = verifiedPublication.reference.sha;
-
-  result.changedFiles = listDiffFiles(repositoryRoot, result.baseSha, result.candidateTreeSha);
+  if (bootstrapUnverifiedProduction) {
+    result.baseRef = "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA";
+    result.publicationBaseSha = publicationBaseSha;
+    result.bootstrapProductionReference = true;
+    result.changedFiles = listCandidateWebFiles(repositoryRoot, requestedSha);
+  } else {
+    result.baseSha = verifiedPublication.reference.sha;
+    result.productionBaseSha = result.baseSha;
+    result.baseRef = verifiedPublication.reference.sha;
+    result.changedFiles = listDiffFiles(repositoryRoot, result.baseSha, result.candidateTreeSha);
+  }
   result.webChangedFiles = result.changedFiles.filter((file) => isWebRelevantFile(file) || isSharedWebContractPath(file));
   result.unsupportedFiles = result.changedFiles.filter(isUnsupportedDeployPath);
   result.mobileChangedFiles = result.changedFiles.filter((file) => normalizePath(file).startsWith("apps/mobile/"));
   result.e2eChangedFiles = result.changedFiles.filter((file) => normalizePath(file).startsWith("e2e/"));
   result.sharedChangedFiles = result.changedFiles.filter(isSharedWebContractPath);
   result.smokeRelevant = result.changedFiles.some(isSmokeRelevantPath);
-  result.dependencyGraph = resolveDependencyGraphChange({
+  result.dependencyGraph = bootstrapUnverifiedProduction
+    ? {
+      webGraphChanged: result.changedFiles.some(isDependencyAuditRelevantFile),
+      graphChanged: result.changedFiles.some((file) => /(^|\/)package(?:-lock)?\.json$/.test(file)),
+      changedManifestFiles: [],
+      lockfileFiles: result.changedFiles.filter((file) => /(^|\/)package-lock\.json$/.test(file)),
+    }
+    : resolveDependencyGraphChange({
     repositoryRoot,
     baseSha: result.baseSha,
     candidateSha: requestedSha,
     candidateTreeSha: result.candidateTreeSha,
     changedFiles: result.changedFiles,
-  });
-  result.dependencyGraphChanged = result.dependencyGraph.webGraphChanged;
+    });
+  result.dependencyGraphChanged = bootstrapUnverifiedProduction ? false : result.dependencyGraph.webGraphChanged;
   if (result.changedFiles.length === 0) {
     result.reason = "DEPLOY_NO_EXPLOITABLE_DIFF";
     return result;

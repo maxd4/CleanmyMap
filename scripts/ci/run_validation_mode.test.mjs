@@ -38,6 +38,7 @@ test("parses commit-scoped publication attribution independently from candidate 
     baseRef: "",
     deploymentReferenceSha: "",
     deploymentProofPath: "",
+    bootstrapUnverifiedProduction: false,
     autoPublish: false,
     candidateFiles: ["current-lot.ts"],
     publishAttributions: [
@@ -47,6 +48,13 @@ test("parses commit-scoped publication attribution independently from candidate 
     commitMessage: "",
   });
   assert.throws(() => parseArgs(["--publish-attribution", "missing-separator"]), /<commit-sha>=<path>/);
+});
+
+test("parses the explicit bootstrap option without a production SHA or proof file", () => {
+  const parsed = parseArgs(["--mode=DEPLOY", "--bootstrap-unverified-production"]);
+  assert.equal(parsed.bootstrapUnverifiedProduction, true);
+  assert.equal(parsed.deploymentReferenceSha, "");
+  assert.equal(parsed.deploymentProofPath, "");
 });
 
 test("resolves npm through Node and npm-cli.js on Windows", () => {

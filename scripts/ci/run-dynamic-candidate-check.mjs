@@ -439,6 +439,7 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
     }
     let effectiveArguments = commandArguments;
     if (command === "vercel" && commandArguments[0] === "deploy" && commandArguments.includes("--prod")) {
+      assertStagedProductionDeploy(command, commandArguments);
       const evidencePath = path.join(repositoryRoot, "artifacts", "validation", "deploy", `${materialization.candidateSha}.json`);
       if (!fs.existsSync(evidencePath)) throw new Error("VERCEL_DEPLOY_REQUIRES_CURRENT_DEPLOY_VALIDATION");
       const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8"));
@@ -520,6 +521,14 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
     materialization.cleanup(materialization.linkedPaths);
     console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
   }
+}
+
+export function assertStagedProductionDeploy(command, commandArguments = []) {
+  if (command === "vercel" && commandArguments[0] === "deploy" && commandArguments.includes("--prod")
+    && !commandArguments.includes("--skip-domain")) {
+    throw new Error("VERCEL_PRODUCTION_DEPLOY_REQUIRES_SKIP_DOMAIN");
+  }
+  return true;
 }
 
 function validationCampaignName(command, commandArguments) {

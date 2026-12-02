@@ -474,7 +474,7 @@ preuve et par scénario sont instrumentées via `scripts/ci/ci-timing-report.mjs
 et `run-supabase-sql-proof.mjs` dans `GITHUB_STEP_SUMMARY` et les artefacts
 publics expurgés.
 
-### DEPLOY — validation Web rapide pour une demande Vercel
+### DEPLOY — validation Web autonome pour une demande Vercel
 
 Le profil DEPLOY est une attestation distincte de FULL :
 
@@ -482,6 +482,19 @@ Le profil DEPLOY est une attestation distincte de FULL :
 npm run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json>
 npm run release:check -- --sha=<sha-valide> --target=production --profile=deploy
 ```
+
+DEPLOY est indépendant de FULL. Si aucun SHA de la Production active ne peut
+être vérifié, le bootstrap explicite est :
+
+```bash
+npm run checks:deploy -- --bootstrap-unverified-production
+npm run release:check -- --sha=<sha-valide> --target=production --profile=deploy
+```
+
+Le bootstrap vérifie l'alias actif via l'API Vercel, exige l'absence de
+provenance Git et valide l'inventaire Web du candidat publié. Il n'écrit pas de
+référence historique. Ses contrôles couvrent build, sécurité, intégrité,
+configuration Vercel, compatibilité Supabase et tests critiques sélectionnés.
 
 Pour publier automatiquement la candidate validée sur `origin/main`, le
 workflow explicite ajoute une attribution complète des fichiers du chantier :
@@ -518,7 +531,7 @@ Chaque commit de la plage doit avoir une attribution non vide et chaque chemin
 modifié doit appartenir à ses lots attribués ; une attribution manquante,
 étrangère à la plage ou une comparaison impossible arrête la publication.
 
-La preuve Vercel doit identifier le commit Git de la dernière Production
+La preuve Vercel normale identifie le commit Git de la dernière Production
 effectivement vérifiée et contenir `provider=vercel`, `projectName=web`,
 `rootDirectory=apps/web`, `target=production`, `verified=true`, une
 `verificationMethod` explicite, l'identifiant du projet et du déploiement,
@@ -527,12 +540,14 @@ seule via l'API Vercel authentifiée : projet `web`, racine `apps/web`, dépôt
 `maxd4/CleanmyMap`, déploiement actif `production` en état `READY`, SHA Git
 cohérent et alias attaché à ce déploiement. `verified=true` dans le fichier
 local ne constitue jamais une preuve indépendante ; l'absence, l'illisibilité
-ou l'incohérence de la vérification Vercel bloque DEPLOY. Le plan calcule alors
-les changements par `git diff <sha-production-verifie>..<candidate-sha>` sur un
-candidat `main` propre. Une base `--base-ref` arbitraire, plus récente ou
-différente de cette référence est refusée ; une référence absente, non
-ancestrale ou sans preuve de provenance bloque également. Il ne se rabat
-jamais silencieusement sur le contenu vide du worktree après publication.
+ou l'incohérence de la vérification Vercel bloque le mode normal. Le plan
+calcule alors les changements par
+`git diff <sha-production-verifie>..<candidate-sha>` sur un candidat `main`
+propre. Une base `--base-ref` arbitraire, plus récente ou différente de cette
+référence est refusée ; une référence absente, non ancestrale ou sans preuve
+de provenance bloque également le mode normal. Le bootstrap est une option
+séparée et ne se rabat jamais silencieusement sur le contenu vide du worktree
+après publication.
 
 Pour une portée Web exploitable, DEPLOY vérifie l'intégrité du candidat,
 l'audit des secrets, les tests de sécurité et de régression Web, les tests

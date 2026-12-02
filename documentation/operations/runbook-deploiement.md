@@ -17,8 +17,17 @@ lié à `maxdperso/web`) :
 
 ```powershell
 npm run vercel:deploy:preflight -w apps/web -- --mode=source
-vercel deploy --prod --yes --scope maxdperso
+vercel deploy --prod --skip-domain --yes --scope maxdperso
 ```
+
+La première mise en production avec provenance CLI, ou le remplacement d'une
+référence historique non vérifiable, suit ce même chemin staged : `--skip-domain`
+crée un deployment Production sans déplacer l'alias actif. Vérifier son état
+`READY`, le projet/root, les métadonnées de provenance, les endpoints de santé
+et les parcours critiques sur son URL avant `vercel promote <deployment-id>`.
+Promouvoir seulement après ces vérifications. L'ancien alias reste attaché à
+l'ancien deployment jusque-là et celui-ci demeure disponible pour rollback.
+Ne jamais attribuer rétroactivement un SHA au deployment sans provenance.
 
 Un `vercel deploy` sans `.vercelignore` depuis la racine peut dépasser la limite
 d'upload ; un lancement avec `--cwd apps/web` réapplique le `rootDirectory`
@@ -58,14 +67,20 @@ npm run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-
 npm run release:check -- --sha=<sha-candidat> --target=production --profile=deploy
 ```
 
+Si le deployment actif de `cleanmymap.fr` ne possède pas de SHA Git vérifiable,
+utiliser explicitement `npm run checks:deploy -- --bootstrap-unverified-production`.
+Le bootstrap atteste l'alias actif et l'absence de provenance via l'API Vercel,
+sans attribuer de SHA historique. Il valide l'inventaire Web du candidat publié
+sur `origin/main` et reste indépendant de FULL.
+
 En présence de fichiers non suivis étrangers dans le checkout multi-writer,
 exécuter la validation `DEPLOY` et le déploiement CLI exclusivement sur l'arbre
 Git publié (`DYNAMIC_CANDIDATE` sous `artifacts/validation/prepush-candidate/<sha>/`) :
 
 ```powershell
-node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=reuse -- run checks:deploy -- --deployment-ref=<sha-production-verifie> --deployment-proof=<preuve-vercel.json>
+node scripts/ci/run-dynamic-candidate-check.mjs --ref=HEAD --command=npm --dependency-mode=reuse -- run checks:deploy -- --bootstrap-unverified-production
 npm run release:check -- --sha=<sha-candidat> --target=production --profile=deploy
-node scripts/ci/run-dynamic-candidate-check.mjs --ref=<sha-candidat> --command=vercel --dependency-mode=reuse -- deploy --prod --yes --scope maxdperso
+node scripts/ci/run-dynamic-candidate-check.mjs --ref=<sha-candidat> --command=vercel --dependency-mode=reuse -- deploy --prod --skip-domain --yes --scope maxdperso
 ```
 
 Pour une production CLI, ce runner exige la preuve DEPLOY persistée du même SHA
@@ -77,8 +92,13 @@ son `deploymentId` et son alias actif : les quatre métadonnées doivent
 correspondre à la preuve locale validée. L'API Vercel retourne ces valeurs dans
 `meta`; leur absence bloque la provenance. Une ancienne deployment sans
 `gitSource` ni ces métadonnées reste non attestée et ne peut pas être réparée
-rétroactivement. Ne lancer aucune commande CLI `vercel deploy` directe pour
-contourner ce contrôle.
+rétroactivement. Le bootstrap n'utilise aucune référence historique : il prend
+`origin/main` comme base de publication puis valide l'inventaire Web complet du
+candidat publié. Les contrôles essentiels sont build, sécurité, intégrité,
+configuration Vercel, compatibilité Supabase et tests critiques concernés ;
+Mobile, Python, couverture globale, matrice Playwright exhaustive et audit
+architectural restent hors du profil sans lien démontré. Ne lancer aucune
+commande CLI `vercel deploy` directe pour contourner ce contrôle.
 
 Pour une campagne DEPLOY autorisée à publier automatiquement, fournir en plus
 la liste complète des fichiers attribués au chantier courant :
@@ -107,13 +127,13 @@ Le publisher examine les chemins de chaque commit de la plage, même si un
 commit suivant annule un changement. Le diff depuis Production Vercel détermine
 les contrôles DEPLOY, jamais l'attribution des commits du push.
 
-Cette preuve DEPLOY est distincte de FULL, ne couvre que la portée Web
-détectée cumulativement depuis le SHA de Production Vercel effectivement
-vérifié. La preuve JSON doit confirmer le projet `web`, la racine `apps/web`,
-la cible `production`, le commit Git et la méthode de vérification. Une base
-Git arbitraire ou une référence Production non vérifiable bloque la campagne
-et ne peut pas produire `RELEASE_READY: YES`. Cette validation ne déclenche
-aucun deployment.
+Cette preuve DEPLOY est distincte de FULL et couvre le diff Web depuis la
+Production vérifiée lorsque son SHA est attesté. En bootstrap sans provenance,
+elle couvre l'inventaire Web complet du candidat publié sans attribuer de SHA à
+l'ancien deployment. Dans les deux cas, elle confirme le projet `web`, la
+racine `apps/web`, la cible `production` et le commit candidat. DEPLOY produit
+`RELEASE_READY: YES` sans FULL lorsque tous ses contrôles planifiés passent.
+Cette validation ne déclenche aucun deployment.
 Pour une candidate mixte Web/Mobile/E2E, le plan DEPLOY ajoute les contrôles
 correspondant aux chemins affectés ; un changement Web reste nécessaire pour
 qu'une publication DEPLOY soit exploitable. Les périmètres Python, workflows
