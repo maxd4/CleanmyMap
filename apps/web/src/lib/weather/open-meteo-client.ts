@@ -1,4 +1,7 @@
+import { isValidIanaTimeZone } from "@/lib/time/civil-date";
+
 export type OpenMeteoForecastResponse = {
+  timezone?: string;
   current?: {
     temperature_2m?: number | null;
     apparent_temperature?: number | null;
@@ -111,6 +114,7 @@ function normalizeResponse(value: unknown): OpenMeteoForecastResponse {
     : undefined;
 
   return {
+    ...(typeof payload.timezone === "string" ? { timezone: payload.timezone } : {}),
     ...(current
       ? {
           current: {
@@ -258,4 +262,19 @@ export async function fetchOpenMeteoForecast(
     if (forecastCache.get(key) === cacheEntry) forecastCache.delete(key);
     throw error;
   }
+}
+
+/** Resolve the IANA timezone at an action's coordinates using the existing weather provider. */
+export async function resolveTimeZoneAtCoordinates(
+  latitude: number,
+  longitude: number,
+  options: OpenMeteoClientOptions = {},
+): Promise<string | null> {
+  const result = await fetchOpenMeteoForecast(
+    { latitude, longitude, timezone: "auto", forecastDays: 1 },
+    options,
+  );
+  return isValidIanaTimeZone(result.timezone)
+    ? result.timezone
+    : null;
 }

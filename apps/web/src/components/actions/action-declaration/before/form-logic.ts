@@ -20,6 +20,8 @@ export type BeforeValidationField =
   | "meetingTime"
   | "departureTime"
   | "durationMinutes"
+  | "eventStartTime"
+  | "eventEndTime"
   | "volunteersCount"
   | "volunteerParticipation";
 
@@ -52,15 +54,13 @@ export function validateBeforeActionForm(form: FormState): BeforeValidationIssue
   }
   const timeIssues = getTimeContractValidationIssues({
     actionDurationMinutes: duration,
-    startTime: "",
-    endTime: "",
+    startTime: form.eventStartTime,
+    endTime: form.eventEndTime,
     meetingTime: form.meetingTime,
     departureTime: form.departureTime,
   });
   for (const issue of timeIssues) {
-    if (issue.field === "meetingTime" || issue.field === "departureTime" || issue.field === "durationMinutes") {
-      issues.push({ field: issue.field, message: issue.message });
-    }
+    issues.push({ field: issue.field, message: issue.message });
   }
 
   const volunteerForecast = validateVolunteerForecastForm(form);

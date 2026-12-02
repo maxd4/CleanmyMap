@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Navigation } from "lucide-react";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
@@ -8,6 +9,8 @@ import type { FormState } from "../model";
 import { hasValidationIssue, RequiredMark, type BaseSectionProps } from "./section-contract";
 import { SectionHeading } from "./ui";
 import { hasValidCoordinatePair, toOptionalNumber } from "../payload-numbers";
+import { resolveTimeZoneAtCoordinates } from "@/lib/weather/open-meteo-client";
+import { DEFAULT_ACTION_TIME_ZONE } from "@/lib/time/civil-date";
 
 export { hasValidCoordinatePair } from "../payload-numbers";
 
@@ -19,7 +22,26 @@ export function PlannedActionLocationSection({
   hasAttemptedSubmit,
   validationIssueFields,
 }: BaseSectionProps) {
+  const coordinateTimezoneResolutionVersion = useRef(0);
   const hasConfirmedCoordinates = hasValidCoordinatePair(form.latitude, form.longitude);
+  const updateCoordinate = (field: "latitude" | "longitude", value: string) => {
+    updateField(field, value);
+    const latitude = toOptionalNumber(field === "latitude" ? value : form.latitude);
+    const longitude = toOptionalNumber(field === "longitude" ? value : form.longitude);
+    if (latitude === undefined || longitude === undefined) return;
+    const resolutionVersion = ++coordinateTimezoneResolutionVersion.current;
+    void resolveTimeZoneAtCoordinates(latitude, longitude)
+      .then((actionTimezone) => {
+        if (resolutionVersion === coordinateTimezoneResolutionVersion.current) {
+          updateField("actionTimezone", actionTimezone ?? DEFAULT_ACTION_TIME_ZONE);
+        }
+      })
+      .catch(() => {
+        if (resolutionVersion === coordinateTimezoneResolutionVersion.current) {
+          updateField("actionTimezone", DEFAULT_ACTION_TIME_ZONE);
+        }
+      });
+  };
 
   return (
     <section aria-labelledby="before-action-location" className="space-y-3">
@@ -51,10 +73,10 @@ export function PlannedActionLocationSection({
       <CmmDisclosure summary={<ActionFormDisclosureSummary label="Options avancées" detail={hasConfirmedCoordinates ? "coordonnées renseignées" : "coordonnées facultatives"} />} tone="emerald" size="sm">
         <div className="grid gap-4 sm:grid-cols-2">
           <CmmField id="before-latitude" label="Latitude">
-            <CmmInput type="number" step="any" value={form.latitude} onChange={(event) => updateField("latitude", event.target.value)} placeholder="Latitude" />
+            <CmmInput type="number" step="any" value={form.latitude} onChange={(event) => updateCoordinate("latitude", event.target.value)} placeholder="Latitude" />
           </CmmField>
           <CmmField id="before-longitude" label="Longitude">
-            <CmmInput type="number" step="any" value={form.longitude} onChange={(event) => updateField("longitude", event.target.value)} placeholder="Longitude" />
+            <CmmInput type="number" step="any" value={form.longitude} onChange={(event) => updateCoordinate("longitude", event.target.value)} placeholder="Longitude" />
           </CmmField>
         </div>
       </CmmDisclosure>
@@ -69,16 +91,31 @@ export function MeetingLocationFields({
   hasAttemptedSubmit,
   validationIssueFields,
 }: BaseSectionProps) {
+  const timezoneResolutionVersion = useRef(0);
   const missingDeparture = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "departureLocationLabel"));
   const hasConfirmedCoordinates = hasValidCoordinatePair(form.latitude, form.longitude);
   const coordinates = hasConfirmedCoordinates ? { latitude: toOptionalNumber(form.latitude)!, longitude: toOptionalNumber(form.longitude)! } : null;
   const updateDepartureLocation = (value: string, coordinates?: FormState["midRouteCoordinates"]) => {
+    const resolutionVersion = ++timezoneResolutionVersion.current;
     updateFields?.({
       departureLocationLabel: value,
       locationLabel: value,
       latitude: coordinates ? String(coordinates.latitude) : "",
       longitude: coordinates ? String(coordinates.longitude) : "",
+      ...(coordinates ? { actionTimezone: "" } : {}),
     });
+    if (coordinates) {
+      void resolveTimeZoneAtCoordinates(coordinates.latitude, coordinates.longitude)
+        .then((actionTimezone) => {
+          if (resolutionVersion !== timezoneResolutionVersion.current) return;
+          updateFields?.({ actionTimezone: actionTimezone ?? DEFAULT_ACTION_TIME_ZONE });
+        })
+        .catch(() => {
+          if (resolutionVersion === timezoneResolutionVersion.current) {
+            updateFields?.({ actionTimezone: DEFAULT_ACTION_TIME_ZONE });
+          }
+        });
+    }
   };
 
   return (

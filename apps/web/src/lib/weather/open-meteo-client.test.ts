@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearOpenMeteoForecastCache,
   fetchOpenMeteoForecast,
+  resolveTimeZoneAtCoordinates,
 } from "./open-meteo-client";
 
 describe("shared Open-Meteo client", () => {
@@ -34,6 +35,16 @@ describe("shared Open-Meteo client", () => {
       reason: "invalid_response",
     });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("resolves the location timezone from coordinates with the provider auto mode", async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      expect(url).toContain("timezone=auto");
+      return new Response(JSON.stringify({ timezone: "America/Montreal" }), { status: 200 });
+    });
+
+    await expect(resolveTimeZoneAtCoordinates(45.5, -73.56, { fetcher })).resolves.toBe("America/Montreal");
+    expect(fetcher).toHaveBeenCalledOnce();
   });
 
   it("normalizes complete response sections and caches an unexpired request", async () => {

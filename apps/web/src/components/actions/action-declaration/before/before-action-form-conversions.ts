@@ -121,8 +121,9 @@ function buildBeforeActionLocationFields(
 function buildBeforeActionTimingFields(
   action: Awaited<ReturnType<typeof fetchActionById>>,
   hydrated: FormState,
-): Pick<FormState, "eventStartTime" | "eventEndTime" | "volunteersCount" | "durationMinutes"> {
+): Pick<FormState, "actionTimezone" | "eventStartTime" | "eventEndTime" | "volunteersCount" | "durationMinutes"> {
   return {
+    actionTimezone: action.actionTimezone ?? hydrated.actionTimezone,
     eventStartTime: action.eventStartTime ?? hydrated.eventStartTime,
     eventEndTime: action.eventEndTime ?? hydrated.eventEndTime,
     volunteersCount: typeof action.preparationData?.volunteersExpected === "number" ? String(action.preparationData.volunteersExpected) : "",

@@ -188,7 +188,7 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html).not.toContain("Stockage précis ; affichage métier");
   });
 
-  it("does not render hidden legacy global-hour values", () => {
+  it("keeps existing global-hour values editable in a collapsed legacy panel", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.eventStartTime = "25:00";
     form.eventEndTime = "10:00";
@@ -201,8 +201,10 @@ describe("ActionBeforeDeclarationForm", () => {
       }),
     );
 
-    expect(html).not.toContain("Les horaires doivent respecter le format HH:MM.");
-    expect(html).not.toContain("25:00");
+    expect(html).toContain("Créneau global enregistré");
+    expect(html).toContain('id="before-action-event-start"');
+    expect(html).toContain('value="25:00"');
+    expect(html).toContain('id="before-action-event-end"');
   });
 
   it("keeps expected waste optional and derives safety guidance from the catalog", () => {

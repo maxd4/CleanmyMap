@@ -120,6 +120,7 @@ describe("pre-action temporal validation", () => {
 
     expect(validateBeforeActionForm(form).map((issue) => issue.field)).toEqual([
       "departureTime",
+      "durationMinutes",
     ]);
 
     form.departureTime = "09:30";
@@ -137,15 +138,34 @@ describe("pre-action temporal validation", () => {
     expect(validateBeforeActionForm(form)).toEqual([]);
   });
 
-  it("does not block an edit on hidden legacy global-window values", () => {
+  it("validates preserved global-window values before sending the unchanged payload", () => {
     const form = buildValidPreActionForm();
     form.eventStartTime = "25:00";
     form.eventEndTime = "08:00";
     form.durationMinutes = "1500";
 
-    expect(validateBeforeActionForm(form).map((issue) => issue.field)).toContain("durationMinutes");
-    expect(validateBeforeActionForm(form).map((issue) => issue.field)).not.toContain("eventStartTime");
-    expect(validateBeforeActionForm(form).map((issue) => issue.field)).not.toContain("eventEndTime");
+    expect(validateBeforeActionForm(form).map((issue) => issue.field)).toEqual([
+      "durationMinutes",
+      "eventStartTime",
+    ]);
+  });
+
+  it("preserves the saved timezone and global window in the edit payload", () => {
+    const form = buildValidPreActionForm();
+    form.actionTimezone = "America/Montreal";
+    form.eventStartTime = "08:30";
+    form.eventEndTime = "11:00";
+
+    const payload = buildBeforeActionPayload({
+      form,
+      userMetadata: { userId: "user-creator" },
+    });
+
+    expect(payload).toMatchObject({
+      actionTimezone: "America/Montreal",
+      eventStartTime: "08:30",
+      eventEndTime: "11:00",
+    });
   });
 });
 

@@ -21,7 +21,9 @@ const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
   arrivalLocationLabel: "before-arrival-location",
   meetingTime: "before-meeting-time",
   departureTime: "before-departure-time",
-  durationMinutes: "before-duration-minutes",
+  durationMinutes: "before-duration-minutes-hours",
+  eventStartTime: "before-action-event-start",
+  eventEndTime: "before-action-event-end",
   volunteersCount: "before-volunteers-count",
   volunteerParticipation: "before-volunteer-participation",
 };

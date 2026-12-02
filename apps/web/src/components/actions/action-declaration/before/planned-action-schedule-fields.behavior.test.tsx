@@ -42,4 +42,16 @@ describe("ScheduleFields duration controls", () => {
     act(() => hours!.dispatchEvent(new Event("change", { bubbles: true })));
     expect(updateField).toHaveBeenLastCalledWith("durationMinutes", "60");
   });
+
+  it("allows clearing an entered one-hour duration instead of converting it to zero", () => {
+    const form: FormState = { ...createInitialFormState("Alice"), durationMinutes: "60" };
+    const updateField = vi.fn();
+    act(() => root.render(<ScheduleFields form={form} updateField={updateField} validationIssueFields={[]} />));
+    const hours = host.querySelector<HTMLInputElement>("#before-duration-minutes-hours")!;
+
+    act(() => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(hours, ""));
+    act(() => hours.dispatchEvent(new Event("change", { bubbles: true })));
+
+    expect(updateField).toHaveBeenLastCalledWith("durationMinutes", "");
+  });
 });

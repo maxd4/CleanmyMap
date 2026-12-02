@@ -174,6 +174,7 @@ describe("before-action resume hydration", () => {
       organizerName: "Association locale",
       organizerAccounts: ["user-organizer", "user-organizer"],
       actionDate: "2026-10-09",
+      actionTimezone: "America/Montreal",
       locationLabel: "Paris",
       departureLocationLabel: null,
       arrivalLocationLabel: "Ancienne arrivée",
@@ -200,6 +201,7 @@ describe("before-action resume hydration", () => {
     expect(form.latitude).toBe("48.85");
     expect(form.longitude).toBe("2.35");
     expect(form.actionDate).toBe("2026-10-09");
+    expect(form.actionTimezone).toBe("America/Montreal");
     expect(form.eventStartTime).toBe("09:00");
     expect(form.eventEndTime).toBe("11:00");
     expect(form.durationMinutes).toBe("60");
