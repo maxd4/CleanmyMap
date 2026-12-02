@@ -35,6 +35,23 @@ describe("ActionPreparationData preparation extensions", () => {
     expect(normalizeActionPreparationContract({ organizationalRelations: { partners: [{ organizerType: "school", name: "École", role: "admin" }] } })).toEqual({});
   });
 
+  it("preserves stable coorganizer keys and bounded expected headcounts", () => {
+    const key = "71c7013e-ace8-4a82-bf27-108f9b1d995e";
+    expect(normalizeActionOrganizationalRelations({
+      primaryExpectedParticipants: 4,
+      independentExpectedParticipants: 2,
+      coorganizers: [
+        { structureKey: key, organizerType: "association", organizerId: "association-verified", name: " Collectif local ", expectedParticipants: 3 },
+        { structureKey: key, organizerType: "school", organizerId: null, name: "Duplicate key", expectedParticipants: 9 },
+        { structureKey: "invalid", organizerType: "school", organizerId: null, name: "Invalid key", expectedParticipants: 1 },
+      ],
+    })).toEqual({
+      primaryExpectedParticipants: 4,
+      independentExpectedParticipants: 2,
+      coorganizers: [{ structureKey: key, organizerType: "association", organizerId: "association-verified", name: "Collectif local", expectedParticipants: 3 }],
+    });
+  });
+
   it("bounds and deduplicates structured checklist items without converting prose", () => {
     expect(normalizePreparationChecklist([
       { key: "materials_checked", label: " Matériel vérifié ", checked: false },

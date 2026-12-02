@@ -5,7 +5,8 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
-import { listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceEntry, mutateActionAttendanceTeam } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
+import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.object({
   requestId: z.string().uuid(),
-  operation: z.enum(["add", "rename", "delete", "link", "mark", "team_create", "team_rename", "team_delete", "member_assign", "leader_set"]),
+  operation: z.enum(["add", "rename", "delete", "link", "mark", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]),
   entryId: z.string().uuid().nullable().optional(),
   expectedRevision: z.number().int().positive().nullable().optional(),
   displayLabel: z.string().max(320).optional(),
@@ -27,9 +28,11 @@ const mutationSchema = z.object({
   attendanceStatus: z.enum(["unknown", "present", "absent"]).optional(),
   teamId: z.string().uuid().optional(),
   targetTeamId: z.string().uuid().nullable().optional(),
-  expectedRevisions: z.array(z.object({ teamId: z.string().uuid(), revision: z.number().int().positive() })).max(2).optional(),
+  expectedRevisions: z.array(z.object({ teamId: z.string().uuid(), revision: z.number().int().positive() })).max(1000).optional(),
   teamName: z.string().max(160).optional(),
   leaderEntryId: z.string().uuid().nullable().optional(),
+  structureKey: z.string().uuid().nullable().optional(),
+  assignments: z.array(z.object({ entryId: z.string().uuid(), targetTeamId: z.string().uuid().nullable() })).max(500).optional(),
 });
 
 function privateJson(body: unknown, status = 200) {
@@ -74,10 +77,17 @@ export async function GET(request: Request, context: Context) {
       listActionAttendanceTeams(access.supabase, access.action.id),
       loadActionRegistrationProjectionForAction(access.supabase, access.action.id),
     ]);
+    const relations = normalizeActionOrganizationalRelations(access.action.preparation_data?.organizationalRelations);
+    const structures = [
+      { structureKey: "00000000-0000-4000-8000-000000000001", name: access.action.organizer_name ?? "Structure principale", organizerType: access.action.organizer_type ?? null, organizerId: access.action.organizer_id ?? null, expectedParticipants: relations?.primaryExpectedParticipants ?? 0, isPrimary: true, isIndependent: false },
+      ...(relations?.coorganizers ?? []).map((structure) => ({ structureKey: structure.structureKey, name: structure.name, organizerType: structure.organizerType, organizerId: structure.organizerId, expectedParticipants: structure.expectedParticipants, isPrimary: false, isIndependent: false })),
+      { structureKey: "00000000-0000-4000-8000-000000000002", name: "Participants indépendants", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
+    ];
     return privateJson({
       actionId: access.action.id,
       entries,
       teams,
+      structures,
       registrations,
       declared: {
         total: access.action.volunteers_count ?? null,
@@ -98,14 +108,15 @@ export async function POST(request: Request, context: Context) {
   const parsed = mutationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return privateJson({ error: "Paramètres invalides.", details: parsed.error.flatten().fieldErrors }, 400);
   const input = parsed.data;
-  const teamOperation = input.operation.startsWith("team_") || input.operation === "member_assign" || input.operation === "leader_set";
-  if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
+  const teamOperation = input.operation.startsWith("team_") || input.operation === "member_assign" || input.operation === "member_assign_many" || input.operation === "leader_set";
+  if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
     return privateJson({ error: "Les paramètres de cette opération sont incomplets." }, 400);
   }
   if (teamOperation && ((input.operation === "team_create" && !input.teamName)
     || (["team_rename", "team_delete", "leader_set"].includes(input.operation) && !input.teamId)
     || (input.operation === "team_rename" && !input.teamName)
-    || (input.operation === "member_assign" && (!input.entryId || input.targetTeamId === undefined)))) {
+    || (input.operation === "member_assign" && (!input.entryId || input.targetTeamId === undefined))
+    || (input.operation === "member_assign_many" && !input.assignments?.length))) {
     return privateJson({ error: "Les paramètres de cette opération d’équipe sont incomplets." }, 400);
   }
   if (input.operation === "rename" && !input.displayLabel) return privateJson({ error: "Le libellé est requis." }, 400);
@@ -117,6 +128,18 @@ export async function POST(request: Request, context: Context) {
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
     const clerkUserId = input.clerkUserId?.trim();
+    if (input.operation === "assign_structure") {
+      if (input.structureKey === undefined) return privateJson({ error: "La structure de destination est requise." }, 400);
+      const entry = await assignActionAttendanceStructure(access.supabase, {
+        actionId: access.action.id,
+        actorClerkId: auth.userId,
+        requestId: input.requestId,
+        entryId: input.entryId!,
+        expectedRevision: input.expectedRevision!,
+        structureKey: input.structureKey,
+      });
+      return privateJson({ entry });
+    }
     if ((input.operation === "add" && clerkUserId) || input.operation === "link") {
       if (!clerkUserId?.startsWith("user_")) return privateJson({ error: "Le compte Clerk est invalide." }, 400);
       try {
@@ -130,11 +153,21 @@ export async function POST(request: Request, context: Context) {
     if (clerkUserId) payload.clerk_user_id = clerkUserId;
     if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
     if (teamOperation) {
+      if (input.operation === "member_assign_many") {
+        const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          expectedRevisions: input.expectedRevisions,
+          assignments: input.assignments,
+        });
+        return privateJson({ teamMutation });
+      }
       const teamMutation = await mutateActionAttendanceTeam(access.supabase, {
         actionId: access.action.id,
         actorClerkId: auth.userId,
         requestId: input.requestId,
-        operation: input.operation as "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set",
+        operation: input.operation as "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set",
         teamId: input.teamId,
         entryId: input.entryId,
         targetTeamId: input.targetTeamId,

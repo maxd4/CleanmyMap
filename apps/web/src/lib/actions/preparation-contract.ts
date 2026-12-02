@@ -282,11 +282,21 @@ export type ActionOrganizationalPartner = {
   name: string;
   role: "material" | "logistics" | "funding" | "participants" | "other";
 };
+export type ActionCoorganizingStructure = {
+  structureKey: string;
+  organizerType: Exclude<OrganizerType, "spontaneous">;
+  organizerId: string | null;
+  name: string;
+  expectedParticipants: number;
+};
 export type ActionParticipantOrigin = { category: string };
 export type ActionOrganizationalRelations = {
   initiator?: ActionOrganizationalInitiator;
   partners?: ActionOrganizationalPartner[];
   participantOrigins?: ActionParticipantOrigin[];
+  coorganizers?: ActionCoorganizingStructure[];
+  primaryExpectedParticipants?: number;
+  independentExpectedParticipants?: number;
 };
 
 const PARTNER_ROLES = new Set(["material", "logistics", "funding", "participants", "other"]);
@@ -325,6 +335,26 @@ export function normalizeActionOrganizationalRelations(value: unknown): ActionOr
       return [{ category: normalized }];
     }).slice(0, 12);
     if (participantOrigins.length) result.participantOrigins = participantOrigins;
+  }
+  for (const field of ["primaryExpectedParticipants", "independentExpectedParticipants"] as const) {
+    const count = source[field];
+    if (typeof count === "number" && Number.isInteger(count) && count >= 0 && count <= 10000) result[field] = count;
+  }
+  if (Array.isArray(source.coorganizers)) {
+    const seenKeys = new Set<string>();
+    const coorganizers = source.coorganizers.flatMap((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+      const candidate = item as Record<string, unknown>;
+      const structureKey = typeof candidate.structureKey === "string" ? candidate.structureKey.trim() : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(structureKey) || seenKeys.has(structureKey)) return [];
+      if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string") return [];
+      const name = candidate.name.trim().slice(0, 120);
+      const expectedParticipants = candidate.expectedParticipants;
+      if (!name || typeof expectedParticipants !== "number" || !Number.isInteger(expectedParticipants) || expectedParticipants < 0 || expectedParticipants > 10000) return [];
+      seenKeys.add(structureKey);
+      return [{ structureKey, organizerType: candidate.organizerType, organizerId: typeof candidate.organizerId === "string" && candidate.organizerId.trim() ? candidate.organizerId.trim() : null, name, expectedParticipants }];
+    }).slice(0, 9);
+    if (coorganizers.length) result.coorganizers = coorganizers;
   }
   return Object.keys(result).length ? result : undefined;
 }

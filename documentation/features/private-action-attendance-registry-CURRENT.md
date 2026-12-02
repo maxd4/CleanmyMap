@@ -46,6 +46,21 @@ direct au navigateur. Les nombres attendues/présentes/absentes/à confirmer d�
 équipe dérivent de ses membres actifs et ne modifient pas les compteurs globaux.
 Les équipes n’ajoutent aucun droit, participation finale, classement ni XP.
 
+## Structures et effectifs prévisionnels
+
+Le formulaire conserve la structure principale en premier, puis des structures
+coorganisatrices ordonnées avec une clé UUID stable, ainsi qu’une catégorie de
+participants indépendants. L’effectif total déclaré est dérivé de ces groupes.
+Après sauvegarde, le registre privé crée des emplacements prévisionnels
+inconnus, stables par action, structure et ordinal. Ils n’ont aucun compte lié
+et ne créent ni inscription confirmée, ni présence, ni participation finale.
+Une réduction d’effectif ne retire que les emplacements encore vierges; une
+entrée renommée, liée, pointée ou déplacée est conservée. L’affectation à une
+structure et les mutations d’équipes vérifient l’autorisation côté serveur,
+révision, portée de l’action, idempotence et audit. Une équipe peut mélanger
+plusieurs structures; la structure et l’équipe restent deux relations
+distinctes.
+
 ## Identités et liaison
 
 L’organisateur peut saisir librement une identité sous un seul libellé

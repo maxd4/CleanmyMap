@@ -45,6 +45,34 @@ function props(overrides: Record<string, unknown> = {}) {
 }
 
 describe("IdentityAndSharingSection organization access", () => {
+  it("shows the primary structure before optional co-organizers and derives the forecast total", async () => {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue("8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201");
+    const value = props({
+      organizationScoped: false,
+      fieldMode: "definition",
+      form: { ...initialState, recordType: "action", organizerType: "association", organizerName: "Association principale", volunteersCount: "5" },
+    });
+    await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
+    const primaryType = host.querySelector<HTMLSelectElement>("#before-organizer-type");
+    const primarySearch = host.querySelector('[data-testid="organizer-choice"]');
+    expect(primaryType).not.toBeNull();
+    expect(primarySearch).not.toBeNull();
+    expect(primaryType!.value).toBe("association");
+    expect(primaryType!.closest(".grid")).toBe(primarySearch!.closest(".grid"));
+    expect(Boolean(primaryType!.compareDocumentPosition(primarySearch!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(host.textContent).toContain("Effectif prévu · structure principale");
+    expect(host.textContent).toContain("Effectif prévisionnel total : 5");
+    await act(async () => (host.querySelector('[aria-label="Ajouter une structure coorganisatrice"]') as HTMLButtonElement).click());
+    expect(value.updateFields).toHaveBeenCalledWith(expect.objectContaining({
+      organizationalRelations: expect.objectContaining({
+        primaryExpectedParticipants: 5,
+        independentExpectedParticipants: 0,
+        coorganizers: [expect.objectContaining({ structureKey: "8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201", organizerType: "association" })],
+      }),
+      volunteersCount: "5",
+    }));
+  });
+
   it("renders organization-scoped controls and applies explicit organizer and access choices", async () => {
     const value = props();
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));

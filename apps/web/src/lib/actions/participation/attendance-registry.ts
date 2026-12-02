@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 
 export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "link" | "mark";
-export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set";
+export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set";
+export type AttendanceTeamBatchAssignment = { entryId: string; targetTeamId: string | null };
 
 export type AttendanceRegistryMutation = {
   actionId: string;
@@ -13,6 +14,27 @@ export type AttendanceRegistryMutation = {
   expectedRevision?: number | null;
   payload?: Record<string, string | null>;
 };
+
+export async function assignActionAttendanceStructure(
+  supabase: SupabaseClient,
+  params: { actionId: string; actorClerkId: string; requestId: string; entryId: string; expectedRevision: number; structureKey: string | null },
+): Promise<ActionAttendanceEntryRow> {
+  const result = await supabase.rpc("assign_action_attendance_structure", {
+    p_action_id: params.actionId,
+    p_actor_clerk_id: params.actorClerkId,
+    p_request_id: params.requestId,
+    p_entry_id: params.entryId,
+    p_expected_revision: params.expectedRevision,
+    p_structure_key: params.structureKey,
+  });
+  if (result.error) {
+    const error = new Error(result.error.message);
+    if ("code" in result.error) Object.assign(error, { code: result.error.code });
+    throw error;
+  }
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance structure assignment returned an invalid result.");
+  return result.data as ActionAttendanceEntryRow;
+}
 
 export type AttendanceTeamMutation = {
   actionId: string;
@@ -32,7 +54,7 @@ export async function listActionAttendanceEntries(
 ): Promise<ActionAttendanceEntryRow[]> {
   const result = await supabase
     .from("action_attendance_entries")
-    .select("id, action_id, display_label, clerk_user_id, provenance, attendance_status, observed_at, created_by, created_at, updated_at, updated_by, revision, deleted_at, deleted_by")
+    .select("id, action_id, display_label, clerk_user_id, provenance, attendance_status, observed_at, created_by, created_at, updated_at, updated_by, revision, planning_structure_key, planning_slot_ordinal, is_planned_slot, deleted_at, deleted_by")
     .eq("action_id", actionId)
     .is("deleted_at", null)
     .order("created_at", { ascending: true })
@@ -110,5 +132,25 @@ export async function mutateActionAttendanceTeam(
     throw error;
   }
   if (!result.data || typeof result.data !== "object") throw new Error("Attendance team mutation returned an invalid result.");
+  return result.data as Record<string, unknown>;
+}
+
+export async function mutateActionAttendanceTeamBatch(
+  supabase: SupabaseClient,
+  mutation: { actionId: string; actorClerkId: string; requestId: string; expectedRevisions?: Array<{ teamId: string; revision: number }>; assignments: AttendanceTeamBatchAssignment[] },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("mutate_action_attendance_team_batch", {
+    p_action_id: mutation.actionId,
+    p_actor_clerk_id: mutation.actorClerkId,
+    p_request_id: mutation.requestId,
+    p_assignments: mutation.assignments ?? [],
+    p_expected_revisions: mutation.expectedRevisions ?? [],
+  });
+  if (result.error) {
+    const error = new Error(result.error.message);
+    if ("code" in result.error) Object.assign(error, { code: result.error.code });
+    throw error;
+  }
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance team batch returned an invalid result.");
   return result.data as Record<string, unknown>;
 }

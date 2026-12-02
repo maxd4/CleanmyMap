@@ -86,7 +86,7 @@ export type ActionAttendanceEntryRow = {
   action_id: string;
   display_label: string;
   clerk_user_id: string | null;
-  provenance: "confirmed_registration" | "organizer_entry" | "organizer_link" | "member_claim";
+  provenance: "confirmed_registration" | "organizer_entry" | "organizer_link" | "member_claim" | "planned_slot";
   attendance_status: "unknown" | "present" | "absent";
   observed_at: string | null;
   created_by: string;
@@ -94,6 +94,9 @@ export type ActionAttendanceEntryRow = {
   updated_at: string;
   updated_by: string;
   revision: number;
+  planning_structure_key: string | null;
+  planning_slot_ordinal: number | null;
+  is_planned_slot: boolean;
   deleted_at: string | null;
   deleted_by: string | null;
 };

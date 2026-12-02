@@ -5,6 +5,7 @@ export type AttendanceRegistrySnapshot = {
   actionId: string;
   entries: ActionAttendanceEntryRow[];
   teams: ActionAttendanceTeamSnapshot[];
+  structures: ActionAttendanceStructureSnapshot[];
   registrations: ActionRegistrationProjectionRecord[];
   declared: {
     total: number | null;
@@ -15,9 +16,19 @@ export type AttendanceRegistrySnapshot = {
   canMarkPresent: boolean;
 };
 
+export type ActionAttendanceStructureSnapshot = {
+  structureKey: string;
+  name: string;
+  organizerType: string | null;
+  organizerId: string | null;
+  expectedParticipants: number;
+  isPrimary: boolean;
+  isIndependent: boolean;
+};
+
 export type AttendanceRegistryMutationRequest = {
   requestId: string;
-  operation: "add" | "rename" | "delete" | "link" | "mark" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set";
+  operation: "add" | "rename" | "delete" | "link" | "mark" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many";
   entryId?: string;
   expectedRevision?: number;
   displayLabel?: string;
@@ -28,6 +39,8 @@ export type AttendanceRegistryMutationRequest = {
   expectedRevisions?: Array<{ teamId: string; revision: number }>;
   teamName?: string;
   leaderEntryId?: string | null;
+  structureKey?: string | null;
+  assignments?: Array<{ entryId: string; targetTeamId: string | null }>;
 };
 
 export class AttendanceRegistryHttpError extends Error {

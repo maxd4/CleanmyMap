@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardList, Users } from "lucide-react";
-import { SPONTANEOUS_PENDING_ORGANIZER_LABEL } from "@/lib/actions/organizer-type";
+import { ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL } from "@/lib/actions/organizer-type";
 import { OrganizerCombobox } from "@/components/actions/organizer-combobox";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
@@ -20,8 +20,9 @@ import { FieldShell, GroupJoinPublishCard, SectionLabel } from "./ui";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { PrivateActionAccessSection } from "./private-action-access-section";
 import { ACTION_FIELD_ROLE_OPTIONS, normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { ActionOrganizerTypeChoices, getOrganizerFieldPresentation } from "../steps/action-organizer-type-choices";
+import { getOrganizerFieldPresentation } from "../steps/action-organizer-type-choices";
 import { ActionOrganizationalRelationsSection, shouldShowActionOrganizationalRelations } from "../steps/action-organizational-relations-section";
+import { ActionOrganizingStructuresSection } from "../steps/action-organizing-structures-section";
 
 type IdentityAndSharingSectionProps = BaseSectionProps & {
   userMetadata: {
@@ -82,6 +83,7 @@ export function IdentityAndSharingSection({
           organizationScoped={organizationScoped}
           organizationName={organizationName}
         /> : null}
+        {fieldMode !== "coordination" && form.recordType === "action" ? <ActionOrganizingStructuresSection form={form} updateFields={updateFields} userMetadata={userMetadata} isExistingAction={isExistingAction} /> : null}
         {fieldMode !== "definition" && shouldShowActionOrganizationalRelations(form) ? <ActionOrganizationalRelationsSection form={form} updateField={updateField} /> : null}
 
         {fieldMode !== "definition" ? <AssociatedAccountsFields
@@ -182,18 +184,16 @@ function IdentityFieldGrid({
         </div>
       </div>
 
-      <div className="min-w-0 md:col-span-2">
-        {organizationScoped ? <div className="h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-950" aria-label="Type d’organisation vérifiée">Entreprise vérifiée</div> : <ActionOrganizerTypeChoices
-          value={form.organizerType}
-          onChange={(organizerType) => updateField("organizerType", organizerType)}
-          required
-          invalid={missingOrganizerType}
-          describedBy={missingOrganizerType ? "before-organizer-type-error" : undefined}
-        />}
+      <div className="min-w-0">
+        {organizationScoped ? <div className="h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-950" aria-label="Type d’organisation vérifiée">Entreprise vérifiée</div> : <label className="block text-sm font-semibold text-slate-800" htmlFor="before-organizer-type">Type de structure
+          <select id="before-organizer-type" value={form.organizerType} onChange={(event) => updateField("organizerType", event.target.value as FormState["organizerType"])} required aria-invalid={missingOrganizerType} aria-describedby={missingOrganizerType ? "before-organizer-type-error" : undefined} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950">
+            {ORGANIZER_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>}
         {missingOrganizerType ? <span id="before-organizer-type-error" className="block text-xs font-medium text-rose-700">Sélectionnez un type de structure.</span> : null}
       </div>
 
-      <div className="min-w-0 md:col-span-2">
+      <div className="min-w-0">
         {organizationScoped ? <FieldShell label={organizerPresentation.label}><input id="before-organizer-structure" value={organizationName ?? organizerName} readOnly aria-readonly="true" className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-950" /></FieldShell> : <OrganizerCombobox
           id="before-organizer-structure"
           organizerType={form.organizerType}

@@ -1,5 +1,18 @@
 # Organisations entreprise — CURRENT
 
+## Coorganisation et bilan collectif
+
+Les structures coorganisatrices vérifiées sont incluses dans
+la projection privée du bilan collectif de leur organisation, sous réserve
+d’une adhésion active et des contrôles de périmètre habituels. Une saisie libre sans référence vérifiée ne confère pas d’accès. La structure
+principale conserve seule la quote-part organisateur existante. Les rapports
+dédupliquent par identifiant de l’Action : chaque Action canonique et ses
+observations environnementales ne sont comptées qu’une fois, même si plusieurs
+organisations coorganisent l’événement. Cette relation ne crée aucun droit de
+gestion, de compte coorganisateur, d’inscription ou de présence. Le comportement
+de la migration forward-only locale reste à valider sur une base PostgreSQL
+éphémère avant toute application distante.
+
 État CURRENT : les migrations fondatrices entreprise `20261128000002`, `20261128000004`, `20261128000005`, `20261128000006`, `20261128000007` et `20261128000008` sont enregistrées dans l'historique Supabase lié; ne pas les réappliquer. Le workspace du code courant comprend huit vues : équipe, collectes Actions, établissements, campagnes, bilans RSE, opportunités publiques, communication et vue d’ensemble. Les contrats PostgreSQL de fondation, de cycle Actions et de rapports privés sont des preuves distinctes; leurs artefacts versionnés restent attachés aux candidats qu'ils valident.
 
 La preuve PostgreSQL ciblée du roster a réussi sur le SHA `bf7b599aa7917ade285d9c75ca5204edb14c10ee` : 83 assertions planifiées, exécutées et réussies, zéro échec (run `46280839816`, artefact SQL `15317588048`, cible `enterprise-organization-foundation.pgtap.sql`). Les trois comparaisons ordonnent les deux côtés de façon identique et attendent les rôles/états métier explicites, sans modifier le RPC. La réception navigateur entreprise multi-compte et sa matrice responsive restent à exécuter dans la lane Clerk Development avec PostgreSQL éphémère; l'ancien run E2E en échec au setup Clerk ne constitue pas une preuve du scénario entreprise.

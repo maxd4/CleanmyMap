@@ -11,6 +11,8 @@ const writerAName = "attendance-registry-writer-a";
 const writerBName = "attendance-registry-writer-b";
 const restoreWriterAName = "attendance-registry-restore-a";
 const restoreWriterBName = "attendance-registry-restore-b";
+const batchWriterAName = "attendance-registry-batch-writer-a";
+const batchWriterBName = "attendance-registry-batch-writer-b";
 const run = (sql, timeoutMs = 15_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -136,7 +138,58 @@ try {
   assert.match(`${duplicateRestoreFailure.message ?? ""}\n${duplicateRestoreFailure.stderr ?? ""}\n${duplicateRestoreFailure.stdout ?? ""}`, /23505|entry_already_linked/i);
   const restored = await run(`select id::text || ':' || attendance_status || ':' || revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id = e.action_id and entry_id = e.id and request_id in ('${restoreARequestId}'::uuid, '${restoreBRequestId}'::uuid)) from public.action_attendance_entries e where e.id = '${linkedEntryId}'::uuid and deleted_at is null;`);
   assert.equal(restored.stdout.trim(), `${linkedEntryId}:unknown:3:1`, "one concurrent restore must preserve one stable unknown identity and one audit");
-  console.log("EXECUTED_DB_CONTRACT: Attendance registry idempotent retry, two-session revision conflict and explicit reactivation uniqueness passed.");
+
+  await run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-batch-setup"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-batch-setup', '33333333-3333-4333-8333-333333333399'::uuid, 'add', null, null, '{"display_label":"Batch member A"}'::jsonb);
+    select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-batch-setup', '33333333-3333-4333-8333-333333333400'::uuid, 'add', null, null, '{"display_label":"Batch member B"}'::jsonb);
+    select public.mutate_action_attendance_team('${actionId}'::uuid, 'attendance-batch-setup', '33333333-3333-4333-8333-333333333401'::uuid, 'team_create', null, null, null, '[]'::jsonb, '{"name":"Concurrent batch"}'::jsonb);
+    commit;
+  `);
+  const batchEntries = await run(`select display_label || ':' || id::text from public.action_attendance_entries where action_id='${actionId}'::uuid and display_label in ('Batch member A','Batch member B') order by display_label;`);
+  const [batchEntryA, batchEntryB] = batchEntries.stdout.trim().split(/\r?\n/u).map((line) => line.split(":").at(-1));
+  assert.match(batchEntryA ?? "", /^[0-9a-f-]{36}$/i);
+  assert.match(batchEntryB ?? "", /^[0-9a-f-]{36}$/i);
+  const batchTeamResult = await run(`select id from public.action_attendance_teams where action_id='${actionId}'::uuid and normalized_name='concurrent batch';`);
+  const batchTeamId = batchTeamResult.stdout.trim();
+  assert.match(batchTeamId, /^[0-9a-f-]{36}$/i);
+
+  const batchWriterA = run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-batch-a"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select set_config('application_name', '${batchWriterAName}', true);
+    select public.mutate_action_attendance_team_batch('${actionId}'::uuid, 'attendance-batch-a', '33333333-3333-4333-8333-333333333402'::uuid,
+      jsonb_build_array(jsonb_build_object('entryId','${batchEntryA}','targetTeamId','${batchTeamId}')),
+      jsonb_build_array(jsonb_build_object('teamId','${batchTeamId}','revision',1)));
+    select pg_sleep(1.5);
+    commit;
+  `);
+  await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${batchWriterAName}' and state = 'active' and wait_event = 'PgSleep') then 'BATCH_A_LOCKED' else 'BATCH_A_NOT_LOCKED' end;`, "BATCH_A_LOCKED");
+  const batchWriterB = run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-batch-b"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select set_config('application_name', '${batchWriterBName}', true);
+    select public.mutate_action_attendance_team_batch('${actionId}'::uuid, 'attendance-batch-b', '33333333-3333-4333-8333-333333333403'::uuid,
+      jsonb_build_array(jsonb_build_object('entryId','${batchEntryB}','targetTeamId','${batchTeamId}')),
+      jsonb_build_array(jsonb_build_object('teamId','${batchTeamId}','revision',1)));
+    commit;
+  `);
+  await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${batchWriterBName}' and wait_event_type = 'Lock') then 'BATCH_B_WAITING' else 'BATCH_B_NOT_WAITING' end;`, "BATCH_B_WAITING");
+  await batchWriterA;
+  let batchStaleFailure;
+  try { await batchWriterB; } catch (error) { batchStaleFailure = error; }
+  assert.ok(batchStaleFailure, "a concurrent batch with a stale team revision must fail atomically");
+  assert.match(`${batchStaleFailure.message ?? ""}\n${batchStaleFailure.stderr ?? ""}\n${batchStaleFailure.stdout ?? ""}`, /40001|revision_conflict/i);
+  const batchFinal = await run(`select count(m.entry_id)::text || ':' || t.revision::text || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id=t.action_id and operation='member_assign_many') from public.action_attendance_teams t left join public.action_attendance_team_members m on m.team_id=t.id and m.action_id=t.action_id where t.id='${batchTeamId}'::uuid group by t.action_id,t.revision;`);
+  assert.equal(batchFinal.stdout.trim(), "1:2:1", "one concurrent batch, one revision and one audit persist");
+  console.log("EXECUTED_DB_CONTRACT: Attendance registry retry, entry reactivation uniqueness, revision conflict and atomic batch-team concurrency passed.");
 } finally {
   await run(cleanup);
 }

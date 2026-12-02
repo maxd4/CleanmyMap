@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(45);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.action_attendance_teams'::regclass), 'action attendance teams keep RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.action_attendance_team_members'::regclass), 'team membership keeps RLS enabled');
@@ -13,6 +13,8 @@ select ok(not has_table_privilege('service_role', 'public.action_attendance_team
 select ok(not has_table_privilege('service_role', 'public.action_attendance_team_audit', 'INSERT'), 'audit rows cannot be forged through direct server writes');
 select ok(has_function_privilege('service_role', 'public.mutate_action_attendance_team(uuid, text, uuid, text, uuid, uuid, uuid, jsonb, jsonb)', 'EXECUTE'), 'the authorized server can call the team RPC');
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_team(uuid, text, uuid, text, uuid, uuid, uuid, jsonb, jsonb)', 'EXECUTE'), 'browser roles cannot call the team RPC');
+select ok(has_function_privilege('service_role', 'public.mutate_action_attendance_team_batch(uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'the authorized server can call the atomic batch team RPC');
+select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_team_batch(uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'browser roles cannot call the batch team RPC');
 
 create temp table attendance_team_fixture (
   action_id uuid primary key,
@@ -135,6 +137,20 @@ select is((select count(*)::integer from public.action_attendance_team_members w
 select is((select count(*)::integer from public.action_participants where action_id = (select action_id from attendance_team_fixture)), 0, 'team operations do not create final participation records');
 select ok(exists (select 1 from public.action_attendance_team_audit where action_id = (select action_id from attendance_team_fixture) and operation = 'member_assign' and before_value is not null and after_value is not null), 'team membership changes retain before/after audit snapshots');
 select ok(exists (select 1 from public.action_attendance_team_audit where action_id = (select action_id from attendance_team_fixture) and operation = 'member_removed_with_entry'), 'entry removal from an assigned team is audited');
+
+select public.mutate_action_attendance_team_batch(action_id,'organizer-a','44444444-4444-4444-8444-444444444420',
+  jsonb_build_array(jsonb_build_object('entryId',outside_entry::text,'targetTeamId',team_b::text)),
+  jsonb_build_array(jsonb_build_object('teamId',team_b,'revision',4))) from attendance_team_fixture;
+select public.mutate_action_attendance_team_batch(action_id,'organizer-a','44444444-4444-4444-8444-444444444420',
+  jsonb_build_array(jsonb_build_object('entryId',outside_entry::text,'targetTeamId',team_b::text)),
+  jsonb_build_array(jsonb_build_object('teamId',team_b,'revision',4))) from attendance_team_fixture;
+select is((select count(*)::integer from public.action_attendance_team_members where action_id=(select action_id from attendance_team_fixture) and entry_id=(select outside_entry from attendance_team_fixture) and team_id=(select team_b from attendance_team_fixture)),1,'a batch assigns a member in one stable team relation');
+select is((select count(*)::integer from public.action_attendance_team_audit where action_id=(select action_id from attendance_team_fixture) and request_id='44444444-4444-4444-8444-444444444420'),1,'batch retries keep a single idempotent audit record');
+select throws_ok(format($sql$select public.mutate_action_attendance_team_batch(%L,'organizer-a',%L,%L::jsonb,%L::jsonb)$sql$,
+  (select action_id from attendance_team_fixture),'44444444-4444-4444-8444-444444444421',
+  jsonb_build_array(jsonb_build_object('entryId',(select entry_b::text from attendance_team_fixture),'targetTeamId',(select team_b::text from attendance_team_fixture))),
+  jsonb_build_array(jsonb_build_object('teamId',(select team_b from attendance_team_fixture),'revision',4))),
+  '40001',null,'stale team revisions reject the entire batch');
 
 reset role;
 select * from finish();
