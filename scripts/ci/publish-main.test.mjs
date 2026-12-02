@@ -388,6 +388,21 @@ test("publisher refuses a failed final candidate coverage run", () => {
   assert.equal(calls, 2);
 });
 
+test("publisher does not scan historical prefixes after infrastructure failures", () => {
+  let calls = 0;
+  assert.throws(() => runCandidateCoverageGate({
+    candidateSha: "infra-failure-candidate",
+    baseRef: "base",
+    runCommand: (_command, args) => {
+      calls += 1;
+      return args.includes("--print-web-runtime-files")
+        ? { status: 0, stdout: '["apps/web/src/example.ts"]', stderr: "" }
+        : { status: 1, stdout: "HOST_ENVIRONMENT: network unavailable", stderr: "" };
+    },
+  }), /HOST_ENVIRONMENT: network unavailable/);
+  assert.equal(calls, 2, "scope and candidate checks run, historical prefixes are skipped");
+});
+
 test("publishes independent same-file hunks and leaves the failing descendant local", async () => {
   const fake = fakeGit({
     local: "tip",
