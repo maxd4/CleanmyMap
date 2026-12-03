@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DashboardEntrance } from "./dashboard-entrance";
 import { DashboardTodayPanel } from "./dashboard-today-panel";
 
