@@ -94,7 +94,12 @@ synthétiques et l'interception Playwright désactive son cache HTTP : ses
 échantillons froids/chauds ne sont pas comparables comme états de cache. Le
 serveur n'avait pas de clés Clerk ni d'URL Supabase; les routes ont fourni leurs
 états de repli, pas des données authentifiées ou une mesure représentative de
-production.
+production. L'interaction de carte « ouvrir les filtres et saisir Paris » a
+été exécutée pour les trois modes : le temps aller-retour Playwright médian
+froid/chaud est 215,5/182,2 ms en `exhaustif`, 228,6/325,8 ms en
+`minimaliste` et 227,2/187,1 ms en `sobre`. Ces durées incluent le transport de
+l'automatisation; les entrées Event Timing ne sont pas de l'INP et les valeurs
+ne montrent pas d'amélioration stable.
 
 Le script ne mesure pas le CPU du navigateur. La mémoire disponible est le
 heap JS approximatif de Chromium : les médianes sont identiques entre modes,
@@ -104,6 +109,8 @@ cohérent. Aucun gain énergétique n'est mesuré ni revendiqué. L'ancien rappo
 du 1 décembre reste propre à son SHA et à son protocole. Vitest `4.1.12`, jsdom
 `26.1.0`, Playwright et `@playwright/test` `1.65.2` sont présents conformément
 au lockfile; aucune installation n'a été requise dans le checkout. La
+mesure utilise un temps de stabilisation de 1,5 s mais aucun échantillonnage
+CPU dédié au repos; l'activité facultative au repos reste donc à vérifier. La
 réception reste ouverte : les échecs de convergence visuelle documentés plus
 haut et les preuves navigateur restantes ne sont pas résolus par ce benchmark.
 
