@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Medal, Smile, Cigarette, Hand, Dumbbell, House, Crown, UsersRound } from "lucide-react";
+import { Plus, Medal, Smile, Cigarette, Hand, Dumbbell, Crown, UsersRound } from "lucide-react";
 import { useState, type DragEvent, type FormEvent } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
@@ -11,7 +11,7 @@ import type { ActionAttendanceEntryRow, ActionAttendanceTeamSnapshot } from "@/t
 import { AttendanceDemographicBadge, AttendanceDemographicCategoryButtons, AttendanceDemographicCategorySelect } from "./attendance-demographic-category";
 import { getStructureOriginColor, INDEPENDENT_ORIGIN_COLOR_CLASS, planGlobalTeamDistribution, previewTeamComposition } from "@/lib/actions/participation/team-composition";
 import type { AttendanceDemographicCategory } from "@/lib/actions/participation/attendance-demographics";
-import { ACTION_FIELD_ROLE_OPTIONS } from "@/lib/actions/field-roles";
+import { ACTION_FIELD_ROLE_OPTIONS, ACTION_TEAM_RESPONSIBILITY_OPTIONS } from "@/lib/actions/field-roles";
 import { CmmIcon } from "@/components/ui/cmm-icon";
 
 type Mutation = Omit<AttendanceRegistryMutationRequest, "requestId">;
@@ -33,8 +33,8 @@ const ROLE_ICON: Record<string, { icon: typeof Medal; className: string }> = {
   group_lead: { icon: Medal, className: "text-amber-700" }, household_waste_bag_lead: { icon: Smile, className: "text-slate-950" },
   recyclable_bag_lead: { icon: Smile, className: "text-amber-500" }, glass_bag_lead: { icon: Smile, className: "text-emerald-700" },
   cigarette_bag_lead: { icon: Cigarette, className: "text-slate-700" }, equipment_lead: { icon: Hand, className: "text-violet-700" },
-  weighing_lead: { icon: Dumbbell, className: "text-blue-700" }, welcome_contact: { icon: House, className: "text-sky-700" },
-  coorganizer: { icon: Crown, className: "text-amber-500" }, organizer_primary: { icon: Crown, className: "text-amber-800" },
+  weighing_lead: { icon: Dumbbell, className: "text-blue-700" },
+  coorganizer: { icon: Crown, className: "text-amber-500" },
 };
 function RoleBadges({ codes }: { codes: string[] }) {
   return <span className="ml-1 inline-flex flex-wrap items-center gap-1 align-middle">{codes.map((code) => {
@@ -108,15 +108,19 @@ function ParticipantCard({
     <div className="flex min-w-0 items-start gap-2">
       <div className="min-w-0 flex-1"><strong className="break-words">{entry.display_label}</strong><RoleBadges codes={entry.field_role_codes ?? []} /><p className="mt-0.5 break-words text-xs">Origine : {originName(entry, structures)}{entry.is_planned_slot ? " · emplacement prévu" : ""}</p><p className="text-xs">{entry.attendance_status === "present" ? "Présent" : entry.attendance_status === "absent" ? "Absent" : "À confirmer"} · <AttendanceDemographicBadge category={entry.demographic_category} forecastDefault={entry.demographic_category_source === "forecast_default"} source={entry.demographic_category_source} /></p></div>
       <div className="flex shrink-0 flex-col items-end gap-1"><AttendanceDemographicCategorySelect entryLabel={entry.display_label} category={entry.demographic_category} disabled={busy} onSelect={(demographicCategory) => runMutation(onMutate, { operation: "category_set", entryId: entry.id, expectedRevision: entry.revision, demographicCategory })} />
-      <details className="relative"><summary aria-label={`Responsabilités de ${entry.display_label}`} className="min-h-10 cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600">Responsabilités</summary><div className="absolute right-0 z-20 mt-1 w-[min(20rem,80vw)] rounded-xl border border-slate-300 bg-white p-3 text-left shadow-lg"><fieldset className="space-y-1"><legend className="font-bold">Responsabilités terrain</legend>{ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => code !== "organizer_primary" && code !== "coorganizer").map(({ code, label: roleLabel, description }) => {
-        const current = new Set((entry.field_role_codes ?? []).filter((value) => value !== "group_lead" && value !== "organizer_primary" && value !== "coorganizer"));
-        const checked = code === "group_lead" ? Boolean(currentTeamId && teams.find(({ id }) => id === currentTeamId)?.leader_entry_id === entry.id) : current.has(code);
+      <details className="relative"><summary aria-label={`Responsabilités de ${entry.display_label}`} className="min-h-10 cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600">Responsabilités</summary><div className="absolute right-0 z-20 mt-1 w-[min(20rem,80vw)] rounded-xl border border-slate-300 bg-white p-3 text-left shadow-lg"><fieldset className="space-y-1"><legend className="font-bold">Responsabilités</legend>{ACTION_TEAM_RESPONSIBILITY_OPTIONS.map(({ code, label: roleLabel, description }) => {
+        const current = new Set((entry.field_role_codes ?? []).filter((value) => value !== "group_lead" && value !== "coorganizer"));
+        const checked = code === "group_lead" ? Boolean(currentTeamId && teams.find(({ id }) => id === currentTeamId)?.leader_entry_ids?.includes(entry.id)) : current.has(code);
         return <label key={code} title={description} className="flex min-h-10 items-center gap-2 rounded px-2 text-sm hover:bg-slate-50"><input type="checkbox" aria-label={`${roleLabel} — ${entry.display_label}`} checked={checked} disabled={busy || (code === "group_lead" && !currentTeamId)} onChange={(event) => {
           if (code === "group_lead") {
-            if (!currentTeamId && event.target.checked) return;
-            const team = currentTeamId ? teams.find(({ id }) => id === currentTeamId) : undefined;
-            if (event.target.checked && team?.leader_entry_id && team.leader_entry_id !== entry.id && !window.confirm(`Remplacer le chef actuel de ${team.name} par ${entry.display_label} ?`)) return;
-            runMutation(onMutate, { operation: "leader_set", teamId: currentTeamId ?? undefined, leaderEntryId: event.target.checked ? entry.id : null, expectedRevisions: expectedRevisions(teams, [currentTeamId]) });
+            if (!currentTeamId) return;
+            const team = teams.find(({ id }) => id === currentTeamId);
+            if (!team) return;
+            runMutation(onMutate, { operation: "leader_set", teamId: currentTeamId, entryId: entry.id, isLeader: event.target.checked, expectedRevisions: expectedRevisions(teams, [currentTeamId]) });
+            return;
+          }
+          if (code === "coorganizer") {
+            runMutation(onMutate, { operation: "organizer_set", entryId: entry.id, expectedRevision: entry.revision, isOrganizer: event.target.checked });
             return;
           }
           const next = new Set(current); if (event.target.checked) next.add(code); else next.delete(code);

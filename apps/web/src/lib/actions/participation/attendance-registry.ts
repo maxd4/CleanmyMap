@@ -161,21 +161,63 @@ export async function listActionAttendanceTeams(
       .select("id, action_id, name, normalized_name, planning_structure_key, planning_team_ordinal, leader_entry_id, revision, created_by, created_at, updated_by, updated_at")
       .eq("action_id", actionId).order("created_at", { ascending: true }).order("id", { ascending: true }),
     supabase.from("action_attendance_team_members")
-      .select("action_id, entry_id, team_id")
+      .select("action_id, entry_id, team_id, is_leader")
       .eq("action_id", actionId),
   ]);
   if (teamsResult.error) throw new Error(teamsResult.error.message);
   if (membersResult.error) throw new Error(membersResult.error.message);
   const memberships = new Map<string, string[]>();
+  const leaders = new Map<string, string[]>();
   for (const member of membersResult.data ?? []) {
     const current = memberships.get(member.team_id) ?? [];
     current.push(member.entry_id);
     memberships.set(member.team_id, current);
+    if (member.is_leader) {
+      const currentLeaders = leaders.get(member.team_id) ?? [];
+      currentLeaders.push(member.entry_id);
+      leaders.set(member.team_id, currentLeaders);
+    }
   }
   return ((teamsResult.data ?? []) as ActionAttendanceTeamRow[]).map((team) => ({
     ...team,
     member_entry_ids: memberships.get(team.id) ?? [],
+    leader_entry_ids: leaders.get(team.id) ?? [],
   }));
+}
+
+export async function setActionAttendanceTeamLeader(
+  supabase: SupabaseClient,
+  params: { actionId: string; actorClerkId: string; requestId: string; teamId: string; entryId: string; isLeader: boolean; expectedRevision: number },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("set_action_attendance_team_member_leader", {
+    p_action_id: params.actionId,
+    p_actor_clerk_id: params.actorClerkId,
+    p_request_id: params.requestId,
+    p_team_id: params.teamId,
+    p_entry_id: params.entryId,
+    p_is_leader: params.isLeader,
+    p_expected_revision: params.expectedRevision,
+  });
+  if (result.error) throw rpcError(result.error, "Attendance team leader update failed.");
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance team leader update returned an invalid result.");
+  return result.data as Record<string, unknown>;
+}
+
+export async function setActionAttendanceEntryForecastCoorganizer(
+  supabase: SupabaseClient,
+  params: { actionId: string; actorClerkId: string; requestId: string; entryId: string; isOrganizer: boolean; expectedRevision: number },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("set_action_attendance_entry_forecast_coorganizer", {
+    p_action_id: params.actionId,
+    p_actor_clerk_id: params.actorClerkId,
+    p_request_id: params.requestId,
+    p_entry_id: params.entryId,
+    p_is_coorganizer: params.isOrganizer,
+    p_expected_revision: params.expectedRevision,
+  });
+  if (result.error) throw rpcError(result.error, "Forecast coorganizer update failed.");
+  if (!result.data || typeof result.data !== "object") throw new Error("Forecast coorganizer update returned an invalid result.");
+  return result.data as Record<string, unknown>;
 }
 
 export async function mutateActionAttendanceTeam(

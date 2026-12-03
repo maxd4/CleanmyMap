@@ -132,6 +132,7 @@ export type ActionAttendanceTeamMembershipRow = {
   action_id: string;
   entry_id: string;
   team_id: string;
+  is_leader: boolean;
   revision: number;
   created_by: string;
   created_at: string;
@@ -141,6 +142,7 @@ export type ActionAttendanceTeamMembershipRow = {
 
 export type ActionAttendanceTeamSnapshot = ActionAttendanceTeamRow & {
   member_entry_ids: string[];
+  leader_entry_ids: string[];
 };
 
 export type ActionBuddyAvailabilityRow = {

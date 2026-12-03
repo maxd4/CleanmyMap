@@ -33,15 +33,25 @@ describe("action form editor boundary", () => {
     mocks.rpc.mockResolvedValue({ data: { granted: true }, error: null });
   });
 
-  it("lists editors only to the creator, primary organizer or active admin/max", async () => {
+  it("lists editors to any action coorganizer, the creator or active admin/max", async () => {
     const allowed = await GET(request(), context);
     expect(allowed.status).toBe(200);
     expect(await allowed.json()).toEqual({ actionId: "action-1", editorIds: ["editor-1"], actionPhase: "pre_action" });
 
     mocks.access.mockResolvedValueOnce({ ok: true, userId: "secondary-1" });
     mocks.identity.mockResolvedValueOnce({ userId: "secondary-1", role: "benevole", activeRole: "benevole" });
+    mocks.organizers.mockResolvedValueOnce([
+      { organizer_clerk_id: "primary-1", is_primary: true },
+      { organizer_clerk_id: "secondary-1", is_primary: false },
+    ]);
+    expect((await GET(request(), context)).status).toBe(200);
+    expect(mocks.editors).toHaveBeenCalledTimes(2);
+
+    mocks.access.mockResolvedValueOnce({ ok: true, userId: "unrelated-1" });
+    mocks.identity.mockResolvedValueOnce({ userId: "unrelated-1", role: "benevole", activeRole: "benevole" });
+    mocks.organizers.mockResolvedValueOnce([]);
     expect((await GET(request(), context)).status).toBe(403);
-    expect(mocks.editors).toHaveBeenCalledTimes(1);
+    expect(mocks.editors).toHaveBeenCalledTimes(2);
   });
 
   it("verifies the Clerk account and delegates one atomic audited grant to the RPC", async () => {

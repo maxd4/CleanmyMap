@@ -111,11 +111,11 @@ describe("resolveActionOrganizers", () => {
     expect(result.organizers[0]).toMatchObject({
       userId: "user-organizer",
       displayName: "Organisateur explicite",
-      isPrimary: true,
+      isPrimary: false,
     });
   });
 
-  it("adds the creator automatically for spontaneous actions", async () => {
+  it("never adds the creator automatically for spontaneous actions", async () => {
     const supabase = createSupabaseMock([]);
 
     const result = await resolveActionOrganizers({
@@ -132,12 +132,7 @@ describe("resolveActionOrganizers", () => {
     });
 
     expect(result.unresolvedTokens).toEqual([]);
-    expect(result.organizers).toHaveLength(1);
-    expect(result.organizers[0]).toMatchObject({
-      userId: "user-creator",
-      displayName: "Déclarant",
-      isPrimary: true,
-    });
+    expect(result.organizers).toEqual([]);
   });
 
   it("verifies all Supabase profile IDs in one bounded Clerk batch and excludes marked accounts", async () => {
@@ -208,6 +203,18 @@ describe("resolveActionOrganizers", () => {
       creator: { userId: "creator", displayName: "Créateur" },
       participantAccounts: ["user-profile"],
     })).rejects.toThrow("Clerk unavailable");
+  });
+
+  it("includes the creator as a participant when explicitly selected", async () => {
+    const supabase = createSupabaseMock([
+      { id: "creator", display_name: "Créateur", handle: "createur" },
+    ]);
+    const result = await resolveActionParticipants({
+      supabase,
+      creator: { userId: "creator", displayName: "Créateur" },
+      participantAccounts: ["creator"],
+    });
+    expect(result.participants.map(({ userId }) => userId)).toEqual(["creator"]);
   });
 });
 
@@ -428,7 +435,7 @@ describe("syncActionOrganizers", () => {
     expect(result.organizers.filter((organizer) => organizer.isPrimary)).toHaveLength(1);
   });
 
-  it("rejects an ordinary save that removes the current primary", async () => {
+  it("allows revoking a legacy primary without requiring a successor", async () => {
     const currentRows = [{
       action_id: "action-1",
       organizer_clerk_id: "user-primary",
@@ -462,13 +469,15 @@ describe("syncActionOrganizers", () => {
       rpc,
     } as unknown as SupabaseClient;
 
-    await expect(syncActionOrganizers({
+    await syncActionOrganizers({
       supabase,
       actionId: "action-1",
       creator: { userId: "creator", displayName: "Créateur" },
       organizerAccounts: ["user-successor"],
-    })).rejects.toThrow("transfert explicite");
-    expect(rpc).not.toHaveBeenCalled();
+    });
+    expect(rpc).toHaveBeenCalledWith("replace_action_organizers", expect.objectContaining({
+      p_organizers: [expect.objectContaining({ organizer_clerk_id: "user-successor", is_primary: false })],
+    }));
   });
 
   it("does not mutate relations when an account cannot be resolved", async () => {

@@ -59,7 +59,7 @@ async function loadResponse(access: Extract<Awaited<ReturnType<typeof resolveAct
     canProposeTransfer: access.isGlobalAdmin || access.isCreator || access.isPrimary,
     canRejectTransfer: access.isGlobalAdmin || access.isCreator || access.isPrimary,
     currentUserId: userId,
-    roleOptions: ACTION_FIELD_ROLE_OPTIONS,
+    roleOptions: ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => code !== "organizer_primary" && code !== "welcome_contact"),
     organizers: access.organizerRows.map((row) => ({
       userId: row.organizer_clerk_id,
       displayName: row.organizer_label,
@@ -97,7 +97,7 @@ export async function PUT(request: Request, context: Context) {
   if (!parsed.success) return validationErrorResponse(parsed.error.flatten().fieldErrors);
   const invalidRoleCodes = parsed.data.roleCodes.filter((code) => !isActionFieldRoleCode(code));
   if (invalidRoleCodes.length > 0) return validationErrorResponse({ roleCodes: ["Une responsabilité opérationnelle est inconnue."] });
-  if (parsed.data.roleCodes.some((code) => code === "group_lead" || code === "organizer_primary" || code === "coorganizer")) {
+  if (parsed.data.roleCodes.some((code) => code === "group_lead" || code === "organizer_primary" || code === "welcome_contact" || code === "coorganizer")) {
     return validationErrorResponse({ roleCodes: ["Cette désignation dépend de l’équipe ou de l’organisation de l’action."] });
   }
 

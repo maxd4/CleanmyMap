@@ -41,7 +41,6 @@ export type ActionDayBriefing = {
       routeCount: number;
       routes: Array<{ routeId: string; groupIndex: number; coordinates: [number, number][] }>;
     } | null;
-    welcomeContactLabel: string | null;
     acceptedBuddyLabel: string | null;
     route: {
       topology: "loop" | "point_to_point" | null;

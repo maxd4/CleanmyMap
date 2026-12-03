@@ -58,7 +58,6 @@ function briefing(actionId: string, overrides: Partial<ActionDayBriefing["action
       accessibilityEarlyDeparturePlan: null,
       accessibilityAlternativeRoute: null,
       accessibilityAlternativeMissions: [],
-      welcomeContactLabel: null,
       acceptedBuddyLabel: null,
       route: {
         topology: "point_to_point",

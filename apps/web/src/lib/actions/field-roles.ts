@@ -13,8 +13,8 @@ export const ACTION_FIELD_ROLE_OPTIONS = [
   },
   {
     code: "group_lead",
-    label: "Responsable du groupe",
-    description: "Coordination du groupe et du déroulé terrain.",
+    label: "Chef d’équipe",
+    description: "Coordination de l’équipe et du déroulé terrain.",
   },
   {
     code: "welcome_contact",
@@ -46,6 +46,19 @@ export const ACTION_FIELD_ROLE_OPTIONS = [
 ] as const;
 
 export type ActionFieldRoleCode = (typeof ACTION_FIELD_ROLE_OPTIONS)[number]["code"];
+export const ACTION_TEAM_RESPONSIBILITY_CODES = [
+  "group_lead",
+  "coorganizer",
+  "household_waste_bag_lead",
+  "recyclable_bag_lead",
+  "glass_bag_lead",
+  "cigarette_bag_lead",
+  "equipment_lead",
+  "weighing_lead",
+] as const satisfies readonly ActionFieldRoleCode[];
+export const ACTION_TEAM_RESPONSIBILITY_OPTIONS = ACTION_TEAM_RESPONSIBILITY_CODES.map(
+  (code) => ACTION_FIELD_ROLE_OPTIONS.find((option) => option.code === code)!,
+);
 type ActionFieldRoleAssignmentStatus = "active" | "revoked";
 type ActionFieldRoleTransferStatus =
   | "pending"

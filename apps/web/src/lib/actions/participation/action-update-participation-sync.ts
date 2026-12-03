@@ -7,10 +7,7 @@ import {
   loadCanonicalActionOrganizerIdsForAction,
   syncActionManualParticipants,
 } from "./organizers";
-import {
-  PrimaryOrganizerTransferRequiredError,
-  syncActionOrganizers,
-} from "./organizer-sync";
+import { syncActionOrganizers } from "./organizer-sync";
 
 type PostProcessingCreator = {
   userId: string;
@@ -35,20 +32,12 @@ export async function syncUpdatedOrganizers({
 }): Promise<Awaited<ReturnType<typeof syncActionOrganizers>> | null> {
   if (body.organizerAccounts === undefined) return null;
 
-  let organizerResolution: Awaited<ReturnType<typeof syncActionOrganizers>>;
-  try {
-    organizerResolution = await syncActionOrganizers({
-      supabase,
-      actionId,
-      creator: resolvePostProcessingCreator(userId, identity),
-      organizerAccounts: body.organizerAccounts,
-    });
-  } catch (error) {
-    if (error instanceof PrimaryOrganizerTransferRequiredError) {
-      throw new ActionUpdateValidationError("organizerAccounts", error.message);
-    }
-    throw error;
-  }
+  const organizerResolution = await syncActionOrganizers({
+    supabase,
+    actionId,
+    creator: resolvePostProcessingCreator(userId, identity),
+    organizerAccounts: body.organizerAccounts,
+  });
   if (organizerResolution.unresolvedTokens.length > 0) {
     throw new ActionUpdateValidationError(
       "organizerAccounts",

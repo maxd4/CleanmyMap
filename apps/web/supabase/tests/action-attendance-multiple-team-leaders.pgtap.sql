@@ -1,0 +1,58 @@
+begin;
+select plan(13);
+
+select ok(has_column('public', 'action_attendance_team_members', 'is_leader'), 'team leadership is a property of each canonical membership');
+select ok(has_function_privilege('service_role', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can update team leadership');
+select ok(not has_function_privilege('authenticated', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'browser roles cannot update team leadership directly');
+select ok(has_function_privilege('service_role', 'public.set_action_attendance_entry_forecast_coorganizer(uuid, text, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can persist anonymous forecast coorganization');
+select ok(not has_function_privilege('authenticated', 'public.set_action_attendance_entry_forecast_coorganizer(uuid, text, uuid, uuid, boolean, integer)', 'EXECUTE'), 'browser roles cannot grant forecast coorganization directly');
+
+create temp table multi_leader_fixture(action_id uuid, team_a uuid, team_b uuid, entry_a uuid, entry_b uuid);
+grant select, insert, update on multi_leader_fixture to service_role;
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role","sub":"multi-leader-test"}', true);
+select set_config('request.jwt.claim.role', 'service_role', true);
+do $$
+declare v_action uuid := gen_random_uuid();
+begin
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count, organizer_type)
+  values(v_action, 'multi-leader-test', current_date + 1, 'Équipe test', 'pending', 'pre_action', 2, 'school');
+  update public.actions set preparation_data = jsonb_build_object('organizationalRelations',
+    jsonb_build_object('primaryExpectedParticipants', 2, 'independentExpectedParticipants', 0, 'coorganizers', '[]'::jsonb))
+   where id = v_action;
+  insert into multi_leader_fixture(action_id, team_a, team_b)
+  values(v_action, gen_random_uuid(), gen_random_uuid());
+end $$;
+
+insert into public.action_attendance_teams(id, action_id, name, created_by, updated_by)
+select team_a, action_id, 'Équipe A', 'multi-leader-test', 'multi-leader-test' from multi_leader_fixture;
+insert into public.action_attendance_teams(id, action_id, name, created_by, updated_by)
+select team_b, action_id, 'Équipe B', 'multi-leader-test', 'multi-leader-test' from multi_leader_fixture;
+update multi_leader_fixture f set
+  entry_a = (select id from public.action_attendance_entries e where e.action_id=f.action_id and e.is_planned_slot and e.deleted_at is null order by e.id offset 0 limit 1),
+  entry_b = (select id from public.action_attendance_entries e where e.action_id=f.action_id and e.is_planned_slot and e.deleted_at is null order by e.id offset 1 limit 1);
+insert into public.action_attendance_team_members(action_id, entry_id, team_id, created_by, updated_by)
+select action_id, entry_a, team_a, 'multi-leader-test', 'multi-leader-test' from multi_leader_fixture;
+insert into public.action_attendance_team_members(action_id, entry_id, team_id, created_by, updated_by)
+select action_id, entry_b, team_a, 'multi-leader-test', 'multi-leader-test' from multi_leader_fixture;
+
+select public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666601', team_a, entry_a, true, 1) from multi_leader_fixture;
+select public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b, true, 2) from multi_leader_fixture;
+select is((select count(*)::integer from public.action_attendance_team_members m join multi_leader_fixture f on f.action_id=m.action_id and f.team_a=m.team_id where m.is_leader), 2, 'adding a second lead keeps both team members designated');
+select is((select revision from public.action_attendance_teams where id=(select team_a from multi_leader_fixture)), 3, 'each leadership mutation advances the team revision');
+select is(public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b, true, 1)->>'alreadyProcessed', 'false', 'an idempotent retry returns its original result');
+select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,1)', action_id, 'multi-leader-test', gen_random_uuid(), team_a, entry_a), '40001', 'revision_conflict', 'stale concurrent updates are rejected') from multi_leader_fixture;
+select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666603', entry_a, true, 1) from multi_leader_fixture;
+select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666604', entry_b, true, 1) from multi_leader_fixture;
+
+delete from public.action_attendance_team_members m using multi_leader_fixture f where m.action_id=f.action_id and m.entry_id=f.entry_b;
+insert into public.action_attendance_team_members(action_id, entry_id, team_id, created_by, updated_by)
+select action_id, entry_b, team_b, 'multi-leader-test', 'multi-leader-test' from multi_leader_fixture;
+select is((select count(*)::integer from public.action_attendance_team_members m join multi_leader_fixture f on f.action_id=m.action_id and f.team_a=m.team_id where m.is_leader), 1, 'moving a leader removes only the old membership designation');
+select is((select is_leader from public.action_attendance_team_members m join multi_leader_fixture f on f.action_id=m.action_id and f.entry_b=m.entry_id and f.team_b=m.team_id), false, 'a moved member does not become a leader in the destination team implicitly');
+select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id in (f.entry_a,f.entry_b) and r.user_id is null and r.role_code='coorganizer' and r.assignment_status='active'), 2, 'anonymous coorganizers retain their action-scoped forecast status after a move');
+select is((select count(*)::integer from public.action_organizers o join multi_leader_fixture f on f.action_id=o.action_id), 0, 'forecast coorganization does not grant account-based organizer privileges');
+
+reset role;
+select * from finish();
+rollback;

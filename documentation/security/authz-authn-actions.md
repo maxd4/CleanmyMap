@@ -105,14 +105,14 @@ admin demande normalement à rejoindre l'action d'un tiers
 
 Le rôle privilégié ne doit pas transformer automatiquement cette demande en participation confirmée.
 
-Les déclarations organisationnelles de `preparation_data` (initiateur externe, partenaires et origines) sont descriptives uniquement. Seul l'organisateur principal et les identifiants explicitement reliés dans `action_organizers` portent des permissions ; un nom de partenaire ne crée ni compte, ni relation, ni collaboration vérifiée.
+Les déclarations organisationnelles de `preparation_data` (initiateur externe, partenaires et origines) sont descriptives uniquement. Seuls les comptes explicitement reliés dans `action_organizers` portent des permissions d'organisation ; un nom de partenaire ne crée ni compte, ni relation, ni collaboration vérifiée. `created_by_clerk_id` identifie le créateur et lui permet d'administrer le formulaire, sans l'ajouter aux organisateurs, participants ou équipes. Les nouvelles actions n'ont pas d'organisateur individuel principal : leurs organisateurs vérifiés sont des coorganisateurs de même niveau. La colonne historique `is_primary` reste conservée sans nouvelle attribution.
 
 ### Édition déléguée du formulaire d’action
 
 La capacité limitée `canEditActionForm` donne à un compte explicitement relié
 par `action_form_editors` le droit de lire, reprendre et soumettre le formulaire
-pré/post-action de cette seule action. Le créateur, l’organisateur principal
-actuel ou `ACTIVE_ROLE=admin|max` gère les octrois et révocations. L’octroi
+pré/post-action de cette seule action. Le créateur, tout coorganisateur actuel
+ou `ACTIVE_ROLE=admin|max` gère les octrois et révocations. L’octroi
 vérifie l’existence du compte dans Clerk ; la relation et son audit sont
 modifiés par une RPC atomique réservée au serveur.
 
@@ -122,18 +122,19 @@ attestations, modération, correction d’impact validé ou privilèges. Les
 payloads ordinaires qui contiennent des relations protégées inchangées ne les
 réécrivent pas ; toute tentative de les changer est refusée. Chaque mutation
 relit le privilège actuel afin qu’une révocation bloque immédiatement les
-requêtes suivantes. `canManageAction` et les gardes des parcours distincts
-restent inchangés.
+requêtes suivantes. `canManageAction` exige une relation d’organisateur ou une
+capacité globale active ; le créateur seul ne reçoit pas les droits
+opérationnels, de modération ou de validation.
 
 ## Retour d'expérience post-action
 
 Le retour d'expérience est une capacité relationnelle distincte des capacités
 globales de modération. `GET`, `PUT` et `POST /api/actions/:actionId/retrospective`
 exigent une session Clerk puis relisent l'action et les relations
-`action_organizers` côté serveur. Seuls le créateur et un organisateur ou
-coorganisateur relationnel peuvent lire le brouillon, l'enregistrer ou le
-publier ; `admin`, `max` ou tout autre rôle sans relation ne gagne pas cette
-capacité par son rôle seul.
+`action_organizers` côté serveur. Seuls les comptes organisateurs relationnels
+peuvent lire le brouillon, l'enregistrer ou le publier ; le créateur sans cette
+relation, `admin`, `max` ou tout autre rôle ne gagne pas cette capacité par son
+identité ou son rôle seul.
 
 Le brouillon est privé et est persisté par `save_action_retrospective`, qui
 normalise les espaces et applique les limites SQL (500 caractères pour le

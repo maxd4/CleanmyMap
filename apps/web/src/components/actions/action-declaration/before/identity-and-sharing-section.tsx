@@ -125,7 +125,7 @@ function AssociatedAccountsFields({
           title="Comptes organisateurs"
           description="20 comptes max · relation organisateur."
           maxSelected={20}
-          roleOptions={ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => code !== "organizer_primary" && code !== "coorganizer")}
+          roleOptions={ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => !["organizer_primary", "coorganizer", "group_lead", "welcome_contact"].includes(code))}
           roleSelections={form.fieldRoleSelections}
           onRoleSelectionsChange={(next) => updateField("fieldRoleSelections", Object.fromEntries(Object.entries(next).map(([userId, roleCodes]) => [userId, normalizeActionFieldRoleCodes(roleCodes)])))}
         />

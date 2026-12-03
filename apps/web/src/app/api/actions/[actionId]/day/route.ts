@@ -16,8 +16,6 @@ import { buildPublicActionPracticalInformation } from "@/lib/actions/participati
 import { deriveActionPreparationReadiness } from "@/lib/actions/action-preparation-checklist";
 import { loadActionParticipantSummaries } from "@/lib/actions/participation/participant-summaries";
 import { buildPlannerWeatherRequest } from "@/lib/weather/planner-weather";
-import { loadActiveActionFieldRoleAssignments } from "@/lib/actions/field-roles";
-import { loadParticipantProfilesForUserIds } from "@/lib/actions/participation/group-participation.helpers";
 import { loadActionBuddyState } from "@/lib/actions/action-buddy";
 
 export const runtime = "nodejs";
@@ -83,7 +81,6 @@ function buildDayPayload(
   actionId: string,
   isOrganizer: boolean,
   confirmedParticipants: number | null,
-  welcomeContactLabel: string | null,
   acceptedBuddyLabel: string | null,
 ) {
   const preparation = normalizeActionPreparationData(action.preparation_data ?? {});
@@ -142,7 +139,6 @@ function buildDayPayload(
       accessibilityEarlyDeparturePlan: preparation.accessibilityEarlyDeparturePlan ?? null,
       accessibilityAlternativeMissions: preparation.accessibilityAlternativeMissions ?? [],
       accessibilityAlternativeRoute: projectedPracticalInfo.accessibilityAlternativeRoute ?? null,
-      welcomeContactLabel,
       acceptedBuddyLabel,
       route: {
         topology: nullable(preparation.routeTopology),
@@ -171,11 +167,6 @@ export async function GET(request: Request, context: DayRouteContext) {
     if (dayAccess instanceof Response) return dayAccess;
     const summaries = await loadActionParticipantSummaries(supabase, { actionIds: [normalizedActionId], userId: null });
     const confirmedParticipants = summaries.find((summary) => summary.actionId === normalizedActionId)?.activeCount ?? null;
-    const roles = await loadActiveActionFieldRoleAssignments(supabase, normalizedActionId);
-    const welcomeContact = roles.find(({ role_code, assignment_status }) => role_code === "welcome_contact" && assignment_status === "active");
-    const profiles = welcomeContact ? await loadParticipantProfilesForUserIds(supabase, [welcomeContact.user_id]) : new Map();
-    const contact = welcomeContact ? profiles.get(welcomeContact.user_id) : null;
-    const welcomeContactLabel = contact?.display_name?.trim() || contact?.handle?.trim() || null;
     const buddyRegistration = dayAccess && action.action_phase === "pre_action"
       ? await readActionRegistrationRecord(supabase, { actionId: normalizedActionId, userId: access.userId })
       : null;
@@ -184,7 +175,7 @@ export async function GET(request: Request, context: DayRouteContext) {
       ? null
       : await loadActionBuddyState(supabase, { actionId: normalizedActionId, userId: access.userId });
     const acceptedBuddyLabel = buddy?.matchedPartner?.displayName || buddy?.matchedPartner?.handle || null;
-    return NextResponse.json(buildDayPayload(action, normalizedActionId, dayAccess, confirmedParticipants, welcomeContactLabel, acceptedBuddyLabel), {
+    return NextResponse.json(buildDayPayload(action, normalizedActionId, dayAccess, confirmedParticipants, acceptedBuddyLabel), {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
   } catch (error) {

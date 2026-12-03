@@ -3,10 +3,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
-import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
+import { loadActionOrganizerRowsForAction, syncActionOrganizers } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader, setActionAttendanceEntryForecastCoorganizer } from "@/lib/actions/participation/attendance-registry";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.object({
   requestId: z.string().uuid(),
-  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute"]),
+  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute", "field_roles_set", "organizer_set"]),
   entryId: z.string().uuid().nullable().optional(),
   expectedRevision: z.number().int().positive().nullable().optional(),
   displayLabel: z.string().max(320).optional(),
@@ -37,6 +37,8 @@ const mutationSchema = z.object({
   teamCount: z.number().int().min(0).max(10000).optional(),
   expectedTeamCount: z.number().int().min(0).max(10000).optional(),
   leaderEntryId: z.string().uuid().nullable().optional(),
+  isLeader: z.boolean().optional(),
+  isOrganizer: z.boolean().optional(),
   structureKey: z.string().uuid().nullable().optional(),
   sourceStructureKey: z.string().uuid().nullable().optional(),
   assignments: z.array(z.object({ entryId: z.string().uuid(), targetTeamId: z.string().uuid().nullable() })).max(500).optional(),
@@ -61,7 +63,7 @@ async function authorizeAction(actionId: string, userId: string) {
     { createdByClerkId: action.created_by_clerk_id, actionPhase: action.action_phase, status: action.status },
     organizerRows.map((row) => row.organizer_clerk_id),
   );
-  return allowed ? { ok: true as const, supabase, action } : { ok: false as const, status: 403 as const };
+  return allowed ? { ok: true as const, supabase, action, identity } : { ok: false as const, status: 403 as const };
 }
 
 function mutationStatus(error: unknown): number {
@@ -95,18 +97,20 @@ export async function GET(request: Request, context: Context) {
     const rolesByEntry = new Map<string, Set<string>>();
     const rolesByUser = new Map<string, Set<string>>();
     for (const assignment of fieldRoles.data ?? []) {
-      if (assignment.role_code === "group_lead" || assignment.role_code === "organizer_primary" || assignment.role_code === "coorganizer") continue;
+      if (assignment.role_code === "group_lead" || assignment.role_code === "organizer_primary") continue;
       if (assignment.attendance_entry_id) {
+        if (assignment.role_code === "coorganizer"
+          && storedEntries.find(({ id }) => id === assignment.attendance_entry_id)?.clerk_user_id) continue;
         const codes = rolesByEntry.get(assignment.attendance_entry_id) ?? new Set<string>();
         codes.add(assignment.role_code); rolesByEntry.set(assignment.attendance_entry_id, codes);
       }
-      if (assignment.user_id && !assignment.attendance_entry_id) {
+      if (assignment.role_code !== "coorganizer" && assignment.user_id && !assignment.attendance_entry_id) {
         const codes = rolesByUser.get(assignment.user_id) ?? new Set<string>();
         codes.add(assignment.role_code); rolesByUser.set(assignment.user_id, codes);
       }
     }
-    const organizerRolesByUser = new Map(organizerRows.map((row) => [row.organizer_clerk_id, row.is_primary ? "organizer_primary" : "coorganizer"]));
-    const teamsByEntry = new Map(teams.flatMap((team) => team.leader_entry_id ? [[team.leader_entry_id, team] as const] : []));
+    const organizerRolesByUser = new Map(organizerRows.map((row) => [row.organizer_clerk_id, "coorganizer"] as const));
+    const teamsByEntry = new Set(teams.flatMap((team) => team.leader_entry_ids ?? []));
     const roleEntries = storedEntries.map((entry) => {
       const codes = new Set(rolesByEntry.get(entry.id) ?? []);
       if (entry.clerk_user_id) for (const code of rolesByUser.get(entry.clerk_user_id) ?? []) codes.add(code);
@@ -170,6 +174,7 @@ export async function POST(request: Request, context: Context) {
   }
   if (teamOperation && ((input.operation === "team_create" && !input.teamName)
     || (["team_rename", "team_delete", "leader_set"].includes(input.operation) && !input.teamId)
+    || (input.operation === "leader_set" && (!input.entryId || input.isLeader === undefined))
     || (input.operation === "team_rename" && !input.teamName)
     || (input.operation === "member_assign" && (!input.entryId || input.targetTeamId === undefined))
     || (input.operation === "member_assign_many" && !input.assignments?.length)
@@ -183,15 +188,51 @@ export async function POST(request: Request, context: Context) {
   if (input.operation === "category_set" && !input.demographicCategory) return privateJson({ error: "La catégorie démographique est requise." }, 400);
   if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
   if (input.operation === "field_roles_set" && (!input.entryId || !input.expectedRevision || !input.roleCodes)) return privateJson({ error: "Les responsabilités et la personne sont requises." }, 400);
+  if (input.operation === "organizer_set" && (!input.entryId || !input.expectedRevision || input.isOrganizer === undefined)) return privateJson({ error: "La responsabilité de coorganisation et la personne sont requises." }, 400);
   if (input.operation === "add" && input.attendanceStatus === "absent") return privateJson({ error: "Une entrée commence sans présence observée." }, 400);
   try {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
+    if (input.operation === "organizer_set") {
+      const entries = await listActionAttendanceEntries(access.supabase, access.action.id);
+      const entry = entries.find(({ id }) => id === input.entryId);
+      if (!entry || entry.revision !== input.expectedRevision) return privateJson({ error: "Cette entrée a changé. Rechargez le registre." }, 409);
+      if (!entry.clerk_user_id) {
+        const roleMutation = await setActionAttendanceEntryForecastCoorganizer(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          entryId: entry.id,
+          isOrganizer: input.isOrganizer!,
+          expectedRevision: entry.revision,
+        });
+        return privateJson({ roleMutation });
+      }
+      const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
+      const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
+      if (input.isOrganizer) organizerIds.add(entry.clerk_user_id);
+      else organizerIds.delete(entry.clerk_user_id);
+      const actor = access.identity;
+      const result = await syncActionOrganizers({
+        supabase: access.supabase,
+        actionId: access.action.id,
+        creator: {
+          userId: auth.userId,
+          displayName: actor?.displayName?.trim() || auth.userId,
+          handle: actor?.handle ?? null,
+          username: actor?.username ?? null,
+          email: actor?.email ?? null,
+        },
+        organizerAccounts: [...organizerIds],
+      });
+      if (result.unresolvedTokens.length) return privateJson({ error: "Le compte participant n’a pas pu être vérifié." }, 409);
+      return privateJson({ organizerMutation: { actionId: access.action.id, organizerIds: result.organizers.map(({ userId }) => userId) } });
+    }
     if (input.operation === "field_roles_set") {
       const requested = input.roleCodes ?? [];
       const normalized = normalizeActionFieldRoleCodes(requested);
-      if (normalized.length !== new Set(requested).size || normalized.some((code) => code === "group_lead" || code === "coorganizer" || code === "organizer_primary")) {
+      if (normalized.length !== new Set(requested).size || normalized.some((code) => code === "group_lead" || code === "coorganizer" || code === "organizer_primary" || code === "welcome_contact")) {
         return privateJson({ error: "Une responsabilité sélectionnée est invalide ou se gère depuis un parcours spécialisé." }, 400);
       }
       const result = await access.supabase.rpc("set_action_attendance_entry_field_roles", {
@@ -245,6 +286,21 @@ export async function POST(request: Request, context: Context) {
     if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
     if (input.demographicCategory) payload.demographic_category = input.demographicCategory;
     if (isAttendanceTeamOperation(input.operation)) {
+      if (input.operation === "leader_set") {
+        const team = (await listActionAttendanceTeams(access.supabase, access.action.id)).find(({ id }) => id === input.teamId);
+        const expectedRevision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
+        if (!team || expectedRevision === undefined) return privateJson({ error: "L’équipe ou sa révision est introuvable." }, 409);
+        const teamMutation = await setActionAttendanceTeamLeader(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          teamId: team.id,
+          entryId: input.entryId!,
+          isLeader: input.isLeader!,
+          expectedRevision,
+        });
+        return privateJson({ teamMutation });
+      }
       if (input.operation === "member_assign_many") {
         const assignments = input.assignments;
         if (!assignments?.length) return privateJson({ error: "Sélectionnez au moins un membre." }, 400);
@@ -307,7 +363,34 @@ export async function POST(request: Request, context: Context) {
       expectedRevision: input.expectedRevision,
       payload,
     });
-    return privateJson({ entry });
+    let organizerMutation: { actionId: string; organizerIds: string[] } | undefined;
+    if (input.operation === "link" && entry.clerk_user_id) {
+      const forecastRole = await access.supabase.from("action_field_role_assignments")
+        .select("id").eq("action_id", access.action.id).eq("attendance_entry_id", entry.id)
+        .eq("role_code", "coorganizer").eq("assignment_status", "active").maybeSingle();
+      if (forecastRole.error) throw forecastRole.error;
+      if (forecastRole.data) {
+        const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
+        const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
+        organizerIds.add(entry.clerk_user_id);
+        const actor = access.identity;
+        const synchronized = await syncActionOrganizers({
+          supabase: access.supabase,
+          actionId: access.action.id,
+          creator: {
+            userId: auth.userId,
+            displayName: actor?.displayName?.trim() || auth.userId,
+            handle: actor?.handle ?? null,
+            username: actor?.username ?? null,
+            email: actor?.email ?? null,
+          },
+          organizerAccounts: [...organizerIds],
+        });
+        if (synchronized.unresolvedTokens.length) throw new Error("Linked coorganizer account could not be verified.");
+        organizerMutation = { actionId: access.action.id, organizerIds: synchronized.organizers.map(({ userId }) => userId) };
+      }
+    }
+    return privateJson({ entry, ...(organizerMutation ? { organizerMutation } : {}) });
   } catch (error) {
     const value = error as { code?: string };
     const status = mutationStatus(error);

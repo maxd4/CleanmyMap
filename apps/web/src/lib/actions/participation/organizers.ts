@@ -51,14 +51,6 @@ function normalizeToken(value: string): string {
   return value.trim().replace(/^@+/, "");
 }
 
-function normalizeComparable(value: string | null | undefined): string {
-  return (value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
 export function uniqueTokens(tokens: string[]): string[] {
   return [...new Set(tokens.map(normalizeToken).filter((token) => token.length > 0))];
 }
@@ -85,46 +77,6 @@ function buildClerkDisplayName(user: ClerkUserLookup): string {
       .trim() ||
     user.username?.trim() ||
     buildFallbackHandle(user.id)
-  );
-}
-
-function buildPrimaryOrganizer(creator: {
-  userId: string;
-  displayName: string;
-  handle?: string | null;
-  username?: string | null;
-}): ResolvedActionOrganizer {
-  return {
-    userId: creator.userId,
-    displayName:
-      creator.displayName.trim() ||
-      creator.handle?.trim() ||
-      creator.username?.trim() ||
-      buildFallbackHandle(creator.userId),
-    handle:
-      creator.handle?.trim() ||
-      creator.username?.trim() ||
-      buildFallbackHandle(creator.userId),
-    isPrimary: true,
-    sourceToken: null,
-  };
-}
-
-function isCreatorToken(
-  token: string,
-  creator: {
-    userId: string;
-    handle?: string | null;
-    username?: string | null;
-    email?: string | null;
-  },
-): boolean {
-  const normalizedToken = normalizeComparable(token);
-  return (
-    normalizedToken === normalizeComparable(creator.userId) ||
-    normalizedToken === normalizeComparable(creator.handle) ||
-    normalizedToken === normalizeComparable(creator.username) ||
-    normalizedToken === normalizeComparable(creator.email)
   );
 }
 
@@ -298,21 +250,15 @@ export async function resolveActionOrganizers(params: {
     email?: string | null;
   };
   organizerAccounts?: string[] | null;
+  /** @deprecated Kept for source compatibility; creators are never implicitly organizers. */
   includeCreatorAsPrimary?: boolean;
 }): Promise<ActionOrganizerResolution> {
-  const includeCreatorAsPrimary = params.includeCreatorAsPrimary ?? false;
   const organizers: ResolvedActionOrganizer[] = [];
-
-  if (includeCreatorAsPrimary) {
-    organizers.push(buildPrimaryOrganizer(params.creator));
-  }
 
   const unresolvedTokens: string[] = [];
   const tokens = uniqueTokens(params.organizerAccounts ?? []);
-  const seen = new Set<string>(includeCreatorAsPrimary ? [params.creator.userId] : []);
-  const selectableTokens = tokens.filter((token) =>
-    !(includeCreatorAsPrimary && isCreatorToken(token, params.creator)),
-  );
+  const seen = new Set<string>();
+  const selectableTokens = tokens;
   const resolution = await resolveActionAccountsByTokens({
     supabase: params.supabase,
     tokens: selectableTokens,
@@ -327,7 +273,7 @@ export async function resolveActionOrganizers(params: {
 
     organizers.push({
       ...resolved,
-      isPrimary: organizers.length === 0,
+      isPrimary: false,
     });
   }
 
@@ -346,17 +292,10 @@ export async function resolveActionParticipants(params: ActionAccountResolutionP
 }> {
   const unresolvedTokens: string[] = [];
   const participants: ResolvedActionParticipant[] = [];
-  const tokens = uniqueTokens(params.participantAccounts ?? []).filter((token) =>
-    !isCreatorToken(token, params.creator),
-  );
+  const tokens = uniqueTokens(params.participantAccounts ?? []);
   const resolution = await resolveActionAccountsByTokens({ supabase: params.supabase, tokens });
   unresolvedTokens.push(...resolution.unresolvedTokens);
-  const seen = new Set<string>(
-    (params.organizerIds ?? [])
-      .map((value) => value.trim())
-      .filter((value) => value.length > 0),
-  );
-  seen.add(params.creator.userId);
+  const seen = new Set<string>();
 
   for (const token of tokens) {
     const resolved = resolution.accountsByToken.get(token);

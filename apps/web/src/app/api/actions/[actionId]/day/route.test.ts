@@ -14,7 +14,6 @@ const getCurrentUserIdentityMock = vi.hoisted(() => vi.fn<() => Promise<{ userId
 const loadCanonicalActionOrganizerIdsForActionMock = vi.hoisted(() => vi.fn<typeof loadCanonicalActionOrganizerIdsForAction>());
 const readActionRegistrationRecordMock = vi.hoisted(() => vi.fn<typeof readActionRegistrationRecord>());
 const canManageActionMock = vi.hoisted(() => vi.fn<typeof canManageAction>());
-const loadActiveActionFieldRoleAssignmentsMock = vi.hoisted(() => vi.fn());
 const loadParticipantProfilesForUserIdsMock = vi.hoisted(() => vi.fn());
 const loadActionBuddyStateMock = vi.hoisted(() => vi.fn());
 
@@ -24,7 +23,6 @@ vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: requireAuthenticated
 vi.mock("@/lib/actions/participation/organizers", () => ({ loadCanonicalActionOrganizerIdsForAction: loadCanonicalActionOrganizerIdsForActionMock }));
 vi.mock("@/lib/actions/participation/registration-records", () => ({ readActionRegistrationRecord: readActionRegistrationRecordMock }));
 vi.mock("@/lib/actions/permissions", () => ({ canManageAction: canManageActionMock }));
-vi.mock("@/lib/actions/field-roles", () => ({ loadActiveActionFieldRoleAssignments: loadActiveActionFieldRoleAssignmentsMock }));
 vi.mock("@/lib/actions/participation/group-participation.helpers", () => ({ loadParticipantProfilesForUserIds: loadParticipantProfilesForUserIdsMock }));
 vi.mock("@/lib/actions/action-buddy", () => ({ loadActionBuddyState: loadActionBuddyStateMock }));
 vi.mock("@/lib/organizations/service", () => ({ canAccessOrganizationAction: vi.fn(async () => false) }));
@@ -56,7 +54,6 @@ describe("GET /api/actions/[actionId]/day", () => {
     getSupabaseServerClientMock.mockReturnValue({});
     loadCanonicalActionOrganizerIdsForActionMock.mockResolvedValue([]);
     canManageActionMock.mockReturnValue(true);
-    loadActiveActionFieldRoleAssignmentsMock.mockResolvedValue([]);
     loadParticipantProfilesForUserIdsMock.mockResolvedValue(new Map());
     loadActionBuddyStateMock.mockResolvedValue({ matchedPartner: null });
   });

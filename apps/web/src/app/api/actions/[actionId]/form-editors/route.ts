@@ -37,7 +37,7 @@ async function loadAuthorizedContext(actionId: string, userId: string) {
   const allowed = canManageActionFormEditors(
     { userId, role: identity?.role ?? null, activeRole: identity?.activeRole ?? null },
     { createdByClerkId: action.created_by_clerk_id },
-    organizers.find((row) => row.is_primary)?.organizer_clerk_id,
+    organizers.map((row) => row.organizer_clerk_id),
   );
   return allowed
     ? { ok: true as const, supabase, action, identity }

@@ -19,7 +19,7 @@ const entry = (id: string, label: string, origin: string | null = null): ActionA
 const team = (id: string, name: string, member_entry_ids: string[] = [], revision = 1): ActionAttendanceTeamSnapshot => ({
   id, action_id: "action-1", name, normalized_name: name.toLowerCase(), planning_structure_key: null,
   planning_team_ordinal: null, leader_entry_id: null, revision, created_by: "manager", created_at: "2026-11-23T08:00:00.000Z",
-  updated_by: "manager", updated_at: "2026-11-23T08:00:00.000Z", member_entry_ids,
+  updated_by: "manager", updated_at: "2026-11-23T08:00:00.000Z", member_entry_ids, leader_entry_ids: [],
 });
 const structures: ActionAttendanceStructureSnapshot[] = [
   { structureKey: "org-a", name: "Association A", organizerType: "association", organizerId: "org-a", expectedParticipants: 1, isPrimary: true, isIndependent: false },
@@ -100,7 +100,7 @@ describe("ActionAttendanceTeamsEditor", () => {
     const person = { ...entry("a", "Alice", "org-a"), field_role_codes: ["equipment_lead", "organizer_primary", "coorganizer"] };
     const mounted = render([person], [team("one", "Équipe 1", ["a"])]);
     expect(mounted.querySelector('[aria-label="Référent matériel"]')).not.toBeNull();
-    expect(mounted.querySelector('[aria-label="Organisateur référent"]')).not.toBeNull();
+    expect(mounted.querySelector('[aria-label="Organisateur référent"]')).toBeNull();
     expect(mounted.querySelector('[aria-label="Coorganisateur"]')).not.toBeNull();
     const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
     await act(async () => { menu.open = true; await Promise.resolve(); });
@@ -109,16 +109,36 @@ describe("ActionAttendanceTeamsEditor", () => {
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "field_roles_set", entryId: "a", expectedRevision: 1, roleCodes: ["equipment_lead", "weighing_lead"] }));
   });
 
-  it("sets the current team lead through leader_set with replacement confirmation", async () => {
+  it("adds another current team lead without replacing the existing leader", async () => {
     const mounted = render([entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b")], [
-      { ...team("one", "Équipe 1", ["a", "b"]), leader_entry_id: "a" },
+      { ...team("one", "Équipe 1", ["a", "b"]), leader_entry_ids: ["a"] },
     ]);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Benoît"]')!;
     await act(async () => { menu.open = true; await Promise.resolve(); });
-    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Responsable du groupe — Benoît"]')!;
+    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Chef d’équipe — Benoît"]')!;
     await act(async () => { role.click(); await Promise.resolve(); });
-    expect(window.confirm).toHaveBeenCalled();
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "leader_set", teamId: "one", leaderEntryId: "b", expectedRevisions: [{ teamId: "one", revision: 1 }] }));
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "leader_set", teamId: "one", entryId: "b", isLeader: true, expectedRevisions: [{ teamId: "one", revision: 1 }] }));
+  });
+
+  it("removes only the selected leader responsibility", async () => {
+    const mounted = render([entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b")], [
+      { ...team("one", "Équipe 1", ["a", "b"]), leader_entry_ids: ["a", "b"] },
+    ]);
+    const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
+    await act(async () => { menu.open = true; await Promise.resolve(); });
+    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Chef d’équipe — Alice"]')!;
+    expect(role.checked).toBe(true);
+    await act(async () => { role.click(); await Promise.resolve(); });
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "leader_set", teamId: "one", entryId: "a", isLeader: false, expectedRevisions: [{ teamId: "one", revision: 1 }] }));
+  });
+
+  it("shows only the eight current team responsibilities and assigns forecast coorganization", async () => {
+    const mounted = render([entry("a", "Alice", "org-a")], [team("one", "Équipe 1", ["a"])]);
+    const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
+    await act(async () => { menu.open = true; await Promise.resolve(); });
+    expect(mounted.querySelectorAll('fieldset input[type="checkbox"][aria-label$="— Alice"]')).toHaveLength(8);
+    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Coorganisateur — Alice"]')!;
+    await act(async () => { role.click(); await Promise.resolve(); });
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "organizer_set", entryId: "a", expectedRevision: 1, isOrganizer: true }));
   });
 });

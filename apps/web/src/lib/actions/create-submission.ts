@@ -202,26 +202,9 @@ type ResolveActionPartiesParams = {
 };
 
 function validateSpontaneousOrganizerSelection(payload: CreateActionPayload) {
-  if (payload.organizerType !== "spontaneous" || (payload.organizerAccounts ?? []).length > 0) {
-    return;
-  }
-  const organizerName = payload.organizerName?.trim() ?? "";
-  if (!organizerName) {
-    throw validationError(
-      "organizerAccounts",
-      "Sélectionnez un compte utilisateur ou renseignez un nom ou pseudo descriptif pour le brouillon.",
-    );
-  }
-  if (
-    payload.submissionMode !== "quick" &&
-    payload.actionPhase !== "pre_action" &&
-    payload.actionPhase !== "post_action_draft"
-  ) {
-    throw validationError(
-      "organizerAccounts",
-      "Une déclaration finale exige un compte utilisateur organisateur réel ; le nom déclaré reste descriptif.",
-    );
-  }
+  // An action may be created without any individual organizer. Structure and
+  // creator identity remain separate from the action_organizers relation.
+  void payload;
 }
 
 function resolveOrganizerAccountTokens(
@@ -364,12 +347,10 @@ async function resolveStandardActionContext(params: {
 }
 
 function resolveOrganizerRequirement(
-  payload: CreateActionPayload,
-  organizerResolution: OrganizerResolution,
+  _payload: CreateActionPayload,
+  _organizerResolution: OrganizerResolution,
 ) {
-  return payload.organizerType === "spontaneous" && organizerResolution.organizers.length === 0
-    ? "optional" as const
-    : undefined;
+  return "optional" as const;
 }
 
 type CreatedAction = Awaited<ReturnType<typeof createAction>>;

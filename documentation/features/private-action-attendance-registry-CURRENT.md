@@ -22,10 +22,13 @@ déplacer une entrée et la remettre « Sans équipe ». Une entrée stable appa
 à zéro ou une équipe. Les équipes sans membre restent présentes et aucun
 participant n’est supprimé lorsque l’équipe est retirée.
 
-Le chef est une entrée active de cette équipe, avec ou sans compte associé ;
-son rôle sert uniquement à l’organisation. Une entrée déplacée ou retirée qui
-était chef libère cette désignation explicitement. « À désigner » et « Sans
-équipe » sont des états de préparation, sans règle de taille, verrouillage,
+Chaque chef est une entrée active membre de son équipe, avec ou sans compte ;
+zéro, un ou plusieurs chefs peuvent coexister dans la même équipe. Leur état
+canonique est `action_attendance_team_members.is_leader`. Le déplacement retire
+uniquement la désignation portée par le membership supprimé ; les autres chefs
+restent en place. `leader_entry_id` est conservé comme champ historique de
+compatibilité et ne pilote plus les nouvelles mutations ni les projections.
+« À désigner » et « Sans équipe » sont des états de préparation, sans règle de taille, verrouillage,
 classement ou vocabulaire compétitif SPOGOMI.
 
 Le retrait d’une autre entrée détache uniquement cette entrée : le chef, les
@@ -34,17 +37,23 @@ autres membres, la révision d’équipe et l’audit avant/après restent cohé
 Une identité Clerk liée retirée reste une entrée supprimée logiquement. La
 synchronisation d’une inscription confirmée ne la réactive pas. Seul un geste
 explicite d’organisateur autorisé peut la réactiver ; il conserve son
-`leader_entry_id`, son identifiant stable et son historique d’audit, incrémente
+identifiant stable et son historique d’audit, incrémente
 la révision et écrit un nouvel audit avant/après. Une entrée déjà active reste
 en conflit et n’est jamais réactivée implicitement.
 
-Les noms sont normalisés et uniques par action. L’affectation, la désignation du
-chef et les modifications d’équipe utilisent le RPC serveur atomique, des
+Les noms sont normalisés et uniques par action. L’affectation, l’ajout ou le
+retrait d’un chef et les modifications d’équipe utilisent des RPC serveur atomiques, des
 révisions optimistes, l’idempotence par requête et un audit avant/après. Les
 références sont limitées à la même action ; RLS et grants empêchent l’accès
 direct au navigateur. Les nombres attendues/présentes/absentes/à confirmer d’une
 équipe dérivent de ses membres actifs et ne modifient pas les compteurs globaux.
 Les équipes n’ajoutent aucun droit, participation finale, classement ni XP.
+Le menu de responsabilités expose uniquement chef d’équipe, coorganisateur,
+déchets ménagers, recyclables, verre, mégots, matériel et pesée. Les rôles
+opérationnels sont cumulables et leurs badges sont affichés près du nom. Le
+coorganisateur d’un compte vérifié provient de `action_organizers`; un rôle
+prévisionnel sans compte n’accorde aucun droit. Le briefing Jour J ne projette
+plus de référent d’accueil.
 
 ## Structures et effectifs prévisionnels
 
@@ -206,8 +215,8 @@ externes ne sont pas établies par ce mécanisme.
 ## Délégation de l’édition du formulaire et gestion unifiée
 
 `action_form_editors` est une relation limitée à une action, indépendante de
-`action_organizers` et des rôles Clerk. Le créateur, l’organisateur principal
-actuel ou `ACTIVE_ROLE=admin|max` peut accorder ou retirer ce privilège après
+`action_organizers` et des rôles Clerk. Le créateur, tout coorganisateur actuel
+ou `ACTIVE_ROLE=admin|max` peut accorder ou retirer ce privilège après
 vérification côté serveur du compte Clerk cible. Une RPC réservée au serveur
 verrouille l’action et enregistre l’octroi ou le retrait avec une clé
 d’idempotence et un audit avant/après dans la même transaction. Les rôles
@@ -222,7 +231,12 @@ pointage, les équipes, les missions, l’organisation, les attestations, la
 modération, la correction d’un impact validé et la gestion des délégations
 conservent leurs gardes dédiées. Chaque mutation du formulaire relit les
 délégations ; une révocation s’applique dès la requête suivante.
-`canManageAction` reste inchangé.
+Le créateur seul n'obtient pas la gestion opérationnelle via `canManageAction`.
+Les nouvelles actions n'attribuent aucun organisateur individuel principal ;
+les anciennes relations `is_primary` restent disponibles tant qu'elles sont
+actives et ne bloquent pas une révocation ordinaire. Une édition ne crée jamais
+de nouvelle relation principale ; un participant peut devenir coorganisateur
+sans quitter son équipe.
 
 Le même panneau de liste d’appel est utilisé en préparation, Jour J et Bilan.
 Il regroupe les personnes et présences observées, les équipes et leurs

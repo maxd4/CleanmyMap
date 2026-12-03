@@ -62,10 +62,6 @@ export function canManageAction(
     return false;
   }
 
-  if (normalizeUserId(action.createdByClerkId) === userId) {
-    return true;
-  }
-
   return organizerIds.map((value) => value.trim()).includes(userId);
 }
 
@@ -80,29 +76,33 @@ export function canEditActionForm(
   organizerIds: string[],
   editorIds: string[],
 ): boolean {
-  if (canManageAction(identity, action, organizerIds)) return true;
   const userId = normalizeUserId(identity?.userId);
-  return Boolean(userId && editorIds.some((editorId) => normalizeUserId(editorId) === userId));
+  return Boolean(userId && (
+    normalizeUserId(action.createdByClerkId) === userId ||
+    organizerIds.some((organizerId) => normalizeUserId(organizerId) === userId) ||
+    editorIds.some((editorId) => normalizeUserId(editorId) === userId) ||
+    hasGlobalActionCapability(identity?.activeRole)
+  ));
 }
 
-/** Only the creator, primary organizer, or an active global action admin may
+/** Only the creator, a coorganizer, or an active global action admin may
  * grant or revoke this action-scoped privilege. */
 export function canManageActionFormEditors(
   identity: ActionPermissionIdentity | null | undefined,
   action: ActionPermissionTarget,
-  primaryOrganizerId: string | null | undefined,
+  organizerIds: string[],
 ): boolean {
   if (hasGlobalActionCapability(identity?.activeRole)) return true;
   const userId = normalizeUserId(identity?.userId);
   return Boolean(userId && (
     userId === normalizeUserId(action.createdByClerkId) ||
-    userId === normalizeUserId(primaryOrganizerId)
+    organizerIds.some((organizerId) => normalizeUserId(organizerId) === userId)
   ));
 }
 
 /**
- * Retrospective ownership is deliberately relation-only. Global roles without
- * a creator or action_organizers relation do not gain this write capability.
+ * Retrospective ownership is relation-only. A creator without an organizer
+ * relation does not gain operational write access from authorship alone.
  */
 export function canManageActionByRelation(
   identity: Pick<ActionPermissionIdentity, "userId"> | null | undefined,
@@ -111,8 +111,7 @@ export function canManageActionByRelation(
 ): boolean {
   const userId = normalizeUserId(identity?.userId);
   if (!userId) return false;
-  return normalizeUserId(action.createdByClerkId) === userId ||
-    organizerIds.some((organizerId) => normalizeUserId(organizerId) === userId);
+  return organizerIds.some((organizerId) => normalizeUserId(organizerId) === userId);
 }
 
 /**

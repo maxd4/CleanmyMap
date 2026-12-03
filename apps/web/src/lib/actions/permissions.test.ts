@@ -22,19 +22,27 @@ describe("action permissions", () => {
     expect(canManageAction(identity, action, ["organizer-1"])).toBe(false);
   });
 
-  it("limits privilege grants to the creator, primary organizer and active admin/max", () => {
+  it("limits privilege grants to the creator, any coorganizer and active admin/max", () => {
     const action = { createdByClerkId: "creator-1" };
-    expect(canManageActionFormEditors({ userId: "creator-1", role: "benevole", activeRole: "benevole" }, action, "primary-1")).toBe(true);
-    expect(canManageActionFormEditors({ userId: "primary-1", role: "benevole", activeRole: "benevole" }, action, "primary-1")).toBe(true);
-    expect(canManageActionFormEditors({ userId: "secondary-1", role: "benevole", activeRole: "benevole" }, action, "primary-1")).toBe(false);
-    expect(canManageActionFormEditors({ userId: "admin-1", role: "admin", activeRole: "benevole" }, action, "primary-1")).toBe(false);
-    expect(canManageActionFormEditors({ userId: "admin-1", role: "benevole", activeRole: "admin" }, action, "primary-1")).toBe(true);
-    expect(canManageActionFormEditors({ userId: "max-1", role: "max", activeRole: "max" }, action, "primary-1")).toBe(true);
+    expect(canManageActionFormEditors({ userId: "creator-1", role: "benevole", activeRole: "benevole" }, action, [])).toBe(true);
+    expect(canManageActionFormEditors({ userId: "primary-1", role: "benevole", activeRole: "benevole" }, action, ["primary-1"])).toBe(true);
+    expect(canManageActionFormEditors({ userId: "secondary-1", role: "benevole", activeRole: "benevole" }, action, ["primary-1", "secondary-1"])).toBe(true);
+    expect(canManageActionFormEditors({ userId: "outsider-1", role: "benevole", activeRole: "benevole" }, action, ["primary-1"])).toBe(false);
+    expect(canManageActionFormEditors({ userId: "admin-1", role: "admin", activeRole: "benevole" }, action, [])).toBe(false);
+    expect(canManageActionFormEditors({ userId: "admin-1", role: "benevole", activeRole: "admin" }, action, [])).toBe(true);
+    expect(canManageActionFormEditors({ userId: "max-1", role: "max", activeRole: "max" }, action, [])).toBe(true);
+  });
+
+  it("does not grant operational management to the creator without an organizer relation", () => {
+    const identity = { userId: "creator-1", role: "benevole" as const, activeRole: "benevole" as const };
+    const action = { createdByClerkId: "creator-1" };
+    expect(canManageAction(identity, action, [])).toBe(false);
+    expect(canEditActionForm(identity, action, [], [])).toBe(true);
   });
 
   it("keeps retrospective ownership relation-only, including for privileged roles", () => {
     const action = { createdByClerkId: "creator-1" };
-    expect(canManageActionByRelation({ userId: "creator-1" }, action, [])).toBe(true);
+    expect(canManageActionByRelation({ userId: "creator-1" }, action, [])).toBe(false);
     expect(canManageActionByRelation({ userId: "coorganizer-1" }, action, ["coorganizer-1"])).toBe(true);
     expect(canManageActionByRelation({ userId: "admin-1" }, action, [])).toBe(false);
   });
@@ -146,7 +154,7 @@ describe("action permissions", () => {
     },
   );
 
-  it("keeps a real organizer relation and keeps creator access limited to the explicit creator contract", () => {
+  it("keeps operational rights with explicit organizer relations, not creator identity", () => {
     const action = { createdByClerkId: "creator-1" };
     expect(
       canManageAction(
@@ -161,7 +169,7 @@ describe("action permissions", () => {
         action,
         [],
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       canValidateActionAdministrativeRequirements(
         { userId: "creator-1", activeRole: "benevole" },
@@ -171,7 +179,7 @@ describe("action permissions", () => {
     ).toBe(false);
   });
 
-  it("lets creators, organizers and coorganizers review their action participants", () => {
+  it("lets organizers review their action participants but not creators without an organizer relation", () => {
     expect(
       canReviewActionParticipants(
         {
@@ -184,7 +192,7 @@ describe("action permissions", () => {
         },
         [],
       ),
-    ).toBe(true);
+    ).toBe(false);
 
     expect(
       canReviewActionParticipants(

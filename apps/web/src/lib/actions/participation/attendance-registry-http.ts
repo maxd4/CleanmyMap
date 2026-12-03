@@ -30,7 +30,7 @@ export type ActionAttendanceStructureSnapshot = {
 
 export type AttendanceRegistryMutationRequest = {
   requestId: string;
-  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many" | "member_add" | "auto_distribute" | "field_roles_set";
+  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many" | "member_add" | "auto_distribute" | "field_roles_set" | "organizer_set";
   entryId?: string;
   expectedRevision?: number;
   displayLabel?: string;
@@ -44,10 +44,12 @@ export type AttendanceRegistryMutationRequest = {
   teamName?: string;
   teamCount?: number;
   leaderEntryId?: string | null;
+  isLeader?: boolean;
   structureKey?: string | null;
   sourceStructureKey?: string | null;
   assignments?: Array<{ entryId: string; targetTeamId: string | null }>;
   roleCodes?: string[];
+  isOrganizer?: boolean;
 };
 
 export class AttendanceRegistryHttpError extends Error {

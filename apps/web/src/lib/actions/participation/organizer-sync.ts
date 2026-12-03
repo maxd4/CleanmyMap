@@ -6,13 +6,6 @@ import {
   uniqueTokens,
 } from "./organizers";
 
-export class PrimaryOrganizerTransferRequiredError extends Error {
-  constructor() {
-    super("Le changement d’organisateur principal doit passer par une demande de transfert explicite.");
-    this.name = "PrimaryOrganizerTransferRequiredError";
-  }
-}
-
 export async function syncActionOrganizers(
   params: ActionAccountResolutionParams & {
     actionId: string;
@@ -33,24 +26,18 @@ export async function syncActionOrganizers(
     params.supabase,
     params.actionId,
   );
-  const nextOrganizerIds = new Set(
-    resolution.organizers.map((organizer) => organizer.userId),
-  );
   const currentPrimaryId = currentRows.find((row) => row.is_primary)?.organizer_clerk_id.trim();
-  if (currentPrimaryId && !nextOrganizerIds.has(currentPrimaryId)) {
-    throw new PrimaryOrganizerTransferRequiredError();
-  }
-  const primaryId = currentPrimaryId ?? (
-    currentRows.length === 0 ? resolution.organizers[0]?.userId : undefined
-  );
+  // Legacy primary rows may remain until their relation is next edited. Removing
+  // an organizer is now a normal action-scoped revocation; no successor is needed.
   const resolvedOrganizers = resolution.organizers.map((organizer) => ({
     ...organizer,
-    isPrimary: organizer.userId === primaryId,
+    // Keep an existing legacy primary unchanged; never create a new one.
+    isPrimary: organizer.userId === currentPrimaryId,
   }));
-  const nextOrganizers = primaryId
+  const nextOrganizers = currentPrimaryId
     ? [
-        ...resolvedOrganizers.filter((organizer) => organizer.userId === primaryId),
-        ...resolvedOrganizers.filter((organizer) => organizer.userId !== primaryId),
+        ...resolvedOrganizers.filter((organizer) => organizer.userId === currentPrimaryId),
+        ...resolvedOrganizers.filter((organizer) => organizer.userId !== currentPrimaryId),
       ]
     : resolvedOrganizers;
 

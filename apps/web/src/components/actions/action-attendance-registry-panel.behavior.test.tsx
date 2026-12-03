@@ -59,7 +59,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
       return response({
         actionId: "action-1", entries: active, teams: [{
           id: "team-1", action_id: "action-1", name: "Équipe berge", normalized_name: "équipe berge",
-          leader_entry_id: "entry-1", revision: 2, created_by: "clerk-owner", created_at: "2026-10-20T09:00:00.000Z",
+          leader_entry_id: "entry-1", leader_entry_ids: ["entry-1"], revision: 2, created_by: "clerk-owner", created_at: "2026-10-20T09:00:00.000Z",
           updated_by: "clerk-owner", updated_at: "2026-10-20T09:00:00.000Z", member_entry_ids: ["entry-1", "entry-2"],
         }], declared: { total: 4, adults: 2, retired: 1, children: 1 }, canMarkPresent: false,
       });
