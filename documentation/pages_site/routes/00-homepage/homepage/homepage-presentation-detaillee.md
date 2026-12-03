@@ -48,4 +48,15 @@ Aucune mesure de conversion, vérification navigateur, capture ou résultat de t
 
 ## Concision progressive
 
-Le bloc « Origine, preuves et partenaires » conserve les éléments de contexte, les preuves et le rôle des partenaires dans un seul disclosure. Il est ouvert en mode exhaustif et replié en modes minimaliste et sobre; les CTA et les actions vérifiées restent visibles. Les slogans redondants et phrases de remplissage sous la communauté ont été retirés. Les valeurs et faits de preuve sont conservés.
+Le bloc « Origine, preuves et partenaires » conserve les éléments de contexte,
+les preuves et le rôle des partenaires dans un seul disclosure. Il est ouvert
+en mode exhaustif et replié en modes minimaliste et sobre ; les CTA et les
+actions vérifiées restent visibles. Le slogan redondant de la navigation et
+les phrases de remplissage sous la communauté ont été retirés. Les valeurs et
+les faits de preuve ne sont pas supprimés.
+
+Le reveal décoratif différé du bloc communauté est supprimé; seule la
+revalidation de l'activité métier reste déclenchée près du viewport. Les liens
+internes de contexte vers des destinations à faible usage ne préchargent pas
+leurs routes spéculativement. Aucun gain réseau ou mémoire propre à ce
+changement n'est encore mesuré.

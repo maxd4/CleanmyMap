@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { VibrantBackground } from "./vibrant-background";
+import { PagePaletteInitializer } from "./page-palette-initializer";
 
 describe("VibrantBackground palette lifecycle", () => {
   let container: HTMLDivElement | null = null;
@@ -48,7 +49,7 @@ describe("VibrantBackground palette lifecycle", () => {
 
   it("renders a neutral page canvas and exposes family variables on body for standard routes", () => {
     act(() => {
-      root?.render(<VibrantBackground />);
+      root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
     });
 
     expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
@@ -63,13 +64,13 @@ describe("VibrantBackground palette lifecycle", () => {
 
   it("updates family variables when navigating between families and cleans up on standalone routes", () => {
     act(() => {
-      root?.render(<VibrantBackground />);
+      root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
     });
     expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
 
     mockPathname = "/sections/rejoindre-un-formulaire";
     act(() => {
-      root?.render(<VibrantBackground />);
+      root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
     });
     expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
     expect(document.body.dataset.cmmPagePalette).toBe("agir");
@@ -78,13 +79,13 @@ describe("VibrantBackground palette lifecycle", () => {
     for (const exceptionRoute of ["/", "/accueil", "/explorer", "/sign-in", "/sign-up", "/prints/report"]) {
       mockPathname = "/dashboard";
       act(() => {
-        root?.render(<VibrantBackground />);
+        root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
       });
       expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
 
       mockPathname = exceptionRoute;
       act(() => {
-        root?.render(<VibrantBackground />);
+        root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
       });
       expect(container?.querySelector(".cmm-page-canvas")).toBeNull();
       expect(document.body.dataset.cmmPagePalette).toBeUndefined();
@@ -96,25 +97,25 @@ describe("VibrantBackground palette lifecycle", () => {
     for (const mode of ["minimaliste", "sobre"] as const) {
       preferences.displayMode = mode;
       mockPathname = "/dashboard";
-      act(() => { root?.render(<VibrantBackground />); });
+      act(() => { root?.render(<><PagePaletteInitializer /><VibrantBackground /></>); });
       expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
       expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
       mockPathname = "/";
-      act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+      act(() => { root?.render(<><PagePaletteInitializer /><VibrantBackground initialToneKey="home" /></>); });
       expect(container?.querySelector("[data-cmm-decorative-backdrop]")).toBeNull();
     }
     preferences.displayMode = "exhaustif";
     preferences.hasResolvedClientPreferences = false;
-    act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+    act(() => { root?.render(<><PagePaletteInitializer /><VibrantBackground initialToneKey="home" /></>); });
     expect(container?.querySelector("[data-cmm-decorative-backdrop]")).toBeNull();
     preferences.hasResolvedClientPreferences = true;
-    act(() => { root?.render(<VibrantBackground initialToneKey="home" />); });
+    act(() => { root?.render(<><PagePaletteInitializer /><VibrantBackground initialToneKey="home" /></>); });
     expect(container?.querySelector("[data-cmm-decorative-backdrop]")).not.toBeNull();
   });
 
   it("cleans up body palette attributes and CSS variables on unmount", () => {
     act(() => {
-      root?.render(<VibrantBackground />);
+      root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
     });
     expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
 

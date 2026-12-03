@@ -3,6 +3,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useSitePreferences } from "@/components/ui/site-preferences-provider";
+import type { DisplayMode } from "@/lib/ui/preferences";
+import { PagePaletteInitializer } from "@/components/ui/page-palette-initializer";
 
 const DeferredNetworkToastHost = dynamic(
   () => import("@/components/ui/network-toast").then((module) => module.NetworkToastHost),
@@ -60,6 +63,14 @@ export function shouldLoadDeferredChrome(
   return !isAuthSurfacePath(pathname) || authIdleCompleted;
 }
 
+export function shouldLoadDecorativeBackdrop(
+  mode: DisplayMode,
+  preferencesResolved: boolean,
+  idleMode: DisplayMode | null,
+): boolean {
+  return preferencesResolved && mode === "exhaustif" && idleMode === mode;
+}
+
 function scheduleAfterIdle(callback: () => void): () => void {
   if (typeof window !== "undefined" && "requestIdleCallback" in window) {
     const idleCallback = window.requestIdleCallback(callback, { timeout: 2000 });
@@ -72,11 +83,14 @@ function scheduleAfterIdle(callback: () => void): () => void {
 
 export function DeferredGlobalChrome() {
   const pathname = usePathname();
+  const { displayMode, hasResolvedClientPreferences } = useSitePreferences();
   const isAuthSurface = isAuthSurfacePath(pathname);
   const [authIdleCompleted, setAuthIdleCompleted] = useState(
     () => !isAuthSurface,
   );
+  const [decorativeIdleMode, setDecorativeIdleMode] = useState<DisplayMode | null>(null);
   const shouldLoad = shouldLoadDeferredChrome(pathname, authIdleCompleted);
+  const shouldLoadBackdrop = shouldLoadDecorativeBackdrop(displayMode, hasResolvedClientPreferences, decorativeIdleMode);
 
   useEffect(() => {
     if (!isAuthSurface || authIdleCompleted) {
@@ -86,13 +100,19 @@ export function DeferredGlobalChrome() {
     return scheduleAfterIdle(() => setAuthIdleCompleted(true));
   }, [isAuthSurface, authIdleCompleted]);
 
+  useEffect(() => {
+    if (!shouldLoad || !hasResolvedClientPreferences || displayMode !== "exhaustif") return;
+    return scheduleAfterIdle(() => setDecorativeIdleMode(displayMode));
+  }, [displayMode, hasResolvedClientPreferences, shouldLoad]);
+
   return (
     <>
+      <PagePaletteInitializer />
       {shouldLoad ? (
         <>
           <DeferredNetworkToastHost />
           <DeferredGamificationCelebrationHost />
-          <DeferredVibrantBackground />
+          {shouldLoadBackdrop ? <DeferredVibrantBackground /> : null}
           <DeferredSiteTooltips />
           <DeferredConditionalAnalytics />
         </>

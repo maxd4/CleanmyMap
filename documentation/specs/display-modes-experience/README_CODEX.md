@@ -61,6 +61,30 @@ Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DI
    candidate correspondant, corriger et revalider les échecs visuels, publier
    puis constater la convergence Git.
 
+## Réduction des ressources — lot du 3 décembre 2026
+
+Le chrome conserve l'initialiseur de palette partagé et les hôtes fonctionnels.
+Le chunk de fond vibrant n'est désormais demandé qu'en mode `exhaustif`, après
+restauration de préférence et au premier temps de repos. Le chunk de reveal de
+la homepage et son montage client sont supprimés; la revalidation d'activité
+métier, déclenchée près du viewport, est conservée. Les liens ciblés de la
+homepage vers des destinations à faible usage n'ont plus de prefetch
+spéculatif.
+
+Ces changements démontrent des imports conditionnels supprimés au niveau du
+code, mais aucun octet JS, nombre de requêtes, transfert média, temps CPU ou
+mémoire n'a encore été mesuré pour le candidat courant. Il ne faut donc pas
+leur attribuer un gain chiffré. Le rapport du 1 décembre reste une observation
+historique de son SHA : les transferts JS, requêtes et médias y étaient égaux
+entre modes; CPU n'était pas mesuré et la mémoire ne représentait que le heap
+JS Chromium. Vitest `4.1.12`, jsdom `26.1.0`, Playwright et
+`@playwright/test` `1.65.2` sont présents dans le checkout conformément au
+lockfile; aucune installation n'était nécessaire. Le benchmark courant
+requiert encore une matérialisation `DYNAMIC_CANDIDATE` immuable, un serveur
+construit depuis ce candidat et cinq répétitions. Aucune mesure n'est attribuée
+au nouveau candidat avant l'exécution de ces conditions. La réception reste
+ouverte et ses critères de clôture ne sont pas satisfaits.
+
 ## Clôture requise
 
 Conserver trois présentations avec parité de contenu, routes, CTA et permissions;

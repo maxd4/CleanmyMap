@@ -81,7 +81,7 @@ export function RoleProfileSwitcher({
   );
 
   return (
-    <div data-gsap-reveal className="mt-6">
+    <div className="mt-6">
       <FamilyRubriqueCard withTopBar={true} topBarContent={title} className={className}>
         {controls}
       </FamilyRubriqueCard>

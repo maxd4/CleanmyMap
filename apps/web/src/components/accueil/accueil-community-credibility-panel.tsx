@@ -87,7 +87,7 @@ export function HomeCommunityCredibilityPanel() {
             const cardClassName = "min-h-[6.75rem] rounded-[1.15rem] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-[0_16px_30px_-24px_rgba(4,76,54,0.18)] transition hover:bg-[var(--bg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 sm:p-4";
             const content = <><div className="flex items-center gap-2.5"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-muted)] cmm-text-primary"><Icon size={18} /></div><p className="cmm-text-caption font-black uppercase tracking-[0.18em] cmm-text-primary">{title}</p></div><p className="mt-2 whitespace-pre-line text-sm leading-snug cmm-text-primary">{text}</p></>;
             if (!href) return <div key={title} className={cardClassName}>{content}</div>;
-            return external ? <a key={title} href={href} target="_blank" rel="noreferrer" className={cardClassName}>{content}</a> : <Link key={title} href={href} className={cardClassName}>{content}</Link>;
+            return external ? <a key={title} href={href} target="_blank" rel="noreferrer" className={cardClassName}>{content}</a> : <Link key={title} href={href} prefetch={false} className={cardClassName}>{content}</Link>;
           })}
         </div>
 

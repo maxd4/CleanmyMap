@@ -3,15 +3,24 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   pathname: "/methodologie" as string | null,
-  dynamicLoaders: [] as Promise<unknown>[],
+  displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
+  preferencesResolved: true,
+  loadedDynamicComponents: [] as string[],
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.pathname,
+}));
+
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => ({ displayMode: mocks.displayMode, hasResolvedClientPreferences: mocks.preferencesResolved }),
+}));
+vi.mock("@/components/ui/page-palette-initializer", () => ({
+  PagePaletteInitializer: () => <div data-page-palette />,
 }));
 
 vi.mock("@/components/ui/network-toast", () => ({
@@ -41,29 +50,22 @@ vi.mock("next/dynamic", () => {
       options?: { loading?: () => React.ReactNode },
     ) => {
       options?.loading?.();
-      const pendingLoader = loader();
-      mocks.dynamicLoaders.push(pendingLoader);
-      void pendingLoader.catch(() => undefined);
       componentIndex += 1;
       const name = `deferred-${componentIndex}`;
       return function MockDeferredComponent() {
+        React.useEffect(() => {
+          mocks.loadedDynamicComponents.push(name);
+          void loader().catch(() => undefined);
+        }, []);
         return <div data-deferred-component={name} />;
       };
     },
   };
 });
 
-import {
-  DeferredGlobalChrome,
-  isAuthSurfacePath,
-  shouldLoadDeferredChrome,
-} from "./deferred-global-chrome";
+import { DeferredGlobalChrome, isAuthSurfacePath, shouldLoadDecorativeBackdrop, shouldLoadDeferredChrome } from "./deferred-global-chrome";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-beforeAll(async () => {
-  await Promise.all(mocks.dynamicLoaders);
-});
 
 describe("DeferredGlobalChrome behavior", () => {
   let host: HTMLDivElement;
@@ -73,6 +75,9 @@ describe("DeferredGlobalChrome behavior", () => {
     act(() => root?.unmount());
     host?.remove();
     mocks.pathname = "/methodologie";
+    mocks.displayMode = "exhaustif";
+    mocks.preferencesResolved = true;
+    mocks.loadedDynamicComponents = [];
     Reflect.deleteProperty(window, "requestIdleCallback");
     Reflect.deleteProperty(window, "cancelIdleCallback");
     vi.useRealTimers();
@@ -96,11 +101,17 @@ describe("DeferredGlobalChrome behavior", () => {
     expect(shouldLoadDeferredChrome("/sign-in", false)).toBe(false);
     expect(shouldLoadDeferredChrome("/sign-in", true)).toBe(true);
     expect(shouldLoadDeferredChrome("/methodologie", false)).toBe(true);
+    expect(shouldLoadDecorativeBackdrop("sobre", true, "exhaustif")).toBe(false);
+    expect(shouldLoadDecorativeBackdrop("minimaliste", true, "minimaliste")).toBe(false);
+    expect(shouldLoadDecorativeBackdrop("exhaustif", false, "exhaustif")).toBe(false);
+    expect(shouldLoadDecorativeBackdrop("exhaustif", true, "exhaustif")).toBe(true);
 
     mocks.pathname = "/methodologie";
     render();
 
-    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(6);
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+    expect(host.querySelector("[data-page-palette]")).not.toBeNull();
+    expect(mocks.loadedDynamicComponents).not.toContain("deferred-3");
   });
 
   it("loads auth chrome after requestIdleCallback and cancels the scheduled callback", () => {
@@ -126,7 +137,7 @@ describe("DeferredGlobalChrome behavior", () => {
     act(() => {
       idleCallback?.();
     });
-    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(6);
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
 
     act(() => root.unmount());
     expect(cancelIdleCallback).toHaveBeenCalledWith(42);
@@ -143,7 +154,22 @@ describe("DeferredGlobalChrome behavior", () => {
     act(() => {
       vi.advanceTimersByTime(1_000);
     });
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+  });
+
+  it("loads the exhaustive backdrop only after functional chrome reaches idle", () => {
+    vi.useFakeTimers();
+    mocks.pathname = "/";
+    mocks.displayMode = "exhaustif";
+    mocks.preferencesResolved = true;
+
+    render();
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+    expect(mocks.loadedDynamicComponents).not.toContain("deferred-3");
+
+    act(() => vi.advanceTimersByTime(1_000));
     expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(6);
+    expect(mocks.loadedDynamicComponents).toContain("deferred-3");
   });
 
   it("does not schedule auth idle work after leaving the auth route before mounting", () => {
@@ -155,6 +181,21 @@ describe("DeferredGlobalChrome behavior", () => {
       root.render(<DeferredGlobalChrome />);
     });
 
-    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(6);
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+  });
+
+  it("keeps functional chrome available while skipping the backdrop before restoration and in sober mode", () => {
+    mocks.preferencesResolved = false;
+    mocks.displayMode = "sobre";
+    render();
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+    expect(mocks.loadedDynamicComponents).not.toContain("deferred-3");
+
+    act(() => {
+      mocks.preferencesResolved = true;
+      root.render(<DeferredGlobalChrome />);
+    });
+    expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
+    expect(mocks.loadedDynamicComponents).not.toContain("deferred-3");
   });
 });
