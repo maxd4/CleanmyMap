@@ -6,7 +6,7 @@ import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader, setActionAttendanceEntryForecastCoorganizer } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader } from "@/lib/actions/participation/attendance-registry";
 import { projectAttendanceAccountDemographics } from "@/lib/actions/participation/attendance-demographic-projection";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
@@ -192,32 +192,17 @@ export async function POST(request: Request, context: Context) {
       return privateJson({ error: "Cette opération nécessite une responsabilité opérationnelle sur l’action." }, 403);
     }
     if (input.operation === "organizer_set") {
-      const entries = await listActionAttendanceEntries(access.supabase, access.action.id);
-      const entry = entries.find(({ id }) => id === input.entryId);
-      if (!entry || entry.revision !== input.expectedRevision) return privateJson({ error: "Cette entrée a changé. Rechargez le registre." }, 409);
-      if (!entry.clerk_user_id) {
-        const roleMutation = await setActionAttendanceEntryForecastCoorganizer(access.supabase, {
-          actionId: access.action.id,
-          actorClerkId: auth.userId,
-          activeRole: access.identity?.activeRole ?? null,
-          requestId: input.requestId,
-          entryId: entry.id,
-          isOrganizer: input.isOrganizer!,
-          expectedRevision: entry.revision,
-        });
-        return privateRegistryJson(access.supabase, access.action.id, { roleMutation });
-      }
-      const { data: result, error } = await access.supabase.rpc("mutate_action_organizer", {
+      const { data: result, error } = await access.supabase.rpc("mutate_action_attendance_entry_coorganizer", {
         p_action_id: access.action.id,
         p_actor_clerk_id: auth.userId,
         p_active_role: access.identity?.activeRole ?? null,
-        p_target_clerk_id: entry.clerk_user_id,
-        p_target_label: entry.display_label?.trim() || entry.clerk_user_id,
         p_request_id: input.requestId,
-        p_operation: input.isOrganizer ? "grant" : "revoke",
+        p_entry_id: input.entryId,
+        p_is_coorganizer: input.isOrganizer,
+        p_expected_revision: input.expectedRevision,
       });
       if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { organizerMutation: result });
+      return privateRegistryJson(access.supabase, access.action.id, { roleMutation: result });
     }
     if (input.operation === "field_roles_set") {
       const requested = input.roleCodes ?? [];
@@ -342,6 +327,19 @@ export async function POST(request: Request, context: Context) {
       return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
     }
     if (!isAttendanceRegistryOperation(input.operation)) return privateJson({ error: "Cette opération du registre n’est pas reconnue." }, 400);
+    if (input.operation === "link") {
+      const { data: result, error } = await access.supabase.rpc("link_action_attendance_entry_and_reconcile_coorganizer", {
+        p_action_id: access.action.id,
+        p_actor_clerk_id: auth.userId,
+        p_active_role: access.identity?.activeRole ?? null,
+        p_request_id: input.requestId,
+        p_entry_id: input.entryId,
+        p_clerk_user_id: clerkUserId!,
+        p_expected_revision: input.expectedRevision,
+      });
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return privateRegistryJson(access.supabase, access.action.id, result);
+    }
     const entry = await mutateActionAttendanceEntry(access.supabase, {
       actionId: access.action.id,
       actorClerkId: auth.userId,
@@ -351,27 +349,7 @@ export async function POST(request: Request, context: Context) {
       expectedRevision: input.expectedRevision,
       payload,
     });
-    let organizerMutation: Record<string, unknown> | undefined;
-    if (input.operation === "link" && entry.clerk_user_id) {
-      const forecastRole = await access.supabase.from("action_field_role_assignments")
-        .select("id").eq("action_id", access.action.id).eq("attendance_entry_id", entry.id)
-        .eq("role_code", "coorganizer").eq("assignment_status", "active").maybeSingle();
-      if (forecastRole.error) throw forecastRole.error;
-      if (forecastRole.data) {
-        const { data: organizerResult, error: organizerError } = await access.supabase.rpc("mutate_action_organizer", {
-          p_action_id: access.action.id,
-          p_actor_clerk_id: auth.userId,
-          p_active_role: access.identity?.activeRole ?? null,
-          p_target_clerk_id: entry.clerk_user_id,
-          p_target_label: entry.display_label?.trim() || entry.clerk_user_id,
-          p_request_id: input.requestId,
-          p_operation: "grant",
-        });
-        if (organizerError) throw Object.assign(new Error(organizerError.message), { code: organizerError.code });
-        organizerMutation = organizerResult as Record<string, unknown>;
-      }
-    }
-    return privateRegistryJson(access.supabase, access.action.id, { entry, ...(organizerMutation ? { organizerMutation } : {}) });
+    return privateRegistryJson(access.supabase, access.action.id, { entry });
   } catch (error) {
     const value = error as { code?: string };
     const status = mutationStatus(error);

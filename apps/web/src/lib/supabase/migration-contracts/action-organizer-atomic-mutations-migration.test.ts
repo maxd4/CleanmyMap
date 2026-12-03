@@ -5,6 +5,10 @@ const migration = readFileSync(
   new URL("../../../../supabase/migrations/20261208000001_action_organizer_atomic_mutations.sql", import.meta.url),
   "utf8",
 );
+const reconciliationMigration = readFileSync(
+  new URL("../../../../supabase/migrations/20261210000001_action_organizer_atomic_reconciliation.sql", import.meta.url),
+  "utf8",
+);
 
 describe("action organizer atomic mutations migration", () => {
   it("keeps organizer changes individual, action-locked, audited and idempotent", () => {
@@ -27,5 +31,16 @@ describe("action organizer atomic mutations migration", () => {
     expect(migration).not.toContain("delete from public.action_form_editors");
     expect(migration).toContain("is_primary)");
     expect(migration).toContain("'forecast_coorganizer_set'");
+  });
+
+  it("records an empty revoke result and binds individual mutations to the locked entry revision", () => {
+    expect(reconciliationMigration).toMatch(/delete from public\.action_organizers[\s\S]*?v_after_organizer := '\{\}'::jsonb/);
+    expect(reconciliationMigration).toContain("'isOrganizer', v_after_organizer <> '{}'::jsonb");
+    expect(reconciliationMigration).toContain("requested_is_organizer");
+    expect(reconciliationMigration).toContain("mutate_action_attendance_entry_coorganizer");
+    expect(reconciliationMigration).toContain("v_entry.revision <> p_expected_revision");
+    expect(reconciliationMigration).toContain("link_action_attendance_entry_and_reconcile_coorganizer");
+    expect(reconciliationMigration).toContain("jsonb_populate_record(null::public.action_attendance_entries, v_entry_result)");
+    expect(reconciliationMigration).toContain("to service_role");
   });
 });

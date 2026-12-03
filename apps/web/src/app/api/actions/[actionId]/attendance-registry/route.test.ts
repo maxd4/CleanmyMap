@@ -371,7 +371,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10043", operation: "organizer_set", entryId: "00000000-0000-4000-8000-000000000003", expectedRevision: 4, isOrganizer: true }),
     }), context);
     expect(response.status).toBe(200);
-    expect(mocks.forecastCoorganizer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entryId: "00000000-0000-4000-8000-000000000003", isOrganizer: true, expectedRevision: 4, activeRole: "benevole" }));
+    expect(mocks.roleRpc).toHaveBeenCalledWith("mutate_action_attendance_entry_coorganizer", expect.objectContaining({ p_entry_id: "00000000-0000-4000-8000-000000000003", p_is_coorganizer: true, p_expected_revision: 4, p_active_role: "benevole" }));
     expect(mocks.syncOrganizers).not.toHaveBeenCalled();
   });
 
@@ -384,9 +384,9 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10044", operation: "organizer_set", entryId: "00000000-0000-4000-8000-000000000003", expectedRevision: 4, isOrganizer: true }),
     }), context);
     expect(response.status).toBe(200);
-    expect(mocks.roleRpc).toHaveBeenCalledWith("mutate_action_organizer", expect.objectContaining({
-      p_action_id: "action-1", p_actor_clerk_id: "clerk-manager", p_target_clerk_id: "user_123",
-      p_target_label: "user_123", p_request_id: "b8ea39b4-30bb-44b8-a827-a59371b10044", p_operation: "grant",
+    expect(mocks.roleRpc).toHaveBeenCalledWith("mutate_action_attendance_entry_coorganizer", expect.objectContaining({
+      p_action_id: "action-1", p_actor_clerk_id: "clerk-manager", p_entry_id: "00000000-0000-4000-8000-000000000003",
+      p_request_id: "b8ea39b4-30bb-44b8-a827-a59371b10044", p_is_coorganizer: true, p_expected_revision: 4,
     }));
     expect(mocks.syncOrganizers).not.toHaveBeenCalled();
   });
@@ -409,8 +409,8 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10065", operation: "link", entryId: "00000000-0000-4000-8000-000000000003", expectedRevision: 4, clerkUserId: "user_123" }),
     }), context);
     expect(response.status).toBe(200);
-    expect(mocks.roleRpc).toHaveBeenCalledWith("mutate_action_organizer", expect.objectContaining({
-      p_target_clerk_id: "user_123", p_target_label: "Participant lié", p_operation: "grant",
+    expect(mocks.roleRpc).toHaveBeenCalledWith("link_action_attendance_entry_and_reconcile_coorganizer", expect.objectContaining({
+      p_clerk_user_id: "user_123", p_entry_id: "00000000-0000-4000-8000-000000000003", p_expected_revision: 4,
     }));
     expect(mocks.syncOrganizers).not.toHaveBeenCalled();
   });
