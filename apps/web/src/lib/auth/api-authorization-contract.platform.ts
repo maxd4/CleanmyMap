@@ -20,16 +20,16 @@ export const platformAuthorizationContract = {
   },
   "users/profile/demographic-category": {
     GET: {
-      expected: "Authenticated user reads only their own private demographic category",
+      expected: "Authenticated user reads only their own private demographic category with no shared-cache exposure",
       dimensions: ["authentication", "ownership"],
-      actual: "requireActionRequestAccess + user_id predicate on private_profile_demographic_preferences + private no-store response",
+      actual: "requireActionRequestAccess + user_id predicate on private_profile_demographic_preferences + private no-store response to prevent shared-cache exposure",
       evidence: ["requireActionRequestAccess", "private_profile_demographic_preferences", "eq(\"user_id\", access.userId)", "privateHeaders"],
       evidenceScope: "module",
     },
     PATCH: {
-      expected: "Authenticated user can set or erase only their own private demographic category through a strict contract",
+      expected: "Authenticated user can set or erase only their own private demographic category through a strict contract; clearing it prevents registry projections from resolving a stale copy",
       dimensions: ["authentication", "ownership", "audit"],
-      actual: "requireActionRequestAccess + strict demographicCategory enum/null schema + owner-filtered delete or owner-keyed upsert + private no-store response",
+      actual: "requireActionRequestAccess + strict demographicCategory enum/null schema + owner-filtered delete or owner-keyed upsert + private no-store response to prevent shared-cache exposure",
       evidence: ["requireActionRequestAccess", "updateSchema", "private_profile_demographic_preferences", "eq(\"user_id\", access.userId)", "onConflict: \"user_id\"", "privateHeaders"],
       evidenceScope: "module",
     },

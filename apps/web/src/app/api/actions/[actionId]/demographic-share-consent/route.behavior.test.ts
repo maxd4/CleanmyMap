@@ -37,9 +37,11 @@ describe("action demographic share consent route", () => {
     const chain = setupChain();
     const posted = await POST(new Request("http://localhost", { method: "POST" }), context);
     expect(posted.status).toBe(200);
+    expect(posted.headers.get("cache-control")).toBe("private, no-store");
     expect(chain.upsert).toHaveBeenCalledWith(expect.objectContaining({ action_id: "11111111-1111-4111-8111-111111111111", user_id: "owner-1", consent_version: "demographic-category-share-v1" }), { onConflict: "action_id,user_id" });
     const revoked = await DELETE(new Request("http://localhost", { method: "DELETE" }), context);
     expect(revoked.status).toBe(200);
+    expect(revoked.headers.get("cache-control")).toBe("private, no-store");
     expect(chain.eq).toHaveBeenCalledWith("action_id", "11111111-1111-4111-8111-111111111111");
     expect(chain.eq).toHaveBeenCalledWith("user_id", "owner-1");
   });
