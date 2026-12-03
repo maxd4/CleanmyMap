@@ -325,14 +325,39 @@ export async function assertCaptureDomEvidence(page, target) {
 
   const expectedRole = target.expectedRole ?? target.assertionPlan?.role?.expectedProfile;
   const profileMenu = page.locator('button[aria-label="Menu du profil actif"], button[aria-label="Active profile menu"]').first();
-  const menuCount = await profileMenu.count();
+  const mobileAccountMenu = page.locator('button[aria-label="Menu du compte"], button[aria-label="Account menu"]').first();
+  const profileMenuCount = await profileMenu.count();
+  const mobileMenuCount = await mobileAccountMenu.count();
+  const menuCount = profileMenuCount + mobileMenuCount;
   if (expectedRole === "anonymous" && menuCount) throw new Error("Anonymous capture unexpectedly rendered an active account role.");
   if (expectedRole === "authenticated" && !menuCount) throw new Error("Authenticated capture has no visible account-role evidence.");
   if (ACTIVE_PROFILE_LABELS[expectedRole]) {
-    if (!menuCount) throw new Error(`Active role ${expectedRole} has no visible profile-menu evidence.`);
-    if (profileMenu.isVisible && !(await profileMenu.isVisible())) throw new Error(`Active role ${expectedRole} is not visible in the rendered page.`);
-    const label = (await profileMenu.innerText().catch(() => "")).trim();
-    if (!label.includes(ACTIVE_PROFILE_LABELS[expectedRole])) throw new Error(`Rendered active role does not match ${expectedRole}.`);
+    const preferredMenu = target.viewport === "mobile" ? mobileAccountMenu : profileMenu;
+    const fallbackMenu = target.viewport === "mobile" ? profileMenu : mobileAccountMenu;
+    const preferredVisible = await preferredMenu.count() && (!preferredMenu.isVisible || await preferredMenu.isVisible());
+    const menuTrigger = preferredVisible ? preferredMenu : fallbackMenu;
+    if (!(await menuTrigger.count()) || (menuTrigger.isVisible && !(await menuTrigger.isVisible()))) {
+      throw new Error(`Active role ${expectedRole} has no visible profile-menu evidence.`);
+    }
+    let opened = false;
+    try {
+      let label = (await menuTrigger.innerText().catch(() => "")).trim();
+      if (label && !label.includes(ACTIVE_PROFILE_LABELS[expectedRole])) {
+        throw new Error(`Rendered active role does not match ${expectedRole}.`);
+      }
+      if (!label) {
+        await menuTrigger.click();
+        opened = true;
+        const activeRoleItem = page.locator('[role="menuitemradio"][aria-checked="true"]').first();
+        if (typeof activeRoleItem.waitFor === "function") await activeRoleItem.waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT_MS });
+        if (!(await activeRoleItem.count())) throw new Error(`Active role ${expectedRole} is not exposed by the profile menu.`);
+        if (await activeRoleItem.getAttribute("aria-checked") !== "true") throw new Error("Active profile menu item is not marked as selected.");
+        label = (await activeRoleItem.innerText().catch(() => "")).trim();
+      }
+      if (!label.includes(ACTIVE_PROFILE_LABELS[expectedRole])) throw new Error(`Rendered active role does not match ${expectedRole}.`);
+    } finally {
+      if (opened) await menuTrigger.click();
+    }
   }
   return true;
 }

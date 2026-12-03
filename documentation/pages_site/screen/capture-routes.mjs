@@ -18,6 +18,9 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
     .flatMap((record) => {
       const local = localFixtures.routes?.[record.route] ?? {};
       if (local.sessionProfile && !SESSION_PROFILES.has(local.sessionProfile)) throw new Error(`Unsupported local capture session profile for ${record.route}.`);
+      if (local.sessionProfile && !record.accessScenarios?.some((scenario) => scenario.sessionProfile === local.sessionProfile)) {
+        throw new Error(`Local capture session profile is not an authorized access scenario for ${record.route}.`);
+      }
       const params = { ...record.fixture?.dynamicParams, ...(local.params ?? {}) };
       const unresolvedParams = Object.entries(params).filter(([, value]) => value == null || String(value).trim() === "");
       const requiredBusiness = record.fixture?.businessRequirements ?? [];
@@ -28,8 +31,13 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
       }
       const replaceParams = (value) => value.replace(/\[([^\]]+)\]/gu, (_match, name) => encodeURIComponent(String(params[name] ?? "")));
       const expectedPath = replaceParams(record.captureUrlTemplate ?? record.route);
-      return (record.captureViews ?? [])
-        .filter((view) => (view.fixture?.businessRequirements ?? view.businessRequirements ?? []).every((key) => local.businessFixtures?.[key] === true))
+      const eligibleViews = (record.captureViews ?? [])
+        .filter((view) => (!local.sessionProfile || view.sessionProfile === local.sessionProfile)
+          && (view.fixture?.businessRequirements ?? view.businessRequirements ?? []).every((key) => local.businessFixtures?.[key] === true));
+      if (local.sessionProfile && !eligibleViews.length) {
+        throw new Error(`Local capture session profile has no canonical view for ${record.route}.`);
+      }
+      return eligibleViews
         .map((view) => {
         const route = replaceParams(view.route);
         const ownerPath = record.ownerFiche.replace(/^\.\//u, "");
@@ -47,14 +55,14 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
           expectedAnchor: view.expectedAnchor,
           expectedAccess: view.expectedAccess,
           businessRequirements: view.fixture?.businessRequirements ?? view.businessRequirements ?? [],
-          sessionProfile: local.sessionProfile ?? view.sessionProfile,
-          expectedRole: local.sessionProfile === "authenticated" ? null : local.sessionProfile ?? view.expectedRole,
+          sessionProfile: view.sessionProfile,
+          expectedRole: view.expectedRole ?? record.assertionPlan?.role?.expectedProfile,
           sessionRequirement: record.sessionRequirement,
           businessAuthorization: record.businessAuthorization,
           assertionPlan: {
             ...record.assertionPlan,
             pageIdentity: { ...record.assertionPlan?.pageIdentity, expectedPath },
-            role: { ...record.assertionPlan?.role, expectedProfile: local.sessionProfile ?? record.assertionPlan?.role?.expectedProfile },
+            role: { ...record.assertionPlan?.role, expectedProfile: view.expectedRole ?? record.assertionPlan?.role?.expectedProfile },
           },
           pageIdentity: { ...record.assertionPlan?.pageIdentity, expectedPath },
           activeSubview: view.activeSubview ?? null,

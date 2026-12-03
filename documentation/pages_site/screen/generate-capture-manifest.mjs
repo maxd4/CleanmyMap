@@ -153,8 +153,9 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
   const plan = ownerPath ? parseCapturePlan(ownerContent, ownerPath) : null;
   const publicRoute = entry.documentedAccessModes.includes("public-visible")
     || entry.documentedAccessModes.includes("clerk-context");
-  let profile = plan?.sessionProfile ?? (publicRoute ? "anonymous" : "benevole");
-  let session = plan?.sessionRequirement ?? (publicRoute ? "anonymous-required" : "authenticated");
+  const anonymousPreview = entry.route === "/preview/actions/new";
+  let profile = anonymousPreview ? "anonymous" : plan?.sessionProfile ?? (publicRoute ? "anonymous" : "benevole");
+  let session = anonymousPreview ? "anonymous-required" : plan?.sessionRequirement ?? (publicRoute ? "anonymous-required" : "authenticated");
   let businessAuthorization = plan?.businessAuthorization ?? "none documented";
 
   if (entry.pageType.includes("auth-entry") || ["/sign-in", "/sign-up"].includes(entry.route)) {
@@ -197,8 +198,8 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     businessAuthorization = "revocable partner session scoped to one event and team, created from an authorized synthetic invitation";
   }
 
-  if (plan?.sessionProfile) profile = plan.sessionProfile;
-  if (plan?.sessionRequirement) session = plan.sessionRequirement;
+  if (plan?.sessionProfile && !anonymousPreview) profile = plan.sessionProfile;
+  if (plan?.sessionRequirement && !anonymousPreview) session = plan.sessionRequirement;
   if (plan?.businessAuthorization) businessAuthorization = plan.businessAuthorization;
 
   const dynamicParams = getDynamicParams(entry.route);

@@ -739,6 +739,11 @@
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "- **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.",
+          "{\"id\":\"today\",\"kind\":\"tab\",\"query\":{},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"/dashboard\",\"text\":\"Aujourd'hui\"}},",
+          "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\"}},",
+          "{\"id\":\"collective\",\"kind\":\"tab\",\"query\":{\"tab\":\"collective\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=collective\",\"text\":\"Indicateurs collectifs\"}},",
+          "{\"id\":\"engagement\",\"kind\":\"tab\",\"query\":{\"tab\":\"engagement\"},\"anchor\":\"#parrainage\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=engagement\",\"text\":\"Engagement\"}},",
+          "{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=account\",\"text\":\"Compte\"}}",
           "- La vue Aujourd'hui offre aussi les accès FR/EN directs à `/reports?tab=empreinte-ia` (calcul anonyme, sauvegarde authentifiée) et `/reports?tab=quotas` (projection publique des quotas). Ces liens ne chargent pas de données dans le dashboard.",
           "- Les onglets sont des liens de navigation avec `aria-current`, historique navigateur et préchargement désactivé. Une valeur inconnue ou multiple revient à Aujourd'hui. Aucun accès privé sans session, rappel de complétion conservé. Les modes changent la présentation, jamais les accès prioritaires.",
           "- La section canonique est disponible à `/dashboard?tab=notifications#notifications`. L'ancienne ancre `/dashboard#notifications` ouvre cette vue par compatibilité."
@@ -1344,10 +1349,81 @@
           ],
           "views": [
             {
-              "id": "default",
-              "kind": "default",
-              "activeSubview": null,
+              "id": "today",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "/dashboard"
+                },
+                "text": "Aujourd'hui"
+              },
               "expectedQuery": {},
+              "expectedAnchor": ""
+            },
+            {
+              "id": "notifications",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=notifications"
+                },
+                "text": "Notifications"
+              },
+              "expectedQuery": {
+                "tab": "notifications"
+              },
+              "expectedAnchor": "#notifications"
+            },
+            {
+              "id": "collective",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=collective"
+                },
+                "text": "Indicateurs collectifs"
+              },
+              "expectedQuery": {
+                "tab": "collective"
+              },
+              "expectedAnchor": ""
+            },
+            {
+              "id": "engagement",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=engagement"
+                },
+                "text": "Engagement"
+              },
+              "expectedQuery": {
+                "tab": "engagement"
+              },
+              "expectedAnchor": "#parrainage"
+            },
+            {
+              "id": "account",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=account"
+                },
+                "text": "Compte"
+              },
+              "expectedQuery": {
+                "tab": "account"
+              },
               "expectedAnchor": ""
             }
           ]
@@ -1356,14 +1432,125 @@
       },
       "captureViews": [
         {
-          "id": "default",
-          "kind": "default",
+          "id": "today",
+          "kind": "tab",
           "route": "/profil",
           "sessionProfile": "benevole",
           "expectedQuery": {},
           "expectedAnchor": "",
           "expectedAccess": "authenticated",
-          "activeSubview": null,
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "/dashboard"
+            },
+            "text": "Aujourd'hui"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "notifications",
+          "kind": "tab",
+          "route": "/profil?tab=notifications#notifications",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "notifications"
+          },
+          "expectedAnchor": "#notifications",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=notifications"
+            },
+            "text": "Notifications"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "collective",
+          "kind": "tab",
+          "route": "/profil?tab=collective",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "collective"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=collective"
+            },
+            "text": "Indicateurs collectifs"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "engagement",
+          "kind": "tab",
+          "route": "/profil?tab=engagement#parrainage",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "engagement"
+          },
+          "expectedAnchor": "#parrainage",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=engagement"
+            },
+            "text": "Engagement"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "account",
+          "kind": "tab",
+          "route": "/profil?tab=account",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "account"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=account"
+            },
+            "text": "Compte"
+          },
           "actions": [],
           "businessRequirements": [],
           "fixture": {
@@ -1398,18 +1585,20 @@
         "urlStates": [],
         "unresolvedQueryParams": [],
         "tabEvidence": [
+          "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated active-role profile\",\"businessAuthorization\":\"viewer may read only their own profile or an authorized active role profile\",\"views\":[{\"id\":\"summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"summary\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=summary\"},\"text\":\"Ma progression\"}},{\"id\":\"badges\",\"kind\":\"tab\",\"query\":{\"tab\":\"badges\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=badges\"},\"text\":\"Badges et distinctions\"}},{\"id\":\"referrals\",\"kind\":\"tab\",\"query\":{\"tab\":\"referrals\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=referrals\"},\"text\":\"Parrainage\"}},{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=account\"},\"text\":\"Compte et rôles\"}}]}",
+          "- L'onglet `Compte et rôles` conserve un accès direct à `/reglages` après les informations de rôle attribué et de rôle actif.",
           "Quatre vues (progression, badges, parrainage et compte) selon `profile-tabs.ts`. Chargements par vue, pas de zéros de substitution, accès depuis Mon espace vers profil, impact, dossier et évolution. Lien historique #parrainage préservé. Le rôle actif est contrôlé côté serveur ; aucun changement de niveau obtenu via le sélecteur."
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
       "sessionProfile": "benevole",
-      "sessionRequirement": "authenticated",
-      "businessAuthorization": "none documented",
+      "sessionRequirement": "authenticated active-role profile",
+      "businessAuthorization": "viewer may read only their own profile or an authorized active role profile",
       "accessScenarios": [
         {
           "sessionProfile": "benevole",
           "expected": "documented page or view access",
-          "businessAuthorization": "none documented"
+          "businessAuthorization": "viewer may read only their own profile or an authorized active role profile"
         }
       ],
       "fixture": {
@@ -1442,7 +1631,7 @@
             {
               "sessionProfile": "benevole",
               "expected": "documented page or view access",
-              "businessAuthorization": "none documented"
+              "businessAuthorization": "viewer may read only their own profile or an authorized active role profile"
             }
           ]
         },
@@ -1456,14 +1645,73 @@
           "queryVariants": [],
           "anchors": [],
           "ownerTabEvidence": [
+            "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated active-role profile\",\"businessAuthorization\":\"viewer may read only their own profile or an authorized active role profile\",\"views\":[{\"id\":\"summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"summary\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=summary\"},\"text\":\"Ma progression\"}},{\"id\":\"badges\",\"kind\":\"tab\",\"query\":{\"tab\":\"badges\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=badges\"},\"text\":\"Badges et distinctions\"}},{\"id\":\"referrals\",\"kind\":\"tab\",\"query\":{\"tab\":\"referrals\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=referrals\"},\"text\":\"Parrainage\"}},{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=account\"},\"text\":\"Compte et rôles\"}}]}",
+            "- L'onglet `Compte et rôles` conserve un accès direct à `/reglages` après les informations de rôle attribué et de rôle actif.",
             "Quatre vues (progression, badges, parrainage et compte) selon `profile-tabs.ts`. Chargements par vue, pas de zéros de substitution, accès depuis Mon espace vers profil, impact, dossier et évolution. Lien historique #parrainage préservé. Le rôle actif est contrôlé côté serveur ; aucun changement de niveau obtenu via le sélecteur."
           ],
           "views": [
             {
-              "id": "default",
-              "kind": "default",
-              "activeSubview": null,
-              "expectedQuery": {},
+              "id": "summary",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=summary"
+                },
+                "text": "Ma progression"
+              },
+              "expectedQuery": {
+                "tab": "summary"
+              },
+              "expectedAnchor": ""
+            },
+            {
+              "id": "badges",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=badges"
+                },
+                "text": "Badges et distinctions"
+              },
+              "expectedQuery": {
+                "tab": "badges"
+              },
+              "expectedAnchor": ""
+            },
+            {
+              "id": "referrals",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=referrals"
+                },
+                "text": "Parrainage"
+              },
+              "expectedQuery": {
+                "tab": "referrals"
+              },
+              "expectedAnchor": ""
+            },
+            {
+              "id": "account",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+                "attribute": {
+                  "attribute": "href",
+                  "contains": "tab=account"
+                },
+                "text": "Compte et rôles"
+              },
+              "expectedQuery": {
+                "tab": "account"
+              },
               "expectedAnchor": ""
             }
           ]
@@ -1472,14 +1720,101 @@
       },
       "captureViews": [
         {
-          "id": "default",
-          "kind": "default",
-          "route": "/profil/benevole",
+          "id": "summary",
+          "kind": "tab",
+          "route": "/profil/benevole?tab=summary",
           "sessionProfile": "benevole",
-          "expectedQuery": {},
+          "expectedQuery": {
+            "tab": "summary"
+          },
           "expectedAnchor": "",
           "expectedAccess": "authenticated",
-          "activeSubview": null,
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=summary"
+            },
+            "text": "Ma progression"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "badges",
+          "kind": "tab",
+          "route": "/profil/benevole?tab=badges",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "badges"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=badges"
+            },
+            "text": "Badges et distinctions"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "referrals",
+          "kind": "tab",
+          "route": "/profil/benevole?tab=referrals",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "referrals"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=referrals"
+            },
+            "text": "Parrainage"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        },
+        {
+          "id": "account",
+          "kind": "tab",
+          "route": "/profil/benevole?tab=account",
+          "sessionProfile": "benevole",
+          "expectedQuery": {
+            "tab": "account"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": {
+            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
+            "attribute": {
+              "attribute": "href",
+              "contains": "tab=account"
+            },
+            "text": "Compte et rôles"
+          },
           "actions": [],
           "businessRequirements": [],
           "fixture": {
@@ -3933,6 +4268,7 @@
         ],
         "unresolvedQueryParams": [],
         "tabEvidence": [
+          "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated\",\"views\":[{\"id\":\"generation\",\"kind\":\"tab\",\"query\":{\"tab\":\"generation\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=generation\"},\"text\":\"Génération\"}},{\"id\":\"analysis-summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"analysis\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=analysis\"},\"text\":\"Analyse\"}},{\"id\":\"analysis-detail\",\"kind\":\"detail-state\",\"query\":{\"tab\":\"analysis\",\"detail\":\"1\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"#reports-analysis-title\",\"text\":\"Analyse des résultats\"}},{\"id\":\"my-files\",\"kind\":\"section-state\",\"query\":{\"tab\":\"files\"},\"sessionProfile\":\"benevole\",\"expectedRole\":\"benevole\",\"businessRequirements\":[\"reportHistoryOwnerFixture\"],\"dom\":{\"selector\":\"summary a[aria-expanded=\\\"true\\\"]\",\"text\":\"Mes fichiers\"}},{\"id\":\"public-library\",\"kind\":\"section-state\",\"query\":{\"tab\":\"library\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"summary a[aria-expanded=\\\"true\\\"]\",\"text\":\"Tous les fichiers\"}},{\"id\":\"ai-footprint\",\"kind\":\"tab\",\"query\":{\"tab\":\"empreinte-ia\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=empreinte-ia\"},\"text\":\"Mon empreinte IA\"}},{\"id\":\"service-quotas\",\"kind\":\"tab\",\"query\":{\"tab\":\"quotas\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=quotas\"},\"text\":\"Quotas des services\"}}]}",
           "- **Navigation `/reports` :** quatre onglets principaux : Génération, Analyse, Mon empreinte IA et Quotas des services. Dans Génération, `Mes fichiers` et `Tous les fichiers` sont deux sections indépendantes, fermées par défaut. `?tab=files` et `?tab=library` ouvrent respectivement ces sections ; l'historique personnel reste owner-scoped derrière AuthN/AuthZ, tandis que la bibliothèque publiée reste consultable anonymement via sa projection publique. Les chargements de section sont conditionnels. L'alias `pilotage` et les paramètres utiles `detail`, `actionId`, `resumeId` restent compatibles.",
           "- **Empreinte IA :** `/reports?tab=empreinte-ia` réutilise les formulaires, estimateurs, importeurs, API et politiques existants. Le calcul demeure anonyme ; l'enregistrement et la confirmation d'import restent privés et authentifiés. `/learn/empreinte-ia` redirige de façon permanente vers cette vue. Les empreintes personnelle, technique CleanMyMap et terrain restent distinctes ; `NA` et les provenances sont préservés.",
           "- **Quotas des services :** `/reports?tab=quotas` utilise les projections publiques et la présentation existante. Sa consultation ne déclenche pas de capture fournisseur. Méthodologie conserve les sources, explications et l'ancre historique `#quota-services`, avec accès à la vue interactive.",
@@ -3940,7 +4276,7 @@
           "- **Analyse à la demande CURRENT :** l'ouverture de `/reports?tab=analysis` affiche d'abord la synthèse publique légère issue de `loadReportsPublicSummary`. Elle ne charge pas `loadReportsAnalysisData`, ses séries mensuelles, ses comparaisons secondaires ni ses sources avancées. Le bouton « Afficher les analyses détaillées » navigue vers `/reports?tab=analysis&detail=1` avec le prefetch désactivé ; cet état explicite charge alors le modèle d'analyse canonique, ses périodes, filtres, scopes, avertissements et valeurs inconnues existants. Un lien direct vers `detail=1` reste pris en charge côté serveur.",
           "- **Mes fichiers CURRENT :** l'onglet voisin `Mes fichiers` remplace l'historique embarqué dans le générateur. Il liste toutes les générations owner-scoped via `GET /api/reports/generations`, avec pagination serveur, recherche de titre, filtre de période, filtre de thème (`Impact`, `Scientifique` ou `Non enregistré` pour les anciennes lignes), tri chronologique et métadonnées de génération. `Voir`, `Télécharger PDF`, `Imprimer`, `Exporter JSON`, `Exporter CSV` et la reprise de configuration relisent le snapshot historique ; ces lectures et téléchargements ne consomment pas le quota. Le propriétaire dispose aussi des commandes explicites `Publier dans Tous les fichiers` et `Retirer de la bibliothèque`.",
           "- **Partage communication entreprise :** pour une collecte terminée, l'onglet Communication peut demander ce même rapport mono-action par `POST /api/reports/generations`. Les filtres, admissibilité, données et quota restent ceux du générateur officiel ; une collecte privée non admissible est refusée par la résolution serveur, même si elle apparaît dans un workspace entreprise autorisé. Aucun résultat n'est fabriqué par l'interface.",
-          "Les sous-titres génériques répétés par les onglets et sections sont retirés. Les limites des proxys, les données manquantes et les couvertures restent visibles avec les indicateurs. Le référentiel KPI est consultable dans un disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste et sobre."
+          "Les sous-titres génériques répétés par les onglets et sections sont retirés."
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
@@ -5935,12 +6271,12 @@
         "tabEvidence": [],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
-      "sessionProfile": "benevole",
-      "sessionRequirement": "authenticated",
+      "sessionProfile": "anonymous",
+      "sessionRequirement": "anonymous-required",
       "businessAuthorization": "none documented",
       "accessScenarios": [
         {
-          "sessionProfile": "benevole",
+          "sessionProfile": "anonymous",
           "expected": "documented page or view access",
           "businessAuthorization": "none documented"
         }
@@ -5971,16 +6307,16 @@
         "access": {
           "scenarios": [
             {
-              "sessionProfile": "benevole",
+              "sessionProfile": "anonymous",
               "expected": "documented page or view access",
               "businessAuthorization": "none documented"
             }
           ]
         },
         "role": {
-          "expectedProfile": "benevole",
-          "expectedLabel": "Bénévole",
-          "evidence": "active-profile menu label"
+          "expectedProfile": "anonymous",
+          "expectedLabel": null,
+          "evidence": "absence of the active-profile menu"
         },
         "activeSubview": {
           "default": "assert the owner-fiche default view",
@@ -6004,10 +6340,10 @@
           "id": "default",
           "kind": "default",
           "route": "/preview/actions/new",
-          "sessionProfile": "benevole",
+          "sessionProfile": "anonymous",
           "expectedQuery": {},
           "expectedAnchor": "",
-          "expectedAccess": "authenticated",
+          "expectedAccess": "public",
           "activeSubview": null,
           "actions": [],
           "businessRequirements": [],
@@ -6015,7 +6351,7 @@
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
-          "expectedRole": "benevole"
+          "expectedRole": "anonymous"
         }
       ]
     },
