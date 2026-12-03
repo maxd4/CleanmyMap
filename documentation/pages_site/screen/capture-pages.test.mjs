@@ -11,6 +11,7 @@ import {
   assertFinalPage,
   assertActiveSubview,
   assertCaptureDomEvidence,
+  assertCapturePreferences,
   encodeLosslessWebp,
   expandCaptureTargets,
   getStorageStatePathForProfile,
@@ -20,19 +21,24 @@ import {
   planResumeTargets,
   runWithConcurrency,
   runCaptureActions,
-  seedMixedTheme,
+  scrollPageWithInput,
+  seedCapturePreferences,
   selectCaptureRoutes,
   validateRoleStorageStates,
   writeCaptureArtifact,
+  verifyCaptureArtifact,
+  waitForPageReadiness,
 } from "./capture-pages.mjs";
+import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { captureManifest, loadLocalCaptureFixtures, resolveCaptureRoutes, screenCaptureRoutes } from "./capture-routes.mjs";
 import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
 
-test("defaults select exhaustive French mixed-theme desktop and mobile captures", () => {
+test("defaults select exhaustive French display, mixed theme, desktop and mobile captures", () => {
   const options = parseCaptureArgs([], {});
   assert.equal(options.mode, "exhaustif");
   assert.equal(options.locale, "fr-FR");
   assert.equal(options.theme, "mixed");
+  assert.equal(options.displayMode, "exhaustif");
   assert.deepEqual(options.viewports, ["desktop", "mobile"]);
   assert.equal(options.concurrency, 2);
   assert.equal(options.retries, 1);
@@ -40,7 +46,8 @@ test("defaults select exhaustive French mixed-theme desktop and mobile captures"
   assert.throws(() => parseCaptureArgs(["--viewport", "tablet"], {}), /desktop, mobile, or both/u);
   assert.throws(() => parseCaptureArgs(["--concurrency", "5"], {}), /from 1 to 4/u);
   assert.throws(() => parseCaptureArgs(["--browser", "firefox"], {}), /chromium or chrome/u);
-  assert.throws(() => parseCaptureArgs(["--base-url", "https://cleanmymap.fr"], {}), /local E2E origin/u);
+  assert.equal(parseCaptureArgs(["--base-url", "http://127.0.0.1:31843"], {}).baseUrl, "http://127.0.0.1:31843");
+  assert.throws(() => parseCaptureArgs(["--base-url", "https://cleanmymap.fr"], {}), /localhost or 127.0.0.1/u);
   assert.throws(() => parseCaptureArgs(["--mode", "standard"], {}), /mode is exhaustif/u);
 });
 
@@ -52,6 +59,7 @@ test("family, route and role filters select only matching manifest views", () =>
     && route.expectedPath === "/admin/services" && route.sessionProfile === "admin"), true);
   assert.throws(() => selectCaptureRoutes(screenCaptureRoutes, { families: ["missing"], routes: [], roles: [] }), /match no capture surface/u);
   const views = expandCaptureTargets(selected, ["desktop", "mobile"]);
+  assert.equal(views.every((view) => view.runtimeSource === selected.find(({ routePattern }) => routePattern === view.routePattern)?.runtimeSource), true);
   assert.equal(views.length, selected.length * 2);
   assert.deepEqual(views.filter((view) => view.viewport === "mobile").map(({ width, height, isMobile, hasTouch }) => ({ width, height, isMobile, hasTouch })),
     Array.from({ length: selected.length }, () => ({ width: 390, height: 844, isMobile: true, hasTouch: true })));
@@ -157,7 +165,7 @@ test("active query tabs and anchors must be represented by the rendered page", a
 test("capture subviews require matching DOM evidence, not only URL parameters", async () => {
   const active = {
     async count() { return 1; },
-    async getAttribute(name) { return name === "href" ? "/dashboard?tab=notifications#notifications" : null; },
+    async getAttribute(name) { return name === "href" ? "/dashboard?tab=notifications#notifications" : name === "aria-current" ? "page" : null; },
     async innerText() { return "Notifications"; },
     async isVisible() { return true; },
   };
@@ -171,10 +179,10 @@ test("capture subviews require matching DOM evidence, not only URL parameters", 
   await assert.rejects(assertActiveSubview({ ...page, locator: () => ({ first: () => ({ count: async () => 0 }) }) }, target), /Subview evidence selector/u);
 });
 
-test("page identity and effective role are asserted in rendered DOM", async () => {
-  const makePage = (mainText, profileText = null) => ({
+test("page identity requires its heading and effective role from rendered DOM", async () => {
+  const makePage = (mainText, profileText = null, headingText = "Page actuelle") => ({
     locator(selector) {
-      const visibleText = selector === "main" ? mainText : profileText;
+      const visibleText = selector === "main" ? mainText : selector.includes("h1") ? headingText : profileText;
       return { first: () => ({ count: async () => visibleText == null ? 0 : 1, isVisible: async () => true, innerText: async () => visibleText ?? "" }) };
     },
   });
@@ -184,6 +192,7 @@ test("page identity and effective role are asserted in rendered DOM", async () =
   await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue", "Administrateur"), { expectedRole: "benevole" }), /active role/u);
   await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue"), { expectedRole: "admin" }), /profile-menu evidence/u);
   await assert.rejects(assertCaptureDomEvidence(makePage("Setup"), { expectedRole: "authenticated" }), /account-role evidence/u);
+  await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue", "Bénévole", "Mauvaise page"), { expectedRole: "benevole", pageIdentity: { dom: { selector: "main", headingText: "Page attendue" } } }), /heading does not match/u);
 });
 
 test("local fixture resolution admits only fully configured authorized views", () => {
@@ -270,21 +279,31 @@ test("temporary artifacts reject path traversal and never overwrite prior files"
   }
 });
 
-test("resume skips only SHA-256 verified successes and retries failures", async () => {
+test("resume requires a coherent SHA-256 image and provenance sidecar, then retries safely", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-resume-"));
   try {
     const bytes = Buffer.from("verified image bytes");
-    await fs.writeFile(path.join(directory, "ok.webp"), bytes);
     const digest = createHash("sha256").update(bytes).digest("hex");
-    const targets = [{ captureKey: "ok" }, { captureKey: "failed" }, { captureKey: "corrupt" }];
+    const runtimeSha = "a".repeat(40);
+    const target = { captureKey: "ok", routePattern: "/", viewId: "default", sessionProfile: "anonymous", viewport: "desktop" };
+    const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest, runtimeSha, repositoryCommit: runtimeSha,
+      routePattern: "/", activeView: "default", role: "anonymous", viewport: { name: "desktop" }, runtimeSourceSha256: "b".repeat(64) };
+    const provenanceBytes = Buffer.from(JSON.stringify(provenance));
+    const provenanceSha = createHash("sha256").update(provenanceBytes).digest("hex");
+    await fs.writeFile(path.join(directory, "ok.webp"), bytes);
+    await fs.writeFile(path.join(directory, "ok.provenance.json"), provenanceBytes);
+    const targets = [target, { captureKey: "failed" }, { ...target, captureKey: "corrupt" }, { ...target, captureKey: "missing-sidecar" }];
     const captures = {
-      ok: { status: "success", artifacts: [{ image: "ok.webp", sha256: digest }] },
+      ok: { status: "success", artifacts: [{ image: "ok.webp", provenance: "ok.provenance.json", sha256: digest, provenanceSha256: provenanceSha }] },
       failed: { status: "failed", attempts: 1 },
-      corrupt: { status: "success", artifacts: [{ image: "missing.webp", sha256: digest }] },
+      corrupt: { status: "success", artifacts: [{ image: "ok.webp", provenance: "ok.provenance.json", sha256: "c".repeat(64), provenanceSha256: provenanceSha }] },
+      "missing-sidecar": { status: "success", artifacts: [{ image: "ok.webp", sha256: digest }] },
     };
-    const remaining = await planResumeTargets(targets, captures, directory);
-    assert.deepEqual(remaining.map(({ captureKey }) => captureKey), ["failed", "corrupt"]);
+    const remaining = await planResumeTargets(targets, captures, directory, runtimeSha);
+    assert.deepEqual(remaining.map(({ captureKey }) => captureKey), ["failed", "corrupt", "missing-sidecar"]);
     assert.equal(captures.corrupt.status, "failed");
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runtimeSha), true);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, "d".repeat(40)), false);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
@@ -298,16 +317,125 @@ test("shared consent state and mixed theme are installed before navigation", asy
     async addInitScript(script, argument) { this.scripts.push({ script, argument }); },
   };
   assert.equal(await installRejectedCookieConsent(context, "http://localhost:3000"), true);
-  await seedMixedTheme(context);
+  await seedCapturePreferences(context);
   assert.equal(context.cookies.some(({ name, value }) => name === "__session" && value === "authorized-fixture"), true);
   const consent = context.scripts.find(({ argument }) => argument?.entries?.some(({ name }) => name === "cleanmymap_cookie_consent"));
   assert.ok(consent);
-  const values = new Map();
-  const window = { location: { origin: "http://localhost:3000" }, localStorage: { setItem: (key, value) => values.set(key, value) } };
+  const values = new Map([["cleanmymap.display_mode_pending_sync", "1"]]);
+  const window = { location: { origin: "http://localhost:3000" }, localStorage: { setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) } };
   vm.runInNewContext(`(${consent.script.toString()})(argument)`, { argument: consent.argument, window });
-  vm.runInNewContext(`(${context.scripts.at(-1).script.toString()})()`, { window });
+  const preferences = context.scripts.at(-1);
+  vm.runInNewContext(`(${preferences.script.toString()})(argument)`, { window, argument: preferences.argument });
   assert.equal(values.get("cleanmymap.theme"), "mixed");
+  assert.equal(values.get("cleanmymap.display_mode"), "exhaustif");
+  assert.equal(values.get("cleanmymap.locale"), "fr");
+  assert.equal(values.has("cleanmymap.display_mode_pending_sync"), false);
   assert.equal(await installRejectedCookieConsent(context, "https://example.invalid"), false);
+});
+
+test("effective local preferences are verified without a remote account write", async () => {
+  const state = { consent: "rejected", analytics: false, theme: "mixed", documentTheme: "mixed", displayMode: "exhaustif", documentDisplayMode: "exhaustif", locale: "fr", documentLocale: "fr", preferenceCookies: "cleanmymap.locale=fr; cleanmymap.display_mode=exhaustif" };
+  const page = { async evaluate() { return state; } };
+  assert.equal(await assertCapturePreferences(page, true, { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" }), undefined);
+  await assert.rejects(assertCapturePreferences({ async evaluate() { return { ...state, documentDisplayMode: "sobre" }; } }, true,
+    { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" }), /display mode is not active/u);
+  await assert.rejects(assertCapturePreferences({ async evaluate() { return { ...state, documentLocale: "en" }; } }, true,
+    { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" }), /locale is not active/u);
+});
+
+test("candidate runtime attestation requires the exact served build manifest", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-runtime-attestation-"));
+  try {
+    const sha = "a".repeat(40);
+    const buildId = "candidate-build";
+    const localPath = path.join(root, "apps/web/.next/static", buildId, "_buildManifest.js");
+    await fs.mkdir(path.dirname(localPath), { recursive: true });
+    await fs.mkdir(path.join(root, "apps/web/.next"), { recursive: true });
+    await fs.writeFile(path.join(root, "apps/web/.next/BUILD_ID"), buildId);
+    const manifestBytes = Buffer.from("window.__BUILD_PROOF__ = true;");
+    await fs.writeFile(localPath, manifestBytes);
+    const attestation = await attestCaptureRuntime({
+      repositoryRoot: root,
+      baseUrl: "http://127.0.0.1:31843",
+      environment: { CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE", CMM_CANONICAL_REPO_ROOT: "C:/canonical", CMM_DYNAMIC_CANDIDATE_ROOT: root, CMM_DYNAMIC_CANDIDATE_SHA: sha },
+      getCheckoutSha: () => sha,
+      verifyCandidate: () => ({ verified: true, candidateSha: sha, candidateTreeSha: "b".repeat(40), method: "fixture-proof" }),
+      fetchImpl: async (url) => ({ status: 200, url: String(url), async arrayBuffer() { return manifestBytes; } }),
+    });
+    assert.equal(attestation.checkoutSha, sha);
+    assert.equal(attestation.runtimeSha, sha);
+    assert.equal(attestation.runtimeAttested, true);
+    await assert.rejects(attestCaptureRuntime({
+      repositoryRoot: root, baseUrl: "http://127.0.0.1:31843", environment: {},
+    }), /CAPTURE_RUNTIME_UNATTESTED/u);
+    await assert.rejects(attestCaptureRuntime({
+      repositoryRoot: root,
+      baseUrl: "http://127.0.0.1:31843",
+      environment: { CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE", CMM_CANONICAL_REPO_ROOT: "C:/canonical", CMM_DYNAMIC_CANDIDATE_ROOT: root, CMM_DYNAMIC_CANDIDATE_SHA: sha },
+      getCheckoutSha: () => sha,
+      verifyCandidate: () => ({ verified: true, candidateSha: sha, candidateTreeSha: "b".repeat(40), method: "fixture-proof" }),
+      fetchImpl: async (url) => ({ status: 200, url: String(url), async arrayBuffer() { return Buffer.from("different build"); } }),
+    }), /CAPTURE_RUNTIME_BUILD_MISMATCH/u);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("canvas dimensions alone do not satisfy deferred graphics readiness", async () => {
+  const runWithPixels = async (pixelFactory) => {
+    const canvas = {
+      width: 32, height: 32,
+      getBoundingClientRect() { return { width: 32, height: 32 }; },
+      getContext(kind) {
+        if (kind !== "2d") return null;
+        return { getImageData(_x, _y, width, height) { return { data: pixelFactory(width * height * 4) }; } };
+      },
+    };
+    const document = { fonts: { status: "loaded", ready: Promise.resolve() }, images: [], documentElement: { scrollHeight: 100 }, body: { scrollHeight: 100 },
+      querySelectorAll(selector) { return selector === "canvas" ? [canvas] : []; } };
+    const page = {
+      async waitForLoadState() {},
+      locator() { return { first() { return { async waitFor() {} }; }, async evaluateAll(fn) { return fn([]); } }; },
+      async evaluate(fn) { return vm.runInNewContext(`(${fn.toString()})()`, { document }); },
+      async waitForFunction(fn) {
+        if (!fn.toString().includes('querySelectorAll("canvas")')) return true;
+        const ready = vm.runInNewContext(`(${fn.toString()})()`, { document });
+        if (!ready) throw new Error("graphics timeout");
+        return true;
+      },
+    };
+    return waitForPageReadiness(page, 100, true);
+  };
+  const blank = (length) => new Uint8ClampedArray(length).fill(255);
+  const painted = (length) => {
+    const data = new Uint8ClampedArray(length);
+    for (let index = 0; index < length; index += 4) {
+      data[index] = (index / 4) % 2 ? 20 : 240;
+      data[index + 1] = 50;
+      data[index + 2] = 80;
+      data[index + 3] = 255;
+    }
+    return data;
+  };
+  await assert.rejects(runWithPixels(blank), /graphics timeout/u);
+  await assert.doesNotReject(runWithPixels(painted));
+});
+
+test("scrolling back to the top is bounded when real input cannot move the page", async () => {
+  let y = 0;
+  const page = {
+    async evaluate(fn) {
+      const source = fn.toString();
+        if (source.includes("Math.max(document.body.scrollHeight")) return { height: 1_000, y, viewport: 500 };
+      if (source.includes("window.innerHeight")) return 500;
+      if (source.includes("window.innerWidth")) return 800;
+      if (source.includes("window.scrollY")) return y;
+        return null;
+    },
+    mouse: { async move() {}, async wheel(_x, delta) { if (delta > 0) y = Math.min(500, y + delta); } },
+    async waitForTimeout() {},
+  };
+  const started = Date.now();
+  await assert.rejects(scrollPageWithInput(page, { maxDurationMs: 200, settleMs: 0 }), /could not return to the top/u);
+  assert.ok(Date.now() - started < 1_000);
 });
 
 test("manifest generation remains canonical and captures every eligible view", () => {

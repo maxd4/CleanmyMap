@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -11,6 +10,7 @@ import {
   dismissRejectedCookieBanner,
 } from "../../../e2e/browser-validation-consent.mjs";
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
+import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -97,6 +97,7 @@ export function parseCaptureArgs(argv = process.argv.slice(2), env = process.env
     dryRun: false,
     locale: "fr-FR",
     mode: "exhaustif",
+    displayMode: "exhaustif",
     theme: "mixed",
     baseUrl: env.BASE_URL?.trim() || "http://localhost:3000",
   };
@@ -135,8 +136,8 @@ export function parseCaptureArgs(argv = process.argv.slice(2), env = process.env
   if (options.runId && !safeRunId(options.runId)) throw new Error("--run-id contains unsafe characters.");
   if (options.resumeRunId && !safeRunId(options.resumeRunId)) throw new Error("--resume contains unsafe characters.");
   const base = new URL(options.baseUrl);
-  if (base.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(base.hostname) || (base.port && base.port !== "3000") || base.pathname !== "/" || base.username || base.password) {
-    throw new Error("Documentary captures require the local E2E origin http://localhost:3000 or http://127.0.0.1:3000.");
+  if (base.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(base.hostname) || base.pathname !== "/" || base.username || base.password) {
+    throw new Error("Documentary captures require an HTTP localhost or 127.0.0.1 origin.");
   }
   options.baseUrl = base.origin;
   return options;
@@ -202,11 +203,14 @@ export function getStorageStatePathForProfile(profile, env = process.env, cwd = 
   return null;
 }
 
-export function getRunFingerprint({ options, targets, repositorySha, manifestSha }) {
+export function getRunFingerprint({ options, targets, repositorySha, runtimeSha = repositorySha, runtimeBuildManifestSha256 = null, manifestSha }) {
   return sha256(JSON.stringify({
     repositorySha,
+    runtimeSha,
+    runtimeBuildManifestSha256,
     manifestSha,
     mode: options.mode,
+    displayMode: options.displayMode,
     locale: options.locale,
     theme: options.theme,
     browser: options.browser,
@@ -253,6 +257,14 @@ export async function assertActiveSubview(page, target) {
     const locator = page.locator(expectedDom.selector).first();
     if (typeof locator.waitFor === "function") await locator.waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT_MS });
     if (!(await locator.count())) throw new Error(`Subview evidence selector is missing: ${expectedDom.selector}.`);
+    if (expectedDom.selector.includes("aria-current")) {
+      const current = await locator.getAttribute("aria-current");
+      if (!current || current === "false") throw new Error("Expected subview control is not marked aria-current.");
+    }
+    if (expectedDom.selector.includes("aria-selected")) {
+      const selected = await locator.getAttribute("aria-selected");
+      if (selected !== "true") throw new Error("Expected subview control is not marked aria-selected.");
+    }
     if (expectedDom.attribute) {
       const actual = await locator.getAttribute(expectedDom.attribute.attribute ?? "href");
       if (!actual || !actual.toLocaleLowerCase("fr-FR").includes(String(expectedDom.attribute.contains ?? expectedDom.attribute.value ?? "").toLocaleLowerCase("fr-FR"))) {
@@ -298,6 +310,13 @@ export async function assertCaptureDomEvidence(page, target) {
   if (!(await root.count())) throw new Error(`Page identity DOM selector is missing: ${identity.selector}.`);
   if (identity.visible !== false && root.isVisible && !(await root.isVisible())) throw new Error("Page identity DOM root is not visible.");
   if (identity.nonEmptyText !== false && !(await root.innerText().catch(() => "")).trim()) throw new Error("Page identity DOM root contains no visible text.");
+  const heading = page.locator(identity.headingSelector ?? "main h1, [role='main'] h1").first();
+  if (!(await heading.count()) || (heading.isVisible && !(await heading.isVisible()))) throw new Error("Page identity heading is missing or hidden.");
+  const headingText = (await heading.innerText().catch(() => "")).trim();
+  if (!headingText) throw new Error("Page identity heading contains no visible text.");
+  if (identity.headingText && !headingText.toLocaleLowerCase("fr-FR").includes(identity.headingText.toLocaleLowerCase("fr-FR"))) {
+    throw new Error(`Page identity heading does not match ${identity.headingText}.`);
+  }
 
   const expectedRole = target.expectedRole ?? target.assertionPlan?.role?.expectedProfile;
   const profileMenu = page.locator('button[aria-label="Menu du profil actif"], button[aria-label="Active profile menu"]').first();
@@ -306,6 +325,7 @@ export async function assertCaptureDomEvidence(page, target) {
   if (expectedRole === "authenticated" && !menuCount) throw new Error("Authenticated capture has no visible account-role evidence.");
   if (ACTIVE_PROFILE_LABELS[expectedRole]) {
     if (!menuCount) throw new Error(`Active role ${expectedRole} has no visible profile-menu evidence.`);
+    if (profileMenu.isVisible && !(await profileMenu.isVisible())) throw new Error(`Active role ${expectedRole} is not visible in the rendered page.`);
     const label = (await profileMenu.innerText().catch(() => "")).trim();
     if (!label.includes(ACTIVE_PROFILE_LABELS[expectedRole])) throw new Error(`Rendered active role does not match ${expectedRole}.`);
   }
@@ -335,8 +355,18 @@ export async function installRejectedCookieConsent(context, baseUrl) {
   return true;
 }
 
-export async function seedMixedTheme(context) {
-  await context.addInitScript(() => window.localStorage.setItem("cleanmymap.theme", "mixed"));
+export async function seedCapturePreferences(context, { baseUrl = "http://localhost:3000", locale = "fr-FR", displayMode = "exhaustif", theme = "mixed" } = {}) {
+  const origin = new URL(baseUrl).origin;
+  await context.addCookies([
+    { name: "cleanmymap.locale", value: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], url: origin },
+    { name: "cleanmymap.display_mode", value: displayMode, url: origin },
+  ]);
+  await context.addInitScript(({ storedLocale, storedDisplayMode, storedTheme }) => {
+    window.localStorage.setItem("cleanmymap.locale", storedLocale);
+    window.localStorage.setItem("cleanmymap.display_mode", storedDisplayMode);
+    window.localStorage.setItem("cleanmymap.theme", storedTheme);
+    window.localStorage.removeItem("cleanmymap.display_mode_pending_sync");
+  }, { storedLocale: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], storedDisplayMode: displayMode, storedTheme: theme });
 }
 
 export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS, requireGraphics = true) {
@@ -345,7 +375,7 @@ export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS,
   await page.locator("main, [role='main']").first().waitFor({ state: "visible", timeout: timeoutMs });
   await page.waitForFunction(() => !document.fonts || document.fonts.status === "loaded", undefined, { timeout: timeoutMs });
   await page.evaluate(async () => { if (document.fonts) await document.fonts.ready; });
-  await page.waitForFunction(() => document.documentElement.lang === "fr", undefined, { timeout: timeoutMs });
+  await page.waitForFunction(() => ["fr", "en"].includes(document.documentElement.lang), undefined, { timeout: timeoutMs });
   await page.waitForFunction(() => !document.querySelector("[aria-busy='true'], [data-loading='true']"), undefined, { timeout: timeoutMs });
   await page.evaluate(async () => {
     const images = [...document.images].filter((image) => {
@@ -364,11 +394,40 @@ export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS,
       const rect = canvas.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     });
-    return visible.every((canvas) => canvas.width > 0 && canvas.height > 0);
+    return visible.every((canvas) => {
+      if (canvas.width <= 0 || canvas.height <= 0) return false;
+      const context2d = canvas.getContext("2d", { willReadFrequently: true });
+      let pixels;
+      if (context2d) {
+        const x = Math.max(0, Math.floor(canvas.width / 2) - 8);
+        const y = Math.max(0, Math.floor(canvas.height / 2) - 8);
+        pixels = context2d.getImageData(x, y, Math.min(16, canvas.width - x), Math.min(16, canvas.height - y)).data;
+      } else {
+        const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+        if (!gl) return false;
+        const width = Math.min(16, canvas.width);
+        const height = Math.min(16, canvas.height);
+        pixels = new Uint8Array(width * height * 4);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      }
+      let first = null;
+      let varied = false;
+      for (let index = 0; index < pixels.length; index += 4) {
+        const color = pixels[index + 3] === 0 ? "transparent" : `${pixels[index]},${pixels[index + 1]},${pixels[index + 2]}`;
+        if (first === null) first = color;
+        else if (color !== first) { varied = true; break; }
+      }
+      return varied;
+    });
   }, undefined, { timeout: timeoutMs });
   if (requireGraphics) await page.waitForFunction(() => {
     const maps = [...document.querySelectorAll(".leaflet-container, .maplibregl-map, .mapboxgl-map, [data-map-container]")];
-    return maps.every((map) => Boolean(map.querySelector(".leaflet-tile-loaded, .maplibregl-canvas, .mapboxgl-canvas, canvas, svg")));
+    return maps.every((map) => {
+      const loadedTiles = [...map.querySelectorAll("img.leaflet-tile, .leaflet-tile-loaded img")].some((image) => image.complete && image.naturalWidth > 0);
+      const canvas = map.querySelector("canvas");
+      const vector = map.querySelector("svg path, svg circle, svg rect, svg polyline");
+      return loadedTiles || Boolean(canvas && canvas.width > 0 && canvas.height > 0) || Boolean(vector);
+    });
   }, undefined, { timeout: timeoutMs });
   if (requireGraphics) {
     const emptyGraphics = await page.locator("svg").evaluateAll((nodes) => nodes
@@ -377,6 +436,12 @@ export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS,
         return rect.width > 0 && rect.height > 0 && svg.childElementCount === 0;
       }).length);
     if (emptyGraphics) throw new Error(`Visible chart or vector graphic is empty (${emptyGraphics}).`);
+    const emptyCharts = await page.locator("svg").evaluateAll((nodes) => nodes.filter((svg) => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      return !svg.querySelector("path, rect, line, circle, polyline, polygon, g [data-value], [data-chart-series]");
+    }).length);
+    if (emptyCharts) throw new Error(`Visible chart has no rendered series or data marks (${emptyCharts}).`);
   }
   const badImages = await page.locator("img").evaluateAll((images) => images
     .filter((image) => image.getBoundingClientRect().width > 0 && image.getBoundingClientRect().height > 0 && image.complete && image.naturalWidth === 0)
@@ -415,8 +480,11 @@ export async function scrollPageWithInput(page, { maxDurationMs = 45_000, settle
     await page.waitForTimeout(settleMs);
   }
   if (Date.now() - started >= maxDurationMs) throw new Error("Progressive content did not settle before the scroll deadline.");
-  const y = await page.evaluate(() => window.scrollY);
-  while (y > 0) {
+  const returnStarted = Date.now();
+  let stagnantReturns = 0;
+  while (Date.now() - returnStarted < maxDurationMs) {
+    const y = await page.evaluate(() => window.scrollY);
+    if (y <= 0) break;
     if (mobile) {
       const session = await page.context().newCDPSession(page);
       const x = Math.floor((await page.evaluate(() => window.innerWidth)) / 2);
@@ -425,10 +493,14 @@ export async function scrollPageWithInput(page, { maxDurationMs = 45_000, settle
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await session.detach();
     } else await page.mouse.wheel(0, -Math.max(step, y));
-    await page.waitForTimeout(80);
-    if (await page.evaluate(() => window.scrollY) === 0) break;
+    await page.waitForTimeout(settleMs);
+    const nextY = await page.evaluate(() => window.scrollY);
+    stagnantReturns = nextY >= y - 1 ? stagnantReturns + 1 : 0;
+    if (stagnantReturns >= 3) throw new Error("Page could not return to the top using real scroll input.");
   }
-  await page.evaluate(() => window.scrollTo({ top: 0, left: 0 }));
+  if (Date.now() - returnStarted >= maxDurationMs || (await page.evaluate(() => window.scrollY)) > 0) {
+    throw new Error("Returning to the top did not settle before the scroll deadline.");
+  }
 }
 
 export async function encodeLosslessWebp(pngBuffer) {
@@ -461,6 +533,7 @@ function describeBrowserOptions(options) {
     browser: options.browser,
     locale: options.locale,
     mode: options.mode,
+    displayMode: options.displayMode,
     theme: options.theme,
     viewports: options.viewports,
     concurrency: options.concurrency,
@@ -482,18 +555,15 @@ async function hashFile(filePath) {
   return sha256(await fs.readFile(filePath));
 }
 
-export async function planResumeTargets(targets, captures, runDir) {
+export async function planResumeTargets(targets, captures, runDir, expectedRuntimeSha) {
   const remaining = [];
   for (const target of targets) {
     const saved = captures[target.captureKey];
     if (saved?.status === "success" && saved.artifacts?.length) {
-      const valid = await Promise.all(saved.artifacts.map(async (artifact) => {
-        try { return await hashFile(path.join(runDir, artifact.image)) === artifact.sha256; }
-        catch { return false; }
-      }));
+      const valid = await Promise.all(saved.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, expectedRuntimeSha)));
       if (valid.every(Boolean)) continue;
       saved.status = "failed";
-      saved.error = "Previously successful artifact failed its SHA-256 verification.";
+      saved.error = "Previously successful image or provenance sidecar failed integrity verification.";
     }
     remaining.push(target);
   }
@@ -509,13 +579,52 @@ export async function writeCaptureArtifact(runDir, relativePath, contents) {
   return targetPath;
 }
 
+async function readCaptureArtifact(runDir, relativePath, maxBytes = Number.MAX_SAFE_INTEGER) {
+  if (typeof relativePath !== "string" || !relativePath) throw new Error("Capture artifact path is missing.");
+  const root = await fs.realpath(runDir);
+  const targetPath = path.resolve(root, relativePath);
+  const relative = path.relative(root, targetPath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Capture artifact path escaped its run directory.");
+  const metadata = await fs.lstat(targetPath);
+  if (metadata.isSymbolicLink() || !metadata.isFile() || metadata.size > maxBytes) throw new Error("Capture artifact is not a safe regular file.");
+  const realPath = await fs.realpath(targetPath);
+  if (path.relative(root, realPath).startsWith("..")) throw new Error("Capture artifact resolved outside its run directory.");
+  return fs.readFile(realPath);
+}
+
+export async function verifyCaptureArtifact(runDir, artifact, target, expectedRuntimeSha) {
+  try {
+    if (!/^[a-f0-9]{64}$/iu.test(artifact?.sha256 ?? "")
+      || !/^[a-f0-9]{64}$/iu.test(artifact?.provenanceSha256 ?? "")
+      || !/^[a-f0-9]{40}$/iu.test(expectedRuntimeSha ?? "")
+      || !artifact?.provenance) return false;
+    const [imageBytes, provenanceBytes] = await Promise.all([
+      readCaptureArtifact(runDir, artifact.image),
+      readCaptureArtifact(runDir, artifact.provenance, 32 * 1024),
+    ]);
+    if (sha256(imageBytes) !== artifact.sha256 || sha256(provenanceBytes) !== artifact.provenanceSha256) return false;
+    const provenance = JSON.parse(provenanceBytes.toString("utf8"));
+    return provenance.schemaVersion === 1
+      && provenance.captureKey === target.captureKey
+      && provenance.image === artifact.image
+      && provenance.imageSha256 === artifact.sha256
+      && provenance.runtimeSha === expectedRuntimeSha
+      && provenance.repositoryCommit === expectedRuntimeSha
+      && provenance.routePattern === target.routePattern
+      && provenance.activeView === target.viewId
+      && provenance.role === target.sessionProfile
+      && provenance.viewport?.name === target.viewport
+      && /^[a-f0-9]{64}$/iu.test(provenance.runtimeSourceSha256 ?? "");
+  } catch { return false; }
+}
+
 function browserContextOptions(target, storageState) {
   const viewport = VIEWPORTS[target.viewport];
   const device = target.viewport === "mobile" ? devices["Pixel 7"] : {};
   return {
     ...device,
     baseURL: target.baseUrl,
-    locale: "fr-FR",
+    locale: target.locale ?? "fr-FR",
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: 1,
     isMobile: viewport.isMobile,
@@ -524,7 +633,7 @@ function browserContextOptions(target, storageState) {
   };
 }
 
-async function assertConsentAndTheme(page, localConsentSeeded) {
+export async function assertCapturePreferences(page, localConsentSeeded, options) {
   if (!localConsentSeeded) await dismissRejectedCookieBanner(page);
   const state = await page.evaluate(() => {
     let consent = null;
@@ -534,23 +643,32 @@ async function assertConsentAndTheme(page, localConsentSeeded) {
       analytics: consent?.analytics ?? null,
       theme: localStorage.getItem("cleanmymap.theme"),
       documentTheme: document.documentElement.getAttribute("data-theme"),
+      displayMode: localStorage.getItem("cleanmymap.display_mode"),
+      documentDisplayMode: document.documentElement.getAttribute("data-display-mode"),
+      locale: localStorage.getItem("cleanmymap.locale"),
+      documentLocale: document.documentElement.lang,
+      preferenceCookies: document.cookie,
     };
   });
   if (state.consent !== "rejected" || state.analytics !== false) throw new Error("Cookie rejection was not persisted before capture.");
-  if (state.theme !== "mixed" || state.documentTheme !== "mixed") throw new Error("The requested mixed theme is not active.");
+  const expectedLocale = options.locale.toLowerCase().startsWith("fr") ? "fr" : options.locale.split("-")[0];
+  if (state.theme !== options.theme || state.documentTheme !== options.theme) throw new Error("The requested theme is not active.");
+  if (state.displayMode !== options.displayMode || state.documentDisplayMode !== options.displayMode) throw new Error("The requested display mode is not active.");
+  if (state.locale !== expectedLocale || state.documentLocale !== expectedLocale) throw new Error("The requested locale is not active.");
+  const cookies = new Map(state.preferenceCookies.split(";").map((entry) => entry.trim().split("=")).filter(([name]) => name));
+  if (cookies.get("cleanmymap.display_mode") !== options.displayMode || cookies.get("cleanmymap.locale") !== expectedLocale) {
+    throw new Error("The requested locale or display mode cookie is not active.");
+  }
 }
 
 async function captureTarget(browser, target, options, runDir, runManifest, persist) {
   let attemptsInThisRun = 0;
   const capture = runManifest.captures[target.captureKey];
   if (capture.status === "success" && capture.artifacts?.length) {
-    const valid = await Promise.all(capture.artifacts.map(async (artifact) => {
-      try { return await hashFile(path.join(runDir, artifact.image)) === artifact.sha256; }
-      catch { return false; }
-    }));
+    const valid = await Promise.all(capture.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, runManifest.runtimeSha)));
     if (valid.every(Boolean)) return;
     capture.status = "failed";
-    capture.error = "Previously successful artifact failed its SHA-256 verification.";
+    capture.error = "Previously successful image or provenance sidecar failed integrity verification.";
     await persist();
   }
 
@@ -568,9 +686,9 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         const parsed = JSON.parse(readFileSync(storageState, "utf8"));
         if (!Array.isArray(parsed.cookies) || !Array.isArray(parsed.origins)) throw new Error(`Invalid E2E storage state for role ${target.sessionProfile}.`);
       }
-      context = await browser.newContext(browserContextOptions({ ...target, baseUrl: options.baseUrl }, storageState));
+      context = await browser.newContext(browserContextOptions({ ...target, baseUrl: options.baseUrl, locale: options.locale }, storageState));
       const localConsentSeeded = await installRejectedCookieConsent(context, options.baseUrl);
-      await seedMixedTheme(context);
+      await seedCapturePreferences(context, { ...options, baseUrl: options.baseUrl });
       const page = await context.newPage();
       page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
       const runtimeErrors = [];
@@ -586,7 +704,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
       await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
       await runCaptureActions(page, target.captureActions);
       if (target.captureActions?.length) await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
-      await assertConsentAndTheme(page, localConsentSeeded);
+      await assertCapturePreferences(page, localConsentSeeded, options);
       const finalUrl = page.url();
       const bodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
       const mainText = await page.locator("main, [role='main']").first().innerText({ timeout: DEFAULT_TIMEOUT_MS });
@@ -618,12 +736,35 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
       await scrollPageWithInput(page, { mobile: target.isMobile });
       await waitForPageReadiness(page);
       await waitForScrollStability(page);
+      const preCaptureUrl = page.url();
+      const preCaptureBodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
+      const preCaptureGateVisible = await page.locator("[data-auth-gate-card], [data-access-denied], [data-forbidden]").evaluateAll((nodes) => nodes.some((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      }));
+      assertFinalPage({
+        finalUrl: preCaptureUrl,
+        targetUrl: navigationUrl.toString(),
+        responseStatus: response?.status() ?? 0,
+        responseUrl: response?.url() ?? null,
+        redirected,
+        expectedQuery: target.expectedQuery,
+        expectedAnchor: target.expectedAnchor,
+        expectedAccess: target.expectedAccess,
+        bodyText: preCaptureBodyText,
+        gateVisible: preCaptureGateVisible,
+        expectedPath: target.pageIdentity?.expectedPath ?? target.expectedPath,
+      });
+      await assertCapturePreferences(page, localConsentSeeded, options);
+      await assertCaptureDomEvidence(page, target);
+      await assertActiveSubview(page, target);
+      const captureHeadingText = (await page.locator(target.pageIdentity?.dom?.headingSelector ?? "main h1, [role='main'] h1").first().innerText({ timeout: DEFAULT_TIMEOUT_MS })).trim();
       if (runtimeErrors.length) throw new Error(`Page runtime error: ${runtimeErrors[0]}`);
 
       const pngBuffer = await page.screenshot({ fullPage: true, type: "png" });
       const encoded = await encodeLosslessWebp(pngBuffer);
       if (encoded.width !== target.width) throw new Error(`Screenshot width ${encoded.width}px does not match ${target.width}px CSS viewport.`);
-      const attemptName = `attempt-${capture.attempts}`;
+      const attemptName = `attempt-${capture.attempts}-${randomUUID().slice(0, 8)}`;
       const prefix = path.join("captures", `${sha256(target.captureKey).slice(0, 20)}-${target.viewport}-${target.viewId}`);
       const imageRelative = `${prefix}-${attemptName}.webp`;
       const provenanceRelative = `${prefix}-${attemptName}.provenance.json`;
@@ -645,10 +786,17 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         runtimeSource: target.runtimeSource,
         runtimeSourceSha256: await hashFile(sourcePath),
         repositoryCommit: runManifest.repositorySha,
+        checkoutSha: runManifest.checkoutSha,
+        runtimeSha: runManifest.runtimeSha,
+        runtimeCandidateTreeSha: runManifest.runtimeAttestation.candidateTreeSha,
+        runtimeBuildId: runManifest.runtimeAttestation.buildId,
+        runtimeBuildManifestSha256: runManifest.runtimeAttestation.buildManifestSha256,
+        runtimeAttestationMethod: runManifest.runtimeAttestation.candidateAttestationMethod,
         manifestSha256: runManifest.manifestSha,
         browser: `${options.browser} ${browser.version()}`,
         locale: options.locale,
         mode: options.mode,
+        displayMode: options.displayMode,
         theme: options.theme,
         language: options.locale,
         role: target.sessionProfile,
@@ -661,18 +809,20 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
           capturedPixelHeight: encoded.height,
         },
         activeView: target.viewId,
+        captureKey: target.captureKey,
         activeTab: target.expectedQuery?.tab ?? null,
-        pageIdentity: { expectedPath: target.routePattern, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()) },
+        pageIdentity: { expectedPath: target.routePattern, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()), headingText: captureHeadingText },
         finalUrl: redactedFinalUrl,
         image: imageRelative,
         imageSha256: fileSha256,
         lossless: true,
         fullPage: true,
       };
-      await writeCaptureArtifact(runDir, provenanceRelative, `${JSON.stringify(provenance, null, 2)}\n`);
+      const provenanceBytes = Buffer.from(`${JSON.stringify(provenance, null, 2)}\n`);
+      await writeCaptureArtifact(runDir, provenanceRelative, provenanceBytes);
       capture.status = "success";
       capture.error = null;
-      capture.artifacts = [...(capture.artifacts ?? []), { image: imageRelative, provenance: provenanceRelative, sha256: fileSha256, width: encoded.width, height: encoded.height }];
+      capture.artifacts = [{ image: imageRelative, provenance: provenanceRelative, sha256: fileSha256, provenanceSha256: sha256(provenanceBytes), width: encoded.width, height: encoded.height }];
       capture.finalUrl = provenance.finalUrl;
       await persist();
       return;
@@ -709,11 +859,13 @@ export async function runWithConcurrency(items, concurrency, worker) {
 export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
   const options = { ...rawOptions, env: rawOptions.env ?? process.env };
   const selected = selectCaptureRoutes(screenCaptureRoutes, options);
-  const targets = expandCaptureTargets(selected, options.viewports).map((target) => ({ ...target, runtimeSource: selected.find((route) => route.captureKey === target.captureKey)?.runtimeSource }));
-  if (!options.dryRun) validateRoleStorageStates(targets, options.env);
-  const repositorySha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+  const targets = expandCaptureTargets(selected, options.viewports);
+  if (options.dryRun) return { runId: options.runId ?? null, targets, totalTargets: targets.length, attestationRequired: true };
+  const runtimeAttestation = await attestCaptureRuntime({ repositoryRoot: repoRoot, baseUrl: options.baseUrl, environment: options.env });
+  validateRoleStorageStates(targets, options.env);
+  const repositorySha = runtimeAttestation.checkoutSha;
   const manifestSha = sha256(readFileSync(manifestPath));
-  const fingerprint = getRunFingerprint({ options, targets, repositorySha, manifestSha });
+  const fingerprint = getRunFingerprint({ options, targets, repositorySha, runtimeSha: runtimeAttestation.runtimeSha, runtimeBuildManifestSha256: runtimeAttestation.buildManifestSha256, manifestSha });
   const runId = options.resumeRunId ?? options.runId ?? `${new Date().toISOString().replace(/[:.]/gu, "-")}-${randomUUID().slice(0, 8)}`;
   if (!safeRunId(runId)) throw new Error("Generated run identity is invalid.");
   const runDir = path.resolve(runRoot, runId);
@@ -724,16 +876,42 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
 
   if (options.resumeRunId) {
     runManifest = JSON.parse(await fs.readFile(runManifestPath, "utf8"));
-    if (runManifest.runId !== runId || runManifest.fingerprint !== fingerprint) throw new Error("Resume configuration does not match the stored run manifest.");
+    if (runManifest.runId !== runId || runManifest.manifestSha !== manifestSha) {
+      throw new Error("Resume run identity or capture manifest does not match the stored run manifest.");
+    }
+    if (runManifest.schemaVersion === 1) {
+      const legacyOptionKeys = ["baseUrl", "browser", "locale", "mode", "theme", "viewports", "concurrency", "retries"];
+      const legacyOptionsMatch = legacyOptionKeys.every((key) => JSON.stringify(runManifest.options?.[key]) === JSON.stringify(describeBrowserOptions(options)[key]));
+      const savedKeys = Object.keys(runManifest.captures ?? {}).sort();
+      const targetKeys = targets.map((target) => target.captureKey).sort();
+      if (runManifest.repositorySha !== runtimeAttestation.checkoutSha || !legacyOptionsMatch
+        || JSON.stringify(savedKeys) !== JSON.stringify(targetKeys)) {
+        throw new Error("Legacy resume configuration does not match the attested checkout and selected captures.");
+      }
+      runManifest.schemaVersion = 2;
+      runManifest.fingerprint = fingerprint;
+      runManifest.checkoutSha = runtimeAttestation.checkoutSha;
+      runManifest.runtimeSha = runtimeAttestation.runtimeSha;
+      runManifest.runtimeAttestation = runtimeAttestation;
+      runManifest.options = describeBrowserOptions(options);
+      await writeCheckpoint(runManifestPath, runManifest);
+    } else if (runManifest.schemaVersion !== 2 || runManifest.fingerprint !== fingerprint
+      || runManifest.runtimeSha !== runtimeAttestation.runtimeSha
+      || runManifest.runtimeAttestation?.buildManifestSha256 !== runtimeAttestation.buildManifestSha256) {
+      throw new Error("Resume configuration or attested runtime does not match the stored run manifest.");
+    }
   } else {
     if (options.dryRun) return { runId, runDir, targets, totalTargets: targets.length };
     await fs.mkdir(runRoot, { recursive: true });
     await fs.mkdir(runDir, { recursive: false });
     runManifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       runId,
       createdAt: new Date().toISOString(),
       repositorySha,
+      checkoutSha: runtimeAttestation.checkoutSha,
+      runtimeSha: runtimeAttestation.runtimeSha,
+      runtimeAttestation,
       manifestSha,
       fingerprint,
       options: describeBrowserOptions(options),
@@ -753,7 +931,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
     checkpoint = checkpoint.then(() => writeCheckpoint(runManifestPath, runManifest));
     return checkpoint;
   };
-  const remaining = await planResumeTargets(targets, runManifest.captures, runDir);
+  const remaining = await planResumeTargets(targets, runManifest.captures, runDir, runManifest.runtimeSha);
   if (options.dryRun) return { runId, runDir, targets: remaining, totalTargets: targets.length };
   if (!remaining.length) return { runId, runDir, totalTargets: targets.length, skippedCompleted: targets.length, succeeded: 0, failed: [] };
 
