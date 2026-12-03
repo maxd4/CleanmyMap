@@ -631,20 +631,24 @@ test("proof attestation maps verified and failed executions to explicit statuses
 });
 
 test("SQL comparison diagnostics keep assertion values only when scalar and redact fixture text", async () => {
-  const record = { path: "example.pgtap.sql", category: "PGTAP", expectedAssertions: 1, status: "NOT_RUN", outcome: "NOT_RUN" };
+  const record = { path: "example.pgtap.sql", category: "PGTAP", expectedAssertions: 2, status: "NOT_RUN", outcome: "NOT_RUN" };
   assert.throws(() => attestProofResult(record, {
     code: 1,
     signal: null,
     timedOut: false,
-    output: 'not ok 1 - private name\n#         have: 2\n#         want: "private@example.test"',
+    output: 'not ok 1 - private name\n#         have: 2\n#         want: "private@example.test"\nnot ok 2 - private label\n#         have: "secret fixture"\n#         want: "other fixture"',
   }, () => ({ unreachable: true })));
   assert.deepEqual(record.failure, {
     category: "ASSERTION_FAILED",
     origin: "PGTAP_ASSERTION",
     sqlstate: null,
-    failedAssertions: [1],
+    failedAssertions: [1, 2],
     actual: "2",
     expected: "<redacted:string>",
+    comparisons: [
+      { actual: "2", expected: "<redacted:string>" },
+      { actual: "<redacted:string>", expected: "<redacted:string>" },
+    ],
   });
   assert.doesNotMatch(JSON.stringify(record), /private name|private@example\.test/);
 });

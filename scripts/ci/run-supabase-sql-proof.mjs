@@ -263,12 +263,19 @@ function safeComparisonValue(value) {
 
 export function proofComparisonValues(value) {
   const text = String(value ?? "");
-  const actual = text.match(/^\s*#\s*have:\s*(.*?)\s*$/im)?.[1];
-  const expected = text.match(/^\s*#\s*want:\s*(.*?)\s*$/im)?.[1];
-  if (actual === undefined && expected === undefined) return {};
+  const lines = text.split(/\r?\n/u);
+  const comparisons = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const actual = lines[index].match(/^\s*#\s*have:\s*(.*?)\s*$/i)?.[1];
+    if (actual === undefined) continue;
+    const expected = lines.slice(index + 1).find((line) => /^\s*#\s*want:/i.test(line))?.match(/^\s*#\s*want:\s*(.*?)\s*$/i)?.[1];
+    if (expected !== undefined) comparisons.push({ actual: safeComparisonValue(actual), expected: safeComparisonValue(expected) });
+  }
+  if (comparisons.length === 0) return {};
   return {
-    ...(actual === undefined ? {} : { actual: safeComparisonValue(actual) }),
-    ...(expected === undefined ? {} : { expected: safeComparisonValue(expected) }),
+    actual: comparisons[0].actual,
+    expected: comparisons[0].expected,
+    comparisons: comparisons.slice(0, 20),
   };
 }
 
@@ -799,6 +806,30 @@ async function runProof(record, command, args, validate, commandRunner = runComm
   try {
     attestProofResult(record, result, validate);
   } catch (error) {
+    if (record.category === "PGTAP" && result.code !== 0 && commandRunner === runCommand) {
+      try {
+        const diagnostic = await commandRunner(psqlCommand(), [
+          "-X",
+          "-v", "ON_ERROR_STOP=1",
+          "-v", "VERBOSITY=verbose",
+          "-A", "-t",
+          "-f", resolve(repositoryRoot, record.path),
+          resolveLocalDbUrl(),
+        ], { logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
+        if (diagnostic.code !== 0) {
+          const safeDiagnostic = sanitizeProofFailureExcerpt(diagnostic.output);
+          record.failure = {
+            ...record.failure,
+            ...classifyProofFailure({ ...diagnostic, diagnostic: safeDiagnostic }),
+            ...proofPhase(diagnostic.output),
+            ...proofLocation(diagnostic.output),
+          };
+          record.reason = `${record.reason}; diagnostic_replay=${safeDiagnostic}`;
+        }
+      } catch {
+        // Keep the original pg_prove failure when a verbose psql replay cannot run.
+      }
+    }
     throw new Error(`${record.path}: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
