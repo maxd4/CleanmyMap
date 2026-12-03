@@ -15,6 +15,7 @@ create temp table attendance_demographic_fixture (
   primary_two uuid,
   primary_three uuid,
   primary_four uuid,
+  primary_five uuid,
   coorganizer_one uuid,
   other_primary_one uuid,
   historical_unknown uuid
@@ -34,7 +35,7 @@ begin
          (v_other_action_id, 'attendance-demographic-test', current_date + 2, 'Isolation fixture', 'pending', 'pre_action');
   insert into attendance_demographic_fixture(action_id, other_action_id) values (v_action_id, v_other_action_id);
   update public.actions set preparation_data=jsonb_build_object('organizationalRelations', jsonb_build_object(
-    'primaryExpectedParticipants', 4,
+    'primaryExpectedParticipants', 5,
     'independentExpectedParticipants', 0,
     'coorganizers', jsonb_build_array(jsonb_build_object(
       'structureKey', '00000000-0000-4000-8000-000000000003', 'name', 'Coorganisatrice', 'expectedParticipants', 1
@@ -52,6 +53,7 @@ update attendance_demographic_fixture set
   primary_two=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=2),
   primary_three=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=3),
   primary_four=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=4),
+  primary_five=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=5),
   coorganizer_one=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000003' and planning_slot_ordinal=1),
   other_primary_one=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.other_action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=1),
   historical_unknown=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and display_label='Catégorie historique inconnue');
@@ -110,12 +112,12 @@ update public.actions as action set preparation_data=jsonb_set(action.preparatio
 where action.id=(select action_id from attendance_demographic_fixture);
 select is((select deleted_at is null from public.action_attendance_entries where id=(select primary_three from attendance_demographic_fixture)), true, 'explicitly categorized slot survives a forecast reduction');
 select is((select deleted_at is null from public.action_attendance_entries where id=(select primary_four from attendance_demographic_fixture)), true, 'group-categorized slot survives a forecast reduction');
-select is((select deleted_at is not null from public.action_attendance_entries where id=(select primary_two from attendance_demographic_fixture)), true, 'uncategorized slot is retired when its forecast is reduced');
-select is((select demographic_category from public.action_attendance_entries where id=(select primary_two from attendance_demographic_fixture)), 'adult', 'retired slot retains its original forecast category in history');
-update public.actions as action set preparation_data=jsonb_set(action.preparation_data, '{organizationalRelations,primaryExpectedParticipants}', '4'::jsonb)
+select is((select deleted_at is not null from public.action_attendance_entries where id=(select primary_five from attendance_demographic_fixture)), true, 'uncategorized slot is retired when its forecast is reduced');
+select is((select demographic_category from public.action_attendance_entries where id=(select primary_five from attendance_demographic_fixture)), 'adult', 'retired slot retains its original forecast category in history');
+update public.actions as action set preparation_data=jsonb_set(action.preparation_data, '{organizationalRelations,primaryExpectedParticipants}', '5'::jsonb)
 where action.id=(select action_id from attendance_demographic_fixture);
-select is((select id from public.action_attendance_entries where id=(select primary_two from attendance_demographic_fixture) and deleted_at is null), (select primary_two from attendance_demographic_fixture), 'increasing forecasts reactivates the stable slot identity');
-select is((select demographic_category_source from public.action_attendance_entries where id=(select primary_two from attendance_demographic_fixture)), 'forecast_default', 'reactivation does not recast a forecast default as verified input');
+select is((select id from public.action_attendance_entries where id=(select primary_five from attendance_demographic_fixture) and deleted_at is null), (select primary_five from attendance_demographic_fixture), 'increasing forecasts reactivates the stable slot identity');
+select is((select demographic_category_source from public.action_attendance_entries where id=(select primary_five from attendance_demographic_fixture)), 'forecast_default', 'reactivation does not recast a forecast default as verified input');
 
 update public.actions as action set preparation_data=jsonb_set(action.preparation_data, '{organizationalRelations,coorganizers}', '[]'::jsonb)
 where action.id=(select action_id from attendance_demographic_fixture);
@@ -127,7 +129,7 @@ select is((select demographic_category_source from public.action_attendance_entr
 
 update public.action_attendance_entries set attendance_status='present', observed_at=now(), revision=revision+1, updated_at=now(), updated_by='fixture-observation'
 where id=(select primary_three from attendance_demographic_fixture);
-select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from attendance_demographic_fixture) and deleted_at is null and is_planned_slot and demographic_category_source='forecast_default'), 2, 'forecast defaults are counted separately from explicit demographic categories');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from attendance_demographic_fixture) and deleted_at is null and is_planned_slot and demographic_category_source='forecast_default'), 3, 'forecast defaults are counted separately from explicit demographic categories');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from attendance_demographic_fixture) and deleted_at is null and demographic_category_source='organizer' and demographic_category='child'), 1, 'explicit child categories have their own count');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from attendance_demographic_fixture) and deleted_at is null and demographic_category_source='organizer' and demographic_category='adult'), 1, 'explicit adult categories have their own count');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from attendance_demographic_fixture) and deleted_at is null and demographic_category_source='organizer' and demographic_category='retired'), 1, 'explicit retired categories have their own count');
