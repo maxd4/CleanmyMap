@@ -272,8 +272,8 @@ export const actionsAuthorizationContract = {
     POST: {
       expected: "The creator and verified coorganizers may mutate preparation entries, teams, and coorganizer relations; only action managers may mark attendance or assign operational roles; coorganizer writes are individual, transactional, audited, idempotent, and permission-checked in the RPC",
       dimensions: ["authentication", "business permission", "ownership", "audit"],
-      actual: "requireActionRequestAccess + canManageActionFormEditors authorize preparation writes; mark and field_roles_set additionally require canManageAction; mutate_action_organizer and set_action_attendance_entry_forecast_coorganizer recheck creator/coorganizer/global-manager scope under the action lock and audit one target without replacing other relations",
-      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "mutate_action_organizer", "set_action_attendance_entry_forecast_coorganizer", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
+      actual: "requireActionRequestAccess + canManageActionFormEditors authorize preparation writes; mark and field_roles_set additionally require canManageAction; the organizer_set and link RPCs recheck creator/coorganizer/global-manager scope while locking the action and participant, then audit the coorganization and account reconciliation atomically",
+      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "mutate_action_attendance_entry_coorganizer", "link_action_attendance_entry_and_reconcile_coorganizer", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
       evidenceScope: "module",
     },
   },
