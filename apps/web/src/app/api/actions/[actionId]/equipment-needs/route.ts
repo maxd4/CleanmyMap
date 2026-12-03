@@ -91,6 +91,7 @@ export async function POST(request: Request, context: Context) {
       p_need_id: parsed.data.needId,
       p_expected_revision: parsed.data.expectedRevision,
       p_received_quantity: parsed.data.quantity,
+      p_actor_clerk_id: auth.userId,
     });
     if (result.error) throw result.error;
     return json({ need: result.data });

@@ -71,8 +71,7 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 ### R05 — Git partagé et publication
 
-Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **À la
-fin de chaque lot fonctionnel terminé et conforme, créer un commit et le pousser
+Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
 sur `main` : cette étape est obligatoire même si le prompt ne demande pas
 explicitement de commit ou de push.** Ne pas terminer le lot en laissant ses
 changements non commités ou son commit local non publié. Publier chaque lot

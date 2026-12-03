@@ -57,6 +57,9 @@ leurs contrats distincts. La migration forward-only
 `20261202000011_action_equipment_needs_and_commitments.sql` ajoute le registre
 des besoins, engagements et réceptions, avec synchronisation atomique du JSON
 de préparation et RPC serveur privées.
+La migration forward-only `20261204000002_action_equipment_transactional_authorization.sql`
+réévalue sous verrous la visibilité, l'inscription, l'appartenance à
+l'organisation et les droits de gestion au moment des engagements et réceptions.
 
 ## Composants concernés
 

@@ -121,6 +121,7 @@ describe("equipment-needs access and mutations", () => {
       p_need_id: needId,
       p_expected_revision: 1,
       p_received_quantity: 4,
+      p_actor_clerk_id: "owner",
     });
   });
 

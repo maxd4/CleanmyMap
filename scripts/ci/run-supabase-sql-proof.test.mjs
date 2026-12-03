@@ -63,6 +63,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-retention.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-teams.pgtap.sql",
+    "apps/web/supabase/tests/action-equipment-needs.pgtap.sql",
     "apps/web/supabase/tests/action-buddy-contract.pgtap.sql",
     "apps/web/supabase/tests/action-collection-context-reference-rpc.pgtap.sql",
     "apps/web/supabase/tests/action-collection-integrity.pgtap.sql",
@@ -129,6 +130,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/action-buddy-concurrency.mjs",
     "e2e/action-collection-concurrency.mjs",
+    "e2e/action-equipment-needs-concurrency.mjs",
     "e2e/action-media-route-reference-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-role-attestation-concurrency.mjs",
@@ -162,6 +164,11 @@ test("action accessibility support pgTAP plan matches its assertion count", () =
   const path = new URL("../../apps/web/supabase/tests/action-accessibility-support.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "action accessibility support");
+});
+
+test("equipment authorization pgTAP plan matches its behavioral assertions", () => {
+  const path = new URL("../../apps/web/supabase/tests/action-equipment-needs.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "action equipment needs");
 });
 
 test("action attendance registry pgTAP plan matches its assertion count", () => {

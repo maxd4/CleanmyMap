@@ -289,6 +289,29 @@ test("risk-classified ordinary migrations skip PostgreSQL replay and sensitive m
   assert.equal(ordinaryPlan.e2e_should_run, false);
 });
 
+test("equipment authorization migration selects its behavioral and two-session PostgreSQL proofs", () => {
+  const migration = "apps/web/supabase/migrations/20261204000002_action_equipment_transactional_authorization.sql";
+  const analyses = readLocalMigrations();
+  const analysis = analyses.find((entry) => migration.endsWith(entry.file));
+  assert.ok(analysis);
+  assert.equal(analysis.riskClass, "SENSITIVE");
+  const proofPlan = resolveSqlProofPlan([analysis]);
+  assert.deepEqual(proofPlan.missingTargets, []);
+  assert.deepEqual(proofPlan.requiredTargets, [
+    "apps/web/supabase/tests/action-equipment-needs.pgtap.sql",
+    "e2e/action-equipment-needs-concurrency.mjs",
+  ]);
+  const plan = planE2eAndSql({
+    eventName: "push",
+    changedFiles: [migration],
+    migrationRiskByFile: { [migration]: analysis.riskClass },
+    migrationProofFilesByFile: { [migration]: proofPlan.requiredTargets },
+  });
+  assert.equal(plan.sql_should_run, true);
+  assert.equal(plan.validate_all_sql, false);
+  assert.deepEqual(plan.sql_proof_targets.split(",").sort(), proofPlan.requiredTargets);
+});
+
 test("enterprise organization migrations select only their PostgreSQL contract in DEVELOPMENT", () => {
   const plan = planE2eAndSql({
     eventName: "push",

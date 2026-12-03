@@ -52,6 +52,7 @@ const CONTRACT_MARKERS = new Map([
 ]);
 
 const MULTISESSION_PROOFS = new Map([
+  ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
   ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, two-session revision conflict and explicit reactivation uniqueness passed\./],
   ["e2e/action-attendance-teams-concurrency.mjs", /Action attendance team idempotency and two-session revision conflict passed\./],
   ["e2e/action-role-attestation-concurrency.mjs", /Role attestation concurrent correction contract passed\./],
@@ -77,6 +78,16 @@ const MULTISESSION_PROOFS = new Map([
 // references. A test may read shared tables without owning every contract on
 // those tables; only declared objects participate in migration selection.
 export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/action-equipment-needs.pgtap.sql", [
+    "private.can_manage_action_equipment",
+    "public.set_action_equipment_commitment",
+    "public.set_action_equipment_received",
+  ]],
+  ["e2e/action-equipment-needs-concurrency.mjs", [
+    "private.can_manage_action_equipment",
+    "public.set_action_equipment_commitment",
+    "public.set_action_equipment_received",
+  ]],
   ["apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql", [
     "private.apply_brigade_verte_action_reconciliation",
   ]],

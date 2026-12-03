@@ -47,6 +47,7 @@ describe("AfterActionCreationView attendance registry lifecycle", () => {
         status: "ok",
         action: { id: "action-created", actionPhase: "post_action_draft", status: "approved", finalizationEligible: true },
       });
+      if (path.endsWith("/equipment-needs")) return response({ needs: [], manager: false });
       return response({
         actionId: "action-created",
         entries: [{
@@ -79,13 +80,17 @@ describe("AfterActionCreationView attendance registry lifecycle", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(host.querySelector('[data-testid="action-attendance-registry-bilan"]')).not.toBeNull();
     expect(host.textContent).toContain("Alex Martin");
-    expect(reads).toEqual(["/api/actions/action-created", "/api/actions/action-created/attendance-registry"]);
+    expect(reads).toHaveLength(3);
+    expect(reads).toContain("/api/actions/action-created/attendance-registry");
+    expect(reads).toContain("/api/actions/action-created/equipment-needs");
     expect(host.querySelector('[data-testid="lifecycle-navigation"]')?.getAttribute("data-action-id")).toBe("action-created");
   });
 
   it("renders a resumed action's existing ID into the bilan registry without creating another roster", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => String(url) === "/api/actions/action-resumed"
       ? response({ status: "ok", action: { id: "action-resumed", actionPhase: "post_action_draft", status: "approved", finalizationEligible: true } })
+      : String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
       : String(url) === "/api/actions/action-resumed/attendance-registry"
       ? response({ actionId: "action-resumed", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
       : response({
@@ -103,6 +108,7 @@ describe("AfterActionCreationView attendance registry lifecycle", () => {
     expect(host.querySelector('[data-testid="action-attendance-registry-bilan"]')).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/actions/action-resumed", { method: "GET", cache: "no-store" });
     expect(fetchMock).toHaveBeenCalledWith("/api/actions/action-resumed/attendance-registry", { cache: "no-store" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/actions/action-resumed/equipment-needs", { cache: "no-store" });
     expect(host.querySelector('[data-testid="declaration-form"]')?.getAttribute("data-action-id")).toBe("action-resumed");
   });
 });
@@ -113,7 +119,9 @@ describe("action finalization access", () => {
     ["cancelled", { actionPhase: "pre_action", status: "cancelled", finalizationEligible: true }, "terminée administrativement"],
     ["already complete", { actionPhase: "post_action_complete", status: "approved", finalizationEligible: true }, "declaration-form"],
   ])("keeps %s finalization on its allowed path", async (_label, action, expected) => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/attendance-registry")
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
+      : String(url).endsWith("/attendance-registry")
       ? response({ actionId: "action-state", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
       : response({ status: "ok", action: { id: "action-state", ...action } })));
     host = document.createElement("div");
@@ -126,7 +134,9 @@ describe("action finalization access", () => {
   });
 
   it("surfaces access lookup and transition errors without opening the form", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/attendance-registry")
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
+      : String(url).endsWith("/attendance-registry")
       ? response({ actionId: "forbidden", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
       : response({ status: "error", error: "Accès refusé" }, 403)));
     host = document.createElement("div");
@@ -137,7 +147,9 @@ describe("action finalization access", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Accès refusé");
     expect(host.querySelector('[data-testid="declaration-form"]')).toBeNull();
 
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => String(url).endsWith("/attendance-registry")
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
+      : String(url).endsWith("/attendance-registry")
       ? response({ actionId: "same-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })
       : init?.method === "PATCH"
       ? response({ status: "error", error: "Écriture refusée" }, 500)
@@ -155,6 +167,8 @@ describe("action finalization access", () => {
   it("keeps a pre-action form out of a direct bilan URL before the event ends", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => String(url) === "/api/actions/same-action"
       ? response({ status: "ok", action: { id: "same-action", actionPhase: "pre_action", status: "approved", finalizationEligible: false } })
+      : String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
       : response({ actionId: "same-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false }));
     vi.stubGlobal("fetch", fetchMock);
     host = document.createElement("div");
@@ -166,12 +180,14 @@ describe("action finalization access", () => {
 
     expect(host.textContent).toContain("La pré-action reste ouverte");
     expect(host.querySelector('[data-testid="declaration-form"]')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("keeps a pre-action form out of the legacy tab=after deep link too", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url) === "/api/actions/same-action"
       ? response({ status: "ok", action: { id: "same-action", actionPhase: "pre_action", status: "approved", finalizationEligible: false } })
+      : String(url).endsWith("/equipment-needs")
+      ? response({ needs: [], manager: false })
       : response({ actionId: "same-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false })));
     host = document.createElement("div");
     document.body.append(host);
@@ -190,6 +206,7 @@ describe("action finalization access", () => {
       const path = String(url);
       const method = init?.method ?? "GET";
       calls.push({ url: path, method, body: typeof init?.body === "string" ? init.body : undefined });
+      if (path.endsWith("/equipment-needs")) return response({ needs: [], manager: false });
       if (path === "/api/actions/same-action" && method === "GET") return response({ status: "ok", action: { id: "same-action", actionPhase: "pre_action", status: "approved", finalizationEligible: true } });
       if (path === "/api/actions/same-action" && method === "PATCH") return response({ actionId: "same-action", actionPhase: "post_action_draft" });
       if (path.endsWith("/attendance-registry")) return response({ actionId: "same-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false });
@@ -219,6 +236,7 @@ describe("action finalization access", () => {
     let mutationAttempt = 0;
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const path = String(url);
+      if (path.endsWith("/equipment-needs")) return response({ needs: [], manager: false });
       if (path.endsWith("/attendance-registry")) return response({ actionId: "retry-action", entries: [], declared: { total: 0, adults: 0, retired: 0, children: 0 }, canMarkPresent: false });
       if (init?.method === "PATCH") {
         mutationAttempt += 1;
