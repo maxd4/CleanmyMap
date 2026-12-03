@@ -818,15 +818,16 @@ async function runProof(record, command, args, validate, commandRunner = runComm
   } catch (error) {
     if (record.category === "PGTAP" && result.code !== 0 && commandRunner === runCommand) {
       try {
+        const diagnosticEnvironment = trustedCommandEnvironment(process.env, [psqlCommand()]);
+        diagnosticEnvironment.PGOPTIONS = "-c search_path=pgtap,extensions,public";
         const diagnostic = await commandRunner(psqlCommand(), [
           "-X",
           "-v", "ON_ERROR_STOP=1",
           "-v", "VERBOSITY=verbose",
-          "-c", "SET search_path = extensions, public",
           "-A", "-t",
           "-f", resolve(repositoryRoot, record.path),
           resolveLocalDbUrl(),
-        ], { logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
+        ], { env: diagnosticEnvironment, logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
         if (diagnostic.code !== 0) {
           const safeDiagnostic = sanitizeProofFailureExcerpt(diagnostic.output);
           record.failure = {
