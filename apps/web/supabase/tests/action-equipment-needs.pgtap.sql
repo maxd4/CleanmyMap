@@ -1,7 +1,7 @@
 -- PostgreSQL behavior for private equipment promises, organizer receipts,
 -- visibility gates, cancellation, stale revisions and authorization revocation.
 begin;
-select plan(62);
+select plan(61);
 
 select has_table('public', 'action_equipment_needs', 'equipment requirements persist per action');
 select has_table('public', 'action_equipment_commitments', 'volunteer commitments persist separately');
@@ -42,9 +42,10 @@ select lives_ok($test$ insert into public.actions(
   ('00000000-0000-4000-8000-000000000843', 'equipment-manager', current_date + 10, time '12:00', now() + interval '10 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-manager', 'Equipment public A', 48.85, 2.35, 2, 60),
   ('00000000-0000-4000-8000-000000000844', 'equipment-invite-owner', current_date + 11, time '12:00', now() + interval '11 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'invite_link', 'individual', 'equipment-invite-owner', 'Equipment invite B', 48.86, 2.36, 2, 60),
   ('00000000-0000-4000-8000-000000000845', 'equipment-internal-creator', current_date + 12, time '12:00', now() + interval '12 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'internal', 'company', 'equipment-org-ref', 'Equipment internal C', 48.87, 2.37, 2, 60),
-  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60) $test$,'Actions and visibility fixture rows insert');
-select lives_ok($test$ insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
-values ('00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000842', 'equipment-org-owner') $test$,'internal action organization link fixture inserts');
+  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60);
+insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
+values ('00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000842', 'equipment-org-owner')
+$test$,'Actions and organization link fixture rows insert');
 select lives_ok($test$ insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
 values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false) $test$,'co-organizer ownership fixture inserts');
 
