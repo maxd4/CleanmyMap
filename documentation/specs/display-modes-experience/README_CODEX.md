@@ -71,19 +71,41 @@ métier, déclenchée près du viewport, est conservée. Les liens ciblés de la
 homepage vers des destinations à faible usage n'ont plus de prefetch
 spéculatif.
 
-Ces changements démontrent des imports conditionnels supprimés au niveau du
-code, mais aucun octet JS, nombre de requêtes, transfert média, temps CPU ou
-mémoire n'a encore été mesuré pour le candidat courant. Il ne faut donc pas
-leur attribuer un gain chiffré. Le rapport du 1 décembre reste une observation
-historique de son SHA : les transferts JS, requêtes et médias y étaient égaux
-entre modes; CPU n'était pas mesuré et la mémoire ne représentait que le heap
-JS Chromium. Vitest `4.1.12`, jsdom `26.1.0`, Playwright et
-`@playwright/test` `1.65.2` sont présents dans le checkout conformément au
-lockfile; aucune installation n'était nécessaire. Le benchmark courant
-requiert encore une matérialisation `DYNAMIC_CANDIDATE` immuable, un serveur
-construit depuis ce candidat et cinq répétitions. Aucune mesure n'est attribuée
-au nouveau candidat avant l'exécution de ces conditions. La réception reste
-ouverte et ses critères de clôture ne sont pas satisfaits.
+Le benchmark candidat est attesté `DYNAMIC_CANDIDATE` au SHA
+`e039a55131674b7d327b8ea9aacd4fc206b26845` (tree
+`ee5ddfb7a3c2998402f9102b699105cd8d29088f`) dans
+`artifacts/performance/2026-12-03T19-38-08.579Z/route-performance.json`.
+Chromium desktop (1440 × 900) a mesuré 24 groupes (4 routes × 3 modes × cache
+froid/chaud), 5 répétitions par groupe et aucune exclusion. En cache froid,
+`minimaliste` et `sobre` ont chacun 1 015 octets de scripts et une requête de
+moins qu'`exhaustif` sur chacune des quatre routes : `/` 926 835 / 63 contre
+927 850 / 64; `/actions/map` 929 917 / 87 contre 930 932 / 88;
+`/actions/new` 1 138 775 / 52 contre 1 139 790 / 53; `/reports` 1 057 655 / 67
+contre 1 058 670 / 68. Le même écart de ressources apparaît en cache chaud.
+Ces observations mesurent l'effet de ce candidat dans ce protocole; elles ne
+représentent pas une économie globale de chargement.
+
+Le transfert média mesuré est identique entre modes sur chaque route :
+4 773 octets, pour respectivement 13, 31, 1 et 1 ressources média. Les tailles
+de transfert restent ambiguës pour 12 ressources de `/`, 30 de `/actions/map`
+et les ressources média rechargées depuis le cache; le zéro du transfert chaud
+ne constitue donc pas une économie. `/actions/map` utilise 200 actions
+synthétiques et l'interception Playwright désactive son cache HTTP : ses
+échantillons froids/chauds ne sont pas comparables comme états de cache. Le
+serveur n'avait pas de clés Clerk ni d'URL Supabase; les routes ont fourni leurs
+états de repli, pas des données authentifiées ou une mesure représentative de
+production.
+
+Le script ne mesure pas le CPU du navigateur. La mémoire disponible est le
+heap JS approximatif de Chromium : les médianes sont identiques entre modes,
+sauf la carte en `sobre` (+1,1 Mo par rapport aux deux autres modes). Les
+longues tâches et LCP varient entre répétitions et ne montrent pas de gain
+cohérent. Aucun gain énergétique n'est mesuré ni revendiqué. L'ancien rapport
+du 1 décembre reste propre à son SHA et à son protocole. Vitest `4.1.12`, jsdom
+`26.1.0`, Playwright et `@playwright/test` `1.65.2` sont présents conformément
+au lockfile; aucune installation n'a été requise dans le checkout. La
+réception reste ouverte : les échecs de convergence visuelle documentés plus
+haut et les preuves navigateur restantes ne sont pas résolus par ce benchmark.
 
 ## Clôture requise
 
