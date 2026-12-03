@@ -207,10 +207,12 @@ test("gallery rejects incomplete runtime attestations and sidecar build identity
   const cases = [
     ["missing runtimeAttested", { runtimeAttestation: { ...attestation, runtimeAttested: undefined } }, {}],
     ["missing candidate tree", { runtimeAttestation: { ...attestation, candidateTreeSha: undefined } }, {}],
+    ["different candidate tree", { runtimeAttestation: { ...attestation, candidateTreeSha: "a".repeat(40) } }, {}],
     ["different BUILD_ID", { runtimeAttestation: { ...attestation, buildId: "other-build" } }, {}],
     ["different build manifest hash", { runtimeAttestation: { ...attestation, buildManifestSha256: "a".repeat(64) } }, {}],
     ["repository commit", {}, { repositoryCommit: "a".repeat(40) }],
     ["checkout SHA", {}, { checkoutSha: "a".repeat(40) }],
+    ["sidecar candidate tree", {}, { runtimeCandidateTreeSha: "a".repeat(40) }],
   ];
   for (const [label, runChanges, provenanceChanges] of cases) await t.test(label, async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-attestation-"));
