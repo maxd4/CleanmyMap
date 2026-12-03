@@ -74,10 +74,6 @@
         "routeId": "dashboard"
       },
       {
-        "route": "/pilotage",
-        "routeId": "pilotage"
-      },
-      {
         "route": "/admin",
         "routeId": "admin"
       },
@@ -141,7 +137,6 @@
   },
   "manualOwnerRoutes": [
     "/dashboard",
-    "/pilotage",
     "/actions/new",
     "/sections/rejoindre-une-action",
     "/signalement",
@@ -161,8 +156,8 @@
   "summary": {
     "indexEntries": 91,
     "canonicalOwnedSurfaces": 73,
-    "automatedSurfaces": 56,
-    "manualOwnerSurfaces": 17,
+    "automatedSurfaces": 57,
+    "manualOwnerSurfaces": 16,
     "pureRedirects": 17,
     "genericPatternsWithoutOwner": 1,
     "compatibilityRendersKept": [
@@ -311,11 +306,6 @@
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "- **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.",
-          "{\"id\":\"today\",\"kind\":\"tab\",\"query\":{},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"/dashboard\",\"text\":\"Aujourd'hui\"}},",
-          "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\"}},",
-          "{\"id\":\"collective\",\"kind\":\"tab\",\"query\":{\"tab\":\"collective\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=collective\",\"text\":\"Indicateurs collectifs\"}},",
-          "{\"id\":\"engagement\",\"kind\":\"tab\",\"query\":{\"tab\":\"engagement\"},\"anchor\":\"#parrainage\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=engagement\",\"text\":\"Engagement\"}},",
-          "{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=account\",\"text\":\"Compte\"}}",
           "- La vue Aujourd'hui offre aussi les accès FR/EN directs à `/reports?tab=empreinte-ia` (calcul anonyme, sauvegarde authentifiée) et `/reports?tab=quotas` (projection publique des quotas). Ces liens ne chargent pas de données dans le dashboard.",
           "- Les onglets sont des liens de navigation avec `aria-current`, historique navigateur et préchargement désactivé. Une valeur inconnue ou multiple revient à Aujourd'hui. Aucun accès privé sans session, rappel de complétion conservé. Les modes changent la présentation, jamais les accès prioritaires.",
           "- La section canonique est disponible à `/dashboard?tab=notifications#notifications`. L'ancienne ancre `/dashboard#notifications` ouvre cette vue par compatibilité."
@@ -812,12 +802,10 @@
       "runtimeSource": "apps/web/src/app/(app)/pilotage/page.tsx",
       "indexLine": 228,
       "accessDescription": "`auth-disabled-gate` ; `clerk-context` ; accès métier `coordinateur` scoped aux actions organisées",
-      "classification": "MANUAL_OWNER",
-      "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
+      "classification": "AUTOMATED",
+      "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
       "compatibilityRender": false,
-      "manualOwnerProfiles": [
-        "admin"
-      ],
+      "manualOwnerProfiles": [],
       "urlViews": {
         "default": {
           "id": "default",
@@ -837,7 +825,149 @@
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
-      "manualViewOwnership": "route and its owner-managed primary tabs/subviews are excluded exactly at this destination"
+      "sessionProfile": "coordinateur",
+      "sessionRequirement": "anonymous-required",
+      "businessAuthorization": "active coordinator role plus resource-scoped organizer mandate",
+      "accessScenarios": [
+        {
+          "sessionProfile": "coordinateur",
+          "expected": "documented page or view access",
+          "businessAuthorization": "active coordinator role plus resource-scoped organizer mandate"
+        },
+        {
+          "sessionProfile": "anonymous",
+          "expected": "locked/refused view; private business data is not loaded",
+          "businessAuthorization": "no authenticated session"
+        }
+      ],
+      "fixture": {
+        "environment": "local or explicitly approved non-production QA only",
+        "dataPolicy": "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
+        "dynamicParams": {},
+        "unresolvedQueryParams": [],
+        "unresolvedParams": [],
+        "provisionFrom": "owner fiche, runtime test fixture, and approved QA setup",
+        "businessRequirements": [],
+        "status": "ready-for-authorized-view"
+      },
+      "captureUrl": "/pilotage",
+      "captureUrlTemplate": "/pilotage",
+      "conditionalRedirect": null,
+      "assertionPlan": {
+        "pageIdentity": {
+          "expectedPath": "/pilotage",
+          "runtimeSource": "apps/web/src/app/(app)/pilotage/page.tsx",
+          "dom": {
+            "selector": "main",
+            "visible": true,
+            "nonEmptyText": true
+          }
+        },
+        "access": {
+          "scenarios": [
+            {
+              "sessionProfile": "coordinateur",
+              "expected": "documented page or view access",
+              "businessAuthorization": "active coordinator role plus resource-scoped organizer mandate"
+            },
+            {
+              "sessionProfile": "anonymous",
+              "expected": "locked/refused view; private business data is not loaded",
+              "businessAuthorization": "no authenticated session"
+            }
+          ]
+        },
+        "role": {
+          "expectedProfile": "coordinateur",
+          "expectedLabel": "Coordinateur",
+          "evidence": "active-profile menu label"
+        },
+        "activeSubview": {
+          "default": "assert the owner-fiche default view",
+          "queryVariants": [
+            "operations=1"
+          ],
+          "anchors": [],
+          "ownerTabEvidence": [
+            "## Onglets et fraîcheur",
+            "L'onglet Opérations et le bouton « Explorer les opérations détaillées » naviguent vers"
+          ],
+          "views": [
+            {
+              "id": "default",
+              "kind": "default",
+              "activeSubview": null,
+              "expectedQuery": {},
+              "expectedAnchor": ""
+            },
+            {
+              "id": "operations-1",
+              "kind": "url-state",
+              "activeSubview": null,
+              "expectedQuery": {
+                "operations": "1"
+              },
+              "expectedAnchor": ""
+            },
+            {
+              "id": "anonymous-access-gate",
+              "kind": "access-gate",
+              "activeSubview": null,
+              "expectedQuery": {},
+              "expectedAnchor": ""
+            }
+          ]
+        },
+        "sideEffects": "read-only capture; do not submit forms or execute business mutations"
+      },
+      "captureViews": [
+        {
+          "id": "default",
+          "kind": "default",
+          "route": "/pilotage",
+          "sessionProfile": "coordinateur",
+          "expectedQuery": {},
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": null,
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "coordinateur"
+        },
+        {
+          "id": "operations-1",
+          "kind": "url-state",
+          "route": "/pilotage?operations=1",
+          "sessionProfile": "coordinateur",
+          "expectedQuery": {
+            "operations": "1"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": null,
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "coordinateur"
+        },
+        {
+          "id": "anonymous-access-gate",
+          "kind": "access-gate",
+          "route": "/pilotage",
+          "sessionProfile": "anonymous",
+          "expectedQuery": {},
+          "expectedAnchor": "",
+          "expectedAccess": "locked/refused view; private business data is not loaded",
+          "activeSubview": null
+        }
+      ]
     },
     {
       "route": "/profil",
@@ -921,81 +1051,10 @@
           ],
           "views": [
             {
-              "id": "today",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "/dashboard"
-                },
-                "text": "Aujourd'hui"
-              },
+              "id": "default",
+              "kind": "default",
+              "activeSubview": null,
               "expectedQuery": {},
-              "expectedAnchor": ""
-            },
-            {
-              "id": "notifications",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=notifications"
-                },
-                "text": "Notifications"
-              },
-              "expectedQuery": {
-                "tab": "notifications"
-              },
-              "expectedAnchor": "#notifications"
-            },
-            {
-              "id": "collective",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=collective"
-                },
-                "text": "Indicateurs collectifs"
-              },
-              "expectedQuery": {
-                "tab": "collective"
-              },
-              "expectedAnchor": ""
-            },
-            {
-              "id": "engagement",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=engagement"
-                },
-                "text": "Engagement"
-              },
-              "expectedQuery": {
-                "tab": "engagement"
-              },
-              "expectedAnchor": "#parrainage"
-            },
-            {
-              "id": "account",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=account"
-                },
-                "text": "Compte"
-              },
-              "expectedQuery": {
-                "tab": "account"
-              },
               "expectedAnchor": ""
             }
           ]
@@ -1004,125 +1063,14 @@
       },
       "captureViews": [
         {
-          "id": "today",
-          "kind": "tab",
+          "id": "default",
+          "kind": "default",
           "route": "/profil",
           "sessionProfile": "benevole",
           "expectedQuery": {},
           "expectedAnchor": "",
           "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "/dashboard"
-            },
-            "text": "Aujourd'hui"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "notifications",
-          "kind": "tab",
-          "route": "/profil?tab=notifications#notifications",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "notifications"
-          },
-          "expectedAnchor": "#notifications",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=notifications"
-            },
-            "text": "Notifications"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "collective",
-          "kind": "tab",
-          "route": "/profil?tab=collective",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "collective"
-          },
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=collective"
-            },
-            "text": "Indicateurs collectifs"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "engagement",
-          "kind": "tab",
-          "route": "/profil?tab=engagement#parrainage",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "engagement"
-          },
-          "expectedAnchor": "#parrainage",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=engagement"
-            },
-            "text": "Engagement"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "account",
-          "kind": "tab",
-          "route": "/profil?tab=account",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "account"
-          },
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=account"
-            },
-            "text": "Compte"
-          },
+          "activeSubview": null,
           "actions": [],
           "businessRequirements": [],
           "fixture": {
@@ -1157,20 +1105,18 @@
         "urlStates": [],
         "unresolvedQueryParams": [],
         "tabEvidence": [
-          "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated active-role profile\",\"businessAuthorization\":\"viewer may read only their own profile or an authorized active role profile\",\"views\":[{\"id\":\"summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"summary\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=summary\"},\"text\":\"Ma progression\"}},{\"id\":\"badges\",\"kind\":\"tab\",\"query\":{\"tab\":\"badges\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=badges\"},\"text\":\"Badges et distinctions\"}},{\"id\":\"referrals\",\"kind\":\"tab\",\"query\":{\"tab\":\"referrals\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=referrals\"},\"text\":\"Parrainage\"}},{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=account\"},\"text\":\"Compte et rôles\"}}]}",
-          "- L'onglet `Compte et rôles` conserve un accès direct à `/reglages` après les informations de rôle attribué et de rôle actif.",
           "Quatre vues (progression, badges, parrainage et compte) selon `profile-tabs.ts`. Chargements par vue, pas de zéros de substitution, accès depuis Mon espace vers profil, impact, dossier et évolution. Lien historique #parrainage préservé. Le rôle actif est contrôlé côté serveur ; aucun changement de niveau obtenu via le sélecteur."
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
       "sessionProfile": "benevole",
-      "sessionRequirement": "authenticated active-role profile",
-      "businessAuthorization": "viewer may read only their own profile or an authorized active role profile",
+      "sessionRequirement": "authenticated",
+      "businessAuthorization": "none documented",
       "accessScenarios": [
         {
           "sessionProfile": "benevole",
           "expected": "documented page or view access",
-          "businessAuthorization": "viewer may read only their own profile or an authorized active role profile"
+          "businessAuthorization": "none documented"
         }
       ],
       "fixture": {
@@ -1203,7 +1149,7 @@
             {
               "sessionProfile": "benevole",
               "expected": "documented page or view access",
-              "businessAuthorization": "viewer may read only their own profile or an authorized active role profile"
+              "businessAuthorization": "none documented"
             }
           ]
         },
@@ -1217,73 +1163,14 @@
           "queryVariants": [],
           "anchors": [],
           "ownerTabEvidence": [
-            "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated active-role profile\",\"businessAuthorization\":\"viewer may read only their own profile or an authorized active role profile\",\"views\":[{\"id\":\"summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"summary\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=summary\"},\"text\":\"Ma progression\"}},{\"id\":\"badges\",\"kind\":\"tab\",\"query\":{\"tab\":\"badges\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=badges\"},\"text\":\"Badges et distinctions\"}},{\"id\":\"referrals\",\"kind\":\"tab\",\"query\":{\"tab\":\"referrals\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=referrals\"},\"text\":\"Parrainage\"}},{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation du profil\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=account\"},\"text\":\"Compte et rôles\"}}]}",
-            "- L'onglet `Compte et rôles` conserve un accès direct à `/reglages` après les informations de rôle attribué et de rôle actif.",
             "Quatre vues (progression, badges, parrainage et compte) selon `profile-tabs.ts`. Chargements par vue, pas de zéros de substitution, accès depuis Mon espace vers profil, impact, dossier et évolution. Lien historique #parrainage préservé. Le rôle actif est contrôlé côté serveur ; aucun changement de niveau obtenu via le sélecteur."
           ],
           "views": [
             {
-              "id": "summary",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=summary"
-                },
-                "text": "Ma progression"
-              },
-              "expectedQuery": {
-                "tab": "summary"
-              },
-              "expectedAnchor": ""
-            },
-            {
-              "id": "badges",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=badges"
-                },
-                "text": "Badges et distinctions"
-              },
-              "expectedQuery": {
-                "tab": "badges"
-              },
-              "expectedAnchor": ""
-            },
-            {
-              "id": "referrals",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=referrals"
-                },
-                "text": "Parrainage"
-              },
-              "expectedQuery": {
-                "tab": "referrals"
-              },
-              "expectedAnchor": ""
-            },
-            {
-              "id": "account",
-              "kind": "tab",
-              "activeSubview": {
-                "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-                "attribute": {
-                  "attribute": "href",
-                  "contains": "tab=account"
-                },
-                "text": "Compte et rôles"
-              },
-              "expectedQuery": {
-                "tab": "account"
-              },
+              "id": "default",
+              "kind": "default",
+              "activeSubview": null,
+              "expectedQuery": {},
               "expectedAnchor": ""
             }
           ]
@@ -1292,101 +1179,14 @@
       },
       "captureViews": [
         {
-          "id": "summary",
-          "kind": "tab",
-          "route": "/profil/benevole?tab=summary",
+          "id": "default",
+          "kind": "default",
+          "route": "/profil/benevole",
           "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "summary"
-          },
+          "expectedQuery": {},
           "expectedAnchor": "",
           "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=summary"
-            },
-            "text": "Ma progression"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "badges",
-          "kind": "tab",
-          "route": "/profil/benevole?tab=badges",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "badges"
-          },
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=badges"
-            },
-            "text": "Badges et distinctions"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "referrals",
-          "kind": "tab",
-          "route": "/profil/benevole?tab=referrals",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "referrals"
-          },
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=referrals"
-            },
-            "text": "Parrainage"
-          },
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        },
-        {
-          "id": "account",
-          "kind": "tab",
-          "route": "/profil/benevole?tab=account",
-          "sessionProfile": "benevole",
-          "expectedQuery": {
-            "tab": "account"
-          },
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": {
-            "selector": "nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]",
-            "attribute": {
-              "attribute": "href",
-              "contains": "tab=account"
-            },
-            "text": "Compte et rôles"
-          },
+          "activeSubview": null,
           "actions": [],
           "businessRequirements": [],
           "fixture": {
@@ -1614,12 +1414,124 @@
       ]
     },
     {
+      "route": "/reglages",
+      "routePattern": "/reglages",
+      "dynamicParams": [],
+      "ownerFiche": "./routes/08-systeme-utilitaires/reglages/reglages-README.md",
+      "runtimeSource": "apps/web/src/app/reglages/page.tsx",
+      "indexLine": 233,
+      "accessDescription": "`protected`",
+      "classification": "AUTOMATED",
+      "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
+      "compatibilityRender": false,
+      "manualOwnerProfiles": [],
+      "urlViews": {
+        "default": {
+          "id": "default",
+          "expected": "owner-fiche default view"
+        },
+        "queryVariants": [],
+        "anchors": [],
+        "urlStates": [],
+        "unresolvedQueryParams": [],
+        "tabEvidence": [
+          "- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal."
+        ],
+        "source": "URL references and tab notes in the canonical owner fiche"
+      },
+      "sessionProfile": "benevole",
+      "sessionRequirement": "authenticated",
+      "businessAuthorization": "none documented",
+      "accessScenarios": [
+        {
+          "sessionProfile": "benevole",
+          "expected": "documented page or view access",
+          "businessAuthorization": "none documented"
+        }
+      ],
+      "fixture": {
+        "environment": "local or explicitly approved non-production QA only",
+        "dataPolicy": "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
+        "dynamicParams": {},
+        "unresolvedQueryParams": [],
+        "unresolvedParams": [],
+        "provisionFrom": "owner fiche, runtime test fixture, and approved QA setup",
+        "businessRequirements": [],
+        "status": "ready-for-authorized-view"
+      },
+      "captureUrl": "/reglages",
+      "captureUrlTemplate": "/reglages",
+      "conditionalRedirect": null,
+      "assertionPlan": {
+        "pageIdentity": {
+          "expectedPath": "/reglages",
+          "runtimeSource": "apps/web/src/app/reglages/page.tsx",
+          "dom": {
+            "selector": "main",
+            "visible": true,
+            "nonEmptyText": true
+          }
+        },
+        "access": {
+          "scenarios": [
+            {
+              "sessionProfile": "benevole",
+              "expected": "documented page or view access",
+              "businessAuthorization": "none documented"
+            }
+          ]
+        },
+        "role": {
+          "expectedProfile": "benevole",
+          "expectedLabel": "Bénévole",
+          "evidence": "active-profile menu label"
+        },
+        "activeSubview": {
+          "default": "assert the owner-fiche default view",
+          "queryVariants": [],
+          "anchors": [],
+          "ownerTabEvidence": [
+            "- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal."
+          ],
+          "views": [
+            {
+              "id": "default",
+              "kind": "default",
+              "activeSubview": null,
+              "expectedQuery": {},
+              "expectedAnchor": ""
+            }
+          ]
+        },
+        "sideEffects": "read-only capture; do not submit forms or execute business mutations"
+      },
+      "captureViews": [
+        {
+          "id": "default",
+          "kind": "default",
+          "route": "/reglages",
+          "sessionProfile": "benevole",
+          "expectedQuery": {},
+          "expectedAnchor": "",
+          "expectedAccess": "authenticated",
+          "activeSubview": null,
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "expectedRole": "benevole"
+        }
+      ]
+    },
+    {
       "route": "/sponsor-portal",
       "routePattern": "/sponsor-portal",
       "dynamicParams": [],
       "ownerFiche": "./routes/01-accueil-pilotage/sponsor-portal/sponsor-portal-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sponsor-portal/page.tsx",
-      "indexLine": 233,
+      "indexLine": 234,
       "accessDescription": "`protected`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -1969,7 +1881,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/01-accueil-pilotage/gouvernance/gouvernance-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 234,
+      "indexLine": 235,
       "accessDescription": "`auth-disabled-gate`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -2253,7 +2165,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi/spogomi-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/page.tsx",
-      "indexLine": 238,
+      "indexLine": 239,
       "accessDescription": "`public-visible` ; événements explicitement publiés",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -2367,7 +2279,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi-reglements-documents/spogomi-reglements-documents-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/reglements-documents/page.tsx",
-      "indexLine": 239,
+      "indexLine": 240,
       "accessDescription": "`public-visible` ; bibliothèque de référence indexable, progression personnelle adaptée à la session",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -2509,7 +2421,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi-demonstration/spogomi-demonstration-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/demonstration/cachan/page.tsx",
-      "indexLine": 240,
+      "indexLine": 241,
       "accessDescription": "`public-visible` ; fixture synthétique en lecture seule, non officielle",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -2675,7 +2587,7 @@
       ],
       "ownerFiche": "./routes/02-agir/spogomi-event/spogomi-event-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx",
-      "indexLine": 241,
+      "indexLine": 242,
       "accessDescription": "`public-visible` ; projection publiée bornée",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -2802,7 +2714,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi-events/spogomi-events-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/mes-evenements/page.tsx",
-      "indexLine": 242,
+      "indexLine": 243,
       "accessDescription": "`protected` ; événements filtrés par les relations événementielles vérifiées et un parcours strictement validé",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3000,7 +2912,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi-new/spogomi-new-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/nouveau/page.tsx",
-      "indexLine": 243,
+      "indexLine": 244,
       "accessDescription": "`protected` ; création privée",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3151,7 +3063,7 @@
       ],
       "ownerFiche": "./routes/02-agir/spogomi-gestion/spogomi-gestion-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx",
-      "indexLine": 244,
+      "indexLine": 245,
       "accessDescription": "`protected` ; organisateur habilité pour l'événement",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3280,7 +3192,7 @@
       ],
       "ownerFiche": null,
       "runtimeSource": "apps/web/src/app/(app)/spogomi/[eventSlug]/gestion/page.tsx",
-      "indexLine": 245,
+      "indexLine": 246,
       "accessDescription": "`redirect` vers `/spogomi/[eventSlug]/espace`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -3296,7 +3208,7 @@
       ],
       "ownerFiche": "./routes/02-agir/spogomi-team/spogomi-team-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx",
-      "indexLine": 246,
+      "indexLine": 247,
       "accessDescription": "`partner-session` ; session d'équipe limitée et révocable",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3419,7 +3331,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/spogomi-assistance/spogomi-assistance-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/assistance/page.tsx",
-      "indexLine": 247,
+      "indexLine": 248,
       "accessDescription": "`clerk-context` ; explication générale publique ; transmission avec session authentifiée et invitation valide",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3527,7 +3439,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/actions-history/actions-history-README.md",
       "runtimeSource": "apps/web/src/app/(app)/actions/history/page.tsx",
-      "indexLine": 267,
+      "indexLine": 270,
       "accessDescription": "`protected` ; workflow secondaire protégé hors navigation primaire",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3635,7 +3547,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/actions-new/actions-new-README.md",
       "runtimeSource": "apps/web/src/app/(app)/actions/new/page.tsx",
-      "indexLine": 268,
+      "indexLine": 271,
       "accessDescription": "`clerk-context` ; **entrée visible** ; préparation accessible sans compte ; identité requise pour créer, compléter ou envoyer",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -3680,7 +3592,7 @@
       ],
       "ownerFiche": "./routes/02-agir/actions-invite/actions-invite-README.md",
       "runtimeSource": "apps/web/src/app/(app)/actions/invite/[token]/page.tsx",
-      "indexLine": 269,
+      "indexLine": 272,
       "accessDescription": "`clerk-context` ; projection minimale via lien privé ; compte requis pour rejoindre ou demander un rattachement",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3809,7 +3721,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/rejoindre-une-action/rejoindre-une-action-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 270,
+      "indexLine": 273,
       "accessDescription": "`public-visible` ; **entrée visible** ; compte requis pour rejoindre",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -3856,7 +3768,7 @@
       ],
       "ownerFiche": "./routes/02-agir/missions/missions-README.md",
       "runtimeSource": "apps/web/src/app/(app)/missions/[id]/page.tsx",
-      "indexLine": 271,
+      "indexLine": 274,
       "accessDescription": "`protected` ; workflow/deep-link hors navigation primaire",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -3979,7 +3891,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/02-agir/signalement/signalement-README.md",
       "runtimeSource": "apps/web/src/app/(app)/signalement/page.tsx",
-      "indexLine": 272,
+      "indexLine": 275,
       "accessDescription": "`clerk-context` ; **entrée visible** ; formulaire accessible sans compte ; identité requise pour transmettre, gérer les preuves et consulter ses observations",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4008,7 +3920,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 290,
+      "indexLine": 293,
       "accessDescription": "`COMPATIBILITY_REDIRECT` ; redirection avec paramètres conservés",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4022,7 +3934,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 291,
+      "indexLine": 294,
       "accessDescription": "`COMPATIBILITY_REDIRECT` ; redirection avec paramètres conservés",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4036,7 +3948,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 292,
+      "indexLine": 295,
       "accessDescription": "`COMPATIBILITY_REDIRECT` ; redirection avec paramètres conservés",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4050,7 +3962,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/actions-map/actions-map-README.md",
       "runtimeSource": "apps/web/src/app/(app)/actions/map/page.tsx",
-      "indexLine": 298,
+      "indexLine": 301,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4079,7 +3991,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/methodologie/methodologie-README.md",
       "runtimeSource": "apps/web/src/app/(app)/methodologie/page.tsx",
-      "indexLine": 299,
+      "indexLine": 302,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4126,7 +4038,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/gamification/gamification-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 300,
+      "indexLine": 303,
       "accessDescription": "`auth-disabled-gate`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4164,7 +4076,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/leaderboard/leaderboard-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 301,
+      "indexLine": 304,
       "accessDescription": "`public-visible` ; noindex ; consultation sans compte",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4272,7 +4184,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/reports/reports-README.md",
       "runtimeSource": "apps/web/src/app/(app)/reports/page.tsx",
-      "indexLine": 302,
+      "indexLine": 305,
       "accessDescription": "synthèse publique ; génération/historique compte connecté ; export détaillé tout compte connecté, quota 1/jour",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4301,7 +4213,6 @@
         ],
         "unresolvedQueryParams": [],
         "tabEvidence": [
-          "{\"sessionProfile\":\"benevole\",\"sessionRequirement\":\"authenticated\",\"views\":[{\"id\":\"generation\",\"kind\":\"tab\",\"query\":{\"tab\":\"generation\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=generation\"},\"text\":\"Génération\"}},{\"id\":\"analysis-summary\",\"kind\":\"tab\",\"query\":{\"tab\":\"analysis\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=analysis\"},\"text\":\"Analyse\"}},{\"id\":\"analysis-detail\",\"kind\":\"detail-state\",\"query\":{\"tab\":\"analysis\",\"detail\":\"1\"},\"expectedRole\":\"benevole\",\"dom\":{\"selector\":\"#reports-analysis-title\",\"text\":\"Analyse des résultats\"}},{\"id\":\"my-files\",\"kind\":\"section-state\",\"query\":{\"tab\":\"files\"},\"sessionProfile\":\"benevole\",\"expectedRole\":\"benevole\",\"businessRequirements\":[\"reportHistoryOwnerFixture\"],\"dom\":{\"selector\":\"summary a[aria-expanded=\\\"true\\\"]\",\"text\":\"Mes fichiers\"}},{\"id\":\"public-library\",\"kind\":\"section-state\",\"query\":{\"tab\":\"library\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"summary a[aria-expanded=\\\"true\\\"]\",\"text\":\"Tous les fichiers\"}},{\"id\":\"ai-footprint\",\"kind\":\"tab\",\"query\":{\"tab\":\"empreinte-ia\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=empreinte-ia\"},\"text\":\"Mon empreinte IA\"}},{\"id\":\"service-quotas\",\"kind\":\"tab\",\"query\":{\"tab\":\"quotas\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Onglets des rapports\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":{\"attribute\":\"href\",\"contains\":\"tab=quotas\"},\"text\":\"Quotas des services\"}}]}",
           "- **Navigation `/reports` :** quatre onglets principaux : Génération, Analyse, Mon empreinte IA et Quotas des services. Dans Génération, `Mes fichiers` et `Tous les fichiers` sont deux sections indépendantes, fermées par défaut. `?tab=files` et `?tab=library` ouvrent respectivement ces sections ; l'historique personnel reste owner-scoped derrière AuthN/AuthZ, tandis que la bibliothèque publiée reste consultable anonymement via sa projection publique. Les chargements de section sont conditionnels. L'alias `pilotage` et les paramètres utiles `detail`, `actionId`, `resumeId` restent compatibles.",
           "- **Empreinte IA :** `/reports?tab=empreinte-ia` réutilise les formulaires, estimateurs, importeurs, API et politiques existants. Le calcul demeure anonyme ; l'enregistrement et la confirmation d'import restent privés et authentifiés. `/learn/empreinte-ia` redirige de façon permanente vers cette vue. Les empreintes personnelle, technique CleanMyMap et terrain restent distinctes ; `NA` et les provenances sont préservés.",
           "- **Quotas des services :** `/reports?tab=quotas` utilise les projections publiques et la présentation existante. Sa consultation ne déclenche pas de capture fournisseur. Méthodologie conserve les sources, explications et l'ancre historique `#quota-services`, avec accès à la vue interactive.",
@@ -4309,7 +4220,7 @@
           "- **Analyse à la demande CURRENT :** l'ouverture de `/reports?tab=analysis` affiche d'abord la synthèse publique légère issue de `loadReportsPublicSummary`. Elle ne charge pas `loadReportsAnalysisData`, ses séries mensuelles, ses comparaisons secondaires ni ses sources avancées. Le bouton « Afficher les analyses détaillées » navigue vers `/reports?tab=analysis&detail=1` avec le prefetch désactivé ; cet état explicite charge alors le modèle d'analyse canonique, ses périodes, filtres, scopes, avertissements et valeurs inconnues existants. Un lien direct vers `detail=1` reste pris en charge côté serveur.",
           "- **Mes fichiers CURRENT :** l'onglet voisin `Mes fichiers` remplace l'historique embarqué dans le générateur. Il liste toutes les générations owner-scoped via `GET /api/reports/generations`, avec pagination serveur, recherche de titre, filtre de période, filtre de thème (`Impact`, `Scientifique` ou `Non enregistré` pour les anciennes lignes), tri chronologique et métadonnées de génération. `Voir`, `Télécharger PDF`, `Imprimer`, `Exporter JSON`, `Exporter CSV` et la reprise de configuration relisent le snapshot historique ; ces lectures et téléchargements ne consomment pas le quota. Le propriétaire dispose aussi des commandes explicites `Publier dans Tous les fichiers` et `Retirer de la bibliothèque`.",
           "- **Partage communication entreprise :** pour une collecte terminée, l'onglet Communication peut demander ce même rapport mono-action par `POST /api/reports/generations`. Les filtres, admissibilité, données et quota restent ceux du générateur officiel ; une collecte privée non admissible est refusée par la résolution serveur, même si elle apparaît dans un workspace entreprise autorisé. Aucun résultat n'est fabriqué par l'interface.",
-          "Les sous-titres génériques répétés par les onglets et sections sont retirés."
+          "Les sous-titres génériques répétés par les onglets et sections sont retirés. Les limites des proxys, les données manquantes et les couvertures restent visibles avec les indicateurs. Le référentiel KPI est consultable dans un disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste et sobre."
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
@@ -4321,7 +4232,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 308,
+      "indexLine": 311,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4335,7 +4246,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/messagerie/messagerie-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 318,
+      "indexLine": 321,
       "accessDescription": "`auth-blur-gate`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4369,7 +4280,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/annuaire/annuaire-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 319,
+      "indexLine": 322,
       "accessDescription": "`public-visible` ; consultation publique ; référencement via un parcours séparé",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4403,7 +4314,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/open-data/open-data-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 320,
+      "indexLine": 323,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4434,7 +4345,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/funding/funding-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 321,
+      "indexLine": 324,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -4463,7 +4374,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/feedback/feedback-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 327,
+      "indexLine": 330,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4571,7 +4482,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/actors/actors-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 328,
+      "indexLine": 331,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4679,7 +4590,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/trash-spotter/trash-spotter-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 329,
+      "indexLine": 332,
       "accessDescription": "`auth-blur-gate` ; consultation/monitoring secondaire, sans formulaire de création",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4787,7 +4698,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md",
       "runtimeSource": "apps/web/src/app/(app)/partners/onboarding/page.tsx",
-      "indexLine": 330,
+      "indexLine": 333,
       "accessDescription": "`protected`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4895,7 +4806,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 336,
+      "indexLine": 339,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4909,7 +4820,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 337,
+      "indexLine": 340,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4923,7 +4834,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 338,
+      "indexLine": 341,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4937,7 +4848,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 339,
+      "indexLine": 342,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4951,7 +4862,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 340,
+      "indexLine": 343,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4965,7 +4876,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 341,
+      "indexLine": 344,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4979,7 +4890,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 342,
+      "indexLine": 345,
       "accessDescription": "`redirect` gérée dans la route dynamique",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4993,7 +4904,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/learn-bonnes-pratiques/learn-bonnes-pratiques-README.md",
       "runtimeSource": "apps/web/src/app/learn/bonnes-pratiques/page.tsx",
-      "indexLine": 348,
+      "indexLine": 351,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -5025,7 +4936,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/learn-comprendre/learn-comprendre-README.md",
       "runtimeSource": "apps/web/src/app/learn/comprendre/page.tsx",
-      "indexLine": 349,
+      "indexLine": 352,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -5057,7 +4968,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/learn-sentrainer/learn-sentrainer-README.md",
       "runtimeSource": "apps/web/src/app/learn/sentrainer/page.tsx",
-      "indexLine": 350,
+      "indexLine": 353,
       "accessDescription": "`public-visible`",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -5089,7 +5000,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/learn-ecole/learn-ecole-README.md",
       "runtimeSource": "apps/web/src/app/learn/ecole/page.tsx",
-      "indexLine": 351,
+      "indexLine": 354,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5301,7 +5212,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/learn-empreinte-ia/learn-empreinte-ia-README.md",
       "runtimeSource": "apps/web/src/app/learn/empreinte-ia/page.tsx",
-      "indexLine": 352,
+      "indexLine": 355,
       "accessDescription": "`permanent redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -5328,7 +5239,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/06-auth-onboarding/onboarding/onboarding-README.md",
       "runtimeSource": "apps/web/src/app/onboarding/page.tsx",
-      "indexLine": 360,
+      "indexLine": 363,
       "accessDescription": "`auth-entry`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5519,7 +5430,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/06-auth-onboarding/sign-in/sign-in-README.md",
       "runtimeSource": "apps/web/src/app/sign-in/[[...sign-in]]/page.tsx",
-      "indexLine": 361,
+      "indexLine": 364,
       "accessDescription": "`auth-entry`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5627,7 +5538,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/06-auth-onboarding/sign-up/sign-up-README.md",
       "runtimeSource": "apps/web/src/app/sign-up/[[...sign-up]]/page.tsx",
-      "indexLine": 362,
+      "indexLine": 365,
       "accessDescription": "`auth-entry`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5735,7 +5646,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 368,
+      "indexLine": 371,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -5749,7 +5660,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/conditions-generales-utilisation/conditions-generales-utilisation-README.md",
       "runtimeSource": "apps/web/src/app/conditions-generales-utilisation/page.tsx",
-      "indexLine": 374,
+      "indexLine": 377,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5857,7 +5768,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/contact/contact-README.md",
       "runtimeSource": "apps/web/src/app/contact/page.tsx",
-      "indexLine": 375,
+      "indexLine": 378,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -5965,7 +5876,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/mentions-legales/mentions-legales-README.md",
       "runtimeSource": "apps/web/src/app/mentions-legales/page.tsx",
-      "indexLine": 376,
+      "indexLine": 379,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6073,7 +5984,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/politique-confidentialite/politique-confidentialite-README.md",
       "runtimeSource": "apps/web/src/app/politique-confidentialite/page.tsx",
-      "indexLine": 377,
+      "indexLine": 380,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6181,7 +6092,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/politique-cookies/politique-cookies-README.md",
       "runtimeSource": "apps/web/src/app/politique-cookies/page.tsx",
-      "indexLine": 378,
+      "indexLine": 381,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6289,7 +6200,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/07-legal/signaler-contenu-illicite/signaler-contenu-illicite-README.md",
       "runtimeSource": "apps/web/src/app/signaler-contenu-illicite/page.tsx",
-      "indexLine": 379,
+      "indexLine": 382,
       "accessDescription": "`legal-public`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6397,7 +6308,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 385,
+      "indexLine": 388,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -6411,7 +6322,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 386,
+      "indexLine": 389,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -6425,7 +6336,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/08-systeme-utilitaires/error-429/error-429-README.md",
       "runtimeSource": "apps/web/src/app/error/429/page.tsx",
-      "indexLine": 392,
+      "indexLine": 395,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6533,7 +6444,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/08-systeme-utilitaires/preview-actions-new/preview-actions-new-README.md",
       "runtimeSource": "apps/web/src/app/preview/actions/new/page.tsx",
-      "indexLine": 393,
+      "indexLine": 396,
       "accessDescription": "`standalone`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6636,118 +6547,6 @@
       ]
     },
     {
-      "route": "/reglages",
-      "routePattern": "/reglages",
-      "dynamicParams": [],
-      "ownerFiche": "./routes/08-systeme-utilitaires/reglages/reglages-README.md",
-      "runtimeSource": "apps/web/src/app/reglages/page.tsx",
-      "indexLine": 394,
-      "accessDescription": "`protected`",
-      "classification": "AUTOMATED",
-      "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
-      "compatibilityRender": false,
-      "manualOwnerProfiles": [],
-      "urlViews": {
-        "default": {
-          "id": "default",
-          "expected": "owner-fiche default view"
-        },
-        "queryVariants": [],
-        "anchors": [],
-        "urlStates": [],
-        "unresolvedQueryParams": [],
-        "tabEvidence": [
-          "- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal."
-        ],
-        "source": "URL references and tab notes in the canonical owner fiche"
-      },
-      "sessionProfile": "benevole",
-      "sessionRequirement": "authenticated",
-      "businessAuthorization": "none documented",
-      "accessScenarios": [
-        {
-          "sessionProfile": "benevole",
-          "expected": "documented page or view access",
-          "businessAuthorization": "none documented"
-        }
-      ],
-      "fixture": {
-        "environment": "local or explicitly approved non-production QA only",
-        "dataPolicy": "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
-        "dynamicParams": {},
-        "unresolvedQueryParams": [],
-        "unresolvedParams": [],
-        "provisionFrom": "owner fiche, runtime test fixture, and approved QA setup",
-        "businessRequirements": [],
-        "status": "ready-for-authorized-view"
-      },
-      "captureUrl": "/reglages",
-      "captureUrlTemplate": "/reglages",
-      "conditionalRedirect": null,
-      "assertionPlan": {
-        "pageIdentity": {
-          "expectedPath": "/reglages",
-          "runtimeSource": "apps/web/src/app/reglages/page.tsx",
-          "dom": {
-            "selector": "main",
-            "visible": true,
-            "nonEmptyText": true
-          }
-        },
-        "access": {
-          "scenarios": [
-            {
-              "sessionProfile": "benevole",
-              "expected": "documented page or view access",
-              "businessAuthorization": "none documented"
-            }
-          ]
-        },
-        "role": {
-          "expectedProfile": "benevole",
-          "expectedLabel": "Bénévole",
-          "evidence": "active-profile menu label"
-        },
-        "activeSubview": {
-          "default": "assert the owner-fiche default view",
-          "queryVariants": [],
-          "anchors": [],
-          "ownerTabEvidence": [
-            "- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal."
-          ],
-          "views": [
-            {
-              "id": "default",
-              "kind": "default",
-              "activeSubview": null,
-              "expectedQuery": {},
-              "expectedAnchor": ""
-            }
-          ]
-        },
-        "sideEffects": "read-only capture; do not submit forms or execute business mutations"
-      },
-      "captureViews": [
-        {
-          "id": "default",
-          "kind": "default",
-          "route": "/reglages",
-          "sessionProfile": "benevole",
-          "expectedQuery": {},
-          "expectedAnchor": "",
-          "expectedAccess": "authenticated",
-          "activeSubview": null,
-          "actions": [],
-          "businessRequirements": [],
-          "fixture": {
-            "businessRequirements": [],
-            "status": "ready-for-authorized-view"
-          },
-          "expectedRole": "benevole"
-        }
-      ]
-    },
-    {
       "route": "/sections/[sectionId]",
       "routePattern": "/sections/[sectionId]",
       "dynamicParams": [
@@ -6755,7 +6554,7 @@
       ],
       "ownerFiche": null,
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 395,
+      "indexLine": 397,
       "accessDescription": "`dynamic`",
       "classification": "PATTERN_ONLY",
       "classificationReason": "generic route pattern has no independent canonical owner fiche",
@@ -6769,7 +6568,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin/admin-README.md",
       "runtimeSource": "apps/web/src/app/(app)/admin/page.tsx",
-      "indexLine": 406,
+      "indexLine": 408,
       "accessDescription": "`admin-like` ; rôle actif admin ou max",
       "classification": "MANUAL_OWNER",
       "classificationReason": "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin",
@@ -6812,7 +6611,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-forms/admin-forms-README.md",
       "runtimeSource": "apps/web/src/app/(app)/admin/forms/page.tsx",
-      "indexLine": 407,
+      "indexLine": 409,
       "accessDescription": "`admin-like` ; capacité `canAccessAdminPage`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -6926,7 +6725,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-gamification-xp-audit/admin-gamification-xp-audit-README.md",
       "runtimeSource": "apps/web/src/app/admin/gamification/xp-audit/page.tsx",
-      "indexLine": 408,
+      "indexLine": 410,
       "accessDescription": "`admin-like` ; `checkAdminAccess()`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7038,7 +6837,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-godmode/admin-godmode-README.md",
       "runtimeSource": "apps/web/src/app/(app)/admin/godmode/page.tsx",
-      "indexLine": 409,
+      "indexLine": 411,
       "accessDescription": "`max-only`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7152,7 +6951,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-quiz-bank/admin-quiz-bank-README.md",
       "runtimeSource": "apps/web/src/app/(app)/admin/quiz-bank/page.tsx",
-      "indexLine": 410,
+      "indexLine": 412,
       "accessDescription": "`admin-like`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7264,7 +7063,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-services/admin-services-README.md",
       "runtimeSource": "apps/web/src/app/(app)/admin/services/page.tsx",
-      "indexLine": 411,
+      "indexLine": 413,
       "accessDescription": "`protected` + permissions internes",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7380,7 +7179,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-organizations/admin-organizations-README.md",
       "runtimeSource": "apps/web/src/app/admin/organizations/page.tsx",
-      "indexLine": 412,
+      "indexLine": 414,
       "accessDescription": "`admin-like` ; capacité canAccessAdminPage",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7492,7 +7291,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-relations-institutionnelles/admin-relations-institutionnelles-README.md",
       "runtimeSource": "apps/web/src/app/admin/relations-institutionnelles/page.tsx",
-      "indexLine": 413,
+      "indexLine": 415,
       "accessDescription": "`admin-like` ; capacité canAccessAdminPage",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7606,7 +7405,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/partners-dashboard/partners-dashboard-README.md",
       "runtimeSource": "apps/web/src/app/(app)/partners/dashboard/page.tsx",
-      "indexLine": 414,
+      "indexLine": 416,
       "accessDescription": "`admin-like` ; `requireAdminAccess()`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7718,7 +7517,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/09-admin-superadmin/admin-brigade-verte/admin-brigade-verte-README.md",
       "runtimeSource": "apps/web/src/app/admin/brigade-verte/page.tsx",
-      "indexLine": 415,
+      "indexLine": 417,
       "accessDescription": "`max-only` ; checkCreatorAccess",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7832,7 +7631,7 @@
       ],
       "ownerFiche": "./routes/09-admin-superadmin/admin-brigade-verte-action/admin-brigade-verte-action-README.md",
       "runtimeSource": "apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx",
-      "indexLine": 416,
+      "indexLine": 418,
       "accessDescription": "`max-only` ; checkCreatorAccess",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -7959,7 +7758,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/10-print-export/prints-report/prints-report-README.md",
       "runtimeSource": "apps/web/src/app/(app)/prints/report/page.tsx",
-      "indexLine": 422,
+      "indexLine": 424,
       "accessDescription": "`protected`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -8071,7 +7870,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/10-print-export/prints-brigade-verte/prints-brigade-verte-README.md",
       "runtimeSource": "apps/web/src/app/(app)/prints/brigade-verte/page.tsx",
-      "indexLine": 423,
+      "indexLine": 425,
       "accessDescription": "`protected` ; deux preuves vérifiées requises",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -8198,7 +7997,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/sections-recycling/sections-recycling-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 431,
+      "indexLine": 433,
       "accessDescription": "`public-visible` ; détail privé authentifié",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -8312,7 +8111,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/05-apprendre/sections-compost/sections-compost-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 432,
+      "indexLine": 434,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -8426,7 +8225,7 @@
       "dynamicParams": [],
       "ownerFiche": "./routes/03-cartographie-impact/sections-climate/sections-climate-README.md",
       "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 433,
+      "indexLine": 435,
       "accessDescription": "`public-visible`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
