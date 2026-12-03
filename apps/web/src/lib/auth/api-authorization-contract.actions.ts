@@ -263,17 +263,17 @@ export const actionsAuthorizationContract = {
   },
   "actions/[actionId]/attendance-registry": {
     GET: {
-      expected: "Only an authenticated action manager reads the private attendance register; linked account categories are projected only from the current preference with active consent scoped to this action",
+      expected: "The creator and verified coorganizers may manage the private preparation register; operational attendance mutations remain limited to action managers; linked account categories require active action-scoped consent",
       dimensions: ["authentication", "business permission", "ownership"],
-      actual: "requireActionRequestAccess + canManageAction run before listing through the service-only attendance registry owner; account categories are re-resolved against the current private preference and action/user consent before private no-store projection",
-      evidence: ["requireActionRequestAccess", "canManageAction", "listActionAttendanceEntries", "projectAttendanceAccountDemographics", "private, no-store"],
+      actual: "requireActionRequestAccess + canManageActionFormEditors (creator, verified coorganizer, or global action admin) run before the service-only registry read; the response is private no-store and reprojects account categories from current preference and action/user consent",
+      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "listActionAttendanceEntries", "projectAttendanceAccountDemographics", "private, no-store"],
       evidenceScope: "module",
     },
     POST: {
-      expected: "Authorized action manager mutates the register through revision-checked idempotent server mutations; every response and retry reprojects linked account categories from current preference and this action's active consent",
+      expected: "The creator and verified coorganizers may mutate preparation entries, teams, and coorganizer relations; only action managers may mark attendance or assign operational roles; coorganizer writes are individual, transactional, audited, idempotent, and permission-checked in the RPC",
       dimensions: ["authentication", "business permission", "ownership", "audit"],
-      actual: "requireActionRequestAccess + canManageAction + verified Clerk account link + service-only transactional RPC with expected revision, start-time guard and current private category projection on every success response",
-      evidence: ["requireActionRequestAccess", "canManageAction", "mutateActionAttendanceEntry", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
+      actual: "requireActionRequestAccess + canManageActionFormEditors authorize preparation writes; mark and field_roles_set additionally require canManageAction; mutate_action_organizer and set_action_attendance_entry_forecast_coorganizer recheck creator/coorganizer/global-manager scope under the action lock and audit one target without replacing other relations",
+      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "mutate_action_organizer", "set_action_attendance_entry_forecast_coorganizer", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
       evidenceScope: "module",
     },
   },

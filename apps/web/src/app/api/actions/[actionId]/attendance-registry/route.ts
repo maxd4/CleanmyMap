@@ -1,10 +1,9 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { canManageAction } from "@/lib/actions/permissions";
+import { canManageAction, canManageActionFormEditors } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
-import { syncActionOrganizers } from "@/lib/actions/participation/organizer-sync";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
 import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader, setActionAttendanceEntryForecastCoorganizer } from "@/lib/actions/participation/attendance-registry";
@@ -64,12 +63,14 @@ async function authorizeAction(actionId: string, userId: string) {
     loadActionOrganizerRowsForAction(supabase, actionId),
   ]);
   if (!action) return { ok: false as const, status: 404 as const };
-  const allowed = canManageAction(
-    { userId, role: identity?.role ?? null, activeRole: identity?.activeRole ?? null },
-    { createdByClerkId: action.created_by_clerk_id, actionPhase: action.action_phase, status: action.status },
-    organizerRows.map((row) => row.organizer_clerk_id),
-  );
-  return allowed ? { ok: true as const, supabase, action, identity } : { ok: false as const, status: 403 as const };
+  const permissionIdentity = { userId, role: identity?.role ?? null, activeRole: identity?.activeRole ?? null };
+  const permissionTarget = { createdByClerkId: action.created_by_clerk_id, actionPhase: action.action_phase, status: action.status };
+  const organizerIds = organizerRows.map((row) => row.organizer_clerk_id);
+  const canManage = canManageAction(permissionIdentity, permissionTarget, organizerIds);
+  const canManagePreparation = canManageActionFormEditors(permissionIdentity, permissionTarget, organizerIds);
+  return canManagePreparation
+    ? { ok: true as const, supabase, action, identity, canManage }
+    : { ok: false as const, status: 403 as const };
 }
 
 function mutationStatus(error: unknown): number {
@@ -78,6 +79,7 @@ function mutationStatus(error: unknown): number {
   if (value.code === "P0001") return 409;
   if (value.code === "22023") return 400;
   if (value.code === "P0002") return 404;
+  if (value.code === "42501") return 403;
   return 500;
 }
 
@@ -185,6 +187,10 @@ export async function POST(request: Request, context: Context) {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
+    if ((input.operation === "mark" || input.operation === "field_roles_set"
+      || (input.operation === "add" && input.attendanceStatus === "present")) && !access.canManage) {
+      return privateJson({ error: "Cette opération nécessite une responsabilité opérationnelle sur l’action." }, 403);
+    }
     if (input.operation === "organizer_set") {
       const entries = await listActionAttendanceEntries(access.supabase, access.action.id);
       const entry = entries.find(({ id }) => id === input.entryId);
@@ -193,6 +199,7 @@ export async function POST(request: Request, context: Context) {
         const roleMutation = await setActionAttendanceEntryForecastCoorganizer(access.supabase, {
           actionId: access.action.id,
           actorClerkId: auth.userId,
+          activeRole: access.identity?.activeRole ?? null,
           requestId: input.requestId,
           entryId: entry.id,
           isOrganizer: input.isOrganizer!,
@@ -200,25 +207,17 @@ export async function POST(request: Request, context: Context) {
         });
         return privateRegistryJson(access.supabase, access.action.id, { roleMutation });
       }
-      const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
-      const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
-      if (input.isOrganizer) organizerIds.add(entry.clerk_user_id);
-      else organizerIds.delete(entry.clerk_user_id);
-      const actor = access.identity;
-      const result = await syncActionOrganizers({
-        supabase: access.supabase,
-        actionId: access.action.id,
-        creator: {
-          userId: auth.userId,
-          displayName: actor?.displayName?.trim() || auth.userId,
-          handle: actor?.handle ?? null,
-          username: actor?.username ?? null,
-          email: actor?.email ?? null,
-        },
-        organizerAccounts: [...organizerIds],
+      const { data: result, error } = await access.supabase.rpc("mutate_action_organizer", {
+        p_action_id: access.action.id,
+        p_actor_clerk_id: auth.userId,
+        p_active_role: access.identity?.activeRole ?? null,
+        p_target_clerk_id: entry.clerk_user_id,
+        p_target_label: entry.display_label?.trim() || entry.clerk_user_id,
+        p_request_id: input.requestId,
+        p_operation: input.isOrganizer ? "grant" : "revoke",
       });
-      if (result.unresolvedTokens.length) return privateJson({ error: "Le compte participant n’a pas pu être vérifié." }, 409);
-      return privateRegistryJson(access.supabase, access.action.id, { organizerMutation: { actionId: access.action.id, organizerIds: result.organizers.map(({ userId }) => userId) } });
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return privateRegistryJson(access.supabase, access.action.id, { organizerMutation: result });
     }
     if (input.operation === "field_roles_set") {
       const requested = input.roleCodes ?? [];
@@ -352,31 +351,24 @@ export async function POST(request: Request, context: Context) {
       expectedRevision: input.expectedRevision,
       payload,
     });
-    let organizerMutation: { actionId: string; organizerIds: string[] } | undefined;
+    let organizerMutation: Record<string, unknown> | undefined;
     if (input.operation === "link" && entry.clerk_user_id) {
       const forecastRole = await access.supabase.from("action_field_role_assignments")
         .select("id").eq("action_id", access.action.id).eq("attendance_entry_id", entry.id)
         .eq("role_code", "coorganizer").eq("assignment_status", "active").maybeSingle();
       if (forecastRole.error) throw forecastRole.error;
       if (forecastRole.data) {
-        const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
-        const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
-        organizerIds.add(entry.clerk_user_id);
-        const actor = access.identity;
-        const synchronized = await syncActionOrganizers({
-          supabase: access.supabase,
-          actionId: access.action.id,
-          creator: {
-            userId: auth.userId,
-            displayName: actor?.displayName?.trim() || auth.userId,
-            handle: actor?.handle ?? null,
-            username: actor?.username ?? null,
-            email: actor?.email ?? null,
-          },
-          organizerAccounts: [...organizerIds],
+        const { data: organizerResult, error: organizerError } = await access.supabase.rpc("mutate_action_organizer", {
+          p_action_id: access.action.id,
+          p_actor_clerk_id: auth.userId,
+          p_active_role: access.identity?.activeRole ?? null,
+          p_target_clerk_id: entry.clerk_user_id,
+          p_target_label: entry.display_label?.trim() || entry.clerk_user_id,
+          p_request_id: input.requestId,
+          p_operation: "grant",
         });
-        if (synchronized.unresolvedTokens.length) throw new Error("Linked coorganizer account could not be verified.");
-        organizerMutation = { actionId: access.action.id, organizerIds: synchronized.organizers.map(({ userId }) => userId) };
+        if (organizerError) throw Object.assign(new Error(organizerError.message), { code: organizerError.code });
+        organizerMutation = organizerResult as Record<string, unknown>;
       }
     }
     return privateRegistryJson(access.supabase, access.action.id, { entry, ...(organizerMutation ? { organizerMutation } : {}) });

@@ -75,6 +75,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/action-media-route-reference.pgtap.sql",
     "apps/web/supabase/tests/action-need-offers-contract.pgtap.sql",
     "apps/web/supabase/tests/action-needs-contract.pgtap.sql",
+    "apps/web/supabase/tests/action-organizer-atomic-mutations.pgtap.sql",
     "apps/web/supabase/tests/action-organizer-types.pgtap.sql",
     "apps/web/supabase/tests/action-retention-and-statistical-versions.pgtap.sql",
     "apps/web/supabase/tests/action-retrospectives-contract.pgtap.sql",
@@ -133,6 +134,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/action-collection-concurrency.mjs",
     "e2e/action-equipment-needs-concurrency.mjs",
     "e2e/action-media-route-reference-concurrency.mjs",
+    "e2e/action-organizer-mutation-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-role-attestation-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
@@ -263,6 +265,7 @@ test("Knip declares the PostgreSQL multi-session scripts as explicit entrypoints
     "e2e/action-collection-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-attendance-teams-concurrency.mjs",
+    "e2e/action-organizer-mutation-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
     "e2e/gamification-reconciliation-concurrency.mjs",
     "e2e/quiz-progression-concurrency.mjs",
@@ -292,6 +295,16 @@ test("attendance team concurrency proof uses scoped fixtures and two-session ser
   assert.match(source, /waitForActivity/);
   assert.match(source, /40001\|revision_conflict/);
   assert.match(source, /created_by_clerk_id = 'attendance-teams-setup'/);
+});
+
+test("organizer mutation proof uses two sessions and preserves independent grants", () => {
+  const source = readFileSync(new URL("../../e2e/action-organizer-mutation-concurrency.mjs", import.meta.url), "utf8");
+  assert.match(source, /action-organizer-writer-a/);
+  assert.match(source, /action-organizer-writer-b/);
+  assert.match(source, /waitForActivity/);
+  assert.match(source, /mutate_action_organizer/);
+  assert.match(source, /2:0:2/);
+  assert.match(source, /created_by_clerk_id = 'action-organizer-creator'/);
 });
 
 test("collection concurrency proof uses service-role claims and scoped cleanup", () => {

@@ -55,6 +55,7 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
   ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed\./],
   ["e2e/action-attendance-teams-concurrency.mjs", /Action attendance team idempotency and two-session revision conflict passed\./],
+  ["e2e/action-organizer-mutation-concurrency.mjs", /Action organizer two-session grants preserve both relations and audit rows\./],
   ["e2e/action-role-attestation-concurrency.mjs", /Role attestation concurrent correction contract passed\./],
   ["e2e/action-collection-concurrency.mjs", /Action collection count write serialization and concurrency contract passed\./],
   ["e2e/action-reconciliation-concurrency.mjs", /Brigade Verte reconciliation two-session lock, idempotence and preservation contract passed\./],
@@ -104,6 +105,16 @@ export const SQL_PROOF_OBJECTS = new Map([
     "public.sync_action_attendance_default_categories_from_action",
     "public.private_profile_demographic_preferences",
     "public.action_attendance_demographic_share_consents",
+  ]],
+  ["apps/web/supabase/tests/action-organizer-atomic-mutations.pgtap.sql", [
+    "public.action_organizer_mutation_audit",
+    "public.mutate_action_organizer",
+    "public.set_action_attendance_entry_forecast_coorganizer",
+    "public.action_form_editors",
+  ]],
+  ["e2e/action-organizer-mutation-concurrency.mjs", [
+    "public.action_organizer_mutation_audit",
+    "public.mutate_action_organizer",
   ]],
   ["e2e/action-equipment-needs-concurrency.mjs", [
     "private.can_manage_action_equipment",

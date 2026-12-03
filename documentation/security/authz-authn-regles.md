@@ -271,6 +271,15 @@ acteur d'import ou un fallback créateur ne doit pas être converti en
 `organizerIds`. Les helpers de compatibilité peuvent servir à une migration ou
 à une projection non sensible identifiée, mais jamais à une garde d'accès.
 
+Exception de capacité explicite : le créateur d'une action peut administrer la
+préparation de cette action — participants prévisionnels, équipes et
+coorganisateurs — sans relation `action_organizers`. Ce droit ne l'ajoute pas
+au registre et ne lui confère pas les capacités de pointage, de rôles terrain,
+de modération, de validation administrative ou d'attestation. Une mutation de
+coorganisation vérifiée revérifie le créateur, la relation actuelle et la
+capability globale dans sa transaction. Retirer un coorganisateur ne révoque
+pas une délégation d'éditeur indépendante.
+
 Un parcours UX ne donne jamais de droit serveur supplémentaire : un CTA, un
 libellé ou une route proposée par la navigation ne remplace ni la capacité,
 ni le scope, ni l'ownership ou la relation requise par le handler.

@@ -232,6 +232,13 @@ describe("action permissions", () => {
         action,
         [],
       ),
+    ).toBe(false);
+    expect(
+      canManageActionFormEditors(
+        { userId: "creator-1", role: "benevole", activeRole: "benevole" },
+        action,
+        [],
+      ),
     ).toBe(true);
     expect(
       canReviewActionParticipants(
