@@ -15,6 +15,19 @@ La page est consultable sans compte et reste accessible par son lien direct,
 mais elle n’est pas publiée dans le sitemap ni destinée à l’indexation.
 La rubrique privée `/sections/gamification` conserve son accès protégé.
 
+## Entrées et vues
+
+Le lien contextuel « Voir le classement public » depuis `/sections/gamification`
+ouvre cette route ; l’URL directe fonctionne également. Sans état URL, la vue
+initiale est `user` / `level`. Les contrôles changent en place le périmètre
+(`user` ou `structure`) et la métrique (`level`, `xp`, `badges`) ; ces choix ne
+sont pas persistés dans l’URL. Le chargement, l’erreur de requête et l’absence
+d’éléments ont chacun un message dédié.
+
+Les mêmes résultats sont rendus sous forme de tableau sur grand écran et de
+cartes sur petit écran. La méthodologie est disponible dans un panneau
+dépliable. Le classement n’offre pas d’action de modification.
+
 ## Données affichées
 
 La page consomme exclusivement `GET /api/gamification/leaderboard/public`.

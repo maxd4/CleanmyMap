@@ -14,7 +14,7 @@
 
 ```txt
 apps/web/src/app/(app)/sections/[sectionId]/page.tsx
-apps/web/src/components/sections/rubriques/rejoindre-un-formulaire-section.tsx
+apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.tsx
 apps/web/src/components/sections/rubriques/community/action-needs-panel.tsx
 apps/web/src/app/api/actions/group-join/route.ts
 apps/web/src/app/api/actions/[actionId]/group-join/route.ts

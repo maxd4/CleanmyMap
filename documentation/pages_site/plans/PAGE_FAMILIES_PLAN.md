@@ -20,6 +20,23 @@ runtime et la documentation.
 
 ## Décisions ouvertes
 
+### PLAN — découvrabilité et regroupement des rubriques
+
+Ces observations sont des propositions sans changement runtime :
+
+- `/sections/climate` n'a pas d'entrée entrante runtime identifiée dans l'audit
+  de surface produit. L'ajout de liens contextuels depuis `/learn/comprendre`
+  et `/methodologie` reste `PLAN` et nécessite une décision produit.
+- `/sections/actors` est atteignable par « Fédérer » depuis la navigation
+  d'accueil, mais pas par une entrée primaire de la navigation Réseau. Le
+  regroupement proposé avec `/sections/annuaire` reste `PLAN` ; leurs faits
+  affichés sont différents (activité observée dans les actions vs structures
+  référencées) et doivent rester distincts même si une navigation commune est
+  retenue.
+- Les propositions éditoriales de regroupement en onglets restent dans le
+  tableur canonique du propriétaire ; elles ne sont pas recopiées ici et ne
+  valent pas autorisation de modifier les routes.
+
 ### P0 — familles produit non arbitrées
 
 Décider explicitement du statut de :

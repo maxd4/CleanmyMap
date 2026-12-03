@@ -3,12 +3,14 @@
 ## Fiche canonique
 
 - **Route** : `/admin/services`
+- **Point d'entrée** : lien « Services & santé » dans l’onglet Outils (`/admin?tab=tools`) du cockpit `/admin` ; URL directe également disponible sous le même contrôle d'accès.
 - **Fichier(s) source(s)** :
 - `apps/web/src/app/(app)/admin/services/page.tsx`
 - **Type fonctionnel** : administration
 - **Famille / bloc fonctionnel** : Admin & Super-admin (hors bloc)
 - **Statut** : technique
 - **Contexte nécessaire** : Compte connecté avec accès administrateur effectif ; les autres comptes voient un état d'accès refusé.
+- **Rôles** : profils actifs `admin` et `max` ; les autres profils reçoivent l’état d’accès refusé côté serveur.
 - **Objectif utilisateur principal** : Superviser les intégrations, quotas, stockage, entraînement vision et rapports internes de gouvernance.
 - **Action principale attendue** : Lire l'état des services, les métriques de stockage, les métriques descriptives vision et le dernier rapport mensuel disponible.
 - **Palette attendue** : amber / brun sombre

@@ -7,6 +7,7 @@
 - **Type fonctionnel** : formulaire privé partenaire par équipe
 - **Famille / bloc fonctionnel** : Agir
 - **Statut** : CURRENT — lot 4
+- **Objectif et public** : permettre à une équipe invitée de saisir et corriger ses mesures pour son organisateur, sans ouvrir les données des autres équipes.
 - **Accès / SEO** : session établie par lien d'invitation opaque ; `NOINDEX`, sans accès inter-équipe et sans compte CleanMyMap obligatoire
 - **Données** : quantité par unité réglementaire, grammes, comptage direct optionnel, méthode, provenance et commentaire d'arbitrage
 - **Workflow** : brouillon, soumission, correction versionnée ; la certification reste réservée à la revue organisateur/arbitre

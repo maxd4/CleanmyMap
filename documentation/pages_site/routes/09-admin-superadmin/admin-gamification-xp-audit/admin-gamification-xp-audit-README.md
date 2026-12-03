@@ -41,6 +41,12 @@
 Les profils actifs `admin` et `max` ouvrent XP Audit depuis
 `/admin?tab=tools`. `checkAdminAccess()` garde également l'accès direct.
 
+La query string accepte `userId`, `from`, `to`, `limit` et `offset` ; les pages
+de lignes sont bornées à 1–200 (50 par défaut) et l'offset à 0–10 000 (0 par
+défaut). La page rend deux tableaux, jusqu'à 200 totaux journaliers et la page
+d'entrées demandée. Les résultats vides laissent les tableaux sans ligne ; le
+runtime ne présente pas d'état d'erreur dédié pour les erreurs de lecture.
+
 ## Références legacy
 
 - Aucun fichier legacy dédié.

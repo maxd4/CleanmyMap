@@ -26,13 +26,16 @@ notFound()
 Le runtime actuel autorise donc les profils `admin` et `max`. Aucun autre rôle,
 notamment `elu`, ne reçoit cette capacité par analogie.
 
+Le point d’entrée est la tuile « Revue quiz » de `/admin?tab=tools`. Le lien
+direct `/admin/quiz-bank` est protégé par le même contrôle serveur.
+
 ## Sources principales
 
 ```txt
 apps/web/src/app/(app)/admin/quiz-bank/page.tsx
-apps/web/src/lib/learning/quiz-question-bank.ts
-apps/web/src/lib/learning/quiz-bank-admin.ts
-apps/web/src/lib/learning/quiz-pedagogical-metrics.ts
+apps/web/src/lib/learning/quiz/quiz-question-bank.ts
+apps/web/src/lib/learning/quiz/quiz-bank-admin.ts
+apps/web/src/lib/learning/quiz/quiz-pedagogical-metrics.ts
 apps/web/src/components/admin/quiz-pedagogical-metrics-panel.tsx
 apps/web/src/components/admin/quiz-bank-admin-view.tsx
 ```

@@ -1,5 +1,13 @@
 # Accès privé à une action par invitation
 
+Objectif : permettre à une personne disposant d’un lien privé valide de
+s’inscrire à une action non publique ou, après sa réalisation, de demander le
+rattachement de sa participation, sans exposer la page aux listes de découverte.
+Le lien est créé par l’organisateur depuis les contrôles d’accès privé de
+l’action, notamment l’onglet Communication du workspace entreprise. L’URL
+directe suit le motif `/actions/invite/[token]` ; toute mutation exige une
+session authentifiée et la validation serveur du lien.
+
 Le workspace entreprise n'ajoute pas de mécanisme d'invitation parallèle : son
 onglet Communication réutilise le panneau d'accès privé et les routes
 `/api/actions/[actionId]/invite-link` existants. Le QR code encode uniquement le

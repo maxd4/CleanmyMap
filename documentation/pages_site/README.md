@@ -24,8 +24,10 @@ Les rôles principaux sont :
 
 Les plans actifs ou à requalifier sont rangés dans `plans/` ; les audits
 historiques et leur index de lecture restent dans `audits/`. Les documents
-`HISTORY` et les outils gardent leur emplacement lorsque leur rôle est explicite. Le classeur Excel historique n'est pas une source
-fonctionnelle et ne doit pas être modifié dans le cadre de cette clarification.
+`HISTORY` et les outils gardent leur emplacement lorsque leur rôle est explicite.
+Le Google Sheets natif désigné dans [`VUE_GLOBALE_IA.md`](./VUE_GLOBALE_IA.md)
+reste l'owner des notes éditoriales et décisions du propriétaire ; elles ne
+sont ni réécrites depuis les fiches ni dupliquées dans un registre concurrent.
 Les sorties de `screen/` relèvent du pipeline d'artefacts et ne constituent pas
 une source fonctionnelle `CURRENT`. Les familles et fiches propriétaires sous `routes/` ne changent pas d'emplacement.
 
@@ -209,7 +211,7 @@ demandée.
 
 ## Fiches et captures : contrat de complétude
 
-Pour chaque page réelle, la fiche propriétaire distingue la route et ses paramètres, l'utilité, les points d'entrée prouvés (menu, footer, CTA localisé, workflow, lien privé ou URL directe), les sous-vues et leurs états, les accès et capacités, les données et limites. Utiliser le [contrat de lecture transverse](./VUE_GLOBALE_IA.md) pour les catégories et ne pas transformer une absence de preuve en URL_ONLY. Les notes éditoriales existantes ont leur owner dans le tableur désigné par ce contrat ; ne pas créer un second barème concurrent. Une note UI suppose un rendu observé.
+Pour chaque page réelle, la fiche propriétaire distingue la route et ses paramètres, l'utilité, les points d'entrée prouvés (menu, footer, CTA localisé, workflow, lien privé ou URL directe), les sous-vues et leurs états, les accès et capacités, les données et limites. Utiliser le [contrat de lecture transverse](./VUE_GLOBALE_IA.md) pour les catégories et ne pas transformer une absence de preuve en URL_ONLY. Le Google Sheets natif désigné par ce contrat conserve les notes éditoriales du propriétaire. La maturité fonctionnelle (comportement livré), la qualité UI (rendu observé) et les preuves disponibles (code, tests source/exécutés, navigateur) sont des dimensions distinctes : ne jamais déduire une note UI du code, d'une palette attendue ou d'une capture non liée au SHA courant. Une note UI suppose un rendu observé.
 
 La campagne de référence demandée pour les nouvelles captures utilise Chrome GoFullPage sur desktop (viewport cible 1440 × 960 CSS px, zoom 100 %) et Chrome DevTools en mode appareil sur mobile (390 × 844 CSS px, capture de taille complète). Le mode exhaustif et la langue française sont les valeurs par défaut de cette campagne. Refuser les cookies via le contrat existant ; ne pas masquer la bannière par CSS. Les dimensions effectives et les écarts sont consignés, pas supposés.
 

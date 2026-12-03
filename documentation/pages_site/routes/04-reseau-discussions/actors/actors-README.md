@@ -11,6 +11,7 @@
 - **Famille / bloc fonctionnel** : Réseau & Discussions (bloc)
 - **Accès runtime** : `public-visible` ; aucune session n'est requise pour consulter la synthèse des actions publiées.
 - **Objectif utilisateur principal** : Observer l’activité déclarée dans les actions et distinguer cette observation de l’annuaire des structures référencées.
+- **Points d'entrée runtime** : lien « Fédérer » de la navigation d’accueil vers `/sections/actors` et URL directe. La route est une rubrique publique du registre des sections ; elle n’est pas exposée comme entrée principale de l’Annuaire dans la navigation Réseau.
 - **Action principale attendue** : Consulter les acteurs observés dans les actions enregistrées.
 - **Palette attendue** : indigo / sky sur fond réseau sombre
 - **Scope** : agrégation publique des actions approuvées sur douze mois, hotspots par zone et cartes d'acteurs observés avec qualité moyenne des déclarations.
@@ -21,6 +22,7 @@
 ## États à documenter
 
 - **loading** : skeletons séparés pour les hotspots cartographiques et les cartes d'acteurs.
+- **error** : le composant ne lit pas le champ `error` de SWR ; un échec réseau n’a donc pas de message d’erreur dédié et les listes retombent sur les mêmes projections vides. Aucun refus d'accès n'est attendu pour cette route publique.
 - **empty state** : absence d'action sur la période ou absence d'acteur nommé dans les actions récentes.
 - **access refused** : non applicable à la consultation publique ; aucune capacité métier n'est ouverte par cette visibilité.
 - **Architecture commune** : `SectionShell`, `RubriqueCard`, `CmmSkeleton`, `ActionsMapFeed` et les agrégats `buildActorActivityCards`.
