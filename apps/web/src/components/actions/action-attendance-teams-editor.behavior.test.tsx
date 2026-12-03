@@ -63,7 +63,7 @@ describe("ActionAttendanceTeamsEditor", () => {
 
   it("offers an accessible keyboard exchange control and sends one atomic revision-checked swap", async () => {
     const mounted = render();
-    const card = mounted.querySelector('[aria-label="Équipe 1"]')!;
+    const card = mounted.querySelector('[aria-label="Équipe Équipe 1"]')!;
     const target = card.querySelector<HTMLSelectElement>('select[aria-label="Personne à échanger avec Alice"]')!;
     await setValue(target, "b");
     await click([...card.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Échanger") ?? null);

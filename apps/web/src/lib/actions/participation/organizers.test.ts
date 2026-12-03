@@ -351,7 +351,7 @@ describe("syncActionOrganizers", () => {
           organizer_clerk_id: "user-new",
           organizer_label: "Nouvel organisateur",
           organizer_handle: "nouveau",
-          is_primary: true,
+          is_primary: false,
         }],
       },
     }]);
@@ -444,7 +444,7 @@ describe("syncActionOrganizers", () => {
       is_primary: true,
       created_at: "2026-01-01T00:00:00.000Z",
     }];
-    const rpc = vi.fn();
+    const rpc = vi.fn().mockResolvedValue({ error: null });
     const supabase = {
       from: vi.fn((table: string) => {
         if (table === "public_profiles") {

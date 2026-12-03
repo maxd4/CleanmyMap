@@ -36,7 +36,7 @@ export function planGlobalTeamDistribution(
 ): GlobalPlannedTeamDistribution | null {
   const preview = previewTeamComposition(entries.length, teamCount);
   if (!preview.valid) return null;
-  if (entries.length === 0) return { sizes: [], assignments: [] };
+  if (entries.length === 0 || teamCount === 0) return { sizes: [], assignments: [] };
 
   const origins = new Map<string, typeof entries>();
   for (const entry of entries) {
