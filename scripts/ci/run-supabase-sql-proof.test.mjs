@@ -262,6 +262,8 @@ test("SQL failure diagnostics retain SQLSTATE and numeric source location withou
   assert.match(excerpt, /LINE=2/);
   assert.match(excerpt, /ROUTINE=public\.mutate_action_attendance_team_batch FUNCTION_LINE=8/);
   assert.doesNotMatch(excerpt, /confidential|private query parameters|SQL statement/);
+  const missingFunction = sanitizeProofFailureExcerpt("psql:attendance.pgtap.sql:42: ERROR: 42883: function public.fixture_rpc(uuid, text) does not exist");
+  assert.match(missingFunction, /SQLSTATE=42883 MISSING_FUNCTION=public\.fixture_rpc\(uuid, text\) SOURCE_LINE=42/);
 });
 
 test("action organizer types pgTAP plan matches its assertion count", () => {

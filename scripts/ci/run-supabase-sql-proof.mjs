@@ -214,14 +214,21 @@ function proofLocation(value) {
   const text = String(value ?? "");
   const internalPosition = text.match(/\bINTERNAL\s+POSITION\s*:\s*(\d+)\b/i)?.[1];
   const position = internalPosition ? undefined : text.match(/\bPOSITION\s*:\s*(\d+)\b/i)?.[1];
+  const sourceLine = text.match(/(?:^|\n)psql:[^\r\n:]+:(\d+):\s*(?:ERROR|FATAL|PANIC):/i)?.[1];
   const line = text.match(/^\s*LINE\s+(\d+)\s*:/im)?.[1];
   const functionContext = text.match(/\bPL\/pgSQL function\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*)\s*\([^\r\n)]*\)\s+line\s+(\d+)\b/i);
   return {
     ...(position ? { position: Number(position) } : {}),
     ...(internalPosition ? { internalPosition: Number(internalPosition) } : {}),
     ...(line ? { line: Number(line) } : {}),
+    ...(sourceLine ? { sourceLine: Number(sourceLine) } : {}),
     ...(functionContext ? { contextRoutine: functionContext[1].toLowerCase(), functionLine: Number(functionContext[2]) } : {}),
   };
+}
+
+function proofMissingFunction(value) {
+  const name = String(value ?? "").match(/\bfunction\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*\s*\([^\r\n)]{0,120}\))\s+does not exist/i)?.[1];
+  return name ? { missingFunction: name.replace(/\s+/g, " ").trim().toLowerCase() } : {};
 }
 
 function pgTapFailureAssertions(value) {
@@ -291,9 +298,11 @@ export function sanitizeProofFailureExcerpt(output) {
     const constraint = line.match(/\bPROOF_CONSTRAINT=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
     const errorCode = line.match(/\bPROOF_ERROR_CODE=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
     const routine = line.match(/\bPROOF_ROUTINE=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
+    const missingFunction = line.match(/\bfunction\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*\s*\([^\r\n)]{0,120}\))\s+does not exist/i)?.[1]?.replace(/\s+/g, " ").trim().toLowerCase();
     const internalPosition = line.match(/\bINTERNAL\s+POSITION\s*:\s*(\d+)\b/i)?.[1];
     const position = internalPosition ? undefined : line.match(/\bPOSITION\s*:\s*(\d+)\b/i)?.[1];
     const sourceLine = line.match(/^\s*LINE\s+(\d+)\s*:/i)?.[1];
+    const fileLine = line.match(/\bpsql:[^\s:]+:(\d+):\s*(?:ERROR|FATAL|PANIC):/i)?.[1];
     const functionContext = line.match(/\bPL\/pgSQL function\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*)\s*\([^\r\n)]*\)\s+line\s+(\d+)\b/i);
     const location = internalPosition
       ? ` INTERNAL_POSITION=${internalPosition}`
@@ -306,6 +315,7 @@ export function sanitizeProofFailureExcerpt(output) {
             : "";
     const expectedErrorAssertion = /\bPROOF_EXPECTED_ERROR_ASSERTION=1\b/i.test(line);
     if (phase && sqlstate && expectedErrorAssertion) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_EXPECTED_ERROR_ASSERTION=1${location}`;
+    if (sqlstate && missingFunction) return `SQLSTATE=${sqlstate} MISSING_FUNCTION=${missingFunction}${fileLine ? ` SOURCE_LINE=${fileLine}` : location}`;
     if (phase && sqlstate && constraint && errorCode && routine) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint} PROOF_ERROR_CODE=${errorCode} PROOF_ROUTINE=${routine}${location}`;
     if (phase && sqlstate && constraint) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint}${location}`;
     if (phase && sqlstate && errorCode) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_ERROR_CODE=${errorCode}${location}`;
@@ -822,6 +832,7 @@ async function runProof(record, command, args, validate, commandRunner = runComm
             ...record.failure,
             ...classifyProofFailure({ ...diagnostic, diagnostic: safeDiagnostic }),
             ...proofPhase(diagnostic.output),
+            ...proofMissingFunction(diagnostic.output),
             ...proofLocation(diagnostic.output),
           };
           record.reason = `${record.reason}; diagnostic_replay=${safeDiagnostic}`;
