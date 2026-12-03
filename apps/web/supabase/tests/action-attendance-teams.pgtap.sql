@@ -1,5 +1,5 @@
 begin;
-select plan(45);
+select plan(46);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.action_attendance_teams'::regclass), 'action attendance teams keep RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.action_attendance_team_members'::regclass), 'team membership keeps RLS enabled');
@@ -70,7 +70,13 @@ select public.mutate_action_attendance_team(action_id, 'organizer-a', '44444444-
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and team_id = (select team_a from attendance_team_fixture)), 2, 'homonymous stable entries can both be assigned');
 select public.mutate_action_attendance_team(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444415', 'member_assign', null, entry_c, team_a, jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 3)), '{}'::jsonb) from attendance_team_fixture;
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and team_id = (select team_a from attendance_team_fixture)), 3, 'ordinary fixture member is assigned to the same team');
-select public.mutate_action_attendance_team(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444405', 'leader_set', team_a, null, null, jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 4)), jsonb_build_object('leaderEntryId', entry_a::text)) from attendance_team_fixture;
+select public.set_action_attendance_team_member_leader(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444405', team_a, entry_a, true, 4) from attendance_team_fixture;
+select throws_ok(
+  format($sql$select public.mutate_action_attendance_team(%L, 'organizer-a', %L, 'leader_set', %L, null, null, %L::jsonb, %L::jsonb)$sql$,
+    (select action_id from attendance_team_fixture), '44444444-4444-4444-8444-444444444416', (select team_a from attendance_team_fixture),
+    jsonb_build_array(jsonb_build_object('teamId', (select team_a from attendance_team_fixture), 'revision', 5)),
+    jsonb_build_object('leaderEntryId', (select entry_b::text from attendance_team_fixture))),
+  '0A000', 'legacy_team_leader_mutation_disabled', 'the old single-leader RPC cannot create a competing designation');
 select throws_ok(
   format($sql$select public.mutate_action_attendance_team(%L, 'organizer-a', %L, 'leader_set', %L, null, null, %L::jsonb, %L::jsonb)$sql$,
     (select action_id from attendance_team_fixture), '44444444-4444-4444-8444-444444444406', (select team_a from attendance_team_fixture),
@@ -87,7 +93,7 @@ select lives_ok(
   format($sql$select public.mutate_action_attendance_entry(%L, 'organizer-a', %L, 'delete', %L, 1, '{}'::jsonb)$sql$,
     (select action_id from attendance_team_fixture), '44444444-4444-4444-8444-444444444408', (select entry_c from attendance_team_fixture)),
   'removing an ordinary team member is atomic with its detachment');
-select is((select leader_entry_id from public.action_attendance_teams where id = (select team_a from attendance_team_fixture)), (select entry_a from attendance_team_fixture), 'removing an ordinary member preserves the assigned leader');
+select is((select count(*)::integer from public.action_attendance_team_members where team_id = (select team_a from attendance_team_fixture) and entry_id = (select entry_a from attendance_team_fixture) and is_leader), 1, 'removing an ordinary member preserves the assigned canonical leader');
 select is((select count(*)::integer from public.action_attendance_entries where action_id = (select action_id from attendance_team_fixture) and id = (select entry_c from attendance_team_fixture) and deleted_at is not null), 1, 'ordinary member removal retains its soft-deleted attendance entry');
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and entry_id = (select entry_c from attendance_team_fixture)), 0, 'ordinary member removal detaches only that entry');
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and entry_id = (select entry_b from attendance_team_fixture) and team_id = (select team_a from attendance_team_fixture)), 1, 'other team members remain assigned');
@@ -95,14 +101,14 @@ select ok(exists (
   select 1 from public.action_attendance_team_audit audit
   where audit.action_id = (select action_id from attendance_team_fixture)
     and audit.operation = 'member_removed_with_entry'
-    and audit.before_value->0->'team'->>'leader_entry_id' = (select entry_a::text from attendance_team_fixture)
+    and audit.before_value->0->'leader_entry_ids' @> jsonb_build_array((select entry_a from attendance_team_fixture))
     and jsonb_array_length(audit.before_value->0->'member_entry_ids') = 3
-    and audit.after_value->0->'team'->>'leader_entry_id' = (select entry_a::text from attendance_team_fixture)
+    and audit.after_value->0->'leader_entry_ids' @> jsonb_build_array((select entry_a from attendance_team_fixture))
     and jsonb_array_length(audit.after_value->0->'member_entry_ids') = 2
 ), 'ordinary member removal audit snapshots preserve the leader and remaining composition');
 
 select public.mutate_action_attendance_team(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444409', 'member_assign', null, entry_a, team_b, jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 6), jsonb_build_object('teamId', team_b, 'revision', 1)), '{}'::jsonb) from attendance_team_fixture;
-select is((select leader_entry_id from public.action_attendance_teams where id = (select team_a from attendance_team_fixture)), null::uuid, 'moving the leader explicitly clears the previous team designation');
+select is((select count(*)::integer from public.action_attendance_team_members where team_id = (select team_a from attendance_team_fixture) and is_leader), 0, 'moving the leader clears only that old membership designation');
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and entry_id = (select entry_a from attendance_team_fixture) and team_id = (select team_b from attendance_team_fixture)), 1, 'moving a member preserves its stable attendance entry');
 select throws_ok(
   format($sql$select public.mutate_action_attendance_team(%L, 'organizer-a', %L, 'team_rename', %L, null, null, %L::jsonb, '{"name":"  Équipe   A "}'::jsonb)$sql$,
@@ -110,20 +116,20 @@ select throws_ok(
     jsonb_build_array(jsonb_build_object('teamId', (select team_b from attendance_team_fixture), 'revision', 2))),
   '23505', null, 'normalized duplicate names within an action are rejected');
 
-select public.mutate_action_attendance_team(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444411', 'leader_set', team_b, null, null, jsonb_build_array(jsonb_build_object('teamId', team_b, 'revision', 2)), jsonb_build_object('leaderEntryId', entry_a::text)) from attendance_team_fixture;
+select public.set_action_attendance_team_member_leader(action_id, 'organizer-a', '44444444-4444-4444-8444-444444444411', team_b, entry_a, true, 2) from attendance_team_fixture;
 select lives_ok(
   format($sql$select public.mutate_action_attendance_entry(%L, 'organizer-a', %L, 'delete', %L, 1, '{}'::jsonb)$sql$,
     (select action_id from attendance_team_fixture), '44444444-4444-4444-8444-444444444412', (select entry_a from attendance_team_fixture)),
   'removing a team leader entry is atomic with team detachment');
-select is((select leader_entry_id from public.action_attendance_teams where id = (select team_b from attendance_team_fixture)), null::uuid, 'entry deletion explicitly releases the leader designation');
+select is((select count(*)::integer from public.action_attendance_team_members where team_id = (select team_b from attendance_team_fixture) and is_leader), 0, 'entry deletion explicitly releases its canonical leader designation');
 select is((select count(*)::integer from public.action_attendance_team_members where action_id = (select action_id from attendance_team_fixture) and entry_id = (select entry_a from attendance_team_fixture)), 0, 'deleted attendance entry is detached without dissolving its team');
 select is((select count(*)::integer from public.action_attendance_teams where id = (select team_b from attendance_team_fixture)), 1, 'entry removal leaves its team intact');
 select ok(exists (
   select 1 from public.action_attendance_team_audit audit
   where audit.action_id = (select action_id from attendance_team_fixture)
     and audit.operation = 'member_removed_with_entry'
-    and audit.before_value->0->'team'->>'leader_entry_id' = (select entry_a::text from attendance_team_fixture)
-    and audit.after_value->0->'team'->>'leader_entry_id' is null
+    and audit.before_value->0->'leader_entry_ids' @> jsonb_build_array((select entry_a from attendance_team_fixture))
+    and audit.after_value->0->'leader_entry_ids' = '[]'::jsonb
     and jsonb_array_length(audit.before_value->0->'member_entry_ids') = 1
     and jsonb_array_length(audit.after_value->0->'member_entry_ids') = 0
 ), 'leader removal audit snapshots record release without deleting the team');
