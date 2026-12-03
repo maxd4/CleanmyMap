@@ -18,6 +18,10 @@ Le runtime accepte exactement exhaustif, minimaliste et sobre. Toute autre valeu
 
 Les dimensions, composants, titres PageHeader, familles de couleur et contrastes restent gouvernés par leurs contrats spécialisés. Minimaliste et sobre conservent les mêmes contenus et fonctionnalités.
 
+## Présentation progressive
+
+Les informations nécessaires à la compréhension et à l’action restent visibles. Les explications secondaires peuvent utiliser un disclosure natif existant : ouvert par défaut en mode exhaustif et replié en modes minimaliste et sobre, à partir de la même source de contenu. Les valeurs saisies, consignes, incertitudes matérielles, avertissements, informations légales et contenus pédagogiques essentiels ne sont pas masqués. Changer de mode ne réinitialise aucune saisie.
+
 ## Parité fonctionnelle et réglages
 
 La navigation conserve, pour chaque profil, les mêmes destinations, actions et leur ordre dans les trois modes. Recherche, menus, sommaires et actions principales consomment les mêmes projections; le mode ne change ni leur disponibilité ni les permissions serveur. Les paramètres proposent les trois choix avec les libellés de preferences.ts. La préférence reste globale; la bascule ne remplace ni les données ni le travail saisi.

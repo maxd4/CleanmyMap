@@ -102,6 +102,20 @@ describe("ActionCreationShell", () => {
     draftStorageMocks.clear.mockReturnValue(true);
   });
 
+  it("keeps the preparation resume instruction visible and concise in the guided flow", () => {
+    const markup = renderToStaticMarkup(React.createElement(ActionCreationShell, {
+      actorNameOptions: ["Test"],
+      defaultActorName: "Test",
+      isAuthenticated: false,
+      userMetadata: { userId: "test" },
+      initialPanel: "pre-formulaire",
+      sectionsEnabled: false,
+    } as ComponentProps<typeof ActionCreationShell>));
+
+    expect(markup).toContain("Quittez à tout moment et reprenez la préparation avant sa publication.");
+    expect(markup).not.toContain("Suivez les étapes");
+  });
+
   it("renders the direct pre-form and keeps the transition on the same action", async () => {
     renderToStaticMarkup(
       React.createElement(ActionCreationShell, {

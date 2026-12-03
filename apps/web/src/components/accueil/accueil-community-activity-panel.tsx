@@ -68,7 +68,6 @@ function CommunityActivityCard({
     <Link
       href={`/actions/map?actionId=${encodeURIComponent(item.id)}`}
       prefetch={false}
-      data-gsap-reveal
       data-home-community-action-card
       aria-label={`Voir l'action ${item.title}`}
       className="group block rounded-[1.25rem] border border-white/90 bg-white/80 px-3 py-3.5 shadow-[0_14px_26px_-24px_rgba(4,78,58,0.45)] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-50 sm:px-4 sm:py-4"
@@ -126,7 +125,6 @@ function CommunityActivityCard({
 function CommunityActivityPlaceholder() {
   return (
     <article
-      data-gsap-reveal
       data-home-community-action-card
       data-home-community-action-placeholder
       aria-label="Aucune action récente disponible"
@@ -139,9 +137,6 @@ function CommunityActivityPlaceholder() {
         <div className="space-y-2">
           <p className="text-[13px] font-black leading-tight sm:text-sm">
             Aucune action récente disponible
-          </p>
-          <p className="cmm-text-caption leading-snug">
-            Cet emplacement reste réservé à une action vérifiée.
           </p>
         </div>
       </div>
@@ -159,7 +154,7 @@ export function HomeCommunityActivityPanel({
   return (
     <div className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-[2.25rem] border border-white/85 bg-white/58 p-5 shadow-[0_28px_70px_-50px_rgba(7,95,71,0.42)] backdrop-blur-xl sm:p-7 lg:min-h-[760px] lg:p-7 xl:p-8">
       <CommunityCredibilityLandscape variant="community" />
-      <div data-gsap-reveal className="flex items-start gap-4">
+      <div className="flex items-start gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white/75 text-emerald-700 shadow-[0_16px_30px_-22px_rgba(6,95,70,0.55)]">
           <Users size={26} />
         </div>
@@ -176,17 +171,7 @@ export function HomeCommunityActivityPanel({
         </div>
       </div>
 
-      <p
-        data-gsap-reveal
-        className="mt-7 max-w-[38rem] text-[15px] leading-relaxed text-[#315c67] sm:text-base"
-      >
-        Chaque jour, des citoyens, des collectivités et des associations
-        agissent concrètement sur le terrain avec CleanMyMap. Ensemble,
-        nous rendons l&apos;impact environnemental visible et durable.
-      </p>
-
       <div
-        data-gsap-reveal
         className="mt-7 flex flex-col gap-4 rounded-[1.45rem] border border-emerald-100 bg-white/48 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
       >
         <div className="flex items-center gap-3">
@@ -199,9 +184,6 @@ export function HomeCommunityActivityPanel({
             </p>
             <p className="mt-1 text-base font-black text-[#082d35]">
               Invitez un ami à nous rejoindre
-            </p>
-            <p className="mt-0.5 text-sm text-[#476c76]">
-              Plus nous sommes nombreux, plus notre impact est réel.
             </p>
           </div>
         </div>
@@ -235,7 +217,6 @@ export function HomeCommunityActivityPanel({
 
       {hasActivityError ? (
         <div
-          data-gsap-reveal
           role="alert"
           className="mt-3 rounded-[1.2rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
         >
@@ -256,7 +237,6 @@ export function HomeCommunityActivityPanel({
       </div>
 
       <div
-        data-gsap-reveal
         className="mt-8 grid gap-3 lg:grid-cols-3"
       >
         <CmmButton

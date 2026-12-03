@@ -383,3 +383,7 @@ Les formulaires reprennent les champs d’action et inventaires disponibles et i
 
 À jour au 28 novembre 2026 : le Web propose une reprise de la qualification lorsqu’un chargement échoue. Le panneau Mobile écarte les lectures et contacts devenus obsolètes après changement d’action ou d’identité Clerk, et sérialise les modifications des faits et des statuts. Ces comportements sont couverts par des tests de composants ciblés ; le run E2E 46081751433 n'a pas testé Formalités et ne constitue pas une preuve d'authentification Clerk pour ce parcours.
 La navigation Web au clavier est exécutée dans l’E2E ; rôles et annonces Mobile sont présents dans le composant. VoiceOver/TalkBack n’a pas été vérifié manuellement faute d’appareil natif disponible.
+
+## Concision progressive
+
+Le message du parcours guidé conserve visible la possibilité de quitter puis reprendre la préparation avant publication; l’instruction de suivre les étapes est portée par le stepper. Les consignes des formulaires, le détail des démarches et les états de validation ne sont pas repliés par le mode d’affichage.

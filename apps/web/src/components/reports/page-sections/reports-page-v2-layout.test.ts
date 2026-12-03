@@ -23,6 +23,7 @@ describe("ReportsPageV2Layout", () => {
       markup.indexOf('data-testid="reports-tab-content"'),
     );
     expect(markup).toContain("Rapports d’impact");
+    expect(markup).not.toContain("Mesurer les actions, comprendre les résultats");
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
     expect(markup).toContain('id="reports-tabpanel-analysis"');
   });

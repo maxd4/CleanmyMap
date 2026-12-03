@@ -80,3 +80,7 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 - Ni les cibles d'objectifs, ni les campagnes ni les nouvelles migrations proposées ne sont requises pour le premier rapport mono-action.
 
 - **Présentation Génération et Analyse :** la sélection (périmètre, période, filtres), la composition, la vérification et l’export sont distingués. Le PDF natif reste le CTA principal ; le brief IA reste indépendant. Le résumé n’assimile ni corpus vide, ni chargement incomplet, ni échec à une couverture intégrale. Analyse détaillée : activité terrain et couverture de chaque mesure, tendances mensuelles puis équivalences et qualité ; les masses/effectifs inconnus ne produisent pas de zéro affiché, les ratios sans dénominateur sont indisponibles, les séries laissent des lacunes quand aucune observation ne les soutient. Les participations cumulées ne sont pas des personnes uniques. Les événements et sources indisponibles sont signalés. Le référentiel KPI reste consultable. Aucune évolution des formules, des quotas, des snapshots ou des règles d’accès. Voir [synthèse imprimable](../../10-print-export/prints-report/prints-report-README.md), distincte du PDF officiel.
+
+## Concision progressive
+
+Les sous-titres génériques répétés par les onglets et sections sont retirés. Les limites des proxys, les données manquantes et les couvertures restent visibles avec les indicateurs. Le référentiel KPI est consultable dans un disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste et sobre.

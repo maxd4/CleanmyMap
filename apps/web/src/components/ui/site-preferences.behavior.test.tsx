@@ -55,6 +55,17 @@ function PreferenceProbe() {
   );
 }
 
+function StatefulDraftProbe() {
+  const [value, setValue] = React.useState("");
+  return (
+    <input
+      data-state="draft-input"
+      value={value}
+      onChange={(event) => setValue(event.currentTarget.value)}
+    />
+  );
+}
+
 type ProviderProps = Omit<React.ComponentProps<typeof SitePreferencesProvider>, "children">;
 
 function renderProvider(children: React.ReactNode, props: ProviderProps = {}) {
@@ -144,6 +155,26 @@ describe("site preferences behavior", () => {
     });
     await flushEffects();
     expect(renderer.root.findByProps({ "data-state": "summary" }).props.children).toBe("fr|dark|sobre|true");
+    renderer.unmount();
+  });
+
+  it("preserves an in-progress input when the display mode changes", async () => {
+    installBrowser();
+    const renderer = renderProvider(<><PreferenceProbe /><StatefulDraftProbe /></>);
+    await flushEffects();
+
+    const input = renderer.root.findByProps({ "data-state": "draft-input" });
+    act(() => {
+      (input.props.onChange as (event: { currentTarget: { value: string } }) => void)(
+        { currentTarget: { value: "brouillon en cours" } },
+      );
+    });
+    act(() => {
+      propsOf<ClickProps>(renderer.root.findByProps({ "data-action": "display-sobre" })).onClick();
+    });
+    await flushEffects();
+
+    expect(renderer.root.findByProps({ "data-state": "draft-input" }).props.value).toBe("brouillon en cours");
     renderer.unmount();
   });
 

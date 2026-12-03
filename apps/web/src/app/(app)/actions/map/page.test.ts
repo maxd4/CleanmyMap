@@ -17,8 +17,8 @@ describe("actions map public semantics", () => {
   it("keeps the primary heading and stable public introduction in the server boundary", () => {
     expect(serverSource).toContain("<PageHeader");
     expect(serverSource).toContain("Cartographie des actions");
-    expect(serverSource).toContain("actions et les données publiques autorisées par le contrat");
-    expect(serverSource).toContain("une projection n&apos;est pas une mesure actuelle du terrain");
+    expect(serverSource).toContain("Les couleurs distinguent les observations des projections");
+    expect(serverSource).toContain("qui ne sont pas des mesures actuelles du terrain");
     expect(serverSource).toContain('href="/methodologie"');
     expect(serverSource).toContain('href="/actions/new"');
     expect(serverSource).toContain("<Suspense");

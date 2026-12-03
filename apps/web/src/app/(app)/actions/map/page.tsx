@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Suspense } from "react";
 import { loadLandingSummary } from "@/lib/accueil/data";
@@ -41,17 +40,7 @@ export default function ActionsMapPage() {
         <PageHeader
           family={resolvePageFamily("/actions/map")}
           title="Cartographie des actions"
-          subtitle={(
-            <>
-              Cette carte expose les actions et les données publiques autorisées par le contrat
-              CleanMyMap. Selon le mode choisi, les couleurs peuvent représenter une observation
-              ou une projection ; une projection n&apos;est pas une mesure actuelle du terrain.
-              Les calculs et leurs limites sont documentés dans la{" "}
-              <Link href="/methodologie" className="font-semibold text-emerald-700 hover:underline dark:text-emerald-300">
-                méthodologie
-              </Link>.
-            </>
-          )}
+          subtitle="Les couleurs distinguent les observations des projections, qui ne sont pas des mesures actuelles du terrain."
           action={
             <CmmButtonGroup>
               <CmmButton href="/actions/new" tone="primary" variant="pill">

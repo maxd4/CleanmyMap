@@ -1,6 +1,10 @@
+"use client";
+
 import { CalendarDays, Download, Leaf, Droplets, Recycle, Activity } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmButton } from "@/components/ui/cmm-button";
+import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
+import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { KpiMethodBlock } from "@/components/pilotage/kpi-method-block";
 import { AnalyticsCockpit } from "@/components/reports/analytics-cockpit";
 import { ReportsCommunityConversionKpis } from "@/components/reports/reports-community-conversion-kpis";
@@ -105,6 +109,7 @@ function ComparisonTable({ kpis, periodDays }: { kpis: readonly ReportsSummaryKp
 }
 
 export function ReportsAnalysisDashboard({ locale, roleLabel, primaryAction, secondaryAction, summaryKpis, methods, report, periodDays, monthlyData, availability }: ReportsAnalysisDashboardProps) {
+  const { displayMode } = useSitePreferences();
   const notices = buildReportDataAvailabilityNotices(availability);
   const { totals } = report;
   const activity = [
@@ -116,7 +121,7 @@ export function ReportsAnalysisDashboard({ locale, roleLabel, primaryAction, sec
   return (
     <section className="space-y-6" aria-labelledby="reports-analysis-title">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2"><h2 id="reports-analysis-title" className="text-xl font-bold cmm-text-primary">Analyse des résultats</h2><p className="cmm-text-body cmm-text-secondary">Activité, tendances, qualité et limites du corpus approuvé.</p><p className="flex flex-wrap items-center gap-2 cmm-text-small cmm-text-secondary"><CalendarDays size={16} aria-hidden="true" /> Global · {periodDays} jours glissants · {roleLabel}</p></div>
+        <div className="space-y-2"><h2 id="reports-analysis-title" className="text-xl font-bold cmm-text-primary">Analyse des résultats</h2><p className="flex flex-wrap items-center gap-2 cmm-text-small cmm-text-secondary"><CalendarDays size={16} aria-hidden="true" /> Global · {periodDays} jours glissants · {roleLabel}</p></div>
         <CmmButton href="#exports" tone="secondary"><Download size={16} aria-hidden="true" /> Accéder aux exports</CmmButton>
       </header>
       {notices.length ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{notices.map((notice) => <p key={notice}>{notice}</p>)}</div> : null}
@@ -138,7 +143,7 @@ export function ReportsAnalysisDashboard({ locale, roleLabel, primaryAction, sec
         : <ReportsCommunityConversionKpis summary={report.community.conversion} />}
       <CmmCard as="section" tone="slate" className="space-y-3">
         <h3 className="text-lg font-bold cmm-text-primary">Méthodes, sources et limites</h3>
-        <details id="method"><summary className="cursor-pointer font-semibold cmm-text-primary">Consulter le référentiel KPI</summary><div className="mt-4"><KpiMethodBlock methods={methods} title="Référentiel KPI" /></div></details>
+        <CmmDisclosure id="method" summary="Consulter le référentiel KPI" defaultOpen={displayMode === "exhaustif"} tone="slate" size="sm"><div className="mt-4"><KpiMethodBlock methods={methods} title="Référentiel KPI" /></div></CmmDisclosure>
         <CmmButton href="/methodologie" tone="tertiary">Lire la méthodologie scientifique</CmmButton>
       </CmmCard>
       <div className="flex flex-wrap gap-2"><CmmButton href={primaryAction.href} tone="primary">{primaryAction.label[locale]}</CmmButton>{secondaryAction ? <CmmButton href={secondaryAction.href} tone="secondary">{secondaryAction.label[locale]}</CmmButton> : null}</div>

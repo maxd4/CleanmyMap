@@ -5,6 +5,7 @@ import type { HomeCommunityActivitySummary } from "@/lib/accueil/data";
 
 const state = vi.hoisted(() => ({
   isNearViewport: false,
+  displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
   swrCalls: [] as unknown[][],
 }));
 
@@ -16,7 +17,7 @@ vi.mock("@/components/ui/use-in-view-once", () => ({
 }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
-  useSitePreferences: () => ({ displayMode: "exhaustif", locale: "fr" }),
+  useSitePreferences: () => ({ displayMode: state.displayMode, locale: "fr" }),
 }));
 
 vi.mock("swr", () => ({
@@ -69,6 +70,7 @@ const ACTIVITY_RESPONSE = {
 
 afterEach(() => {
   state.isNearViewport = false;
+  state.displayMode = "exhaustif";
   state.swrCalls = [];
   vi.unstubAllGlobals();
 });
@@ -97,6 +99,17 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     expect(markup).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(markup).toContain('href="https://github.com/maxd4/CleanMyMap"');
     expect(markup).not.toContain("Étapes de construction de l'écosystème");
+  });
+
+  it.each(["minimaliste", "sobre"] as const)("keeps project context available on demand in %s", (displayMode) => {
+    state.displayMode = displayMode;
+    const markup = renderToStaticMarkup(<HomeCommunityCredibility activity={EMPTY_ACTIVITY} />);
+
+    expect(markup).toContain('data-disclosure-tone="emerald"');
+    expect(markup).toContain("Origine, preuves et partenaires");
+    expect(markup).not.toMatch(/<details open[^>]*data-disclosure-tone="emerald"/);
+    expect(markup).toContain("Né au sein du DU Engagement de Sorbonne Université");
+    expect(markup).toContain('href="/reports"');
   });
 
   it("puts the gold impact report first in the community actions", () => {

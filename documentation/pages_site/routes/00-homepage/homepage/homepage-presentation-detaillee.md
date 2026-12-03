@@ -45,3 +45,7 @@ duplique pas le contenu pédagogique.
 Le shell doit rester lisible lorsque les signaux cartographiques sont en chargement, indisponibles ou vides. Toute évolution de l'interface doit vérifier les vrais CTA, les sources des données, l'ordre de lecture, les titres, le clavier, le responsive et le `prefers-reduced-motion` pertinent, sans fabriquer de résultat de test ou de capture.
 
 Aucune mesure de conversion, vérification navigateur, capture ou résultat de test n'est revendiqué par cette fiche. Pour une modification, confronter les composants du hero et de la preview aux tests, au design system et à l'INDEX maître.
+
+## Concision progressive
+
+Le bloc « Origine, preuves et partenaires » conserve les éléments de contexte, les preuves et le rôle des partenaires dans un seul disclosure. Il est ouvert en mode exhaustif et replié en modes minimaliste et sobre; les CTA et les actions vérifiées restent visibles. Les slogans redondants et phrases de remplissage sous la communauté ont été retirés. Les valeurs et faits de preuve sont conservés.

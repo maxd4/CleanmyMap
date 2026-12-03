@@ -1,10 +1,18 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MonthlyAnalyticsPoint } from "@/lib/pilotage/analytics-data-utils";
 import type { MethodDefinition } from "@/lib/pilotage/overview.types";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 import { ReportsAnalysisDashboard } from "./reports-analysis-dashboard";
+
+const displayPreferences = vi.hoisted(() => ({
+  displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
+}));
+
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => displayPreferences,
+}));
 
 vi.mock("@/components/ui/page-header", () => ({
   PageHeader: ({ title, subtitle, action, headingLevel = "h1" }: { title: React.ReactNode; subtitle?: React.ReactNode; action?: React.ReactNode; headingLevel?: "h1" | "h2" }) =>
@@ -76,6 +84,21 @@ function renderAnalysisDashboard(model = report) {
 }
 
 describe("ReportsAnalysisDashboard contract", () => {
+  beforeEach(() => {
+    displayPreferences.displayMode = "exhaustif";
+  });
+
+  it.each(["exhaustif", "minimaliste", "sobre"] as const)("keeps the KPI reference available across display modes: %s", (displayMode) => {
+    displayPreferences.displayMode = displayMode;
+    const markup = renderAnalysisDashboard();
+
+    expect(markup).toContain('id="method"');
+    expect(markup).toContain("Source");
+    expect(markup).toContain("Proxy, non mesure instrumentale.");
+    if (displayMode === "exhaustif") expect(markup).toContain('<details id="method" open');
+    else expect(markup).not.toContain('<details id="method" open');
+  });
+
   it("keeps the report submodule heading secondary", () => {
     const markup = renderAnalysisDashboard();
 

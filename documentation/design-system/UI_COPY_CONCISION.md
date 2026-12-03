@@ -21,6 +21,22 @@ demande. Les explications méthodologiques relèvent de la documentation ou de
 `/methodologie`. La concision ne doit toutefois pas effacer une incertitude
 matérielle, inventer une valeur, ni présenter une estimation comme une mesure.
 
+## Présentation progressive par mode
+
+Dans tous les modes, retirer les formulations répétées et garder près de
+l'action les informations qui permettent de la comprendre et de la réaliser.
+En modes `minimaliste` et `sobre`, les explications secondaires peuvent être
+placées dans un seul disclosure pertinent par sujet, avec un résumé explicite
+et le composant natif accessible existant. En mode `exhaustif`, ce même
+contenu peut rester ouvert par défaut. Réutiliser exactement la même source de
+texte; ne pas maintenir des variantes rédactionnelles par mode.
+
+Ne jamais placer dans un disclosure les valeurs saisies, consignes nécessaires,
+erreurs utiles, incertitudes matérielles, avertissements, informations légales,
+ni les contenus pédagogiques nécessaires à la décision. Changer de préférence
+peut ouvrir ou fermer un détail de présentation, mais ne doit pas démonter le
+contenu ni réinitialiser une saisie.
+
 ## Informations à conserver
 
 La brièveté ne justifie jamais de supprimer :
