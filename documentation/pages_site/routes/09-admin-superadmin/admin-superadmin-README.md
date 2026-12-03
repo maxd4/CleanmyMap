@@ -30,9 +30,11 @@ La page `/admin/quiz-bank` exige exactement le rôle :
 
 ```txt
 admin
+max
 ```
 
-Un utilisateur non connecté ou d'un autre rôle reçoit `notFound()`.
+Le rôle actif `admin` ou `max` est accepté par le contrôle serveur. Un
+utilisateur non connecté ou d'un autre rôle reçoit `notFound()`.
 
 ### Godmode
 

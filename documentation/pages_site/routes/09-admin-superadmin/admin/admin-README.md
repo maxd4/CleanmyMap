@@ -9,6 +9,7 @@
 - **Famille / bloc fonctionnel** : Admin & Super-admin (hors bloc)
 - **Statut** : technique
 - **Contexte nécessaire** : Compte connecté, parfois rôle technique ou de supervision
+- **Rôles effectifs** : seuls les rôles actifs `admin` et `max` ouvrent `/admin`. Le serveur lit d'abord la session, vérifie le rôle actif via `getCurrentUserIdentity()` / `isAdminLikeProfile()`, puis charge uniquement les sources correspondant à l'onglet sélectionné.
 - **Objectif utilisateur principal** : Piloter les réglages avancés, la modération et la supervision.
 - **Action principale attendue** : Consulter un panneau d'administration ou agir sur une ressource.
 - **Palette attendue** : amber / brun sombre
@@ -36,7 +37,7 @@
 
 ### Administration avancée
 
-Le composant embarqué conserve la gestion réelle des comptes et les accès aux outils de supervision existants. Il ne présente plus une santé API, une durée de connexion ou un explorateur de sessions non mesurés. L'état des services est consulté via les surfaces canoniques. `/admin/godmode` autonome n'est pas modifié par ce lot.
+Dans Outils (`/admin?tab=tools`), admin et max ont les CTA Feature flags, XP Audit, Relations institutionnelles, Revue des partenaires, Banque de quiz et Services & santé. Dans Avancé (`/admin?tab=advanced`), les CTA Contrôle système et Brigade Verte sont réservés au rôle actif max. Chaque destination conserve son propre contrôle serveur ; ces liens ne confèrent aucune permission. Le cockpit vérifie session puis rôle actif avant de lire les sources propres à l'onglet. `/admin/godmode` autonome n'est pas modifié par ce lot.
 
 ### Boîte créateur unifiée et réponse privée
 

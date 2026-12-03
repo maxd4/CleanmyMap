@@ -11,6 +11,16 @@ const mocks = vi.hoisted(() => ({
   trackRoleCtaClick: vi.fn(),
 }));
 
+const ADMIN_MAX_CTA_CASES = (["admin", "max"] as const).flatMap((profile) =>
+  (["fr", "en"] as const).flatMap((locale) =>
+    (["exhaustif", "sobre", "minimaliste"] as const).map((displayMode) => ({
+      profile,
+      locale,
+      displayMode,
+    })),
+  ),
+);
+
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -127,7 +137,7 @@ describe("RolePrimaryActions behavior", () => {
     expect(host.textContent).toContain("Act now");
     expect(host.textContent).toContain("Priority");
     expect(host.textContent).toContain("Creator inbox");
-    expect(host.textContent).toContain("System control");
+    expect(host.querySelector('a[href="/admin/godmode"]')).toBeNull();
 
     const links = host.querySelectorAll<HTMLAnchorElement>("a");
     act(() => links[1]?.click());
@@ -138,6 +148,29 @@ describe("RolePrimaryActions behavior", () => {
         label: "Export data",
       }),
     );
+  });
+
+  it.each(ADMIN_MAX_CTA_CASES)("keeps $profile CTAs authorized in $locale / $displayMode", ({ profile, locale, displayMode }) => {
+    mocks.locale = locale;
+    mocks.displayMode = displayMode;
+    render(profile);
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+    const expectedActions = getProfileActions(profile);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      expectedActions.map((action) => action.href),
+    );
+    for (const [index, action] of expectedActions.entries()) {
+      expect(links[index]?.textContent).toContain(action.label[locale]);
+      expect(links[index]?.textContent).toContain(action.description[locale]);
+    }
+    if (profile === "admin") {
+      expect(host.querySelector('a[href="/admin/godmode"]')).toBeNull();
+      expect(host.querySelector('a[href="/admin/brigade-verte"]')).toBeNull();
+      expect(links.some((link) => link.getAttribute("href") === "/admin")).toBe(true);
+    } else {
+      expect(host.querySelectorAll('a[href="/admin/godmode"]')).toHaveLength(1);
+      expect(host.querySelector('a[href="/admin"]')).not.toBeNull();
+    }
   });
 
   it.each(["minimaliste", "sobre"] as const)("preserves every CTA and its tracking in %s", (mode) => {

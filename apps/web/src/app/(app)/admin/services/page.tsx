@@ -29,8 +29,6 @@ export default async function AdminServicesPage() {
  }
 
  const access = await getCurrentUserEffectiveAccess();
- const governanceReports = await listGovernanceMonthlyReports(3).catch(() => []);
- const latestGovernanceReport = governanceReports[0] ?? null;
 
  if (!access.canAccessAdminPage) {
  return (
@@ -41,6 +39,9 @@ export default async function AdminServicesPage() {
  </div>
  );
  }
+
+ const governanceReports = await listGovernanceMonthlyReports(3).catch(() => []);
+ const latestGovernanceReport = governanceReports[0] ?? null;
 
  return (
  <CmmPageLayout>

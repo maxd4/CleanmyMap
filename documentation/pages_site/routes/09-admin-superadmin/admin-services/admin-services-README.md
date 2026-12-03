@@ -11,6 +11,8 @@
 - **Statut** : technique
 - **Contexte nécessaire** : Compte connecté avec accès administrateur effectif ; les autres comptes voient un état d'accès refusé.
 - **Rôles** : profils actifs `admin` et `max` ; les autres profils reçoivent l’état d’accès refusé côté serveur.
+- **CTA** : depuis `/admin?tab=tools`, « Services & santé » ; URL directe `/admin/services` soumise au même contrôle.
+- **Ordre de contrôle serveur** : vérifier la session avec `getSafeAuthSession()` et retourner l’état d’accès si l’utilisateur est anonyme ; calculer ensuite `getCurrentUserEffectiveAccess()` et refuser si `canAccessAdminPage` est faux ; seulement après cette vérification lire le rapport privilégié avec `listGovernanceMonthlyReports(3)` et charger les métriques vision.
 - **Objectif utilisateur principal** : Superviser les intégrations, quotas, stockage, entraînement vision et rapports internes de gouvernance.
 - **Action principale attendue** : Lire l'état des services, les métriques de stockage, les métriques descriptives vision et le dernier rapport mensuel disponible.
 - **Palette attendue** : amber / brun sombre
