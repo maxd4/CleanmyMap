@@ -140,6 +140,18 @@ it("allows a traceable historical restoration but rejects an unreviewed rewrite"
   );
 });
 
+it("accepts a historical restore by Git blob identity without reading historical contents", () => {
+  const name = "20260101000000_published.sql";
+  assert.deepEqual(
+    findPublishedMigrationRewriteViolations({
+      baselineMigrations: new Map([[name, { blobId: "current-blob", content: "published v2\n" }]]),
+      candidateMigrations: new Map([[name, { blobId: "restored-blob", content: "published v1\n" }]]),
+      historicalBlobIdsByPath: new Map([[name, new Set(["restored-blob"])]]),
+    }),
+    [],
+  );
+});
+
 it("allows only an explicitly hashed bounded migration repair", () => {
   const name = "20260101000000_published.sql";
   const content = "bounded repair\n";

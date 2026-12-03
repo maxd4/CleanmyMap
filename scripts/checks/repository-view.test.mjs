@@ -20,13 +20,15 @@ function writeFile(root, relativePath, content) {
 
 function createRecordingGitExecutor() {
   const batches = [];
+  const commands = [];
   const gitExecutor = (command, args, options) => {
+    commands.push(args);
     if (args[0] === "cat-file" && args[1] === "--batch") {
       batches.push(Buffer.from(options.input));
     }
     return execFileSync(command, args, options);
   };
-  return { batches, gitExecutor };
+  return { batches, commands, gitExecutor };
 }
 
 test("Git repository view reads the committed tree and ignores dirty/untracked files", (t) => {
@@ -140,10 +142,30 @@ test("index repository view reads only staged content and ignores dirty/untracke
   const indexView = createIndexRepositoryView(root);
   assert.equal(indexView.readText("README.md"), "committed\n");
   assert.equal(indexView.readText("documentation/active.md"), "staged\n");
+  assert.equal(indexView.blobId("documentation/active.md"), execFileSync("git", ["rev-parse", ":documentation/active.md"], { cwd: root, encoding: "utf8" }).trim());
   assert.equal(indexView.exists("documentation/untracked.md"), false);
   assert.deepEqual(indexView.listPathsUnder("documentation"), [
     "documentation/active.md",
   ]);
+});
+
+test("index repository view reads staged blobs in batches instead of spawning once per file", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-repository-index-batches-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  for (let index = 0; index < 12; index += 1) writeFile(root, `apps/web/supabase/migrations/${index}.sql`, `select ${index};\n`);
+  execFileSync("git", ["add", "--", "."], { cwd: root });
+  execFileSync("git", ["-c", "user.name=Codex test", "-c", "user.email=codex-test", "commit", "-qm", "index batch fixture"], { cwd: root });
+  const recorder = createRecordingGitExecutor();
+  const view = createIndexRepositoryView(root, { gitExecutor: recorder.gitExecutor });
+
+  assert.equal(view.listFiles("apps/web/supabase/migrations").length, 12);
+  assert.equal(view.readText("apps/web/supabase/migrations/0.sql"), "select 0;\n");
+  assert.equal(recorder.commands.filter((args) => args[0] === "show").length, 0);
+  assert.equal(recorder.commands.filter((args) => args[0] === "cat-file" && args[1].startsWith("--batch-check=")).length, 1);
+  assert.equal(recorder.batches.length, 1);
+  assert.equal(recorder.batches[0].toString("utf8").trim().split(/\r?\n/).length, 12);
 });
 
 test("Git repository view opens trees above 64 MiB and reads blobs lazily from the commit", (t) => {

@@ -78,7 +78,7 @@ function normalizeMigrationContent(content) {
   return Buffer.isBuffer(content) ? content.toString("utf8") : String(content);
 }
 
-function readCanonicalMigrations(view) {
+function readCanonicalMigrations(view, { includeContent = true } = {}) {
   const files = view
     .listFiles(canonicalDir)
     .filter((file) => file.endsWith(".sql"))
@@ -87,9 +87,12 @@ function readCanonicalMigrations(view) {
 
   return new Map(
     files.map((name) => {
-      const content = normalizeMigrationContent(view.readBinary(`${canonicalDir}/${name}`));
+      const path = `${canonicalDir}/${name}`;
+      const blobId = view.blobId?.(path) ?? null;
+      if (!includeContent) return [name, { blobId }];
+      const content = normalizeMigrationContent(view.readBinary(path));
       const sha256 = crypto.createHash("sha256").update(content, "utf8").digest("hex");
-      return [name, { content, sha256, size: Buffer.byteLength(content, "utf8") }];
+      return [name, { blobId, content, sha256, size: Buffer.byteLength(content, "utf8") }];
     }),
   );
 }
@@ -98,6 +101,7 @@ export function findPublishedMigrationRewriteViolations({
   baselineMigrations,
   candidateMigrations,
   historicalContentsByPath = new Map(),
+  historicalBlobIdsByPath = new Map(),
   approvedRewriteHashes = new Map(),
 }) {
   const violations = [];
@@ -107,11 +111,17 @@ export function findPublishedMigrationRewriteViolations({
       violations.push(`${name}: published migration deletion is not allowed`);
       continue;
     }
-    const baselineContent = normalizeMigrationContent(baseline.content);
-    const candidateContent = normalizeMigrationContent(candidate.content);
-    if (candidateContent === baselineContent) continue;
+    if (baseline.blobId && candidate.blobId && candidate.blobId === baseline.blobId) continue;
+    const baselineContent = baseline.content === undefined ? null : normalizeMigrationContent(baseline.content);
+    const candidateContent = candidate.content === undefined ? null : normalizeMigrationContent(candidate.content);
+    if (baselineContent !== null && candidateContent !== null && candidateContent === baselineContent) continue;
+    if (candidate.blobId && historicalBlobIdsByPath.get(name)?.has(candidate.blobId)) continue;
     const historicalContents = historicalContentsByPath.get(name) ?? [];
-    if (historicalContents.some((content) => normalizeMigrationContent(content) === candidateContent)) continue;
+    if (candidateContent !== null && historicalContents.some((content) => normalizeMigrationContent(content) === candidateContent)) continue;
+    if (candidateContent === null) {
+      violations.push(`${name}: published migration content changed without a readable candidate blob`);
+      continue;
+    }
     const candidateHash = crypto.createHash("sha256").update(candidateContent, "utf8").digest("hex");
     if (approvedRewriteHashes.get(name)?.has(candidateHash)) continue;
     violations.push(
@@ -121,41 +131,37 @@ export function findPublishedMigrationRewriteViolations({
   return violations;
 }
 
-function readHistoricalMigrationContents(repoRoot, baseRef, migrationNames) {
-  const contentsByPath = new Map();
+function readHistoricalMigrationBlobIds(repoRoot, baseRef, migrationNames) {
+  const blobIdsByPath = new Map();
   for (const name of migrationNames) {
     const path = `${canonicalDir}/${name}`;
-    const commits = execFileSync(gitExecutable(), ["rev-list", baseRef, "--", path], {
+    const history = execFileSync(gitExecutable(), ["log", "--raw", "--no-abbrev", "--no-renames", "--full-history", "--format=", baseRef, "--", path], {
       cwd: repoRoot,
       encoding: "utf8",
-    })
-      .split(/\r?\n/)
-      .map((commit) => commit.trim())
-      .filter(Boolean);
-    contentsByPath.set(
-      name,
-      commits.map((commit) =>
-        normalizeMigrationContent(execFileSync(gitExecutable(), ["show", `${commit}:${path}`], {
-          cwd: repoRoot,
-          encoding: "utf8",
-        })),
-      ),
-    );
+    });
+    const blobIds = new Set();
+    for (const line of history.split(/\r?\n/)) {
+      const match = line.match(/^:\d{6} \d{6} ([0-9a-f]+) ([0-9a-f]+) [A-Z]\d*(?:\t.*)?$/);
+      if (!match) continue;
+      for (const blobId of match.slice(1)) if (!/^0+$/.test(blobId)) blobIds.add(blobId);
+    }
+    blobIdsByPath.set(name, blobIds);
   }
-  return contentsByPath;
+  return blobIdsByPath;
 }
 
-function auditPublishedMigrationRewrites({ repoRoot, baseRef, candidateRef, staged }) {
-  const baselineMigrations = readCanonicalMigrations(createRepositoryView({ root: repoRoot, ref: baseRef }));
-  const candidateMigrations = staged
-    ? readCanonicalMigrations(createIndexRepositoryView(repoRoot))
-    : readCanonicalMigrations(createRepositoryView({ root: repoRoot, ref: candidateRef }));
+function auditPublishedMigrationRewrites({ repoRoot, baseRef, candidateRef, staged, candidateMigrations }) {
+  const baselineMigrations = readCanonicalMigrations(createRepositoryView({ root: repoRoot, ref: baseRef }), { includeContent: false });
+  const candidateView = staged
+    ? null
+    : createRepositoryView({ root: repoRoot, ref: candidateRef });
+  const candidate = candidateMigrations ?? readCanonicalMigrations(candidateView);
   const changedMigrationNames = [...baselineMigrations.keys()].filter((name) => {
     const baseline = baselineMigrations.get(name);
-    const candidate = candidateMigrations.get(name);
-    return !candidate || normalizeMigrationContent(candidate.content) !== normalizeMigrationContent(baseline.content);
+    const next = candidate.get(name);
+    return !next || !baseline.blobId || !next.blobId || next.blobId !== baseline.blobId;
   });
-  const historicalContentsByPath = readHistoricalMigrationContents(
+  const historicalBlobIdsByPath = readHistoricalMigrationBlobIds(
     repoRoot,
     baseRef,
     changedMigrationNames,
@@ -163,7 +169,7 @@ function auditPublishedMigrationRewrites({ repoRoot, baseRef, candidateRef, stag
   return findPublishedMigrationRewriteViolations({
     baselineMigrations,
     candidateMigrations,
-    historicalContentsByPath,
+    historicalBlobIdsByPath,
     approvedRewriteHashes: APPROVED_PUBLISHED_REWRITE_HASHES,
   });
 }
@@ -306,7 +312,7 @@ export function auditMigrationTree(view) {
   }
 
   if (duplicateVersions.length > 0) {
-    return { status: 2, canonicalCount: canonical.size, duplicateVersions };
+    return { status: 2, canonicalCount: canonical.size, duplicateVersions, canonicalMigrations: canonical };
   }
 
   const migrationGuardViolations = [];
@@ -335,10 +341,11 @@ export function auditMigrationTree(view) {
     }
   }
 
-  return { status: migrationGuardViolations.length > 0 ? 2 : 0, canonicalCount: canonical.size, migrationGuardViolations };
+  return { status: migrationGuardViolations.length > 0 ? 2 : 0, canonicalCount: canonical.size, migrationGuardViolations, canonicalMigrations: canonical };
 }
 
 function main() {
+  const auditStartedAt = performance.now();
   const ref = parseRepositoryRef();
   const staged = process.argv.includes("--staged");
   const baseArgument = process.argv.find((value) => value.startsWith("--base-ref="));
@@ -351,7 +358,10 @@ function main() {
   const view = staged
     ? createIndexRepositoryView(repoRoot)
     : createRepositoryView({ root: repoRoot, ref });
+  const stagedMigrationCount = staged ? view.listFiles(canonicalDir).filter((file) => file.endsWith(".sql")).length : null;
+  console.error(`[migration-audit] checking ${staged ? `${stagedMigrationCount} staged migrations` : (ref ? `Git ref ${ref}` : "working tree")}...`);
   const result = auditMigrationTree(view);
+  console.error(`[migration-audit] checked ${result.canonicalCount ?? 0} canonical migrations in ${Math.round(performance.now() - auditStartedAt)} ms`);
   if (result.error) {
     console.error(result.error);
     process.exitCode = result.status;
@@ -374,12 +384,16 @@ function main() {
     return;
   }
   if (staged || baseRef) {
+    const historyStartedAt = performance.now();
+    console.error("[migration-audit] comparing published migration history...");
     const rewriteViolations = auditPublishedMigrationRewrites({
       repoRoot,
       baseRef: staged ? "HEAD" : baseRef,
       candidateRef: ref,
       staged,
+      candidateMigrations: result.canonicalMigrations,
     });
+    console.error(`[migration-audit] history comparison completed in ${Math.round(performance.now() - historyStartedAt)} ms`);
     if (rewriteViolations.length > 0) {
       console.error("\nPublished Supabase migration rewrite violations:");
       for (const violation of rewriteViolations) console.error(`- ${violation}`);

@@ -75,7 +75,7 @@ function filterGitIgnoredPaths(root, paths) {
   }
 }
 
-function createView({ files, directories = [], readBinary, mode, ref = null, symlinks = [] }) {
+function createView({ files, directories = [], readBinary, mode, ref = null, symlinks = [], blobIds = new Map() }) {
   const fileList = [...new Set(files.map(normalizeRepositoryPath))].sort(compareRepositoryPaths);
   const fileSet = new Set(fileList);
   const symlinkSet = new Set([...symlinks].map(normalizeRepositoryPath));
@@ -116,6 +116,7 @@ function createView({ files, directories = [], readBinary, mode, ref = null, sym
   return Object.freeze({
     mode,
     ref,
+    blobId: (relativePath) => blobIds.get(normalizeRepositoryPath(relativePath)) ?? null,
     exists,
     isFile: (relativePath) => fileSet.has(normalizeRepositoryPath(relativePath)),
     isSymlink: (relativePath) => symlinkSet.has(normalizeRepositoryPath(relativePath)),
@@ -263,6 +264,7 @@ export function createGitRepositoryView(
     cwd: repositoryRoot,
   });
   const objectByPath = new Map();
+  const blobIdByPath = new Map();
   const symlinkPaths = new Set();
   const sizeByObject = new Map();
   for (const record of treeOutput.toString("utf8").split("\0").filter(Boolean)) {
@@ -271,6 +273,7 @@ export function createGitRepositoryView(
     const relativePath = normalizeRepositoryPath(record.slice(separator + 1));
     if (header[1] === "blob") {
       objectByPath.set(relativePath, header[2]);
+      blobIdByPath.set(relativePath, header[2]);
       if (header[0] === "120000") symlinkPaths.add(relativePath);
       const size = Number(header[3]);
       if (!Number.isSafeInteger(size) || size < 0) {
@@ -302,6 +305,7 @@ export function createGitRepositoryView(
     ref,
     symlinks: symlinkPaths,
     files,
+    blobIds: blobIdByPath,
     readBinary(relativePath) {
       const normalizedPath = normalizeRepositoryPath(relativePath);
       const objectId = objectByPath.get(normalizedPath);
@@ -326,26 +330,78 @@ export function createGitRepositoryView(
 
 export function createIndexRepositoryView(
   root = process.cwd(),
-  { gitExecutor = execFileSync } = {},
+  { batchContentTargetBytes = DEFAULT_BATCH_CONTENT_TARGET_BYTES, gitExecutor = execFileSync } = {},
 ) {
   const repositoryRoot = path.resolve(root);
-  const indexOutput = gitExecutor("git", ["ls-files", "--cached", "-z", "--"], {
+  const indexOutput = gitExecutor("git", ["ls-files", "--stage", "-z", "--"], {
     cwd: repositoryRoot,
   });
-  const files = indexOutput
-    .toString("utf8")
-    .split("\0")
-    .filter(Boolean)
-    .map(normalizeRepositoryPath);
+  const objectByPath = new Map();
+  const sizeByObject = new Map();
+  const symlinks = new Set();
+  const stagedObjects = [];
+  for (const record of indexOutput.toString("utf8").split("\0").filter(Boolean)) {
+    const separator = record.indexOf("\t");
+    if (separator < 0) throw new Error("Git index entry is missing its path separator.");
+    const [mode, objectId, stage] = record.slice(0, separator).split(" ");
+    if (stage !== "0") {
+      throw new Error(`Cannot read an unmerged Git index entry: ${record.slice(separator + 1)}`);
+    }
+    const relativePath = normalizeRepositoryPath(record.slice(separator + 1));
+    objectByPath.set(relativePath, objectId);
+    if (mode === "120000") symlinks.add(relativePath);
+    stagedObjects.push(objectId);
+  }
+
+  const uniqueObjectIds = [...new Set(stagedObjects)];
+  if (uniqueObjectIds.length > 0) {
+    const metadataOutput = gitExecutor("git", ["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], {
+      cwd: repositoryRoot,
+      input: Buffer.from(`${uniqueObjectIds.join("\n")}\n`, "utf8"),
+      maxBuffer: Math.max(1024 * 1024, uniqueObjectIds.length * 128),
+    });
+    const metadataLines = metadataOutput.toString("utf8").trimEnd().split(/\r?\n/);
+    if (metadataLines.length !== uniqueObjectIds.length) {
+      throw new Error("Git index blob metadata is incomplete.");
+    }
+    for (const line of metadataLines) {
+      const [objectId, type, rawSize] = line.split(" ");
+      const size = Number(rawSize);
+      if (type !== "blob" || !Number.isSafeInteger(size) || size < 0) {
+        throw new Error(`Invalid staged Git blob metadata: ${line}`);
+      }
+      sizeByObject.set(objectId, size);
+    }
+  }
+
+  const blobsByObject = new Map();
+  const batches = partitionGitBlobBatches(
+    uniqueObjectIds.map((objectId) => ({ objectId, size: sizeByObject.get(objectId) })),
+    batchContentTargetBytes,
+  );
+  const batchByObject = new Map();
+  for (const batch of batches) for (const entry of batch.entries) batchByObject.set(entry.objectId, batch);
+  const loadedBatches = new Set();
 
   return createView({
     mode: "index",
-    files,
+    files: [...objectByPath.keys()],
+    blobIds: objectByPath,
+    symlinks,
     readBinary(relativePath) {
       const normalizedPath = normalizeRepositoryPath(relativePath);
-      return gitExecutor("git", ["show", `:${normalizedPath}`], {
-        cwd: repositoryRoot,
-      });
+      const objectId = objectByPath.get(normalizedPath);
+      if (!objectId) throw new Error(`Git index view file is missing: ${normalizedPath}`);
+      const batch = batchByObject.get(objectId);
+      if (!batch) throw new Error(`Git index view blob is missing: ${objectId}`);
+      if (!loadedBatches.has(batch)) {
+        for (const [loadedObjectId, blob] of readGitBlobBatch(repositoryRoot, batch.entries, gitExecutor)) {
+          blobsByObject.set(loadedObjectId, blob);
+        }
+        loadedBatches.add(batch);
+      }
+      if (!blobsByObject.has(objectId)) throw new Error(`Git index view blob was not loaded: ${objectId}`);
+      return blobsByObject.get(objectId);
     },
   });
 }
