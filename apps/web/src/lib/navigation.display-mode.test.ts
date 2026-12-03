@@ -81,6 +81,14 @@ describe("navigation display modes", () => {
       "learn-sentrainer",
       "learn-bonnes-pratiques",
     ]);
+    const categories = getNavigationCategoriesForProfile("benevole", "exhaustif");
+    expect(categories.flatMap((category) => category.items.map((item) => item.href))).toEqual(expect.arrayContaining([
+      "/sections/leaderboard",
+      "/learn/ecole",
+      "/sections/trash-spotter",
+    ]));
+    expect(categories.find((category) => category.id === "analysis")?.items.map((item) => item.href)).toContain("/sections/leaderboard");
+    expect(categories.find((category) => category.id === "resources")?.items.map((item) => item.href)).toContain("/learn/ecole");
   });
 
   it("preserves navigation and active space for every profile, locale and mode", () => {
@@ -215,6 +223,9 @@ describe("navigation display modes", () => {
       "elu",
       "exhaustif",
     ).find((space) => space.id === "home");
+    const coordinateurHomeSpace = getNavigationSpacesForProfile("coordinateur", "exhaustif").find((space) => space.id === "home");
+    const scientifiqueHomeSpace = getNavigationSpacesForProfile("scientifique", "exhaustif").find((space) => space.id === "home");
+    const maxHomeSpace = getNavigationSpacesForProfile("max", "exhaustif").find((space) => space.id === "home");
 
     expect(benevoleHomeSpace?.items.map((item) => item.routeId)).toEqual([
       "dashboard",
@@ -223,16 +234,21 @@ describe("navigation display modes", () => {
     expect(adminHomeSpace?.items.map((item) => item.routeId)).toEqual([
       "dashboard",
       "explorer",
-      "pilotage",
       "admin",
     ]);
     expect(eluHomeSpace?.items.map((item) => item.routeId)).toEqual([
       "dashboard",
       "explorer",
-      "pilotage",
       "sponsor",
       "elus",
     ]);
+    expect(coordinateurHomeSpace?.items.map((item) => item.routeId)).toEqual(["dashboard", "explorer", "pilotage"]);
+    expect(scientifiqueHomeSpace?.items.map((item) => item.routeId)).toEqual(["dashboard", "explorer"]);
+    expect(collectRouteIds("scientifique", "exhaustif")).toContain("reports");
+    expect(maxHomeSpace?.items.map((item) => item.routeId)).toEqual(["dashboard", "explorer", "sponsor", "elus", "admin"]);
+    for (const profile of ["scientifique", "elu", "admin", "max"] as const) {
+      expect(collectRouteIds(profile, "exhaustif")).not.toContain("pilotage");
+    }
   });
 
   it("keeps the network block limited to its four canonical destinations", () => {
@@ -284,7 +300,6 @@ describe("navigation display modes", () => {
     expect(homeSpace?.items.map((item) => item.label.fr)).toEqual([
       "Mon espace",
       "Sommaire",
-      "Pilotage",
       "Portail décideurs",
       "Gouvernance",
       "Administration",

@@ -145,6 +145,9 @@ const COMMON_PROFILE_SPACE_PAGES: Omit<
 // une entrée du bloc Réseau & Discussions canonique.
 const CATEGORY_ONLY_ROUTE_IDS = new Set<NavigableRouteId>([
   "feedback",
+  "leaderboard",
+  "learn-ecole",
+  "trash-spotter",
 ]);
 
 function buildProfileSpacePages(
@@ -157,11 +160,11 @@ function buildProfileSpacePages(
 const PARCOURS_SPACE_PAGE_MAP: ProfileSpacePageMap = {
   benevole: buildProfileSpacePages(["dashboard", "explorer"]),
   coordinateur: buildProfileSpacePages(["dashboard", "explorer", "pilotage"]),
-  scientifique: buildProfileSpacePages(["dashboard", "explorer", "pilotage"]),
+  scientifique: buildProfileSpacePages(["dashboard", "explorer"]),
   entreprise: buildProfileSpacePages(["dashboard", "explorer", "sponsor"]),
-  elu: buildProfileSpacePages(["dashboard", "explorer", "pilotage", "sponsor", "elus"]),
-  admin: buildProfileSpacePages(["dashboard", "explorer", "pilotage", "admin"]),
-  max: buildProfileSpacePages(["dashboard", "explorer", "pilotage", "sponsor", "elus", "admin"]),
+  elu: buildProfileSpacePages(["dashboard", "explorer", "sponsor", "elus"]),
+  admin: buildProfileSpacePages(["dashboard", "explorer", "admin"]),
+  max: buildProfileSpacePages(["dashboard", "explorer", "sponsor", "elus", "admin"]),
 };
 
 const RUBRIQUE_BY_ID = new Map<RouteId, Rubrique>(

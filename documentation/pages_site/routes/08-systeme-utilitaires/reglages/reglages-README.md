@@ -12,7 +12,8 @@
 - `apps/web/src/app/api/community/subscriptions/route.ts`
 - `apps/web/src/app/api/community/subscriptions/[subscriptionId]/route.ts`
 - **Type fonctionnel** : outil
-- **Famille / bloc fonctionnel** : Système & Utilitaires (hors bloc)
+- **Famille documentaire** : Accueil & Pilotage (accès personnel)
+- **Famille runtime** : Système & Utilitaires
 - **Statut** : standalone
 - **Contexte nécessaire** : Compte connecté ; redirection vers `/sign-in` si la session est absente.
 - **Objectif utilisateur principal** : Modifier les informations du compte, l'identité publique, les localisations et les préférences depuis cette surface canonique.
@@ -56,7 +57,7 @@
 ## Accessibilité du parcours
 
 - La route n'est pas ajoutée au ruban principal.
-- Le profil actif et le dashboard proposent un CTA secondaire `Ouvrir les réglages`.
+- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal.
 - La localisation des réglages réutilise directement le modèle canonique `territoryPreferences` sans rediriger l'utilisateur vers `/onboarding`.
 - Les libellés visibles et les textes d'assistance des contrôles sont disponibles en français et en anglais ; leurs aria-labels suivent la langue active.
 - Les notifications et le consentement au classement sont présentés comme des préférences de compte ; leur écriture reste portée par leurs routes serveur canoniques.

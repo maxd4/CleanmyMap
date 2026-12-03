@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: getSupabaseServerClientMock,
 }));
 
-import { readAuthorizedMission } from "./mission-access";
+import { listCurrentUserMissions, readAuthorizedMission } from "./mission-access";
 
 type MissionFixture = {
   id: string;
@@ -197,5 +197,32 @@ describe("readAuthorizedMission", () => {
 
     await expect(readAuthorizedMission("mission-1")).rejects.toBe(databaseError);
     expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("listCurrentUserMissions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "owner-1" });
+  });
+
+  it("retourne seulement les missions liées au volunteer_id authentifié", async () => {
+    const builder = createQueryBuilder({ data: [{ id: "mission-1", label: "Mission réelle", status: "completed" }], error: null });
+    getSupabaseServerClientMock.mockReturnValue({ from: vi.fn(() => builder) });
+
+    await expect(listCurrentUserMissions()).resolves.toEqual([
+      { id: "mission-1", label: "Mission réelle", status: "completed" },
+    ]);
+    expect(getSupabaseServerClientMock).toHaveBeenCalledWith(true);
+    expect(builder.select).toHaveBeenCalledWith("id, label, status, started_at, ended_at, distance_m, duration_s");
+    expect(builder.eq).toHaveBeenCalledWith("volunteer_id", "owner-1");
+    expect(builder.order).toHaveBeenCalledWith("started_at", { ascending: false });
+    expect(builder.limit).toHaveBeenCalledWith(5);
+  });
+
+  it("n'interroge pas les missions quand le compte est anonyme", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValue({ ok: false, status: 401, error: "Unauthorized" });
+    await expect(listCurrentUserMissions()).resolves.toEqual([]);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 });

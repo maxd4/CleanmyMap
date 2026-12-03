@@ -377,15 +377,15 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
   const manualOwnerRoutes = routes.filter((route) => route.classification === "MANUAL_OWNER");
   const redirects = routes.filter((route) => route.classification === "PURE_REDIRECT");
   const patterns = routes.filter((route) => route.classification === "PATTERN_ONLY");
-  const expectedDisplayedCounts = { benevole: 15, admin: 17 };
+  const expectedDisplayedCounts = { benevole: 15, admin: 16 };
   for (const [profile, expectedCount] of Object.entries(expectedDisplayedCounts)) {
     const actualCount = displayedByProfile[profile]?.length ?? 0;
     if (actualCount !== expectedCount) {
       throw new Error(`Sommaire ${profile} displayed route count drifted: expected ${expectedCount}, got ${actualCount}`);
     }
   }
-  if (manualOwnerRoutes.length !== 17) {
-    throw new Error(`MANUAL_OWNER union drifted: expected 17 exact routes, got ${manualOwnerRoutes.length}`);
+  if (manualOwnerRoutes.length !== 16) {
+    throw new Error(`MANUAL_OWNER union drifted: expected 16 exact routes, got ${manualOwnerRoutes.length}`);
   }
 
   return {
