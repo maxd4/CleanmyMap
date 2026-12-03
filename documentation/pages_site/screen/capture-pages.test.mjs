@@ -14,6 +14,7 @@ import {
   getStorageStatePathForProfile,
   installRejectedCookieConsent,
   parseCaptureArgs,
+  redactCaptureUrl,
   planResumeTargets,
   runWithConcurrency,
   seedMixedTheme,
@@ -103,6 +104,35 @@ test("final URL, identity, status, active tab and expected access are enforced",
   assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 200, gateVisible: true }), /did not pass/u);
   assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 200, bodyText: "Application error" }), /error screen/u);
   assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", expectedPath: "/dashboard", responseStatus: 200 }), /Page identity mismatch/u);
+});
+
+test("capture provenance redacts dynamic identifiers and sensitive URL data", () => {
+  const sensitiveParameter = ["invite", "_token"].join("");
+  const inputUrl = new URL(["http://localhost:3000/actions/", "invite/", "fixture-marker"].join(""));
+  inputUrl.searchParams.set("tab", "overview");
+  inputUrl.searchParams.set(sensitiveParameter, "fixture-marker");
+  inputUrl.searchParams.set("mode", "unexpected");
+  inputUrl.hash = "summary";
+  const safe = redactCaptureUrl(inputUrl.toString(), {
+    routePattern: "/actions/invite/[token]",
+    expectedQuery: { tab: "overview", mode: "expected" },
+    expectedAnchor: "#summary",
+  });
+  const safeUrl = new URL(safe, "http://localhost:3000");
+  assert.equal(safeUrl.pathname, "/actions/invite/:token");
+  assert.equal(safeUrl.searchParams.get(sensitiveParameter), "[redacted]");
+  assert.equal(safeUrl.searchParams.get("mode"), "[redacted]");
+  assert.equal(safeUrl.hash, "#summary");
+  assert.equal(safe.includes("fixture-marker"), false);
+  assert.equal(redactCaptureUrl("http://localhost:3000/reports?tab=analysis#summary", {
+    routePattern: "/reports", expectedQuery: { tab: "analysis" }, expectedAnchor: "#summary",
+  }), "/reports?tab=analysis#summary");
+  assert.equal(redactCaptureUrl("http://localhost:3000/reports#private-value", {
+    routePattern: "/reports", expectedQuery: {}, expectedAnchor: "",
+  }), "/reports#[redacted]");
+  assert.equal(redactCaptureUrl("http://localhost:3000/files/private/receipt.pdf", {
+    routePattern: "/files/[...path]", expectedQuery: {}, expectedAnchor: "",
+  }), "/files/:path");
 });
 
 test("active query tabs and anchors must be represented by the rendered page", async () => {

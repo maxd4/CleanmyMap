@@ -37,6 +37,37 @@ function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+const SENSITIVE_URL_PARAMETER = /(?:token|invite|id|slug|resume|session|receipt|proof|code|secret|email|user|key|auth|credential)/iu;
+
+export function redactCaptureUrl(value, target) {
+  const parsed = new URL(value);
+  const patternSegments = String(target.routePattern ?? "").split("/");
+  const actualSegments = parsed.pathname.split("/");
+  const safePathSegments = [];
+  for (let index = 0; index < actualSegments.length; index += 1) {
+    const pattern = patternSegments[index] ?? "";
+    const parameter = pattern.match(/^\[(?:\.\.\.)?([^\]]+)\]$/u)?.[1];
+    if (parameter && pattern.startsWith("[...")) {
+      safePathSegments.push(`:${parameter}`);
+      break;
+    }
+    safePathSegments.push(parameter ? `:${parameter}` : actualSegments[index]);
+  }
+  const safePath = safePathSegments.join("/");
+  const expectedQuery = target.expectedQuery ?? {};
+  for (const [key, currentValue] of parsed.searchParams) {
+    if (SENSITIVE_URL_PARAMETER.test(key) || !(key in expectedQuery) || String(expectedQuery[key]) !== currentValue) {
+      parsed.searchParams.set(key, "[redacted]");
+    }
+  }
+  const safeHash = parsed.hash
+    ? target.expectedAnchor && parsed.hash === target.expectedAnchor
+      ? parsed.hash
+      : "#[redacted]"
+    : "";
+  return `${safePath}${parsed.search}${safeHash}`;
+}
+
 function safeRunId(value) {
   return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/u.test(value);
 }
@@ -189,11 +220,11 @@ export function assertFinalPage({ finalUrl, targetUrl, responseStatus, responseU
   const target = new URL(targetUrl);
   if (redirected) throw new Error("Navigation followed an HTTP redirect.");
   if (final.origin !== target.origin || final.pathname !== target.pathname) {
-    throw new Error(`Unexpected final URL: expected ${target.pathname}, got ${final.pathname}.`);
+    throw new Error("Unexpected final URL does not match the requested route.");
   }
-  if (expectedPath && final.pathname !== expectedPath) throw new Error(`Page identity mismatch: expected ${expectedPath}, got ${final.pathname}.`);
+  if (expectedPath && final.pathname !== expectedPath) throw new Error("Page identity mismatch.");
   if (final.search !== target.search || final.hash !== target.hash) throw new Error("Final URL changed its requested query or anchor.");
-  if (responseUrl && new URL(responseUrl).pathname !== target.pathname) throw new Error("Navigation response came from an unexpected path.");
+  if (responseUrl && new URL(responseUrl).pathname !== target.pathname) throw new Error("Navigation response came from an unexpected route.");
   if (responseStatus < 200 || responseStatus >= 300) throw new Error(`Navigation returned HTTP ${responseStatus}.`);
   if (/\/(?:sign-in|sign-up)(?:\/|$)/iu.test(final.pathname) && !/\/(?:sign-in|sign-up)(?:\/|$)/iu.test(target.pathname)) {
     throw new Error("Unexpected authentication screen.");
@@ -235,7 +266,7 @@ export async function assertActiveSubview(page, target) {
     throw new Error(`Expected anchor ${target.expectedAnchor} is missing.`);
   }
   if (target.pageIdentity?.expectedPath && new URL(page.url()).pathname !== target.pageIdentity.expectedPath) {
-    throw new Error(`Page identity mismatch: expected ${target.pageIdentity.expectedPath}.`);
+    throw new Error("Page identity mismatch.");
   }
   return true;
 }
@@ -393,7 +424,7 @@ async function writeCheckpoint(filePath, data) {
 }
 
 function sanitizeMessage(error) {
-  return String(error?.message ?? error).replace(/(https?:\/\/[^\s?]+)\?[^\s]+/gu, "$1?[redacted]").slice(0, 500);
+  return String(error?.message ?? error).replace(/https?:\/\/[^\s]+/gu, "[URL redacted]").slice(0, 500);
 }
 
 async function hashFile(filePath) {
@@ -547,10 +578,15 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
       await writeCaptureArtifact(runDir, imageRelative, encoded.webpBuffer);
       const fileSha256 = sha256(encoded.webpBuffer);
       const sourcePath = path.join(repoRoot, target.runtimeSource);
+      const captureToolPath = path.relative(repoRoot, fileURLToPath(import.meta.url)).replaceAll(path.sep, "/");
+      const redactedFinalUrl = redactCaptureUrl(finalUrl, target);
       const provenance = {
         schemaVersion: 1,
         capturedAt: new Date().toISOString(),
-        route: target.route,
+        captureTool: captureToolPath,
+        captureToolSha256: await hashFile(fileURLToPath(import.meta.url)),
+        route: redactedFinalUrl,
+        routePattern: target.routePattern,
         ownerFiche: target.ownerFiche,
         runtimeSource: target.runtimeSource,
         runtimeSourceSha256: await hashFile(sourcePath),
@@ -560,11 +596,20 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         locale: options.locale,
         mode: options.mode,
         theme: options.theme,
+        language: options.locale,
         role: target.sessionProfile,
-        viewport: { name: target.viewport, width: encoded.width, height: encoded.height, zoomPercent: 100 },
+        viewport: {
+          name: target.viewport,
+          width: target.width,
+          height: target.height,
+          zoomPercent: 100,
+          capturedPixelWidth: encoded.width,
+          capturedPixelHeight: encoded.height,
+        },
         activeView: target.viewId,
-        pageIdentity: { expectedPath: target.expectedPath, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()) },
-        finalUrl: new URL(finalUrl).pathname + new URL(finalUrl).search + new URL(finalUrl).hash,
+        activeTab: target.expectedQuery?.tab ?? null,
+        pageIdentity: { expectedPath: target.routePattern, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()) },
+        finalUrl: redactedFinalUrl,
         image: imageRelative,
         imageSha256: fileSha256,
         lossless: true,
@@ -638,7 +683,12 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       manifestSha,
       fingerprint,
       options: describeBrowserOptions(options),
-      selections: targets.map(({ captureKey, route, sessionProfile, viewport }) => ({ captureKey, route, sessionProfile, viewport })),
+      selections: targets.map((target) => ({
+        captureKey: target.captureKey,
+        route: redactCaptureUrl(new URL(target.route, options.baseUrl).toString(), target),
+        sessionProfile: target.sessionProfile,
+        viewport: target.viewport,
+      })),
       captures: Object.fromEntries(targets.map((target) => [target.captureKey, { status: "pending", attempts: 0, artifacts: [] }])),
     };
     await writeCheckpoint(runManifestPath, runManifest);

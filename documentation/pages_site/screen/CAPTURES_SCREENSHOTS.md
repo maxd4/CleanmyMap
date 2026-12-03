@@ -10,7 +10,7 @@ Le runner unique écrit une capture intégrale WebP lossless par route/vue et vi
 artifacts/validation/pages-site-captures/<run-id>/captures/<capture-key>-<viewport>-<view>-attempt-<n>.webp
 ```
 
-Chaque image possède un sidecar `.provenance.json` et une entrée dans `run-manifest.json` avec les SHA-256 de l'image, du manifeste canonique et de la source runtime, le commit du checkout, le rôle, la vue, le viewport, les dimensions encodées, le navigateur et la date. L'encodage ne redimensionne pas l'image; l'échelle et le zoom restent à 100 %.
+Chaque image possède un sidecar `.provenance.json` et une entrée dans `run-manifest.json` avec le SHA-256 de l'image réellement rendue, de l'outil, du manifeste canonique et de la source runtime, le commit, le rôle, la vue, l'onglet, la langue, le mode, le thème, le viewport CSS, les dimensions encodées, le navigateur et la date. Les URL sont expurgées des valeurs sensibles, segments dynamiques et paramètres non déclarés dans le sidecar, le manifeste de run et les erreurs. L'encodage ne redimensionne pas l'image; l'échelle et le zoom restent à 100 %.
 
 Chaque run est isolé et non destructif. Le runner ne supprime pas les résultats et ne remplace jamais un fichier existant. Une reprise vérifie l'empreinte des succès et relance les captures en échec ou incomplètes avec un nouveau suffixe de tentative.
 
