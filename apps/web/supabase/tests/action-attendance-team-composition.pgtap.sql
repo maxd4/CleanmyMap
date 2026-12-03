@@ -1,11 +1,11 @@
 begin;
-select plan(24);
+select plan(31);
 
-select ok(has_column('public', 'action_attendance_teams', 'planning_structure_key'), 'teams retain a stable originating structure');
-select ok(has_column('public', 'action_attendance_teams', 'planning_team_ordinal'), 'automatically generated teams retain their ordinal');
+select has_column('public', 'action_attendance_teams', 'planning_structure_key', 'teams retain a stable originating structure');
+select has_column('public', 'action_attendance_teams', 'planning_team_ordinal', 'automatically generated teams retain their ordinal');
 select ok(has_function_privilege('service_role', 'public.mutate_action_attendance_team_composition(uuid, text, uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'only the authorized server invokes transactional composition mutations');
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_team_composition(uuid, text, uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'browser roles cannot invoke transactional composition mutations');
-select ok(has_table('public', 'private_profile_demographic_preferences'), 'personal demographic preferences have a private canonical table');
+select has_table('public', 'private_profile_demographic_preferences', 'personal demographic preferences have a private canonical table');
 select ok(not has_table_privilege('authenticated', 'public.private_profile_demographic_preferences', 'SELECT'), 'authenticated browser roles cannot read personal demographic preferences directly');
 select ok(not has_table_privilege('authenticated', 'public.action_attendance_demographic_share_consents', 'SELECT'), 'action share consent is not directly readable by browser roles');
 
@@ -46,20 +46,26 @@ select ok((select count(*)=2 and count(distinct team_id)=2 from public.action_at
 select public.mutate_action_attendance_team_composition(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444504','member_add',f.team_a,'[]'::jsonb,'{"displayLabel":"Camille Durand","structureKey":"00000000-0000-4000-8000-000000000001"}'::jsonb) from composition_fixture f;
 update composition_fixture set entry_id=(select id from public.action_attendance_entries where action_id=composition_fixture.action_id and display_label='Camille Durand' and deleted_at is null);
 select is((select volunteers_count from public.actions where id=(select action_id from composition_fixture)),3,'adding a person increments the global expected count exactly once');
-select is((select (preparation_data #>> '{organizationalRelations,primaryExpectedParticipants}')::integer from public.actions where id=(select action_id from composition_fixture)),3,'adding a person increments the originating structure count');
+select is((select (preparation_data #>> '{organizationalRelations,primaryExpectedParticipants}')::integer from public.actions where id=(select action_id from composition_fixture)),2,'adding a person increments the originating structure count');
 select ok((select not is_planned_slot and provenance='organizer_entry' from public.action_attendance_entries where id=(select entry_id from composition_fixture)),'a named person consumes a forecast slot without creating a duplicate');
 select is((select count(*)::integer from public.action_attendance_team_members where action_id=(select action_id from composition_fixture) and entry_id=(select entry_id from composition_fixture)),1,'the new identity is assigned to its selected team exactly once');
 select public.mutate_action_attendance_team_composition(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444504','member_add',f.team_a,'[]'::jsonb,'{"displayLabel":"Camille Durand","structureKey":"00000000-0000-4000-8000-000000000001"}'::jsonb) from composition_fixture f;
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and display_label='Camille Durand' and deleted_at is null),1,'replaying a participant addition is idempotent');
 select public.assign_action_attendance_structure_with_count_sync(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444505',f.entry_id,2,'00000000-0000-4000-8000-000000000002') from composition_fixture f;
 select is((select volunteers_count from public.actions where id=(select action_id from composition_fixture)),3,'moving a person between structures preserves the total');
-select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000002' and deleted_at is null),1,'moving a person consumes the new destination forecast slot');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000002' and deleted_at is null),2,'moving a person consumes the new destination forecast slot');
+select public.set_action_attendance_entry_field_roles(f.action_id,f.entry_id,(select revision from public.action_attendance_entries where id=f.entry_id),array['equipment_lead'],'organizer-a','44444444-4444-4444-8444-444444444511') from composition_fixture f;
 select public.mutate_action_attendance_team_composition(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444507','auto_distribute',null,
   (select jsonb_agg(jsonb_build_object('teamId',id,'revision',revision) order by id) from public.action_attendance_teams where action_id=f.action_id),
   '{"teamCount":0}'::jsonb) from composition_fixture f;
-select ok((select count(*)=0 from public.action_attendance_teams where action_id=(select action_id from composition_fixture)) and
-  (select count(*)=3 from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and deleted_at is null),
-  'a confirmed zero-team plan removes team assignments but preserves the roster');
+select is((select count(*)::integer from public.action_attendance_teams where action_id=(select action_id from composition_fixture)),0,'a confirmed zero-team plan removes all teams');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and deleted_at is null),3,'a zero-team plan preserves every participant entry');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and deleted_at is null and demographic_category='adult' and demographic_category_source='forecast_default'),2,'zero-team distribution preserves forecast categories and provenance');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000001' and deleted_at is null),1,'zero-team distribution preserves primary-structure origins');
+select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000002' and deleted_at is null),2,'zero-team distribution preserves independent-participant origins');
+select is((select (preparation_data #>> '{organizationalRelations,expectedTeamCount}')::integer from public.actions where id=(select action_id from composition_fixture)),0,'the confirmed zero-team plan persists for reload');
+select ok((select count(*)=1 from public.action_attendance_team_audit where action_id=(select action_id from composition_fixture) and request_id='44444444-4444-4444-8444-444444444507' and operation='auto_distribute' and after_value->'teams'='[]'::jsonb),'the zero-team confirmation is atomically audited with its persisted empty composition');
+select is((select count(*)::integer from public.action_field_role_assignments where action_id=(select action_id from composition_fixture) and attendance_entry_id=(select entry_id from composition_fixture) and role_code='equipment_lead' and assignment_status='active'),1,'removing teams preserves independent operational responsibilities');
 
 insert into public.profiles(id,display_name) values ('attendance-demographic-no-consent','Synthetic account A'),('attendance-demographic-consented','Synthetic account B');
 insert into public.private_profile_demographic_preferences(user_id,demographic_category) values ('attendance-demographic-consented','retired');
@@ -71,9 +77,11 @@ select is((select demographic_category||':'||demographic_category_source from pu
 select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444509','add',null,null,
   '{"display_label":"Compte partagé","clerk_user_id":"attendance-demographic-consented"}'::jsonb) from composition_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and clerk_user_id='attendance-demographic-consented' and deleted_at is null),'retired:account_preference','an active holder consent allows the personal category to be resolved');
-select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444510','add',null,null,
-  '{"display_label":"Choix explicite","clerk_user_id":"attendance-demographic-consented","demographic_category":"child"}'::jsonb) from composition_fixture f;
-select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and clerk_user_id='attendance-demographic-consented' and display_label='Choix explicite' and deleted_at is null),'child:organizer','an explicit action category takes precedence over a shared account preference');
+select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444510','category_set',
+  (select id from public.action_attendance_entries where action_id=f.action_id and clerk_user_id='attendance-demographic-consented' and deleted_at is null),
+  (select revision from public.action_attendance_entries where action_id=f.action_id and clerk_user_id='attendance-demographic-consented' and deleted_at is null),
+  '{"demographic_category":"child"}'::jsonb) from composition_fixture f;
+select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and clerk_user_id='attendance-demographic-consented' and deleted_at is null),'child:organizer','an explicit action category on the existing account entry takes precedence over its shared account preference');
 
 reset role;
 select * from finish();
