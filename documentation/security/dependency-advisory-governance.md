@@ -53,16 +53,25 @@ Trois constats doivent rester distincts :
   porter à `2`. Expo considère donc cette advisory non exploitable dans cet
   usage précis. Ce constat ne vaut pas pour tous les consommateurs de minimatch.
 - **Compatibilité et comportement :** `minimatch@11` n'est pas tenu pour
-  compatible avec fingerprint. Expo relève des changements de correspondance
+  universellement compatible avec fingerprint. Expo relève des changements de correspondance
   au-delà de globstar, notamment pour les extglobs et certains motifs malformés ;
   ceux-ci peuvent modifier les chemins retenus et donc les résultats de
   fingerprint. La version 11 n'est pas un remplacement sémantiquement neutre.
 
 Le contrat Expo SDK 57 garde `@expo/fingerprint@0.20.17` (plage amont
-`minimatch ^10.2.6`). Son contrat de version sélectionne
-`minimatch@10.2.6` ; imposer la version 11 n'est pas compatible avec les
-changements de correspondance documentés par Expo et rendait `npm ls`
-invalide. Expo explique que le risque d'épuisement mémoire lié à globparts ne
+`minimatch ^10.2.6`), tandis que l'override racine sélectionne désormais
+`minimatch@11.0.10` pour cette instance afin de dépasser la version vulnérable.
+Cette sélection est hors de la plage déclarée par Expo : `npm ls` la signale
+comme `invalid`, ce qui rend visible l'écart de contrat semver. Elle n'affirme
+pas une compatibilité amont générale. La validation locale exécute réellement
+`createFingerprintAsync` sur `apps/mobile`, vérifie un hash et des sources,
+et compare les décisions d'exclusion de tous les chemins mobiles avec les
+objets `Minimatch` 11 précompilés ; les chemins APK ignoré et source conservée
+sont également vérifiés. Une comparaison antérieure du fingerprint mobile
+avec `10.2.6` et `11.0.10` avait produit le même hash et les mêmes 108 sources.
+Cette preuve reste limitée à la version et à l'arbre mobile courant ; elle ne
+neutralise pas les différences de correspondance documentées par Expo.
+Expo explique que le risque d'épuisement mémoire lié à globparts ne
 s'applique pas à son usage du Fingerprint, qui conserve l'optimisation par
 défaut et ne reçoit pas de motifs contrôlés par un attaquant ; Fingerprint
 utilise directement `Minimatch`, pas la méthode `minimatch.escape()` visée par
@@ -70,13 +79,13 @@ GHSA-c859-jr93-m5j4. Cette qualification est limitée à ce consommateur et à
 cette version, et ne constitue pas une exemption globale. Voir l'analyse et la
 décision upstream [Expo #52735](https://github.com/expo/expo/issues/52735).
 
-Le résultat réel de `createFingerprintAsync` sur `apps/mobile` a été comparé
-avec `minimatch@10.2.6` et `11.0.10` : les deux calculs ont produit le même hash
-et les mêmes 108 sources. Le test
-`apps/mobile/security/expo-glob-minimatch-security.test.mjs` vérifie aussi que
-les décisions d'ignore pour tous les fichiers actuels de l'application restent
-identiques entre les deux versions. Le lockfile distingue l'instance Expo
-10.2.6 des autres consommateurs convergés sur 11.0.10.
+Le test `apps/mobile/security/expo-glob-minimatch-security.test.mjs` fixe les
+trois assertions de version sur la résolution 11.0.10 et conserve les tests de
+filtrage des chemins. Les sélecteurs d'override spécifiques aux plages
+`^10.2.2`, `~10.2.4` et `^10.2.6` ont été retirés : l'override global
+`minimatch: 11.0.10` couvre ces consommateurs et le lockfile régénéré conserve
+la même sélection. Les branches ESLint historiques restent explicitement
+protégées en `3.1.5`.
 
 Les plugins ESLint historiques restent sur `minimatch@3.1.5`. Leur
 `brace-expansion` est fixé à `1.1.21`, compatible avec cette branche CommonJS ;
@@ -378,6 +387,18 @@ local ni déduire que les filtres concernés ont été retirés. Ce signal n'est
 ignoré globalement ; il est contrôlé par le test de surface local ci-dessus et
 doit rester visible jusqu'à la suppression de la mitigation ou à la prise en
 charge explicite de ce backport par le scanner.
+
+Le dernier `npm audit` rapporte deux vulnérabilités modérées, `jayson` et
+`stream-json`, toutes deux rattachées à ces mêmes advisories du paquet
+`stream-json` ; il ne rapporte aucune vulnérabilité haute ou critique. Le signal
+`jayson` est transitif via sa dépendance déclarée à `stream-json`, pas une
+correction distincte à appliquer à `jayson@4.3.0`. Le signal `stream-json`
+correspond au nom/version de contrat local : le backport conserve uniquement
+les deux chemins CommonJS nécessaires, corrige l'écriture `__proto__`, et
+exclut les filtres concernés et les modules JSONC. Le test de compatibilité et
+de sécurité dédié est la justification de maintien de cette mitigation ; ces
+deux lignes d'audit restent visibles et ne sont pas déclarées fermées par ce
+constat local.
 
 ## Conditions de retrait — `node-forge`
 

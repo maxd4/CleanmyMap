@@ -9,7 +9,7 @@ const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const repositoryRoot = path.resolve(mobileRoot, "../..");
 const rootRequire = createRequire(path.join(repositoryRoot, "package.json"));
 
-test("pins the Expo and Sentry glob/minimatch chains to patched versions", () => {
+test("pins the Expo and Sentry glob/minimatch chains to patched versions", async () => {
   const rootPackage = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package.json"), "utf8"));
   const lockfile = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package-lock.json"), "utf8"));
 
@@ -17,7 +17,7 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", () =>
     ".": "^14.0.6",
     minimatch: "^11.0.8",
   });
-  assert.equal(rootPackage.overrides["minimatch@^10.2.6"], "10.2.6");
+  assert.equal(rootPackage.overrides.minimatch, "11.0.10");
   assert.equal(rootPackage.overrides["minimatch@^3.0.0"]["."], "3.1.5");
   assert.equal(rootPackage.overrides["minimatch@^3.0.0"]["brace-expansion"], "1.1.21");
   assert.equal(rootPackage.overrides["@stryker-mutator/core@10.1.1"].minimatch, "11.0.10");
@@ -46,7 +46,7 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", () =>
         || /^node_modules\/(eslint-plugin-(import|jsx-a11y|react)|eslint|@eslint\/(config-array|eslintrc))\/node_modules\/minimatch$/.test(packagePath);
       const isExpoFingerprint = packagePath === "node_modules/@expo/fingerprint/node_modules/minimatch";
       if (isExpoFingerprint) {
-        assert.equal(packageInfo.version, "10.2.6", packagePath);
+        assert.equal(packageInfo.version, "11.0.10", packagePath);
       } else if (isLegacyEslintConsumer) {
         assert.equal(packageInfo.version, "3.1.5", packagePath);
       } else {
@@ -84,7 +84,7 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", () =>
   const fingerprintPackage = rootRequire.resolve("@expo/fingerprint/package.json");
   const fingerprintRequire = createRequire(fingerprintPackage);
   const fingerprintMinimatchPath = fingerprintRequire.resolve("minimatch/package.json");
-  assert.equal(JSON.parse(fs.readFileSync(fingerprintMinimatchPath, "utf8")).version, "10.2.6");
+  assert.equal(JSON.parse(fs.readFileSync(fingerprintMinimatchPath, "utf8")).version, "11.0.10");
   const fingerprint = fingerprintRequire(".");
   const { isIgnoredPath, isIgnoredPathWithMatchObjects } = fingerprintRequire("./build/utils/Path.js");
   const strykerPackage = rootRequire.resolve("@stryker-mutator/core/package.json");
@@ -94,6 +94,9 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", () =>
   const minimatch11IgnoreObjects = fingerprint.DEFAULT_IGNORE_PATHS.map((pattern) => new minimatch11.Minimatch(pattern, { dot: true }));
   assert.equal(isIgnoredPath("apps/mobile/android/build/outputs/app.apk", fingerprint.DEFAULT_IGNORE_PATHS), true);
   assert.equal(isIgnoredPath("apps/mobile/src/index.ts", fingerprint.DEFAULT_IGNORE_PATHS), false);
+  const fingerprintResult = await fingerprint.createFingerprintAsync(mobileRoot);
+  assert.match(fingerprintResult.hash, /^[a-f0-9]{40}$/);
+  assert.ok(fingerprintResult.sources.length > 0);
   const projectFiles = [];
   const collectProjectFiles = (directory, relativeDirectory = "") => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
