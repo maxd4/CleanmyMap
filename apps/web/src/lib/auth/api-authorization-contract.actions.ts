@@ -640,8 +640,8 @@ export const actionsAuthorizationContract = {
     PUT: {
       expected: "Legacy per-account role replacement is retired; operational assignments can only be changed on attendance entries in the authorized registry",
       dimensions: ["authentication", "business permission", "ownership"],
-      actual: "requireActionRequestAccess + explicit 409 response; attendance registry is the sole operational role write path",
-      evidence: ["requireActionRequestAccess", "attendance-registry", "set_action_attendance_entry_field_roles"],
+      actual: "requireActionRequestAccess + explicit private 409 response directing users to the team editor; the legacy per-account write endpoint performs no mutation",
+      evidence: ["requireActionRequestAccess", "409", "responsabilités opérationnelles se gèrent depuis les équipes", "private, no-store"],
     },
   },
   "actions/[actionId]/field-roles/transfer": {
