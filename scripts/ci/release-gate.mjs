@@ -219,6 +219,7 @@ export function evaluateReleaseGate({
     && evidence.vercelDeploymentInspection?.deploymentId === evidence.deploymentId
     && evidence.vercelDeploymentInspection?.gitSha === evidence.candidateSha
     && evidence.vercelDeploymentInspection?.target === "production"
+    && evidence.vercelDeploymentInspection?.nodeVersion === "24.x"
     && deployScope?.valid === true
     && deployScope.candidateTreeSha === evidence.candidateTreeSha
     && deployScope.baseSha === evidence.baseSha

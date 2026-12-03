@@ -755,7 +755,7 @@ function addDeployModeChecks({ checks, files, domains }) {
     id: "vercel-deploy-preflight",
     label: "Compatibilité du projet Vercel",
     estimatedSeconds: 25,
-    command: npmCommand("vercel:deploy:preflight"),
+    command: { executable: process.execPath, args: ["scripts/ci/vercel-deploy-preflight.mjs"] },
   });
   if (domains.dependencyGraphChanged) {
     addDeployCheck(checks, {

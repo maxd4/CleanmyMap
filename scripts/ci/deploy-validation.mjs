@@ -164,6 +164,51 @@ function readLinkedVercelProject(repositoryRoot) {
   return null;
 }
 
+export async function inspectVercelProjectCompatibility({
+  repositoryRoot,
+  linkedProjectRoot = process.env.CMM_CANONICAL_REPO_ROOT || repositoryRoot,
+  fetchImpl = globalThis.fetch,
+  token = process.env.VERCEL_TOKEN?.trim() || "",
+  cliApiRequest = requestVercelApiWithCli,
+  projectId = process.env.VERCEL_PROJECT_ID?.trim() || readLinkedVercelProject(linkedProjectRoot)?.projectId || "",
+  teamId = process.env.VERCEL_ORG_ID?.trim() || readLinkedVercelProject(linkedProjectRoot)?.orgId || "",
+} = {}) {
+  if (!projectId || ((token && typeof fetchImpl !== "function"))) {
+    return { valid: false, reason: "DEPLOY_VERCEL_AUTH_UNAVAILABLE" };
+  }
+  try {
+    const project = await fetchVercelJson(
+      fetchImpl,
+      `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(projectId)}${vercelQueryString(teamId)}`,
+      token,
+      cliApiRequest,
+    );
+    const repository = resolveVercelRepository(project, {});
+    const inspection = {
+      verified: project.id === projectId
+        && project.name === "web"
+        && project.rootDirectory === "apps/web"
+        && project.nodeVersion === "24.x"
+        && isCanonicalRepository(repository),
+      projectId: project.id ?? "",
+      projectName: project.name ?? "",
+      rootDirectory: project.rootDirectory ?? "",
+      nodeVersion: project.nodeVersion ?? "",
+      repository,
+      verificationMethod: "vercel-api-project-compatibility-readonly",
+    };
+    return inspection.verified
+      ? { valid: true, inspection }
+      : { valid: false, inspection, reason: "DEPLOY_VERCEL_PROJECT_INCOMPATIBLE" };
+  } catch (error) {
+    return {
+      valid: false,
+      reason: "DEPLOY_VERCEL_VERIFICATION_UNAVAILABLE",
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 function vercelQuery(teamId) {
   return teamId ? `&teamId=${encodeURIComponent(teamId)}` : "";
 }
@@ -339,6 +384,7 @@ export async function inspectVercelProductionBootstrap({
       verified: project.id === projectId
         && project.name === "web"
         && project.rootDirectory === "apps/web"
+        && project.nodeVersion === "24.x"
         && isCanonicalRepository(repository)
         && deployment.id === deploymentId
         && deployment.projectId === project.id
@@ -351,6 +397,7 @@ export async function inspectVercelProductionBootstrap({
       projectId: project.id ?? "",
       projectName: project.name ?? "",
       rootDirectory: project.rootDirectory ?? "",
+      nodeVersion: project.nodeVersion ?? "",
       repository,
       deploymentId: deployment.id ?? "",
       deploymentProjectId: deployment.projectId ?? "",

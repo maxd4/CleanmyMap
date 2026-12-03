@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { inspectVercelCandidateDeployment, inspectVercelProduction, inspectVercelProductionBootstrap, resolveDeployCandidate as resolveDeployCandidateRaw } from "./deploy-validation.mjs";
+import { inspectVercelCandidateDeployment, inspectVercelProjectCompatibility, inspectVercelProduction, inspectVercelProductionBootstrap, resolveDeployCandidate as resolveDeployCandidateRaw } from "./deploy-validation.mjs";
 
 function git(root, args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -92,6 +92,7 @@ function makeVercelFetch(sha, overrides = {}) {
     id: "prj_test",
     name: "web",
     rootDirectory: "apps/web",
+    nodeVersion: "24.x",
     link: { org: "maxd4", repo: "CleanmyMap" },
     ...overrides.project,
   };
@@ -478,6 +479,31 @@ test("DEPLOY candidate provenance requires a READY Production deployment for the
     });
     assert.equal(wrongSha.valid, false);
     assert.equal(wrongSha.reason, "DEPLOY_CANDIDATE_DEPLOYMENT_PROVENANCE_MISMATCH");
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("DEPLOY Vercel preflight verifies the canonical project, root, and Node runtime", async () => {
+  const root = makeRepository();
+  try {
+    const compatible = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch("a".repeat(40)),
+    });
+    assert.equal(compatible.valid, true);
+    assert.equal(compatible.inspection.nodeVersion, "24.x");
+
+    const incompatible = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch("a".repeat(40), { project: { nodeVersion: "22.x" } }),
+    });
+    assert.equal(incompatible.valid, false);
+    assert.equal(incompatible.reason, "DEPLOY_VERCEL_PROJECT_INCOMPATIBLE");
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

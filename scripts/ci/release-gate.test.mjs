@@ -111,6 +111,7 @@ const deployEvidence = {
     deploymentId: "dpl_candidate",
     target: "production",
     readyState: "READY",
+    nodeVersion: "24.x",
     gitSha: sha,
     branch: "main",
   },
