@@ -2,9 +2,7 @@
 
 import {
   ArrowRight,
-  Plus,
   UserRound,
-  Users,
   MapPin,
 } from "lucide-react";
 import { CmmButton, CmmButtonGroup } from "@/components/ui/cmm-button";
@@ -28,30 +26,14 @@ const heroActions = [
     id: "map",
     href: "/actions/map",
     icon: MapPin,
-    tone: "primary",
+    tone: "secondary",
     width: "auto",
     showArrow: true,
-  },
-  {
-    id: "signIn",
-    href: "/sign-in",
-    icon: Users,
-    tone: "critical",
-    width: "auto",
-    showArrow: false,
   },
   {
     id: "join",
     href: "/sections/rejoindre-une-action",
     icon: UserRound,
-    tone: "secondary",
-    width: "auto",
-    showArrow: false,
-  },
-  {
-    id: "create",
-    href: "/actions/new",
-    icon: Plus,
     tone: "secondary",
     width: "auto",
     showArrow: false,
@@ -82,9 +64,7 @@ const HOME_HERO_COPY: Record<Locale, {
     snapshotUpdate: "Mise à jour mensuelle le 1er du mois.",
     actions: {
       map: "Consulter la carte",
-      signIn: "Se connecter / S'inscrire",
       join: "Rejoindre une action",
-      create: "Créer une action",
     },
     localeSwitcherLabel: "Choisir la langue",
     localeLabels: { fr: "Français", en: "Anglais" },
@@ -99,9 +79,7 @@ const HOME_HERO_COPY: Record<Locale, {
     snapshotUpdate: "Updated monthly on the 1st.",
     actions: {
       map: "View the map",
-      signIn: "Sign in / Sign up",
       join: "Join an action",
-      create: "Create an action",
     },
     localeSwitcherLabel: "Choose language",
     localeLabels: { fr: "French", en: "English" },
@@ -155,25 +133,25 @@ export function HomeHero({
       <div className="cmm-page-width relative z-10 px-3 pb-3 pt-3 sm:px-6 sm:pb-4 sm:pt-4 lg:px-8 lg:pb-3 lg:pt-3">
         <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-5 xl:gap-7">
           <div className="min-w-0 px-1 py-3 sm:px-3 lg:py-3">
-            <div className="max-w-[42rem]">
-              <p className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.32em] text-emerald-100 sm:text-xs">
+            <div data-homepage-hero-copy className="mx-auto w-full max-w-[42rem] text-center">
+              <p className="flex items-center justify-center gap-3 text-[10px] font-black uppercase tracking-[0.32em] text-emerald-100 sm:text-xs">
                 <span className="h-3 w-3 shrink-0 rounded-full bg-[#26e6a4] shadow-[0_0_18px_rgba(38,230,164,0.92)]" />
                 {copy.eyebrow}
               </p>
 
-              <div data-homepage-hero-title-row className="mt-5 flex max-w-full flex-wrap items-center gap-x-4 gap-y-3">
+              <div data-homepage-hero-title-row className="mt-6 flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-3">
                 <h1 className="cmm-home-hero-title max-w-full font-black leading-[0.88] tracking-[-0.085em] text-white drop-shadow-[0_12px_26px_rgba(0,37,27,0.18)] lg:whitespace-nowrap">
                   CleanMyMap
                 </h1>
                 <HomeHeroLocaleSwitcher locale={locale} setLocale={setLocale} />
               </div>
-              <p className="mt-5 max-w-[37rem] text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48] text-white">
+              <p className="mx-auto mt-7 max-w-[37rem] text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48] text-white">
                 {copy.brandSlogan}
               </p>
 
               <CmmButtonGroup
                 layout="two-column"
-                className="mt-6 max-w-[38rem] gap-1.5 sm:mt-7 sm:gap-2"
+                className="!grid-cols-2 mx-auto mt-8 w-full max-w-[38rem] gap-1.5 sm:gap-2"
               >
                 {heroActions.map(({ id, href, icon: Icon, tone, width, showArrow }) => (
                   <CmmButton
@@ -184,8 +162,8 @@ export function HomeHero({
                     size="md"
                     width={width}
                   >
-                    <Icon size={22} strokeWidth={2.2} aria-hidden="true" />
-                    <span>{copy.actions[id]}</span>
+                    <Icon className="shrink-0" size={18} strokeWidth={2.2} aria-hidden="true" />
+                    <span className="min-w-0 whitespace-normal text-xs leading-tight sm:text-sm">{copy.actions[id]}</span>
                     {showArrow ? <ArrowRight size={21} aria-hidden="true" /> : null}
                   </CmmButton>
                 ))}

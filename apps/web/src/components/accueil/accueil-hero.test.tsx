@@ -67,16 +67,18 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain("Nouveau sur CleanMyMap ?");
     expect(html).toContain("Découvrez le ruban en 1 minute.");
     expect(html).toContain("Découvrir le ruban");
-    expect(html).toContain('data-cmm-button-tone="primary"');
+    expect(html).toContain('data-cmm-button-tone="critical"');
     expect(html).toContain('data-navigation-tutorial-trigger');
     expect(html).toContain('data-homepage-locale-switcher="true"');
     expect(html).toContain('aria-label="Français"');
     expect(html).toContain('aria-label="Anglais"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("bg-[var(--action-primary-bg)]");
-    expect(html).toContain("mt-5 flex max-w-full flex-wrap items-center gap-x-4 gap-y-3");
+    expect(html).toContain("mt-6 flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-3");
+    expect(html).toContain("mx-auto w-full max-w-[42rem] text-center");
+    expect(html).toContain("mx-auto mt-7 max-w-[37rem]");
     expect(html).toContain("text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48]");
-    expect(html).toContain("mt-6 max-w-[38rem] gap-1.5 sm:mt-7 sm:gap-2");
+    expect(html).toContain("!grid-cols-2 mx-auto mt-8 w-full max-w-[38rem]");
   });
 
   it("keeps the onboarding entry point separate from the primary impact actions", () => {
@@ -106,7 +108,7 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).not.toContain('aria-modal="true"');
   });
 
-  it("renders four equal two-row actions with real destinations", () => {
+  it("renders two equal map and join actions without the removed account/create CTAs", () => {
     const html = renderToStaticMarkup(
       <HomeHero
         metrics={
@@ -128,21 +130,14 @@ describe("HomeHero orientation and impact links", () => {
 
     expect(html).toContain('data-cmm-button-group-layout="two-column"');
     expect(html).toContain('href="/actions/map"');
-    expect(html).not.toContain('href="/sections/messagerie"');
-    expect(html).toContain('href="/actions/new"');
     expect(html).toContain('href="/sections/rejoindre-une-action"');
-    expect(html).toContain('href="/sign-in"');
-    expect(html).toContain('data-cmm-button-tone="primary"');
-    expect(html).toContain('data-cmm-button-tone="critical"');
+    expect(html).not.toContain('href="/actions/new"');
+    expect(html).not.toContain('href="/sign-in"');
+    expect(html).toContain("!grid-cols-2 mx-auto mt-8 w-full max-w-[38rem]");
+    expect(html.match(/data-cmm-button-tone="secondary"/gu)).toHaveLength(3);
     expect(html).toContain('data-cmm-button-width="auto"');
-    expect(html).toContain("Se connecter / S&#x27;inscrire");
-
-    expect(html.indexOf('href="/actions/map"')).toBeLessThan(
-      html.indexOf('href="/sign-in"'),
-    );
-    expect(html.indexOf('href="/sections/rejoindre-une-action"')).toBeLessThan(
-      html.indexOf('href="/actions/new"'),
-    );
+    expect(html).not.toContain("Se connecter / S&#x27;inscrire");
+    expect(html).not.toContain("Créer une action");
   });
 
   it("uses the shared locale preference for English hero and tutorial content", () => {
@@ -159,6 +154,11 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain('aria-label="English"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('href="/actions/map"');
+    expect(html).toContain('href="/sections/rejoindre-une-action"');
+    expect(html).toContain("View the map");
+    expect(html).toContain("Join an action");
+    expect(html).not.toContain('href="/sign-in"');
+    expect(html).not.toContain('href="/actions/new"');
   });
 
   it("switches locale from the accessible controls and formats a published snapshot date", () => {

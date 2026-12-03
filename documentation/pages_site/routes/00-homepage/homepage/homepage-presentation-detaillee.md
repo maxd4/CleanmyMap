@@ -6,7 +6,7 @@
 
 La page accueille les visiteurs et présente la vocation de CleanMyMap. Elle ouvre l'accès aux rubriques du produit sans devenir elle-même un nouveau domaine métier ou un tableau de bord de données distinct.
 
-- **Hero** : le slogan principal canonique de [`vision-et-objectifs.md`](../../../../product/vision-et-objectifs.md) sert d'accroche, avec les CTA réels reliés à leurs routes propriétaires. Les autres textes du hero et son entrée tutoriel suivent la préférence `locale` partagée (`fr`/`en`). La pastille blanche FR/EN placée à droite de « CleanMyMap » utilise exclusivement `useSitePreferences().locale` et `setLocale()` ; elle reste accessible au clavier et se replie sans chevauchement aux largeurs compactes. Les destinations, libellés et états responsive sont gouvernés par les composants réellement utilisés, non par une maquette historique.
+- **Hero** : le slogan principal canonique de [`vision-et-objectifs.md`](../../../../product/vision-et-objectifs.md) sert d'accroche. La colonne textuelle est centrée et propose « Consulter la carte » et « Rejoindre une action » sur une rangée de boutons secondaires blancs de même largeur ; la connexion et la création d’action ne sont pas proposées dans ce hero. Les textes suivent la préférence `locale` partagée (`fr`/`en`). La pastille blanche FR/EN placée à droite de « CleanMyMap » utilise exclusivement `useSitePreferences().locale` et `setLocale()` ; elle reste accessible au clavier et se replie sans chevauchement aux largeurs compactes. Les destinations, libellés et états responsive sont gouvernés par les composants réellement utilisés, non par une maquette historique.
 - **Footer** : conserve le slogan secondaire canonique comme signature, selon la source produit.
 - **Preview cartographique** : aperçu public des Actions via `ActionsMapFeed`, avec politique d'actions `approved`, période `current_year` et références de pollution V6 de la carte canonique. Sur desktop, sa hauteur visuelle s'étend vers la rangée KPI sans déplacer cette rangée ; sur tablette et mobile, elle conserve une hauteur bornée. La homepage peut limiter la quantité, adapter le viewport et masquer des contrôles, mais ne calcule ni score ni règle de couleur autonome.
 - **Découverte et crédibilité** : contenus de présentation et signaux communautaires uniquement depuis des faits publiés ou correctement contextualisés. Une vignette ou un indicateur non renseigné n'est pas une preuve de résultat terrain.
@@ -17,10 +17,11 @@ La page accueille les visiteurs et présente la vocation de CleanMyMap. Elle ouv
 
 La première partie du hero propose une micro-zone d’aide aux visiteurs qui
 découvrent CleanMyMap : « Nouveau sur CleanMyMap ? Découvrez le ruban en 1
-minute. » en français, ou son équivalent anglais, et le bouton vert plein
-« Découvrir le ruban » (ou « Ribbon tutorial »). Cette entrée reste secondaire
-par rapport aux CTA métier, mais elle est visible sans ouvrir le menu du
-header.
+minute. » en français, ou son équivalent anglais, et le bouton doré plein
+« Découvrir le ruban » (ou « Ribbon tutorial »). Les deux paragraphes sont
+centrés dans la partie gauche de l’encadré avec un espacement vertical accru.
+Cette entrée reste secondaire par rapport aux CTA métier, mais elle est visible
+sans ouvrir le menu du header.
 
 Le bouton ouvre le même tutoriel guidé que le ruban global : six étapes courtes
 dans l'ordre d'apparition du ruban, spotlight de la cible, `Quitter` à gauche

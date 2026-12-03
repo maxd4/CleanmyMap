@@ -89,6 +89,28 @@ function mountTutorial({
 }
 
 describe("guided navigation ribbon tutorial contract", () => {
+  it("styles only the homepage entry as critical and centers its copy", () => {
+    const homepage = mountTutorial();
+    try {
+      const entry = homepage.host.querySelector<HTMLElement>('[data-navigation-tutorial-entry="homepage"]');
+      const copy = entry?.firstElementChild as HTMLElement | null;
+      expect(homepage.trigger().getAttribute("data-cmm-button-tone")).toBe("critical");
+      expect(entry?.className).toContain("gap-y-4");
+      expect(copy?.className).toContain("text-center");
+      expect(copy?.querySelector("p + p")?.className).toContain("mt-2");
+    } finally {
+      homepage.cleanup();
+    }
+
+    const onboarding = mountTutorial({ entryPoint: "onboarding" });
+    try {
+      expect(onboarding.trigger().getAttribute("data-cmm-button-tone")).toBe("primary");
+      expect(onboarding.host.querySelector('[data-navigation-tutorial-entry="onboarding"]')).not.toBeNull();
+    } finally {
+      onboarding.cleanup();
+    }
+  });
+
   it("keeps the tutorial short, manual and relaunchable", () => {
     expect(source).toContain('data-navigation-tutorial-trigger');
     expect(source).toContain('role="region"');

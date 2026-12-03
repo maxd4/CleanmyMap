@@ -84,7 +84,7 @@ test.describe("homepage hero proportions", () => {
   }, testInfo) => {
     test.setTimeout(120_000);
 
-    const widths = [390, 768, 1024, 1440, 1920];
+    const widths = [320, 390, 768, 1024, 1440, 1920];
     const measurements: Array<Record<string, number>> = [];
 
     for (const width of widths) {
@@ -100,9 +100,13 @@ test.describe("homepage hero proportions", () => {
         const subtitle = titleRow?.nextElementSibling as HTMLElement | null;
         const map = element.querySelector<HTMLElement>(".cmm-home-map-preview");
         const kpi = element.querySelector<HTMLElement>("article");
-        if (!title || !subtitle || !map || !kpi) {
+        const ctas = [...element.querySelectorAll<HTMLElement>('[data-cmm-button-group-layout="two-column"] > .cmm-button')];
+        const copy = element.querySelector<HTMLElement>("[data-homepage-hero-copy]");
+        const tutorial = element.querySelector<HTMLElement>('[data-navigation-tutorial-entry="homepage"]');
+        if (!title || !subtitle || !map || !kpi || !copy || !tutorial) {
           throw new Error("Homepage hero geometry nodes are missing");
         }
+        if (ctas.length !== 2) throw new Error("Homepage hero should expose exactly two primary actions");
 
         const rect = (node: HTMLElement) => {
           const box = node.getBoundingClientRect();
@@ -126,10 +130,20 @@ test.describe("homepage hero proportions", () => {
           kpiTop: kpiRect.top,
           mapKpiGap: kpiRect.top - mapRect.bottom,
           heroOverflow: element.scrollWidth - element.clientWidth,
+          ctaTopDifference: Math.abs(ctas[0]!.getBoundingClientRect().top - ctas[1]!.getBoundingClientRect().top),
+          ctaWidthDifference: Math.abs(ctas[0]!.getBoundingClientRect().width - ctas[1]!.getBoundingClientRect().width),
+          copyTextAlign: getComputedStyle(copy).textAlign,
+          tutorialCopyTextAlign: getComputedStyle(tutorial.firstElementChild!).textAlign,
+          tutorialTone: tutorial.querySelector<HTMLElement>("[data-cmm-button-tone]")?.dataset.cmmButtonTone === "critical" ? 1 : 0,
         };
       });
 
       expect(measurement.heroOverflow, `hero overflow at ${width}px`).toBeLessThanOrEqual(1);
+      expect(measurement.ctaTopDifference, `hero CTAs should stay in one row at ${width}px`).toBeLessThanOrEqual(1);
+      expect(measurement.ctaWidthDifference, `hero CTAs should have equal width at ${width}px`).toBeLessThanOrEqual(1);
+      expect(measurement.copyTextAlign, `hero copy should be centered at ${width}px`).toBe("center");
+      expect(measurement.tutorialCopyTextAlign, `tutorial copy should be centered at ${width}px`).toBe("center");
+      expect(measurement.tutorialTone, `homepage tutorial should use the golden critical tone at ${width}px`).toBe(1);
       expect(measurement.mapBottom, `map/KPI collision at ${width}px`).toBeLessThanOrEqual(
         measurement.kpiTop + 1,
       );

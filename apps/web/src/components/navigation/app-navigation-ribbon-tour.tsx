@@ -432,7 +432,7 @@ export function RibbonTutorial({
   const trigger = (
     <CmmButton
       asChild
-      tone="primary"
+      tone={isHomepageEntryPoint ? "critical" : "primary"}
       variant="pill"
       size="md"
       className="shrink-0"
@@ -457,13 +457,13 @@ export function RibbonTutorial({
       {isHomepageEntryPoint ? (
         <div
           data-navigation-tutorial-entry="homepage"
-          className="mt-5 flex max-w-[38rem] flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/30 bg-emerald-950/20 px-4 py-3 text-white shadow-[0_16px_34px_-26px_rgba(0,40,30,0.72)] backdrop-blur-sm sm:mt-6 sm:px-5 sm:py-4"
+          className="mt-7 flex max-w-[38rem] flex-wrap items-center justify-between gap-x-4 gap-y-4 rounded-2xl border border-white/30 bg-emerald-950/20 px-4 py-4 text-white shadow-[0_16px_34px_-26px_rgba(0,40,30,0.72)] backdrop-blur-sm sm:px-5 sm:py-5"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 text-center">
             <p className="text-sm font-black tracking-tight text-white sm:text-base">
               {copy.homepageIntro}
             </p>
-            <p className="mt-0.5 text-xs font-semibold text-emerald-50/85 sm:text-sm">
+            <p className="mt-2 text-xs font-semibold text-emerald-50/85 sm:text-sm">
               {copy.homepageDescription}
             </p>
           </div>
