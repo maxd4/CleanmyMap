@@ -1,7 +1,7 @@
 -- PostgreSQL behavior for private equipment promises, organizer receipts,
 -- visibility gates, cancellation, stale revisions and authorization revocation.
 begin;
-select plan(51);
+select plan(62);
 
 select has_table('public', 'action_equipment_needs', 'equipment requirements persist per action');
 select has_table('public', 'action_equipment_commitments', 'volunteer commitments persist separately');
@@ -20,21 +20,21 @@ select ok(has_function_privilege('service_role', 'public.set_action_equipment_re
 select ok(not has_function_privilege('authenticated', 'public.set_action_equipment_received(uuid,uuid,integer,integer,text)', 'execute'), 'clients cannot call the raw receipt RPC');
 select ok(has_function_privilege('service_role', 'public.cancel_action_equipment_commitment_on_registration_cancel()', 'execute'), 'registration cancellation trigger can retire volunteer promises');
 
-insert into public.partner_onboarding_requests(
+select lives_ok($test$ insert into public.partner_onboarding_requests(
   id, submitted_by_user_id, organization_name, organization_type, legal_identity,
   contact_name, contact_channel, contact_details, motivation, status, creator_state
 ) values (
   '00000000-0000-4000-8000-000000000841', 'equipment-org-owner', 'Equipment Org', 'entreprise', 'equipment-org-ref',
   'Equipment Owner', 'email', 'equipment@example.test', 'equipment authorization proof', 'accepted', 'accepted'
-);
-insert into public.partner_annuaire_entries(id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data)
-values ('test-equipment-org', '00000000-0000-4000-8000-000000000841', 'accepted', now(), 'equipment-reviewer', '{"name":"Equipment Org"}');
-insert into public.organizations(id, partner_entry_id, organizer_ref, verified_by_clerk_id)
-values ('00000000-0000-4000-8000-000000000842', 'test-equipment-org', 'equipment-org-ref', 'equipment-org-owner');
-insert into public.organization_memberships(organization_id, clerk_user_id, member_role, state)
-values ('00000000-0000-4000-8000-000000000842', 'equipment-org-owner', 'owner', 'active');
+$test$,'verified organization request fixture inserts');
+select lives_ok($test$ insert into public.partner_annuaire_entries(id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data)
+values ('test-equipment-org', '00000000-0000-4000-8000-000000000841', 'accepted', now(), 'equipment-reviewer', '{"name":"Equipment Org"}') $test$,'verified organization directory fixture inserts');
+select lives_ok($test$ insert into public.organizations(id, partner_entry_id, organizer_ref, verified_by_clerk_id)
+values ('00000000-0000-4000-8000-000000000842', 'test-equipment-org', 'equipment-org-ref', 'equipment-org-owner') $test$,'verified organization fixture inserts');
+select lives_ok($test$ insert into public.organization_memberships(organization_id, clerk_user_id, member_role, state)
+values ('00000000-0000-4000-8000-000000000842', 'equipment-org-owner', 'owner', 'active') $test$,'organization manager fixture inserts');
 
-insert into public.actions(
+select lives_ok($test$ insert into public.actions(
   id, created_by_clerk_id, action_date, event_start_time, event_start_at, published_at,
   moderation_visibility, review_state, status, action_phase, access_mode,
   organizer_type, organizer_id, location_label, latitude, longitude, volunteers_count, duration_minutes
@@ -42,25 +42,25 @@ insert into public.actions(
   ('00000000-0000-4000-8000-000000000843', 'equipment-manager', current_date + 10, time '12:00', now() + interval '10 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-manager', 'Equipment public A', 48.85, 2.35, 2, 60),
   ('00000000-0000-4000-8000-000000000844', 'equipment-invite-owner', current_date + 11, time '12:00', now() + interval '11 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'invite_link', 'individual', 'equipment-invite-owner', 'Equipment invite B', 48.86, 2.36, 2, 60),
   ('00000000-0000-4000-8000-000000000845', 'equipment-internal-creator', current_date + 12, time '12:00', now() + interval '12 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'internal', 'company', 'equipment-org-ref', 'Equipment internal C', 48.87, 2.37, 2, 60),
-  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60);
-insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
-values ('00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000842', 'equipment-org-owner');
-insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
-values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false);
+  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60) $test$,'Actions and visibility fixture rows insert');
+select lives_ok($test$ insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
+values ('00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000842', 'equipment-org-owner') $test$,'internal action organization link fixture inserts');
+select lives_ok($test$ insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
+values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false) $test$,'co-organizer ownership fixture inserts');
 
-update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000851','catalogKey','glovesPairs','quantity',8),
   jsonb_build_object('id','00000000-0000-4000-8000-000000000852','catalogKey','garbageBags','quantity',4)
-)) where id = '00000000-0000-4000-8000-000000000843';
-update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+)) where id = '00000000-0000-4000-8000-000000000843' $test$,'public preparation equipment fixture projects needs');
+select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000853','catalogKey','grabbers','quantity',3)
-)) where id = '00000000-0000-4000-8000-000000000844';
-update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+)) where id = '00000000-0000-4000-8000-000000000844' $test$,'invite preparation equipment fixture projects needs');
+select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000854','catalogKey','highVisibilityVests','quantity',2)
-)) where id = '00000000-0000-4000-8000-000000000845';
-update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+)) where id = '00000000-0000-4000-8000-000000000845' $test$,'internal preparation equipment fixture projects needs');
+select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000855','catalogKey','cigaretteButtBags','quantity',2)
-)) where id = '00000000-0000-4000-8000-000000000846';
+)) where id = '00000000-0000-4000-8000-000000000846' $test$,'co-organizer preparation equipment fixture projects needs');
 
 select is((select requested_quantity from public.action_equipment_needs where id='00000000-0000-4000-8000-000000000851'), 8, 'action preparation creates a persisted equipment need');
 update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
