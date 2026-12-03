@@ -19,15 +19,20 @@ const BASELINE = {
     generatedCandidates: [],
     unknownCanonicalEntries: [],
     adHocEntries: [],
+    externalCopies: [],
   },
 };
 
 function createFixture() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-check-"));
+  const fixtureContainer = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-check-"));
+  const repositoryRoot = path.join(fixtureContainer, "repository");
+  fs.mkdirSync(repositoryRoot);
+  return repositoryRoot;
 }
 
 function removeFixture(root) {
-  fs.rmSync(root, { recursive: true, force: true });
+  const fixtureContainer = path.basename(root) === "repository" ? path.dirname(root) : root;
+  fs.rmSync(fixtureContainer, { recursive: true, force: true });
 }
 
 function writeEntry(root, relativePath, content = "fixture\n") {
@@ -44,6 +49,7 @@ test("an empty baseline passes strict policy without residual candidates", () =>
       generatedCandidates: [],
       unknownCanonicalEntries: [],
       adHocEntries: [],
+      externalCopies: [],
     });
   } finally {
     removeFixture(root);
@@ -110,8 +116,53 @@ test("normal validation evidence does not create a false positive", () => {
       generatedCandidates: [],
       unknownCanonicalEntries: [],
       adHocEntries: [],
+      externalCopies: [],
     });
   } finally {
     removeFixture(root);
+  }
+});
+
+test("strict lifecycle detects direct sibling CleanMyMap worktrees and copies", () => {
+  const parent = createFixture();
+  const root = path.join(parent, "CleanmyMap-main");
+  const worktree = path.join(parent, "CleanmyMap-preflight-test");
+  const copiedRepository = path.join(parent, "cleanmymap-copy");
+  try {
+    fs.mkdirSync(root);
+    fs.mkdirSync(worktree);
+    fs.writeFileSync(path.join(worktree, ".git"), "gitdir: ../.git/worktrees/test\n");
+    writeEntry(copiedRepository, "package.json", "{}\n");
+    fs.mkdirSync(path.join(copiedRepository, "apps"));
+    fs.mkdirSync(path.join(copiedRepository, "scripts"));
+
+    const report = buildCandidateLifecycleReport(root, BASELINE);
+    assert.deepEqual(getStrictViolations(report).externalCopies.sort(), [
+      "../CleanmyMap-preflight-test",
+      "../cleanmymap-copy",
+    ].sort());
+    assert.equal(fs.existsSync(worktree), true);
+    assert.equal(fs.existsSync(copiedRepository), true);
+  } finally {
+    removeFixture(parent);
+  }
+});
+
+test("external copy discovery does not recurse into unrelated sibling folders", () => {
+  const parent = createFixture();
+  const root = path.join(parent, "CleanmyMap-main");
+  const foreign = path.join(parent, "foreign-archive");
+  const nestedCopy = path.join(foreign, "CleanmyMap-hidden-copy");
+  const similarlyNamedNonRepository = path.join(parent, "CleanmyMap-not-a-checkout");
+  try {
+    fs.mkdirSync(root);
+    writeEntry(nestedCopy, ".git", "gitdir: fake\n");
+    writeEntry(similarlyNamedNonRepository, "notes.txt");
+
+    const report = buildCandidateLifecycleReport(root, BASELINE);
+    assert.deepEqual(getStrictViolations(report).externalCopies, []);
+    assert.equal(fs.existsSync(nestedCopy), true);
+  } finally {
+    removeFixture(parent);
   }
 });

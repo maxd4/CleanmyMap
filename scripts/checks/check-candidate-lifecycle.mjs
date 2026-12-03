@@ -33,9 +33,11 @@ export function buildCandidateLifecycleReport(repositoryRoot, baseline) {
   const generatedCandidates = residues.generated.map((value) => relativePath(repositoryRoot, value));
   const unknownCanonicalEntries = residues.unknown.map((value) => relativePath(repositoryRoot, value));
   const adHocEntries = residues.adHoc.map((value) => relativePath(repositoryRoot, value));
+  const externalCopies = (residues.externalCopies ?? []).map((value) => relativePath(repositoryRoot, value));
   const legacyGeneratedCandidates = baselinePaths(legacy.generatedCandidates);
   const legacyUnknownCanonicalEntries = baselinePaths(legacy.unknownCanonicalEntries);
   const legacyAdHocEntries = baselinePaths(legacy.adHocEntries);
+  const legacyExternalCopies = baselinePaths(legacy.externalCopies);
 
   return {
     validationRoot: relativePath(repositoryRoot, residues.validationRoot),
@@ -43,13 +45,16 @@ export function buildCandidateLifecycleReport(repositoryRoot, baseline) {
       generatedCandidates: legacyGeneratedCandidates,
       unknownCanonicalEntries: legacyUnknownCanonicalEntries,
       adHocEntries: legacyAdHocEntries,
+      externalCopies: legacyExternalCopies,
     },
     generatedCandidates,
     unknownCanonicalEntries,
     adHocEntries,
+    externalCopies,
     newGeneratedCandidates: newEntries(generatedCandidates, legacyGeneratedCandidates),
     newUnknownCanonicalEntries: newEntries(unknownCanonicalEntries, legacyUnknownCanonicalEntries),
     newAdHocEntries: newEntries(adHocEntries, legacyAdHocEntries),
+    newExternalCopies: newEntries(externalCopies, legacyExternalCopies),
   };
 }
 
@@ -58,6 +63,7 @@ export function getStrictViolations(report) {
     generatedCandidates: report.newGeneratedCandidates,
     unknownCanonicalEntries: report.newUnknownCanonicalEntries,
     adHocEntries: report.newAdHocEntries,
+    externalCopies: report.newExternalCopies ?? [],
   };
 }
 
@@ -77,9 +83,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       `Strict candidate lifecycle check failed: ${violationCount} new residue(s) detected; no deletion was attempted.`,
     );
     process.exitCode = 1;
-  } else if (report.adHocEntries.length > 0) {
-    console.warn(
-      `Candidate cleanup check reported ${report.adHocEntries.length} ad hoc validation entr${report.adHocEntries.length === 1 ? "y" : "ies"}; no deletion was attempted.`,
-    );
+  } else {
+    if (report.adHocEntries.length > 0) {
+      console.warn(
+        `Candidate cleanup check reported ${report.adHocEntries.length} ad hoc validation entr${report.adHocEntries.length === 1 ? "y" : "ies"}; no deletion was attempted.`,
+      );
+    }
+    if (report.externalCopies.length > 0) {
+      console.warn(
+        `Candidate cleanup check reported ${report.externalCopies.length} external CleanMyMap cop${report.externalCopies.length === 1 ? "y" : "ies"}; no deletion was attempted.`,
+      );
+    }
   }
 }

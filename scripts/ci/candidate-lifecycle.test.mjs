@@ -16,11 +16,15 @@ import {
 } from "./candidate-lifecycle.mjs";
 
 function createFixture() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-lifecycle-"));
+  const fixtureContainer = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-lifecycle-"));
+  const repositoryRoot = path.join(fixtureContainer, "repository");
+  fs.mkdirSync(repositoryRoot);
+  return repositoryRoot;
 }
 
 function cleanupFixture(root) {
-  fs.rmSync(root, { recursive: true, force: true });
+  const fixtureContainer = path.basename(root) === "repository" ? path.dirname(root) : root;
+  fs.rmSync(fixtureContainer, { recursive: true, force: true });
 }
 
 test("creates and cleans a prepush candidate in the canonical root", () => {

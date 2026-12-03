@@ -249,9 +249,14 @@ projection offline.
 - aucun `publication-candidate`, clone, worktree ou copie persistante n'est
   autorisé ; le check read-only `check:candidate-lifecycle` signale les
   résidus sans les supprimer ;
+- le contrôle examine aussi les enfants directs du parent du checkout et
+  signale les entrées nommées `CleanMyMap` qui présentent la signature d'un
+  checkout ou d'une copie. Il ne parcourt pas récursivement les dossiers
+  étrangers et ne supprime aucune entrée ;
 - `npm run check:candidate-lifecycle -- --strict` applique le ratchet contre
   `scripts/checks/candidate-lifecycle-baseline.json` : toute nouvelle
-  candidate générée, entrée canonique inconnue ou entrée ad hoc est bloquante.
+  candidate générée, entrée canonique inconnue, entrée ad hoc ou copie externe
+  est bloquante.
   La baseline ne contient plus de résidu historique ; aucune entrée inconnue
   n'est supprimée automatiquement ;
 - un rapport de script qui crée une candidate doit indiquer

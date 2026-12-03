@@ -380,12 +380,35 @@ export function installCandidateSignalCleanup(materialization, exit = process.ex
 export function findCandidateResidues(repositoryRoot) {
   const normalizedRepositoryRoot = path.resolve(repositoryRoot);
   const validationRoot = path.join(normalizedRepositoryRoot, ...VALIDATION_ROOT);
+  const repositoryParent = path.dirname(normalizedRepositoryRoot);
+  const repositoryNamePattern = /^cleanmymap(?:$|[-_.\s])/i;
   const generated = [];
   const unknown = [];
   const adHoc = [];
+  const externalCopies = [];
+
+  // Inspect only immediate siblings. Never recurse into external directories.
+  for (const entry of fs.readdirSync(repositoryParent, { withFileTypes: true })) {
+    const entryPath = path.join(repositoryParent, entry.name);
+    const resolvedEntryPath = path.resolve(entryPath);
+    const isCanonicalEntry = process.platform === "win32"
+      ? resolvedEntryPath.toLowerCase() === normalizedRepositoryRoot.toLowerCase()
+      : resolvedEntryPath === normalizedRepositoryRoot;
+    if (isCanonicalEntry || !repositoryNamePattern.test(entry.name)) continue;
+    if (entry.isSymbolicLink()) {
+      externalCopies.push(entryPath);
+      continue;
+    }
+    if (!entry.isDirectory()) continue;
+
+    const topLevelNames = new Set(fs.readdirSync(entryPath).map((name) => String(name)));
+    const hasGitMetadata = topLevelNames.has(".git");
+    const hasRepositoryShape = ["package.json", "apps", "scripts"].every((name) => topLevelNames.has(name));
+    if (hasGitMetadata || hasRepositoryShape) externalCopies.push(entryPath);
+  }
 
   if (!fs.existsSync(validationRoot)) {
-    return { validationRoot, generated, unknown, adHoc };
+    return { validationRoot, generated, unknown, adHoc, externalCopies };
   }
   assertSafeDirectoryRoot(validationRoot, { label: "validation root" });
 
@@ -433,5 +456,5 @@ export function findCandidateResidues(repositoryRoot) {
     }
   }
 
-  return { validationRoot, generated, unknown, adHoc };
+  return { validationRoot, generated, unknown, adHoc, externalCopies };
 }
