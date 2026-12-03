@@ -236,7 +236,8 @@ it("approves only the exact repair for the published but unapplied Brigade Verte
 it("approves only the isolated pre-application team-leader SQL repair", () => {
   const source = readFileSync(auditScript, "utf8");
   assert.match(source, /20261209000001_action_attendance_team_leader_integrity\.sql/);
-  assert.match(source, /2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a/);
+  assert.match(source, /26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934/);
+  assert.doesNotMatch(source, /2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a/);
   assert.doesNotMatch(source, /a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3/);
 });
 

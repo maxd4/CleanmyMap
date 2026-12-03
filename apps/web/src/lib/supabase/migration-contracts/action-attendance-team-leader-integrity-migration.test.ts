@@ -14,6 +14,15 @@ const teamsTest = readFileSync(
   "utf8",
 );
 
+function functionBody(functionName: string): string {
+  const escapedName = functionName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = migration.match(
+    new RegExp(`create\\s+or\\s+replace\\s+function\\s+public\\.${escapedName}\\s*\\([\\s\\S]*?\\)\\s*(?:returns|language)[\\s\\S]*?as\\s+\\$\\$([\\s\\S]*?)\\$\\$;`, "iu"),
+  );
+  expect(match, `expected function body for ${functionName}`).not.toBeNull();
+  return match?.[1] ?? "";
+}
+
 describe("action attendance team leader integrity migration", () => {
   it("preserves historic single-leader data and rejects new writes through the compatibility field", () => {
     expect(migration).toContain("legacy_team_leader_mutation_disabled");
@@ -31,6 +40,16 @@ describe("action attendance team leader integrity migration", () => {
     expect(multipleLeadersTest).toContain("leader retry cannot change its member");
     expect(multipleLeadersTest).toContain("leader retry cannot change the requested responsibility");
     expect(multipleLeadersTest).toContain("batch retry cannot alter the requested exchange");
+  });
+
+  it("declares batch request payload variables in the batch function scope", () => {
+    const leaderSetter = functionBody("set_action_attendance_team_member_leader");
+    const batchMutation = functionBody("mutate_action_attendance_team_batch");
+
+    expect(leaderSetter).not.toMatch(/\bv_assignments\s+jsonb\b/iu);
+    expect(leaderSetter).not.toMatch(/\bv_revisions\s+jsonb\b/iu);
+    expect(batchMutation).toMatch(/declare[\s\S]*?\bv_assignments\s+jsonb\s*;/iu);
+    expect(batchMutation).toMatch(/declare[\s\S]*?\bv_revisions\s+jsonb\s*;/iu);
   });
 
   it("keeps moves and swaps transactional and does not award XP or create participation", () => {
