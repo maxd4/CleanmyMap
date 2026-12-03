@@ -52,6 +52,8 @@ describe("premium family palette", () => {
       expect(contrast(palette.primary, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
       expect(contrast("#F8FAFC", palette.dark)).toBeGreaterThanOrEqual(4.5);
     }
-    expect(getSurfacePaletteCssVariables("reseau")["--cmm-family-primary"]).toBe("#9D174D");
+    const sourceVariables = getSurfacePaletteCssVariables("reseau");
+    expect(sourceVariables["--cmm-page-family-primary"]).toBe("#9D174D");
+    expect(Object.keys(sourceVariables).every(name => name.startsWith("--cmm-page-family-"))).toBe(true);
   });
 });

@@ -58,11 +58,12 @@ export function resolvePageSurfacePalette(pathname: string | null | undefined): 
 export function getSurfacePaletteCssVariables(id: SurfacePaletteId): Record<string, string> {
   const palette = SURFACE_PALETTES[id];
   return {
-    "--cmm-family-primary": palette.primary,
-    "--cmm-family-deep": palette.deep,
-    "--cmm-family-soft": palette.soft,
-    "--cmm-family-tint": palette.tint,
-    "--cmm-family-accent": palette.accent,
-    "--cmm-family-dark": palette.dark,
+    // Keep source colors separate from the mode-resolved --cmm-family-* tokens.
+    "--cmm-page-family-primary": palette.primary,
+    "--cmm-page-family-deep": palette.deep,
+    "--cmm-page-family-soft": palette.soft,
+    "--cmm-page-family-tint": palette.tint,
+    "--cmm-page-family-accent": palette.accent,
+    "--cmm-page-family-dark": palette.dark,
   };
 }

@@ -47,19 +47,19 @@ describe("VibrantBackground palette lifecycle", () => {
     document.body.removeAttribute("style");
   });
 
-  it("renders a neutral page canvas and exposes family variables on body for standard routes", () => {
+  it("renders a neutral page canvas and exposes source family colors on body for standard routes", () => {
     act(() => {
       root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);
     });
 
     expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
     expect(document.body.dataset.cmmPagePalette).toBe("pilotage");
-    expect(document.body.style.getPropertyValue("--cmm-family-primary")).toBe("#9A3412");
-    expect(document.body.style.getPropertyValue("--cmm-family-deep")).toBe("#431407");
-    expect(document.body.style.getPropertyValue("--cmm-family-soft")).toBe("#FFF1E6");
-    expect(document.body.style.getPropertyValue("--cmm-family-tint")).toBe("#FED7AA");
-    expect(document.body.style.getPropertyValue("--cmm-family-accent")).toBe("#B88736");
-    expect(document.body.style.getPropertyValue("--cmm-family-dark")).toBe("#382016");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-primary")).toBe("#9A3412");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-deep")).toBe("#431407");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-soft")).toBe("#FFF1E6");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-tint")).toBe("#FED7AA");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-accent")).toBe("#B88736");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-dark")).toBe("#382016");
   });
 
   it("updates family variables when navigating between families and cleans up on standalone routes", () => {
@@ -74,7 +74,7 @@ describe("VibrantBackground palette lifecycle", () => {
     });
     expect(container?.querySelector(".cmm-page-canvas")).not.toBeNull();
     expect(document.body.dataset.cmmPagePalette).toBe("agir");
-    expect(document.body.style.getPropertyValue("--cmm-family-primary")).toBe("#047857");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-primary")).toBe("#047857");
 
     for (const exceptionRoute of ["/", "/accueil", "/explorer", "/sign-in", "/sign-up", "/prints/report"]) {
       mockPathname = "/dashboard";
@@ -89,7 +89,7 @@ describe("VibrantBackground palette lifecycle", () => {
       });
       expect(container?.querySelector(".cmm-page-canvas")).toBeNull();
       expect(document.body.dataset.cmmPagePalette).toBeUndefined();
-      expect(document.body.style.getPropertyValue("--cmm-family-primary")).toBe("");
+      expect(document.body.style.getPropertyValue("--cmm-page-family-primary")).toBe("");
     }
   });
 
@@ -124,6 +124,6 @@ describe("VibrantBackground palette lifecycle", () => {
     });
     root = null;
     expect(document.body.dataset.cmmPagePalette).toBeUndefined();
-    expect(document.body.style.getPropertyValue("--cmm-family-primary")).toBe("");
+    expect(document.body.style.getPropertyValue("--cmm-page-family-primary")).toBe("");
   });
 });

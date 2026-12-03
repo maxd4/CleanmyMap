@@ -75,6 +75,12 @@ describe("display mode preferences", () => {
     expect(displayModesCss).toContain('html[data-theme="dark"][data-display-mode="sobre"]');
     expect(displayModesCss).toContain("--cmm-family-primary: #475569;");
     expect(displayModesCss).toContain("--cmm-family-primary: #cbd5e1;");
+    expect(displayModesCss).toContain("--cmm-family-deep: #334155;");
+    expect(displayModesCss).toContain("--cmm-family-soft: #cbd5e1;");
+    expect(displayModesCss).toContain("--cmm-family-soft: #f1f5f9;");
+    expect(displayModesCss).toMatch(
+      /html:not\(\[data-display-mode="minimaliste"\]\):not\(\[data-display-mode="sobre"\]\) body\[data-cmm-page-palette\]\s*\{[\s\S]*?--cmm-family-primary:\s*var\(--cmm-page-family-primary\);/,
+    );
   });
 
   it("uses one global local system stack for sober mode", () => {

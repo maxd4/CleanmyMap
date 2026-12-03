@@ -7,6 +7,16 @@
    Présentation complète: couleurs de famille et enrichissements utiles
    ----------------------------------------------------------- */
 /* Aucune règle spécifique - le CSS par défaut s'applique */
+/* Les couleurs source restent sur body; seul le mode exhaustif les applique.
+   Minimaliste et sobre conservent leurs tokens neutres définis sur html. */
+html:not([data-display-mode="minimaliste"]):not([data-display-mode="sobre"]) body[data-cmm-page-palette] {
+  --cmm-family-primary: var(--cmm-page-family-primary);
+  --cmm-family-deep: var(--cmm-page-family-deep);
+  --cmm-family-soft: var(--cmm-page-family-soft);
+  --cmm-family-tint: var(--cmm-page-family-tint);
+  --cmm-family-accent: var(--cmm-page-family-accent);
+  --cmm-family-dark: var(--cmm-page-family-dark);
+}
 
 /* Les animations de célébration automatiques n'apportent pas d'information. */
 .cmm-gamification-celebrate,
@@ -85,8 +95,8 @@
 
 html[data-theme="dark"][data-display-mode="minimaliste"] {
   --cmm-family-primary: #cbd5e1;
-  --cmm-family-deep: #e2e8f0;
-  --cmm-family-soft: #1e293b;
+  --cmm-family-deep: #334155;
+  --cmm-family-soft: #cbd5e1;
   --cmm-family-tint: #334155;
   --cmm-family-accent: #94a3b8;
   --cmm-family-dark: #0f172a;
@@ -220,7 +230,7 @@ html[data-theme="dark"][data-display-mode="minimaliste"] {
 html[data-theme="dark"][data-display-mode="sobre"] {
   --cmm-family-primary: #f1f5f9;
   --cmm-family-deep: #e2e8f0;
-  --cmm-family-soft: #0b1220;
+  --cmm-family-soft: #f1f5f9;
   --cmm-family-tint: #1e293b;
   --cmm-family-accent: #cbd5e1;
   --cmm-family-dark: #020617;
