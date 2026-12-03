@@ -1341,7 +1341,7 @@
         "urlStates": [],
         "unresolvedQueryParams": [],
         "tabEvidence": [
-          "- **Navigation et paramètres** : la démonstration réutilise l’interface publique commune aux fiches d’événement : en-tête contextualisé, sélecteur Casual / World Cup et cinq vues `overview`, `teams`, `rankings`, `balance`, `information`. Les liens d’onglet et de division mettent à jour l’URL via les paramètres `tab`/`focus` et `division`. Sans vue explicite, l’aperçu est affiché ; sans division valide, Casual est sélectionnée par défaut et filtre les équipes, classements et bilan. Aucun lien ne déclenche de mutation et les classements affichent explicitement leur statut simulé et non officiel."
+          "- **Navigation et paramètres** : la démonstration réutilise l’interface publique commune aux fiches d’événement : en-tête contextualisé, sélecteur Casual / World Cup et cinq sections `overview`, `teams`, `rankings`, `balance`, `information`, montées simultanément (ce ne sont pas des panneaux mutuellement exclusifs). Les liens d’onglet définissent `tab` et une ancre de section; les liens de division définissent `division` et conservent l’onglet actif. En lecture, `focus` reste accepté en compatibilité et sélectionne un onglet seulement lorsque `tab` est absent; il ne correspond pas au paramètre utilisé par ces liens de navigation. Sans onglet ou focus reconnu, l’aperçu est sélectionné ; sans division valide, Casual est sélectionnée par défaut et filtre les équipes, classements et bilan. Aucun lien ne déclenche de mutation et les classements affichent explicitement leur statut simulé et non officiel."
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
@@ -1384,7 +1384,7 @@
           "queryVariants": [],
           "anchors": [],
           "ownerTabEvidence": [
-            "- **Navigation et paramètres** : la démonstration réutilise l’interface publique commune aux fiches d’événement : en-tête contextualisé, sélecteur Casual / World Cup et cinq vues `overview`, `teams`, `rankings`, `balance`, `information`. Les liens d’onglet et de division mettent à jour l’URL via les paramètres `tab`/`focus` et `division`. Sans vue explicite, l’aperçu est affiché ; sans division valide, Casual est sélectionnée par défaut et filtre les équipes, classements et bilan. Aucun lien ne déclenche de mutation et les classements affichent explicitement leur statut simulé et non officiel."
+            "- **Navigation et paramètres** : la démonstration réutilise l’interface publique commune aux fiches d’événement : en-tête contextualisé, sélecteur Casual / World Cup et cinq sections `overview`, `teams`, `rankings`, `balance`, `information`, montées simultanément (ce ne sont pas des panneaux mutuellement exclusifs). Les liens d’onglet définissent `tab` et une ancre de section; les liens de division définissent `division` et conservent l’onglet actif. En lecture, `focus` reste accepté en compatibilité et sélectionne un onglet seulement lorsque `tab` est absent; il ne correspond pas au paramètre utilisé par ces liens de navigation. Sans onglet ou focus reconnu, l’aperçu est sélectionné ; sans division valide, Casual est sélectionnée par défaut et filtre les équipes, classements et bilan. Aucun lien ne déclenche de mutation et les classements affichent explicitement leur statut simulé et non officiel."
           ]
         },
         "sideEffects": "read-only capture; do not submit forms or execute business mutations"
@@ -1804,7 +1804,7 @@
       "ownerFiche": "./routes/02-agir/spogomi-assistance/spogomi-assistance-README.md",
       "runtimeSource": "apps/web/src/app/(app)/spogomi/assistance/page.tsx",
       "indexLine": 247,
-      "accessDescription": "`protected` ; invitation explicite et session contrôlée côté serveur",
+      "accessDescription": "`clerk-context` ; explication générale publique ; transmission avec session authentifiée et invitation valide",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
       "compatibilityRender": false,
@@ -4238,17 +4238,23 @@
           "expected": "owner-fiche default view"
         },
         "queryVariants": [
-          "moderation=signalements"
+          "moderation=signalements",
+          "tab=advanced",
+          "tab=tools"
         ],
         "anchors": [
           "workflow-administration"
         ],
         "urlStates": [
-          "?moderation=signalements#workflow-administration"
+          "?moderation=signalements#workflow-administration",
+          "?tab=advanced",
+          "?tab=tools"
         ],
         "unresolvedQueryParams": [],
         "tabEvidence": [
+          "- **Rôles effectifs** : seuls les rôles actifs `admin` et `max` ouvrent `/admin`. Le serveur lit d'abord la session, vérifie le rôle actif via `getCurrentUserIdentity()` / `isAdminLikeProfile()`, puis charge uniquement les sources correspondant à l'onglet sélectionné.",
           "- Les cinq vues communes sont Synthèse, Modération, Boîte créateur, Journal, Outils ; Administration avancée est réservée au rôle actif max. Seule la vue sélectionnée est montée. Synthèse : alerte, quatre KPI et files ; Modération : workflow guidé et confirmations existantes ; Outils : accès techniques et profils. Les URLs de preset signalements et les anciennes ancres restent compatibles. Les saisies non confirmées restent volatiles ; aucune persistance locale de payload sensible ; le changement d’onglet est bloqué avec alerte lorsqu’une mutation de modération ou d’import est `pending`.",
+          "Dans Outils (`/admin?tab=tools`), admin et max ont les CTA Feature flags, XP Audit, Relations institutionnelles, Revue des partenaires, Banque de quiz et Services & santé. Dans Avancé (`/admin?tab=advanced`), les CTA Contrôle système et Brigade Verte sont réservés au rôle actif max. Chaque destination conserve son propre contrôle serveur ; ces liens ne confèrent aucune permission. Le cockpit vérifie session puis rôle actif avant de lire les sources propres à l'onglet. `/admin/godmode` autonome n'est pas modifié par ce lot.",
           "- tabs"
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
@@ -4602,6 +4608,7 @@
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "- **Point d'entrée** : lien « Services & santé » dans l’onglet Outils (`/admin?tab=tools`) du cockpit `/admin` ; URL directe également disponible sous le même contrôle d'accès.",
+          "- **CTA** : depuis `/admin?tab=tools`, « Services & santé » ; URL directe `/admin/services` soumise au même contrôle.",
           "- tabs"
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
@@ -4646,6 +4653,7 @@
           "anchors": [],
           "ownerTabEvidence": [
             "- **Point d'entrée** : lien « Services & santé » dans l’onglet Outils (`/admin?tab=tools`) du cockpit `/admin` ; URL directe également disponible sous le même contrôle d'accès.",
+            "- **CTA** : depuis `/admin?tab=tools`, « Services & santé » ; URL directe `/admin/services` soumise au même contrôle.",
             "- tabs"
           ]
         },
