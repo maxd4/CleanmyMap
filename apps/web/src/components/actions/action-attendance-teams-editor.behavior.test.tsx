@@ -104,6 +104,7 @@ describe("ActionAttendanceTeamsEditor", () => {
     expect(mounted.querySelector('[aria-label="Coorganisateur"]')).not.toBeNull();
     const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
     await act(async () => { menu.open = true; await Promise.resolve(); });
+    expect(mounted.querySelector<HTMLInputElement>('input[aria-label="Coorganisateur — Alice"]')?.checked).toBe(true);
     const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Référent pesée — Alice"]')!;
     await act(async () => { role.click(); await Promise.resolve(); });
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "field_roles_set", entryId: "a", expectedRevision: 1, roleCodes: ["equipment_lead", "weighing_lead"] }));

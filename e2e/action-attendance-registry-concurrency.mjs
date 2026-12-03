@@ -13,6 +13,8 @@ const restoreWriterAName = "attendance-registry-restore-a";
 const restoreWriterBName = "attendance-registry-restore-b";
 const batchWriterAName = "attendance-registry-batch-writer-a";
 const batchWriterBName = "attendance-registry-batch-writer-b";
+const roleWriterAName = "attendance-registry-role-writer-a";
+const roleWriterBName = "attendance-registry-role-writer-b";
 const run = (sql, timeoutMs = 15_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -92,6 +94,35 @@ try {
 
   const final = await run(`select display_label || ':' || revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id = e.action_id and entry_id = e.id and operation = 'rename') from public.action_attendance_entries e where e.id = '${entryId}'::uuid;`);
   assert.equal(final.stdout.trim(), "Winner:2:1", "only the winning update and its audit record must persist");
+
+  const roleWriterA = run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-role-a"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select set_config('application_name', '${roleWriterAName}', true);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 2, array['equipment_lead'], 'attendance-role-a', '33333333-3333-4333-8333-333333333410'::uuid);
+    select pg_sleep(1.5);
+    commit;
+  `);
+  await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${roleWriterAName}' and state = 'active' and wait_event = 'PgSleep') then 'ROLE_A_LOCKED' else 'ROLE_A_NOT_LOCKED' end;`, "ROLE_A_LOCKED");
+  const roleWriterB = run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-role-b"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select set_config('application_name', '${roleWriterBName}', true);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 2, array['weighing_lead'], 'attendance-role-b', '33333333-3333-4333-8333-333333333411'::uuid);
+    commit;
+  `);
+  await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${roleWriterBName}' and wait_event_type = 'Lock') then 'ROLE_B_WAITING' else 'ROLE_B_NOT_WAITING' end;`, "ROLE_B_WAITING");
+  await roleWriterA;
+  let staleRoleFailure;
+  try { await roleWriterB; } catch (error) { staleRoleFailure = error; }
+  assert.ok(staleRoleFailure, "the second concurrent role replacement must fail after the first commits");
+  assert.match(`${staleRoleFailure.message ?? ""}\n${staleRoleFailure.stderr ?? ""}\n${staleRoleFailure.stdout ?? ""}`, /40001|action_attendance_entry_revision_conflict/i);
+  const roleFinal = await run(`select (select string_agg(role_code, ',') from public.action_field_role_assignments where action_id=e.action_id and attendance_entry_id=e.id and assignment_status='active') || ':' || e.revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id=e.action_id and entry_id=e.id and operation='field_roles_set') from public.action_attendance_entries e where e.id='${entryId}'::uuid;`);
+  assert.equal(roleFinal.stdout.trim(), "equipment_lead:3:1", "one role replacement, revision and audit must persist");
 
   await run(`
     begin;
@@ -189,7 +220,7 @@ try {
   assert.match(`${batchStaleFailure.message ?? ""}\n${batchStaleFailure.stderr ?? ""}\n${batchStaleFailure.stdout ?? ""}`, /40001|revision_conflict/i);
   const batchFinal = await run(`select count(m.entry_id)::text || ':' || t.revision::text || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id=t.action_id and operation='member_assign_many') from public.action_attendance_teams t left join public.action_attendance_team_members m on m.team_id=t.id and m.action_id=t.action_id where t.id='${batchTeamId}'::uuid group by t.action_id,t.revision;`);
   assert.equal(batchFinal.stdout.trim(), "1:2:1", "one concurrent batch, one revision and one audit persist");
-  console.log("EXECUTED_DB_CONTRACT: Attendance registry retry, entry reactivation uniqueness, revision conflict and atomic batch-team concurrency passed.");
+  console.log("EXECUTED_DB_CONTRACT: Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed.");
 } finally {
   await run(cleanup);
 }

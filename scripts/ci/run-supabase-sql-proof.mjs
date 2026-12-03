@@ -53,7 +53,7 @@ const CONTRACT_MARKERS = new Map([
 
 const MULTISESSION_PROOFS = new Map([
   ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
-  ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, two-session revision conflict and explicit reactivation uniqueness passed\./],
+  ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed\./],
   ["e2e/action-attendance-teams-concurrency.mjs", /Action attendance team idempotency and two-session revision conflict passed\./],
   ["e2e/action-role-attestation-concurrency.mjs", /Role attestation concurrent correction contract passed\./],
   ["e2e/action-collection-concurrency.mjs", /Action collection count write serialization and concurrency contract passed\./],
@@ -78,6 +78,18 @@ const MULTISESSION_PROOFS = new Map([
 // references. A test may read shared tables without owning every contract on
 // those tables; only declared objects participate in migration selection.
 export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/action-attendance-multiple-team-leaders.pgtap.sql", [
+    "public.action_field_role_assignments",
+    "public.reconcile_action_field_roles_for_entry",
+    "public.set_action_attendance_entry_field_roles",
+  ]],
+  ["apps/web/supabase/tests/action-field-roles-server-boundary.pgtap.sql", [
+    "public.assign_action_field_roles",
+  ]],
+  ["e2e/action-attendance-registry-concurrency.mjs", [
+    "public.action_field_role_assignments",
+    "public.set_action_attendance_entry_field_roles",
+  ]],
   ["apps/web/supabase/tests/action-equipment-needs.pgtap.sql", [
     "private.can_manage_action_equipment",
     "public.set_action_equipment_commitment",

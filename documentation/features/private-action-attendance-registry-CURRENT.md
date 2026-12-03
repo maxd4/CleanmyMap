@@ -248,3 +248,11 @@ libres et les homonymes restent indépendants. La participation finale confirmé
 garde sa source et son parcours distincts. Les anciennes affectations de rôles
 `organizer_primary` et `coorganizer` et leurs attestations restent lisibles,
 mais ces valeurs ne sont plus proposées comme missions opérationnelles.
+
+Les responsabilités opérationnelles ont pour owner l’affectation à l’entrée du
+registre, y compris après association ultérieure d’un compte. Leur remplacement
+ne révoque que les rôles opérationnels sélectionnés. Les chefs restent portés
+par les membres de l’équipe, les coorganisateurs authentifiés par
+`action_organizers`, et les coorganisateurs anonymes par les seules affectations
+prévisionnelles. L’ancienne écriture par compte est retirée ; les anciennes
+affectations et attestations restent conservées pour les lecteurs historiques.

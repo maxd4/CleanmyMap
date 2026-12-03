@@ -638,10 +638,10 @@ export const actionsAuthorizationContract = {
       evidenceScope: "module",
     },
     PUT: {
-      expected: "Confirmed volunteer replaces own roles, or authorized manager replaces roles only for a confirmed participant",
+      expected: "Legacy per-account role replacement is retired; operational assignments can only be changed on attendance entries in the authorized registry",
       dimensions: ["authentication", "business permission", "ownership"],
-      actual: "requireActionRequestAccess + resolveActionFieldRoleAccess + confirmed registration check + service-only assign_action_field_roles RPC",
-      evidence: ["requireActionRequestAccess", "resolveActionFieldRoleAccess", "readActionRegistrationRecord", "replaceActionFieldRoles"],
+      actual: "requireActionRequestAccess + explicit 409 response; attendance registry is the sole operational role write path",
+      evidence: ["requireActionRequestAccess", "attendance-registry", "set_action_attendance_entry_field_roles"],
     },
   },
   "actions/[actionId]/field-roles/transfer": {
