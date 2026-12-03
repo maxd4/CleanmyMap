@@ -155,8 +155,7 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
           context.fillStyle = "not-a-valid-css-color";
           const invalidColorRetainedSentinel = context.fillStyle === sentinel;
           const rgb = (value: string) => {
-            context.fillStyle = "#000";
-            context.fillStyle = value;
+            context.fillStyle = CSS.supports("color", value) ? value : "#000";
             const normalized = context.fillStyle;
             if (normalized.startsWith("#")) {
               const hex = normalized.slice(1);
@@ -169,6 +168,7 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
               ? components.map((component) => component * 255)
               : components;
           };
+          const invalidColorUsesBlackFallback = rgb("not-a-valid-css-color").every((channel) => channel === 0);
           const luminance = ([r = 0, g = 0, b = 0]: number[]) => {
             const channel = (component: number) => {
               const normalized = component / 255;
@@ -184,12 +184,13 @@ test.describe("LEARN-1 — réception navigateur Vulgarisation", () => {
             const textLum = luminance(textColor);
             return (Math.max(bgLum, textLum) + 0.05) / (Math.min(bgLum, textLum) + 0.05);
           }));
-          return { ratio, invalidColorRetainedSentinel };
+          return { ratio, invalidColorRetainedSentinel, invalidColorUsesBlackFallback };
       });
       const ratio = measurement.ratio;
       ratios.push(ratio);
       expect(ratio, `rendered heading contrast ${theme}/${mode}`).toBeGreaterThanOrEqual(4.5);
       expect(measurement.invalidColorRetainedSentinel, "invalid canvas colors must not reuse an uninitialized fillStyle").toBe(true);
+      expect(measurement.invalidColorUsesBlackFallback, "invalid computed colors must use the black fallback").toBe(true);
     };
 
     for (const [mode, label] of [["exhaustif", "Exhaustif"], ["minimaliste", "Minimaliste"], ["sobre", "Sobre"]]) {

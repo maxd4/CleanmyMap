@@ -260,7 +260,6 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
     fs.writeFileSync(path.join(root, "foreign.txt"), "temporary foreign change\n");
     git(["add", "--", "foreign.txt"]);
     git(["commit", "--quiet", "-m", "foreign add"]);
-    const foreignAddSha = git(["rev-parse", "HEAD"]);
     fs.rmSync(path.join(root, "foreign.txt"));
     fs.writeFileSync(path.join(root, "lot-b.md"), "lot b\n");
     git(["add", "--", "lot-b.md"]);

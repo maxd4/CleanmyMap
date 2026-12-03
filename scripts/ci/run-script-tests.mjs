@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import ts from "typescript";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { COVERAGE_ENFORCEMENT_SUSPENDED } from "../checks/coverage-policy.mjs";
+import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -391,7 +391,7 @@ if (isDirectExecution) {
   const selectionStartedAt = performance.now();
   const mode = String(process.env.CMM_NODE_TEST_MODE ?? "FULL").toUpperCase();
   let selectedFiles = allFiles;
-  if (mode === "DEVELOPMENT" && COVERAGE_ENFORCEMENT_SUSPENDED) {
+  if (mode === "DEVELOPMENT" && COVERAGE_ENFORCEMENT_POLICY.suspension.active) {
     try {
       const selected = selectDevelopmentScriptTests({
         allFiles,

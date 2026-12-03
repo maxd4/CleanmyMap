@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 
 import {
-  getVitestFiles,
-  isDependencyAuditRelevantFile,
   isDependencyGraphRelevantFile,
   isBuildRelevantFile,
   isWebRelevantFile,
@@ -21,9 +19,6 @@ export const VALIDATION_MODE_BUDGETS = Object.freeze({
   DEPLOY: 900,
   FULL: null,
 });
-
-const SECURITY_GROUP_FILES = new Set(getVitestFiles({ groups: ["security"] }));
-const REGRESSION_GROUP_FILES = new Set(getVitestFiles({ groups: ["regression"] }));
 
 function normalizePath(file) {
   return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -865,7 +860,6 @@ export function createModeValidationPlan({
       deploySmokeRelevant: false,
       scriptsRelevant: false,
       architectureImportRelevant: false,
-      deploySmokeRelevant: false,
     });
   }
   const checks = [];

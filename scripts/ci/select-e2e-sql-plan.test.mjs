@@ -8,8 +8,6 @@ import {
   FULL_COMPATIBILITY_PROJECTS,
   isLocalOnlyE2eSpec,
   matchCiProjectsForFile,
-  matchCiScenariosForFile,
-  matchCiSpecsForFile,
 } from "./e2e-project-catalog.mjs";
 import {
   computeContentDigest,
@@ -18,7 +16,7 @@ import {
   planE2eAndSql,
   resolveCandidateSha,
 } from "./select-e2e-sql-plan.mjs";
-import { proofFilesForMigration, readLocalMigrations } from "./supabase-migration-preflight.mjs";
+import { proofFilesForMigration, readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
 import {
   assertUnmappedSpecsExecutedInReport,
   buildPersistentPlaywrightArgs,
@@ -260,6 +258,9 @@ test("risk-classified ordinary migrations skip PostgreSQL replay and sensitive m
   const analyses = readLocalMigrations();
   const mapAnalysis = analyses.find((analysis) => migration.endsWith(analysis.file));
   assert.equal(mapAnalysis.riskClass, "SENSITIVE");
+  const canonicalProofPlan = resolveSqlProofPlan([mapAnalysis]);
+  assert.deepEqual(canonicalProofPlan.missingTargets, []);
+  assert.deepEqual(canonicalProofPlan.requiredTargets, proofFilesForMigration(mapAnalysis).sort());
   const mapPlan = planE2eAndSql({
     eventName: "push",
     changedFiles: [migration],

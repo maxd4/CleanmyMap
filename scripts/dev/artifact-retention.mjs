@@ -166,7 +166,6 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
   if (rawTargets.length && !unsafeRaw.length) {
     try {
       const trees = rawTargets.map((relative) => treeInfo(root, relative));
-      const newest = Math.max(...trees.map((tree) => tree.newestMtime));
       const refs = rawTargets.some((relative) => references.includes(relative));
       if (refs) diagnostics.push("PLAYWRIGHT_REPORTS_REFERENCED");
       else if (trees.some((tree) => tree.files.some((file) => isTracked(file.relativePath, tracked)))) diagnostics.push("PLAYWRIGHT_REPORTS_TRACKED");

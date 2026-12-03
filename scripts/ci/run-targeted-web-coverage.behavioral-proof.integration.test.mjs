@@ -45,7 +45,6 @@ test("runner produces an execution-bound proof that its consumer reuses without 
   const modulesTarget = path.resolve("node_modules");
   fs.symlinkSync(modulesTarget, path.join(root, "node_modules"), "junction");
   const runtimePath = "src/lib/sample.ts";
-  const testPath = "apps/web/src/lib/sample.test.ts";
   const reportPath = path.join(root, "apps/web/coverage/coverage-related-results.json");
   const vitestCli = path.join(modulesTarget, "vitest/vitest.mjs");
   let vitestRuns = 0;

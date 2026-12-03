@@ -350,7 +350,6 @@ async function main() {
       candidateSha: sha,
       baseRef: evidence.baseRef,
       changedFiles: evidence.validationFiles ?? evidence.changedFiles,
-      validateWebInventory: evidence.validationScope === "WEB_INVENTORY",
       publicationReference: evidence.publicationReference,
       dependencyGraphChanged: evidence.dependencyGraphChanged === true,
       bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",

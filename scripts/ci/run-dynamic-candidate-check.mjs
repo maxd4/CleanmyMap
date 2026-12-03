@@ -10,7 +10,6 @@ import {
   createCandidateMaterialization,
 } from "./candidate-lifecycle.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
 import { isHeavyValidationCommand, withHeavyValidationCampaign } from "./validation-campaign-lock.mjs";
 
 const DEPENDENCY_MANIFESTS = Object.freeze([

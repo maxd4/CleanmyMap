@@ -727,7 +727,7 @@ export function estimatePersonalAiFootprint(
         ? "E_site mesurée directement ; aucun PUE supplémentaire"
         : input.energyMeasurement?.boundary === "LOCAL_WALL"
           ? "E_locale,prise = énergie mesurée à la prise ; part incrémentale inconnue sans puissance à vide"
-          : "E_site = E_IT mesurée × PUE"
+          : "E_site = E_IT mesurée × PUE";
   } else if (typeof input.measuredEnergyKwh === "number" && executionEnv === "local_device") {
     formulaTrace = "NA (mesure locale historique sans frontière énergétique qualifiée)";
   } else if (typeof input.measuredEnergyKwh === "number") {

@@ -10,13 +10,6 @@ async function readRepoFile(relativePath) {
   return readFile(path.join(repoRoot, relativePath), "utf8");
 }
 
-function sectionMatching(document, headingPattern, label) {
-  const match = headingPattern.exec(document);
-  assert.ok(match, `missing governance section: ${label}`);
-  const section = document.slice(match.index + match[0].length);
-  return section.split(/^## /m, 1)[0];
-}
-
 test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratchets", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");

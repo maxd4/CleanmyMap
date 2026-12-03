@@ -131,7 +131,6 @@ test("merge attribution checks only conflict resolutions, not paths inherited fr
   fs.writeFileSync(path.join(root, "local.md"), "local\n");
   git(root, ["add", "."]);
   git(root, ["commit", "--quiet", "-m", "local lot"]);
-  const local = git(root, ["rev-parse", "HEAD"]);
   git(root, ["checkout", "--quiet", "-b", "remote-lot", base]);
   fs.writeFileSync(path.join(root, "remote.md"), "remote\n");
   git(root, ["add", "."]);
