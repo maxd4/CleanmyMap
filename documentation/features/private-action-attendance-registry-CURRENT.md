@@ -55,8 +55,13 @@ Après sauvegarde, le registre privé crée des emplacements prévisionnels
 inconnus, stables par action, structure et ordinal. Ils n’ont aucun compte lié
 et ne créent ni inscription confirmée, ni présence, ni participation finale.
 Une réduction d’effectif ne retire que les emplacements encore vierges; une
-entrée renommée, liée, pointée ou déplacée est conservée. L’affectation à une
-structure et les mutations d’équipes vérifient l’autorisation côté serveur,
+entrée renommée, liée, pointée ou déplacée est conservée. Une entrée dont la
+catégorie a été explicitement choisie (`demographic_category_source =
+'organizer'`) reste également active après une baisse d’effectif ou le retrait
+de sa structure. Elle demeure un emplacement prévisionnel tant qu’elle n’est
+pas pointée; une catégorie ne prouve jamais une présence. Une hausse ultérieure
+réutilise l’identifiant stable des autres emplacements retirés.
+L’affectation à une structure et les mutations d’équipes vérifient l’autorisation côté serveur,
 révision, portée de l’action, idempotence et audit. Une équipe peut mélanger
 plusieurs structures; la structure et l’équipe restent deux relations
 distinctes.
@@ -80,6 +85,22 @@ inconnues ou absentes ne sont pas assimilés à des données démographiques
 observées. Les anciennes compositions action restent inchangées; les nouvelles
 catégories ne créent pas une seconde saisie de totaux ni une participation
 finale.
+
+La synchronisation des effectifs ignore désormais les entrées de source
+`organizer` dans les suppressions automatiques, tant pour une réduction
+d’effectif que pour le retrait d’une structure coorganisatrice. La migration
+forward-only `20261204000001_action_attendance_protect_explicit_categories.sql`
+remplace uniquement les deux fonctions de synchronisation existantes.
+
+La couverture PostgreSQL comportementale est dans
+`apps/web/supabase/tests/action-attendance-demographic-categories.pgtap.sql` :
+attribution individuelle et groupée, catégories historiques inconnues,
+conflits de révision et rollback complet, idempotence, isolation par action,
+droits serveur, réconciliation baisse/hausse, retrait de structure, rétention
+des audits et distinction entre emplacements prévisionnels, catégories
+explicites et présence observée. Le typecheck couvre aussi les gardes de
+validation du batch API; les tests ciblés de route vérifient le rejet des
+tableaux manquants.
 
 La mise à jour individuelle conserve la révision optimiste et l’audit du
 registre. L’attribution groupée utilise une seule transaction, vérifie toutes

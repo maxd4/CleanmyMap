@@ -24,7 +24,17 @@ vi.mock("@/lib/authz", () => ({ getCurrentUserIdentity: mocks.identity }));
 vi.mock("@/lib/actions/participation/organizers", () => ({ loadActionOrganizerRowsForAction: mocks.organizers }));
 vi.mock("@/lib/actions/permissions", () => ({ canManageAction: mocks.canManage }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: mocks.client }));
-vi.mock("@/lib/actions/participation/attendance-registry", () => ({ listActionAttendanceEntries: mocks.list, listActionAttendanceTeams: mocks.listTeams, mutateActionAttendanceEntry: mocks.mutate, mutateActionAttendanceTeam: mocks.mutateTeam, mutateActionAttendanceTeamBatch: mocks.mutateTeamBatch, mutateActionAttendanceDemographicBatch: mocks.mutateDemographicBatch, assignActionAttendanceStructure: mocks.assignStructure }));
+vi.mock("@/lib/actions/participation/attendance-registry", () => ({
+  listActionAttendanceEntries: mocks.list,
+  listActionAttendanceTeams: mocks.listTeams,
+  mutateActionAttendanceEntry: mocks.mutate,
+  mutateActionAttendanceTeam: mocks.mutateTeam,
+  mutateActionAttendanceTeamBatch: mocks.mutateTeamBatch,
+  mutateActionAttendanceDemographicBatch: mocks.mutateDemographicBatch,
+  assignActionAttendanceStructure: mocks.assignStructure,
+  isAttendanceRegistryOperation: (operation: string) => new Set(["add", "rename", "delete", "link", "mark", "category_set"]).has(operation),
+  isAttendanceTeamOperation: (operation: string) => new Set(["team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]).has(operation),
+}));
 vi.mock("@/lib/actions/participation/registration-records", () => ({ loadActionRegistrationProjectionForAction: mocks.registrations }));
 vi.mock("@clerk/nextjs/server", () => ({ clerkClient: mocks.clerk }));
 
@@ -143,6 +153,21 @@ describe("private action attendance registry routes", () => {
     }), context);
     expect(grouped.status).toBe(200);
     expect(mocks.mutateDemographicBatch).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", actorClerkId: "clerk-manager", requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", assignments: categoryAssignments }));
+  });
+
+  it("rejects missing assignment arrays before invoking either batch RPC", async () => {
+    const teamResponse = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10036", operation: "member_assign_many" }),
+    }), context);
+    const demographicResponse = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10037", operation: "category_set_many" }),
+    }), context);
+    expect(teamResponse.status).toBe(400);
+    expect(demographicResponse.status).toBe(400);
+    expect(mocks.mutateTeamBatch).not.toHaveBeenCalled();
+    expect(mocks.mutateDemographicBatch).not.toHaveBeenCalled();
   });
 
   it("returns teams in the same authorized, private registry snapshot", async () => {

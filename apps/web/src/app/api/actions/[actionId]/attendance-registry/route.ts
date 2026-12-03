@@ -5,7 +5,7 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
-import { assignActionAttendanceStructure, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
@@ -112,7 +112,7 @@ export async function POST(request: Request, context: Context) {
   const parsed = mutationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return privateJson({ error: "Paramètres invalides.", details: parsed.error.flatten().fieldErrors }, 400);
   const input = parsed.data;
-  const teamOperation = input.operation.startsWith("team_") || input.operation === "member_assign" || input.operation === "member_assign_many" || input.operation === "leader_set";
+  const teamOperation = isAttendanceTeamOperation(input.operation);
   if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "category_set", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
     return privateJson({ error: "Les paramètres de cette opération sont incomplets." }, 400);
   }
@@ -135,22 +135,26 @@ export async function POST(request: Request, context: Context) {
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
     const clerkUserId = input.clerkUserId?.trim();
     if (input.operation === "category_set_many") {
+      const assignments = input.categoryAssignments;
+      if (!assignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
       const demographicMutation = await mutateActionAttendanceDemographicBatch(access.supabase, {
         actionId: access.action.id,
         actorClerkId: auth.userId,
         requestId: input.requestId,
-        assignments: input.categoryAssignments!,
+        assignments,
       });
       return privateJson({ demographicMutation });
     }
     if (input.operation === "assign_structure") {
-      if (input.structureKey === undefined) return privateJson({ error: "La structure de destination est requise." }, 400);
+      const entryId = input.entryId;
+      const expectedRevision = input.expectedRevision;
+      if (input.structureKey === undefined || !entryId || expectedRevision == null) return privateJson({ error: "La structure et l’entrée de destination sont requises." }, 400);
       const entry = await assignActionAttendanceStructure(access.supabase, {
         actionId: access.action.id,
         actorClerkId: auth.userId,
         requestId: input.requestId,
-        entryId: input.entryId!,
-        expectedRevision: input.expectedRevision!,
+        entryId,
+        expectedRevision,
         structureKey: input.structureKey,
       });
       return privateJson({ entry });
@@ -168,14 +172,16 @@ export async function POST(request: Request, context: Context) {
     if (clerkUserId) payload.clerk_user_id = clerkUserId;
     if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
     if (input.demographicCategory) payload.demographic_category = input.demographicCategory;
-    if (teamOperation) {
+    if (isAttendanceTeamOperation(input.operation)) {
       if (input.operation === "member_assign_many") {
+        const assignments = input.assignments;
+        if (!assignments?.length) return privateJson({ error: "Sélectionnez au moins un membre." }, 400);
         const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
           actionId: access.action.id,
           actorClerkId: auth.userId,
           requestId: input.requestId,
           expectedRevisions: input.expectedRevisions,
-          assignments: input.assignments,
+          assignments,
         });
         return privateJson({ teamMutation });
       }
@@ -183,7 +189,7 @@ export async function POST(request: Request, context: Context) {
         actionId: access.action.id,
         actorClerkId: auth.userId,
         requestId: input.requestId,
-        operation: input.operation as "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set",
+        operation: input.operation,
         teamId: input.teamId,
         entryId: input.entryId,
         targetTeamId: input.targetTeamId,
@@ -192,11 +198,12 @@ export async function POST(request: Request, context: Context) {
       });
       return privateJson({ teamMutation });
     }
+    if (!isAttendanceRegistryOperation(input.operation)) return privateJson({ error: "Cette opération du registre n’est pas reconnue." }, 400);
     const entry = await mutateActionAttendanceEntry(access.supabase, {
       actionId: access.action.id,
       actorClerkId: auth.userId,
       requestId: input.requestId,
-      operation: input.operation as "add" | "rename" | "delete" | "link" | "mark" | "category_set",
+      operation: input.operation,
       entryId: input.entryId,
       expectedRevision: input.expectedRevision,
       payload,

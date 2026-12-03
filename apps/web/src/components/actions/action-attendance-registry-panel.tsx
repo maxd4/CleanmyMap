@@ -13,9 +13,10 @@ import { ActionRoleAttestationsPanel } from "./action-role-attestations-panel";
 import { ActionFormEditorsPanel } from "./action-form-editors-panel";
 import { ActionEquipmentNeedsPanel } from "./action-equipment-needs-panel";
 import { AttendanceDemographicBadge, AttendanceDemographicCategoryButtons } from "./attendance-demographic-category";
-import type { AttendanceDemographicCategory } from "@/lib/actions/participation/attendance-demographics";
+import type { AttendanceDemographicCategory, AttendanceDemographicCounts } from "@/lib/actions/participation/attendance-demographics";
 
 const STATUS_LABELS = { unknown: "À confirmer", present: "Présent", absent: "Absent" } as const;
+const EMPTY_DEMOGRAPHIC_COUNTS: AttendanceDemographicCounts = { childrenCount: 0, adultCount: 0, retiredCount: 0 };
 
 type AttendanceRegistryMode = "preparation" | "day" | "bilan";
 
@@ -108,9 +109,9 @@ export function ActionAttendanceRegistryPanel({ actionId, mode }: { actionId: st
   const declaredTotal = snapshot?.declared.total;
   const gap = declaredTotal === null || declaredTotal === undefined ? null : declaredTotal - counts.present;
   const demographics = snapshot?.demographics ?? {
-    categorized: { childrenCount: 0, adultCount: 0, retiredCount: 0 },
+    categorized: EMPTY_DEMOGRAPHIC_COUNTS,
     forecastDefaultAdult: 0,
-    observed: { child: 0, adult: 0, retired: 0 },
+    observed: EMPTY_DEMOGRAPHIC_COUNTS,
   };
   return <div className="space-y-4"><ActionEquipmentNeedsPanel actionId={actionId} authenticated /><CmmCard as="section" tone="violet" variant="outlined" size="md" data-testid={`action-attendance-registry-${mode}`}>
     <div className="space-y-4">

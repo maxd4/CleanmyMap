@@ -1,9 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 
-export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "link" | "mark";
+export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "link" | "mark" | "category_set";
 export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set";
 export type AttendanceTeamBatchAssignment = { entryId: string; targetTeamId: string | null };
+
+export function isAttendanceRegistryOperation(operation: string): operation is AttendanceRegistryOperation {
+  return operation === "add" || operation === "rename" || operation === "delete" || operation === "link" || operation === "mark" || operation === "category_set";
+}
+
+export function isAttendanceTeamOperation(operation: string): operation is AttendanceTeamOperation {
+  return operation === "team_create" || operation === "team_rename" || operation === "team_delete" || operation === "member_assign" || operation === "member_assign_many" || operation === "leader_set";
+}
 
 export type AttendanceRegistryMutation = {
   actionId: string;
