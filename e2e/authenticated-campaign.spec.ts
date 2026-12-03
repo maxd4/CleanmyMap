@@ -68,6 +68,8 @@ test.afterAll(async () => {
 
 test("authenticated standard action creation stays usable on desktop and mobile", async ({ page }) => {
   const runs: Array<{ viewport: string; durationMs: number; interactions: number }> = [];
+  await page.goto("/");
+  await signIn(page);
 
   for (const viewport of [
     { name: "desktop", width: 1280, height: 900 },
@@ -76,8 +78,6 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const startedAt = Date.now();
     let interactions = 0;
-    await page.goto("/");
-    await signIn(page);
     await page.goto("/actions/new");
     await dismissRejectedCookieBanner(page);
     await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
