@@ -822,6 +822,7 @@ async function runProof(record, command, args, validate, commandRunner = runComm
           "-X",
           "-v", "ON_ERROR_STOP=1",
           "-v", "VERBOSITY=verbose",
+          "-c", "SET search_path = extensions, public",
           "-A", "-t",
           "-f", resolve(repositoryRoot, record.path),
           resolveLocalDbUrl(),
