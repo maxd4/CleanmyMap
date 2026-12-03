@@ -48,6 +48,58 @@ describe("/api/geo/address-suggestions", () => {
     expect(fetchMock.mock.calls[1]?.[0]).toContain("countrycode=fr");
   });
 
+  it("biases both providers with a coarse browser position and puts named places before their address", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ x: 2.3376, y: 48.8606, fulltext: "Place Charles de Gaulle, 75008 Paris", names: ["Arc de Triomphe"], city: "Paris", kind: "monument", poiType: ["monument"] }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{ geometry: { coordinates: [2.295, 48.8738] }, properties: { name: "Tour Eiffel", street: "Avenue Anatole France", housenumber: "5", postcode: "75007", city: "Paris", country: "France", countrycode: "fr", osm_value: "attraction" } }] }) });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Tour%20Eiffel&country=FR&lat=48.856634&lon=2.352221"));
+    const body = await response.json();
+    const ignUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    const photonUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));
+
+    expect(ignUrl.searchParams.get("lonlat")).toBe("2.352,48.857");
+    expect(photonUrl.searchParams.get("lat")).toBe("48.857");
+    expect(photonUrl.searchParams.get("lon")).toBe("2.352");
+    expect(body.items[0].label).toMatch(/^Tour Eiffel,/);
+    expect(body.items[0].subtitle).toContain("attraction");
+    expect(response.headers.get("cache-control")).toContain("private");
+  });
+
+  it("ignores malformed browser position parameters", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    await GET(new Request("http://localhost/api/geo/address-suggestions?q=Parc&lat=91&lon=2"));
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).not.toContain("lonlat=");
+    expect(String(fetchMock.mock.calls[1]?.[0])).not.toContain("lat=");
+  });
+
+  it.each([
+    ["Tour Eiffel", "attraction"],
+    ["Parc des Buttes-Chaumont", "park"],
+    ["Sorbonne", "university"],
+    ["Gare de Lyon", "station"],
+  ])("retains the point-of-interest name for %s", async (name, type) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{
+        geometry: { coordinates: [2.35, 48.85] },
+        properties: { name, street: "Boulevard de l’adresse", housenumber: "1", city: "Paris", country: "France", countrycode: "fr", osm_value: type },
+      }] }) });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    const response = await GET(new Request(`http://localhost/api/geo/address-suggestions?q=${encodeURIComponent(name)}&country=FR`));
+    const body = await response.json();
+
+    expect(body.items[0].label).toMatch(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},`));
+    expect(body.items[0].subtitle).toContain(type);
+  });
+
   it("returns empty results for short queries", async () => {
     const response = await GET(
       new Request("http://localhost/api/geo/address-suggestions?q=ab"),

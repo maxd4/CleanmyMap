@@ -43,4 +43,15 @@ describe("geographic address suggestions", () => {
     expect(results).toHaveLength(2);
     expect(results.map((item) => item.latitude)).toEqual([48.8462, 49.8462]);
   });
+
+  it("uses proximity as a secondary ranking signal without dropping distant text matches", () => {
+    const results = mergeGeoAddressSuggestions([], [
+      suggestion("Sorbonne, Paris", "Sorbonne", 48.8489),
+      suggestion("Sorbonne, Lyon", "Sorbonne", 45.764),
+    ], 6, "Sorbonne", { latitude: 48.849, longitude: 2.344 });
+
+    expect(results).toHaveLength(2);
+    expect(results[0]?.latitude).toBe(48.8489);
+    expect(results[1]?.latitude).toBe(45.764);
+  });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { ActionLocationCoordinates } from "@/lib/actions/types";
 import type { GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
+import type { GeoAddressBias } from "@/lib/geo/address-suggestions";
 import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
 import { parseActionCoordinateInput } from "../action-coordinate-input";
 import {
@@ -28,13 +29,16 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   const [remoteState, setRemoteState] = useState<{ key: string; state: "loading" | "results" | "empty" | "unavailable" } | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [referencedKey, setReferencedKey] = useState<string | null>(null);
+  const [locationBias, setLocationBias] = useState<GeoAddressBias | undefined>();
+  const [locationError, setLocationError] = useState<string | null>(null);
   const blurTimerRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const remoteCacheRef = useRef<Map<string, GeoAddressSuggestion[]>>(new Map());
   const trimmedValue = value.trim();
   const parsedCoordinates = parseActionCoordinateInput(trimmedValue);
-  const currentQueryKey = `${countryCode}:${trimmedValue}`;
+  const biasKey = locationBias ? `${locationBias.latitude},${locationBias.longitude}` : "";
+  const currentQueryKey = `${countryCode}:${biasKey}:${trimmedValue}`;
   const isReferenced = referencedKey === currentQueryKey;
   const hasVisibleSuggestions = isOpen && trimmedValue.length > 0 && !isReferenced;
   const shouldFetchRemote =
@@ -92,6 +96,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
           query: trimmedValue,
           localSuggestions,
           countryCode,
+          locationBias,
           signal: controller.signal,
         });
         if (controller.signal.aborted || requestId !== requestIdRef.current || result.status === "aborted") {
@@ -121,7 +126,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
       clearTimeout(timer);
       controller.abort();
     };
-  }, [countryCode, currentQueryKey, shouldFetchRemote, trimmedValue]);
+  }, [countryCode, currentQueryKey, locationBias, shouldFetchRemote, trimmedValue]);
 
   useEffect(() => () => {
     if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current);
@@ -137,7 +142,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     setHighlightedIndex(0);
   };
   const selectSuggestion = (suggestion: GeoAddressSuggestion) => {
-    setReferencedKey(`${countryCode}:${suggestion.label.trim()}`);
+    setReferencedKey(`${countryCode}:${biasKey}:${suggestion.label.trim()}`);
     onChange(suggestion.label, { latitude: suggestion.latitude, longitude: suggestion.longitude });
     closeSuggestions();
   };
@@ -157,7 +162,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
       setSuggestionsState({ key: "", items: [] });
       return;
     }
-    const nextKey = `${countryCode}:${nextTrimmed}`;
+    const nextKey = `${countryCode}:${biasKey}:${nextTrimmed}`;
     const cached = remoteCacheRef.current.get(nextKey);
     if (cached !== undefined) {
       setLoadingKey(null);
@@ -220,6 +225,27 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     }
   };
 
+  const requestLocationBias = () => {
+    setLocationError(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationError("La géolocalisation n’est pas disponible sur cet appareil.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        // A 3-decimal coordinate is enough to prioritize nearby suggestions;
+        // it reduces precision and is held only in this component's memory.
+        setLocationBias({
+          latitude: Math.round(position.coords.latitude * 1000) / 1000,
+          longitude: Math.round(position.coords.longitude * 1000) / 1000,
+        });
+        setLocationError(null);
+      },
+      () => setLocationError("Position indisponible ou accès refusé. La recherche reste disponible."),
+      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
+    );
+  };
+
   return {
     listboxId,
     suggestions,
@@ -242,5 +268,8 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
     },
     isReferenced,
     setHighlightedIndex,
+    requestLocationBias,
+    hasLocationBias: Boolean(locationBias),
+    locationError,
   };
 }

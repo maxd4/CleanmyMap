@@ -1,6 +1,7 @@
 import {
   getLocalGeoAddressSuggestions,
   mergeGeoAddressSuggestions,
+  type GeoAddressBias,
   type GeoAddressSuggestion,
 } from "@/lib/geo/address-suggestions";
 import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
@@ -20,17 +21,19 @@ export async function loadRemoteAddressSuggestionsWithStatus({
   query,
   localSuggestions,
   countryCode = DEFAULT_COUNTRY_CODE,
+  locationBias,
   signal,
   fetcher = fetch,
 }: {
   query: string;
   localSuggestions: GeoAddressSuggestion[];
   countryCode?: CountryCode;
+  locationBias?: GeoAddressBias;
   signal: AbortSignal;
   fetcher?: typeof fetch;
 }): Promise<RemoteAddressSuggestionsResult> {
   const effectiveLocalSuggestions = countryCode === DEFAULT_COUNTRY_CODE ? localSuggestions : [];
-  if (effectiveLocalSuggestions.length >= 6) {
+  if (!locationBias && effectiveLocalSuggestions.length >= 6) {
     return { status: "ok", items: effectiveLocalSuggestions };
   }
   if (signal.aborted) {
@@ -39,7 +42,7 @@ export async function loadRemoteAddressSuggestionsWithStatus({
 
   try {
     const response = await fetcher(
-      `/api/geo/address-suggestions?q=${encodeURIComponent(query)}&limit=6&country=${encodeURIComponent(countryCode)}`,
+      `/api/geo/address-suggestions?q=${encodeURIComponent(query)}&limit=6&country=${encodeURIComponent(countryCode)}${locationBias ? `&lat=${locationBias.latitude}&lon=${locationBias.longitude}` : ""}`,
       {
         method: "GET",
         headers: { Accept: "application/json" },
@@ -63,7 +66,7 @@ export async function loadRemoteAddressSuggestionsWithStatus({
 
     return {
       status: "ok",
-      items: mergeGeoAddressSuggestions(effectiveLocalSuggestions, data.items ?? [], 6, query),
+      items: mergeGeoAddressSuggestions(effectiveLocalSuggestions, data.items ?? [], 6, query, locationBias),
     };
   } catch {
     return signal.aborted
@@ -76,6 +79,7 @@ export async function loadRemoteAddressSuggestions(params: {
   query: string;
   localSuggestions: GeoAddressSuggestion[];
   countryCode?: CountryCode;
+  locationBias?: GeoAddressBias;
   signal: AbortSignal;
   fetcher?: typeof fetch;
 }): Promise<GeoAddressSuggestion[] | null> {

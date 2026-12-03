@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mergeGeoAddressSuggestions, type GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
+import { mergeGeoAddressSuggestions, type GeoAddressBias, type GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
 import {
   buildPhotonSearchUrl,
   isWithinFranceTerritoryBounds,
@@ -49,6 +49,7 @@ type PhotonFeature = {
     country?: unknown;
     countrycode?: unknown;
     osm_value?: unknown;
+    type?: unknown;
   };
 };
 
@@ -63,8 +64,13 @@ function cleanLabelPart(value: string | undefined): string {
 }
 
 function formatGeoplateformeLabel(result: GeoplateformeCompletionResult): string {
-  return cleanLabelPart(result.fulltext)
-    || cleanLabelPart(result.names?.[0])
+  const name = cleanLabelPart(result.names?.[0]);
+  const address = cleanLabelPart(result.fulltext);
+  const remainder = name && address.toLocaleLowerCase().startsWith(name.toLocaleLowerCase())
+    ? address.slice(name.length).replace(/^[\s,·–-]+/, "")
+    : address;
+  return [name, remainder].filter(Boolean).join(", ")
+    || address
     || cleanLabelPart(result.city)
     || cleanLabelPart(result.kind)
     || "Lieu sans libellé";
@@ -89,13 +95,14 @@ function formatGeoplateformeImportance(result: GeoplateformeCompletionResult): n
     : null;
 }
 
-function buildGeoplateformeCompletionUrl(query: string, limit: number): string {
+function buildGeoplateformeCompletionUrl(query: string, limit: number, bias?: GeoAddressBias): string {
   const params = new URLSearchParams({
     text: query,
     type: "StreetAddress,PositionOfInterest",
     maximumResponses: String(Math.max(1, Math.min(PROVIDER_RESULT_LIMIT, limit))),
     terr: "METROPOLE",
   });
+  if (bias) params.set("lonlat", `${bias.longitude},${bias.latitude}`);
   return `https://data.geopf.fr/geocodage/completion/?${params.toString()}`;
 }
 
@@ -103,11 +110,11 @@ function requestHeaders(languageHeader: string): HeadersInit {
   return { Accept: "application/json", ...(languageHeader ? { "Accept-Language": languageHeader } : {}) };
 }
 
-async function loadFranceAddressSuggestions(query: string, limit: number, languageHeader: string): Promise<ProviderResult> {
+async function loadFranceAddressSuggestions(query: string, limit: number, languageHeader: string, bias?: GeoAddressBias): Promise<ProviderResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ADDRESS_SUGGESTIONS_TIMEOUT_MS);
   try {
-    const response = await fetch(buildGeoplateformeCompletionUrl(query, limit), {
+    const response = await fetch(buildGeoplateformeCompletionUrl(query, limit, bias), {
       headers: requestHeaders(languageHeader),
       signal: controller.signal,
     });
@@ -148,9 +155,12 @@ function formatPhotonLabel(feature: PhotonFeature): string {
   const numberedStreet = [number, street].filter(Boolean).join(" ");
   const name = asText(properties.name);
   const city = asText(properties.city) || asText(properties.town) || asText(properties.village);
-  const primary = numberedStreet || name || street || city;
+  const primary = name && name.toLocaleLowerCase() !== street.toLocaleLowerCase()
+    ? name
+    : numberedStreet || street || name || city;
   const locality = [asText(properties.postcode), city].filter(Boolean).join(" ");
-  return [primary, locality && locality.toLowerCase() !== primary.toLowerCase() ? locality : ""]
+  const address = numberedStreet && numberedStreet.toLocaleLowerCase() !== primary.toLocaleLowerCase() ? numberedStreet : "";
+  return [primary, address, locality && locality.toLowerCase() !== primary.toLowerCase() ? locality : ""]
     .filter(Boolean)
     .join(", ") || "Lieu sans libellé";
 }
@@ -162,6 +172,7 @@ function formatPhotonSubtitle(feature: PhotonFeature): string {
     asText(properties.city) || asText(properties.town) || asText(properties.village),
     asText(properties.state),
     asText(properties.osm_value),
+    asText(properties.type),
     asText(properties.country),
   ].filter(Boolean).join(" · ");
 }
@@ -177,10 +188,12 @@ async function loadPhotonAddressSuggestions(
   limit: number,
   countryCode: CountryCode,
   languageHeader: string,
+  bias?: GeoAddressBias,
 ): Promise<ProviderResult> {
   const endpoint = buildPhotonSearchUrl(query, limit, {
     countryCode,
     language: getPreferredLanguage(languageHeader),
+    ...bias,
   });
   if (!endpoint) return { available: true, items: [] };
 
@@ -227,16 +240,25 @@ export async function GET(request: Request) {
     const query = url.searchParams.get("q")?.trim() ?? "";
     const limit = parseLimit(url.searchParams.get("limit"));
     const countryCode = parseCountryCode(url.searchParams.get("country")) ?? DEFAULT_COUNTRY_CODE;
+    const latitudeValue = url.searchParams.get("lat");
+    const longitudeValue = url.searchParams.get("lon");
+    const rawLatitude = Number(latitudeValue);
+    const rawLongitude = Number(longitudeValue);
+    const bias = latitudeValue !== null && longitudeValue !== null
+      && Number.isFinite(rawLatitude) && Number.isFinite(rawLongitude)
+      && rawLatitude >= -90 && rawLatitude <= 90 && rawLongitude >= -180 && rawLongitude <= 180
+      ? { latitude: Math.round(rawLatitude * 1000) / 1000, longitude: Math.round(rawLongitude * 1000) / 1000 }
+      : undefined;
     if (query.length < 3) return jsonResponse(query, "ok", []);
 
     const languageHeader = request.headers.get("accept-language") ?? "";
     const [franceResult, photonResult] = await Promise.all([
       countryCode === DEFAULT_COUNTRY_CODE
-        ? loadFranceAddressSuggestions(query, PROVIDER_RESULT_LIMIT, languageHeader)
+        ? loadFranceAddressSuggestions(query, PROVIDER_RESULT_LIMIT, languageHeader, bias)
         : Promise.resolve(null),
-      loadPhotonAddressSuggestions(query, PROVIDER_RESULT_LIMIT, countryCode, languageHeader),
+      loadPhotonAddressSuggestions(query, PROVIDER_RESULT_LIMIT, countryCode, languageHeader, bias),
     ]);
-    const items = mergeGeoAddressSuggestions([], [...photonResult.items, ...(franceResult?.items ?? [])], limit, query);
+    const items = mergeGeoAddressSuggestions([], [...photonResult.items, ...(franceResult?.items ?? [])], limit, query, bias);
     if (!franceResult?.available && !photonResult.available) return jsonResponse(query, "unavailable", []);
     return jsonResponse(query, "ok", items);
   });

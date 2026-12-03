@@ -67,7 +67,21 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(Boolean(primaryType!.compareDocumentPosition(primarySearch!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(host.textContent).toContain("Effectif prévu · structure principale");
     expect(host.textContent).toContain("Effectif prévisionnel total : 5");
+    expect(primaryType!.options[0]?.textContent).toBe("Action spontanée");
+    const addButton = host.querySelector<HTMLButtonElement>('[aria-label="Ajouter une structure coorganisatrice"]');
+    expect(addButton?.textContent).toContain("Ajouter une structure coorganisatrice");
+    expect(addButton?.className).toContain("min-h-12");
     await act(async () => (host.querySelector('[aria-label="Ajouter une structure coorganisatrice"]') as HTMLButtonElement).click());
+    const coorganizerForm = {
+      ...value.form,
+      organizationalRelations: {
+        coorganizers: [{ structureKey: "coorganizer-grid", organizerType: "association", organizerId: null, name: "Association secondaire", expectedParticipants: 1 }],
+      },
+    };
+    await act(async () => root.render(createElement(IdentityAndSharingSection, { ...value, form: coorganizerForm } as never)));
+    const primaryCard = host.querySelector<HTMLElement>('[data-testid="primary-organizer-card"]');
+    const coorganizerCard = host.querySelector<HTMLElement>('[data-testid="coorganizer-card"]');
+    expect(primaryCard?.className).toBe(coorganizerCard?.className);
     expect(value.updateFields).toHaveBeenCalledWith(expect.objectContaining({
       organizationalRelations: expect.objectContaining({
         independentExpectedParticipants: 0,

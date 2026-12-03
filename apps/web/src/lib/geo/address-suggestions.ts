@@ -100,6 +100,16 @@ function distanceMeters(left: GeoAddressSuggestion, right: GeoAddressSuggestion)
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export type GeoAddressBias = { latitude: number; longitude: number };
+
+function proximityScore(suggestion: GeoAddressSuggestion, bias?: GeoAddressBias): number {
+  if (!bias) return 0;
+  const distance = distanceMeters(suggestion, { ...suggestion, ...bias });
+  // Proximity is a tie-breaker that can improve locality without filtering out
+  // a textually strong result at any distance.
+  return 120 / (1 + distance / 4_000);
+}
+
 function isDuplicate(left: GeoAddressSuggestion, right: GeoAddressSuggestion): boolean {
   const sameLabel = normalizeSearchText(left.label) === normalizeSearchText(right.label);
   const sameName = Boolean(left.matchName && right.matchName)
@@ -116,11 +126,13 @@ export function mergeGeoAddressSuggestions(
   remoteSuggestions: GeoAddressSuggestion[],
   limit: number,
   query?: string,
+  bias?: GeoAddressBias,
 ): GeoAddressSuggestion[] {
   const candidates = [...localSuggestions, ...remoteSuggestions];
   if (query) {
     candidates.sort((left, right) => {
-      return nameMatchScore(query, right) - nameMatchScore(query, left);
+      return nameMatchScore(query, right) + proximityScore(right, bias)
+        - nameMatchScore(query, left) - proximityScore(left, bias);
     });
   }
 

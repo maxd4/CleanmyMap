@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { CmmButton } from "@/components/ui/cmm-button";
 import { OrganizerCombobox } from "@/components/actions/organizer-combobox";
 import { ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL, type OrganizerType } from "@/lib/actions/organizer-type";
 import type { ActiveRole } from "@/lib/domain-language";
@@ -133,14 +134,15 @@ export function ActionOrganizingStructuresSection({
   return (
     <section aria-labelledby="action-organizing-structures-title" className="space-y-3" data-testid="organization-participant-structure">
       <h3 id="action-organizing-structures-title" className="text-sm font-bold text-emerald-950">Structure principale et coorganisatrices</h3>
-      <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_8rem] sm:items-end" data-testid="primary-organizer-card">
+      <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_8rem_2.5rem] sm:items-start" data-testid="primary-organizer-card">
         {primaryStructureFields}
+        <span aria-hidden="true" className="hidden sm:block" />
       </div>
       {missingOrganizerType ? <span id="before-organizer-type-error" className="block text-xs font-medium text-rose-700">Sélectionnez un type de structure.</span> : null}
       {missingOrganizer && form.organizerType !== "spontaneous" ? <span id="before-organizer-structure-error" className="block text-xs font-medium text-rose-700">Renseignez un organisateur.</span> : null}
 
       {coorganizers.map((structure, index) => (
-        <div key={structure.structureKey} className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_8rem_auto] sm:items-end" data-testid="coorganizer-card">
+        <div key={structure.structureKey} className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_8rem_2.5rem] sm:items-start" data-testid="coorganizer-card">
           <label className="min-w-0 text-xs font-semibold text-slate-700">Type de structure
             <select value={structure.organizerType} onChange={(event) => save({ ...relations, coorganizers: coorganizers.map((current) => current.structureKey === structure.structureKey ? { ...current, organizerType: event.target.value as Exclude<OrganizerType, "spontaneous">, organizerId: null, name: "" } : current) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal text-slate-950">
               {structureTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -153,10 +155,10 @@ export function ActionOrganizingStructuresSection({
           <button type="button" aria-label={`Retirer la structure coorganisatrice ${index + 1}`} className="inline-flex size-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700" onClick={() => save({ ...relations, coorganizers: coorganizers.filter((current) => current.structureKey !== structure.structureKey) })}><X size={16} /></button>
         </div>
       ))}
-      {coorganizers.length < 9 ? <button type="button" aria-label="Ajouter une structure coorganisatrice" className="inline-flex size-8 items-center justify-center rounded-full bg-amber-400 text-amber-950 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600" onClick={() => {
+      {coorganizers.length < 9 ? <CmmButton type="button" tone="secondary" size="lg" ariaLabel="Ajouter une structure coorganisatrice" className="!h-auto min-h-12 !min-w-0 max-w-full flex-nowrap gap-3 !rounded-xl !border-amber-500 !bg-amber-400 whitespace-normal px-3 !text-amber-950 shadow-sm hover:!bg-amber-300" onClick={() => {
         const structureKey = crypto.randomUUID();
         save({ ...relations, coorganizers: [...coorganizers, { structureKey, organizerType: "association", organizerId: null, name: "", expectedParticipants: 0 }] });
-      }}><Plus size={16} /></button> : null}
+      }}><Plus size={24} strokeWidth={2.5} /><span>Ajouter une structure coorganisatrice</span></CmmButton> : null}
 
       <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-[minmax(12rem,0.5fr)_minmax(0,1fr)] sm:items-end">
         <label className="text-xs font-semibold text-slate-700">Participants indépendants prévus

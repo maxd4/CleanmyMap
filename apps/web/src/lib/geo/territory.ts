@@ -37,7 +37,7 @@ export function buildTerritoryLeafletBounds(): [[number, number], [number, numbe
 export function buildPhotonSearchUrl(
   query: string,
   limit: number,
-  country?: string | { countryCode?: string; language?: string },
+  country?: string | { countryCode?: string; language?: string; latitude?: number; longitude?: number },
 ): string | null {
   const normalizedQuery = query.trim();
   if (!normalizedQuery) return null;
@@ -51,6 +51,10 @@ export function buildPhotonSearchUrl(
   params.set("limit", String(Math.max(1, Math.min(10, Math.trunc(limit) || 1))));
   if (language) params.set("lang", language.toLowerCase());
   if (countryCode) params.set("countrycode", countryCode.toLowerCase());
+  if (typeof country === "object" && Number.isFinite(country.latitude) && Number.isFinite(country.longitude)) {
+    params.set("lat", String(country.latitude));
+    params.set("lon", String(country.longitude));
+  }
   return `https://photon.komoot.io/api/?${params.toString()}`;
 }
 

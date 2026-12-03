@@ -130,6 +130,15 @@ export function ActionAddressAutocomplete({
       <p role="status" className="text-xs text-emerald-950">
         {behavior.isReferenced ? "Référencé · adresse exacte et coordonnées issues d’une suggestion" : coordinates && Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude) ? "Coordonnées présentes" : value.trim() ? "Adresse sans coordonnées" : "Localisation à préciser"}
       </p>
+      <button
+        type="button"
+        onClick={behavior.requestLocationBias}
+        aria-pressed={behavior.hasLocationBias}
+        className="min-h-10 rounded-lg border border-emerald-700/30 px-3 text-xs font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      >
+        {behavior.hasLocationBias ? "Proximité activée" : "Favoriser les lieux proches de ma position"}
+      </button>
+      {behavior.locationError ? <p role="status" className="text-xs text-amber-900">{behavior.locationError}</p> : null}
     </div>
   );
 }

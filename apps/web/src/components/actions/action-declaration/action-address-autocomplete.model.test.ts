@@ -71,6 +71,26 @@ describe("action address autocomplete model", () => {
     );
   });
 
+  it("includes a coarse position in request and local ranking inputs", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ status: "ok", query: "Sorbonne", items: [] }), { status: 200 }),
+    );
+    const locationBias = { latitude: 48.849, longitude: 2.344 };
+
+    await loadRemoteAddressSuggestionsWithStatus({
+      query: "Sorbonne",
+      localSuggestions: [],
+      locationBias,
+      signal: new AbortController().signal,
+      fetcher,
+    });
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/geo/address-suggestions?q=Sorbonne&limit=6&country=FR&lat=48.849&lon=2.344",
+      expect.anything(),
+    );
+  });
+
   it("falls back locally on network failure and stops quietly when aborted", async () => {
     const controller = new AbortController();
     const fallback = [localSuggestion];

@@ -22,6 +22,7 @@ const trackFunnelMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const saveDraftMock = vi.hoisted(() => vi.fn());
 const clearDraftMock = vi.hoisted(() => vi.fn());
 const loadDraftMock = vi.hoisted(() => vi.fn());
+const resolveTimeZoneAtCoordinatesMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/actions/http", () => ({
   createAction: createActionMock,
@@ -36,6 +37,17 @@ vi.mock("../draft-storage", () => ({
   loadDraftSnapshot: loadDraftMock,
 }));
 vi.mock("@/lib/route/route-action-handoff", () => ({ consumePlannerActionHandoff: vi.fn(() => null) }));
+vi.mock("@/lib/weather/open-meteo-client", () => ({ resolveTimeZoneAtCoordinates: resolveTimeZoneAtCoordinatesMock }));
+vi.mock("../action-address-autocomplete", () => ({
+  ActionAddressAutocomplete: ({ onChange }: { onChange: (label: string, coordinates: { latitude: number; longitude: number }) => void }) => (
+    <>
+      <button type="button" onClick={() => onChange("Tour Eiffel, Paris", { latitude: 48.8584, longitude: 2.2945 })}>Choisir la Tour Eiffel</button>
+      <button type="button" onClick={() => onChange("Gare de Lyon, Paris", { latitude: 48.8443, longitude: 2.373 })}>Choisir la Gare de Lyon</button>
+    </>
+  ),
+}));
+
+import { PlannedActionLocationSection } from "./planned-action-location-section";
 
 function validForm(): FormState {
   return {
@@ -78,6 +90,73 @@ describe("before-action workflow behavior", () => {
       preparationData: {},
     });
     publishActionMock.mockResolvedValue({ id: "action-existing", publishedAt: "2999-10-02T10:00:00.000Z" });
+    resolveTimeZoneAtCoordinatesMock.mockReset().mockResolvedValue("Europe/Paris");
+  });
+
+  it("keeps selected coordinates and later edits through the real asynchronous timezone update and draft resume", async () => {
+    let latest!: ReturnType<typeof useBeforeActionFieldUpdates>;
+    let observedForm!: FormState;
+    const timezoneResolvers = new Map<number, (value: string) => void>();
+    resolveTimeZoneAtCoordinatesMock.mockImplementation((latitude: number) => new Promise((resolve) => { timezoneResolvers.set(latitude, resolve); }));
+    function Harness() {
+      const [form, setForm] = useState(validForm());
+      observedForm = form;
+      latest = useBeforeActionFieldUpdates({
+        form,
+        creationRequestId: "creation-geocoded-location",
+        submissionState: "idle",
+        persistenceStatus: "clean",
+        isAuthenticated: false,
+        setForm,
+        setPersistenceStatus: () => undefined,
+        setSubmissionState: () => undefined,
+        setErrorMessage: () => undefined,
+        setValidationIssues: () => undefined,
+        setValidationIssueFields: () => undefined,
+      });
+      return <PlannedActionLocationSection form={form} updateField={latest.updateField} updateFields={latest.updateFields} hasAttemptedSubmit={false} validationIssueFields={[]} />;
+    }
+
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<Harness />); });
+    const selectPlace = (name: string) => renderer.root.findAllByType("button").find((button) => button.children.includes(name));
+    expect(selectPlace("Choisir la Tour Eiffel")).toBeDefined();
+    await act(async () => { selectPlace("Choisir la Tour Eiffel")!.props.onClick(); });
+    expect(observedForm).toMatchObject({
+      departureLocationLabel: "Tour Eiffel, Paris",
+      locationLabel: "Tour Eiffel, Paris",
+      latitude: "48.8584",
+      longitude: "2.2945",
+      actionTimezone: "",
+    });
+    expect(resolveTimeZoneAtCoordinatesMock).toHaveBeenNthCalledWith(1, 48.8584, 2.2945);
+
+    await act(async () => { selectPlace("Choisir la Gare de Lyon")!.props.onClick(); });
+    expect(observedForm).toMatchObject({ departureLocationLabel: "Gare de Lyon, Paris", latitude: "48.8443", longitude: "2.373", actionTimezone: "" });
+
+    // This callback is captured by the rendered location section before the
+    // state updates; after a user edit it must still merge against latest form.
+    await act(async () => { latest.updateFields({ actionTitle: "Titre modifié pendant la recherche" }); });
+    await act(async () => { timezoneResolvers.get(48.8584)?.("Europe/Madrid"); await Promise.resolve(); });
+    expect(observedForm.actionTimezone).toBe("");
+    await act(async () => { timezoneResolvers.get(48.8443)?.("Europe/Paris"); await Promise.resolve(); });
+
+    expect(observedForm).toMatchObject({
+      departureLocationLabel: "Gare de Lyon, Paris",
+      latitude: "48.8443",
+      longitude: "2.373",
+      actionTitle: "Titre modifié pendant la recherche",
+      actionTimezone: "Europe/Paris",
+    });
+    expect(saveDraftMock.mock.lastCall?.[0]).toMatchObject({ latitude: "48.8443", longitude: "2.373", actionTimezone: "Europe/Paris" });
+    loadDraftMock.mockReturnValueOnce({ form: observedForm });
+    expect(buildBeforeActionInitialForm(["Test"], "Test", "action")).toMatchObject({
+      latitude: "48.8443",
+      longitude: "2.373",
+      departureLocationLabel: "Gare de Lyon, Paris",
+      actionTimezone: "Europe/Paris",
+    });
+    renderer.unmount();
   });
 
   it("uses the plain create path when no idempotency key is available and accepts both response id shapes", async () => {

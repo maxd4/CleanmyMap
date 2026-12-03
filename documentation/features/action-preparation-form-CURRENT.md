@@ -47,6 +47,27 @@ contrats distincts.
 - L’écran de confirmation du brouillon expose le même registre dès que l’action
   possède un identifiant persistant.
 
+## Localisation et structures
+
+- Le lieu de rendez-vous est recherché via Photon et, pour la France, IGN
+  Géoplateforme. Les noms de parcs, monuments, établissements, gares et autres
+  points d’intérêt précèdent leur adresse lorsqu’elle est fournie.
+- La proximité navigateur est facultative et déclenchée explicitement par la
+  personne qui remplit le formulaire. Le point est arrondi à trois décimales,
+  conservé uniquement en mémoire pour la recherche active et jamais intégré au
+  brouillon. Photon reçoit `lat`/`lon`, Géoplateforme `lonlat`; le classement
+  combine la correspondance textuelle et la proximité sans supprimer les lieux
+  éloignés pertinents. Un refus laisse la recherche et la saisie libre
+  disponibles.
+- Une suggestion géocodée conserve ses coordonnées pendant la résolution du
+  fuseau horaire et dans le brouillon. Une réponse de fuseau devenue obsolète
+  n’altère pas une localisation sélectionnée ensuite. Une adresse saisie
+  librement reste marquée sans coordonnées.
+- Le type « Action spontanée » reste disponible hors organisation imposée et
+  conserve le compte personnel comme organisateur principal. La structure
+  principale et les coorganisateurs utilisent les mêmes colonnes; l’ajout d’un
+  coorganisateur est présenté par un bouton visible et adapté au tactile.
+
 ## Données et responsabilités conservées
 
 Les champs `placeType`, `estimatedDifficulty`, `wasteCategories`,
@@ -69,6 +90,10 @@ l'organisation et les droits de gestion au moment des engagements et réceptions
 - `preparation-and-safety-section.tsx`
 - `team-logistics-section.tsx` (composition des champs de préparation partagés)
 - `preparation-equipment-needs-fields.tsx` (besoins quantifiés au brouillon)
+- `action-address-autocomplete.tsx` et `api/geo/address-suggestions` (suggestions
+  nommées, coordonnées et biais de proximité)
+- `action-organizing-structures-section.tsx` (organisateur principal,
+  coorganisateurs et effectifs prévisionnels)
 - `action-equipment-needs-panel.tsx` (engagements bénévoles et suivi organisateur)
 - `group-participation-public-projection.ts` (seule projection publique des quantités)
 - `action-before-verification-section.tsx` (aperçu météo sans second point d’entrée)

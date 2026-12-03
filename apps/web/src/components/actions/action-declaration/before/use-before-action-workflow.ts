@@ -273,19 +273,22 @@ export function useBeforeActionFieldUpdates({
   setValidationIssueFields: StateSetter<BeforeValidationField[]>;
 }) {
   const hasTrackedStartRef = useRef(false);
+  const latestFormRef = useRef(form);
+  latestFormRef.current = form;
   const updateFields = (updates: Partial<FormState>) => {
+    const currentForm = latestFormRef.current;
     if (!hasTrackedStartRef.current) {
       hasTrackedStartRef.current = true;
-      trackFunnel("start_form", "quick", { source: "action_before_declaration_form", recordType: form.recordType, routePath: typeof window !== "undefined" ? window.location.pathname : null, formVariant: "quick", linkedEventId: linkedEventId ?? null }).catch(() => undefined);
+      trackFunnel("start_form", "quick", { source: "action_before_declaration_form", recordType: currentForm.recordType, routePath: typeof window !== "undefined" ? window.location.pathname : null, formVariant: "quick", linkedEventId: linkedEventId ?? null }).catch(() => undefined);
     }
-    const rawForm = { ...form, ...updates } as FormState;
+    const rawForm = { ...currentForm, ...updates } as FormState;
     const nextForm = sanitizePreActionFormForEditing(rawForm);
     if ("routeStyle" in updates) nextForm.routeStyle = "souple";
     if (updates.routeTopology === "loop" && nextForm.recordType === "action") {
       nextForm.arrivalLocationLabel = "";
       nextForm.arrivalCoordinates = null;
     }
-    applyOrganizerFormUpdates(nextForm, form, updates);
+    applyOrganizerFormUpdates(nextForm, currentForm, updates);
     // Keep trailing spaces only when the user edited that text directly.
     // Type changes and referenced organizer selections must keep their coupled updates.
     if ("associationName" in updates && !("organizerType" in updates) && !("organizerId" in updates)) {
@@ -294,6 +297,9 @@ export function useBeforeActionFieldUpdates({
     if ("organizerName" in updates && !("organizerType" in updates) && !("organizerId" in updates)) {
       nextForm.organizerName = rawForm.organizerName;
     }
+    // Keep the ref in sync before React commits so a later async update from an
+    // older render merges against the most recent user edits.
+    latestFormRef.current = nextForm;
     setForm(nextForm); onFormChange?.(nextForm);
     const savedAt = saveDraft(nextForm, undefined, null, draftActionId ?? null, creationRequestId);
     setPersistenceStatus(

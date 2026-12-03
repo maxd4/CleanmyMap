@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemoteAddressSuggestionsResult } from "./action-address-autocomplete.model";
 
@@ -34,6 +34,61 @@ describe("ActionAddressAutocomplete free address behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("requests position only from its control, adapts the cache key and sends a coarse bias", async () => {
+    vi.useFakeTimers();
+    let providePosition!: (position: { coords: { latitude: number; longitude: number } }) => void;
+    const getCurrentPosition = vi.fn((success: typeof providePosition) => { providePosition = success; });
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const onChange = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="" onChange={onChange} helperText="Suggestions" />);
+    });
+    const input = () => renderer.root.findByProps({ role: "combobox" });
+    await act(async () => {
+      input().props.onChange({ target: { value: "Gare de Lyon" } });
+      renderer.update(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="Gare de Lyon" onChange={onChange} helperText="Suggestions" />);
+    });
+    await act(async () => { vi.advanceTimersByTime(250); await Promise.resolve(); });
+    expect(remoteMock.loadRemoteAddressSuggestionsWithStatus).toHaveBeenCalledTimes(1);
+    expect(remoteMock.loadRemoteAddressSuggestionsWithStatus.mock.calls[0]?.[0]).toMatchObject({ locationBias: undefined });
+
+    const locationButton = renderer.root.findAllByType("button").find((button) => button.children.includes("Favoriser les lieux proches de ma position"));
+    expect(locationButton).toBeDefined();
+    await act(async () => { locationButton!.props.onClick(); });
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    await act(async () => { providePosition({ coords: { latitude: 48.85791, longitude: 2.29462 } }); });
+    await act(async () => { vi.advanceTimersByTime(250); await Promise.resolve(); });
+
+    expect(remoteMock.loadRemoteAddressSuggestionsWithStatus).toHaveBeenCalledTimes(2);
+    expect(remoteMock.loadRemoteAddressSuggestionsWithStatus.mock.calls[1]?.[0]).toMatchObject({
+      query: "Gare de Lyon",
+      locationBias: { latitude: 48.858, longitude: 2.295 },
+    });
+    renderer.unmount();
+  });
+
+  it("keeps search usable and identifies a denied browser position", async () => {
+    const getCurrentPosition = vi.fn((_success: unknown, failure: (error: unknown) => void) => failure({ code: 1 }));
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(<ActionAddressAutocomplete id="address" label="Adresse" placeholder="Adresse" value="Parc" onChange={vi.fn()} helperText="Suggestions" />);
+    });
+    const locationButton = renderer.root.findAllByType("button").find((button) => button.children.includes("Favoriser les lieux proches de ma position"));
+
+    await act(async () => { locationButton!.props.onClick(); });
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAll((node) => node.props?.role === "status" && node.children.some((child) => typeof child === "string" && child.includes("accès refusé"))).length).toBe(1);
+    expect(renderer.root.findByProps({ role: "combobox" })).toBeDefined();
+    renderer.unmount();
   });
 
   it("selects the first geolocated result on Enter before free-text entry", async () => {
