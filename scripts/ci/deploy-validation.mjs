@@ -466,17 +466,22 @@ export async function inspectVercelCandidateDeployment({
     const gitSha = deployment.gitSource?.sha ?? meta.githubCommitSha ?? meta.gitCommitSha ?? "";
     const branch = deployment.gitSource?.ref ?? meta.githubCommitRef ?? "";
     const url = deployment.url ? `https://${deployment.url}` : "";
+    // Vercel snapshots projectSettings on the deployment. Its explicit
+    // nodeVersion overrides that snapshot; the live project setting may have
+    // changed since this deployment was built and is reported separately.
+    const deploymentNodeVersion = deployment.nodeVersion ?? deployment.projectSettings?.nodeVersion ?? "";
+    const provenanceVerified = project.id === projectId
+      && project.name === "web"
+      && project.rootDirectory === "apps/web"
+      && isCanonicalRepository(repository)
+      && deployment.id === deploymentId
+      && deployment.projectId === project.id
+      && deployment.readyState === "READY"
+      && deployment.target === expectedTarget
+      && gitSha === candidateSha
+      && branch === "main";
     const inspection = {
-      verified: project.id === projectId
-        && project.name === "web"
-        && project.rootDirectory === "apps/web"
-        && isCanonicalRepository(repository)
-        && deployment.id === deploymentId
-        && deployment.projectId === project.id
-        && deployment.readyState === "READY"
-        && deployment.target === expectedTarget
-        && gitSha === candidateSha
-        && branch === "main",
+      verified: provenanceVerified && deploymentNodeVersion === "24.x",
       projectId: project.id ?? "",
       projectName: project.name ?? "",
       rootDirectory: project.rootDirectory ?? "",
@@ -484,6 +489,8 @@ export async function inspectVercelCandidateDeployment({
       deploymentId: deployment.id ?? "",
       target: deployment.target ?? "",
       readyState: deployment.readyState ?? "",
+      nodeVersion: deploymentNodeVersion,
+      projectNodeVersion: project.nodeVersion ?? "",
       gitSha,
       branch,
       url,
@@ -491,7 +498,9 @@ export async function inspectVercelCandidateDeployment({
     };
     return inspection.verified
       ? { valid: true, inspection }
-      : { valid: false, inspection, reason: "DEPLOY_CANDIDATE_DEPLOYMENT_PROVENANCE_MISMATCH" };
+      : { valid: false, inspection, reason: !provenanceVerified
+        ? "DEPLOY_CANDIDATE_DEPLOYMENT_PROVENANCE_MISMATCH"
+        : "DEPLOY_CANDIDATE_DEPLOYMENT_RUNTIME_INCOMPATIBLE" };
   } catch (error) {
     return {
       valid: false,

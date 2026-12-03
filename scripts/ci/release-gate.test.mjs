@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 
 import { evaluateReleaseGate } from "./release-gate.mjs";
+import { inspectVercelCandidateDeployment } from "./deploy-validation.mjs";
 
 const sha = "a".repeat(40);
 const otherSha = "b".repeat(40);
@@ -379,6 +380,50 @@ test("release gate accepts a distinct DEPLOY attestation for the exact Web candi
     deployScope,
   });
   assert.equal(result.ready, true);
+});
+
+test("DEPLOY release gate consumes Vercel inspection runtime and provenance without fabricated fields", async () => {
+  const inspect = async ({ runtime = "24.x", sha: inspectedSha = sha, includeRuntime = true } = {}) => {
+    const project = {
+      id: "prj_test", name: "web", rootDirectory: "apps/web", nodeVersion: "22.x",
+      link: { org: "maxd4", repo: "CleanmyMap" },
+    };
+    const deployment = {
+      id: "dpl_candidate", projectId: "prj_test", target: "production", readyState: "READY",
+      ...(includeRuntime ? { projectSettings: { nodeVersion: "24.x" } } : {}),
+      ...(includeRuntime ? { nodeVersion: runtime } : {}),
+      gitSource: { sha: inspectedSha, ref: "main" },
+    };
+    const fetchImpl = async (url) => ({
+      ok: true,
+      json: async () => url.includes("/v9/projects/") ? project : deployment,
+    });
+    return inspectVercelCandidateDeployment({
+      repositoryRoot: process.cwd(), deploymentId: "dpl_candidate", candidateSha: sha,
+      projectId: "prj_test", token: "test-token", fetchImpl,
+    });
+  };
+
+  const inspected = await inspect();
+  assert.equal(inspected.valid, true);
+  assert.equal(inspected.inspection.nodeVersion, "24.x");
+  assert.equal(inspected.inspection.projectNodeVersion, "22.x");
+  const accepted = evaluateReleaseGate({
+    evidence: { ...deployEvidence, vercelDeploymentInspection: inspected.inspection },
+    current: sha, clean: true, deploymentEnabled, provenance, profile: "deploy",
+    requiredChecks: deployRequiredChecks, deployScope,
+  });
+  assert.equal(accepted.ready, true, JSON.stringify(accepted));
+
+  for (const invalid of [await inspect({ runtime: "22.x" }), await inspect({ includeRuntime: false }), await inspect({ sha: otherSha })]) {
+    assert.equal(invalid.valid, false);
+    const rejected = evaluateReleaseGate({
+      evidence: { ...deployEvidence, vercelDeploymentInspection: invalid.inspection ?? null },
+      current: sha, clean: true, deploymentEnabled, provenance, profile: "deploy",
+      requiredChecks: deployRequiredChecks, deployScope,
+    });
+    assert.equal(rejected.ready, false);
+  }
 });
 
 test("release gate accepts a verified production reference with an attested Web inventory scope", () => {

@@ -101,6 +101,7 @@ function makeVercelFetch(sha, overrides = {}) {
     projectId: "prj_test",
     target: "production",
     readyState: "READY",
+    projectSettings: { nodeVersion: "24.x" },
     gitSource: { sha },
     ...overrides.deployment,
   };
@@ -468,6 +469,51 @@ test("DEPLOY candidate provenance requires a READY Production deployment for the
     assert.equal(valid.valid, true);
     assert.equal(valid.inspection.gitSha, candidateSha);
     assert.equal(valid.inspection.target, "production");
+    assert.equal(valid.inspection.nodeVersion, "24.x");
+    assert.equal(valid.inspection.projectNodeVersion, "24.x");
+
+    const deploymentRuntime = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_test",
+      candidateSha,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch(candidateSha, {
+        project: { nodeVersion: "22.x" },
+        deployment: { nodeVersion: "24.x", projectSettings: { nodeVersion: "22.x" }, gitSource: { sha: candidateSha, ref: "main" } },
+      }),
+    });
+    assert.equal(deploymentRuntime.valid, true);
+    assert.equal(deploymentRuntime.inspection.nodeVersion, "24.x");
+    assert.equal(deploymentRuntime.inspection.projectNodeVersion, "22.x");
+
+    const unsupportedRuntime = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_test",
+      candidateSha,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch(candidateSha, {
+        deployment: { nodeVersion: "22.x", gitSource: { sha: candidateSha, ref: "main" } },
+      }),
+    });
+    assert.equal(unsupportedRuntime.valid, false);
+    assert.equal(unsupportedRuntime.reason, "DEPLOY_CANDIDATE_DEPLOYMENT_RUNTIME_INCOMPATIBLE");
+
+    const missingRuntime = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_test",
+      candidateSha,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch(candidateSha, {
+        project: { nodeVersion: undefined },
+        deployment: { nodeVersion: undefined, projectSettings: undefined, gitSource: { sha: candidateSha, ref: "main" } },
+      }),
+    });
+    assert.equal(missingRuntime.valid, false);
+    assert.equal(missingRuntime.inspection.nodeVersion, "");
+    assert.equal(missingRuntime.reason, "DEPLOY_CANDIDATE_DEPLOYMENT_RUNTIME_INCOMPATIBLE");
 
     const wrongSha = await inspectVercelCandidateDeployment({
       repositoryRoot: root,
