@@ -539,7 +539,6 @@ async function inspectRenderedTextContrast(page: Page) {
     throw new Error("Contrast screenshots have incompatible pixel dimensions.");
   }
   for (const candidate of inspection.candidates) {
-    const selector = `[data-cmm-i3-contrast-probe="${candidate.probeId}"]`;
     let worstRatio = Number.POSITIVE_INFINITY;
     let worstBackground: { r: number; g: number; b: number } | null = null;
     let sampledPixels = 0;

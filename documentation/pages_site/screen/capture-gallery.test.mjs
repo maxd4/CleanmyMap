@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { captureManifest } from "./capture-routes.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
+import { CAPTURE_TOOL_NAME } from "./capture-provenance.mjs";
 import { expandCaptureTargets } from "./capture-pages.mjs";
 import { buildGalleryData, renderGallery } from "./capture-gallery.mjs";
 
@@ -51,7 +52,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     role,
     viewport: { name: "desktop", width: 1440, height: 960, zoomPercent: 100, capturedPixelWidth: imageMetadata.width, capturedPixelHeight: imageMetadata.height },
     capturedAt: "2026-12-03T00:00:00.000Z",
-    captureTool: "capture-pages.mjs",
+    captureTool: CAPTURE_TOOL_NAME,
     captureToolSha256: sha256(runnerBytes),
     repositoryCommit: runtimeSha,
     checkoutSha: runtimeSha,
@@ -125,11 +126,30 @@ test("gallery recognizes real WebP provenance but leaves visual acceptance pendi
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-valid-"));
   try {
     const written = await writeCampaign(root);
+    assert.equal(written.provenance.captureTool, CAPTURE_TOOL_NAME);
     const item = getItem(await gallery(root), written);
     assert.equal(item.status, "awaiting-visual-review", JSON.stringify(item));
     assert.equal(item.technicalStatus, "valid");
     assert.equal(item.visualStatus, "pending");
     assert.match(renderGallery({ items: [item] }), /revue visuelle requise/u);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery accepts valid expected-campaign evidence even when its fixture is not retained", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-fixture-received-"));
+  try {
+    const written = await writeCampaign(root);
+    const manifest = {
+      ...captureManifest,
+      routes: captureManifest.routes.map((route) => route.routePattern === written.route.routePattern
+        ? { ...route, fixture: { ...route.fixture, status: "required-before-capture", businessRequirements: ["sensitiveLocalFixture"] } }
+        : route),
+    };
+    const item = getItem(await buildGalleryData(manifest, root, { expectedRuntimeSha: campaignSha }), written);
+    assert.equal(item.status, "awaiting-visual-review");
+    assert.equal(item.technicalStatus, "valid");
+    assert.equal(item.visualStatus, "pending");
+    assert.equal(item.image !== null, true);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
@@ -173,6 +193,25 @@ test("gallery rejects stale or inconsistent preferences, dimensions, role, and s
     await fs.writeFile(runPath, JSON.stringify(run));
     assert.equal(getItem(await gallery(root), written).status, "invalid-provenance");
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery refuses linked image and provenance files even when their bytes match", async (t) => {
+  for (const name of ["image.webp", "image.provenance.json"]) await t.test(name, async (subtest) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-linked-"));
+    try {
+      const written = await writeCampaign(root);
+      const artifact = path.join(written.runDir, "captures", name);
+      const outside = path.join(root, name);
+      await fs.rename(artifact, outside);
+      try { await fs.symlink(outside, artifact, "file"); }
+      catch (error) {
+        if (error.code !== "EPERM" && error.code !== "EACCES" && error.code !== "ENOSYS") throw error;
+        subtest.skip(`symlink fixtures unavailable: ${error.message}`);
+        return;
+      }
+      assert.equal(getItem(await gallery(root), written).status, "invalid-provenance");
+    } finally { await fs.rm(root, { recursive: true, force: true }); }
+  });
 });
 
 test("multi-run reception selects only the expected runtime and reports failures and blockers separately", async () => {

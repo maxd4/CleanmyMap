@@ -3,7 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
+import { hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -14,20 +16,23 @@ const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const safeJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026");
 
 async function readJson(filePath) {
-  return JSON.parse(await fs.readFile(filePath, "utf8"));
+  const { bytes } = await readFileNoFollow(filePath, { maxBytes: Number.MAX_SAFE_INTEGER });
+  return JSON.parse(bytes.toString("utf8"));
 }
 
 async function hashFile(filePath) {
-  return sha256(await fs.readFile(filePath));
+  const { bytes } = await readFileNoFollow(filePath, { maxBytes: Number.MAX_SAFE_INTEGER });
+  return sha256(bytes);
 }
 
 const isSha = (value, length = 40) => typeof value === "string" && new RegExp(`^[a-f0-9]{${length}}$`, "u").test(value);
 
 function safePathWithin(root, relativePath) {
   if (typeof relativePath !== "string" || !relativePath || path.isAbsolute(relativePath)) return null;
-  const resolved = path.resolve(root, relativePath);
-  const relative = path.relative(root, resolved);
-  return relative && !relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative) ? resolved : null;
+  try {
+    const resolved = resolvePathWithinRoot(root, relativePath);
+    return path.relative(root, resolved) ? resolved : null;
+  } catch { return null; }
 }
 
 async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath) {
@@ -36,16 +41,7 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
   const targets = new Map();
   for (const route of manifest.routes ?? []) {
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
-    let runtimeSourceSha = null;
-    if (route.runtimeSource) {
-      const sourcePath = safePathWithin(repoRoot, route.runtimeSource.replace(/^\.\//u, ""));
-      if (sourcePath) {
-        try {
-          const stats = await fs.lstat(sourcePath);
-          if (stats.isFile() && !stats.isSymbolicLink()) runtimeSourceSha = await hashFile(sourcePath);
-        } catch { /* Missing source means the evidence cannot be received. */ }
-      }
-    }
+    const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource);
     for (const view of views) {
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
       for (const viewport of ["desktop", "mobile"]) {
@@ -71,11 +67,11 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
   const provenancePath = safePathWithin(runDir, artifact.provenance);
   if (!imagePath || !provenancePath) return { valid: false };
   try {
-    const [imageStat, provenanceStat] = await Promise.all([fs.lstat(imagePath), fs.lstat(provenancePath)]);
-    if (!imageStat.isFile() || imageStat.isSymbolicLink() || !provenanceStat.isFile() || provenanceStat.isSymbolicLink()) return { valid: false };
-    const [imageBytes, provenanceBytes, provenance] = await Promise.all([
-      fs.readFile(imagePath), fs.readFile(provenancePath), readJson(provenancePath),
+    const [{ bytes: imageBytes }, { bytes: provenanceBytes }] = await Promise.all([
+      readFileNoFollow(imagePath, { maxBytes: Number.MAX_SAFE_INTEGER, label: "capture image" }),
+      readFileNoFollow(provenancePath, { maxBytes: Number.MAX_SAFE_INTEGER, label: "capture provenance" }),
     ]);
+    const provenance = JSON.parse(provenanceBytes.toString("utf8"));
     const imageSha = sha256(imageBytes);
     const provenanceSha = sha256(provenanceBytes);
     const metadata = await sharp(imageBytes, { failOn: "error" }).metadata();
@@ -97,8 +93,8 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
         && isSha(run.runtimeSha),
       fingerprint: isSha(run.fingerprint, 64),
       manifestSha: run.manifestSha === expected.manifestSha && provenance.manifestSha256 === expected.manifestSha,
-      runnerSha: provenance.captureTool === "capture-pages.mjs" && provenance.captureToolSha256 === expected.runnerSha,
-      runtimeSourceSha: provenance.runtimeSource === target.runtimeSource && provenance.runtimeSourceSha256 === target.runtimeSourceSha,
+      runnerSha: isCaptureToolEvidenceValid(provenance, expected.runnerSha),
+      runtimeSourceSha: isRuntimeSourceEvidenceValid(provenance, target.runtimeSource, target.runtimeSourceSha),
       view: provenance.activeView === target.view.id && provenance.role === target.role,
       runSelection: run.selections?.some((selection) => selection.captureKey === key
         && selection.sessionProfile === target.role && selection.viewport === target.viewport) === true,
@@ -136,7 +132,9 @@ async function indexRunArtifacts(root, expected) {
   const index = new Map();
   for (const manifestFile of await listRunManifests(root)) {
     let run;
-    try { run = await readJson(manifestFile); } catch { continue; }
+    const safeManifest = safePathWithin(root, path.relative(root, manifestFile));
+    if (!safeManifest) continue;
+    try { run = await readJson(safeManifest); } catch { continue; }
     const runDir = path.dirname(manifestFile);
     const runIdentityValid = run.schemaVersion === 2
       && typeof run.runId === "string"
@@ -201,7 +199,6 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         if (route.classification === "MANUAL_OWNER") status = technicalStatus = "manual";
         else if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
         else if (route.classification === "PATTERN_ONLY") status = technicalStatus = "pattern-no-render";
-        else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
         else if (!input.expectedRuntimeValid && records.length) status = technicalStatus = "runtime-expectation-required";
         else if (!record && records.some((candidate) => candidate.runtimeSha !== expectedRuntimeSha)) status = technicalStatus = "runtime-mismatch";
         else if (record?.captureStatus === "failed") status = technicalStatus = "capture-failed";
@@ -210,7 +207,8 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
           status = "awaiting-visual-review";
           technicalStatus = "valid";
           visualStatus = "pending";
-        } else if (record) status = technicalStatus = "invalid-provenance";
+        } else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
+        else if (record) status = technicalStatus = "invalid-provenance";
         else status = technicalStatus = "missing";
         items.push({
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",
