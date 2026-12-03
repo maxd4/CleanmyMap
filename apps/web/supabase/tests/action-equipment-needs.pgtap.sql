@@ -2,6 +2,8 @@
 -- visibility gates, cancellation, stale revisions and authorization revocation.
 begin;
 select plan(60);
+select set_config('request.jwt.claims', '{"role":"service_role","sub":"equipment-needs-proof"}', true);
+select set_config('request.jwt.claim.role', 'service_role', true);
 
 select has_table('public', 'action_equipment_needs', 'equipment requirements persist per action');
 select has_table('public', 'action_equipment_commitments', 'volunteer commitments persist separately');
