@@ -1,15 +1,17 @@
 # Sorties de la QA d'écran
 
-> **Statut : `TOOLING`.** Ce document ne définit pas la campagne documentaire. Les règles de capture manuelle, de provenance et de conservation des `SNAPSHOT` appartiennent à [`pages_site/README.md`](../README.md).
+> **Statut : `TOOLING`.** Ces fichiers sont des artefacts temporaires Playwright. Ils ne remplacent pas les captures documentaires `SNAPSHOT` conservées dans les fiches propriétaires.
 
 ## Sortie automatisée
 
-Le runner Playwright écrit une image PNG pleine page par route retenue, au viewport desktop `1440 × 1200`, sous :
+Le runner unique écrit une capture intégrale WebP lossless par route/vue et viewport sélectionnés :
 
 ```text
-artifacts/screenshots/pages-site/<family>/<slug>/desktop.png
+artifacts/validation/pages-site-captures/<run-id>/captures/<capture-key>-<viewport>-<view>-attempt-<n>.webp
 ```
 
-Sharp ré-encode le PNG avant l'écriture finale. Ces fichiers restent des artefacts QA générés ; ils ne remplacent pas les images documentaires conservées dans le dossier `screenshots/` de chaque fiche propriétaire et ne sont pas ajoutés au dépôt.
+Chaque image possède un sidecar `.provenance.json` et une entrée dans `run-manifest.json` avec les SHA-256 de l'image, du manifeste canonique et de la source runtime, le commit du checkout, le rôle, la vue, le viewport, les dimensions encodées, le navigateur et la date. L'encodage ne redimensionne pas l'image; l'échelle et le zoom restent à 100 %.
 
-Le manifeste exhaustif dérivé et ses règles de classification sont décrits dans [`screen/README.md`](./README.md). Le runner consomme ses surfaces automatisées prêtes et conserve les onze familles documentaires; les redirections pures sont exclues, les rendus de compatibilité sont conservés et les fixtures dynamiques manquantes restent explicitement en attente.
+Chaque run est isolé et non destructif. Le runner ne supprime pas les résultats et ne remplace jamais un fichier existant. Une reprise vérifie l'empreinte des succès et relance les captures en échec ou incomplètes avec un nouveau suffixe de tentative.
+
+Le manifeste, les sélections et les sessions sont documentés dans [`screen/README.md`](./README.md). Ces sorties QA ne sont pas ajoutées aux fiches propriétaires sans revue humaine distincte.

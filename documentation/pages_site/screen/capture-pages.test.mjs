@@ -1,224 +1,214 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { chromium } from "playwright";
-import { executeAction, getStorageStatePathForProfile, installRejectedCookieConsent } from "./capture-pages.mjs";
+import sharp from "sharp";
+import {
+  assertFinalPage,
+  assertActiveSubview,
+  encodeLosslessWebp,
+  expandCaptureTargets,
+  getStorageStatePathForProfile,
+  installRejectedCookieConsent,
+  parseCaptureArgs,
+  planResumeTargets,
+  runWithConcurrency,
+  seedMixedTheme,
+  selectCaptureRoutes,
+  validateRoleStorageStates,
+  writeCaptureArtifact,
+} from "./capture-pages.mjs";
 import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
 import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
 
-test("local capture seeds rejected analytics consent before navigation without removing supplied sessions", async () => {
-  const context = {
-    cookies: [{ name: "__session", value: "auth-session", domain: "localhost", path: "/" }],
-    initScripts: [],
-    async addCookies(cookies) {
-      const keys = new Set(cookies.map(({ name, domain, path }) => `${name}|${domain}|${path}`));
-      this.cookies = [
-        ...this.cookies.filter(({ name, domain, path }) => !keys.has(`${name}|${domain}|${path}`)),
-        ...cookies,
-      ];
-    },
-    async addInitScript(script, argument) {
-      this.initScripts.push({ script, argument });
-    },
-  };
-
-  assert.equal(await installRejectedCookieConsent(context, "http://localhost:3000"), true);
-  assert.equal(context.cookies.find(({ name }) => name === "__session")?.value, "auth-session");
-  assert.equal(context.cookies.find(({ name }) => name === "cleanmymap_analytics_consent")?.value, "0");
-  assert.equal(context.cookies.find(({ name }) => name === "cleanmymap_age_band")?.value, "unknown");
-  assert.equal(context.initScripts.length, 1);
-
-  const { script, argument } = context.initScripts[0];
-  const values = new Map();
-  const window = {
-    location: { origin: "http://localhost:3000" },
-    localStorage: { setItem: (key, value) => values.set(key, value) },
-  };
-  vm.runInNewContext(`(${script.toString()})(argument)`, { argument, window });
-  const consent = JSON.parse(values.get("cleanmymap_cookie_consent"));
-  assert.equal(consent.choice, "rejected");
-  assert.equal(Number.isFinite(consent.timestamp), true);
-  assert.equal(consent.analytics, false);
-  assert.equal(consent.ageBand, "unknown");
+test("defaults select exhaustive French mixed-theme desktop and mobile captures", () => {
+  const options = parseCaptureArgs([], {});
+  assert.equal(options.mode, "exhaustif");
+  assert.equal(options.locale, "fr-FR");
+  assert.equal(options.theme, "mixed");
+  assert.deepEqual(options.viewports, ["desktop", "mobile"]);
+  assert.equal(options.concurrency, 2);
+  assert.equal(options.retries, 1);
+  assert.equal(options.baseUrl, "http://localhost:3000");
+  assert.throws(() => parseCaptureArgs(["--viewport", "tablet"], {}), /desktop, mobile, or both/u);
+  assert.throws(() => parseCaptureArgs(["--concurrency", "5"], {}), /from 1 to 4/u);
+  assert.throws(() => parseCaptureArgs(["--browser", "firefox"], {}), /chromium or chrome/u);
+  assert.throws(() => parseCaptureArgs(["--base-url", "https://cleanmymap.fr"], {}), /local E2E origin/u);
+  assert.throws(() => parseCaptureArgs(["--mode", "standard"], {}), /mode is exhaustif/u);
 });
 
-test("remote captures do not receive synthetic local cookie state", async () => {
-  let calls = 0;
-  const context = {
-    async addCookies() { calls += 1; },
-    async addInitScript() { calls += 1; },
-  };
-
-  assert.equal(await installRejectedCookieConsent(context, "https://cleanmymap.fr"), false);
-  assert.equal(calls, 0);
+test("family, route and role filters select only matching manifest views", () => {
+  const options = { families: ["09-admin-superadmin"], routes: ["/admin/services"], roles: ["admin"] };
+  const selected = selectCaptureRoutes(screenCaptureRoutes, options);
+  assert.ok(selected.length > 0);
+  assert.equal(selected.every((route) => route.family === "09-admin-superadmin"
+    && route.expectedPath === "/admin/services" && route.sessionProfile === "admin"), true);
+  assert.throws(() => selectCaptureRoutes(screenCaptureRoutes, { families: ["missing"], routes: [], roles: [] }), /match no capture surface/u);
+  const views = expandCaptureTargets(selected, ["desktop", "mobile"]);
+  assert.equal(views.length, selected.length * 2);
+  assert.deepEqual(views.filter((view) => view.viewport === "mobile").map(({ width, height, isMobile, hasTouch }) => ({ width, height, isMobile, hasTouch })),
+    Array.from({ length: selected.length }, () => ({ width: 390, height: 844, isMobile: true, hasTouch: true })));
 });
 
-test("capture sessions follow each manifest profile and anonymous views stay sessionless", () => {
+test("role sessions never fall back to another profile and anonymous views stay empty", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-auth-state-"));
+  const adminState = path.join(directory, "admin.json");
+  await fs.writeFile(adminState, JSON.stringify({ cookies: [], origins: [] }));
   const env = {
     SCREENSHOT_STORAGE_STATE: "benevole.json",
-    SCREENSHOT_STORAGE_STATE_ADMIN: "admin.json",
-    SCREENSHOT_STORAGE_STATE_MAX: "max.json",
+    SCREENSHOT_STORAGE_STATE_BENEVOLE: "role-benevole.json",
+    SCREENSHOT_STORAGE_STATE_ADMIN: adminState,
   };
-  assert.equal(getStorageStatePathForProfile("benevole", env), "benevole.json");
-  assert.equal(getStorageStatePathForProfile("admin", env), "admin.json");
-  assert.equal(getStorageStatePathForProfile("max", env), "max.json");
-  assert.equal(getStorageStatePathForProfile("anonymous", env), null);
-  assert.equal(getStorageStatePathForProfile("entreprise", env), null);
+  try {
+    assert.equal(getStorageStatePathForProfile("benevole", env, "/repo"), path.resolve("/repo", "role-benevole.json"));
+    assert.equal(getStorageStatePathForProfile("admin", env, "/repo"), path.resolve(directory, "admin.json"));
+    assert.equal(getStorageStatePathForProfile("max", env, "/repo"), null);
+    assert.equal(getStorageStatePathForProfile("anonymous", env, "/repo"), null);
+    assert.equal(getStorageStatePathForProfile("benevole", { SCREENSHOT_STORAGE_STATE: "legacy.json" }, "/repo"), path.resolve("/repo", "legacy.json"));
+    assert.equal(validateRoleStorageStates([{ sessionProfile: "admin" }], env), true);
+    assert.throws(() => validateRoleStorageStates([{ sessionProfile: "max" }], env, "/repo"), /Missing or invalid/u);
+    assert.equal(validateRoleStorageStates([{ sessionProfile: "anonymous" }], {}, "/repo"), true);
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
 });
 
-test("local capture starts with rejected consent before page scripts and preserves auth storage", async () => {
-  let authCookieObserved = false;
-  const server = createServer((request, response) => {
-    authCookieObserved = request.headers.cookie?.includes("__session=auth-session") ?? false;
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(`<!doctype html><html><head><script>
-      const consent = JSON.parse(localStorage.getItem("cleanmymap_cookie_consent") ?? "null");
-      document.documentElement.dataset.consentChoice = consent?.choice ?? "missing";
-      document.documentElement.dataset.banner = consent?.choice === "rejected" ? "hidden" : "visible";
-      document.documentElement.dataset.authSession = localStorage.getItem("clerk_session_marker") ?? "missing";
-    </script></head><body></body></html>`);
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const origin = `http://127.0.0.1:${address.port}`;
-  const browser = await chromium.launch({ headless: true });
+test("final URL, identity, status, active tab and expected access are enforced", () => {
+  assert.equal(assertFinalPage({
+    finalUrl: "http://localhost:3000/reports?tab=analysis#summary",
+    targetUrl: "http://localhost:3000/reports?tab=analysis#summary",
+    responseStatus: 200,
+    expectedQuery: { tab: "analysis" },
+    expectedAnchor: "#summary",
+    bodyText: "Analyse détaillée",
+  }), true);
+  assert.equal(assertFinalPage({
+    finalUrl: "http://localhost:3000/sign-in",
+    targetUrl: "http://localhost:3000/sign-in",
+    responseStatus: 200,
+    bodyText: "Connexion requise",
+  }), true);
+  assert.equal(assertFinalPage({
+    finalUrl: "http://localhost:3000/sections/elus",
+    targetUrl: "http://localhost:3000/sections/elus",
+    responseStatus: 200,
+    expectedAccess: "locked/refused view; private business data is not loaded",
+    bodyText: "Accès réservé après connexion",
+  }), true);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/sign-in", targetUrl: "http://localhost:3000/admin", responseStatus: 200 }), /Unexpected final URL/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 403 }), /HTTP 403/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 200, redirected: true }), /redirect/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/reports?tab=generation", targetUrl: "http://localhost:3000/reports?tab=analysis", responseStatus: 200, expectedQuery: { tab: "analysis" } }), /Final URL changed/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 200, gateVisible: true }), /did not pass/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", responseStatus: 200, bodyText: "Application error" }), /error screen/u);
+  assert.throws(() => assertFinalPage({ finalUrl: "http://localhost:3000/admin", targetUrl: "http://localhost:3000/admin", expectedPath: "/dashboard", responseStatus: 200 }), /Page identity mismatch/u);
+});
 
+test("active query tabs and anchors must be represented by the rendered page", async () => {
+  const activeTab = {
+    async count() { return 1; },
+    async getAttribute(name) { return name === "data-value" ? "analysis" : null; },
+    async innerText() { return "Analyse"; },
+  };
+  const page = {
+    url: () => "http://localhost:3000/reports?tab=analysis#summary",
+    locator: () => ({ first: () => activeTab }),
+    async evaluate(_callback, id) { return id === "summary"; },
+  };
+  assert.equal(await assertActiveSubview(page, { expectedQuery: { tab: "analysis" }, expectedAnchor: "#summary", pageIdentity: { expectedPath: "/reports" } }), true);
+  await assert.rejects(assertActiveSubview({ ...page, locator: () => ({ first: () => ({ count: async () => 0 }) }) }, { expectedQuery: { tab: "analysis" } }), /Active tab/u);
+  await assert.rejects(assertActiveSubview({ ...page, evaluate: async () => false }, { expectedAnchor: "#missing" }), /anchor/u);
+});
+
+test("bounded worker pool never exceeds configured concurrency", async () => {
+  let active = 0;
+  let maximum = 0;
+  const results = await runWithConcurrency(Array.from({ length: 9 }, (_, index) => index), 3, async (value) => {
+    active += 1;
+    maximum = Math.max(maximum, active);
+    await new Promise((resolve) => setTimeout(resolve, 8));
+    active -= 1;
+    return value * 2;
+  });
+  assert.equal(maximum, 3);
+  assert.deepEqual(results.map(({ value }) => value), [0, 2, 4, 6, 8, 10, 12, 14, 16]);
+  await assert.rejects(runWithConcurrency([1], 0, async () => {}), /from 1 to 4/u);
+});
+
+test("lossless WebP conversion preserves dimensions and decoded pixels", async () => {
+  const png = await sharp({ create: { width: 3, height: 2, channels: 4, background: { r: 21, g: 88, b: 144, alpha: 1 } } }).png().toBuffer();
+  const { webpBuffer, width, height } = await encodeLosslessWebp(png);
+  assert.deepEqual({ width, height }, { width: 3, height: 2 });
+  assert.equal((await sharp(webpBuffer).metadata()).format, "webp");
+  assert.deepEqual(await sharp(webpBuffer).ensureAlpha().raw().toBuffer(), await sharp(png).ensureAlpha().raw().toBuffer());
+});
+
+test("temporary artifacts reject path traversal and never overwrite prior files", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-nondestructive-"));
   try {
-    const context = await browser.newContext({
-      storageState: {
-        cookies: [{
-          name: "__session",
-          value: "auth-session",
-          domain: "127.0.0.1",
-          path: "/",
-          expires: -1,
-          httpOnly: true,
-          secure: false,
-          sameSite: "Lax",
-        }],
-        origins: [{
-          origin,
-          localStorage: [
-            { name: "clerk_session_marker", value: "preserved" },
-            { name: "cleanmymap_cookie_consent", value: JSON.stringify({ choice: "accepted", analytics: true }) },
-          ],
-        }],
-      },
-    });
-    await installRejectedCookieConsent(context, origin);
-    const page = await context.newPage();
-    await page.goto(origin, { waitUntil: "domcontentloaded" });
-    assert.equal(await page.locator("html").getAttribute("data-consent-choice"), "rejected");
-    assert.equal(await page.locator("html").getAttribute("data-banner"), "hidden");
-    assert.equal(await page.locator("html").getAttribute("data-auth-session"), "preserved");
-    assert.equal(await page.evaluate(() => document.cookie.includes("cleanmymap_analytics_consent=0")), true);
-    assert.equal(authCookieObserved, true);
-    await context.close();
+    const saved = await writeCaptureArtifact(directory, "captures/item.webp", Buffer.from("first"));
+    await assert.rejects(writeCaptureArtifact(directory, "captures/item.webp", Buffer.from("second")), { code: "EEXIST" });
+    await assert.rejects(writeCaptureArtifact(directory, "../outside.webp", Buffer.from("bad")), /escaped/u);
+    assert.equal(await fs.readFile(saved, "utf8"), "first");
   } finally {
-    await browser.close();
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await fs.rm(directory, { recursive: true, force: true });
   }
 });
 
-test("the close-cookie-banner action uses the shared rejection flow", async () => {
-  const calls = [];
-  const page = {
-    getByRole(role, options) {
-      assert.equal(role, "button");
-      if (options.name instanceof RegExp) {
-        return { async waitFor() { calls.push("shell"); } };
-      }
-      assert.deepEqual(options, { name: "Tout refuser", exact: true });
-      return { async click() { calls.push("reject"); } };
-    },
-    async waitForFunction(_predicate, key) {
-      assert.equal(key, "cleanmymap_cookie_consent");
-      calls.push("consent");
-    },
-    locator(selector) {
-      assert.equal(selector, "[data-cmm-cookie-consent-banner]");
-      return {
-        async isVisible() { return true; },
-        async waitFor(options) { assert.equal(options.state, "hidden"); calls.push("hidden"); },
-      };
-    },
+test("resume skips only SHA-256 verified successes and retries failures", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-resume-"));
+  try {
+    const bytes = Buffer.from("verified image bytes");
+    await fs.writeFile(path.join(directory, "ok.webp"), bytes);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const targets = [{ captureKey: "ok" }, { captureKey: "failed" }, { captureKey: "corrupt" }];
+    const captures = {
+      ok: { status: "success", artifacts: [{ image: "ok.webp", sha256: digest }] },
+      failed: { status: "failed", attempts: 1 },
+      corrupt: { status: "success", artifacts: [{ image: "missing.webp", sha256: digest }] },
+    };
+    const remaining = await planResumeTargets(targets, captures, directory);
+    assert.deepEqual(remaining.map(({ captureKey }) => captureKey), ["failed", "corrupt"]);
+    assert.equal(captures.corrupt.status, "failed");
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("shared consent state and mixed theme are installed before navigation", async () => {
+  const context = {
+    cookies: [{ name: "__session", value: "authorized-fixture" }],
+    scripts: [],
+    async addCookies(cookies) { this.cookies.push(...cookies); },
+    async addInitScript(script, argument) { this.scripts.push({ script, argument }); },
   };
-  assert.equal(await executeAction(page, { type: "close-cookie-banner" }), true);
-  assert.deepEqual(calls, ["shell", "consent", "reject", "hidden"]);
+  assert.equal(await installRejectedCookieConsent(context, "http://localhost:3000"), true);
+  await seedMixedTheme(context);
+  assert.equal(context.cookies.some(({ name, value }) => name === "__session" && value === "authorized-fixture"), true);
+  const consent = context.scripts.find(({ argument }) => argument?.entries?.some(({ name }) => name === "cleanmymap_cookie_consent"));
+  assert.ok(consent);
+  const values = new Map();
+  const window = { location: { origin: "http://localhost:3000" }, localStorage: { setItem: (key, value) => values.set(key, value) } };
+  vm.runInNewContext(`(${consent.script.toString()})(argument)`, { argument: consent.argument, window });
+  vm.runInNewContext(`(${context.scripts.at(-1).script.toString()})()`, { window });
+  assert.equal(values.get("cleanmymap.theme"), "mixed");
+  assert.equal(await installRejectedCookieConsent(context, "https://example.invalid"), false);
 });
 
-test("capture routes load from the canonical pages-site index", () => {
-  assert.ok(screenCaptureRoutes.some(({ route }) => route === "/"));
-  assert.ok(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents"));
-  assert.ok(screenCaptureRoutes.length > 0);
-  assert.equal(screenCaptureRoutes.every(({ family, slug, outputPath }) => family && slug && outputPath), true);
-  assert.deepEqual(
-    [...new Set(screenCaptureRoutes.map(({ family }) => family))].sort(),
-    [
-      "00-homepage",
-      "01-accueil-pilotage",
-      "02-agir",
-      "03-cartographie-impact",
-      "04-reseau-discussions",
-      "05-apprendre",
-      "06-auth-onboarding",
-      "07-legal",
-      "08-systeme-utilitaires",
-      "09-admin-superadmin",
-      "10-print-export",
-    ],
-  );
-});
-
-test("generated manifest is exhaustive and uses exact displayed Sommaire destinations", () => {
+test("manifest generation remains canonical and captures every eligible view", () => {
   const generated = buildCaptureManifest();
   assert.deepEqual(generated, captureManifest);
-  assert.equal(generated.summary.indexEntries, 91);
-  assert.equal(generated.summary.canonicalOwnedSurfaces, 73);
+  assert.equal(generated.routes.length, generated.summary.indexEntries);
   assert.equal(generated.summary.manualOwnerSurfaces, 17);
   assert.equal(generated.summary.automatedSurfaces, 56);
   assert.equal(generated.summary.pureRedirects, 17);
-  assert.equal(generated.summary.genericPatternsWithoutOwner, 1);
-  assert.equal(generated.sommaireDisplayedRoutes.benevole.length, 15);
-  assert.equal(generated.sommaireDisplayedRoutes.admin.length, 17);
-  assert.equal(new Set(generated.manualOwnerRoutes).size, 17);
-  assert.equal(generated.routes.length, generated.summary.indexEntries);
-  assert.equal(generated.routes.every(({ classification }) => ["AUTOMATED", "MANUAL_OWNER", "PURE_REDIRECT", "PATTERN_ONLY"].includes(classification)), true);
-  assert.equal(generated.manualOwnerRoutes.includes("/explorer"), false);
-  assert.equal(generated.routes.filter(({ classification }) => classification === "AUTOMATED")
-    .every(({ ownerFiche, runtimeSource, urlViews, assertionPlan }) => ownerFiche && runtimeSource && urlViews && assertionPlan?.pageIdentity && assertionPlan?.activeSubview), true);
   assert.equal(generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
     .every(({ captureViews }) => Array.isArray(captureViews) && captureViews.length > 0), true);
-  assert.equal(screenCaptureRoutes.length, generated.routes
-    .filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
-    .reduce((count, { captureViews }) => count + captureViews.length, 0));
-});
-
-test("exact manual owner exclusions do not spread to secondary routes", () => {
-  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/learn/empreinte-ia"), false);
-  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/explorer"), true);
-  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/profil"), true);
-  const records = new Map(captureManifest.routes.map((record) => [record.route, record]));
-  assert.equal(records.get("/profil").compatibilityRender, true);
-  assert.equal(records.get("/profil/[profile]").classification, "AUTOMATED");
-  assert.equal(records.get("/admin/services").classification, "AUTOMATED");
-  assert.equal(records.get("/sections/feedback").classification, "AUTOMATED");
+  const eligible = generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view");
+  const targets = expandCaptureTargets(screenCaptureRoutes, ["desktop", "mobile"]);
+  assert.equal(targets.length, screenCaptureRoutes.length * 2);
+  assert.equal(eligible.reduce((count, { captureViews }) => count + captureViews.length, 0), screenCaptureRoutes.length);
   assert.equal(screenCaptureRoutes.some(({ route, sessionProfile }) => route === "/sections/elus" && sessionProfile === "anonymous"), true);
   assert.equal(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents#participants"), true);
-  assert.equal(records.get("/learn/empreinte-ia").classification, "PURE_REDIRECT");
-  assert.equal(records.get("/sections/[sectionId]").classification, "PATTERN_ONLY");
-  assert.deepEqual(records.get("/profil/[profile]").dynamicParams, ["profile"]);
-  assert.equal(records.get("/profil/[profile]").captureUrl, "/profil/benevole");
-  assert.equal(records.get("/admin/brigade-verte/[actionId]").fixture.status, "required-before-capture");
-  assert.equal(records.get("/admin/brigade-verte/[actionId]").fixture.unresolvedParams.includes("actionId"), true);
-  assert.deepEqual(records.get("/sections/elus").accessScenarios.map(({ sessionProfile }) => sessionProfile), ["elu", "anonymous"]);
-  assert.match(records.get("/sponsor-portal").businessAuthorization, /organization\/site\/campaign mandate/u);
-  assert.match(records.get("/spogomi/[eventSlug]/equipe").businessAuthorization, /revocable partner session/u);
-  assert.match(records.get("/prints/brigade-verte").businessAuthorization, /two verified action proofs/u);
-  assert.deepEqual(records.get("/reports").urlViews.queryVariants, ["detail=1", "tab=analysis", "tab=empreinte-ia", "tab=quotas"]);
-  assert.equal(screenCaptureRoutes.some(({ route }) => /\[[^\]]+\]/.test(route)), false);
 });

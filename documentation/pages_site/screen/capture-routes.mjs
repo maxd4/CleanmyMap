@@ -14,14 +14,12 @@ export const screenCaptureRoutes = captureManifest.routes
   .flatMap((record) => (record.captureViews ?? []).map((view) => {
     const ownerPath = record.ownerFiche.replace(/^\.\//u, "");
     const family = ownerPath.split(/[\\/]/u)[1];
-    const slug = path.basename(path.dirname(ownerPath));
-    const viewSuffix = view.id === "default" ? "" : `--${view.id}`;
     return {
       route: view.route,
       routePattern: record.routePattern,
+      runtimeSource: record.runtimeSource,
+      ownerFiche: record.ownerFiche,
       family,
-      slug,
-      outputPath: path.join("artifacts", "screenshots", "pages-site", family, slug, `desktop${viewSuffix}.png`),
       viewId: view.id,
       expectedPath: record.captureUrl,
       expectedQuery: view.expectedQuery,
@@ -31,6 +29,7 @@ export const screenCaptureRoutes = captureManifest.routes
       sessionRequirement: record.sessionRequirement,
       businessAuthorization: record.businessAuthorization,
       assertionPlan: record.assertionPlan,
-      actions: [{ type: "close-cookie-banner" }],
+      pageIdentity: record.assertionPlan?.pageIdentity,
+      activeSubview: record.assertionPlan?.activeSubview,
     };
   }));

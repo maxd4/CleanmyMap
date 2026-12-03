@@ -23,6 +23,7 @@ try {
   assert.equal(parseArgs(["node", "script", "--apply"]).apply, true);
   assert.equal(formatSize(1024 * 1024), "1.00 MB");
   assert.equal(CATALOG.find((entry) => entry.path === "artifacts")?.category, "PRESERVE_PROJECT");
+  assert.equal(CATALOG.find((entry) => entry.path === "artifacts/validation/pages-site-captures")?.category, "PRESERVE_PROJECT");
   assert.equal(CATALOG.find((entry) => entry.path === "artifacts/playwright/report")?.category, "PRESERVE_PROJECT");
   assert.equal(CATALOG.find((entry) => entry.path === "apps/web/.next")?.category, "PRESERVE_WARM");
 

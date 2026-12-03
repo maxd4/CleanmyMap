@@ -94,10 +94,16 @@ const CATALOG = [
     note: "Sorties QA préservées ; seuls les fichiers .log ordinaires expirent par le lifecycle après 7 jours et vérification des références.",
   },
   {
+    path: "artifacts/validation/pages-site-captures",
+    category: "PRESERVE_PROJECT",
+    regenerate: "npm run screenshots:screen",
+    note: "Runs Playwright documentaires isolés; conserver les WebP et leurs sidecars de provenance, sans nettoyage automatique.",
+  },
+  {
     path: "artifacts/screenshots",
     category: "PRESERVE_PROJECT",
-    regenerate: "npm run screenshots:screen ou npm run screenshots",
-    note: "Captures locales centralisées; conservation par défaut.",
+    regenerate: "Export d'images legacy local",
+    note: "Sorties d'images locales historiques; le runner documentaire écrit désormais dans artifacts/validation/pages-site-captures.",
   },
   {
     path: "backups",

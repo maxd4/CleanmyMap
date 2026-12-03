@@ -1,215 +1,248 @@
+import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { chromium } from "playwright";
-import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "../../../e2e/browser-validation-consent.mjs";
-import { screenCaptureRoutes } from "./capture-routes.mjs";
+import { chromium, devices } from "playwright";
+import {
+  createRejectedCookieConsentStorageState,
+  dismissRejectedCookieBanner,
+} from "../../../e2e/browser-validation-consent.mjs";
+import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
+import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
 
-const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
-const desktopViewport = { width: 1440, height: 1200 };
-const stagingRoot = path.join(os.tmpdir(), "cmm-pages-site-screen-captures");
+const screenRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(screenRoot, "../../..");
+const manifestPath = path.join(screenRoot, "capture-manifest.json");
+const runRoot = path.join(repoRoot, "artifacts", "validation", "pages-site-captures");
+const VIEWPORTS = Object.freeze({
+  desktop: { width: 1440, height: 960, isMobile: false, hasTouch: false },
+  mobile: { width: 390, height: 844, isMobile: true, hasTouch: true },
+});
+const MAX_CONCURRENCY = 4;
+const DEFAULT_TIMEOUT_MS = 30_000;
+const AUTH_STATE_ENV = Object.freeze({
+  benevole: "SCREENSHOT_STORAGE_STATE_BENEVOLE",
+  admin: "SCREENSHOT_STORAGE_STATE_ADMIN",
+  max: "SCREENSHOT_STORAGE_STATE_MAX",
+  elu: "SCREENSHOT_STORAGE_STATE_ELU",
+  entreprise: "SCREENSHOT_STORAGE_STATE_ENTREPRISE",
+  "partner-session": "SCREENSHOT_STORAGE_STATE_PARTNER",
+  coordinateur: "SCREENSHOT_STORAGE_STATE_COORDINATEUR",
+});
 
-export function getStorageStatePathForProfile(profile, env = process.env) {
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function safeRunId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/u.test(value);
+}
+
+function splitFilter(value) {
+  return String(value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function readOptionValue(argv, index, inlineValue, name) {
+  if (inlineValue !== undefined) return { value: inlineValue, nextIndex: index };
+  const value = argv[index + 1];
+  if (!value || value.startsWith("--")) throw new Error(`${name} requires a value.`);
+  return { value, nextIndex: index + 1 };
+}
+
+export function parseCaptureArgs(argv = process.argv.slice(2), env = process.env) {
+  const options = {
+    families: [],
+    routes: [],
+    roles: [],
+    viewports: ["desktop", "mobile"],
+    browser: env.SCREENSHOT_BROWSER?.trim() || "chromium",
+    concurrency: 2,
+    retries: 1,
+    resumeRunId: null,
+    runId: null,
+    dryRun: false,
+    locale: "fr-FR",
+    mode: "exhaustif",
+    theme: "mixed",
+    baseUrl: env.BASE_URL?.trim() || "http://localhost:3000",
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const [name, inlineValue] = argv[index].split(/=(.*)/u, 2);
+    if (name === "--dry-run") { options.dryRun = true; continue; }
+    if (name === "--help" || name === "-h") { options.help = true; continue; }
+    const known = new Set(["--family", "--route", "--role", "--viewport", "--browser", "--concurrency", "--retries", "--resume", "--run-id", "--base-url", "--mode"]);
+    if (!known.has(name)) throw new Error(`Unknown option: ${name}`);
+    const { value, nextIndex } = readOptionValue(argv, index, inlineValue, name);
+    index = nextIndex;
+    if (name === "--family") options.families.push(...splitFilter(value));
+    else if (name === "--route") options.routes.push(...splitFilter(value));
+    else if (name === "--role") options.roles.push(...splitFilter(value));
+    else if (name === "--viewport") {
+      const selected = value === "both" ? ["desktop", "mobile"] : splitFilter(value);
+      if (!selected.length || selected.some((item) => !(item in VIEWPORTS))) throw new Error("--viewport accepts desktop, mobile, or both.");
+      options.viewports = [...new Set(selected)];
+    } else if (name === "--browser") options.browser = value;
+    else if (name === "--concurrency") options.concurrency = Number(value);
+    else if (name === "--retries") options.retries = Number(value);
+    else if (name === "--resume") options.resumeRunId = value;
+    else if (name === "--run-id") options.runId = value;
+    else if (name === "--base-url") options.baseUrl = value;
+    else if (name === "--mode") options.mode = value;
+  }
+
+  if (!["chromium", "chrome"].includes(options.browser)) throw new Error("--browser accepts chromium or chrome.");
+  if (!Number.isInteger(options.concurrency) || options.concurrency < 1 || options.concurrency > MAX_CONCURRENCY) {
+    throw new Error(`--concurrency must be an integer from 1 to ${MAX_CONCURRENCY}.`);
+  }
+  if (!Number.isInteger(options.retries) || options.retries < 0 || options.retries > 3) throw new Error("--retries must be an integer from 0 to 3.");
+  if (options.mode !== "exhaustif") throw new Error("The documentary capture mode is exhaustif.");
+  if (options.resumeRunId && options.runId) throw new Error("Use either --resume or --run-id, not both.");
+  if (options.runId && !safeRunId(options.runId)) throw new Error("--run-id contains unsafe characters.");
+  if (options.resumeRunId && !safeRunId(options.resumeRunId)) throw new Error("--resume contains unsafe characters.");
+  const base = new URL(options.baseUrl);
+  if (base.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(base.hostname) || (base.port && base.port !== "3000") || base.pathname !== "/" || base.username || base.password) {
+    throw new Error("Documentary captures require the local E2E origin http://localhost:3000 or http://127.0.0.1:3000.");
+  }
+  options.baseUrl = base.origin;
+  return options;
+}
+
+export function selectCaptureRoutes(routes, options) {
+  const selected = routes.filter((route) => {
+    const routePath = new URL(route.route, "http://capture.invalid").pathname;
+    if (options.families.length && !options.families.includes(route.family)) return false;
+    if (options.routes.length && !options.routes.some((filter) => [route.route, route.routePattern, route.expectedPath, routePath].includes(filter))) return false;
+    if (options.roles.length && !options.roles.includes(route.sessionProfile)) return false;
+    return true;
+  });
+  if (!selected.length) throw new Error("The selected family, route, and role filters match no capture surface.");
+  return selected;
+}
+
+export function expandCaptureTargets(routes, viewports) {
+  return routes.flatMap((route) => viewports.map((viewport) => ({
+    ...route,
+    viewport,
+    width: VIEWPORTS[viewport].width,
+    height: VIEWPORTS[viewport].height,
+    isMobile: VIEWPORTS[viewport].isMobile,
+    hasTouch: VIEWPORTS[viewport].hasTouch,
+    captureKey: [route.routePattern, route.viewId, route.sessionProfile, viewport].join("|")
+      .replace(/[^A-Za-z0-9|._/-]/gu, "_"),
+  })));
+}
+
+export function validateRoleStorageStates(targets, env = process.env, cwd = repoRoot) {
+  const missing = [];
+  for (const profile of new Set(targets.map(({ sessionProfile }) => sessionProfile).filter((value) => value !== "anonymous"))) {
+    const statePath = getStorageStatePathForProfile(profile, env, cwd);
+    if (!statePath || !existsSync(statePath)) {
+      missing.push(profile);
+      continue;
+    }
+    try {
+      const state = JSON.parse(readFileSync(statePath, "utf8"));
+      if (!Array.isArray(state.cookies) || !Array.isArray(state.origins)) missing.push(profile);
+    } catch { missing.push(profile); }
+  }
+  if (missing.length) throw new Error(`Missing or invalid authorized E2E storage state for role(s): ${missing.join(", ")}.`);
+  return true;
+}
+
+export function getStorageStatePathForProfile(profile, env = process.env, cwd = repoRoot) {
   if (profile === "anonymous") return null;
-  const variable = {
-    benevole: "SCREENSHOT_STORAGE_STATE_BENEVOLE",
-    admin: "SCREENSHOT_STORAGE_STATE_ADMIN",
-    max: "SCREENSHOT_STORAGE_STATE_MAX",
-    elu: "SCREENSHOT_STORAGE_STATE_ELU",
-    entreprise: "SCREENSHOT_STORAGE_STATE_ENTREPRISE",
-    "partner-session": "SCREENSHOT_STORAGE_STATE_PARTNER",
-    coordinateur: "SCREENSHOT_STORAGE_STATE_COORDINATEUR",
-  }[profile];
-  const explicit = variable ? env[variable]?.trim() : null;
-  if (explicit) return explicit;
-  if (profile === "benevole") {
-    return env.SCREENSHOT_STORAGE_STATE?.trim()
-      || env.CAPTURE_STORAGE_STATE?.trim()
-      || env.PLAYWRIGHT_STORAGE_STATE?.trim()
-      || null;
+  const explicitName = AUTH_STATE_ENV[profile];
+  const explicit = explicitName ? env[explicitName]?.trim() : null;
+  if (explicit) return path.resolve(cwd, explicit);
+  if (profile !== "benevole") return null;
+  const legacy = env.SCREENSHOT_STORAGE_STATE?.trim()
+    || env.CAPTURE_STORAGE_STATE?.trim()
+    || env.PLAYWRIGHT_STORAGE_STATE?.trim();
+  if (legacy) return path.resolve(cwd, legacy);
+  const campaignId = env.CMM_E2E_CLERK_CAMPAIGN_ID?.trim();
+  if (campaignId) {
+    const officialState = resolveClerkRunArtifacts(campaignId, cwd).authState;
+    if (existsSync(officialState)) return officialState;
   }
   return null;
 }
 
-function resolveOutputPath(filePath) {
-  return path.resolve(filePath);
+export function getRunFingerprint({ options, targets, repositorySha, manifestSha }) {
+  return sha256(JSON.stringify({
+    repositorySha,
+    manifestSha,
+    mode: options.mode,
+    locale: options.locale,
+    theme: options.theme,
+    browser: options.browser,
+    baseOrigin: options.baseUrl,
+    targets: targets.map(({ captureKey, route, sessionProfile, viewport }) => ({ captureKey, route, sessionProfile, viewport })),
+  }));
 }
 
-function ensureLeadingSlash(route) {
-  return route.startsWith("/") ? route : `/${route}`;
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-async function ensureDir(dirPath) {
-  await fs.mkdir(dirPath, { recursive: true });
-}
-
-async function waitForFonts(page) {
-  await page.evaluate(async () => {
-    const fonts = document.fonts;
-    if (fonts) {
-      await fonts.ready;
-    }
-  });
-}
-
-async function waitForPageReady(page) {
-  await page.waitForLoadState("domcontentloaded");
-  try {
-    await page.waitForLoadState("networkidle", { timeout: 7000 });
-  } catch {
-    // Some pages keep background requests open; continue after the dom is ready.
+export function assertFinalPage({ finalUrl, targetUrl, responseStatus, responseUrl = null, redirected = false, expectedQuery = {}, expectedAnchor = "", expectedAccess = null, bodyText = "", gateVisible = false, expectedPath = null }) {
+  const final = new URL(finalUrl);
+  const target = new URL(targetUrl);
+  if (redirected) throw new Error("Navigation followed an HTTP redirect.");
+  if (final.origin !== target.origin || final.pathname !== target.pathname) {
+    throw new Error(`Unexpected final URL: expected ${target.pathname}, got ${final.pathname}.`);
   }
-
-  await waitForFonts(page);
-  await page.waitForTimeout(900);
-}
-
-async function autoScroll(page) {
-  await page.evaluate(async () => {
-    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const maxDurationMs = 12000;
-    const start = performance.now();
-    let lastHeight = 0;
-    let stableRounds = 0;
-    const step = Math.max(480, Math.floor(window.innerHeight * 0.85));
-
-    while (performance.now() - start < maxDurationMs) {
-      const height = Math.max(
-        document.body.scrollHeight,
-        document.documentElement.scrollHeight,
-      );
-
-      if (height === lastHeight) {
-        stableRounds += 1;
-      } else {
-        stableRounds = 0;
-        lastHeight = height;
-      }
-
-      window.scrollBy(0, step);
-      await delay(180);
-
-      const bottomReached =
-        window.scrollY + window.innerHeight >= height - 4;
-      if (bottomReached && stableRounds >= 2) {
-        break;
-      }
-    }
-
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    await delay(220);
-  });
-
-  await page.waitForTimeout(700);
-}
-
-async function waitForStability(page) {
-  await page.waitForTimeout(1200);
-  await page.evaluate(async () => {
-    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const heights = [];
-
-    for (let index = 0; index < 3; index += 1) {
-      heights.push(
-        Math.max(
-          document.body.scrollHeight,
-          document.documentElement.scrollHeight,
-        ),
-      );
-      await delay(220);
-    }
-
-    return heights;
-  });
-}
-
-async function clickFirstVisible(page, selectors, label) {
-  for (const locator of selectors) {
-    try {
-      const candidate = locator.first();
-      if ((await candidate.count()) === 0) {
-        continue;
-      }
-
-      await candidate.waitFor({ state: "visible", timeout: 1500 });
-      await candidate.click({ timeout: 2500 });
-      return true;
-    } catch {
-      // Try the next selector.
-    }
+  if (expectedPath && final.pathname !== expectedPath) throw new Error(`Page identity mismatch: expected ${expectedPath}, got ${final.pathname}.`);
+  if (final.search !== target.search || final.hash !== target.hash) throw new Error("Final URL changed its requested query or anchor.");
+  if (responseUrl && new URL(responseUrl).pathname !== target.pathname) throw new Error("Navigation response came from an unexpected path.");
+  if (responseStatus < 200 || responseStatus >= 300) throw new Error(`Navigation returned HTTP ${responseStatus}.`);
+  if (/\/(?:sign-in|sign-up)(?:\/|$)/iu.test(final.pathname) && !/\/(?:sign-in|sign-up)(?:\/|$)/iu.test(target.pathname)) {
+    throw new Error("Unexpected authentication screen.");
   }
-
-  console.warn(`[capture] action skipped: ${label}`);
-  return false;
-}
-
-export async function executeAction(page, action) {
-  switch (action.type) {
-    case "close-cookie-banner":
-      await dismissRejectedCookieBanner(page);
-      return true;
-    case "open-block-menu":
-      return clickFirstVisible(
-        page,
-        [
-          page.getByRole("button", {
-            name: new RegExp(escapeRegExp(action.blockLabel), "i"),
-          }),
-          page.locator("button[title]").filter({
-            hasText: new RegExp(escapeRegExp(action.blockLabel), "i"),
-          }),
-        ],
-        `open-block-menu:${action.blockLabel}`,
-      );
-    case "open-preferences-menu":
-      return clickFirstVisible(
-        page,
-        [
-          page.getByRole("button", {
-            name: /préférences d'affichage et langue|display and language preferences menu/i,
-          }),
-        ],
-        "open-preferences-menu",
-      );
-    case "click-profile-menu":
-      return clickFirstVisible(
-        page,
-        [
-          page.getByRole("button", {
-            name: /profil|profile|compte|account|user/i,
-          }),
-          page.locator('button[aria-label*="profile" i],button[aria-label*="compte" i],button[aria-label*="account" i],button[aria-label*="user" i]'),
-        ],
-        "click-profile-menu",
-      );
-    case "click-selector":
-      try {
-        const candidate = page.locator(action.selector).first();
-        await candidate.waitFor({ state: "visible", timeout: 2500 });
-        await candidate.click({ timeout: 2500 });
-        return true;
-      } catch {
-        console.warn(`[capture] action skipped: ${action.selector}`);
-        return false;
-      }
-    case "wait":
-      await page.waitForTimeout(action.ms);
-      return true;
-    default:
-      return false;
+  for (const [key, value] of Object.entries(expectedQuery)) {
+    if (final.searchParams.get(key) !== value) throw new Error(`Active view mismatch for ${key}.`);
   }
+  if (expectedAnchor && final.hash !== expectedAnchor) throw new Error("Active anchor mismatch.");
+  if (/\b(?:page not found|internal server error|application error)\b/iu.test(bodyText)) {
+    throw new Error("The page rendered an error screen.");
+  }
+  const expectedAuthEntry = /\/(?:sign-in|sign-up)(?:\/|$)/iu.test(target.pathname);
+  if (expectedAccess && /locked|refused|anonymous/iu.test(expectedAccess)) {
+    if (!gateVisible && !/connexion requise|accès réservé|accès refusé|non autorisé|sign in|required authentication|not authorized/iu.test(bodyText)) {
+      throw new Error("Expected anonymous access gate was not rendered.");
+    }
+  } else if (!expectedAuthEntry && (gateVisible || /connexion requise|accès réservé|accès refusé|non autorisé|sign in required|not authorized/iu.test(bodyText))) {
+    throw new Error("The authenticated session did not pass the page access gate.");
+  }
+  return true;
 }
 
-export async function installRejectedCookieConsent(context, targetBaseUrl = baseUrl) {
-  const rejectedState = createRejectedCookieConsentStorageState(targetBaseUrl);
+export async function assertActiveSubview(page, target) {
+  const tabEntry = Object.entries(target.expectedQuery ?? {}).find(([key]) => key.toLowerCase() === "tab");
+  if (tabEntry) {
+    const [key, expected] = tabEntry;
+    const active = page.locator('[role="tab"][aria-selected="true"], [role="tab"][data-state="active"], [role="tab"][aria-current="page"], button[data-state="active"]').first();
+    if (!(await active.count())) throw new Error(`Active tab ${key}=${expected} is not exposed by the page.`);
+    const evidence = [
+      await active.getAttribute("href"),
+      await active.getAttribute("aria-controls"),
+      await active.getAttribute("data-value"),
+      await active.innerText().catch(() => ""),
+    ].filter(Boolean).join(" ").toLocaleLowerCase("fr-FR");
+    const accepted = [String(expected), decodeURIComponent(String(expected))].map((value) => value.toLocaleLowerCase("fr-FR"));
+    if (!accepted.some((value) => evidence.includes(value))) throw new Error(`Active tab does not match ${key}=${expected}.`);
+  }
+  if (target.expectedAnchor && !(await page.evaluate((id) => Boolean(document.getElementById(id)), target.expectedAnchor.slice(1)))) {
+    throw new Error(`Expected anchor ${target.expectedAnchor} is missing.`);
+  }
+  if (target.pageIdentity?.expectedPath && new URL(page.url()).pathname !== target.pageIdentity.expectedPath) {
+    throw new Error(`Page identity mismatch: expected ${target.pageIdentity.expectedPath}.`);
+  }
+  return true;
+}
+
+export async function installRejectedCookieConsent(context, baseUrl) {
+  const rejectedState = createRejectedCookieConsentStorageState(baseUrl);
   if (!rejectedState) return false;
-
   await context.addCookies(rejectedState.cookies);
   for (const originState of rejectedState.origins) {
     await context.addInitScript(({ origin, entries }) => {
@@ -220,140 +253,450 @@ export async function installRejectedCookieConsent(context, targetBaseUrl = base
   return true;
 }
 
-async function runActions(page, actions, phase) {
-  for (const action of actions) {
-    const actionPhase = action.phase ?? "pre";
-    if (actionPhase !== phase) {
-      continue;
-    }
-
-    await executeAction(page, action);
-  }
+export async function seedMixedTheme(context) {
+  await context.addInitScript(() => window.localStorage.setItem("cleanmymap.theme", "mixed"));
 }
 
-async function postProcessPng(sourcePath, targetPath) {
-  const image = sharp(sourcePath);
-  await image
-    .png({
-      compressionLevel: 9,
-      adaptiveFiltering: true,
-      palette: false,
-      force: true,
-    })
-    .toFile(targetPath);
-}
-
-async function captureRoute(page, routeConfig) {
-  const targetUrlObject = new URL(ensureLeadingSlash(routeConfig.route), baseUrl);
-  targetUrlObject.searchParams.set("cmmCapture", "1");
-  const targetUrl = targetUrlObject.toString();
-  const outputPath = resolveOutputPath(routeConfig.outputPath);
-  const stagingPath = path.join(
-    stagingRoot,
-    routeConfig.family,
-    routeConfig.slug,
-    "desktop.raw.png",
-  );
-
-  await ensureDir(path.dirname(outputPath));
-  await ensureDir(path.dirname(stagingPath));
-
-  console.log(`[capture] ${routeConfig.route} -> ${outputPath}`);
-
-  await page.setViewportSize(desktopViewport);
-  await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 120000 });
-  const actualUrl = new URL(page.url());
-  if (actualUrl.pathname !== routeConfig.expectedPath) {
-    throw new Error(`Page identity mismatch: expected ${routeConfig.expectedPath}, got ${actualUrl.pathname}`);
-  }
-  for (const [key, value] of Object.entries(routeConfig.expectedQuery ?? {})) {
-    if (actualUrl.searchParams.get(key) !== value) {
-      throw new Error(`Active view mismatch for ${key}: expected ${value}, got ${actualUrl.searchParams.get(key)}`);
-    }
-  }
-  if (routeConfig.expectedAnchor && actualUrl.hash !== routeConfig.expectedAnchor) {
-    throw new Error(`Active anchor mismatch: expected ${routeConfig.expectedAnchor}, got ${actualUrl.hash}`);
-  }
-  await waitForPageReady(page);
-  await runActions(page, routeConfig.actions, "pre");
-  await autoScroll(page);
-  await runActions(page, routeConfig.actions, "post");
-  await waitForStability(page);
-
-  await page.screenshot({
-    path: stagingPath,
-    fullPage: true,
-    animations: "disabled",
-    caret: "hide",
-    type: "png",
+export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS, requireGraphics = true) {
+  await page.waitForLoadState("domcontentloaded", { timeout: timeoutMs });
+  await page.waitForLoadState("networkidle", { timeout: Math.min(timeoutMs, 8_000) }).catch(() => undefined);
+  await page.locator("main, [role='main']").first().waitFor({ state: "visible", timeout: timeoutMs });
+  await page.waitForFunction(() => !document.fonts || document.fonts.status === "loaded", undefined, { timeout: timeoutMs });
+  await page.evaluate(async () => { if (document.fonts) await document.fonts.ready; });
+  await page.waitForFunction(() => document.documentElement.lang === "fr", undefined, { timeout: timeoutMs });
+  await page.waitForFunction(() => !document.querySelector("[aria-busy='true'], [data-loading='true']"), undefined, { timeout: timeoutMs });
+  await page.evaluate(async () => {
+    const images = [...document.images].filter((image) => {
+      const rect = image.getBoundingClientRect();
+      return image.loading !== "lazy" || rect.width > 0 && rect.height > 0;
+    });
+    await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
   });
-
-  await postProcessPng(stagingPath, outputPath);
-  await fs.rm(stagingPath, { force: true });
+  await page.waitForFunction(() => [...document.images].filter((image) => {
+    const rect = image.getBoundingClientRect();
+    return image.loading !== "lazy" || rect.width > 0 && rect.height > 0;
+  }).every((image) => image.complete), undefined, { timeout: timeoutMs });
+  if (requireGraphics) await page.waitForFunction(() => {
+    const canvases = [...document.querySelectorAll("canvas")];
+    const visible = canvases.filter((canvas) => {
+      const rect = canvas.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    return visible.every((canvas) => canvas.width > 0 && canvas.height > 0);
+  }, undefined, { timeout: timeoutMs });
+  if (requireGraphics) await page.waitForFunction(() => {
+    const maps = [...document.querySelectorAll(".leaflet-container, .maplibregl-map, .mapboxgl-map, [data-map-container]")];
+    return maps.every((map) => Boolean(map.querySelector(".leaflet-tile-loaded, .maplibregl-canvas, .mapboxgl-canvas, canvas, svg")));
+  }, undefined, { timeout: timeoutMs });
+  if (requireGraphics) {
+    const emptyGraphics = await page.locator("svg").evaluateAll((nodes) => nodes
+      .filter((svg) => {
+        const rect = svg.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && svg.childElementCount === 0;
+      }).length);
+    if (emptyGraphics) throw new Error(`Visible chart or vector graphic is empty (${emptyGraphics}).`);
+  }
+  const badImages = await page.locator("img").evaluateAll((images) => images
+    .filter((image) => image.getBoundingClientRect().width > 0 && image.getBoundingClientRect().height > 0 && image.complete && image.naturalWidth === 0)
+    .map((image) => image.currentSrc || image.src));
+  if (badImages.length) throw new Error(`Visible image failed to load (${badImages.length}).`);
 }
 
-async function main() {
-  await fs.mkdir(stagingRoot, { recursive: true });
+export async function scrollPageWithInput(page, { maxDurationMs = 45_000, settleMs = 220, mobile = false } = {}) {
+  const started = Date.now();
+  let lastHeight = 0;
+  let stableAtBottom = 0;
+  const step = Math.max(480, Math.floor((await page.evaluate(() => window.innerHeight)) * 0.8));
+  while (Date.now() - started < maxDurationMs) {
+    const metrics = await page.evaluate(() => ({
+      height: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight),
+      y: window.scrollY,
+      viewport: window.innerHeight,
+    }));
+    if (metrics.height === lastHeight && metrics.y + metrics.viewport >= metrics.height - 2) stableAtBottom += 1;
+    else stableAtBottom = 0;
+    if (stableAtBottom >= 3) break;
+    lastHeight = metrics.height;
+    if (mobile) {
+      const session = await page.context().newCDPSession(page);
+      const x = Math.floor((await page.evaluate(() => window.innerWidth)) / 2);
+      const startY = Math.floor(metrics.viewport * 0.78);
+      const endY = Math.floor(metrics.viewport * 0.28);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY, id: 1 }] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: endY, id: 1 }] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await session.detach();
+    } else {
+      await page.mouse.move(Math.floor((await page.evaluate(() => window.innerWidth)) / 2), Math.floor(metrics.viewport / 2));
+      await page.mouse.wheel(0, step);
+    }
+    await page.waitForTimeout(settleMs);
+  }
+  if (Date.now() - started >= maxDurationMs) throw new Error("Progressive content did not settle before the scroll deadline.");
+  const y = await page.evaluate(() => window.scrollY);
+  while (y > 0) {
+    if (mobile) {
+      const session = await page.context().newCDPSession(page);
+      const x = Math.floor((await page.evaluate(() => window.innerWidth)) / 2);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: Math.floor((await page.evaluate(() => window.innerHeight)) * 0.28), id: 1 }] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: Math.floor((await page.evaluate(() => window.innerHeight)) * 0.78), id: 1 }] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await session.detach();
+    } else await page.mouse.wheel(0, -Math.max(step, y));
+    await page.waitForTimeout(80);
+    if (await page.evaluate(() => window.scrollY) === 0) break;
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, left: 0 }));
+}
 
-  const browser = await chromium.launch({
-    headless: true,
-  });
+export async function encodeLosslessWebp(pngBuffer) {
+  const source = await sharp(pngBuffer).metadata();
+  if (!source.width || !source.height) throw new Error("Browser screenshot has no pixel dimensions.");
+  const webpBuffer = await sharp(pngBuffer).webp({ lossless: true, effort: 6, smartSubsample: false }).toBuffer();
+  const output = await sharp(webpBuffer).metadata();
+  if (output.format !== "webp" || output.width !== source.width || output.height !== source.height) {
+    throw new Error("Lossless WebP conversion changed the screenshot dimensions.");
+  }
+  return { webpBuffer, width: source.width, height: source.height };
+}
 
-  const results = {
-    success: [],
-    failed: [],
+export async function waitForScrollStability(page, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  let priorHeight = -1;
+  let stable = 0;
+  while (Date.now() < deadline && stable < 3) {
+    const height = await page.evaluate(() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+    stable = height === priorHeight ? stable + 1 : 0;
+    priorHeight = height;
+    if (stable < 3) await page.waitForTimeout(300);
+  }
+  if (stable < 3) throw new Error("Page layout did not reach a stable height after deferred content loading.");
+}
+
+function describeBrowserOptions(options) {
+  return {
+    baseUrl: options.baseUrl,
+    browser: options.browser,
+    locale: options.locale,
+    mode: options.mode,
+    theme: options.theme,
+    viewports: options.viewports,
+    concurrency: options.concurrency,
+    retries: options.retries,
   };
+}
 
-  try {
-    for (const routeConfig of screenCaptureRoutes) {
-      let context;
-      try {
-        const storageState = getStorageStatePathForProfile(routeConfig.sessionProfile);
-        if (routeConfig.sessionProfile !== "anonymous" && !storageState) {
-          throw new Error(`Missing authorized session fixture for profile ${routeConfig.sessionProfile}; provide its SCREENSHOT_STORAGE_STATE_* path`);
-        }
-        context = await browser.newContext({
-          baseURL: baseUrl,
-          locale: "fr-FR",
-          colorScheme: "light",
-          viewport: desktopViewport,
-          deviceScaleFactor: 1,
-          storageState: storageState || undefined,
-          hasTouch: false,
-          reducedMotion: "reduce",
-        });
-        await installRejectedCookieConsent(context, baseUrl);
-        const page = await context.newPage();
-        page.setDefaultTimeout(8000);
-        await captureRoute(page, routeConfig);
-        results.success.push(routeConfig.route);
-      } catch (error) {
-        results.failed.push({ route: routeConfig.route, error });
-        console.error(`[capture][skip] ${routeConfig.route}: ${error.message}`);
-      } finally {
-        await context?.close();
-      }
+async function writeCheckpoint(filePath, data) {
+  const temporary = `${filePath}.${randomUUID()}.tmp`;
+  await fs.writeFile(temporary, `${JSON.stringify(data, null, 2)}\n`, { flag: "wx" });
+  await fs.rename(temporary, filePath);
+}
+
+function sanitizeMessage(error) {
+  return String(error?.message ?? error).replace(/(https?:\/\/[^\s?]+)\?[^\s]+/gu, "$1?[redacted]").slice(0, 500);
+}
+
+async function hashFile(filePath) {
+  return sha256(await fs.readFile(filePath));
+}
+
+export async function planResumeTargets(targets, captures, runDir) {
+  const remaining = [];
+  for (const target of targets) {
+    const saved = captures[target.captureKey];
+    if (saved?.status === "success" && saved.artifacts?.length) {
+      const valid = await Promise.all(saved.artifacts.map(async (artifact) => {
+        try { return await hashFile(path.join(runDir, artifact.image)) === artifact.sha256; }
+        catch { return false; }
+      }));
+      if (valid.every(Boolean)) continue;
+      saved.status = "failed";
+      saved.error = "Previously successful artifact failed its SHA-256 verification.";
     }
+    remaining.push(target);
+  }
+  return remaining;
+}
+
+export async function writeCaptureArtifact(runDir, relativePath, contents) {
+  const targetPath = path.resolve(runDir, relativePath);
+  const relative = path.relative(runDir, targetPath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Capture artifact path escaped its run directory.");
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  await fs.writeFile(targetPath, contents, { flag: "wx" });
+  return targetPath;
+}
+
+function browserContextOptions(target, storageState) {
+  const viewport = VIEWPORTS[target.viewport];
+  const device = target.viewport === "mobile" ? devices["Pixel 7"] : {};
+  return {
+    ...device,
+    baseURL: target.baseUrl,
+    locale: "fr-FR",
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: 1,
+    isMobile: viewport.isMobile,
+    hasTouch: viewport.hasTouch,
+    storageState: storageState || undefined,
+  };
+}
+
+async function assertConsentAndTheme(page, localConsentSeeded) {
+  if (!localConsentSeeded) await dismissRejectedCookieBanner(page);
+  const state = await page.evaluate(() => {
+    let consent = null;
+    try { consent = JSON.parse(localStorage.getItem("cleanmymap_cookie_consent") ?? "null"); } catch { /* malformed app state is rejected below */ }
+    return {
+      consent: consent?.choice ?? null,
+      analytics: consent?.analytics ?? null,
+      theme: localStorage.getItem("cleanmymap.theme"),
+      documentTheme: document.documentElement.getAttribute("data-theme"),
+    };
+  });
+  if (state.consent !== "rejected" || state.analytics !== false) throw new Error("Cookie rejection was not persisted before capture.");
+  if (state.theme !== "mixed" || state.documentTheme !== "mixed") throw new Error("The requested mixed theme is not active.");
+}
+
+async function captureTarget(browser, target, options, runDir, runManifest, persist) {
+  let attemptsInThisRun = 0;
+  const capture = runManifest.captures[target.captureKey];
+  if (capture.status === "success" && capture.artifacts?.length) {
+    const valid = await Promise.all(capture.artifacts.map(async (artifact) => {
+      try { return await hashFile(path.join(runDir, artifact.image)) === artifact.sha256; }
+      catch { return false; }
+    }));
+    if (valid.every(Boolean)) return;
+    capture.status = "failed";
+    capture.error = "Previously successful artifact failed its SHA-256 verification.";
+    await persist();
+  }
+
+  while (attemptsInThisRun <= options.retries) {
+    attemptsInThisRun += 1;
+    capture.attempts = (capture.attempts ?? 0) + 1;
+    capture.status = "running";
+    capture.error = null;
+    await persist();
+    let context;
+    try {
+      const storageState = getStorageStatePathForProfile(target.sessionProfile, options.env);
+      if (target.sessionProfile !== "anonymous") {
+        if (!storageState || !existsSync(storageState)) throw new Error(`Missing authorized E2E storage state for role ${target.sessionProfile}.`);
+        const parsed = JSON.parse(readFileSync(storageState, "utf8"));
+        if (!Array.isArray(parsed.cookies) || !Array.isArray(parsed.origins)) throw new Error(`Invalid E2E storage state for role ${target.sessionProfile}.`);
+      }
+      context = await browser.newContext(browserContextOptions({ ...target, baseUrl: options.baseUrl }, storageState));
+      const localConsentSeeded = await installRejectedCookieConsent(context, options.baseUrl);
+      await seedMixedTheme(context);
+      const page = await context.newPage();
+      page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
+      const runtimeErrors = [];
+      page.on("pageerror", (error) => runtimeErrors.push(sanitizeMessage(error)));
+      const navigationUrl = new URL(target.route, options.baseUrl);
+      const response = await page.goto(navigationUrl.toString(), { waitUntil: "domcontentloaded", timeout: DEFAULT_TIMEOUT_MS });
+      let request = response?.request() ?? null;
+      let redirected = false;
+      while (request) {
+        if (request.redirectedFrom()) redirected = true;
+        request = request.redirectedFrom();
+      }
+      await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
+      await assertConsentAndTheme(page, localConsentSeeded);
+      const finalUrl = page.url();
+      const bodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
+      const mainText = await page.locator("main, [role='main']").first().innerText({ timeout: DEFAULT_TIMEOUT_MS });
+      const gateVisible = await page.locator("[data-auth-gate-card], [data-access-denied], [data-forbidden]").evaluateAll((nodes) => nodes.some((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      }));
+      assertFinalPage({
+        finalUrl,
+        targetUrl: navigationUrl.toString(),
+        responseStatus: response?.status() ?? 0,
+        responseUrl: response?.url() ?? null,
+        redirected,
+        expectedQuery: target.expectedQuery,
+        expectedAnchor: target.expectedAnchor,
+        expectedAccess: target.expectedAccess,
+        bodyText,
+        gateVisible,
+        expectedPath: target.pageIdentity?.expectedPath ?? target.expectedPath,
+      });
+      if (!bodyText.trim() || !mainText.trim()) throw new Error("The page identity/content region rendered no visible text.");
+      await assertActiveSubview(page, target);
+      const scale = await page.evaluate(() => ({
+        visual: window.visualViewport?.scale ?? 1,
+        device: window.devicePixelRatio,
+      }));
+      if (scale.visual !== 1 || scale.device !== 1) throw new Error("Capture zoom or device scale is not 100% / 1 CSS pixel.");
+      await scrollPageWithInput(page, { mobile: target.isMobile });
+      await waitForPageReadiness(page);
+      await waitForScrollStability(page);
+      if (runtimeErrors.length) throw new Error(`Page runtime error: ${runtimeErrors[0]}`);
+
+      const pngBuffer = await page.screenshot({ fullPage: true, type: "png" });
+      const encoded = await encodeLosslessWebp(pngBuffer);
+      if (encoded.width !== target.width) throw new Error(`Screenshot width ${encoded.width}px does not match ${target.width}px CSS viewport.`);
+      const attemptName = `attempt-${capture.attempts}`;
+      const prefix = path.join("captures", `${sha256(target.captureKey).slice(0, 20)}-${target.viewport}-${target.viewId}`);
+      const imageRelative = `${prefix}-${attemptName}.webp`;
+      const provenanceRelative = `${prefix}-${attemptName}.provenance.json`;
+      const imagePath = path.join(runDir, imageRelative);
+      const provenancePath = path.join(runDir, provenanceRelative);
+      await writeCaptureArtifact(runDir, imageRelative, encoded.webpBuffer);
+      const fileSha256 = sha256(encoded.webpBuffer);
+      const sourcePath = path.join(repoRoot, target.runtimeSource);
+      const provenance = {
+        schemaVersion: 1,
+        capturedAt: new Date().toISOString(),
+        route: target.route,
+        ownerFiche: target.ownerFiche,
+        runtimeSource: target.runtimeSource,
+        runtimeSourceSha256: await hashFile(sourcePath),
+        repositoryCommit: runManifest.repositorySha,
+        manifestSha256: runManifest.manifestSha,
+        browser: `${options.browser} ${browser.version()}`,
+        locale: options.locale,
+        mode: options.mode,
+        theme: options.theme,
+        role: target.sessionProfile,
+        viewport: { name: target.viewport, width: encoded.width, height: encoded.height, zoomPercent: 100 },
+        activeView: target.viewId,
+        pageIdentity: { expectedPath: target.expectedPath, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()) },
+        finalUrl: new URL(finalUrl).pathname + new URL(finalUrl).search + new URL(finalUrl).hash,
+        image: imageRelative,
+        imageSha256: fileSha256,
+        lossless: true,
+        fullPage: true,
+      };
+      await writeCaptureArtifact(runDir, provenanceRelative, `${JSON.stringify(provenance, null, 2)}\n`);
+      capture.status = "success";
+      capture.error = null;
+      capture.artifacts = [...(capture.artifacts ?? []), { image: imageRelative, provenance: provenanceRelative, sha256: fileSha256, width: encoded.width, height: encoded.height }];
+      capture.finalUrl = provenance.finalUrl;
+      await persist();
+      return;
+    } catch (error) {
+      capture.status = "failed";
+      capture.error = sanitizeMessage(error);
+      await persist();
+      if (attemptsInThisRun > options.retries) throw error;
+    } finally {
+      await context?.close();
+    }
+  }
+}
+
+export async function runWithConcurrency(items, concurrency, worker) {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
+    throw new Error(`Concurrency must be an integer from 1 to ${MAX_CONCURRENCY}.`);
+  }
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = next;
+      next += 1;
+      if (index >= items.length) return;
+      try { results[index] = { status: "fulfilled", value: await worker(items[index], index) }; }
+      catch (reason) { results[index] = { status: "rejected", reason }; }
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
+  const options = { ...rawOptions, env: rawOptions.env ?? process.env };
+  const selected = selectCaptureRoutes(screenCaptureRoutes, options);
+  const targets = expandCaptureTargets(selected, options.viewports).map((target) => ({ ...target, runtimeSource: selected.find((route) => route.captureKey === target.captureKey)?.runtimeSource }));
+  if (!options.dryRun) validateRoleStorageStates(targets, options.env);
+  const repositorySha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+  const manifestSha = sha256(readFileSync(manifestPath));
+  const fingerprint = getRunFingerprint({ options, targets, repositorySha, manifestSha });
+  const runId = options.resumeRunId ?? options.runId ?? `${new Date().toISOString().replace(/[:.]/gu, "-")}-${randomUUID().slice(0, 8)}`;
+  if (!safeRunId(runId)) throw new Error("Generated run identity is invalid.");
+  const runDir = path.resolve(runRoot, runId);
+  const relative = path.relative(runRoot, runDir);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Capture run path escaped its temporary output root.");
+  const runManifestPath = path.join(runDir, "run-manifest.json");
+  let runManifest;
+
+  if (options.resumeRunId) {
+    runManifest = JSON.parse(await fs.readFile(runManifestPath, "utf8"));
+    if (runManifest.runId !== runId || runManifest.fingerprint !== fingerprint) throw new Error("Resume configuration does not match the stored run manifest.");
+  } else {
+    if (options.dryRun) return { runId, runDir, targets, totalTargets: targets.length };
+    await fs.mkdir(runRoot, { recursive: true });
+    await fs.mkdir(runDir, { recursive: false });
+    runManifest = {
+      schemaVersion: 1,
+      runId,
+      createdAt: new Date().toISOString(),
+      repositorySha,
+      manifestSha,
+      fingerprint,
+      options: describeBrowserOptions(options),
+      selections: targets.map(({ captureKey, route, sessionProfile, viewport }) => ({ captureKey, route, sessionProfile, viewport })),
+      captures: Object.fromEntries(targets.map((target) => [target.captureKey, { status: "pending", attempts: 0, artifacts: [] }])),
+    };
+    await writeCheckpoint(runManifestPath, runManifest);
+  }
+
+  let checkpoint = Promise.resolve();
+  const persist = () => {
+    checkpoint = checkpoint.then(() => writeCheckpoint(runManifestPath, runManifest));
+    return checkpoint;
+  };
+  const remaining = await planResumeTargets(targets, runManifest.captures, runDir);
+  if (options.dryRun) return { runId, runDir, targets: remaining, totalTargets: targets.length };
+  if (!remaining.length) return { runId, runDir, totalTargets: targets.length, skippedCompleted: targets.length, succeeded: 0, failed: [] };
+
+  const launch = options.browser === "chrome" ? { channel: "chrome", headless: true } : { headless: true };
+  const browser = await chromium.launch(launch);
+  try {
+    const outcomes = await runWithConcurrency(remaining, options.concurrency, async (target) => {
+      await captureTarget(browser, target, options, runDir, runManifest, persist);
+      return target.captureKey;
+    });
+    await persist();
+    return {
+      runId,
+      runDir,
+      totalTargets: targets.length,
+      skippedCompleted: targets.length - remaining.length,
+      succeeded: outcomes.filter((entry) => entry?.status === "fulfilled").length,
+      failed: outcomes.filter((entry) => entry?.status === "rejected").map((entry) => sanitizeMessage(entry.reason)),
+    };
   } finally {
     await browser.close();
-    await fs.rm(stagingRoot, { recursive: true, force: true });
-  }
-
-  console.log(`\n✅ Captures réussies: ${results.success.length}`);
-  console.log(`❌ Captures échouées: ${results.failed.length}`);
-
-  if (results.failed.length) {
-    console.log("\nRoutes en échec:");
-    for (const failed of results.failed) {
-      console.log(`- ${failed.route}: ${failed.error.message}`);
-    }
-    process.exitCode = 1;
   }
 }
 
+export const CAPTURE_HELP = `Usage: node documentation/pages_site/screen/capture-pages.mjs [options]
+  --family <key[,key]>       Select documentation family
+  --route <path[,path]>      Select route path or route pattern
+  --role <profile[,profile]> Select session profile
+  --viewport desktop|mobile|both
+  --browser chromium|chrome
+  --concurrency 1..${MAX_CONCURRENCY}   Bounded worker count
+  --retries 0..3             Retries per failed target
+  --run-id <id>              Create a named, resumable run
+  --resume <id>              Retry failed/pending targets from a prior run
+  --dry-run                  Print selected targets without launching a browser`;
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  main().catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+  try {
+    const options = parseCaptureArgs();
+    if (options.help) console.log(CAPTURE_HELP);
+    else {
+      const result = await runCaptureCampaign(options);
+      console.log(JSON.stringify(result, null, 2));
+      if (result.failed?.length) process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(`CAPTURE_FAILED: ${sanitizeMessage(error)}`);
+    process.exitCode = 1;
+  }
 }

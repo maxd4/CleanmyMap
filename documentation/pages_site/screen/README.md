@@ -1,33 +1,35 @@
 # Captures screen
 
-> **Statut : `TOOLING`.** Ces scripts vérifient le rendu automatisé de pages ; leurs PNG sont des artefacts QA, pas des captures documentaires `SNAPSHOT`.
+> **Statut : `TOOLING`.** Le runner vérifie le rendu Playwright; ses WebP temporaires ne remplacent pas les captures documentaires `SNAPSHOT` conservées par les fiches propriétaires.
 
-La politique des captures documentaires, leur provenance et leur emplacement canonique sont décrits dans [les conventions `pages_site`](../README.md). Le format des sorties Playwright est précisé dans [le contrat des sorties QA](./CAPTURES_SCREENSHOTS.md).
+La politique des captures documentaires, leur provenance et leur emplacement canonique sont décrits dans [les conventions `pages_site`](../README.md). Le format des sorties QA est précisé dans [le contrat des sorties](./CAPTURES_SCREENSHOTS.md).
 
-## Sélecteur de routes
+## Manifeste canonique
 
-`generate-capture-manifest.mjs` produit `capture-manifest.json`, une projection dérivée de `documentation/pages_site/INDEX.md`, des fiches propriétaires et des sources runtime. Il appelle `getNavigationSpacesForProfile(profile, "exhaustif", "fr")`, puis applique le filtre exact du Sommaire (`item.href !== "/explorer"`) avant de classer comme `MANUAL_OWNER` uniquement les destinations effectivement affichées. Aucune exclusion par préfixe n'est appliquée : `/explorer`, `/profil`, ses vues détaillées, Feedback et les routes secondaires admin restent classifiables indépendamment.
+`generate-capture-manifest.mjs` produit `capture-manifest.json`, projection de `documentation/pages_site/INDEX.md`, des fiches propriétaires et des sources runtime. Il appelle `getNavigationSpacesForProfile(profile, "exhaustif", "fr")`, puis vérifie le filtre du Sommaire (`item.href !== EXPLORER_ROUTE`) avant de classer comme `MANUAL_OWNER` uniquement les destinations effectivement affichées. Aucune exclusion par préfixe n'est appliquée : `/explorer`, `/profil`, ses vues détaillées, Feedback et les routes secondaires admin sont classés indépendamment.
 
-Le parseur canonique d'INDEX reste l'unique registre de routes. Chaque entrée garde sa classification (`AUTOMATED`, `MANUAL_OWNER`, `PURE_REDIRECT` ou `PATTERN_ONLY`), sa fiche, sa source runtime, ses paramètres, les vues URL documentées et son contexte d'accès. Les rendus `COMPATIBILITY_RENDER` distincts restent inventoriés. Les paramètres dynamiques sans fixture autorisée sont consignés comme `required-before-capture` et ne sont pas envoyés au runner. `capture-routes.mjs` adapte les seules entrées automatisées prêtes au format consommé par `capture-pages.mjs`.
+Le parseur canonique d'INDEX reste l'unique registre de routes. Chaque entrée garde sa classification (`AUTOMATED`, `MANUAL_OWNER`, `PURE_REDIRECT` ou `PATTERN_ONLY`), sa fiche, sa source runtime, ses paramètres, ses sous-vues documentées et son contexte d'accès. Les rendus `COMPATIBILITY_RENDER` distincts restent inventoriés. Les paramètres dynamiques sans fixture autorisée sont `required-before-capture` et restent hors du plan exécutable. `capture-routes.mjs` adapte les seules vues automatisées prêtes au format du runner.
 
-Régénérer la projection avec `node documentation/pages_site/screen/generate-capture-manifest.mjs`. La suite compare le manifeste commité à une génération actuelle et vérifie exhaustivité, classification runtime et absence d'exclusions transitives.
-
-## Vérification ciblée
+Régénérer et comparer le manifeste avec :
 
 ```bash
+node documentation/pages_site/screen/generate-capture-manifest.mjs
 node --test documentation/pages_site/screen/capture-pages.test.mjs
 ```
 
-Cette suite vérifie le manifeste, le sélecteur, les actions et le refus local du consentement avec un serveur de test. Elle ne lance pas `capture-pages.mjs` et ne produit pas une campagne d'images.
-
-## Campagne QA automatisée
+## Runner unique
 
 ```bash
-npm run screenshots:screen
+npm run screenshots:screen -- --help
+npm run screenshots:screen -- --dry-run --family 09-admin-superadmin --role admin --viewport desktop
 ```
 
-La commande capture les routes automatisées prêtes et retenues par le manifeste. Les contextes de session et autorisations attendus sont attachés à chaque entrée; les fixtures d'identifiants ou invitations manquantes doivent être provisionnées explicitement avant qu'une entrée dynamique devienne capturable. Elle suppose une application disponible à `http://localhost:3000` ; `BASE_URL` permet de viser une autre instance. Son exécution est distincte de la suite ciblée ci-dessus.
+`capture-pages.mjs` est le seul runner documentaire. Il consomme le manifeste publié, utilise Chromium par défaut ou Chrome installé via `--browser=chrome`, et n'accepte que l'origine E2E locale `http://localhost:3000` ou `http://127.0.0.1:3000`. La configuration fixe le français, le mode `exhaustif`, le thème applicatif `mixed`, zoom/échelle 100 %, captures pleine page desktop `1440 × 960` et mobile `390 × 844` avec émulation tactile.
 
-Le runner utilise `e2e/browser-validation-consent.mjs`. Il sélectionne l'état de session par `sessionProfile` : `SCREENSHOT_STORAGE_STATE_BENEVOLE` (ou les anciens alias `SCREENSHOT_STORAGE_STATE`, `CAPTURE_STORAGE_STATE`, `PLAYWRIGHT_STORAGE_STATE`), puis `SCREENSHOT_STORAGE_STATE_ADMIN`, `_MAX`, `_ELU`, `_ENTREPRISE`, `_COORDINATEUR` ou `_PARTNER`. Une route authentifiée sans fixture de son profil échoue explicitement; les vues `anonymous` démarrent sans état de session. Sur une instance locale, le refus synthétique des cookies est installé avant les scripts de page. N'enregistre jamais un fichier de session dans Git ni dans les artefacts publiés.
+Il refuse les redirections, les URL ou onglets inattendus, les erreurs, les écrans de connexion inattendus et les refus d'accès. Avant capture, il attend les polices, images, graphiques et états occupés; le défilement progressif passe par des événements souris/tactiles réels. Les animations, le sticky et les préférences runtime ne sont pas neutralisés; aucun paramètre `cmmCapture` ni CSS artificiel n'est injecté.
 
-Le paramètre `?cmmCapture=1` active le mode de capture déterministe : les éléments marqués `data-cmm-capture-sticky` restent dans le flux du document et les transitions marquées sont désactivées. En navigation normale, sans ce paramètre, le ruban conserve son comportement sticky.
+Les options sélectionnent famille, route, rôle ou viewport; la concurrence est bornée à quatre workers. `--run-id` crée un run nommable et `--resume <id>` reprend les échecs après vérification des empreintes. `--retries` borne les tentatives. Chaque run a un dossier isolé et non destructif sous `artifacts/validation/pages-site-captures/<run-id>/`; les fichiers réussis ne sont jamais remplacés.
+
+Les sessions sont distinctes par profil. Le compte Clerk E2E officiel de l'exécution courante peut servir au rôle `benevole`; les autres rôles exigent leurs états autorisés dédiés (`SCREENSHOT_STORAGE_STATE_ADMIN`, `_MAX`, `_ELU`, `_ENTREPRISE`, `_COORDINATEUR`, `_PARTNER`). Les vues anonymes démarrent sans état. Le helper partagé `e2e/browser-validation-consent.mjs` installe le refus des cookies avant les scripts; les sessions ne sont jamais copiées dans la provenance.
+
+Les images WebP sont encodées sans perte ni redimensionnement. Le sidecar de provenance contient les SHA-256 de l'image, du manifeste et de la source runtime, le commit du checkout, le navigateur, le viewport, la langue, le rôle et la sous-vue. Le runner n'écrit pas dans les dossiers `screenshots/` des fiches propriétaires.

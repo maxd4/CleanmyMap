@@ -31,4 +31,4 @@ Un fait en attente peut être vérifié ou retiré, un fait vérifié peut être
 
 - Évaluation fonctionnelle chiffrée : non établie ; ne pas déduire une note des seules sources.
 - Évaluation UI : non observée.
-- Captures desktop GoFullPage et mobile Chrome DevTools : NOT_RUN. Voir les conventions du [registre](../../../README.md).
+- Captures desktop et mobile via le runner documentaire Playwright : NOT_RUN. Voir les conventions du [registre](../../../README.md).
