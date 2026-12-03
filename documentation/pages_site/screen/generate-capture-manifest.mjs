@@ -1,0 +1,343 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { extractIndexEntries } from "../../../scripts/checks/pages-site-route-drift-routes.mjs";
+
+const screenRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(screenRoot, "../../..");
+const indexPath = path.join(repoRoot, "documentation/pages_site/INDEX.md");
+const manifestPath = path.join(screenRoot, "capture-manifest.json");
+const navigationPath = path.join(repoRoot, "apps/web/src/lib/navigation.ts");
+const navigationLoader = path.join(repoRoot, "scripts/gamification/ts-loader.mjs");
+const sommaireSourcePath = path.join(repoRoot, "apps/web/src/app/(app)/explorer/page.tsx");
+const routeConstantsPath = path.join(repoRoot, "apps/web/src/lib/accueil-pilotage-routes.ts");
+
+function loadDisplayedNavigationRoutes() {
+  const sommaireSource = fs.readFileSync(sommaireSourcePath, "utf8");
+  const routeConstants = fs.readFileSync(routeConstantsPath, "utf8");
+  if (!/items\.filter\(\(item\)\s*=>\s*item\.href\s*!==\s*EXPLORER_ROUTE\)/u.test(sommaireSource)) {
+    throw new Error("Sommaire displayed-link filter changed; manual-owner classification must be reviewed");
+  }
+  const sommaireRoute = routeConstants.match(/EXPLORER_ROUTE\s*=\s*["']([^"']+)["']/u)?.[1];
+  if (!sommaireRoute) throw new Error("Cannot resolve EXPLORER_ROUTE from runtime route constants");
+  const moduleSpecifier = `./${path.relative(repoRoot, navigationPath).replaceAll(path.sep, "/")}`;
+  const source = `
+    import { getNavigationSpacesForProfile } from ${JSON.stringify(moduleSpecifier)};
+    const profiles = ["benevole", "admin"];
+    const result = Object.fromEntries(profiles.map((profile) => {
+      const spaces = getNavigationSpacesForProfile(profile, "exhaustif", "fr");
+      return [profile, spaces.flatMap((space) => space.items)
+        .filter((item) => item.href !== ${JSON.stringify(sommaireRoute)})
+        .map((item) => ({ route: item.href, routeId: item.routeId }))];
+    }));
+    console.log(JSON.stringify(result));
+  `;
+  const output = execFileSync(process.execPath, [
+    "--no-warnings",
+    "--experimental-loader",
+    `./${path.relative(repoRoot, navigationLoader).replaceAll(path.sep, "/")}`,
+    "--input-type=module",
+    "-e",
+    source,
+  ], { cwd: repoRoot, encoding: "utf8" });
+  return JSON.parse(output.trim());
+}
+
+function getIndexSourcePath(indexContent, lineNumber) {
+  const line = indexContent.split(/\r?\n/u)[lineNumber - 1] ?? "";
+  return line.match(/`(apps\/web\/src\/[^`]+)`\s*\|?\s*$/u)?.[1] ?? null;
+}
+
+function getDynamicParams(route) {
+  return [...route.matchAll(/\[(?:\.\.\.)?([^\]]+)\]/gu)].map((match) => match[1]);
+}
+
+function routePatternAsRegex(route) {
+  const source = route.split(/(\[[^\]]+\])/gu)
+    .map((part) => part.startsWith("[") ? "[^/?#]+" : part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+    .join("");
+  return new RegExp(`^${source}(?:[?#]|$)`, "u");
+}
+
+function collectUrlViewEvidence(route, ownerContent) {
+  const routePattern = routePatternAsRegex(route);
+  const urls = new Set();
+  for (const match of ownerContent.matchAll(/(?:https?:\/\/[^\s`<>"']+)?\/[A-Za-z0-9_./\[\]-]+(?:\?[^\s`<>"')]+)?(?:#[A-Za-z0-9_-]+)?/gu)) {
+    const candidate = match[0].replace(/[.,;:]+$/u, "");
+    if (routePattern.test(candidate)) urls.add(candidate);
+  }
+  const queryViews = new Set();
+  const anchors = new Set();
+  const urlStates = new Set();
+  const unresolvedQueryParams = new Set();
+  for (const url of urls) {
+    try {
+      const parsed = new URL(url, "https://capture.invalid");
+      const sensitiveParams = [...parsed.searchParams.keys()].filter((key) => /(?:token|invite|id|slug|resume|session|receipt|proof|code|secret|email|user)/iu.test(key));
+      for (const key of sensitiveParams) unresolvedQueryParams.add(key);
+      if ((parsed.search || parsed.hash) && sensitiveParams.length === 0) {
+        urlStates.add(`${parsed.search}${parsed.hash}`);
+      }
+      const tab = parsed.searchParams.get("tab");
+      if (tab) queryViews.add(`tab=${tab}`);
+      if (parsed.hash) anchors.add(parsed.hash.slice(1));
+      for (const [key, value] of parsed.searchParams) {
+        if (key !== "tab") queryViews.add(sensitiveParams.includes(key) ? `${key}=<fixture-required>` : `${key}=${value}`);
+      }
+    } catch { /* malformed documentation links are separately caught by governance */ }
+  }
+  const tabEvidence = ownerContent.split(/\r?\n/u)
+    .filter((line) => /\b(?:onglets?|tabs?|vues principales)\b/iu.test(line))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return {
+    default: { id: "default", expected: "owner-fiche default view" },
+    queryVariants: [...queryViews].sort(),
+    anchors: [...anchors].sort(),
+    urlStates: [...urlStates].sort(),
+    unresolvedQueryParams: [...unresolvedQueryParams].sort(),
+    tabEvidence,
+    source: "URL references and tab notes in the canonical owner fiche",
+  };
+}
+
+function resolveCaptureContext(entry, ownerContent, runtimeSource) {
+  const urlViews = collectUrlViewEvidence(entry.route, ownerContent);
+  let profile = "benevole";
+  let session = "authenticated";
+  let businessAuthorization = "none documented";
+
+  if (entry.pageType.includes("auth-entry") || ["/sign-in", "/sign-up", "/onboarding"].includes(entry.route)) {
+    profile = "anonymous";
+    session = "anonymous-required";
+  } else if (entry.pageType.includes("partner-session") || entry.route.endsWith("/equipe")) {
+    profile = "partner-session";
+    session = "revocable event/team invitation session";
+    businessAuthorization = "invitation scoped to one event and team";
+  } else if (entry.pageType.includes("max-only")) {
+    profile = "max";
+    businessAuthorization = "active max role / canonical creator access";
+  } else if (entry.pageType.includes("admin-like") || entry.route === "/admin" || entry.route.startsWith("/admin/") || entry.route === "/partners/dashboard") {
+    profile = "admin";
+    businessAuthorization = "effective admin capability; max is used only for max-only entries";
+  } else if (entry.route === "/pilotage") {
+    profile = "coordinateur";
+    businessAuthorization = "active coordinator role plus resource-scoped organizer mandate";
+  } else if (entry.route === "/sponsor-portal") {
+    profile = "entreprise";
+    businessAuthorization = "organization/site/campaign mandate and capability checks from the enterprise contract";
+  }
+  if (entry.route === "/sections/elus") {
+    profile = "elu";
+    businessAuthorization = "active elected-representative role; anonymous presentation is disabled";
+  } else if (entry.route === "/spogomi/[eventSlug]/espace") {
+    businessAuthorization = "active organizer mandate for the selected published event; read-only authorized fixture required";
+  } else if (entry.route === "/actions/invite/[token]") {
+    businessAuthorization = "valid action invitation token scoped to the invited action and recipient; synthetic authorized token fixture required";
+  } else if (entry.route === "/missions/[id]") {
+    businessAuthorization = "mission visibility and participant eligibility scoped to the selected mission; synthetic authorized mission fixture required";
+  } else if (entry.route === "/prints/brigade-verte") {
+    businessAuthorization = "authenticated owner plus two verified action proofs; synthetic proof fixtures required";
+  } else if (entry.route === "/admin/brigade-verte/[actionId]") {
+    profile = "max";
+    businessAuthorization = "active max role plus action-specific qualification permission; synthetic action fixture required";
+  }
+
+  if (entry.route === "/spogomi/[eventSlug]/equipe") {
+    businessAuthorization = "revocable partner session scoped to one event and team, created from an authorized synthetic invitation";
+  }
+
+  const dynamicParams = getDynamicParams(entry.route);
+  const knownValues = Object.fromEntries(dynamicParams
+    .filter((name) => name === "profile")
+    .map((name) => [name, "benevole"]));
+  const unresolvedParams = [
+    ...dynamicParams.filter((name) => !(name in knownValues)),
+    ...urlViews.unresolvedQueryParams.map((name) => `query:${name}`),
+  ];
+  let captureUrl = entry.route.replace(/\[profile\]/gu, "benevole");
+  if (unresolvedParams.length) captureUrl = null;
+  const captureViews = captureUrl ? [
+    { id: "default", route: captureUrl, sessionProfile: profile, expectedQuery: {}, expectedAnchor: "" },
+    ...urlViews.urlStates.map((state) => {
+      const stateUrl = new URL(state, "https://capture.invalid");
+      const query = Object.fromEntries(stateUrl.searchParams.entries());
+      const tab = stateUrl.searchParams.get("tab");
+      const stateId = ([tab, ...[...stateUrl.searchParams.entries()].filter(([key]) => key !== "tab").map(([key, value]) => `${key}-${value}`)]
+        .filter(Boolean).join("-") || stateUrl.hash.slice(1) || "documented-state").replace(/[^a-zA-Z0-9_-]+/gu, "-");
+      const viewProfile = entry.route === "/reports" && ["empreinte-ia", "quotas"].includes(tab)
+        ? "anonymous"
+        : profile;
+      return {
+        id: stateId,
+        route: `${captureUrl}${stateUrl.search}${stateUrl.hash}`,
+        sessionProfile: viewProfile,
+        expectedQuery: query,
+        expectedAnchor: stateUrl.hash,
+      };
+    }),
+  ] : [];
+  if (captureUrl && entry.documentedAccessModes.includes("auth-disabled-gate") && profile !== "anonymous") {
+    captureViews.push({
+      id: "anonymous-access-gate",
+      route: captureUrl,
+      sessionProfile: "anonymous",
+      expectedQuery: {},
+      expectedAnchor: "",
+      expectedAccess: "locked/refused view; private business data is not loaded",
+    });
+  }
+
+  return {
+    sessionProfile: profile,
+    sessionRequirement: session,
+    businessAuthorization,
+    accessScenarios: [
+      { sessionProfile: profile, expected: "documented page or view access", businessAuthorization },
+      ...(entry.documentedAccessModes.includes("auth-disabled-gate")
+        ? [{ sessionProfile: "anonymous", expected: "locked/refused view; private business data is not loaded", businessAuthorization: "no authenticated session" }]
+        : []),
+    ],
+    fixture: {
+      environment: "local or explicitly approved non-production QA only",
+      dataPolicy: "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
+      dynamicParams: Object.fromEntries(dynamicParams.map((name) => [name, knownValues[name] ?? null])),
+      unresolvedQueryParams: urlViews.unresolvedQueryParams,
+      unresolvedParams,
+      provisionFrom: ownerContent.includes("fixture") ? "owner fiche and its referenced contract/test fixtures" : "owner fiche, runtime test fixture, and approved QA setup",
+      status: unresolvedParams.length ? "required-before-capture" : "ready-for-authorized-view",
+    },
+    captureUrl,
+    assertionPlan: {
+      pageIdentity: { expectedPath: captureUrl, runtimeSource },
+      access: { scenarios: [
+        { sessionProfile: profile, expected: "documented page or view access", businessAuthorization },
+        ...(entry.documentedAccessModes.includes("auth-disabled-gate")
+          ? [{ sessionProfile: "anonymous", expected: "locked/refused view; private business data is not loaded", businessAuthorization: "no authenticated session" }]
+          : []),
+      ] },
+      activeSubview: {
+        default: "assert the owner-fiche default view",
+        queryVariants: [...(urlViews?.queryVariants ?? [])],
+        anchors: [...(urlViews?.anchors ?? [])],
+        ownerTabEvidence: [...(urlViews?.tabEvidence ?? [])],
+      },
+      sideEffects: "read-only capture; do not submit forms or execute business mutations",
+    },
+    captureViews,
+  };
+}
+
+export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath, "utf8"), navigationRoutes = loadDisplayedNavigationRoutes() } = {}) {
+  const entries = extractIndexEntries(indexContent);
+  const routes = [];
+  const routeByPath = new Map();
+  const displayedByProfile = Object.fromEntries(Object.entries(navigationRoutes).map(([profile, items]) => [
+    profile,
+    items.map((item) => ({ route: item.route, routeId: item.routeId })),
+  ]));
+  const manualOwner = new Set(Object.values(displayedByProfile).flatMap((items) => items.map((item) => item.route)));
+
+  for (const entry of entries) {
+    const indexLineText = indexContent.split(/\r?\n/u)[entry.line - 1] ?? "";
+    const indexSource = getIndexSourcePath(indexContent, entry.line);
+    const pureRedirect = entry.isAliasOrRedirect || /\bpermanent redirect\b/iu.test(entry.pageType);
+    const isGenericPattern = entry.isGenericDynamicPattern;
+    const ownerPath = entry.readmePath ? path.resolve(path.dirname(indexPath), entry.readmePath) : null;
+    const ownerContent = ownerPath && fs.existsSync(ownerPath) ? fs.readFileSync(ownerPath, "utf8") : "";
+    const runtimeSourcePath = indexSource ? path.join(repoRoot, indexSource) : null;
+    if (ownerContent && (!runtimeSourcePath || !fs.existsSync(runtimeSourcePath))) {
+      throw new Error(`Canonical owner entry is missing its runtime source: ${entry.route}`);
+    }
+    const dynamicParams = getDynamicParams(entry.route);
+    const isManualOwner = manualOwner.has(entry.route);
+    let classification = "AUTOMATED";
+    let reason = "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination";
+    if (pureRedirect) {
+      classification = "PURE_REDIRECT";
+      reason = "redirect/alias row; no separate page capture";
+    } else if (isGenericPattern || !entry.readmePath) {
+      classification = "PATTERN_ONLY";
+      reason = "generic route pattern has no independent canonical owner fiche";
+    } else if (isManualOwner) {
+      classification = "MANUAL_OWNER";
+      reason = "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin";
+    }
+
+    const record = {
+      route: entry.route,
+      routePattern: entry.route,
+      dynamicParams,
+      ownerFiche: entry.readmePath,
+      runtimeSource: indexSource,
+      indexLine: entry.line,
+      accessDescription: entry.pageType,
+      classification,
+      classificationReason: reason,
+      compatibilityRender: /COMPATIBILITY_RENDER/iu.test(indexLineText),
+      manualOwnerProfiles: Object.entries(displayedByProfile)
+        .filter(([, items]) => items.some((item) => item.route === entry.route))
+        .map(([profile]) => profile),
+      urlViews: ownerContent ? collectUrlViewEvidence(entry.route, ownerContent) : null,
+    };
+
+    if (ownerContent && indexSource && classification === "AUTOMATED") {
+      Object.assign(record, resolveCaptureContext(entry, ownerContent, indexSource));
+    } else if (classification === "MANUAL_OWNER") {
+      record.manualViewOwnership = "route and its owner-managed primary tabs/subviews are excluded exactly at this destination";
+    }
+    if (routeByPath.has(entry.route)) {
+      throw new Error(`Duplicate INDEX route prevents an exhaustive capture manifest: ${entry.route}`);
+    }
+    routeByPath.set(entry.route, record);
+    routes.push(record);
+  }
+
+  const automatedSurfaces = routes.filter((route) => route.classification === "AUTOMATED");
+  const manualOwnerRoutes = routes.filter((route) => route.classification === "MANUAL_OWNER");
+  const redirects = routes.filter((route) => route.classification === "PURE_REDIRECT");
+  const patterns = routes.filter((route) => route.classification === "PATTERN_ONLY");
+  const expectedDisplayedCounts = { benevole: 15, admin: 17 };
+  for (const [profile, expectedCount] of Object.entries(expectedDisplayedCounts)) {
+    const actualCount = displayedByProfile[profile]?.length ?? 0;
+    if (actualCount !== expectedCount) {
+      throw new Error(`Sommaire ${profile} displayed route count drifted: expected ${expectedCount}, got ${actualCount}`);
+    }
+  }
+  if (manualOwnerRoutes.length !== 17) {
+    throw new Error(`MANUAL_OWNER union drifted: expected 17 exact routes, got ${manualOwnerRoutes.length}`);
+  }
+
+  return {
+    schemaVersion: 1,
+    manifestType: "generated-capture-plan",
+    canonicalRouteOwner: "documentation/pages_site/INDEX.md plus its linked owner fiches",
+    runtimeNavigationSource: "apps/web/src/lib/navigation.ts#getNavigationSpacesForProfile",
+    sommaireSource: "apps/web/src/app/(app)/explorer/page.tsx filters item.href === EXPLORER_ROUTE before rendering",
+    navigationMode: "exhaustif",
+    sommaireDisplayedRoutes: displayedByProfile,
+    manualOwnerRoutes: manualOwnerRoutes.map((route) => route.route),
+    summary: {
+      indexEntries: routes.length,
+      canonicalOwnedSurfaces: automatedSurfaces.length + manualOwnerRoutes.length,
+      automatedSurfaces: automatedSurfaces.length,
+      manualOwnerSurfaces: manualOwnerRoutes.length,
+      pureRedirects: redirects.length,
+      genericPatternsWithoutOwner: patterns.length,
+      compatibilityRendersKept: automatedSurfaces.filter((route) => route.compatibilityRender).map((route) => route.route),
+    },
+    routes,
+  };
+}
+
+export function writeCaptureManifest(outputPath = manifestPath) {
+  const manifest = buildCaptureManifest();
+  fs.writeFileSync(outputPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  return manifest;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const manifest = writeCaptureManifest();
+  console.log(`CAPTURE_MANIFEST: PASS ${manifest.summary.canonicalOwnedSurfaces} canonical surfaces; ${manifest.summary.automatedSurfaces} automated; ${manifest.summary.manualOwnerSurfaces} MANUAL_OWNER`);
+}

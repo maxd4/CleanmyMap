@@ -10,10 +10,28 @@ import { screenCaptureRoutes } from "./capture-routes.mjs";
 const baseUrl = process.env.BASE_URL?.trim() || "http://localhost:3000";
 const desktopViewport = { width: 1440, height: 1200 };
 const stagingRoot = path.join(os.tmpdir(), "cmm-pages-site-screen-captures");
-const storageStatePath = process.env.SCREENSHOT_STORAGE_STATE?.trim()
-  || process.env.CAPTURE_STORAGE_STATE?.trim()
-  || process.env.PLAYWRIGHT_STORAGE_STATE?.trim()
-  || null;
+
+export function getStorageStatePathForProfile(profile, env = process.env) {
+  if (profile === "anonymous") return null;
+  const variable = {
+    benevole: "SCREENSHOT_STORAGE_STATE_BENEVOLE",
+    admin: "SCREENSHOT_STORAGE_STATE_ADMIN",
+    max: "SCREENSHOT_STORAGE_STATE_MAX",
+    elu: "SCREENSHOT_STORAGE_STATE_ELU",
+    entreprise: "SCREENSHOT_STORAGE_STATE_ENTREPRISE",
+    "partner-session": "SCREENSHOT_STORAGE_STATE_PARTNER",
+    coordinateur: "SCREENSHOT_STORAGE_STATE_COORDINATEUR",
+  }[profile];
+  const explicit = variable ? env[variable]?.trim() : null;
+  if (explicit) return explicit;
+  if (profile === "benevole") {
+    return env.SCREENSHOT_STORAGE_STATE?.trim()
+      || env.CAPTURE_STORAGE_STATE?.trim()
+      || env.PLAYWRIGHT_STORAGE_STATE?.trim()
+      || null;
+  }
+  return null;
+}
 
 function resolveOutputPath(filePath) {
   return path.resolve(filePath);
@@ -244,6 +262,18 @@ async function captureRoute(page, routeConfig) {
 
   await page.setViewportSize(desktopViewport);
   await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 120000 });
+  const actualUrl = new URL(page.url());
+  if (actualUrl.pathname !== routeConfig.expectedPath) {
+    throw new Error(`Page identity mismatch: expected ${routeConfig.expectedPath}, got ${actualUrl.pathname}`);
+  }
+  for (const [key, value] of Object.entries(routeConfig.expectedQuery ?? {})) {
+    if (actualUrl.searchParams.get(key) !== value) {
+      throw new Error(`Active view mismatch for ${key}: expected ${value}, got ${actualUrl.searchParams.get(key)}`);
+    }
+  }
+  if (routeConfig.expectedAnchor && actualUrl.hash !== routeConfig.expectedAnchor) {
+    throw new Error(`Active anchor mismatch: expected ${routeConfig.expectedAnchor}, got ${actualUrl.hash}`);
+  }
   await waitForPageReady(page);
   await runActions(page, routeConfig.actions, "pre");
   await autoScroll(page);
@@ -269,21 +299,6 @@ async function main() {
     headless: true,
   });
 
-  const context = await browser.newContext({
-    baseURL: baseUrl,
-    locale: "fr-FR",
-    colorScheme: "light",
-    viewport: desktopViewport,
-    deviceScaleFactor: 1,
-    storageState: storageStatePath || undefined,
-    hasTouch: false,
-    reducedMotion: "reduce",
-  });
-  await installRejectedCookieConsent(context, baseUrl);
-
-  const page = await context.newPage();
-  page.setDefaultTimeout(8000);
-
   const results = {
     success: [],
     failed: [],
@@ -291,16 +306,35 @@ async function main() {
 
   try {
     for (const routeConfig of screenCaptureRoutes) {
+      let context;
       try {
+        const storageState = getStorageStatePathForProfile(routeConfig.sessionProfile);
+        if (routeConfig.sessionProfile !== "anonymous" && !storageState) {
+          throw new Error(`Missing authorized session fixture for profile ${routeConfig.sessionProfile}; provide its SCREENSHOT_STORAGE_STATE_* path`);
+        }
+        context = await browser.newContext({
+          baseURL: baseUrl,
+          locale: "fr-FR",
+          colorScheme: "light",
+          viewport: desktopViewport,
+          deviceScaleFactor: 1,
+          storageState: storageState || undefined,
+          hasTouch: false,
+          reducedMotion: "reduce",
+        });
+        await installRejectedCookieConsent(context, baseUrl);
+        const page = await context.newPage();
+        page.setDefaultTimeout(8000);
         await captureRoute(page, routeConfig);
         results.success.push(routeConfig.route);
       } catch (error) {
         results.failed.push({ route: routeConfig.route, error });
         console.error(`[capture][skip] ${routeConfig.route}: ${error.message}`);
+      } finally {
+        await context?.close();
       }
     }
   } finally {
-    await context.close();
     await browser.close();
     await fs.rm(stagingRoot, { recursive: true, force: true });
   }

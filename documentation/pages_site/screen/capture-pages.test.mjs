@@ -4,8 +4,9 @@ import { createServer } from "node:http";
 import test from "node:test";
 import vm from "node:vm";
 import { chromium } from "playwright";
-import { executeAction, installRejectedCookieConsent } from "./capture-pages.mjs";
-import { screenCaptureRoutes } from "./capture-routes.mjs";
+import { executeAction, getStorageStatePathForProfile, installRejectedCookieConsent } from "./capture-pages.mjs";
+import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
+import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
 
 test("local capture seeds rejected analytics consent before navigation without removing supplied sessions", async () => {
   const context = {
@@ -52,6 +53,19 @@ test("remote captures do not receive synthetic local cookie state", async () => 
 
   assert.equal(await installRejectedCookieConsent(context, "https://cleanmymap.fr"), false);
   assert.equal(calls, 0);
+});
+
+test("capture sessions follow each manifest profile and anonymous views stay sessionless", () => {
+  const env = {
+    SCREENSHOT_STORAGE_STATE: "benevole.json",
+    SCREENSHOT_STORAGE_STATE_ADMIN: "admin.json",
+    SCREENSHOT_STORAGE_STATE_MAX: "max.json",
+  };
+  assert.equal(getStorageStatePathForProfile("benevole", env), "benevole.json");
+  assert.equal(getStorageStatePathForProfile("admin", env), "admin.json");
+  assert.equal(getStorageStatePathForProfile("max", env), "max.json");
+  assert.equal(getStorageStatePathForProfile("anonymous", env), null);
+  assert.equal(getStorageStatePathForProfile("entreprise", env), null);
 });
 
 test("local capture starts with rejected consent before page scripts and preserves auth storage", async () => {
@@ -160,8 +174,51 @@ test("capture routes load from the canonical pages-site index", () => {
   );
 });
 
-test("static QA excludes permanent redirects without excluding compatibility renders", () => {
+test("generated manifest is exhaustive and uses exact displayed Sommaire destinations", () => {
+  const generated = buildCaptureManifest();
+  assert.deepEqual(generated, captureManifest);
+  assert.equal(generated.summary.indexEntries, 91);
+  assert.equal(generated.summary.canonicalOwnedSurfaces, 73);
+  assert.equal(generated.summary.manualOwnerSurfaces, 17);
+  assert.equal(generated.summary.automatedSurfaces, 56);
+  assert.equal(generated.summary.pureRedirects, 17);
+  assert.equal(generated.summary.genericPatternsWithoutOwner, 1);
+  assert.equal(generated.sommaireDisplayedRoutes.benevole.length, 15);
+  assert.equal(generated.sommaireDisplayedRoutes.admin.length, 17);
+  assert.equal(new Set(generated.manualOwnerRoutes).size, 17);
+  assert.equal(generated.routes.length, generated.summary.indexEntries);
+  assert.equal(generated.routes.every(({ classification }) => ["AUTOMATED", "MANUAL_OWNER", "PURE_REDIRECT", "PATTERN_ONLY"].includes(classification)), true);
+  assert.equal(generated.manualOwnerRoutes.includes("/explorer"), false);
+  assert.equal(generated.routes.filter(({ classification }) => classification === "AUTOMATED")
+    .every(({ ownerFiche, runtimeSource, urlViews, assertionPlan }) => ownerFiche && runtimeSource && urlViews && assertionPlan?.pageIdentity && assertionPlan?.activeSubview), true);
+  assert.equal(generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
+    .every(({ captureViews }) => Array.isArray(captureViews) && captureViews.length > 0), true);
+  assert.equal(screenCaptureRoutes.length, generated.routes
+    .filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
+    .reduce((count, { captureViews }) => count + captureViews.length, 0));
+});
+
+test("exact manual owner exclusions do not spread to secondary routes", () => {
   assert.equal(screenCaptureRoutes.some(({ route }) => route === "/learn/empreinte-ia"), false);
+  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/explorer"), true);
   assert.equal(screenCaptureRoutes.some(({ route }) => route === "/profil"), true);
+  const records = new Map(captureManifest.routes.map((record) => [record.route, record]));
+  assert.equal(records.get("/profil").compatibilityRender, true);
+  assert.equal(records.get("/profil/[profile]").classification, "AUTOMATED");
+  assert.equal(records.get("/admin/services").classification, "AUTOMATED");
+  assert.equal(records.get("/sections/feedback").classification, "AUTOMATED");
+  assert.equal(screenCaptureRoutes.some(({ route, sessionProfile }) => route === "/sections/elus" && sessionProfile === "anonymous"), true);
+  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents#participants"), true);
+  assert.equal(records.get("/learn/empreinte-ia").classification, "PURE_REDIRECT");
+  assert.equal(records.get("/sections/[sectionId]").classification, "PATTERN_ONLY");
+  assert.deepEqual(records.get("/profil/[profile]").dynamicParams, ["profile"]);
+  assert.equal(records.get("/profil/[profile]").captureUrl, "/profil/benevole");
+  assert.equal(records.get("/admin/brigade-verte/[actionId]").fixture.status, "required-before-capture");
+  assert.equal(records.get("/admin/brigade-verte/[actionId]").fixture.unresolvedParams.includes("actionId"), true);
+  assert.deepEqual(records.get("/sections/elus").accessScenarios.map(({ sessionProfile }) => sessionProfile), ["elu", "anonymous"]);
+  assert.match(records.get("/sponsor-portal").businessAuthorization, /organization\/site\/campaign mandate/u);
+  assert.match(records.get("/spogomi/[eventSlug]/equipe").businessAuthorization, /revocable partner session/u);
+  assert.match(records.get("/prints/brigade-verte").businessAuthorization, /two verified action proofs/u);
+  assert.deepEqual(records.get("/reports").urlViews.queryVariants, ["detail=1", "tab=analysis", "tab=empreinte-ia", "tab=quotas"]);
   assert.equal(screenCaptureRoutes.some(({ route }) => /\[[^\]]+\]/.test(route)), false);
 });

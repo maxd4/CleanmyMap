@@ -12,4 +12,4 @@ artifacts/screenshots/pages-site/<family>/<slug>/desktop.png
 
 Sharp ré-encode le PNG avant l'écriture finale. Ces fichiers restent des artefacts QA générés ; ils ne remplacent pas les images documentaires conservées dans le dossier `screenshots/` de chaque fiche propriétaire et ne sont pas ajoutés au dépôt.
 
-Le sélecteur et ses exclusions sont décrits dans [`screen/README.md`](./README.md). Son état courant couvre les routes statiques éligibles de l'index et conserve les onze familles documentaires. L'extension du sélecteur à toutes les surfaces est réservée à PAGES-SITE-3B.
+Le manifeste exhaustif dérivé et ses règles de classification sont décrits dans [`screen/README.md`](./README.md). Le runner consomme ses surfaces automatisées prêtes et conserve les onze familles documentaires; les redirections pures sont exclues, les rendus de compatibilité sont conservés et les fixtures dynamiques manquantes restent explicitement en attente.

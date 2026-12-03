@@ -1,27 +1,36 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { extractIndexEntries } from "../../../scripts/checks/pages-site-route-drift-routes.mjs";
-import { closeCookieBanner } from "./capture-actions.mjs";
 
-const pagesSiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const routesRoot = path.join(pagesSiteRoot, "routes");
-const screenRoot = path.resolve("artifacts/screenshots/pages-site");
-const indexEntries = extractIndexEntries(fs.readFileSync(path.join(pagesSiteRoot, "INDEX.md"), "utf8"));
+const screenRoot = path.dirname(fileURLToPath(import.meta.url));
+const manifestPath = path.join(screenRoot, "capture-manifest.json");
 
-const DEFAULT_ACTIONS = [closeCookieBanner("pre")];
+export const captureManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
-export const screenCaptureRoutes = indexEntries
-  .filter((entry) => entry.readmePath && !entry.isAliasOrRedirect && !/\bpermanent redirect\b/i.test(entry.pageType) && !entry.isAwaitingClassification && !/\[[^\]]+\]/.test(entry.route))
-  .map((entry) => {
-    const ownerDirectory = path.dirname(path.resolve(pagesSiteRoot, entry.readmePath));
-    const [family, slug] = path.relative(routesRoot, ownerDirectory).split(path.sep);
-
+export const screenCaptureRoutes = captureManifest.routes
+  .filter((record) => record.classification === "AUTOMATED"
+    && record.captureUrl
+    && record.fixture?.status === "ready-for-authorized-view")
+  .flatMap((record) => (record.captureViews ?? []).map((view) => {
+    const ownerPath = record.ownerFiche.replace(/^\.\//u, "");
+    const family = ownerPath.split(/[\\/]/u)[1];
+    const slug = path.basename(path.dirname(ownerPath));
+    const viewSuffix = view.id === "default" ? "" : `--${view.id}`;
     return {
-      route: entry.route,
-      slug,
+      route: view.route,
+      routePattern: record.routePattern,
       family,
-      actions: DEFAULT_ACTIONS,
-      outputPath: path.join(screenRoot, family, slug, "desktop.png"),
+      slug,
+      outputPath: path.join("artifacts", "screenshots", "pages-site", family, slug, `desktop${viewSuffix}.png`),
+      viewId: view.id,
+      expectedPath: record.captureUrl,
+      expectedQuery: view.expectedQuery,
+      expectedAnchor: view.expectedAnchor,
+      expectedAccess: view.expectedAccess,
+      sessionProfile: view.sessionProfile,
+      sessionRequirement: record.sessionRequirement,
+      businessAuthorization: record.businessAuthorization,
+      assertionPlan: record.assertionPlan,
+      actions: [{ type: "close-cookie-banner" }],
     };
-  });
+  }));
