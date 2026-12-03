@@ -96,6 +96,8 @@ describe("JoinFormExplorer UX", () => {
     expect(markup).toContain("Trier");
     expect(markup).toContain("Compétitions SPOGOMI");
     expect(markup).toContain('href="/spogomi"');
+    expect(markup.match(/href="\/spogomi"/gu)).toHaveLength(1);
+    expect(markup).toContain('href="/sections/leaderboard"');
     expect(markup).toContain("Date et heure à confirmer");
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).toContain('aria-controls="join-action-filter-panel"');

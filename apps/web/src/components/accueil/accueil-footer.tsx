@@ -112,26 +112,36 @@ export function HomeFooter() {
             aria-label="Liens légaux"
             className="cmm-footer-legal-links cmm-ribbon-text font-semibold uppercase tracking-[0.1em] text-white"
           >
-            <Link href="/mentions-legales" className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
+            <Link href="/mentions-legales" prefetch={false} className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
               Mentions légales
             </Link>
             <Link
               href="/conditions-generales-utilisation"
+              prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
               CGU
             </Link>
             <Link
               href="/politique-confidentialite"
+              prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
               Confidentialité
             </Link>
             <Link
               href="/politique-cookies"
+              prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
               Politique cookies
+            </Link>
+            <Link
+              href="/signaler-contenu-illicite"
+              prefetch={false}
+              className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
+            >
+              Notification de contenu illicite
             </Link>
             <CookiePreferencesButton />
           </nav>
@@ -151,16 +161,16 @@ export function HomeFooter() {
                 aria-label="Informations légales et préférences cookies"
                 className="cmm-footer-information-links"
               >
-                <Link href="/mentions-legales" className="cmm-footer-information-link">
+                <Link href="/mentions-legales" prefetch={false} className="cmm-footer-information-link">
                   Mentions légales
                 </Link>
-                <Link href="/conditions-generales-utilisation" className="cmm-footer-information-link">
+                <Link href="/conditions-generales-utilisation" prefetch={false} className="cmm-footer-information-link">
                   CGU
                 </Link>
-                <Link href="/politique-confidentialite" className="cmm-footer-information-link">
+                <Link href="/politique-confidentialite" prefetch={false} className="cmm-footer-information-link">
                   Confidentialité
                 </Link>
-                <Link href="/politique-cookies" className="cmm-footer-information-link">
+                <Link href="/politique-cookies" prefetch={false} className="cmm-footer-information-link">
                   Politique cookies
                 </Link>
                 <CookiePreferencesButton />

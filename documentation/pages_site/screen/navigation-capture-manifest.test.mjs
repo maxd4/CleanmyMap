@@ -8,17 +8,28 @@ import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-test("capture manifest follows current role navigation and retains coordinateur-only Pilotage", () => {
+test("capture manifest follows every rendered Sommaire and retains coordinateur-only Pilotage", () => {
   const generated = buildCaptureManifest();
   assert.deepEqual(captureManifest, generated);
-  assert.equal(generated.summary.manualOwnerSurfaces, 16);
-  assert.equal(generated.sommaireDisplayedRoutes.benevole.length, 15);
-  assert.equal(generated.sommaireDisplayedRoutes.admin.length, 16);
+  const expectedProfiles = ["benevole", "coordinateur", "scientifique", "entreprise", "elu", "admin", "max"];
+  assert.deepEqual(Object.keys(generated.sommaireDisplayedRoutes).sort(), expectedProfiles.sort());
+  for (const profile of expectedProfiles) {
+    const displayed = generated.sommaireDisplayedRoutes[profile].map(({ route }) => route);
+    assert.equal(new Set(displayed).size, displayed.length, `${profile} should not display duplicate routes`);
+    for (const route of ["/sections/leaderboard", "/learn/ecole", "/sections/trash-spotter"]) {
+      assert.ok(displayed.includes(route), `${profile} Sommaire should render ${route}`);
+    }
+  }
+  assert.equal(generated.manualOwnerRoutes.includes("/sections/leaderboard"), true);
+  assert.equal(generated.manualOwnerRoutes.includes("/learn/ecole"), true);
+  assert.equal(generated.manualOwnerRoutes.includes("/sections/trash-spotter"), true);
+  assert.equal(generated.manualOwnerRoutes.includes("/sections/climate"), false);
+  assert.equal(generated.routes.find(({ route }) => route === "/sections/climate")?.classification, "AUTOMATED");
 
   const pilotage = generated.routes.find(({ route }) => route === "/pilotage");
-  assert.equal(pilotage?.classification, "AUTOMATED");
-  assert.equal(pilotage?.sessionProfile, "coordinateur");
-  assert.deepEqual(pilotage?.manualOwnerProfiles, []);
+  assert.equal(pilotage?.classification, "MANUAL_OWNER");
+  assert.equal(generated.manualOwnerRoutes.includes("/pilotage"), true);
+  assert.deepEqual(pilotage?.manualOwnerProfiles, ["coordinateur"]);
 });
 
 test("Réglages stays in runtime family systeme while its owner fiche declares Accueil & Pilotage documentation family", () => {

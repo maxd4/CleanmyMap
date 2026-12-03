@@ -12,3 +12,7 @@
 - **Passerelles Rapports** : la page propose des liens directs vers `/reports?tab=empreinte-ia` et `/reports?tab=quotas`, sans charger leurs données dans Open Data.
 
 [Présentation détaillée](./open-data-presentation-detaillee.md)
+
+## Accès contextuels
+
+Le bandeau propose Rapports (/reports) en plus des vues d’empreinte IA et de quotas déjà présentes.

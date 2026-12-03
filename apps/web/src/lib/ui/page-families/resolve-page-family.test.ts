@@ -15,6 +15,7 @@ describe("page-families resolver", () => {
     expect(resolveBasePageFamilyId("/")).toBe("homepage");
 
     expect(resolveBasePageFamilyId(DASHBOARD_ROUTE)).toBe("accueil-pilotage");
+    expect(resolveBasePageFamilyId("/reglages")).toBe("systeme");
     expect(resolveBasePageFamilyId(`${PROFIL_ROUTE}/benevole`)).toBe(
       "accueil-pilotage",
     );
@@ -80,9 +81,7 @@ describe("page-families resolver", () => {
       expect(resolveBasePageFamilyId(route)).toBe("reseau-discussions");
     }
 
-    expect(resolveBasePageFamilyId("/sections/trash-spotter")).toBe(
-      "reseau-discussions",
-    );
+    expect(resolveBasePageFamilyId("/sections/trash-spotter")).toBe("agir");
   });
 
   it("keeps unresolved runtime sections explicit until product classification", () => {

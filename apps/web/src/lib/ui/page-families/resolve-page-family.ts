@@ -30,6 +30,7 @@ const AGIR_SECTION_ROUTES = [
   "/sections/weather",
   "/sections/rejoindre-une-action",
   "/sections/rejoindre-un-formulaire",
+  "/sections/trash-spotter",
 ] as const;
 
 const CARTOGRAPHIE_IMPACT_SECTION_ROUTES = [
@@ -44,7 +45,6 @@ const RESEAU_DISCUSSIONS_SECTION_ROUTES = [
   "/sections/messagerie",
   "/sections/open-data",
   "/sections/funding",
-  "/sections/trash-spotter",
 ] as const;
 
 /**

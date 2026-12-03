@@ -24,11 +24,13 @@ describe("OpenDataSection", () => {
     await act(async () => root!.render(<OpenDataSection />));
     expect(host.querySelector('a[href="/reports?tab=empreinte-ia"]')?.textContent).toContain("Mon empreinte IA");
     expect(host.querySelector('a[href="/reports?tab=quotas"]')?.textContent).toContain("Quotas des services");
+    expect(host.querySelector('a[href="/reports"]')?.textContent).toContain("Consulter les rapports");
     expect(host.textContent).toContain("post_action_complete");
     preferences.useSitePreferences.mockReturnValue({ locale: "en" } as never);
     await act(async () => root!.render(<OpenDataSection />));
     expect(host.querySelector('a[href="/reports?tab=empreinte-ia"]')?.textContent).toContain("My AI footprint");
     expect(host.querySelector('a[href="/reports?tab=quotas"]')?.textContent).toContain("Service quotas");
+    expect(host.querySelector('a[href="/reports"]')?.textContent).toContain("View reports");
     expect(host.textContent).toContain("Data dictionary");
   });
 });

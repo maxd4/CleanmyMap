@@ -21,6 +21,7 @@ describe("actions map public semantics", () => {
     expect(serverSource).toContain("qui ne sont pas des mesures actuelles du terrain");
     expect(serverSource).toContain('href="/methodologie"');
     expect(serverSource).toContain('href="/actions/new"');
+    expect(serverSource).toContain('href="/sections/trash-spotter"');
     expect(serverSource).toContain("<Suspense");
     expect(serverSource).toContain("async function ActionsMapContent");
     expect(loadingSource).toContain("<PageHeader");

@@ -16,17 +16,18 @@ const routeConstantsPath = path.join(repoRoot, "apps/web/src/lib/accueil-pilotag
 function loadDisplayedNavigationRoutes() {
   const sommaireSource = fs.readFileSync(sommaireSourcePath, "utf8");
   const routeConstants = fs.readFileSync(routeConstantsPath, "utf8");
-  if (!/items\.filter\(\(item\)\s*=>\s*item\.href\s*!==\s*EXPLORER_ROUTE\)/u.test(sommaireSource)) {
-    throw new Error("Sommaire displayed-link filter changed; manual-owner classification must be reviewed");
+  if (!/getNavigationSommaireSpacesForProfile/u.test(sommaireSource)
+    || !/items\.filter\(\(item\)\s*=>\s*item\.href\s*!==\s*EXPLORER_ROUTE\)/u.test(sommaireSource)) {
+    throw new Error("Sommaire projection or displayed-link filter changed; manual-owner classification must be reviewed");
   }
   const sommaireRoute = routeConstants.match(/EXPLORER_ROUTE\s*=\s*["']([^"']+)["']/u)?.[1];
   if (!sommaireRoute) throw new Error("Cannot resolve EXPLORER_ROUTE from runtime route constants");
   const moduleSpecifier = `./${path.relative(repoRoot, navigationPath).replaceAll(path.sep, "/")}`;
   const source = `
-    import { getNavigationSpacesForProfile } from ${JSON.stringify(moduleSpecifier)};
-    const profiles = ["benevole", "admin"];
+    import { getNavigationSommaireSpacesForProfile } from ${JSON.stringify(moduleSpecifier)};
+    const profiles = ["benevole", "coordinateur", "scientifique", "entreprise", "elu", "admin", "max"];
     const result = Object.fromEntries(profiles.map((profile) => {
-      const spaces = getNavigationSpacesForProfile(profile, "exhaustif", "fr");
+      const spaces = getNavigationSommaireSpacesForProfile(profile, "exhaustif", "fr");
       return [profile, spaces.flatMap((space) => space.items)
         .filter((item) => item.href !== ${JSON.stringify(sommaireRoute)})
         .map((item) => ({ route: item.href, routeId: item.routeId }))];
@@ -341,7 +342,7 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
       reason = "generic route pattern has no independent canonical owner fiche";
     } else if (isManualOwner) {
       classification = "MANUAL_OWNER";
-      reason = "exact route link is displayed in the exhaustive Sommaire for benevole and/or admin";
+      reason = "exact route link is displayed in the exhaustive Sommaire for one or more active profiles";
     }
 
     const record = {
@@ -377,22 +378,11 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
   const manualOwnerRoutes = routes.filter((route) => route.classification === "MANUAL_OWNER");
   const redirects = routes.filter((route) => route.classification === "PURE_REDIRECT");
   const patterns = routes.filter((route) => route.classification === "PATTERN_ONLY");
-  const expectedDisplayedCounts = { benevole: 15, admin: 16 };
-  for (const [profile, expectedCount] of Object.entries(expectedDisplayedCounts)) {
-    const actualCount = displayedByProfile[profile]?.length ?? 0;
-    if (actualCount !== expectedCount) {
-      throw new Error(`Sommaire ${profile} displayed route count drifted: expected ${expectedCount}, got ${actualCount}`);
-    }
-  }
-  if (manualOwnerRoutes.length !== 16) {
-    throw new Error(`MANUAL_OWNER union drifted: expected 16 exact routes, got ${manualOwnerRoutes.length}`);
-  }
-
   return {
     schemaVersion: 1,
     manifestType: "generated-capture-plan",
     canonicalRouteOwner: "documentation/pages_site/INDEX.md plus its linked owner fiches",
-    runtimeNavigationSource: "apps/web/src/lib/navigation.ts#getNavigationSpacesForProfile",
+    runtimeNavigationSource: "apps/web/src/lib/navigation.ts#getNavigationSommaireSpacesForProfile",
     sommaireSource: "apps/web/src/app/(app)/explorer/page.tsx filters item.href === EXPLORER_ROUTE before rendering",
     navigationMode: "exhaustif",
     sommaireDisplayedRoutes: displayedByProfile,

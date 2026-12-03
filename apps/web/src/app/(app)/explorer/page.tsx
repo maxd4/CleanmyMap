@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { getCurrentUserActiveRole } from "@/lib/authz";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
 import {
-  getNavigationSpacesForProfile,
+  getNavigationSommaireSpacesForProfile,
   type NavigationBlockId,
 } from "@/lib/navigation";
 import { sortItemsForPreview } from "@/lib/accueil/navigation";
@@ -147,7 +147,7 @@ export default async function ExplorerPage() {
     ? await getCurrentUserActiveRole()
     : "anonymous" as const;
   const currentProfile = toProfile(role);
-  const spaces = getNavigationSpacesForProfile(currentProfile, displayModePreference.displayMode, locale);
+  const spaces = getNavigationSommaireSpacesForProfile(currentProfile, displayModePreference.displayMode, locale);
   const visibleSpaces = spaces.map((space) => ({
     ...space,
     items: space.items.filter((item) => item.href !== EXPLORER_ROUTE),

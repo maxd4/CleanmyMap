@@ -4,6 +4,7 @@ import {
   getActiveSpaceForPath,
   getNavigationCategoriesForProfile,
   getNavigationProfileOverview,
+  getNavigationSommaireSpacesForProfile,
   getNavigationSpacesForProfile,
   getProfileNavigationEntries,
 } from "./navigation";
@@ -46,6 +47,25 @@ function collectRouteIds(
 }
 
 describe("navigation display modes", () => {
+  it("renders category destinations in the Sommaire while keeping them out of the primary ribbon", () => {
+    const sommaireOnlyRoutes = ["/sections/leaderboard", "/learn/ecole", "/sections/trash-spotter"];
+    for (const profile of PROFILES) {
+      for (const mode of DISPLAY_MODES) {
+        const sommaire = getNavigationSommaireSpacesForProfile(profile, mode);
+        const ribbon = getNavigationSpacesForProfile(profile, mode);
+        const linksIn = (spaces: typeof sommaire) => spaces.flatMap((space) => space.items.map((item) => item.href));
+        const displayed = linksIn(sommaire);
+        const primary = linksIn(ribbon);
+
+        expect(sommaire.find((space) => space.id === "visualize")?.items.map((item) => item.href)).toContain("/sections/leaderboard");
+        expect(sommaire.find((space) => space.id === "learn")?.items.map((item) => item.href)).toContain("/learn/ecole");
+        expect(sommaire.find((space) => space.id === "act")?.items.map((item) => item.href)).toContain("/sections/trash-spotter");
+        expect(displayed.filter((href) => sommaireOnlyRoutes.includes(href))).toHaveLength(sommaireOnlyRoutes.length);
+        expect(primary).not.toEqual(expect.arrayContaining(sommaireOnlyRoutes));
+      }
+    }
+  });
+
   it("exposes exactly the canonical three Agir entries in every profile and mode", () => {
     for (const profile of PROFILES) {
       for (const displayMode of DISPLAY_MODES) {

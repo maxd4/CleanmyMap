@@ -20,4 +20,13 @@ describe("learn comprendre sections", () => {
       expect(html).not.toContain("/learn/empreinte-ia");
     }
   });
+
+  it("links the Ordres de grandeur tab to the dedicated Climat et planète surface", () => {
+    const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    const english = renderToStaticMarkup(<LearnScaleSection locale="en" />);
+    expect(french).toContain('href="/sections/climate"');
+    expect(french).toContain("Explorer Climat et planète");
+    expect(english).toContain('href="/sections/climate"');
+    expect(english).toContain("Explore Climate and planet");
+  });
 });

@@ -263,6 +263,37 @@ export function getNavigationSpacesForProfile(
   return spaces.filter((space) => space.items.length > 0);
 }
 
+const SOMMAIRE_SECONDARY_ROUTE_SPACE: Readonly<Record<string, NavigationBlockId>> = {
+  leaderboard: "visualize",
+  "learn-ecole": "learn",
+  "trash-spotter": "act",
+};
+
+/** Sommaire projection includes selected category destinations that stay out of the primary ribbon. */
+export function getNavigationSommaireSpacesForProfile(
+  profile: AppProfile,
+  displayMode: DisplayMode = "exhaustif",
+  locale: Locale = "fr",
+): NavigationSpace[] {
+  const spaces = getNavigationSpacesForProfile(profile, displayMode, locale);
+  const additionsBySpace = new Map<NavigationBlockId, NavigationItem[]>();
+  for (const category of getNavigationCategoriesForProfile(profile, displayMode, locale)) {
+    for (const item of category.items) {
+      const targetSpace = SOMMAIRE_SECONDARY_ROUTE_SPACE[item.routeId];
+      if (!targetSpace) continue;
+      const additions = additionsBySpace.get(targetSpace) ?? [];
+      additions.push(item);
+      additionsBySpace.set(targetSpace, additions);
+    }
+  }
+
+  return spaces.map((space) => {
+    const knownRoutes = new Set(space.items.map((item) => item.href));
+    const additions = (additionsBySpace.get(space.id) ?? []).filter((item) => !knownRoutes.has(item.href));
+    return additions.length ? { ...space, items: [...space.items, ...additions] } : space;
+  });
+}
+
 export function getActiveSpaceForPath(
   profile: AppProfile,
   pathname: string,
