@@ -702,19 +702,15 @@ application distante implicite.
 
 ```text
 20261209000001_BEFORE_HASH: a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3
-20261209000001_AFTER_HASH:  26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934
+20261209000001_AFTER_HASH:  2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a
 ```
 
-Correctif préalable à la première application : le job de replay 47198882409
-a localisé le `SQLSTATE 42601` dans `mutate_action_attendance_team_batch` :
-`v_assignments` n'y était pas une variable connue. Les déclarations de
-`v_assignments` et `v_revisions` appartenaient à cette fonction, mais se
-trouvaient dans `set_action_attendance_team_member_leader`. L'historique
-Supabase relu le 3 décembre 2026 ne contient toujours pas cette migration.
-Le replay n'atteint donc aucune migration ultérieure et aucun correctif
-forward-only ne peut être exécuté avant ce blocage. Cette réparation déplace
-uniquement ces déclarations à leur propriétaire et ne change aucun contrat
-d'autorisation.
+Le rejeu du candidat correspondant au hash `2839...` a révélé que cette
+première correction pré-application restait incomplète. Le rejeu courant
+échouait à cette migration avant de pouvoir exécuter une correction
+forward-only. L'historique Supabase relu le 3 décembre 2026 ne contient pas
+cette migration. La correction suivante déplace uniquement les deux variables
+dans leur fonction propriétaire et ne change aucun contrat d'autorisation.
 
 ```text
 20261209000001_CORRECTION_BEFORE_HASH: 2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a
