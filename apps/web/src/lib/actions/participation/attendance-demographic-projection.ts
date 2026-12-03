@@ -47,24 +47,17 @@ export async function projectAttendanceAccountDemographics<T>(
   collectAccountPreferenceUserIds(value, userIds);
   if (!userIds.size) return value;
 
-  const consentResult = await supabase.from("action_attendance_demographic_share_consents")
-    .select("user_id")
-    .eq("action_id", actionId)
-    .in("user_id", [...userIds])
-    .not("consented_at", "is", null)
-    .is("revoked_at", null);
-  if (consentResult.error) throw new Error("Could not resolve contextual demographic share consent.");
-
-  const consentedUserIds = [...new Set((consentResult.data ?? []).map(({ user_id }) => user_id))];
-  if (!consentedUserIds.length) return projectCurrentAccountPreferences(value, new Map()) as T;
-
-  const preferenceResult = await supabase.from("private_profile_demographic_preferences")
-    .select("user_id,demographic_category")
-    .in("user_id", consentedUserIds);
-  if (preferenceResult.error) throw new Error("Could not resolve current private demographic preferences.");
+  // Resolve consent and preference in one PostgreSQL statement snapshot. Two
+  // sequential reads could observe an active consent, then a later preference
+  // state after revocation and incorrectly disclose it in the same response.
+  const resolution = await supabase.rpc("resolve_action_attendance_account_demographics", {
+    p_action_id: actionId,
+    p_user_ids: [...userIds],
+  });
+  if (resolution.error) throw new Error("Could not resolve currently authorized private demographic preferences.");
 
   const categoriesByUser = new Map<string, AttendanceAccountDemographicCategory>();
-  for (const preference of preferenceResult.data ?? []) {
+  for (const preference of resolution.data ?? []) {
     const category = preference.demographic_category;
     if (category === "child" || category === "adult" || category === "retired") {
       categoriesByUser.set(preference.user_id, category);

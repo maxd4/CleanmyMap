@@ -1,5 +1,5 @@
 begin;
-select plan(47);
+select plan(54);
 
 select ok(has_function_privilege('service_role', 'public.mutate_action_attendance_entry(uuid, text, uuid, text, uuid, integer, jsonb)', 'EXECUTE'), 'server role retains individual registry mutation access');
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_entry(uuid, text, uuid, text, uuid, integer, jsonb)', 'EXECUTE'), 'browser role cannot call individual category mutation');
@@ -7,6 +7,8 @@ select ok(has_function_privilege('service_role', 'public.mutate_action_attendanc
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_demographic_batch(uuid, text, uuid, jsonb)', 'EXECUTE'), 'browser role cannot call the category batch');
 select ok(not has_table_privilege('authenticated', 'public.action_attendance_entries', 'SELECT'), 'authenticated users cannot read private attendance entries directly');
 select ok(not has_table_privilege('authenticated', 'public.action_attendance_entry_audit', 'SELECT'), 'authenticated users cannot read demographic audit history directly');
+select ok(has_function_privilege('service_role', 'public.resolve_action_attendance_account_demographics(uuid, text[])', 'EXECUTE'), 'server role can resolve consented personal categories in one statement');
+select ok(not has_function_privilege('authenticated', 'public.resolve_action_attendance_account_demographics(uuid, text[])', 'EXECUTE'), 'browser role cannot call the private demographic projection');
 
 create temp table attendance_demographic_fixture (
   action_id uuid primary key,
@@ -57,6 +59,34 @@ update attendance_demographic_fixture set
   coorganizer_one=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and planning_structure_key='00000000-0000-4000-8000-000000000003' and planning_slot_ordinal=1),
   other_primary_one=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.other_action_id and planning_structure_key='00000000-0000-4000-8000-000000000001' and planning_slot_ordinal=1),
   historical_unknown=(select id from public.action_attendance_entries where action_id=attendance_demographic_fixture.action_id and display_label='Catégorie historique inconnue');
+
+insert into public.profiles(id,display_name) values ('attendance-demographic-projection-user','Synthetic projection account');
+insert into public.private_profile_demographic_preferences(user_id,demographic_category)
+  values ('attendance-demographic-projection-user','child');
+insert into public.action_attendance_demographic_share_consents(action_id,user_id,consent_version,consented_at)
+  values ((select action_id from attendance_demographic_fixture),'attendance-demographic-projection-user','demographic-category-share-v1',now());
+select is((select demographic_category from public.resolve_action_attendance_account_demographics(
+  (select action_id from attendance_demographic_fixture), array['attendance-demographic-projection-user'])),
+  'child','active action consent resolves the current private category');
+select is((select count(*)::integer from public.resolve_action_attendance_account_demographics(
+  (select other_action_id from attendance_demographic_fixture), array['attendance-demographic-projection-user'])),
+  0,'consent is not reusable across actions');
+update public.action_attendance_demographic_share_consents set revoked_at=now()
+  where user_id='attendance-demographic-projection-user';
+select is((select count(*)::integer from public.resolve_action_attendance_account_demographics(
+  (select action_id from attendance_demographic_fixture), array['attendance-demographic-projection-user'])),
+  0,'revoked consent immediately removes the category from the projection');
+delete from public.private_profile_demographic_preferences where user_id='attendance-demographic-projection-user';
+update public.action_attendance_demographic_share_consents set revoked_at=null,consented_at=now()
+  where user_id='attendance-demographic-projection-user';
+select is((select count(*)::integer from public.resolve_action_attendance_account_demographics(
+  (select action_id from attendance_demographic_fixture), array['attendance-demographic-projection-user'])),
+  0,'renewed consent cannot restore a deleted category');
+insert into public.private_profile_demographic_preferences(user_id,demographic_category)
+  values ('attendance-demographic-projection-user','retired');
+select is((select demographic_category from public.resolve_action_attendance_account_demographics(
+  (select action_id from attendance_demographic_fixture), array['attendance-demographic-projection-user'])),
+  'retired','renewed consent resolves only the newly stored current category');
 
 select is((select demographic_category from public.action_attendance_entries where id=(select primary_one from attendance_demographic_fixture)), 'adult', 'new forecast slots default to the explicitly marked adult forecast category');
 select is((select demographic_category_source from public.action_attendance_entries where id=(select primary_one from attendance_demographic_fixture)), 'forecast_default', 'forecast default is distinct from organizer demographic input');

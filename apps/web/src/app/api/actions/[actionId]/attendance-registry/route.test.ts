@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   roleAssignments: vi.fn(),
   consents: vi.fn(() => [] as Array<{ action_id: string; user_id: string; consented_at: string | null; revoked_at: string | null }>),
   preferences: vi.fn(() => [] as Array<{ user_id: string; demographic_category: "child" | "adult" | "retired" | null }>),
+  demographicProjection: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: mocks.access }));
@@ -86,7 +87,7 @@ describe("private action attendance registry routes", () => {
       };
       for (const method of [query.select, query.order, query.not, query.is]) method.mockReturnValue(query);
       return query;
-    }), rpc: mocks.roleRpc });
+    }), rpc: vi.fn((name: string, args: unknown) => name === "resolve_action_attendance_account_demographics" ? mocks.demographicProjection(args) : mocks.roleRpc(name, args)) });
     mocks.roleRpc.mockResolvedValue({ data: { entryId: "entry-1", revision: 2, roleCodes: ["equipment_lead"] }, error: null });
     mocks.loadAction.mockResolvedValue({ id: "action-1", created_by_clerk_id: "clerk-owner", action_phase: "pre_action", status: "approved" });
     mocks.identity.mockResolvedValue({ role: "benevole", activeRole: "benevole" });
@@ -103,6 +104,13 @@ describe("private action attendance registry routes", () => {
     mocks.clerk.mockResolvedValue({ users: { getUser: vi.fn().mockResolvedValue({ id: "user_123" }) } });
     mocks.consents.mockReturnValue([]);
     mocks.preferences.mockReturnValue([]);
+    mocks.demographicProjection.mockImplementation(async (args: { p_action_id: string; p_user_ids: string[] }) => {
+      const requestedIds = new Set(args.p_user_ids);
+      const consentedIds = new Set(mocks.consents()
+        .filter((row) => row.action_id === args.p_action_id && requestedIds.has(row.user_id) && Boolean(row.consented_at) && !row.revoked_at)
+        .map((row) => row.user_id));
+      return { data: mocks.preferences().filter((preference) => consentedIds.has(preference.user_id)), error: null };
+    });
   });
 
   it("rejects anonymous reads before constructing a privileged client", async () => {
