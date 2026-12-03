@@ -17,8 +17,7 @@ import {
   writeDevelopmentValidationEvidence,
   verifyDynamicCandidateMaterialization,
 } from "./validation-evidence.mjs";
-import { resolveDeployCandidate } from "./deploy-validation.mjs";
-import { runCoveragePublicationGate } from "./coverage-publication.mjs";
+import { inspectVercelCandidateDeployment, resolveDeployCandidate } from "./deploy-validation.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import {
@@ -48,6 +47,8 @@ export function parseArgs(argv) {
     baseRef: "",
     deploymentReferenceSha: "",
     deploymentProofPath: "",
+    deploymentUrl: "",
+    deploymentId: "",
     bootstrapUnverifiedProduction: false,
     validateWebInventory: false,
     autoPublish: false,
@@ -86,6 +87,16 @@ export function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith("--deployment-proof=")) {
       options.deploymentProofPath = arg.slice("--deployment-proof=".length);
+    } else if (arg === "--deployment-url" && next) {
+      options.deploymentUrl = next;
+      index += 1;
+    } else if (arg.startsWith("--deployment-url=")) {
+      options.deploymentUrl = arg.slice("--deployment-url=".length);
+    } else if (arg === "--deployment-id" && next) {
+      options.deploymentId = next;
+      index += 1;
+    } else if (arg.startsWith("--deployment-id=")) {
+      options.deploymentId = arg.slice("--deployment-id=".length);
     } else if (arg === "--auto-publish") {
       options.autoPublish = true;
     } else if (arg === "--bootstrap-unverified-production") {
@@ -539,6 +550,7 @@ async function runValidationModeAttempt(
         candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
+        allowUnpublishedCandidate: Boolean(publicationCandidate),
         allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
         vercelClient: runtime.vercelClient,
       })
@@ -560,6 +572,8 @@ async function runValidationModeAttempt(
         ?? (options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null),
       bootstrapUnverifiedProduction: deployScope?.bootstrapProductionReference === true,
       validateWebInventory: deployScope?.validationScope === "WEB_INVENTORY",
+      deploymentUrl: options.deploymentUrl,
+      deploymentId: options.deploymentId,
       publicationProofPath: options.deploymentProofPath,
       dependencyGraphChanged: deployScope?.dependencyGraphChanged,
       candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
@@ -727,6 +741,7 @@ async function runValidationModeAttempt(
         candidateTreeSha: publicationCandidate?.candidateTreeSha ?? dynamicCandidate?.candidateTreeSha,
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
+        allowUnpublishedCandidate: Boolean(publicationCandidate),
         allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
         vercelClient: runtime.vercelClient,
       })
@@ -781,6 +796,17 @@ async function runValidationModeAttempt(
     if (plan.mode === "DEPLOY" && !deployScope?.valid) {
       failed.push(`deploy-candidate: ${deployScope?.reason ?? "DEPLOY_SCOPE_NOT_ESTABLISHED"}`);
     }
+    let vercelDeploymentInspection = null;
+    if (plan.mode === "DEPLOY" && options.deploymentId) {
+      const deploymentResult = await inspectVercelCandidateDeployment({
+        repositoryRoot: provenanceRoot,
+        deploymentId: options.deploymentId,
+        candidateSha: completionSha,
+        expectedTarget: "production",
+      });
+      vercelDeploymentInspection = deploymentResult.inspection ?? null;
+      if (!deploymentResult.valid) failed.push(`vercel-deployment-provenance: ${deploymentResult.reason}`);
+    }
     if (effectiveOptions.candidateScope === "DYNAMIC_CANDIDATE" && !dynamicStable) {
       failed.push("candidate: DYNAMIC_CANDIDATE_CHANGED_DURING_VALIDATION");
     }
@@ -834,6 +860,7 @@ async function runValidationModeAttempt(
           deploymentReference: options.deploymentReferenceSha ? { sha: options.deploymentReferenceSha } : null,
           deploymentProof,
           allowDirtyCandidate: true,
+          allowUnpublishedCandidate: true,
           allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
           vercelClient: runtime.vercelClient,
         });
@@ -888,13 +915,6 @@ async function runValidationModeAttempt(
           candidateSha: committed.commitSha,
           publicationBaseSha: finalScope.publicationBaseSha,
           target: "production",
-        });
-        const coverageGate = runtime.coverageGate ?? runCoveragePublicationGate;
-        await coverageGate({
-          repositoryRoot,
-          candidateSha: committed.commitSha,
-          baseRef: finalScope.publicationBaseSha,
-          currentRef: committed.commitSha,
         });
         const publishedSha = await (runtime.publishMain ?? publishMain)({
           expectedRemoteSha: finalScope.publicationBaseSha,
@@ -959,6 +979,9 @@ async function runValidationModeAttempt(
         preexisting,
         verdict,
         dynamicCandidate: dynamicStable ? dynamicCandidate : null,
+        deploymentUrl: options.deploymentUrl,
+        deploymentId: options.deploymentId,
+        vercelDeploymentInspection,
       });
       log(`CANDIDATE_SHA: ${candidateSha}`);
       log(`DEPLOY_ATTESTATION: ${checkoutStable ? "ATTESTED_CANDIDATE" : "NOT_ATTESTED_CHECKOUT_CHANGED"}`);

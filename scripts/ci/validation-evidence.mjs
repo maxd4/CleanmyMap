@@ -604,6 +604,9 @@ export function writeDeployValidationEvidence({
   preexisting = [],
   verdict,
   dynamicCandidate = null,
+  deploymentUrl = "",
+  deploymentId = "",
+  vercelDeploymentInspection = null,
 } = {}) {
   if (!candidateSha || candidateSha === "NO_GIT_HEAD") return;
   const root = path.join(repositoryRoot, DEPLOY_VALIDATION_EVIDENCE_RELATIVE_ROOT);
@@ -635,6 +638,9 @@ export function writeDeployValidationEvidence({
       publicationBaseSha,
       publicationReference,
       baselineMode,
+      deploymentUrl,
+      deploymentId,
+      vercelDeploymentInspection,
       dependencyGraphChanged,
       changedFiles,
       validationFiles,

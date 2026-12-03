@@ -709,6 +709,13 @@ function addDeployMigrationChecks({ checks, files, domains }) {
     });
   }
   if (!domains.migrationRelevant) return;
+  addDeployCheck(checks, {
+    id: "supabase-migration-preflight",
+    label: "Compatibilité des migrations Supabase",
+    estimatedSeconds: 30,
+    command: npmCommand("supabase:migration:preflight", ["--", "--dry-run"]),
+  });
+  if (domains.bootstrapUnverifiedProductionReference) return;
   const contracts = resolveMigrationContracts(files);
   const migrationVitestTests = contracts.flatMap((entry) => entry.vitestTests);
   for (const contract of contracts.flatMap((entry) => entry.scriptTests)) {
@@ -726,6 +733,64 @@ function addDeployMigrationChecks({ checks, files, domains }) {
 
 function addDeployModeChecks({ checks, files, domains }) {
   if (!domains.webRelevant) return;
+  addDeployCheck(checks, {
+    id: "path-integrity",
+    label: "Intégrité cross-platform des chemins",
+    estimatedSeconds: 2,
+    command: npmCommand("check:path-integrity"),
+  });
+  addDeployCheck(checks, {
+    id: "security-secrets",
+    label: "Contrôle des secrets",
+    estimatedSeconds: 8,
+    command: npmCommand("security:secrets"),
+  });
+  addDeployCheck(checks, {
+    id: "build",
+    label: "Build Web de production",
+    estimatedSeconds: 240,
+    command: npmCommand("build", ["-w", "apps/web"]),
+  });
+  addDeployCheck(checks, {
+    id: "vercel-deploy-preflight",
+    label: "Compatibilité du projet Vercel",
+    estimatedSeconds: 25,
+    command: npmCommand("vercel:deploy:preflight"),
+  });
+  if (domains.dependencyGraphChanged) {
+    addDeployCheck(checks, {
+      id: "dependency-audit",
+      label: "Audit des dépendances npm",
+      estimatedSeconds: 30,
+      command: npmCommand("security:dependencies"),
+    });
+    addDeployCheck(checks, {
+      id: "lockfile-policy",
+      label: "Compatibilité du lockfile",
+      estimatedSeconds: 10,
+      command: npmCommand("check:lockfile-policy"),
+    });
+  }
+  if (!domains.validateWebInventory && !domains.bootstrapUnverifiedProductionReference) {
+    const behaviorTests = resolveAssociatedWebTestFiles(files);
+    addDeployTargetedVitest(checks, behaviorTests);
+  }
+  if (files.some(isSecurityRelevantFile)) {
+    addDeployCheck(checks, {
+      id: "deploy-web-security",
+      label: "Tests de sécurité Web",
+      estimatedSeconds: 90,
+      command: npmCommand("test:security", ["-w", "apps/web"]),
+    });
+  }
+  if (files.some(isRegressionRelevantFile)) {
+    addDeployCheck(checks, {
+      id: "deploy-regression",
+      label: "Garde-fous comportementaux Web",
+      estimatedSeconds: 90,
+      command: npmCommand("test:regression-gates", ["-w", "apps/web"]),
+    });
+  }
   addDeployMigrationChecks({ checks, files, domains });
 }
 
@@ -770,6 +835,8 @@ export function createModeValidationPlan({
   allowDirtyCandidate = false,
   bootstrapUnverifiedProduction = false,
   validateWebInventory = false,
+  deploymentUrl = "",
+  deploymentId = "",
 } = {}) {
   const input = normalizePlanInput({ mode, candidateScope, changedFiles });
   const domains = {
@@ -791,7 +858,7 @@ export function createModeValidationPlan({
       securityRelevant: true,
       regressionRelevant: true,
       supabaseRelevant: true,
-      migrationRelevant: false,
+      migrationRelevant: true,
       mobileRelevant: false,
       pythonRelevant: false,
       e2eRelevant: false,
@@ -823,6 +890,23 @@ export function createModeValidationPlan({
       files: input.files,
       domains,
     });
+    if (deploymentUrl) {
+      if (deploymentId) addDeployCheck(checks, {
+        id: "vercel-deployment-provenance",
+        label: "Provenance du deployment candidat Vercel",
+        estimatedSeconds: 10,
+        command: {
+          executable: process.execPath,
+          args: ["scripts/ci/check-vercel-candidate-deployment.mjs", `--sha=${candidateSha}`, `--deployment-id=${deploymentId}`, "--target=production"],
+        },
+      });
+      addDeployCheck(checks, {
+        id: "deploy-smoke",
+        label: "Smoke du déploiement candidat",
+        estimatedSeconds: 45,
+        command: { executable: process.execPath, args: ["scripts/ci/run-deploy-smoke.mjs", `--url=${deploymentUrl}`] },
+      });
+    }
     return finalizeModeValidationPlan({
       ...input,
       domains,

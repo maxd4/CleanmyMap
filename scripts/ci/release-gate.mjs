@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "./git-executable.mjs";
-import { resolveDeployCandidate } from "./deploy-validation.mjs";
+import { inspectVercelCandidateDeployment, resolveDeployCandidate } from "./deploy-validation.mjs";
 import { createModeValidationPlan } from "./validation-modes.mjs";
 import { isVerifiedDynamicCandidateEvidence } from "./validation-evidence.mjs";
 
@@ -66,7 +66,7 @@ function isVerifiedPublicationReference(reference, validSha) {
         && reference.projectName === "web"
         && reference.rootDirectory === "apps/web"
         && reference.verified === true
-        && reference.verificationMethod === "vercel-api-readonly-bootstrap-no-git-sha"
+        && reference.verificationMethod === "vercel-api-readonly-bootstrap-unattested-history"
         && reference.projectId
         && reference.deploymentId
         && reference.productionAlias === "cleanmymap.fr"
@@ -79,7 +79,6 @@ function isVerifiedPublicationReference(reference, validSha) {
         && inspection.deploymentProjectId === reference.projectId
         && inspection.target === "production"
         && inspection.readyState === "READY"
-        && inspection.gitSha === ""
         && inspection.productionAlias === reference.productionAlias
         && inspection.alias === reference.productionAlias
         && inspection.aliasDeploymentId === reference.deploymentId
@@ -211,6 +210,15 @@ export function evaluateReleaseGate({
     && Array.isArray(evidence.blocked) && evidence.blocked.length === 0
     && Array.isArray(evidence.notRun) && evidence.notRun.length === 0
     && Array.isArray(evidence.preexisting) && evidence.preexisting.length === 0
+    && typeof evidence.deploymentUrl === "string"
+    && /^https:\/\/(?:[a-z0-9.-]+\.vercel\.app|cleanmymap\.fr|www\.cleanmymap\.fr)(?:\/[^\s]*)?$/i.test(evidence.deploymentUrl)
+    && evidence.passed.includes("deploy-smoke")
+    && evidence.passed.includes("vercel-deployment-provenance")
+    && evidence.deploymentId
+    && evidence.vercelDeploymentInspection?.verified === true
+    && evidence.vercelDeploymentInspection?.deploymentId === evidence.deploymentId
+    && evidence.vercelDeploymentInspection?.gitSha === evidence.candidateSha
+    && evidence.vercelDeploymentInspection?.target === "production"
     && deployScope?.valid === true
     && deployScope.candidateTreeSha === evidence.candidateTreeSha
     && deployScope.baseSha === evidence.baseSha
@@ -346,6 +354,8 @@ async function main() {
       dependencyGraphChanged: evidence.dependencyGraphChanged === true,
       bootstrapUnverifiedProduction: evidence?.baselineMode === "BOOTSTRAP_UNVERIFIED_PRODUCTION",
       validateWebInventory: evidence?.validationScope === "WEB_INVENTORY",
+      deploymentUrl: evidence?.deploymentUrl ?? "",
+      deploymentId: evidence?.deploymentId ?? "",
     })
     : null;
   const deployScope = profile === "deploy" && evidence
@@ -359,6 +369,16 @@ async function main() {
       validateWebInventory: evidence?.validationScope === "WEB_INVENTORY",
     })
     : null;
+  if (profile === "deploy" && evidence?.deploymentId) {
+    const deploymentInspection = await inspectVercelCandidateDeployment({
+      repositoryRoot,
+      deploymentId: evidence.deploymentId,
+      candidateSha: sha,
+      expectedTarget: "production",
+    });
+    if (deploymentInspection.valid) evidence.vercelDeploymentInspection = deploymentInspection.inspection;
+    else evidence.vercelDeploymentInspection = null;
+  }
   const provenance = readCandidateProvenance(sha);
   const result = evaluateReleaseGate({
     evidence,

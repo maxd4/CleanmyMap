@@ -36,6 +36,8 @@ test("does not require or accept manual commit attribution", () => {
     baseRef: "",
     deploymentReferenceSha: "",
     deploymentProofPath: "",
+    deploymentUrl: "",
+    deploymentId: "",
     bootstrapUnverifiedProduction: false,
     validateWebInventory: false,
     autoPublish: false,
@@ -53,6 +55,16 @@ test("parses the explicit bootstrap option without a production SHA or proof fil
 
 test("parses the verified Web inventory deployment option", () => {
   assert.equal(parseArgs(["--mode=DEPLOY", "--validate-web-inventory"]).validateWebInventory, true);
+});
+
+test("parses the exact Vercel deployment ID and smoke URL", () => {
+  const parsed = parseArgs([
+    "--mode=DEPLOY",
+    "--deployment-id=dpl_candidate",
+    "--deployment-url=https://cleanmymap.fr",
+  ]);
+  assert.equal(parsed.deploymentId, "dpl_candidate");
+  assert.equal(parsed.deploymentUrl, "https://cleanmymap.fr");
 });
 
 test("resolves npm through Node and npm-cli.js on Windows", () => {
@@ -259,7 +271,7 @@ function withAmbientGitIdentityUnset(callback) {
   }
 }
 
-test("DEPLOY propagates the publication proof path through the runner to deploy-candidate", async () => {
+test("DEPLOY runs release controls against the candidate resolved from its proof", async () => {
   const root = makeRepository();
   try {
     initializeGitFixture(root);
@@ -308,8 +320,8 @@ test("DEPLOY propagates the publication proof path through the runner to deploy-
       },
     });
     assert.equal(result, 0);
-    const deployCheck = checked.find((check) => check.id === "deploy-candidate");
-    assert.ok(deployCheck.command.args.includes(`--deployment-proof=${proofPath}`));
+    assert.ok(checked.some((check) => check.id === "build"));
+    assert.ok(checked.some((check) => check.id === "path-integrity"));
   } finally {
     removeFixture(root);
   }
@@ -1151,15 +1163,11 @@ test("publishes a candidate based on origin/main when Production Vercel is older
   let releaseBaseSha = "";
   let publishBaseSha = "";
   let publisherOptions;
-  let coverageBaseSha = "";
-  let coverageReceivedAllowlist = false;
+  let coverageGateCalled = false;
   const fixture = await runAutoPublicationFixture({
     productionLag: true,
     releaseGate: async ({ publicationBaseSha }) => { releaseBaseSha = publicationBaseSha; },
-    coverageGate: async (options) => {
-      coverageBaseSha = options.baseRef;
-      coverageReceivedAllowlist = Object.hasOwn(options, "changedFiles");
-    },
+    coverageGate: async () => { coverageGateCalled = true; },
     publishMain: async (options) => {
       const { expectedRemoteSha } = options;
       publishBaseSha = expectedRemoteSha;
@@ -1173,8 +1181,7 @@ test("publishes a candidate based on origin/main when Production Vercel is older
     assert.equal(publishBaseSha, fixture.baseSha);
     assert.notEqual(fixture.productionSha, fixture.baseSha);
     assert.equal(Object.hasOwn(publisherOptions, "attributedCommits"), false);
-    assert.equal(coverageBaseSha, fixture.baseSha);
-    assert.equal(coverageReceivedAllowlist, false);
+    assert.equal(coverageGateCalled, false);
   } finally {
     removeFixture(fixture.root);
   }
@@ -1321,8 +1328,8 @@ test("orders candidate validation, exact commit, final gates, then publication",
     assert.ok(events.indexOf("candidate-validation") >= 0);
     assert.ok(events.indexOf("candidate-validation") < events.indexOf("commit"));
     assert.ok(events.indexOf("commit") < events.indexOf("release-gate"));
-    assert.ok(events.indexOf("release-gate") < events.indexOf("coverage-gate"));
-    assert.ok(events.indexOf("coverage-gate") < events.indexOf("publish"));
+    assert.ok(events.indexOf("release-gate") < events.indexOf("publish"));
+    assert.equal(events.includes("coverage-gate"), false);
   } finally {
     removeFixture(fixture.root);
   }

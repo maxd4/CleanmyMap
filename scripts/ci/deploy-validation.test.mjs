@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { inspectVercelProduction, inspectVercelProductionBootstrap, resolveDeployCandidate as resolveDeployCandidateRaw } from "./deploy-validation.mjs";
+import { inspectVercelCandidateDeployment, inspectVercelProduction, inspectVercelProductionBootstrap, resolveDeployCandidate as resolveDeployCandidateRaw } from "./deploy-validation.mjs";
 
 function git(root, args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -43,7 +43,26 @@ function proof(sha, overrides = {}) {
   };
 }
 
-const authenticatedVercelClient = async ({ proof: reference }) => ({
+const authenticatedVercelClient = async ({ proof: reference, bootstrap = false }) => bootstrap ? ({
+  valid: true,
+  reference: {
+    mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION",
+    provider: "vercel",
+    projectName: "web",
+    rootDirectory: "apps/web",
+    projectId: "prj_test",
+    deploymentId: "dpl_test",
+    productionAlias: "cleanmymap.fr",
+    verified: true,
+    verificationMethod: "vercel-api-readonly-bootstrap-unattested-history",
+    vercelInspection: {
+      verified: true, projectId: "prj_test", projectName: "web", rootDirectory: "apps/web",
+      repository: "maxd4/CleanMyMap", deploymentId: "dpl_test", target: "production", readyState: "READY",
+      gitSha: "a".repeat(40), productionAlias: "cleanmymap.fr", alias: "cleanmymap.fr",
+    },
+  },
+  inspection: { verified: true, deploymentId: "dpl_test", alias: "cleanmymap.fr", gitSha: "a".repeat(40) },
+}) : ({
   valid: true,
   inspection: {
     verified: true,
@@ -122,6 +141,8 @@ test("DEPLOY uses the verified Production SHA and includes the cumulative Web di
     const productionSha = git(root, ["rev-parse", "HEAD"]);
     commitWebChange(root, "first.tsx");
     commitWebChange(root, "second.tsx");
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const result = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: productionSha },
@@ -130,7 +151,7 @@ test("DEPLOY uses the verified Production SHA and includes the cumulative Web di
     assert.equal(result.valid, true);
     assert.equal(result.baseSha, productionSha);
     assert.equal(result.productionBaseSha, productionSha);
-    assert.equal(result.publicationBaseSha, productionSha);
+    assert.equal(result.publicationBaseSha, git(root, ["rev-parse", "HEAD"]));
     assert.deepEqual(result.webChangedFiles, ["apps/web/src/first.tsx", "apps/web/src/second.tsx"]);
   } finally {
     removePathWithRetry(root, { recursive: true });
@@ -203,7 +224,7 @@ test("bootstrap inspection can use the authenticated Vercel CLI API without expo
   assert.ok(calls.every((url) => url.startsWith("https://api.vercel.com/")));
 });
 
-test("bootstrap inspection refuses to hide available historical Git provenance", async () => {
+test("bootstrap inspection records but does not trust historical Git provenance", async () => {
   const response = await inspectVercelProductionBootstrap({
     repositoryRoot: process.cwd(),
     token: "test-token",
@@ -211,8 +232,9 @@ test("bootstrap inspection refuses to hide available historical Git provenance",
     teamId: "team_test",
     fetchImpl: makeVercelFetch("a".repeat(40)),
   });
-  assert.equal(response.valid, false);
-  assert.equal(response.reason, "DEPLOY_PRODUCTION_GIT_PROVENANCE_AVAILABLE");
+  assert.equal(response.valid, true);
+  assert.equal(response.inspection.gitSha, "a".repeat(40));
+  assert.equal(Object.hasOwn(response.reference, "sha"), false);
 });
 
 test("DEPLOY bootstrap validates the published main Web inventory with no production SHA", async () => {
@@ -230,7 +252,7 @@ test("DEPLOY bootstrap validates the published main Web inventory with no produc
       deploymentId: "dpl_legacy_without_sha",
       productionAlias: "cleanmymap.fr",
       verified: true,
-      verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+      verificationMethod: "vercel-api-readonly-bootstrap-unattested-history",
       vercelInspection: {
         verified: true,
         projectId: "prj_test",
@@ -283,7 +305,7 @@ test("DEPLOY bootstrap refuses an unpublished main candidate", async () => {
       deploymentId: "dpl_legacy_without_sha",
       productionAlias: "cleanmymap.fr",
       verified: true,
-      verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+      verificationMethod: "vercel-api-readonly-bootstrap-unattested-history",
       vercelInspection: {
         verified: true,
         projectId: "prj_test",
@@ -309,7 +331,7 @@ test("DEPLOY bootstrap refuses an unpublished main candidate", async () => {
       vercelClient: async () => ({ valid: true, reference: bootstrapReference, inspection: bootstrapReference.vercelInspection }),
     });
     assert.equal(result.valid, false);
-    assert.equal(result.reason, "DEPLOY_BOOTSTRAP_CANDIDATE_NOT_PUBLISHED_MAIN");
+    assert.equal(result.reason, "DEPLOY_CANDIDATE_NOT_PUBLISHED_MAIN");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -321,6 +343,7 @@ test("DEPLOY refuses an arbitrary newer base that would omit an unpublished Web 
     commitWebChange(root, "first.tsx");
     const arbitraryBase = git(root, ["rev-parse", "HEAD"]);
     commitWebChange(root, "second.tsx");
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const result = await resolveDeployCandidate({
       repositoryRoot: root,
       baseRef: arbitraryBase,
@@ -334,7 +357,7 @@ test("DEPLOY refuses an arbitrary newer base that would omit an unpublished Web 
   }
 });
 
-test("DEPLOY refuses a candidate that does not descend from origin/main", async () => {
+test("DEPLOY refuses a candidate not published on origin/main", async () => {
   const root = makeRepository();
   try {
     const productionSha = git(root, ["rev-parse", "HEAD"]);
@@ -349,7 +372,7 @@ test("DEPLOY refuses a candidate that does not descend from origin/main", async 
       deploymentProof: proof(productionSha),
     });
     assert.equal(result.valid, false);
-    assert.equal(result.reason, "DEPLOY_PUBLICATION_BASE_NOT_ANCESTOR");
+    assert.equal(result.reason, "DEPLOY_CANDIDATE_NOT_PUBLISHED_MAIN");
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
@@ -360,8 +383,10 @@ test("DEPLOY refuses an absent, non-ancestor, or unverifiable Production referen
   try {
     const productionSha = git(root, ["rev-parse", "HEAD"]);
     commitWebChange(root);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const absent = await resolveDeployCandidate({ repositoryRoot: root });
-    assert.equal(absent.reason, "DEPLOY_PUBLICATION_REFERENCE_UNVERIFIED");
+    assert.equal(absent.valid, true);
+    assert.equal(absent.baseRef, "BOOTSTRAP_NO_VERIFIED_PRODUCTION_SHA");
 
     const foreignRoot = makeRepository("foreign-publication");
     try {
@@ -417,6 +442,42 @@ test("authenticated Vercel inspection accepts the real project root and independ
     assert.equal(verified.inspection.aliasDeploymentId, "dpl_test");
     assert.equal(verified.inspection.aliasProjectId, "prj_test");
     assert.equal(verified.inspection.aliasDeletedAt, null);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("DEPLOY candidate provenance requires a READY Production deployment for the exact published Git SHA", async () => {
+  const root = makeRepository();
+  try {
+    const candidateSha = git(root, ["rev-parse", "HEAD"]);
+    const fetchImpl = makeVercelFetch(candidateSha, { deployment: {
+      target: "production",
+      readyState: "READY",
+      gitSource: { sha: candidateSha, ref: "main" },
+    } });
+    const valid = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_test",
+      candidateSha,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl,
+    });
+    assert.equal(valid.valid, true);
+    assert.equal(valid.inspection.gitSha, candidateSha);
+    assert.equal(valid.inspection.target, "production");
+
+    const wrongSha = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_test",
+      candidateSha,
+      token: "test-token",
+      projectId: "prj_test",
+      fetchImpl: makeVercelFetch("b".repeat(40), { deployment: { target: "production", gitSource: { sha: "b".repeat(40), ref: "main" } } }),
+    });
+    assert.equal(wrongSha.valid, false);
+    assert.equal(wrongSha.reason, "DEPLOY_CANDIDATE_DEPLOYMENT_PROVENANCE_MISMATCH");
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
@@ -666,6 +727,7 @@ test("independent Mobile changes do not block a Web DEPLOY scope", async () => {
     fs.writeFileSync(path.join(root, "apps", "mobile", "App.tsx"), "export default null;\n");
     git(root, ["add", "--", "apps/mobile/App.tsx"]);
     git(root, ["commit", "--quiet", "-m", "mobile change"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const result = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: productionSha },
@@ -686,6 +748,7 @@ test("shared contract changes are included in the Web scope", async () => {
     fs.writeFileSync(path.join(root, "packages", "contracts", "index.ts"), "export const contract = true;\n");
     git(root, ["add", "--", "."]);
     git(root, ["commit", "--quiet", "-m", "shared contract"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const result = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: productionSha },
@@ -706,6 +769,7 @@ test("DEPLOY distinguishes npm scripts-only changes from an unpaired dependency 
     commitManifest(root, manifest);
     const productionSha = git(root, ["rev-parse", "HEAD"]);
     commitManifest(root, { ...manifest, scripts: { check: "node other-check.mjs" } });
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const scriptsOnly = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: productionSha },
@@ -715,6 +779,7 @@ test("DEPLOY distinguishes npm scripts-only changes from an unpaired dependency 
     assert.equal(scriptsOnly.dependencyGraphChanged, false);
 
     commitManifest(root, { ...manifest, dependencies: { "example-package": "2.0.0" } });
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const dependencyChanged = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: productionSha },
@@ -781,6 +846,7 @@ test("DYNAMIC_CANDIDATE DEPLOY ignores foreign worktree changes while keeping pr
   try {
     const productionSha = git(root, ["rev-parse", "HEAD"]);
     commitWebChange(root);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     fs.writeFileSync(path.join(root, "foreign-untracked.md"), "other writer\n");
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default function ModifiedPage() {}\n");
 

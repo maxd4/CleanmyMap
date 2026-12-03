@@ -46,7 +46,7 @@ const deploymentEnabled = {
 const deployBaseSha = "c".repeat(40);
 const deployTreeSha = "d".repeat(40);
 const deployChangedFiles = ["apps/web/src/app/page.tsx"];
-const deployRequiredChecks = ["deploy-candidate", "build"];
+const deployRequiredChecks = ["deploy-candidate", "build", "vercel-deployment-provenance", "deploy-smoke"];
 const deployPublicationReference = {
   version: 1,
   sha: deployBaseSha,
@@ -100,6 +100,20 @@ const deployEvidence = {
   changedFiles: deployChangedFiles,
   scopeEstablished: true,
   scopeComplete: true,
+  deploymentUrl: "https://web-candidate.vercel.app",
+  deploymentId: "dpl_candidate",
+  vercelDeploymentInspection: {
+    verified: true,
+    projectId: "prj_test",
+    projectName: "web",
+    rootDirectory: "apps/web",
+    repository: "maxd4/CleanMyMap",
+    deploymentId: "dpl_candidate",
+    target: "production",
+    readyState: "READY",
+    gitSha: sha,
+    branch: "main",
+  },
   plannedChecks: deployRequiredChecks,
   verdict: "PASS",
   releaseReady: true,
@@ -176,7 +190,7 @@ test("a targeted publication proof cannot satisfy FULL or RELEASE_READY", () => 
   assert.ok(result.reasons.some((reason) => /FULL evidence/.test(reason)));
 });
 
-test("pending publication accepts only a candidate descending from the exact remote base", () => {
+test("DEPLOY release readiness requires the candidate to be published before Vercel provenance is attested", () => {
   const candidateSha = "e".repeat(40);
   const pendingEvidence = { ...deployEvidence, candidateSha, completionSha: candidateSha };
   const pendingDeployment = { ...deploymentEnabled, sha: candidateSha };
@@ -196,7 +210,7 @@ test("pending publication accepts only a candidate descending from the exact rem
     requiredChecks: deployRequiredChecks,
     deployScope,
     pendingPublishBaseSha: sha,
-  }).ready, true);
+  }).ready, false);
 
   assert.equal(evaluateReleaseGate({
     evidence: pendingEvidence,
@@ -416,7 +430,7 @@ test("release gate accepts first-production bootstrap without claiming a histori
     deploymentProjectId: "prj_test",
     target: "production",
     readyState: "READY",
-    gitSha: "",
+    gitSha: "e".repeat(40),
     productionAlias: "cleanmymap.fr",
     alias: "cleanmymap.fr",
     aliasDeploymentId: "dpl_legacy_without_sha",
@@ -432,7 +446,7 @@ test("release gate accepts first-production bootstrap without claiming a histori
     deploymentId: "dpl_legacy_without_sha",
     productionAlias: "cleanmymap.fr",
     verified: true,
-    verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
+    verificationMethod: "vercel-api-readonly-bootstrap-unattested-history",
     vercelInspection: inspection,
   };
   const evidence = {
@@ -475,12 +489,11 @@ test("release gate rejects bootstrap evidence that invents or omits legacy produ
     deploymentId: "dpl_legacy_without_sha",
     productionAlias: "cleanmymap.fr",
     verified: true,
-    verificationMethod: "vercel-api-readonly-bootstrap-no-git-sha",
-    vercelInspection: { ...deployPublicationReference.vercelInspection, gitSha: "", deploymentId: "dpl_legacy_without_sha", aliasDeploymentId: "dpl_legacy_without_sha" },
+    verificationMethod: "vercel-api-readonly-bootstrap-unattested-history",
+    vercelInspection: { ...deployPublicationReference.vercelInspection, gitSha: "e".repeat(40), deploymentId: "dpl_legacy_without_sha", aliasDeploymentId: "dpl_legacy_without_sha" },
   };
   const invalidCases = [
     { ...valid, sha: deployBaseSha },
-    { ...valid, vercelInspection: { ...valid.vercelInspection, gitSha: deployBaseSha } },
     { ...valid, vercelInspection: { ...valid.vercelInspection, aliasDeploymentId: "dpl_another" } },
   ];
   for (const reference of invalidCases) {
