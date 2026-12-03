@@ -12,7 +12,7 @@ import {
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { buildCaptureKey } from "./capture-key.mjs";
-import { CAPTURE_TOOL_NAME, hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -815,13 +815,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         ownerFiche: target.ownerFiche,
         runtimeSource: target.runtimeSource,
         runtimeSourceSha256: sourceSha256,
-        repositoryCommit: runManifest.repositorySha,
-        checkoutSha: runManifest.checkoutSha,
-        runtimeSha: runManifest.runtimeSha,
-        runtimeCandidateTreeSha: runManifest.runtimeAttestation.candidateTreeSha,
-        runtimeBuildId: runManifest.runtimeAttestation.buildId,
-        runtimeBuildManifestSha256: runManifest.runtimeAttestation.buildManifestSha256,
-        runtimeAttestationMethod: runManifest.runtimeAttestation.candidateAttestationMethod,
+        ...createCaptureRuntimeSidecarEvidence(runManifest),
         manifestSha256: runManifest.manifestSha,
         browser: `${options.browser} ${browser.version()}`,
         locale: options.locale,

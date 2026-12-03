@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -8,14 +9,15 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { captureManifest } from "./capture-routes.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
-import { CAPTURE_TOOL_NAME } from "./capture-provenance.mjs";
+import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, isRuntimeAttestationSidecarValid } from "./capture-provenance.mjs";
 import { expandCaptureTargets } from "./capture-pages.mjs";
 import { buildGalleryData, renderGallery } from "./capture-gallery.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
-const campaignSha = "d".repeat(40);
+const campaignSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+const campaignTreeSha = execFileSync("git", ["rev-parse", `${campaignSha}^{tree}`], { cwd: repoRoot, encoding: "utf8" }).trim();
 
 function getTarget() {
   const route = captureManifest.routes.find((entry) => entry.classification === "AUTOMATED"
@@ -26,7 +28,7 @@ function getTarget() {
   return { route, view, role, key };
 }
 
-async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null, provenanceChanges = {}, status = "success", runId = "run-a" } = {}) {
+async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null, provenanceChanges = {}, runChanges = {}, status = "success", runId = "run-a" } = {}) {
   const { route, view, role, key } = getTarget();
   const runDir = path.join(root, runId);
   const capturesDir = path.join(runDir, "captures");
@@ -54,9 +56,9 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     capturedAt: "2026-12-03T00:00:00.000Z",
     captureTool: CAPTURE_TOOL_NAME,
     captureToolSha256: sha256(runnerBytes),
-    repositoryCommit: runtimeSha,
-    checkoutSha: runtimeSha,
-    runtimeSha,
+    ...createCaptureRuntimeSidecarEvidence({ repositorySha: runtimeSha, checkoutSha: runtimeSha, runtimeSha,
+      runtimeAttestation: { checkoutSha: runtimeSha, runtimeSha, runtimeAttested: true, candidateTreeSha: campaignTreeSha,
+        candidateAttestationMethod: "materialized-git-tree-v1", buildId: "candidate-build", buildManifestSha256: "e".repeat(64) } }),
     manifestSha256: manifestSha,
     locale: "fr-FR",
     language: "fr-FR",
@@ -76,7 +78,8 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     repositorySha: runtimeSha,
     checkoutSha: runtimeSha,
     runtimeSha,
-    runtimeAttestation: { checkoutSha: runtimeSha, runtimeSha, buildManifestSha256: "e".repeat(64) },
+    runtimeAttestation: { checkoutSha: runtimeSha, runtimeSha, runtimeAttested: true, candidateTreeSha: campaignTreeSha,
+      candidateAttestationMethod: "materialized-git-tree-v1", buildId: "candidate-build", buildManifestSha256: "e".repeat(64) },
     manifestSha,
     fingerprint: "f".repeat(64),
     options: { locale: "fr-FR", mode: "exhaustif", displayMode: "exhaustif", theme: "mixed" },
@@ -94,6 +97,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
         }] : [],
       },
     },
+    ...runChanges,
   };
   await fs.writeFile(path.join(runDir, "run-manifest.json"), JSON.stringify(run));
   return { route, view, role, key, runDir, image, provenance };
@@ -131,6 +135,8 @@ test("gallery recognizes real WebP provenance but leaves visual acceptance pendi
     assert.equal(item.status, "awaiting-visual-review", JSON.stringify(item));
     assert.equal(item.technicalStatus, "valid");
     assert.equal(item.visualStatus, "pending");
+    const run = JSON.parse(await fs.readFile(path.join(written.runDir, "run-manifest.json"), "utf8"));
+    assert.equal(isRuntimeAttestationSidecarValid(run, written.provenance, campaignTreeSha), true);
     assert.match(renderGallery({ items: [item] }), /revue visuelle requise/u);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
@@ -191,6 +197,42 @@ test("gallery rejects stale or inconsistent preferences, dimensions, role, and s
     const run = JSON.parse(await fs.readFile(runPath, "utf8"));
     run.captures[written.key].artifacts[0].provenanceSha256 = "a".repeat(64);
     await fs.writeFile(runPath, JSON.stringify(run));
+    assert.equal(getItem(await gallery(root), written).status, "invalid-provenance");
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery rejects incomplete runtime attestations and sidecar build identity mismatches", async (t) => {
+  const attestation = { checkoutSha: campaignSha, runtimeSha: campaignSha, runtimeAttested: true,
+    candidateTreeSha: campaignTreeSha, candidateAttestationMethod: "materialized-git-tree-v1", buildId: "candidate-build", buildManifestSha256: "e".repeat(64) };
+  const cases = [
+    ["missing runtimeAttested", { runtimeAttestation: { ...attestation, runtimeAttested: undefined } }, {}],
+    ["missing candidate tree", { runtimeAttestation: { ...attestation, candidateTreeSha: undefined } }, {}],
+    ["different BUILD_ID", { runtimeAttestation: { ...attestation, buildId: "other-build" } }, {}],
+    ["different build manifest hash", { runtimeAttestation: { ...attestation, buildManifestSha256: "a".repeat(64) } }, {}],
+    ["repository commit", {}, { repositoryCommit: "a".repeat(40) }],
+    ["checkout SHA", {}, { checkoutSha: "a".repeat(40) }],
+  ];
+  for (const [label, runChanges, provenanceChanges] of cases) await t.test(label, async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-attestation-"));
+    try {
+      const written = await writeCampaign(root, { runChanges, provenanceChanges });
+      assert.equal(getItem(await gallery(root), written).status, "invalid-provenance");
+    } finally { await fs.rm(root, { recursive: true, force: true }); }
+  });
+});
+
+test("gallery refuses artifacts reached through a symlinked parent directory", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-parent-link-"));
+  try {
+    const written = await writeCampaign(root);
+    const captures = path.join(written.runDir, "captures");
+    const outside = path.join(written.runDir, "outside-captures");
+    await fs.rename(captures, outside);
+    try { await fs.symlink(outside, captures, process.platform === "win32" ? "junction" : "dir"); }
+    catch (error) {
+      if (["EPERM", "EACCES", "ENOSYS"].includes(error.code)) { t.skip(`directory symlink unavailable: ${error.message}`); return; }
+      throw error;
+    }
     assert.equal(getItem(await gallery(root), written).status, "invalid-provenance");
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });

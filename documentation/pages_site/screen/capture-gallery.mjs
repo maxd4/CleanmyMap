@@ -3,9 +3,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { getCandidateTreeSha } from "../../../scripts/ci/validation-evidence.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
-import { hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -91,6 +92,8 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
         && run.checkoutSha === run.runtimeSha && run.repositorySha === run.checkoutSha
         && run.runtimeAttestation?.runtimeSha === run.runtimeSha && run.runtimeAttestation?.checkoutSha === run.checkoutSha
         && isSha(run.runtimeSha),
+      runtimeAttestation: isRuntimeAttestationValid(run, expected.expectedRuntimeTreeSha),
+      sidecarRuntimeAttestation: isRuntimeAttestationSidecarValid(run, provenance, expected.expectedRuntimeTreeSha),
       fingerprint: isSha(run.fingerprint, 64),
       manifestSha: run.manifestSha === expected.manifestSha && provenance.manifestSha256 === expected.manifestSha,
       runnerSha: isCaptureToolEvidenceValid(provenance, expected.runnerSha),
@@ -142,6 +145,7 @@ async function indexRunArtifacts(root, expected) {
       && run.repositorySha === run.checkoutSha
       && run.runtimeAttestation?.runtimeSha === run.runtimeSha
       && run.runtimeAttestation?.checkoutSha === run.checkoutSha
+      && isRuntimeAttestationValid(run, expected.expectedRuntimeTreeSha)
       && isSha(run.runtimeSha)
       && isSha(run.fingerprint, 64)
       && run.manifestSha === expected.manifestSha
@@ -179,6 +183,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
   const input = await expectedCaptureInputs(manifest, manifestFile);
   input.expectedRuntimeSha = expectedRuntimeSha;
   input.expectedRuntimeValid = isSha(expectedRuntimeSha);
+  input.expectedRuntimeTreeSha = input.expectedRuntimeValid ? getCandidateTreeSha(repoRoot, expectedRuntimeSha) : "";
   const artifacts = await indexRunArtifacts(artifactRoot, input);
   const items = [];
   for (const route of manifest.routes ?? []) {
