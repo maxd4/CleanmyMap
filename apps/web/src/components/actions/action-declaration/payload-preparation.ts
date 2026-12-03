@@ -20,7 +20,7 @@ import {
   normalizePreparationChecklist,
   normalizeRefreshmentsProvided,
   normalizeSuggestedMaterials,
-  normalizeActionOrganizationalRelations,
+  normalizeActionOrganizationalRelationsForFrame,
 } from "../../../lib/actions/preparation-contract";
 import { normalizeActionInterventionMode } from "@/lib/actions/intervention-mode";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
@@ -156,6 +156,8 @@ function buildPreparationContentFields(
 ) {
   const equipmentInventory = normalizeEquipmentInventory(form.equipmentInventory);
   const refreshmentsProvided = normalizeRefreshmentsProvided(form.refreshmentsProvided);
+  const legacyVolunteerCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
+  const organizationalRelations = normalizeActionOrganizationalRelationsForFrame(form.organizerType, form.organizationalRelations, legacyVolunteerCount);
   return {
     plogging: form.plogging,
     ...(form.organizerReferenceStatus ? { organizerReferenceStatus: form.organizerReferenceStatus } : {}),
@@ -193,7 +195,7 @@ function buildPreparationContentFields(
     preparationChecklist:
       form.preparationChecklist.length > 0 ? [...form.preparationChecklist] : undefined,
     checklistBeforeDeparture: form.checklistBeforeDeparture.trim() || undefined,
-    organizationalRelations: normalizeActionOrganizationalRelations(form.organizationalRelations),
+    organizationalRelations,
   };
 }
 

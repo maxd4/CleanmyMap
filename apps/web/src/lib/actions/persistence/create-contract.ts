@@ -336,7 +336,9 @@ function buildActionInsertRecord(
     organizer_id: params.payload.organizerType === "spontaneous"
       ? null
       : params.payload.organizerId ?? null,
-    organizer_name: params.payload.organizerName ?? params.payload.associationName ?? null,
+    organizer_name: params.payload.organizerType === "spontaneous"
+      ? null
+      : params.payload.organizerName ?? params.payload.associationName ?? null,
     ...(() => {
       const explicitContext =
         params.payload.actionContext !== undefined

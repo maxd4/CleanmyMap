@@ -13,9 +13,7 @@ import { GroupJoinPublishCard, SectionLabel } from "./ui";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { PrivateActionAccessSection } from "./private-action-access-section";
 import { ACTION_FIELD_ROLE_OPTIONS, normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { ActionOrganizationalRelationsSection } from "../steps/action-organizational-relations-section";
 import { ActionOrganizingStructuresSection } from "../steps/action-organizing-structures-section";
-import { ActionAttendanceRegistryEntryPoint } from "@/components/actions/action-attendance-registry-panel";
 
 type IdentityAndSharingSectionProps = BaseSectionProps & {
   updateFields: NonNullable<BaseSectionProps["updateFields"]>;
@@ -72,21 +70,15 @@ export function IdentityAndSharingSection({
           isExistingAction={isExistingAction}
           organizationScoped={organizationScoped}
           organizationName={organizationName}
+          actionId={actionId}
           missingOrganizerType={missingOrganizerType}
           missingOrganizer={missingAssociation}
           missingVolunteersCount={Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "volunteersCount"))}
         />
-
-        {form.recordType === "action" ? <CmmDisclosure
-          summary={<ActionFormDisclosureSummary label="Initiative et partenaires" detail="Facultatif" />}
-          tone="emerald"
-          size="sm"
-        ><ActionOrganizationalRelationsSection form={form} updateField={updateField} /></CmmDisclosure> : null}
+        <AssociatedAccountsFields form={form} updateField={updateField} currentUserId={userMetadata.userId} />
 
         <section aria-labelledby="participants-and-teams-title" className="space-y-2 border-t border-slate-200 pt-3">
           <h3 id="participants-and-teams-title" className="text-sm font-bold text-emerald-950">Participants et équipes</h3>
-          {actionId ? <ActionAttendanceRegistryEntryPoint actionId={actionId} mode="preparation" /> : null}
-          <AssociatedAccountsFields form={form} updateField={updateField} currentUserId={userMetadata.userId} />
           <VolunteerRegistrationSection
             groupJoinEnabled={form.groupJoinEnabled}
             accessMode={form.accessMode}
@@ -121,7 +113,7 @@ function AssociatedAccountsFields({
   return (
     <>
       <CmmDisclosure
-        summary={<ActionFormDisclosureSummary label="Organisateurs associés" detail={organizerAccountIds.length ? `${organizerAccountIds.length} organisateur${organizerAccountIds.length > 1 ? "s" : ""}` : undefined} />}
+        summary={<ActionFormDisclosureSummary label="Comptes organisateurs" detail={organizerAccountIds.length ? `${organizerAccountIds.length} organisateur${organizerAccountIds.length > 1 ? "s" : ""}` : undefined} />}
         tone="emerald"
         size="md"
       >
@@ -130,7 +122,7 @@ function AssociatedAccountsFields({
           value={organizerAccountIds}
           onChange={(next) => updateField("organizerAccounts", next.join(", "))}
           endpoint="/api/actions/account-options"
-          title="Organisateurs associés"
+          title="Comptes organisateurs"
           description="20 comptes max · relation organisateur."
           maxSelected={20}
           roleOptions={ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => code !== "organizer_primary" && code !== "coorganizer")}

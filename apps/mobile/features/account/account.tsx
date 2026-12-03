@@ -4,6 +4,7 @@ import { Bell, CircleHelp, ExternalLink, Info, Search, Settings2, UserRound, typ
 import { useAccountController, type AccountData, type AccountSection } from './use-account-controller'
 import { EmergencyContactPanel } from './emergency-contact'
 import { NotificationInboxScreen } from '../notifications/notification-inbox-screen'
+import { MobileDemographicCategorySetting } from './mobile-demographic-category-setting'
 import { PlannedCapabilityMenu, type PlannedCapabilityId } from '../../navigation/planned-capabilities'
 import { TerritorialLegendConsentSetting } from '../territorial-legends/territorial-legend-consent-setting'
 import { TerritorialLegendsScreen } from '../territorial-legends/territorial-legends-screen'
@@ -140,6 +141,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
       <Text style={styles.label}>Nom affiché</Text>
       <View style={styles.row}><TouchableOpacity style={[styles.outlineButton, account.identity.displayNameMode === 'full_name' && styles.selectedButton]} onPress={() => void changeDisplayNameMode('full_name')} disabled={saving} accessibilityRole="radio" accessibilityState={{ checked: account.identity.displayNameMode === 'full_name' }}><Text style={styles.secondaryLabel}>Nom complet</Text></TouchableOpacity><TouchableOpacity style={[styles.outlineButton, account.identity.displayNameMode === 'pseudo' && styles.selectedButton]} onPress={() => void changeDisplayNameMode('pseudo')} disabled={saving} accessibilityRole="radio" accessibilityState={{ checked: account.identity.displayNameMode === 'pseudo' }}><Text style={styles.secondaryLabel}>Pseudo</Text></TouchableOpacity></View>
       <TerritorialLegendConsentSetting controller={territorialLegends} />
+      <MobileDemographicCategorySetting />
       <LinkButton label="Ouvrir les réglages web" onPress={() => onOpenWeb('/reglages')} />
     </Card></SectionContent>
 

@@ -313,11 +313,12 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
 }
 export type ActionOrganizationalInitiator =
   | { kind: "organizer" }
-  | { kind: "external_structure"; organizerType: Exclude<OrganizerType, "spontaneous">; name: string };
+  | { kind: "external_structure"; organizerType: Exclude<OrganizerType, "spontaneous">; name: string; structureKey?: string };
 export type ActionOrganizationalPartner = {
   organizerType: Exclude<OrganizerType, "spontaneous">;
   name: string;
   role: "material" | "logistics" | "funding" | "participants" | "other";
+  structureKey?: string;
 };
 export type ActionCoorganizingStructure = {
   structureKey: string;
@@ -334,6 +335,7 @@ export type ActionOrganizationalRelations = {
   coorganizers?: ActionCoorganizingStructure[];
   primaryExpectedParticipants?: number;
   independentExpectedParticipants?: number;
+  expectedTeamCount?: number;
 };
 
 const PARTNER_ROLES = new Set(["material", "logistics", "funding", "participants", "other"]);
@@ -351,7 +353,8 @@ export function normalizeActionOrganizationalRelations(
     if (candidate.kind === "organizer") result.initiator = { kind: "organizer" };
     else if (candidate.kind === "external_structure" && isNonSpontaneousOrganizerType(candidate.organizerType) && typeof candidate.name === "string") {
       const name = candidate.name.trim();
-      if (name.length > 0 && name.length <= 120) result.initiator = { kind: "external_structure", organizerType: candidate.organizerType, name };
+      const structureKey = typeof candidate.structureKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.structureKey) ? candidate.structureKey : undefined;
+      if ((structureKey || name.length > 0) && name.length <= 120) result.initiator = { kind: "external_structure", organizerType: candidate.organizerType, name, ...(structureKey ? { structureKey } : {}) };
     }
   }
   if (Array.isArray(source.partners)) {
@@ -360,7 +363,8 @@ export function normalizeActionOrganizationalRelations(
       const candidate = item as Record<string, unknown>;
       if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string" || typeof candidate.role !== "string" || !PARTNER_ROLES.has(candidate.role)) return [];
       const name = candidate.name.trim();
-      return name.length > 0 && name.length <= 120 ? [{ organizerType: candidate.organizerType, name, role: candidate.role as ActionOrganizationalPartner["role"] }] : [];
+      const structureKey = typeof candidate.structureKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.structureKey) ? candidate.structureKey : undefined;
+      return name.length > 0 && name.length <= 120 ? [{ organizerType: candidate.organizerType, name, role: candidate.role as ActionOrganizationalPartner["role"], ...(structureKey ? { structureKey } : {}) }] : [];
     }).slice(0, 10);
     if (partners.length) result.partners = partners;
   }
@@ -380,6 +384,17 @@ export function normalizeActionOrganizationalRelations(
     const count = source[field];
     if (typeof count === "number" && (options.preserveDraftValues || (Number.isInteger(count) && count >= 0 && count <= 10000))) result[field] = count;
   }
+  let legacyTeamTotal = 0;
+  let hasLegacyTeamCount = false;
+  for (const field of ["primaryExpectedTeams", "independentExpectedTeams"] as const) {
+    const count = source[field];
+    if (typeof count === "number" && (options.preserveDraftValues || (Number.isInteger(count) && count >= 0 && count <= 10000))) {
+      legacyTeamTotal += count;
+      hasLegacyTeamCount = true;
+    }
+  }
+  const expectedTeamCount = source.expectedTeamCount;
+  if (typeof expectedTeamCount === "number" && (options.preserveDraftValues || (Number.isInteger(expectedTeamCount) && expectedTeamCount >= 0 && expectedTeamCount <= 10000))) result.expectedTeamCount = expectedTeamCount;
   if (Array.isArray(source.coorganizers)) {
     const seenKeys = new Set<string>();
     const coorganizers = source.coorganizers.flatMap((item) => {
@@ -390,15 +405,40 @@ export function normalizeActionOrganizationalRelations(
       if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string") return [];
       const name = candidate.name.trim().slice(0, 120);
       const expectedParticipants = candidate.expectedParticipants;
+      const expectedTeams = candidate.expectedTeams;
       if ((!name && !options.preserveDraftValues)
         || typeof expectedParticipants !== "number"
         || (!options.preserveDraftValues && (!Number.isInteger(expectedParticipants) || expectedParticipants < 0 || expectedParticipants > 10000))) return [];
       seenKeys.add(structureKey);
+      if (typeof expectedTeams === "number" && (options.preserveDraftValues || (Number.isInteger(expectedTeams) && expectedTeams >= 0 && expectedTeams <= 10000))) {
+        legacyTeamTotal += expectedTeams;
+        hasLegacyTeamCount = true;
+      }
       return [{ structureKey, organizerType: candidate.organizerType, organizerId: typeof candidate.organizerId === "string" && candidate.organizerId.trim() ? candidate.organizerId.trim() : null, name, expectedParticipants }];
     }).slice(0, 9);
     if (coorganizers.length) result.coorganizers = coorganizers;
   }
+  if (result.expectedTeamCount === undefined && hasLegacyTeamCount) result.expectedTeamCount = legacyTeamTotal;
   return Object.keys(result).length ? result : undefined;
+}
+
+/** Treats spontaneity as the action's global frame, never as a participant origin or a structure. */
+export function normalizeActionOrganizationalRelationsForFrame(
+  organizerType: OrganizerType | null | undefined,
+  relationsValue: unknown,
+  legacyTotal?: number | null,
+): ActionOrganizationalRelations {
+  const relations = normalizeActionOrganizationalRelations(relationsValue) ?? {};
+  if (organizerType !== "spontaneous") return relations;
+  const total = resolveActionExpectedParticipants({ legacyTotal, relations }).total ?? 0;
+  const excluded = new Set(["initiator", "partners", "coorganizers"]);
+  const descriptiveRelations = Object.fromEntries(Object.entries(relations).filter(([key]) => !excluded.has(key))) as ActionOrganizationalRelations;
+  return {
+    ...descriptiveRelations,
+    primaryExpectedParticipants: 0,
+    independentExpectedParticipants: total,
+    expectedTeamCount: relations.expectedTeamCount ?? 0,
+  };
 }
 
 export function resolveActionExpectedParticipants({
@@ -430,9 +470,11 @@ export function resolveActionExpectedParticipants({
   }
   return {
     primary,
-    // Historical totals are already the aggregate. Keep known categories
-    // without inferring an unknown primary share or adding them a second time.
-    total: (validLegacyTotal ?? (relations?.independentExpectedParticipants ?? 0)) + coorganizerTotal,
+    // An explicit primary count makes the relation counts authoritative; a
+    // legacy aggregate is the fallback only while that primary share is unknown.
+    total: primary !== undefined
+      ? primary + (relations?.independentExpectedParticipants ?? 0) + coorganizerTotal
+      : validLegacyTotal ?? (relations?.independentExpectedParticipants ?? 0) + coorganizerTotal,
   };
 }
 

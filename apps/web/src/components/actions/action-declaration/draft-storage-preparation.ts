@@ -28,7 +28,9 @@ function restorePreparationDraftField(
     return true;
   }
   if (key === "organizationalRelations") {
-    next.organizationalRelations = normalizeActionOrganizationalRelations(value) ?? {};
+    next.organizationalRelations = normalizeActionOrganizationalRelations(value, {
+      preserveDraftValues: true,
+    }) ?? {};
     return true;
   }
   if (key === "organizerTypeDrafts") {

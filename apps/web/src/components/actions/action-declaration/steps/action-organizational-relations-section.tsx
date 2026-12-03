@@ -9,6 +9,7 @@ import type { FormState } from "../model";
 type Props = {
   form: FormState;
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
+  embedded?: boolean;
 };
 
 const partnerRoles: Array<{ value: ActionOrganizationalPartner["role"]; label: string }> = [
@@ -54,7 +55,7 @@ function getRelationCopy(organizerType: OrganizerType | "") {
   };
 }
 
-export function ActionOrganizationalRelationsSection({ form, updateField }: Props) {
+export function ActionOrganizationalRelationsSection({ form, updateField, embedded = false }: Props) {
   const relations = form.organizationalRelations;
   const partnerKeyPrefix = useId();
   const [partnerKeys, setPartnerKeys] = useState<string[]>([]);
@@ -64,12 +65,16 @@ export function ActionOrganizationalRelationsSection({ form, updateField }: Prop
   const copy = getRelationCopy(form.organizerType);
   const update = (next: ActionOrganizationalRelations) => updateField("organizationalRelations", next);
   const initiator = relations.initiator;
+  const declaredStructures = [
+    ...(form.organizerName.trim() ? [{ structureKey: "00000000-0000-4000-8000-000000000001", name: form.organizerName.trim(), organizerType: defaultExternalType(form.organizerType) }] : []),
+    ...(relations.coorganizers ?? []).filter(({ name }) => name.trim()).map(({ structureKey, name, organizerType }) => ({ structureKey, name: name.trim(), organizerType })),
+  ];
 
-  return (
-    <section aria-labelledby="organizational-relations-title" className="space-y-4 rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4">
+  const content = (
+    <div className={`space-y-3 ${embedded ? "border-t border-slate-200 pt-3" : "rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4"}`}>
       <div className="space-y-1">
-        <h3 id="organizational-relations-title" className="font-semibold text-emerald-950">Initiative et partenaires déclarés</h3>
-        <p className="text-sm text-emerald-950">Ces déclarations décrivent l’organisation ; elles ne vérifient pas une collaboration et n’accordent aucun accès.</p>
+        <h3 id="organizational-relations-title" className="font-semibold text-emerald-950">Partenaires et origine de l’initiative</h3>
+        <p className="text-xs text-emerald-950">Un partenaire peut référencer une structure déjà déclarée. Ce rôle ne crée ni organisateur ni droit d’accès.</p>
       </div>
 
       <fieldset className="space-y-2">
@@ -92,31 +97,58 @@ export function ActionOrganizationalRelationsSection({ form, updateField }: Prop
 
       {initiator?.kind === "external_structure" ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm font-medium text-emerald-950">Type de structure
-            <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.organizerType} onChange={(event) => update({ ...relations, initiator: { ...initiator, organizerType: event.target.value as typeof initiator.organizerType } })}>
-              {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          <label className="text-sm font-medium text-emerald-950">Structure à l’initiative
+            <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.structureKey ?? "external"} onChange={(event) => {
+              const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
+              update({ ...relations, initiator: selected
+                ? { kind: "external_structure", structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name }
+                : { kind: "external_structure", organizerType: initiator.organizerType, name: initiator.structureKey ? "" : initiator.name } });
+            }}>
+              <option value="external">Nouvelle structure extérieure</option>
+              {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
             </select>
           </label>
-          <label className="text-sm font-medium text-emerald-950">Nom déclaré
-            <input className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" maxLength={120} value={initiator.name} onChange={(event) => update({ ...relations, initiator: { ...initiator, name: event.target.value } })} />
-          </label>
+          {initiator.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === initiator.structureKey)?.name ?? initiator.name}</p> : <>
+            <label className="text-sm font-medium text-emerald-950">Type de structure
+              <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.organizerType} onChange={(event) => update({ ...relations, initiator: { ...initiator, organizerType: event.target.value as typeof initiator.organizerType } })}>
+                {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-medium text-emerald-950">Nom déclaré
+              <input className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" maxLength={120} value={initiator.name} onChange={(event) => update({ ...relations, initiator: { ...initiator, name: event.target.value } })} />
+            </label>
+          </>}
         </div>
       ) : null}
 
       <div className="space-y-2">
         <h4 className="text-sm font-medium text-emerald-950">{copy.partnersLabel}</h4>
         {currentPartners.map((partner, index) => (
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" key={renderedPartnerKeys[index]}>
-            <label className="sr-only" htmlFor={`org-partner-name-${index}`}>Nom du partenaire {index + 1}</label>
-            <input id={`org-partner-name-${index}`} className="min-h-11 rounded-lg border border-emerald-200 bg-white px-3" maxLength={120} placeholder="Nom de la structure" value={partner.name} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, name: event.target.value }) })} />
-            <label className="sr-only" htmlFor={`org-partner-type-${index}`}>Type du partenaire {index + 1}</label>
-            <select id={`org-partner-type-${index}`} className="min-h-11 rounded-lg border border-emerald-200 bg-white px-3" value={partner.organizerType} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, organizerType: event.target.value as ActionOrganizationalPartner["organizerType"] }) })}>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]" key={renderedPartnerKeys[index]}>
+            <label className="text-xs font-medium text-emerald-950">Structure partenaire
+              <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.structureKey ?? "external"} onChange={(event) => {
+                const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
+                update({ ...relations, partners: replacePartner(relations.partners ?? [], index, selected
+                  ? { ...partner, structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name }
+                  : { ...partner, structureKey: undefined, name: "" }) });
+              }}>
+                <option value="external">Nouvelle structure partenaire</option>
+                {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
+              </select>
+            </label>
+            {partner.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === partner.structureKey)?.name ?? partner.name}</p> : <label className="text-xs font-medium text-emerald-950">Nom du partenaire
+              <input id={`org-partner-name-${index}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" maxLength={120} placeholder="Nom de la structure" value={partner.name} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, name: event.target.value }) })} />
+            </label>}
+            <label className="text-xs font-medium text-emerald-950">Type de structure
+            <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.organizerType} disabled={Boolean(partner.structureKey)} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, organizerType: event.target.value as ActionOrganizationalPartner["organizerType"] }) })}>
               {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
             </select>
-            <label className="sr-only" htmlFor={`org-partner-role-${index}`}>Contribution du partenaire {index + 1}</label>
-            <select id={`org-partner-role-${index}`} className="min-h-11 rounded-lg border border-emerald-200 bg-white px-3" value={partner.role} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, role: event.target.value as ActionOrganizationalPartner["role"] }) })}>
+            </label>
+            <label className="text-xs font-medium text-emerald-950">Contribution
+            <select aria-label={`Contribution du partenaire ${index + 1}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.role} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, role: event.target.value as ActionOrganizationalPartner["role"] }) })}>
               {partnerRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
             </select>
+            </label>
             <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 text-sm font-medium" onClick={() => { setPartnerKeys(renderedPartnerKeys.filter((_, partnerIndex) => partnerIndex !== index)); update({ ...relations, partners: currentPartners.filter((_, partnerIndex) => partnerIndex !== index) }); }}>Retirer</button>
           </div>
         ))}
@@ -129,8 +161,9 @@ export function ActionOrganizationalRelationsSection({ form, updateField }: Prop
         <span className="mt-1 block font-normal text-emerald-950">{copy.originHint}</span>
         <textarea className="mt-2 block w-full rounded-lg border border-emerald-200 bg-white p-3" rows={2} maxLength={1000} value={(relations.participantOrigins ?? []).map(({ category }) => category).join("\n")} onChange={(event) => update({ ...relations, participantOrigins: event.target.value.split(/\r?\n/).map((category) => ({ category })) })} />
       </label>
-    </section>
+    </div>
   );
+  return embedded ? content : <section aria-labelledby="organizational-relations-title">{content}</section>;
 }
 
 export function shouldShowActionOrganizationalRelations(form: FormState): boolean {

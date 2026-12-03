@@ -23,6 +23,7 @@ import { validationErrorResponse } from "@/lib/http/api-errors";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { SPONTANEOUS_PENDING_ORGANIZER_LABEL } from "@/lib/actions/organizer-type";
 import { isActionFinalizationEligible } from "@/lib/actions/finalization-eligibility";
+import { normalizeActionOrganizationalRelationsForFrame, resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 export type PreparedPatchMutation = {
   preparedUpdate: PreparedActionUpdate;
@@ -180,7 +181,21 @@ export async function preparePatchMutation({
     parsed,
   });
   if (parsedBodyResult instanceof Response) return parsedBodyResult;
-  const parsedBody = parsedBodyResult;
+  let parsedBody = parsedBodyResult;
+  const nextOrganizerType = parsedBody.organizerType ?? current.organizer_type;
+  if (nextOrganizerType === "spontaneous") {
+    const sourcePreparation = parsedBody.preparationData ?? (current.preparation_data as ActionUpdateInput["preparationData"] | null) ?? {};
+    const legacyTotal = parsedBody.volunteersCount ?? current.volunteers_count;
+    const relations = normalizeActionOrganizationalRelationsForFrame(nextOrganizerType, sourcePreparation.organizationalRelations, legacyTotal);
+    const total = resolveActionExpectedParticipants({ legacyTotal, relations }).total;
+    parsedBody = {
+      ...parsedBody,
+      organizerId: null,
+      organizerName: "",
+      preparationData: { ...sourcePreparation, organizationalRelations: relations },
+      ...(total !== undefined ? { volunteersCount: total } : {}),
+    };
+  }
 
   const routeReferenceMediaId = parsedBody.preparationData?.routeReferenceImageMediaId;
   if (typeof routeReferenceMediaId === "string") {

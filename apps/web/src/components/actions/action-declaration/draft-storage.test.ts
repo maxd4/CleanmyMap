@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInitialFormState } from "./payload";
 import type { FormState } from "./model";
+import { sanitizePreActionFormForEditing } from "./before/model";
+import { validateBeforeActionForm } from "./before/form-logic";
 import {
   ACTION_DECLARATION_DRAFT_DATE_KEY,
   ACTION_DECLARATION_DRAFT_KEY,
@@ -53,6 +55,40 @@ afterEach(() => {
 });
 
 describe("action declaration draft storage", () => {
+  it("restores incomplete coorganizers and invalid draft headcounts for validation", () => {
+    installLocalStorage();
+    const fallback = createInitialFormState("Alice");
+    const draft: FormState = {
+      ...fallback,
+      actionTitle: "Nettoyage test",
+      actionDate: "2026-12-10",
+      associationName: "Association locale",
+      organizerType: "association",
+      departureLocationLabel: "Place centrale",
+      volunteersCount: "10001",
+      organizationalRelations: {
+        primaryExpectedParticipants: 10001,
+        coorganizers: [{
+          structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+          organizerType: "association",
+          organizerId: null,
+          name: "",
+          expectedParticipants: 10001,
+        }],
+      },
+    };
+
+    expect(saveDraft(draft)).not.toBeNull();
+    const restored = loadDraftSnapshot(fallback)?.form;
+    const editing = restored && sanitizePreActionFormForEditing(restored);
+
+    expect(editing?.organizationalRelations).toEqual(draft.organizationalRelations);
+    const issues = validateBeforeActionForm(editing!).map((issue) => issue.message);
+    expect(issues).toContain("Renseignez le nom de chaque structure coorganisatrice ou supprimez sa ligne avant l'enregistrement.");
+    expect(issues).toContain("Chaque effectif doit être un entier compris entre 0 et 10 000.");
+    expect(issues).toContain("Le nombre de bénévoles attendus doit être un entier positif ou nul.");
+  });
+
   it("uses the browser crypto API when randomUUID is unavailable", () => {
     const values = new Uint8Array(16).fill(0xab);
     vi.stubGlobal("crypto", {

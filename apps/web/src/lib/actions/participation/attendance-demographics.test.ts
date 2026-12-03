@@ -19,13 +19,14 @@ describe("deriveAttendanceDemographicSummary", () => {
       entry({ id: "default-adult" }),
       entry({ id: "planned-child", demographic_category: "child", demographic_category_source: "organizer" }),
       entry({ id: "present-retired", demographic_category: "retired", demographic_category_source: "organizer", attendance_status: "present" }),
+      entry({ id: "account-adult", demographic_category: "adult", demographic_category_source: "account_preference", attendance_status: "present" }),
       entry({ id: "present-unknown", demographic_category: null, demographic_category_source: null, attendance_status: "present" }),
     ]);
 
     expect(summary).toEqual({
-      categorized: { childrenCount: 1, adultCount: 0, retiredCount: 1 },
-      forecastDefaultAdult: 1,
-      observed: { childrenCount: 0, adultCount: 0, retiredCount: 1 },
+      categorized: { childrenCount: 1, adultCount: 1, retiredCount: 1 },
+      forecastDefaults: { childrenCount: 0, adultCount: 1, retiredCount: 0 },
+      observed: { childrenCount: 0, adultCount: 1, retiredCount: 1 },
     });
   });
 
@@ -37,6 +38,6 @@ describe("deriveAttendanceDemographicSummary", () => {
 
     expect(summary.categorized).toEqual({ childrenCount: 0, adultCount: 0, retiredCount: 0 });
     expect(summary.observed).toEqual({ childrenCount: 0, adultCount: 0, retiredCount: 0 });
-    expect(summary.forecastDefaultAdult).toBe(0);
+    expect(summary.forecastDefaults).toEqual({ childrenCount: 0, adultCount: 0, retiredCount: 0 });
   });
 });

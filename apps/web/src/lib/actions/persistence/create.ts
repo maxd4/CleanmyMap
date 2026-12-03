@@ -158,7 +158,6 @@ export async function persistActionWithRelations(
 ): Promise<ActionCreationResult> {
   const registrations = buildInitialActionRegistrationRows({
     actionId: "pending",
-    creatorUserId: params.userId,
     organizers: params.organizers,
     manualParticipants: params.manualParticipants,
   });

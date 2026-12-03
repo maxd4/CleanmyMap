@@ -17,7 +17,6 @@ type ActionRegistrationInsertRow = {
 
 export function buildInitialActionRegistrationRows(params: {
   actionId: string;
-  creatorUserId: string;
   organizers: ResolvedActionOrganizer[];
   manualParticipants?: ResolvedActionParticipant[];
   registrationSource?: ActionRegistrationSource;
@@ -37,17 +36,6 @@ export function buildInitialActionRegistrationRows(params: {
       user_id: organizer.userId,
       registered_at: registeredAt,
       registration_status: "confirmed",
-      registration_source: source,
-    });
-  }
-
-  if (!seenUserIds.has(params.creatorUserId)) {
-    seenUserIds.add(params.creatorUserId);
-    rows.push({
-      action_id: params.actionId,
-      user_id: params.creatorUserId,
-      registered_at: registeredAt,
-      registration_status: "pending",
       registration_source: source,
     });
   }

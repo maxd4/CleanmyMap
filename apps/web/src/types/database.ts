@@ -98,7 +98,7 @@ export type ActionAttendanceEntryRow = {
   planning_slot_ordinal: number | null;
   is_planned_slot: boolean;
   demographic_category?: string | null;
-  demographic_category_source?: "forecast_default" | "organizer" | null;
+  demographic_category_source?: "forecast_default" | "organizer" | "account_preference" | null;
   deleted_at: string | null;
   deleted_by: string | null;
 };
@@ -117,6 +117,8 @@ export type ActionAttendanceTeamRow = {
   action_id: string;
   name: string;
   normalized_name: string;
+  planning_structure_key?: string | null;
+  planning_team_ordinal?: number | null;
   leader_entry_id: string | null;
   revision: number;
   created_by: string;

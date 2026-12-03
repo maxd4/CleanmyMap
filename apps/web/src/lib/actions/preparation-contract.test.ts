@@ -4,6 +4,7 @@ import {
   ACTION_PREPARATION_CHECKLIST_DEFAULTS,
   normalizeActionPreparationContract,
   normalizeActionOrganizationalRelations,
+  normalizeActionOrganizationalRelationsForFrame,
   resolveActionExpectedParticipants,
   normalizeEquipmentInventory,
   normalizeRefreshmentsProvided,
@@ -53,15 +54,45 @@ describe("ActionPreparationData preparation extensions", () => {
     });
   });
 
+  it("converts legacy per-origin team counts to one global count and removes them", () => {
+    const key = "71c7013e-ace8-4a82-bf27-108f9b1d995e";
+    expect(normalizeActionOrganizationalRelations({
+      primaryExpectedTeams: 2,
+      independentExpectedTeams: 1,
+      coorganizers: [{ structureKey: key, organizerType: "association", organizerId: null, name: "Association", expectedParticipants: 3, expectedTeams: 2 }],
+    })).toEqual({ expectedTeamCount: 5, coorganizers: [{ structureKey: key, organizerType: "association", organizerId: null, name: "Association", expectedParticipants: 3 }] });
+  });
+
+  it("keeps spontaneous participants individual and removes organizational attribution", () => {
+    expect(normalizeActionOrganizationalRelationsForFrame("spontaneous", {
+      primaryExpectedParticipants: 4,
+      independentExpectedParticipants: 1,
+      expectedTeamCount: 2,
+      initiator: { kind: "organizer" },
+      coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: null, name: "Fictive", expectedParticipants: 8 }],
+    })).toEqual({ primaryExpectedParticipants: 0, independentExpectedParticipants: 13, expectedTeamCount: 2 });
+  });
+
   it("resolves legacy aggregates idempotently without inventing their unknown primary share", () => {
-    const relations = normalizeActionOrganizationalRelations({ independentExpectedParticipants: 2 });
-    const first = resolveActionExpectedParticipants({ legacyTotal: 10, relations });
-    const second = resolveActionExpectedParticipants({ legacyTotal: first.total, relations });
-    expect(first).toEqual({ primary: undefined, total: 10 });
-    expect(second).toEqual(first);
-    expect(resolveActionExpectedParticipants({ legacyTotal: 10001, relations }).total).toBeUndefined();
+    const key = "71c7013e-ace8-4a82-bf27-108f9b1d995e";
+    const coorganizer = { structureKey: key, organizerType: "association" as const, organizerId: null, name: "Association", expectedParticipants: 3 };
+    for (const relations of [
+      normalizeActionOrganizationalRelations({ independentExpectedParticipants: 2 }),
+      normalizeActionOrganizationalRelations({ coorganizers: [coorganizer] }),
+      normalizeActionOrganizationalRelations({ independentExpectedParticipants: 2, coorganizers: [coorganizer] }),
+    ]) {
+      const first = resolveActionExpectedParticipants({ legacyTotal: 10, relations });
+      const second = resolveActionExpectedParticipants({ legacyTotal: first.total, relations });
+      expect(first).toEqual({ primary: undefined, total: 10 });
+      expect(second).toEqual(first);
+    }
+    expect(resolveActionExpectedParticipants({ legacyTotal: 10001, relations: { coorganizers: [coorganizer] } }).total).toBeUndefined();
+    expect(resolveActionExpectedParticipants({ relations: { coorganizers: [coorganizer] } }).total).toBe(3);
+    expect(resolveActionExpectedParticipants({ relations: { independentExpectedParticipants: 2, coorganizers: [coorganizer] } }).total).toBe(5);
     expect(resolveActionExpectedParticipants({ legacyTotal: 10, relations: { primaryExpectedParticipants: 7, independentExpectedParticipants: 2 } }))
       .toEqual({ primary: 7, total: 9 });
+    expect(resolveActionExpectedParticipants({ legacyTotal: 5, relations: { primaryExpectedParticipants: 0, independentExpectedParticipants: 6 } }))
+      .toEqual({ primary: 0, total: 6 });
   });
 
   it("bounds and deduplicates structured checklist items without converting prose", () => {

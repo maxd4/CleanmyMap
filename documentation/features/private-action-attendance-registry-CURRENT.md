@@ -69,14 +69,33 @@ distinctes.
 ## Catégories démographiques
 
 La catégorie individuelle est portée par la même entrée stable du registre.
-Une nouvelle entrée prévisionnelle reçoit `adult` avec la source
-`forecast_default` : cette valeur visuelle de préparation ne compte pas comme
-une catégorie renseignée et ne transforme jamais une personne inconnue en
-adulte. Les catégories `child`, `adult` et `retired` choisies par l’organisateur
-sont conservées par entrée, y compris lors des changements d’équipe ou de
-structure. Une valeur historique inconnue est rendue comme « Non renseigné » et
-n’est pas réécrite.
+Une entrée reçoit côté serveur `child` lorsque le type d’organisateur principal
+est `school`, et `adult` dans tous les autres cas. La règle couvre toutes les
+origines, dont les actions spontanées. La provenance reste
+`forecast_default` : un défaut prévisionnel ne compte pas comme une catégorie
+confirmée ni comme une présence. Un changement du type principal recalcule
+uniquement les emplacements prévisionnels encore modifiables dont la source
+reste `forecast_default`. Une catégorie explicite pour l’action et une
+participation historique ne sont pas requalifiées.
 
+Le compte possède une catégorie facultative et exclusive (`child`, `adult`,
+`retired` ou absente) dans `private_profile_demographic_preferences`, source
+privée canonique commune au web et au mobile via
+`/api/users/profile/demographic-category`. Cette valeur n’est pas déduite de
+`AgeBand`, d’un rôle, d’un nom ou d’une structure. Elle n’est partagée dans
+une action qu’avec l’autorisation active du titulaire pour cette action,
+conservée séparément dans `action_attendance_demographic_share_consents`.
+L’organisateur ne peut pas donner ce consentement à la place du bénévole.
+
+L’ajout ou la liaison atomique applique la priorité suivante : catégorie
+explicitement passée pour l’action (`organizer`), catégorie du compte avec
+consentement actif (`account_preference`), puis défaut calculé depuis le type
+principal (`forecast_default`). Une correction organisateur ne modifie pas le
+paramètre du compte. Après révocation, l’API du registre masque la catégorie
+personnelle copiée dans une entrée et la rend non exploitable par l’interface.
+Les déclarations d’inclusion (handicap, insertion professionnelle, insertion
+sociale) restent trois données distinctes, cumulables et désactivées selon le
+contrat légal; elles ne sont ni collectées ni partagées par cette catégorie.
 Les compteurs de catégories attribuées dérivent des catégories explicitement
 choisies sur les entrées actives. Les compteurs de présence par catégorie ne
 comptent que les entrées explicitement catégorisées et pointées présentes. Les
@@ -91,6 +110,9 @@ La synchronisation des effectifs ignore désormais les entrées de source
 d’effectif que pour le retrait d’une structure coorganisatrice. La migration
 forward-only `20261204000001_action_attendance_protect_explicit_categories.sql`
 remplace uniquement les deux fonctions de synchronisation existantes.
+`20261204000004_action_attendance_demographic_resolution.sql` ajoute le stockage
+privé des préférences et autorisations, les défauts côté serveur et la
+résolution atomique pour les ajouts et liaisons.
 
 La couverture PostgreSQL comportementale est dans
 `apps/web/supabase/tests/action-attendance-demographic-categories.pgtap.sql` :

@@ -2,15 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 
 export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "link" | "mark" | "category_set";
-export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set";
+export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set" | "member_add" | "auto_distribute";
 export type AttendanceTeamBatchAssignment = { entryId: string; targetTeamId: string | null };
+
+function rpcError(error: { message: string; code?: string }, fallback: string): Error {
+  const result = new Error(error.message || fallback);
+  if (error.code) Object.assign(result, { code: error.code });
+  return result;
+}
 
 export function isAttendanceRegistryOperation(operation: string): operation is AttendanceRegistryOperation {
   return operation === "add" || operation === "rename" || operation === "delete" || operation === "link" || operation === "mark" || operation === "category_set";
 }
 
 export function isAttendanceTeamOperation(operation: string): operation is AttendanceTeamOperation {
-  return operation === "team_create" || operation === "team_rename" || operation === "team_delete" || operation === "member_assign" || operation === "member_assign_many" || operation === "leader_set";
+  return operation === "team_create" || operation === "team_rename" || operation === "team_delete" || operation === "member_assign" || operation === "member_assign_many" || operation === "leader_set" || operation === "member_add" || operation === "auto_distribute";
 }
 
 export type AttendanceRegistryMutation = {
@@ -27,7 +33,7 @@ export async function assignActionAttendanceStructure(
   supabase: SupabaseClient,
   params: { actionId: string; actorClerkId: string; requestId: string; entryId: string; expectedRevision: number; structureKey: string | null },
 ): Promise<ActionAttendanceEntryRow> {
-  const result = await supabase.rpc("assign_action_attendance_structure", {
+  const result = await supabase.rpc("assign_action_attendance_structure_with_count_sync", {
     p_action_id: params.actionId,
     p_actor_clerk_id: params.actorClerkId,
     p_request_id: params.requestId,
@@ -42,6 +48,40 @@ export async function assignActionAttendanceStructure(
   }
   if (!result.data || typeof result.data !== "object") throw new Error("Attendance structure assignment returned an invalid result.");
   return result.data as ActionAttendanceEntryRow;
+}
+
+export async function createActionAttendanceTeamForStructure(
+  supabase: SupabaseClient,
+  params: { actionId: string; actorClerkId: string; requestId: string; name: string; structureKey: string | null },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("create_action_attendance_team_for_structure", {
+    p_action_id: params.actionId,
+    p_actor_clerk_id: params.actorClerkId,
+    p_request_id: params.requestId,
+    p_team_name: params.name,
+    p_structure_key: params.structureKey,
+  });
+  if (result.error) throw rpcError(result.error, "Attendance team creation failed.");
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance team creation returned an invalid result.");
+  return result.data as Record<string, unknown>;
+}
+
+export async function mutateActionAttendanceTeamComposition(
+  supabase: SupabaseClient,
+  mutation: { actionId: string; actorClerkId: string; requestId: string; operation: "member_add" | "auto_distribute"; teamId?: string; expectedRevisions?: Array<{ teamId: string; revision: number }>; payload: Record<string, string | null> },
+): Promise<Record<string, unknown>> {
+  const result = await supabase.rpc("mutate_action_attendance_team_composition", {
+    p_action_id: mutation.actionId,
+    p_actor_clerk_id: mutation.actorClerkId,
+    p_request_id: mutation.requestId,
+    p_operation: mutation.operation,
+    p_team_id: mutation.teamId ?? null,
+    p_expected_revisions: mutation.expectedRevisions ?? [],
+    p_payload: mutation.payload,
+  });
+  if (result.error) throw rpcError(result.error, "Attendance team composition update failed.");
+  if (!result.data || typeof result.data !== "object") throw new Error("Attendance team composition returned an invalid result.");
+  return result.data as Record<string, unknown>;
 }
 
 export type AttendanceTeamMutation = {
@@ -118,7 +158,7 @@ export async function listActionAttendanceTeams(
 ): Promise<ActionAttendanceTeamSnapshot[]> {
   const [teamsResult, membersResult] = await Promise.all([
     supabase.from("action_attendance_teams")
-      .select("id, action_id, name, normalized_name, leader_entry_id, revision, created_by, created_at, updated_by, updated_at")
+      .select("id, action_id, name, normalized_name, planning_structure_key, planning_team_ordinal, leader_entry_id, revision, created_by, created_at, updated_by, updated_at")
       .eq("action_id", actionId).order("created_at", { ascending: true }).order("id", { ascending: true }),
     supabase.from("action_attendance_team_members")
       .select("action_id, entry_id, team_id")

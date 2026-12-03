@@ -62,12 +62,13 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/action-attendance-explicit-reactivation.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-retention.pgtap.sql",
+    "apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-teams.pgtap.sql",
-    "apps/web/supabase/tests/action-equipment-needs.pgtap.sql",
     "apps/web/supabase/tests/action-buddy-contract.pgtap.sql",
     "apps/web/supabase/tests/action-collection-context-reference-rpc.pgtap.sql",
     "apps/web/supabase/tests/action-collection-integrity.pgtap.sql",
     "apps/web/supabase/tests/action-collection-reference-averages.pgtap.sql",
+    "apps/web/supabase/tests/action-equipment-needs.pgtap.sql",
     "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
     "apps/web/supabase/tests/action-field-roles-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/action-form-editors.pgtap.sql",
@@ -222,6 +223,12 @@ test("action attendance teams pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/action-attendance-teams.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "action attendance teams");
+});
+
+test("action attendance team composition pgTAP plan matches its assertion count", () => {
+  const path = new URL("../../apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql", import.meta.url);
+  const sql = readFileSync(path, "utf8");
+  assertPgTapPlanMatchesAssertions(sql, "action attendance team composition");
 });
 
 test("action organizer types pgTAP plan matches its assertion count", () => {
@@ -915,7 +922,7 @@ test("SQL evidence binds migration and proof file hashes to the checked-out cand
   const proof = result.records.find(({ path }) => path === "apps/web/supabase/tests/action-attendance-registry.pgtap.sql");
   assert.equal(report, result);
   assert.equal(migration.contentSha256, "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234");
-  assert.equal(proof.contentSha256, "cde4d55d936c9bf7ae915ad8c9d2aed4670d7d55ce2b3d375e0edc6f15ffd6c8");
+  assert.equal(proof.contentSha256, "a96b5a0f6aab766ef68a60f1d32c6bae8d8c91954118cc5964508cd4c7073c11");
 });
 
 test("SQL completion markers cannot precede a later assertion", () => {

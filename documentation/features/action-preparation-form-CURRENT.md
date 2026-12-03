@@ -38,12 +38,36 @@ contrats distincts.
 
 ## Coordination et participants
 
-- Organisateurs, coorganisateurs, partenaires, comptes participants et options
-  d’invitation sont saisis avec les informations de base dans **Définir
-  l’action** et restent sous leurs contrats actuels.
-- Après le premier enregistrement, le registre privé réutilisé donne accès aux
-  personnes inscrites et à l’éditeur d’équipes. Ses mutations gardent leurs
-  permissions et ne marquent personne comme présent par défaut.
+- La structure principale, les coorganisatrices, leurs effectifs et les
+  participants indépendants sont réunis avec les partenaires et l’origine de
+  l’initiative dans la section des structures. Un partenaire peut référencer
+  une structure déjà déclarée sans la ressaisir; ce lien ne donne aucun droit
+  d’organisation. Les origines descriptives des participants restent libres.
+- Les comptes organisateurs restent séparés des structures et des partenaires.
+- « Action spontanée » désigne le cadre global sans structure organisatrice.
+  Ses participants sont individuels et le créateur conserve la gestion sans
+  être inscrit par défaut; lier explicitement son compte dans le registre
+  permet de le compter parmi les participants. Dans une action organisée, les
+  personnes individuelles restent une origine de participation, jamais une
+  structure partenaire.
+- Un seul nombre d’équipes est défini pour l’effectif total. L’aperçu répartit
+  les personnes en entiers équilibrés, en alternant les origines de manière
+  déterministe lorsque possible; zéro équipe laisse l’effectif sans affectation.
+  La répartition globale reste une action confirmée et avertit avant de changer
+  une composition existante.
+- Après le premier enregistrement du brouillon, le registre privé réutilisé
+  donne accès aux personnes prévisionnelles et à l’éditeur d’équipes. Toutes
+  les équipes apparaissent simultanément en cartes et une zone « Sans équipe »
+  reste disponible. Les origines ont une couleur et un libellé cohérents dans
+  les structures, la légende et les personnes. Un dépôt sur une personne d’une
+  autre équipe échange les affectations atomiquement; un dépôt sur une équipe
+  ou dans « Sans équipe » déplace une seule personne. Les commandes de
+  sélection et d’affectation fournissent le même usage au clavier et au tactile.
+  Ajouter une personne met à jour son effectif, son emplacement prévisionnel et
+  son affectation dans une mutation; renseigner un emplacement existant ne
+  change pas le total. Les identités, présences, catégories explicites, chefs
+  et historiques restent conservés; prévoir un effectif ne marque jamais une
+  présence.
 - L’écran de confirmation du brouillon expose le même registre dès que l’action
   possède un identifiant persistant.
 
@@ -63,10 +87,11 @@ contrats distincts.
   fuseau horaire et dans le brouillon. Une réponse de fuseau devenue obsolète
   n’altère pas une localisation sélectionnée ensuite. Une adresse saisie
   librement reste marquée sans coordonnées.
-- Le type « Action spontanée » reste disponible hors organisation imposée et
-  conserve le compte personnel comme organisateur principal. La structure
-  principale et les coorganisateurs utilisent les mêmes colonnes; l’ajout d’un
-  coorganisateur est présenté par un bouton visible et adapté au tactile.
+- Le type « Action spontanée » est disponible hors organisation imposée et ne
+  fabrique pas d’organisateur structurel. Le créateur n’est pas inscrit comme
+  participant sans action explicite. La structure principale et les
+  coorganisatrices utilisent une grille commune; le bouton d’ajout est visible
+  et adapté au tactile.
 
 ## Données et responsabilités conservées
 
@@ -81,6 +106,10 @@ de préparation et RPC serveur privées.
 La migration forward-only `20261204000002_action_equipment_transactional_authorization.sql`
 réévalue sous verrous la visibilité, l'inscription, l'appartenance à
 l'organisation et les droits de gestion au moment des engagements et réceptions.
+La migration forward-only
+`20261204000003_action_attendance_team_composition.sql` ajoute la répartition
+globale des équipes, leur affichage simultané et l’ajout cohérent d’une personne
+liée à un emplacement prévisionnel dans le registre privé.
 
 ## Composants concernés
 
@@ -94,6 +123,8 @@ l'organisation et les droits de gestion au moment des engagements et réceptions
   nommées, coordonnées et biais de proximité)
 - `action-organizing-structures-section.tsx` (organisateur principal,
   coorganisateurs et effectifs prévisionnels)
+- `action-attendance-teams-editor.tsx` (cartes d’équipes, échanges, déplacements
+  et registre des personnes prévisionnelles)
 - `action-equipment-needs-panel.tsx` (engagements bénévoles et suivi organisateur)
 - `group-participation-public-projection.ts` (seule projection publique des quantités)
 - `action-before-verification-section.tsx` (aperçu météo sans second point d’entrée)

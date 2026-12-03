@@ -9,6 +9,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { CigaretteButtsLotsTotalLimitError } from "@/lib/waste/cigarette-butts";
 import { hasActionEventEnded } from "@/lib/actions/finalization-eligibility";
 import { resolveActionTemporalInstants } from "@/lib/actions/temporal";
+import { normalizeActionOrganizationalRelationsForFrame, resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 type CreateActionRequest = import("zod").infer<typeof createActionSchema>;
 
@@ -127,11 +128,25 @@ export async function executeActionCreation({
     username: userId,
     email: null,
   };
+  const frameRelations = normalizeActionOrganizationalRelationsForFrame(
+    payload.organizerType,
+    payload.preparationData?.organizationalRelations,
+    payload.volunteersCount,
+  );
+  const spontaneousTotal = payload.organizerType === "spontaneous"
+    ? resolveActionExpectedParticipants({ legacyTotal: payload.volunteersCount, relations: frameRelations }).total
+    : undefined;
   const normalizedPayload = {
     ...(isActionSubmission && payload.actionPhase === "pre_action"
       ? withoutPreActionResults(payload)
       : payload),
     actorName: pickTraceableActorName(identity, payload.actorName),
+    ...(payload.organizerType === "spontaneous" ? {
+      organizerId: null,
+      organizerName: "",
+      ...(payload.preparationData ? { preparationData: { ...payload.preparationData, organizationalRelations: frameRelations } } : {}),
+      ...(spontaneousTotal !== undefined ? { volunteersCount: spontaneousTotal } : {}),
+    } : {}),
     volunteerParticipation:
       payload.recordType === "action" &&
       payload.submissionMode !== "quick" &&

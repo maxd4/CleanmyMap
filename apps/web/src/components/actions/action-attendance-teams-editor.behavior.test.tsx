@@ -3,140 +3,96 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AttendanceRegistryMutationRequest } from "@/lib/actions/participation/attendance-registry-http";
-import type { ActionAttendanceStructureSnapshot } from "@/lib/actions/participation/attendance-registry-http";
+import type { AttendanceRegistryMutationRequest, ActionAttendanceStructureSnapshot } from "@/lib/actions/participation/attendance-registry-http";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 import { ActionAttendanceTeamsEditor } from "./action-attendance-teams-editor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const attendanceEntry = (id: string, status: ActionAttendanceEntryRow["attendance_status"]): ActionAttendanceEntryRow => ({
-  id, action_id: "action-1", display_label: "Alex Martin", clerk_user_id: null, provenance: "organizer_entry",
-  attendance_status: status, observed_at: status === "unknown" ? null : "2026-11-23T09:00:00.000Z",
-  created_by: "organizer-1", created_at: "2026-11-23T08:00:00.000Z", updated_at: "2026-11-23T08:00:00.000Z",
-  updated_by: "organizer-1", revision: 1, planning_structure_key: null, planning_slot_ordinal: null, is_planned_slot: false,
-  demographic_category: null, demographic_category_source: null, deleted_at: null, deleted_by: null,
+const entry = (id: string, label: string, origin: string | null = null): ActionAttendanceEntryRow => ({
+  id, action_id: "action-1", display_label: label, clerk_user_id: null, provenance: "organizer_entry",
+  attendance_status: "unknown", observed_at: null, created_by: "manager", created_at: "2026-11-23T08:00:00.000Z",
+  updated_at: "2026-11-23T08:00:00.000Z", updated_by: "manager", revision: 1, planning_structure_key: origin,
+  planning_slot_ordinal: null, is_planned_slot: false, demographic_category: null, demographic_category_source: null,
+  deleted_at: null, deleted_by: null,
 });
-
-const entries = [attendanceEntry("entry-a", "unknown"), attendanceEntry("entry-b", "present"), attendanceEntry("entry-c", "absent")];
-const team = (id: string, name: string, member_entry_ids: string[] = [], revision = 1, leader_entry_id: string | null = null): ActionAttendanceTeamSnapshot => ({
-  id, action_id: "action-1", name, normalized_name: name.toLowerCase(), leader_entry_id, revision,
-  created_by: "organizer-1", created_at: "2026-11-23T08:00:00.000Z", updated_by: "organizer-1", updated_at: "2026-11-23T08:00:00.000Z",
-  member_entry_ids,
+const team = (id: string, name: string, member_entry_ids: string[] = [], revision = 1): ActionAttendanceTeamSnapshot => ({
+  id, action_id: "action-1", name, normalized_name: name.toLowerCase(), planning_structure_key: null,
+  planning_team_ordinal: null, leader_entry_id: null, revision, created_by: "manager", created_at: "2026-11-23T08:00:00.000Z",
+  updated_by: "manager", updated_at: "2026-11-23T08:00:00.000Z", member_entry_ids,
 });
+const structures: ActionAttendanceStructureSnapshot[] = [
+  { structureKey: "org-a", name: "Association A", organizerType: "association", organizerId: "org-a", expectedParticipants: 1, isPrimary: true, isIndependent: false },
+  { structureKey: "org-b", name: "Association B", organizerType: "association", organizerId: "org-b", expectedParticipants: 1, isPrimary: false, isIndependent: false },
+  { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: 1, isPrimary: false, isIndependent: true },
+];
 
 let host: HTMLDivElement;
 let root: Root;
 let mutate: ReturnType<typeof vi.fn<(...args: [Omit<AttendanceRegistryMutationRequest, "requestId">]) => Promise<void>>>;
 
-const structures: ActionAttendanceStructureSnapshot[] = [
-  { structureKey: "00000000-0000-4000-8000-000000000001", name: "Structure principale", organizerType: "association", organizerId: "ref-main", expectedParticipants: 2, isPrimary: true, isIndependent: false },
-  { structureKey: "00000000-0000-4000-8000-000000000002", name: "Participants indépendants", organizerType: null, organizerId: null, expectedParticipants: 1, isPrimary: false, isIndependent: true },
-];
-
-function render(teams: ActionAttendanceTeamSnapshot[] = [team("team-a", "Équipe A", ["entry-a", "entry-b"]), team("team-b", "Équipe B")], registryStructures = structures) {
+function render(people = [entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b"), entry("i", "Inès")], teams = [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])] as ActionAttendanceTeamSnapshot[]) {
   mutate = vi.fn(async () => undefined);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  act(() => root.render(<ActionAttendanceTeamsEditor entries={entries} teams={teams} structures={registryStructures} busyKey={null} onMutate={async (request) => { await mutate(request); }}/>));
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  act(() => root.render(<ActionAttendanceTeamsEditor entries={people} teams={teams} structures={structures} expectedTeamCount={2} participantTotal={people.length} busyKey={null} onMutate={async (request) => { await mutate(request); }} />));
   return host;
 }
 
-async function changeValue(control: HTMLInputElement | HTMLSelectElement, value: string) {
+async function setValue(control: HTMLInputElement | HTMLSelectElement, value: string) {
   await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(control instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype, "value")?.set;
-    setter?.call(control, value);
-    control.dispatchEvent(new Event("input", { bubbles: true }));
-    control.dispatchEvent(new Event("change", { bubbles: true }));
-    await Promise.resolve();
+    const prototype = control instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(control, value);
+    control.dispatchEvent(new Event("input", { bubbles: true })); control.dispatchEvent(new Event("change", { bubbles: true })); await Promise.resolve();
   });
 }
+async function click(button: HTMLButtonElement | null) { if (!button) throw new Error("button not found"); await act(async () => { button.click(); await Promise.resolve(); }); }
 
-async function click(button: HTMLButtonElement | null) {
-  if (!button) throw new Error("button not found");
-  await act(async () => { button.click(); await Promise.resolve(); });
-}
-
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-  vi.restoreAllMocks();
-});
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 
 describe("ActionAttendanceTeamsEditor", () => {
-  it("shows private teams, status counts, a leader among members, and a distinct unassigned state", () => {
+  it("renders all team cards and the unassigned area together with origin labels and colors", () => {
     const mounted = render();
-    expect(mounted.textContent).toContain("Équipes (facultatif)");
-    expect(mounted.textContent).toContain("2 personnes attendues · 1 présente · 0 absentes · 1 à confirmer");
-    expect(mounted.textContent).toContain("Sans équipe (1)");
-    const leader = mounted.querySelector<HTMLSelectElement>('select[aria-label="Chef d’équipe Équipe A"]');
-    expect([...leader!.options].map((option) => option.textContent)).toEqual(["À désigner", "Alex Martin", "Alex Martin"]);
-    expect(mounted.textContent).toContain("Le rôle de chef ne modifie ni les droits ni la participation.");
-    expect(mounted.querySelector('[class*="sm:grid-cols-"]')).not.toBeNull();
+    expect(mounted.querySelector('[role="tablist"]')).toBeNull();
+    expect(mounted.querySelector('[aria-label="Équipe Équipe 1"]')).not.toBeNull();
+    expect(mounted.querySelector('[aria-label="Équipe Équipe 2"]')).not.toBeNull();
+    expect(mounted.querySelector('[aria-label="Sans équipe"]')?.textContent).toContain("Inès");
+    expect(mounted.textContent).toContain("Association A");
+    expect(mounted.textContent).toContain("Association B");
+    expect(mounted.textContent).toContain("À titre individuel");
   });
 
-  it("creates and renames teams, assigns and moves homonymous identities, and designates an account-free leader", async () => {
-    const mounted = render([team("team-a", "Équipe A", ["entry-a"]), team("team-b", "Équipe B")]);
-    const nameInput = mounted.querySelector<HTMLInputElement>(".cmm-field input");
-    if (!nameInput) throw new Error("new team name input missing");
-    await changeValue(nameInput, "Équipe C");
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Créer une équipe") ?? null);
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "team_create", teamName: "Équipe C" });
-
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Renommer") ?? null);
-    const renameInput = mounted.querySelector<HTMLInputElement>('section[aria-label="Équipe Équipe A"] form input');
-    if (!renameInput) throw new Error("rename input missing");
-    await changeValue(renameInput, "Équipe Alpha");
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Enregistrer") ?? null);
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "team_rename", teamId: "team-a", teamName: "Équipe Alpha", expectedRevisions: [{ teamId: "team-a", revision: 1 }] });
-
-    const move = mounted.querySelector<HTMLSelectElement>('select[aria-label="Équipe de Alex Martin"]');
-    if (!move) throw new Error("member team selector missing");
-    await changeValue(move, "team-b");
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_assign", entryId: "entry-a", targetTeamId: "team-b", expectedRevisions: [{ teamId: "team-a", revision: 1 }, { teamId: "team-b", revision: 1 }] });
-
-    const leader = mounted.querySelector<HTMLSelectElement>('select[aria-label="Chef d’équipe Équipe A"]');
-    if (!leader) throw new Error("leader selector missing");
-    await changeValue(leader, "entry-a");
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "leader_set", teamId: "team-a", leaderEntryId: "entry-a", expectedRevisions: [{ teamId: "team-a", revision: 1 }] });
-  });
-
-  it("releases a moved leader by supplying both current team revisions and preserves the member", async () => {
-    const mounted = render([team("team-a", "Équipe A", ["entry-a"], 4, "entry-a"), team("team-b", "Équipe B", [], 7)]);
-    const memberSelect = mounted.querySelector<HTMLSelectElement>('select[aria-label="Équipe de Alex Martin"]');
-    if (!memberSelect) throw new Error("member team selector missing");
-    await changeValue(memberSelect, "team-b");
-    expect(mutate).toHaveBeenCalledWith({ operation: "member_assign", entryId: "entry-a", targetTeamId: "team-b", expectedRevisions: [{ teamId: "team-a", revision: 4 }, { teamId: "team-b", revision: 7 }] });
-  });
-
-  it("moves entries between structures without conflating them with account or attendance state", async () => {
+  it("offers an accessible keyboard exchange control and sends one atomic revision-checked swap", async () => {
     const mounted = render();
-    const structure = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Alex Martin"]');
-    if (!structure) throw new Error("member structure selector missing");
-    await changeValue(structure, structures[1]!.structureKey);
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "assign_structure", entryId: "entry-a", expectedRevision: 1, structureKey: structures[1]!.structureKey });
+    const card = mounted.querySelector('[aria-label="Équipe 1"]')!;
+    const target = card.querySelector<HTMLSelectElement>('select[aria-label="Personne à échanger avec Alice"]')!;
+    await setValue(target, "b");
+    await click([...card.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Échanger") ?? null);
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_assign_many", assignments: [{ entryId: "a", targetTeamId: "two" }, { entryId: "b", targetTeamId: "one" }], expectedRevisions: [{ teamId: "one", revision: 1 }, { teamId: "two", revision: 1 }] });
   });
 
-  it("supports multi-select group assignment and balanced distribution through one atomic request", async () => {
-    const mounted = render([team("team-a", "Équipe A", ["entry-a"]), team("team-b", "Équipe B", ["entry-b"])]);
-    const selection = mounted.querySelectorAll<HTMLInputElement>('input[aria-label="Sélectionner Alex Martin"]');
-    await act(async () => { selection[0]!.click(); selection[1]!.click(); await Promise.resolve(); });
-    const target = mounted.querySelector<HTMLSelectElement>('select[aria-label="Équipe cible pour l’affectation groupée"]');
-    if (!target) throw new Error("bulk target selector missing");
-    await changeValue(target, "team-b");
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Affecter 2")) ?? null);
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({
-      operation: "member_assign_many",
-      assignments: [{ entryId: "entry-a", targetTeamId: "team-b" }, { entryId: "entry-b", targetTeamId: "team-b" }],
-      expectedRevisions: [{ teamId: "team-a", revision: 1 }, { teamId: "team-b", revision: 1 }],
-    }));
+  it("moves one participant to the unassigned area without changing the other team", async () => {
+    const mounted = render();
+    const selector = mounted.querySelector<HTMLSelectElement>('select[aria-label="Équipe de Alice"]')!;
+    await setValue(selector, "");
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_assign", entryId: "a", targetTeamId: null, expectedRevisions: [{ teamId: "one", revision: 1 }] });
+  });
 
-    await act(async () => { selection[0]!.click(); selection[1]!.click(); await Promise.resolve(); });
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Répartir automatiquement et équilibrer")) ?? null);
-    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({
-      operation: "member_assign_many",
-      assignments: [{ entryId: "entry-a", targetTeamId: "team-a" }, { entryId: "entry-b", targetTeamId: "team-b" }],
-    }));
+  it("creates a participant from a planned slot with an explicit origin", async () => {
+    const mounted = render();
+    const card = mounted.querySelector('[aria-label="Équipe Équipe 1"]')!;
+    const input = card.querySelector<HTMLInputElement>('form .cmm-field input')!;
+    await setValue(input, "Camille Durand");
+    await click([...card.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Ajouter un participant")) ?? null);
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", teamId: "one", displayLabel: "Camille Durand", structureKey: "00000000-0000-4000-8000-000000000002" });
+  });
+
+  it("can add an opted-in account to the register while keeping the person without a team", async () => {
+    const mounted = render([entry("forecast", "Personne prévue")], []);
+    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] form .cmm-field input')!;
+    await setValue(input, "Créatrice");
+    const origin = mounted.querySelector<HTMLSelectElement>('select[aria-label="Origine de la nouvelle personne sans équipe"]')!;
+    await setValue(origin, "org-a");
+    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter une personne sans équipe") ?? null);
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", displayLabel: "Créatrice", structureKey: "org-a" });
   });
 });

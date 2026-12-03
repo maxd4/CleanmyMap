@@ -82,6 +82,7 @@ export function ActionsHistoryListView({
   return (
     <>
       <CmmCard as="section" className="space-y-4 p-4 sm:p-6">
+        <div className="flex justify-end"><CmmButton href="/reports" tone="secondary" variant="pill">{fr ? "Consulter les rapports" : "View reports"}</CmmButton></div>
         <ActionsHistoryListControls
           partialSource={data?.partialSource}
           partialSourcesLabel={partialSourcesLabel}

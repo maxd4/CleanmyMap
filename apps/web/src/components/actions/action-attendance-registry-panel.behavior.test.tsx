@@ -77,21 +77,21 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.textContent).toContain("Les inscriptions confirmées apparaissent ici");
     expect(mounted.textContent).toContain("Saisissez un libellé minimal.");
     expect(mounted.textContent).toContain("Évitez les données médicales, coordonnées ou informations inutiles, surtout pour les mineurs.");
-    expect(mounted.querySelectorAll("ul.divide-y > li")).toHaveLength(3);
+    expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
     expect(mounted.textContent).toContain("Présent");
     expect([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Présent")?.disabled).toBe(true);
     expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Équipe berge");
-    expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("2 personnes attendues");
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Effectif prévu : 3");
 
     harness.render(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mounted.querySelector('[data-testid="action-attendance-registry-day"]')).not.toBeNull();
-    expect(mounted.querySelectorAll("ul.divide-y > li")).toHaveLength(3);
+    expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
     expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Équipe berge");
     harness.render(<ActionAttendanceRegistryPanel actionId="action-1" mode="bilan" />);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mounted.querySelector('[data-testid="action-attendance-registry-bilan"]')).not.toBeNull();
-    expect(mounted.querySelectorAll("ul.divide-y > li")).toHaveLength(3);
+    expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
     expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Équipe berge");
     expect(mounted.textContent).toContain("Écart non rapproché : 3");
     const registryReads = fetchMock.mock.calls.filter(([url, init]) => init?.method !== "POST" && String(url).includes("/api/actions/action-1/attendance-registry"));
@@ -115,7 +115,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
         actionId: "action-1", entries: categorized, teams: [], structures: [], registrations: [],
         declared: { total: 2, adults: null, retired: null, children: null },
         demographics: {
-          categorized: { childrenCount: 1, adultCount: 0, retiredCount: 0 }, forecastDefaultAdult: 1,
+          categorized: { childrenCount: 1, adultCount: 0, retiredCount: 0 }, forecastDefaults: { childrenCount: 0, adultCount: 1, retiredCount: 0 },
           observed: { childrenCount: 0, adultCount: 0, retiredCount: 0 },
         }, canMarkPresent: true,
       });
@@ -127,20 +127,20 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.querySelector(".lucide-baby")).not.toBeNull();
     expect(mounted.querySelector(".lucide-user-round")).not.toBeNull();
     await act(async () => {
-      mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · Adult slot"]')?.click();
+      const category = mounted.querySelector<HTMLSelectElement>('[aria-label="Catégorie démographique de Adult slot"]');
+      if (category) { category.value = "child"; category.dispatchEvent(new Event("change", { bubbles: true })); }
       await Promise.resolve(); await Promise.resolve();
     });
     expect(requests[0]).toMatchObject({ operation: "category_set", entryId: "entry-1", expectedRevision: 1, demographicCategory: "child" });
 
     await act(async () => {
-      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Adult slot pour la catégorie"]')!.click();
-      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Child slot pour la catégorie"]')!.click();
+      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Adult slot"]')!.click();
+      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Child slot"]')!.click();
     });
     await act(async () => {
       mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · la sélection"]')?.click();
     });
-    const apply = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Appliquer à 2"));
-    await act(async () => { apply?.click(); await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · la sélection"]')?.click(); await Promise.resolve(); await Promise.resolve(); });
     expect(requests[1]).toMatchObject({
       operation: "category_set_many",
       categoryAssignments: [
@@ -181,7 +181,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     const filter = panel ? fieldInput(panel, "Rechercher dans la liste") : null;
     if (!filter) throw new Error("filter input missing");
     await setInput(filter, "Alex");
-    expect(panel?.querySelectorAll("ul.divide-y > li")).toHaveLength(2);
+    expect(panel?.querySelectorAll('[data-testid="action-attendance-teams"] article[aria-label^="Alex"]')).toHaveLength(2);
     expect([...mounted.querySelectorAll("dl[aria-label='Compteurs de présence'] dd")].map((count) => count.textContent)).toEqual(["1", "1", "1"]);
     expect(mounted.textContent).toContain("Écart non rapproché : 3");
   });
@@ -205,9 +205,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     if (!identity) throw new Error("identity input missing");
     expect([...panel.querySelectorAll(".cmm-field label")].map((label) => label.textContent)).toContain("Identité");
     expect(panel.querySelectorAll(".cmm-field label").length).toBeGreaterThanOrEqual(2);
-    const row = panel.querySelector<HTMLElement>("ul.divide-y > li");
-    expect(row?.className).toContain("flex-col");
-    expect(row?.className).toContain("sm:flex-row");
+    expect(panel.querySelector('[data-testid="action-attendance-teams"] article[aria-label^="Alex"]')).not.toBeNull();
     await setInput(identity, "Équipe du pont");
     expect(requests).toHaveLength(0);
     expect(mounted.textContent).toContain("Vous pouvez rechercher un compte Clerk (facultatif)");

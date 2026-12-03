@@ -169,7 +169,7 @@ const FIELD_LABELS: Record<string, string> = {
   equipmentInventory: "Équipements", refreshmentsProvided: "Convivialité", safetyInstructions: "Consignes de sécurité",
   accessibility: "Accessibilité", accessibilityStatus: "État d’accessibilité", logisticsNotes: "Notes logistiques",
   preparationChecklist: "Checklist", checklistBeforeDeparture: "Checklist de départ",
-  organizationalRelations: "Partenaires", organizerAccounts: "Organisateurs associés",
+  organizationalRelations: "Partenaires", organizerAccounts: "Comptes organisateurs",
   participantAccounts: "Invitations", groupJoinEnabled: "Inscriptions",
 };
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionCreationShell } from "@/components/actions/action-creation-shell";
+import { ActionHistoryContextLink } from "@/components/actions/action-history-context-link";
 import { buildPageMetadata } from "@/lib/metadata";
 import {
   resolveNewActionPageContext,
@@ -64,6 +65,7 @@ export default async function NewActionPage({
     return (
       <div className="space-y-8">
         {actionCreationShell}
+        <ActionHistoryContextLink />
       </div>
     );
   }
@@ -71,6 +73,7 @@ export default async function NewActionPage({
   return (
     <div data-rubrique-report-root className="space-y-4">
       {actionCreationShell}
+      <ActionHistoryContextLink />
     </div>
   );
 }

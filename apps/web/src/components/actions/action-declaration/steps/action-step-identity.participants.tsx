@@ -486,7 +486,7 @@ function SupportingParticipation({
             value={parseOrganizerAccounts(form.organizerAccounts)}
             onChange={(next) => updateField("organizerAccounts", next.join(", "))}
             endpoint="/api/actions/account-options"
-            title={full ? "Comptes coorganisateurs" : "Organisateurs associés"}
+            title={full ? "Comptes coorganisateurs" : "Comptes organisateurs"}
             description="20 comptes max · présence terrain distincte."
             compact={!full}
             maxSelected={20}

@@ -83,6 +83,16 @@ export const SQL_PROOF_OBJECTS = new Map([
     "public.set_action_equipment_commitment",
     "public.set_action_equipment_received",
   ]],
+  ["apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql", [
+    "public.create_action_attendance_team_for_structure",
+    "public.mutate_action_attendance_team_composition",
+    "public.assign_action_attendance_structure_with_count_sync",
+    "public.mutate_action_attendance_entry",
+    "public.default_action_attendance_demographic_category",
+    "public.sync_action_attendance_default_categories_from_action",
+    "public.private_profile_demographic_preferences",
+    "public.action_attendance_demographic_share_consents",
+  ]],
   ["e2e/action-equipment-needs-concurrency.mjs", [
     "private.can_manage_action_equipment",
     "public.set_action_equipment_commitment",

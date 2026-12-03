@@ -671,10 +671,9 @@ describe("fetchActions", () => {
 });
 
 describe("buildInitialActionRegistrationRows", () => {
-  it("confirms organizers and queues the declarant when they differ", () => {
+  it("confirms organizers without registering the declarant as a participant", () => {
     const rows = buildInitialActionRegistrationRows({
       actionId: "action-1",
-      creatorUserId: "user-declarant",
       organizers: [
         {
           userId: "user-organizer",
@@ -693,12 +692,6 @@ describe("buildInitialActionRegistrationRows", () => {
         registration_status: "confirmed",
         registration_source: "group_form",
       }),
-      expect.objectContaining({
-        action_id: "action-1",
-        user_id: "user-declarant",
-        registration_status: "pending",
-        registration_source: "group_form",
-      }),
     ]);
     expect(rows.every((row) =>
       "registration_status" in row &&
@@ -708,10 +701,9 @@ describe("buildInitialActionRegistrationRows", () => {
     )).toBe(true);
   });
 
-  it("keeps the declarant confirmed when they are also the organizer", () => {
+  it("keeps an explicitly selected creator organizer confirmed", () => {
     const rows = buildInitialActionRegistrationRows({
       actionId: "action-2",
-      creatorUserId: "user-organizer",
       organizers: [
         {
           userId: "user-organizer",
@@ -734,7 +726,6 @@ describe("buildInitialActionRegistrationRows", () => {
   it("adds manual participants as pending invitations without duplicating known accounts", () => {
     const rows = buildInitialActionRegistrationRows({
       actionId: "action-3",
-      creatorUserId: "user-creator",
       organizers: [
         {
           userId: "user-organizer",
@@ -789,7 +780,7 @@ describe("buildInitialActionRegistrationRows", () => {
         action_id: "action-3",
         user_id: "user-creator",
         registration_status: "pending",
-        registration_source: "group_form",
+        registration_source: "manual_add",
       }),
       expect.objectContaining({
         action_id: "action-3",

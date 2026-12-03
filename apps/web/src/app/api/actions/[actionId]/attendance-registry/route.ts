@@ -5,7 +5,7 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
-import { assignActionAttendanceStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch } from "@/lib/actions/participation/attendance-registry";
+import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition } from "@/lib/actions/participation/attendance-registry";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.object({
   requestId: z.string().uuid(),
-  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]),
+  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute"]),
   entryId: z.string().uuid().nullable().optional(),
   expectedRevision: z.number().int().positive().nullable().optional(),
   displayLabel: z.string().max(320).optional(),
@@ -33,8 +33,11 @@ const mutationSchema = z.object({
   targetTeamId: z.string().uuid().nullable().optional(),
   expectedRevisions: z.array(z.object({ teamId: z.string().uuid(), revision: z.number().int().positive() })).max(1000).optional(),
   teamName: z.string().max(160).optional(),
+  teamCount: z.number().int().min(0).max(10000).optional(),
+  expectedTeamCount: z.number().int().min(0).max(10000).optional(),
   leaderEntryId: z.string().uuid().nullable().optional(),
   structureKey: z.string().uuid().nullable().optional(),
+  sourceStructureKey: z.string().uuid().nullable().optional(),
   assignments: z.array(z.object({ entryId: z.string().uuid(), targetTeamId: z.string().uuid().nullable() })).max(500).optional(),
 });
 
@@ -75,16 +78,33 @@ export async function GET(request: Request, context: Context) {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
-    const [entries, teams, registrations] = await Promise.all([
+    const [storedEntries, teams, registrations] = await Promise.all([
       listActionAttendanceEntries(access.supabase, access.action.id),
       listActionAttendanceTeams(access.supabase, access.action.id),
       loadActionRegistrationProjectionForAction(access.supabase, access.action.id),
     ]);
+    const preferenceUserIds = [...new Set(storedEntries
+      .filter((entry) => entry.demographic_category_source === "account_preference" && entry.clerk_user_id)
+      .map((entry) => entry.clerk_user_id!))];
+    let entries = storedEntries;
+    if (preferenceUserIds.length) {
+      const consentResult = await access.supabase.from("action_attendance_demographic_share_consents")
+        .select("user_id").eq("action_id", access.action.id).in("user_id", preferenceUserIds)
+        .not("consented_at", "is", null).is("revoked_at", null);
+      if (consentResult.error) throw consentResult.error;
+      const consentedUserIds = new Set((consentResult.data ?? []).map((row) => row.user_id));
+      entries = storedEntries.map((entry) => entry.demographic_category_source === "account_preference"
+        && entry.clerk_user_id && !consentedUserIds.has(entry.clerk_user_id)
+        ? { ...entry, demographic_category: null, demographic_category_source: null }
+        : entry);
+    }
     const relations = normalizeActionOrganizationalRelations(access.action.preparation_data?.organizationalRelations);
-    const structures = [
+    const structures = access.action.organizer_type === "spontaneous"
+      ? [{ structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: access.action.volunteers_count ?? 0, isPrimary: false, isIndependent: true }]
+      : [
       { structureKey: "00000000-0000-4000-8000-000000000001", name: access.action.organizer_name ?? "Structure principale", organizerType: access.action.organizer_type ?? null, organizerId: access.action.organizer_id ?? null, expectedParticipants: relations?.primaryExpectedParticipants ?? 0, isPrimary: true, isIndependent: false },
       ...(relations?.coorganizers ?? []).map((structure) => ({ structureKey: structure.structureKey, name: structure.name, organizerType: structure.organizerType, organizerId: structure.organizerId, expectedParticipants: structure.expectedParticipants, isPrimary: false, isIndependent: false })),
-      { structureKey: "00000000-0000-4000-8000-000000000002", name: "Participants indépendants", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
+      { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
     ];
     return privateJson({
       actionId: access.action.id,
@@ -120,7 +140,9 @@ export async function POST(request: Request, context: Context) {
     || (["team_rename", "team_delete", "leader_set"].includes(input.operation) && !input.teamId)
     || (input.operation === "team_rename" && !input.teamName)
     || (input.operation === "member_assign" && (!input.entryId || input.targetTeamId === undefined))
-    || (input.operation === "member_assign_many" && !input.assignments?.length))) {
+    || (input.operation === "member_assign_many" && !input.assignments?.length)
+    || (input.operation === "member_add" && (!input.displayLabel || !input.structureKey))
+    || (input.operation === "auto_distribute" && input.teamCount === undefined))) {
     return privateJson({ error: "Les paramètres de cette opération d’équipe sont incomplets." }, 400);
   }
   if (input.operation === "rename" && !input.displayLabel) return privateJson({ error: "Le libellé est requis." }, 400);
@@ -159,7 +181,7 @@ export async function POST(request: Request, context: Context) {
       });
       return privateJson({ entry });
     }
-    if ((input.operation === "add" && clerkUserId) || input.operation === "link") {
+    if (((input.operation === "add" || input.operation === "member_add") && clerkUserId) || input.operation === "link") {
       if (!clerkUserId?.startsWith("user_")) return privateJson({ error: "Le compte Clerk est invalide." }, 400);
       try {
         await (await clerkClient()).users.getUser(clerkUserId);
@@ -185,6 +207,30 @@ export async function POST(request: Request, context: Context) {
         });
         return privateJson({ teamMutation });
       }
+      if (input.operation === "team_create") {
+        const teamMutation = await createActionAttendanceTeamForStructure(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          name: input.teamName!,
+          structureKey: input.structureKey ?? null,
+        });
+        return privateJson({ teamMutation });
+      }
+      if (input.operation === "member_add" || input.operation === "auto_distribute") {
+        const teamMutation = await mutateActionAttendanceTeamComposition(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          operation: input.operation,
+          teamId: input.teamId,
+          expectedRevisions: input.expectedRevisions,
+          payload: input.operation === "member_add"
+            ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, clerkUserId: clerkUserId ?? null, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
+            : { teamCount: String(input.teamCount) },
+        });
+        return privateJson({ teamMutation });
+      }
       const teamMutation = await mutateActionAttendanceTeam(access.supabase, {
         actionId: access.action.id,
         actorClerkId: auth.userId,
@@ -194,7 +240,10 @@ export async function POST(request: Request, context: Context) {
         entryId: input.entryId,
         targetTeamId: input.targetTeamId,
         expectedRevisions: input.expectedRevisions,
-        payload: input.teamName !== undefined ? { name: input.teamName } : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
+        payload: input.teamName !== undefined ? { name: input.teamName, ...(input.structureKey !== undefined ? { structureKey: input.structureKey } : {}) }
+          : input.operation === "member_add" ? { displayLabel: input.displayLabel!, structureKey: input.structureKey! }
+            : input.operation === "auto_distribute" ? { structureKey: input.structureKey!, teamCount: String(input.teamCount) }
+              : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
       });
       return privateJson({ teamMutation });
     }

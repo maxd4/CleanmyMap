@@ -11,7 +11,7 @@ export type AttendanceDemographicCounts = {
 
 export type AttendanceDemographicSummary = {
   categorized: AttendanceDemographicCounts;
-  forecastDefaultAdult: number;
+  forecastDefaults: AttendanceDemographicCounts;
   observed: AttendanceDemographicCounts;
 };
 
@@ -27,16 +27,16 @@ function countKey(category: AttendanceDemographicCategory): keyof AttendanceDemo
 
 export function deriveAttendanceDemographicSummary(entries: readonly ActionAttendanceEntryRow[]): AttendanceDemographicSummary {
   const categorized = emptyCounts();
+  const forecastDefaults = emptyCounts();
   const observed = emptyCounts();
-  let forecastDefaultAdult = 0;
 
   for (const entry of entries) {
     if (entry.deleted_at !== null) continue;
     const category = entry.demographic_category;
-    if (entry.is_planned_slot && entry.demographic_category_source === "forecast_default" && category === "adult") {
-      forecastDefaultAdult += 1;
+    if (entry.is_planned_slot && entry.demographic_category_source === "forecast_default" && ATTENDANCE_DEMOGRAPHIC_CATEGORIES.includes(category as AttendanceDemographicCategory)) {
+      forecastDefaults[countKey(category as AttendanceDemographicCategory)] += 1;
     }
-    if (entry.demographic_category_source !== "organizer" || !ATTENDANCE_DEMOGRAPHIC_CATEGORIES.includes(category as AttendanceDemographicCategory)) {
+    if (!["organizer", "account_preference"].includes(entry.demographic_category_source ?? "") || !ATTENDANCE_DEMOGRAPHIC_CATEGORIES.includes(category as AttendanceDemographicCategory)) {
       continue;
     }
     const key = countKey(category as AttendanceDemographicCategory);
@@ -44,5 +44,5 @@ export function deriveAttendanceDemographicSummary(entries: readonly ActionAtten
     if (entry.attendance_status === "present") observed[key] += 1;
   }
 
-  return { categorized, forecastDefaultAdult, observed };
+  return { categorized, forecastDefaults, observed };
 }

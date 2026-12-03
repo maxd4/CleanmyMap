@@ -30,7 +30,7 @@ export type ActionAttendanceStructureSnapshot = {
 
 export type AttendanceRegistryMutationRequest = {
   requestId: string;
-  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many";
+  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many" | "member_add" | "auto_distribute";
   entryId?: string;
   expectedRevision?: number;
   displayLabel?: string;
@@ -42,8 +42,10 @@ export type AttendanceRegistryMutationRequest = {
   targetTeamId?: string | null;
   expectedRevisions?: Array<{ teamId: string; revision: number }>;
   teamName?: string;
+  teamCount?: number;
   leaderEntryId?: string | null;
   structureKey?: string | null;
+  sourceStructureKey?: string | null;
   assignments?: Array<{ entryId: string; targetTeamId: string | null }>;
 };
 
