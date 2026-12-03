@@ -11,6 +11,7 @@ import {
 } from "../../../e2e/browser-validation-consent.mjs";
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
+import { buildCaptureKey } from "./capture-key.mjs";
 import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -163,8 +164,12 @@ export function expandCaptureTargets(routes, viewports) {
     height: VIEWPORTS[viewport].height,
     isMobile: VIEWPORTS[viewport].isMobile,
     hasTouch: VIEWPORTS[viewport].hasTouch,
-    captureKey: [route.routePattern, route.viewId, route.sessionProfile, viewport].join("|")
-      .replace(/[^A-Za-z0-9|._/-]/gu, "_"),
+    captureKey: buildCaptureKey({
+      routePattern: route.routePattern,
+      viewId: route.viewId,
+      sessionProfile: route.sessionProfile,
+      viewport,
+    }),
   })));
 }
 

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -19,6 +21,42 @@ async function hashFile(filePath) {
   return sha256(await fs.readFile(filePath));
 }
 
+const isSha = (value, length = 40) => typeof value === "string" && new RegExp(`^[a-f0-9]{${length}}$`, "u").test(value);
+
+function safePathWithin(root, relativePath) {
+  if (typeof relativePath !== "string" || !relativePath || path.isAbsolute(relativePath)) return null;
+  const resolved = path.resolve(root, relativePath);
+  const relative = path.relative(root, resolved);
+  return relative && !relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative) ? resolved : null;
+}
+
+async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath) {
+  const manifestSha = await hashFile(sourceManifestFile);
+  const runnerSha = await hashFile(path.join(screenRoot, "capture-pages.mjs"));
+  const targets = new Map();
+  for (const route of manifest.routes ?? []) {
+    const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
+    let runtimeSourceSha = null;
+    if (route.runtimeSource) {
+      const sourcePath = safePathWithin(repoRoot, route.runtimeSource.replace(/^\.\//u, ""));
+      if (sourcePath) {
+        try {
+          const stats = await fs.lstat(sourcePath);
+          if (stats.isFile() && !stats.isSymbolicLink()) runtimeSourceSha = await hashFile(sourcePath);
+        } catch { /* Missing source means the evidence cannot be received. */ }
+      }
+    }
+    for (const view of views) {
+      const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
+      for (const viewport of ["desktop", "mobile"]) {
+        const key = buildCaptureKey({ routePattern: route.routePattern, viewId: view.id, sessionProfile: role, viewport });
+        targets.set(key, { route, view, role, viewport, runtimeSourceSha, runtimeSource: route.runtimeSource ?? null });
+      }
+    }
+  }
+  return { manifestSha, runnerSha, targets };
+}
+
 async function listRunManifests(root) {
   let names;
   try { names = await fs.readdir(root, { withFileTypes: true }); }
@@ -27,69 +65,123 @@ async function listRunManifests(root) {
     .map((entry) => path.join(root, entry.name, "run-manifest.json"));
 }
 
-async function indexRunArtifacts(root) {
+async function verifyArtifact(root, runDir, run, key, target, artifact, expected) {
+  if (!target || !artifact || !target.runtimeSourceSha || !expected.runnerSha) return { valid: false };
+  const imagePath = safePathWithin(runDir, artifact.image);
+  const provenancePath = safePathWithin(runDir, artifact.provenance);
+  if (!imagePath || !provenancePath) return { valid: false };
+  try {
+    const [imageStat, provenanceStat] = await Promise.all([fs.lstat(imagePath), fs.lstat(provenancePath)]);
+    if (!imageStat.isFile() || imageStat.isSymbolicLink() || !provenanceStat.isFile() || provenanceStat.isSymbolicLink()) return { valid: false };
+    const [imageBytes, provenanceBytes, provenance] = await Promise.all([
+      fs.readFile(imagePath), fs.readFile(provenancePath), readJson(provenancePath),
+    ]);
+    const imageSha = sha256(imageBytes);
+    const provenanceSha = sha256(provenanceBytes);
+    const metadata = await sharp(imageBytes, { failOn: "error" }).metadata();
+    const width = target.viewport === "desktop" ? 1440 : 390;
+    const height = target.viewport === "desktop" ? 960 : 844;
+    const capturedAt = Date.parse(provenance.capturedAt);
+    const expectedLocale = "fr-FR";
+    const checks = {
+      webp: metadata.format === "webp",
+      imageWidth: metadata.width === width,
+      imageHeight: metadata.height === provenance.viewport?.capturedPixelHeight && metadata.height >= height,
+      imageSha: imageSha === artifact.sha256 && provenance.imageSha256 === imageSha,
+      sidecarSha: provenanceSha === artifact.provenanceSha256,
+      captureKey: provenance.captureKey === key && parseCaptureKey(key)?.routePattern === target.route.routePattern,
+      routePattern: provenance.routePattern === target.route.routePattern,
+      runtimeSha: provenance.runtimeSha === run.runtimeSha && run.runtimeSha === expected.expectedRuntimeSha
+        && run.checkoutSha === run.runtimeSha && run.repositorySha === run.checkoutSha
+        && run.runtimeAttestation?.runtimeSha === run.runtimeSha && run.runtimeAttestation?.checkoutSha === run.checkoutSha
+        && isSha(run.runtimeSha),
+      fingerprint: isSha(run.fingerprint, 64),
+      manifestSha: run.manifestSha === expected.manifestSha && provenance.manifestSha256 === expected.manifestSha,
+      runnerSha: provenance.captureTool === "capture-pages.mjs" && provenance.captureToolSha256 === expected.runnerSha,
+      runtimeSourceSha: provenance.runtimeSource === target.runtimeSource && provenance.runtimeSourceSha256 === target.runtimeSourceSha,
+      view: provenance.activeView === target.view.id && provenance.role === target.role,
+      runSelection: run.selections?.some((selection) => selection.captureKey === key
+        && selection.sessionProfile === target.role && selection.viewport === target.viewport) === true,
+      viewport: provenance.viewport?.name === target.viewport && provenance.viewport?.width === width
+        && provenance.viewport?.height === height && provenance.viewport?.zoomPercent === 100
+        && provenance.viewport?.capturedPixelWidth === metadata.width && provenance.viewport?.capturedPixelHeight === metadata.height,
+      preferences: provenance.locale === expectedLocale && provenance.language === expectedLocale
+        && provenance.mode === "exhaustif" && provenance.displayMode === "exhaustif" && provenance.theme === "mixed"
+        && run.options?.locale === expectedLocale && run.options?.mode === "exhaustif"
+        && run.options?.displayMode === "exhaustif" && run.options?.theme === "mixed",
+      renderFlags: provenance.lossless === true && provenance.fullPage === true,
+      timestamp: Number.isFinite(capturedAt) && capturedAt <= Date.now() + 60_000,
+    };
+    const failures = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);
+    const valid = failures.length === 0;
+    return {
+      valid,
+      validationFailures: failures,
+      image: path.relative(root, imagePath).split(path.sep).join("/"),
+      provenance: path.relative(root, provenancePath).split(path.sep).join("/"),
+      sha256: imageSha,
+      capturedAt: provenance.capturedAt,
+      browser: provenance.browser ?? null,
+      mode: provenance.mode ?? null,
+      displayMode: provenance.displayMode ?? null,
+      theme: provenance.theme ?? null,
+      language: provenance.language ?? null,
+      runtimeSha: provenance.runtimeSha ?? null,
+      runtimeSourceSha256: provenance.runtimeSourceSha256 ?? null,
+    };
+  } catch { return { valid: false }; }
+}
+
+async function indexRunArtifacts(root, expected) {
   const index = new Map();
-  const expectedManifestSha = await hashFile(manifestPath);
   for (const manifestFile of await listRunManifests(root)) {
     let run;
     try { run = await readJson(manifestFile); } catch { continue; }
     const runDir = path.dirname(manifestFile);
+    const runIdentityValid = run.schemaVersion === 2
+      && typeof run.runId === "string"
+      && run.runtimeSha === run.checkoutSha
+      && run.repositorySha === run.checkoutSha
+      && run.runtimeAttestation?.runtimeSha === run.runtimeSha
+      && run.runtimeAttestation?.checkoutSha === run.checkoutSha
+      && isSha(run.runtimeSha)
+      && isSha(run.fingerprint, 64)
+      && run.manifestSha === expected.manifestSha
+      && run.options?.locale === "fr-FR"
+      && run.options?.mode === "exhaustif"
+      && run.options?.displayMode === "exhaustif"
+      && run.options?.theme === "mixed";
     for (const [captureKey, capture] of Object.entries(run.captures ?? {})) {
-      const [routePattern, viewId, role, viewport] = captureKey.split("|");
-      if (!routePattern || !viewId || !role || !viewport) continue;
-      const key = [routePattern, viewId, role, viewport].join("|");
+      const parsed = parseCaptureKey(captureKey);
+      if (!parsed) continue;
+      const target = expected.targets.get(captureKey);
+      if (!target) continue;
+      let candidates = index.get(captureKey);
+      if (!candidates) { candidates = []; index.set(captureKey, candidates); }
       const artifacts = [];
-      for (const artifact of capture.artifacts ?? []) {
-        const imagePath = path.resolve(runDir, artifact.image ?? "");
-        const provenancePath = artifact.provenance ? path.resolve(runDir, artifact.provenance) : null;
-        const imageRelative = path.relative(runDir, imagePath);
-        const provenanceRelative = provenancePath ? path.relative(runDir, provenancePath) : "..";
-        if (imageRelative.startsWith("..") || path.isAbsolute(imageRelative) || provenanceRelative.startsWith("..") || path.isAbsolute(provenanceRelative)) continue;
-        let valid = false;
-        let provenance;
-        try {
-          [provenance] = await Promise.all([readJson(provenancePath)]);
-          valid = await hashFile(imagePath) === artifact.sha256
-            && provenance.imageSha256 === artifact.sha256
-            && run.manifestSha === expectedManifestSha
-            && provenance.routePattern === routePattern
-            && provenance.activeView === viewId
-            && provenance.role === role
-            && provenance.viewport?.name === viewport
-            && Number.isInteger(provenance.viewport?.width)
-            && Number.isInteger(provenance.viewport?.height)
-            && provenance.viewport?.zoomPercent === 100
-            && Number.isInteger(provenance.viewport?.capturedPixelWidth)
-            && Number.isInteger(provenance.viewport?.capturedPixelHeight)
-            && provenance.lossless === true
-            && provenance.fullPage === true
-            && Boolean(provenance.capturedAt && provenance.captureTool && provenance.repositoryCommit
-              && provenance.locale && provenance.language && provenance.mode && provenance.theme)
-            && /^[a-f0-9]{64}$/u.test(provenance.captureToolSha256 ?? "")
-            && /^[a-f0-9]{64}$/u.test(provenance.runtimeSourceSha256 ?? "");
-        } catch { /* Missing or malformed files are invalid evidence. */ }
-        artifacts.push({
-          image: path.relative(root, imagePath).split(path.sep).join("/"),
-          provenance: path.relative(root, provenancePath).split(path.sep).join("/"),
-          sha256: artifact.sha256 ?? "",
-          capturedAt: provenance?.capturedAt ?? null,
-          browser: provenance?.browser ?? null,
-          mode: provenance?.mode ?? null,
-          theme: provenance?.theme ?? null,
-          language: provenance?.language ?? null,
-          runtimeSourceSha256: provenance?.runtimeSourceSha256 ?? null,
-          valid,
-        });
+      if (runIdentityValid && capture.status === "success") {
+        for (const artifact of capture.artifacts ?? []) {
+          artifacts.push(await verifyArtifact(root, runDir, run, captureKey, target, artifact, expected));
+        }
       }
-      const item = { status: capture.status === "success" && artifacts.some((artifact) => artifact.valid) ? "success" : capture.status, artifacts, runId: run.runId ?? path.basename(runDir) };
-      if (!index.has(key) || (item.status === "success" && item.artifacts.some((artifact) => artifact.valid))) index.set(key, item);
+      candidates.push({
+        runId: run.runId,
+        runtimeSha: run.runtimeSha ?? null,
+        capturedAt: capture.updatedAt ?? run.createdAt ?? null,
+        captureStatus: capture.status ?? "unknown",
+        runIdentityValid,
+        artifacts,
+      });
     }
   }
   return index;
 }
 
-export async function buildGalleryData(manifest, artifactRoot = runRoot) {
-  const artifacts = await indexRunArtifacts(artifactRoot);
+export async function buildGalleryData(manifest, artifactRoot = runRoot, { expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null, manifestFile = manifestPath } = {}) {
+  const input = await expectedCaptureInputs(manifest, manifestFile);
+  input.expectedRuntimeSha = expectedRuntimeSha;
+  input.expectedRuntimeValid = isSha(expectedRuntimeSha);
+  const artifacts = await indexRunArtifacts(artifactRoot, input);
   const items = [];
   for (const route of manifest.routes ?? []) {
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
@@ -97,16 +189,29 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot) {
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
       for (const viewport of ["desktop", "mobile"]) {
         let status;
+        let technicalStatus;
+        let visualStatus = "not-reviewed";
         let artifact = null;
-        const key = [route.routePattern, view.id, role, viewport].join("|");
-        const record = artifacts.get(key);
-        if (route.classification === "MANUAL_OWNER") status = "manual";
-        else if (route.classification === "PURE_REDIRECT") status = "redirect";
-        else if (route.classification === "PATTERN_ONLY" || route.fixture?.status === "required-before-capture") status = "blocked";
-        else if (record?.artifacts?.length) {
-          artifact = record.artifacts.find((candidate) => candidate.valid) ?? record.artifacts.at(-1);
-          status = record.status === "success" && artifact?.valid ? "verified" : "invalid";
-        } else status = "missing";
+        const key = buildCaptureKey({ routePattern: route.routePattern, viewId: view.id, sessionProfile: role, viewport });
+        const records = artifacts.get(key) ?? [];
+        const campaignRecords = input.expectedRuntimeValid ? records.filter((candidate) => candidate.runtimeSha === expectedRuntimeSha) : [];
+        const sortedRecords = [...campaignRecords].sort((a, b) => String(b.capturedAt ?? "").localeCompare(String(a.capturedAt ?? "")) || String(b.runId).localeCompare(String(a.runId)));
+        const successful = sortedRecords.find((candidate) => candidate.runIdentityValid && candidate.artifacts.some((entry) => entry.valid));
+        const record = successful ?? sortedRecords[0] ?? null;
+        if (route.classification === "MANUAL_OWNER") status = technicalStatus = "manual";
+        else if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
+        else if (route.classification === "PATTERN_ONLY") status = technicalStatus = "pattern-no-render";
+        else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
+        else if (!input.expectedRuntimeValid && records.length) status = technicalStatus = "runtime-expectation-required";
+        else if (!record && records.some((candidate) => candidate.runtimeSha !== expectedRuntimeSha)) status = technicalStatus = "runtime-mismatch";
+        else if (record?.captureStatus === "failed") status = technicalStatus = "capture-failed";
+        else if (record?.runIdentityValid && record.artifacts.some((entry) => entry.valid)) {
+          artifact = record.artifacts.find((entry) => entry.valid);
+          status = "awaiting-visual-review";
+          technicalStatus = "valid";
+          visualStatus = "pending";
+        } else if (record) status = technicalStatus = "invalid-provenance";
+        else status = technicalStatus = "missing";
         items.push({
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",
           route: route.route,
@@ -117,6 +222,8 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot) {
           tab: view.expectedQuery?.tab ?? null,
           viewport,
           status,
+          technicalStatus,
+          visualStatus,
           classification: route.classification,
           ownerFiche: route.ownerFiche ?? null,
           runtimeSource: route.runtimeSource ?? null,
@@ -130,6 +237,8 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot) {
           theme: artifact?.theme ?? null,
           language: artifact?.language ?? null,
           runtimeSourceSha256: artifact?.runtimeSourceSha256 ?? null,
+          runtimeSha: artifact?.runtimeSha ?? record?.runtimeSha ?? null,
+          validationFailures: record?.artifacts?.find((entry) => !entry.valid)?.validationFailures ?? (record && !record.runIdentityValid ? ["run-identity"] : []),
         });
       }
     }
@@ -151,21 +260,30 @@ const data=JSON.parse(document.getElementById('data').textContent),items=data.it
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={family:[...new Set(items.map(x=>x.family))].sort(),route:[...new Set(items.map(x=>x.route))].sort(),role:[...new Set(items.map(x=>x.role))].sort(),status:[...new Set(items.map(x=>x.status))].sort()};
 for(const [id,values] of Object.entries(fields)){const select=document.getElementById(id);for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)}}
-const labels={verified:'Vérifiée',invalid:'Invalide',missing:'Manquante',blocked:'Bloquée',manual:'Manuelle',redirect:'Redirection'};
+const labels={'awaiting-visual-review':'Provenance valide · revue visuelle requise','invalid-provenance':'Provenance invalide',missing:'Manquante','runtime-expectation-required':'SHA de campagne requis','runtime-mismatch':'Runtime différent','capture-failed':'Échec de capture','fixture-missing':'Fixture manquante','pattern-no-render':'Pattern sans rendu',manual:'Manuelle',redirect:'Redirection'};
 function render(){const query=document.getElementById('search').value.toLocaleLowerCase('fr');let filtered=items.filter(x=>['family','route','role','status'].every(k=>!document.getElementById(k).value||x[k]===document.getElementById(k).value)&&(!query||[x.route,x.routePattern,x.url,x.view,x.family].join(' ').toLocaleLowerCase('fr').includes(query)));const groups=new Map();for(const x of filtered){const key=[x.routePattern,x.view,x.role].join('|');if(!groups.has(key))groups.set(key,{});groups.get(key)[x.viewport]=x}document.getElementById('counts').textContent=filtered.length+' surfaces viewport affichées · '+[...new Set(filtered.map(x=>x.status))].map(s=>labels[s]+': '+filtered.filter(x=>x.status===s).length).join(' · ');const html=[];for(const pair of groups.values()){const a=pair.desktop||pair.mobile;html.push('<article class="card"><h2>'+esc(a.route)+' · '+esc(a.view)+'</h2><div class="meta">'+esc(a.family)+' · rôle '+esc(a.role)+' · onglet '+esc(a.tab||'défaut')+' · '+esc(a.url)+'</div><div class="pair">'+[pair.desktop,pair.mobile].map(x=>x?'<section class="shot"><span class="tag status-'+esc(x.status)+'">'+esc(x.viewport)+' · '+esc(labels[x.status])+'</span>'+(x.image?'<a class="open" target="_blank" rel="noopener" href="'+esc(x.image)+'">Ouvrir en pleine résolution</a><a href="'+esc(x.image)+'"><img loading="lazy" src="'+esc(x.image)+'" alt="Capture '+esc(x.route)+' '+esc(x.viewport)+'"></a>':'<div class="placeholder">'+esc(labels[x.status])+(x.status==='blocked'?' · fixture requise':x.status==='manual'?' · propriétaire requis':'')+'</div>')+(x.sha256?'<div class="meta">SHA-256 '+esc(x.sha256)+'<br>Rendu '+esc(x.capturedAt||'')+' · '+esc(x.browser||'')+' · '+esc(x.mode||'')+' · thème '+esc(x.theme||'')+' · '+esc(x.language||'')+'<br>Runtime SHA-256 '+esc(x.runtimeSourceSha256||'')+'<br><a href="'+esc(x.provenance||'#')+'">Métadonnées de provenance</a></div>':'')+'</section>':'<section class="placeholder">Non sélectionnée</section>').join('')+'</div><div class="meta"><a href="'+esc(a.ownerFiche?'../../../documentation/pages_site/'+a.ownerFiche.replace(/^\.\//,''):'#')+'">Fiche propriétaire</a> · '+esc(a.classification)+'</div></article>')}document.getElementById('grid').innerHTML=html.join('')||'<p class="empty">Aucun résultat.</p>'}
 for(const element of document.querySelectorAll('.filters input,.filters select'))element.addEventListener('input',render);render();
 </script></html>`;
 }
 
-export async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html") } = {}) {
+export async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html"), expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null } = {}) {
   const manifest = await readJson(manifestFile);
-  const data = await buildGalleryData(manifest, artifactRoot);
+  const data = await buildGalleryData(manifest, artifactRoot, { expectedRuntimeSha, manifestFile });
   await fs.mkdir(path.dirname(outputFile), { recursive: true });
   await fs.writeFile(outputFile, renderGallery(data), { flag: "w" });
   return { outputFile, itemCount: data.items.length, counts: Object.fromEntries([...new Set(data.items.map((item) => item.status))].map((status) => [status, data.items.filter((item) => item.status === status).length])) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const result = await generateGallery({ outputFile: process.argv[2] ? path.resolve(process.argv[2]) : undefined });
+  const args = process.argv.slice(2);
+  let outputFile;
+  let expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null;
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "--runtime-sha") expectedRuntimeSha = args[++index] ?? null;
+    else if (args[index].startsWith("--runtime-sha=")) expectedRuntimeSha = args[index].slice("--runtime-sha=".length);
+    else if (!outputFile) outputFile = path.resolve(args[index]);
+    else throw new Error("Gallery accepts only an output path and --runtime-sha <40-character commit SHA>.");
+  }
+  const result = await generateGallery({ outputFile, expectedRuntimeSha });
   console.log(JSON.stringify(result, null, 2));
 }
