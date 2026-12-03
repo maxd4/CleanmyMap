@@ -1,7 +1,7 @@
 -- PostgreSQL behavior for private equipment promises, organizer receipts,
 -- visibility gates, cancellation, stale revisions and authorization revocation.
 begin;
-select plan(61);
+select plan(60);
 
 select has_table('public', 'action_equipment_needs', 'equipment requirements persist per action');
 select has_table('public', 'action_equipment_commitments', 'volunteer commitments persist separately');
@@ -29,10 +29,9 @@ select lives_ok($test$ insert into public.partner_onboarding_requests(
 $test$,'verified organization request fixture inserts');
 select lives_ok($test$ insert into public.partner_annuaire_entries(id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data)
 values ('test-equipment-org', '00000000-0000-4000-8000-000000000841', 'accepted', now(), 'equipment-reviewer', '{"name":"Equipment Org"}') $test$,'verified organization directory fixture inserts');
-select lives_ok($test$ insert into public.organizations(id, partner_entry_id, organizer_ref, verified_by_clerk_id)
-values ('00000000-0000-4000-8000-000000000842', 'test-equipment-org', 'equipment-org-ref', 'equipment-org-owner') $test$,'verified organization fixture inserts');
-select lives_ok($test$ insert into public.organization_memberships(organization_id, clerk_user_id, member_role, state)
-values ('00000000-0000-4000-8000-000000000842', 'equipment-org-owner', 'owner', 'active') $test$,'organization manager fixture inserts');
+select lives_ok($test$ select public.bootstrap_organization(
+  'test-equipment-org', 'equipment-org-ref', 'equipment-org-owner', '00000000-0000-4000-8000-000000000842'
+) $test$,'verified organization fixture uses the canonical bootstrap transaction');
 
 select lives_ok($test$ insert into public.actions(
   id, created_by_clerk_id, action_date, event_start_time, event_start_at, published_at,
@@ -44,7 +43,8 @@ select lives_ok($test$ insert into public.actions(
   ('00000000-0000-4000-8000-000000000845', 'equipment-internal-creator', current_date + 12, time '12:00', now() + interval '12 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'internal', 'company', 'equipment-org-ref', 'Equipment internal C', 48.87, 2.37, 2, 60),
   ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60);
 insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
-values ('00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000842', 'equipment-org-owner')
+select '00000000-0000-4000-8000-000000000845', o.id, 'equipment-org-owner'
+from public.organizations o where o.partner_entry_id = 'test-equipment-org'
 $test$,'Actions and organization link fixture rows insert');
 select lives_ok($test$ insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
 values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false) $test$,'co-organizer ownership fixture inserts');
