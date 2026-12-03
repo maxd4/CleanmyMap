@@ -247,6 +247,8 @@ Il n'existe actuellement aucune page canonique `/learn`. Les pages
 | `/spogomi/[eventSlug]/equipe` | [Saisie équipe SPOGOMI](./routes/02-agir/spogomi-team/spogomi-team-README.md) | `partner-session` ; session d'équipe limitée et révocable | agir | `apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx` |
 | `/spogomi/assistance` | [Assistance de rattachement SPOGOMI](./routes/02-agir/spogomi-assistance/spogomi-assistance-README.md) | `clerk-context` ; explication générale publique ; transmission avec session authentifiée et invitation valide | agir | `apps/web/src/app/(app)/spogomi/assistance/page.tsx` |
 
+Le Sommaire inclut aussi Classement public (Analyse & Contexte) et Mode École (Guide & Outils). Ce sont des entrées de catégories, hors ruban principal.
+
 ### Entrées visibles du bloc
 
 Le bloc Agir expose exactement les trois entrées utilisateur suivantes, dans
