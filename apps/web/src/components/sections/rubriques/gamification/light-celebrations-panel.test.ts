@@ -10,17 +10,17 @@ describe("buildLightCelebrationPreview", () => {
       tone: "generic",
       icon: "✨",
       durationMs: 2800,
-      confetti: true,
-      sound: true,
+      confetti: false,
+      sound: false,
       source: "light-celebrations-panel",
     });
-    expect(preview.message).toContain("toast");
+    expect(preview.message).toContain("notification temporaire");
   });
 
   it("builds a gentle preview payload in English", () => {
     const preview = buildLightCelebrationPreview("en");
 
     expect(preview.title).toBe("Threshold reached");
-    expect(preview.message).toContain("light confetti");
+    expect(preview.message).toContain("temporary notification");
   });
 });

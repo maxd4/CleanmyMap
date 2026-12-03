@@ -4,10 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { DashboardEntrance } from "./dashboard-entrance";
 import { DashboardTodayPanel } from "./dashboard-today-panel";
 
-vi.mock("@/lib/animations/use-gsap-reveal", () => ({
-  useGsapReveal: vi.fn(),
-}));
-
 const readyState = {
   kind: "ready" as const,
   syncedAtLabel: "17 septembre 2026",
@@ -32,22 +28,25 @@ const readyState = {
   },
 };
 
-describe("Dashboard reveal render contract", () => {
-  it("renders DashboardEntrance content visible in SSR markup", () => {
+describe("Dashboard static content contract", () => {
+  it("renders DashboardEntrance content without a client reveal runtime", () => {
     const markup = renderToStaticMarkup(
       <DashboardEntrance>
-        <div data-gsap-reveal>Dashboard content</div>
+        <div>Dashboard content</div>
       </DashboardEntrance>,
     );
 
-    expect(markup).toContain('data-gsap-reveal="true"');
+    expect(markup).toContain("Dashboard content");
+    expect(markup).not.toContain("data-gsap-reveal");
     expect(markup).not.toMatch(/style="[^\"]*opacity:\s*0/);
+    expect(readFileSync(new URL("./dashboard-entrance.tsx", import.meta.url), "utf8"))
+      .not.toContain("useGsapReveal");
   });
 
-  it("renders DashboardTodayPanel reveal blocks without an inline hidden state", () => {
+  it("renders DashboardTodayPanel without reveal markers or inline hidden state", () => {
     const markup = renderToStaticMarkup(<DashboardTodayPanel state={readyState} />);
 
-    expect(markup.match(/data-gsap-reveal/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(markup).not.toContain("data-gsap-reveal");
     expect(markup).not.toMatch(/style="[^\"]*opacity:\s*0/);
   });
 

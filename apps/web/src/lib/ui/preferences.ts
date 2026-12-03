@@ -6,9 +6,9 @@ export type ThemeMode = (typeof THEMES)[number];
 
 /**
  * Modes d'affichage:
- * - exhaustif: Charte premium complète (gradient, glassmorphism, animations)
- * - minimaliste: Essentiel stylé (fond uni, ombres soft, pas de blur)
- * - sobre: Accessibilité cognitive (aucun effet, statique, contrastes élevés)
+ * - exhaustif: Présentation complète avec couleurs de famille et enrichissements utiles
+ * - minimaliste: Surfaces décoratives neutres, sans ombre, dégradé ni flou
+ * - sobre: Présentation neutre et statique avec police système
  */
 export const DISPLAY_MODES = ["exhaustif", "minimaliste", "sobre"] as const;
 export type DisplayMode = (typeof DISPLAY_MODES)[number];
@@ -25,16 +25,16 @@ export const DISPLAY_MODE_DESCRIPTIONS: Record<
   { fr: string; en: string }
 > = {
   exhaustif: {
-    fr: "Découvrir et comprendre avec une présentation enrichie. Mêmes fonctionnalités et données.",
-    en: "Explore and understand with an enhanced presentation. Same features and data.",
+    fr: "Présentation complète avec couleurs de famille et transitions utiles. Mêmes fonctionnalités et données.",
+    en: "Full presentation with family colors and useful transitions. Same features and data.",
   },
   minimaliste: {
-    fr: "Aller à l’essentiel avec une présentation épurée. Mêmes fonctionnalités et données.",
-    en: "Focus on the task with a streamlined presentation. Same features and data.",
+    fr: "Surfaces décoratives neutres, sans dégradé, ombre ni flou. Transitions utiles courtes.",
+    en: "Neutral decorative surfaces, without gradients, shadows or blur. Short useful transitions.",
   },
   sobre: {
-    fr: "Présentation calme, surfaces unies et police système. Mêmes fonctionnalités et données.",
-    en: "Calm presentation, solid surfaces and system font. Same features and data.",
+    fr: "Palette neutre, surfaces unies, police système et présentation statique.",
+    en: "Neutral palette, solid surfaces, system font and static presentation.",
   },
 };
 

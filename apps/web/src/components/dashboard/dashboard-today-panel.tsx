@@ -12,7 +12,7 @@ export function DashboardTodayPanel({ state, locale = "fr" }: DashboardTodayPane
   const fr = locale === "fr";
   return (
     <section className="space-y-4">
-      <div data-gsap-reveal className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold cmm-text-primary">{fr ? "Activité publiée et validation" : "Published activity and validation"}</h2>
         {"syncedAtLabel" in state && (
           <p className="text-sm cmm-text-secondary">{fr ? "Synthèse calculée le " : "Summary generated on "}{state.syncedAtLabel}</p>
@@ -21,7 +21,7 @@ export function DashboardTodayPanel({ state, locale = "fr" }: DashboardTodayPane
       {state.kind === "ready" ? (
         <div className="grid items-start gap-4 md:grid-cols-2">
           {[state.latestActivity, state.validation].map((tile, index) => (
-            <div key={tile.label} data-gsap-reveal>
+            <div key={tile.label}>
               <CmmCard className="space-y-2">
                 <h3 className="text-sm font-semibold cmm-text-secondary">
                   {index === 0

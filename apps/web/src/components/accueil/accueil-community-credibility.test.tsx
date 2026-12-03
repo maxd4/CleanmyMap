@@ -15,6 +15,10 @@ vi.mock("@/components/ui/use-in-view-once", () => ({
   }),
 }));
 
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => ({ displayMode: "exhaustif", locale: "fr" }),
+}));
+
 vi.mock("swr", () => ({
   default: (...args: unknown[]) => {
     state.swrCalls.push(args);
@@ -70,13 +74,14 @@ afterEach(() => {
 });
 
 describe("HomeCommunityCredibility action hierarchy", () => {
-  it("keeps the GSAP reveal behind the near-viewport dynamic boundary", () => {
+  it("does not load the decorative reveal while preserving near-viewport data refresh", () => {
     const source = readFileSync(
       new URL("./accueil-community-credibility.tsx", import.meta.url),
       "utf8",
     );
 
-    expect(source).toContain('import("./accueil-community-credibility-reveal")');
+    expect(source).not.toContain('import("./accueil-community-credibility-reveal")');
+    expect(source).not.toContain("HomeCommunityCredibilityReveal");
     expect(source).not.toContain('from "@/lib/animations/use-gsap-reveal"');
   });
 

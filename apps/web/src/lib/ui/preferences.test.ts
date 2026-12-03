@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DISPLAY_MODES,
+  DISPLAY_MODE_DESCRIPTIONS,
   ENABLED_DISPLAY_MODES,
   parseDisplayMode,
 } from "./preferences";
@@ -39,6 +40,13 @@ describe("display mode preferences", () => {
     expect(parseDisplayMode(null)).toBe("exhaustif");
   });
 
+  it("describes neutral minimalist and static sober modes in both locales", () => {
+    expect(DISPLAY_MODE_DESCRIPTIONS.minimaliste.fr).toContain("sans dégradé, ombre ni flou");
+    expect(DISPLAY_MODE_DESCRIPTIONS.minimaliste.en).toContain("without gradients, shadows or blur");
+    expect(DISPLAY_MODE_DESCRIPTIONS.sobre.fr).toContain("police système et présentation statique");
+    expect(DISPLAY_MODE_DESCRIPTIONS.sobre.en).toContain("system font and static presentation");
+  });
+
   it("applies the selected mode globally through data-display-mode", () => {
     expect(providerSource).toContain(
       'document.documentElement.setAttribute("data-display-mode", displayMode);',
@@ -52,11 +60,21 @@ describe("display mode preferences", () => {
 
   it("keeps the three visual mode contracts in global CSS", () => {
     expect(displayModesCss).toMatch(
-      /\[data-display-mode="minimaliste"\]\s*\{[\s\S]*?--shadow-elevated:\s*var\(--shadow-soft\);[\s\S]*?--glass-blur:\s*none;/,
+      /\[data-display-mode="minimaliste"\]\s*\{[\s\S]*?--shadow-soft:\s*none;[\s\S]*?--glass-blur:\s*none;/,
     );
     expect(displayModesCss).toMatch(
       /\[data-display-mode="sobre"\]\s*\{[\s\S]*?--shadow-soft:\s*none;[\s\S]*?--glass-blur:\s*none;/,
     );
+  });
+
+  it("neutralizes decorative family colors while keeping both themes independent", () => {
+    for (const mode of DISPLAY_MODES.slice(1)) {
+      expect(displayModesCss).toContain(`[data-display-mode="${mode}"]`);
+    }
+    expect(displayModesCss).toContain('html[data-theme="dark"][data-display-mode="minimaliste"]');
+    expect(displayModesCss).toContain('html[data-theme="dark"][data-display-mode="sobre"]');
+    expect(displayModesCss).toContain("--cmm-family-primary: #475569;");
+    expect(displayModesCss).toContain("--cmm-family-primary: #cbd5e1;");
   });
 
   it("uses one global local system stack for sober mode", () => {

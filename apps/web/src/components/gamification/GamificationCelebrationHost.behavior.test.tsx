@@ -78,7 +78,7 @@ describe("GamificationCelebrationHost behavior", () => {
     expect(renderer.root.findByProps({ "data-motion-role": "transient" })).toBeTruthy();
     expect(rendererText(renderer)).toContain("Première contribution confirmée");
     await act(async () => { await vi.dynamicImportSettled(); });
-    expect(confettiMock).toHaveBeenCalledTimes(2);
+    expect(confettiMock).not.toHaveBeenCalled();
 
     act(() => {
       dispatchGamificationCelebration({

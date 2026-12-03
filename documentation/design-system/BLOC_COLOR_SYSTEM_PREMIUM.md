@@ -149,10 +149,13 @@ pour le doré/brun et `tone="important"` pour le violet.
   formulaires et les vues locales via `cmm-tab-strip.styles.ts`. Un onglet
   actif est un état de navigation dans la palette de famille, pas un CTA
   classé dans la hiérarchie des actions. Préserver ARIA, focus et clavier.
-- Exhaustif : dégradés opaques, accents et ombres modérés. Minimaliste :
-  teintes unies sans ombre décorative. Sobre : surfaces neutres plates,
-  sélection identifiable, aucun gradient décoratif. Aucun mode ne change
-  les fonctionnalités. Les préférences de mouvement restent prioritaires.
+- Exhaustif : couleurs décoratives de famille et enrichissements utiles
+  proportionnés. Minimaliste : surfaces décoratives noir/blanc/gris adaptées
+  au thème, sans gradient, ombre ni flou. Sobre : surfaces et accents
+  décoratifs neutres, sélection identifiable, police système et rendu statique.
+  Les couleurs métier, légendes, graphiques, alertes et repères nécessaires
+  restent inchangés dans tous les modes. Aucun mode ne change les
+  fonctionnalités. `prefers-reduced-motion` reste prioritaire.
 - Ne pas forcer une couleur de famille sur les alertes, axes, graphiques,
   statuts, cartes géographiques, badges métier ou boutons d'action. Les
   repères doivent aussi être textuels ou géométriques.

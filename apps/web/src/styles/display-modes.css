@@ -4,13 +4,20 @@
 
 /* -----------------------------------------------------------
    MODE EXHAUSTIF (défaut)
-   Charte premium complète: gradients, glassmorphism, animations
+   Présentation complète: couleurs de famille et enrichissements utiles
    ----------------------------------------------------------- */
 /* Aucune règle spécifique - le CSS par défaut s'applique */
 
+/* Les animations de célébration automatiques n'apportent pas d'information. */
+.cmm-gamification-celebrate,
+.cmm-gamification-progress,
+.cmm-gamification-dot--filled {
+  animation: none !important;
+}
+
 /* -----------------------------------------------------------
    MODE MINIMALISTE
-   Essentiel stylé: fond uni, ombres soft, pas de blur
+   Surfaces décoratives noir/blanc/gris, sans ombres, gradients ni blur
    ----------------------------------------------------------- */
 [data-display-mode="minimaliste"] {
   /* Désactiver le mesh gradient */
@@ -21,16 +28,18 @@
   --cmm-surface-border: var(--border-strong);
   --cmm-surface-border-strong: var(--border-strong);
   --cmm-surface-shadow: none;
-  --cmm-surface-shadow-elevated: var(--shadow-soft);
+  --cmm-surface-shadow-elevated: none;
   --cmm-surface-blur: none;
   --cmm-surface-texture-opacity: 0;
   --cmm-surface-hover-translate: 0;
   --cmm-surface-transition-duration: 150ms;
-  --shadow-elevated: var(--shadow-soft);
-  --shadow-vibrant: var(--shadow-soft);
+  --shadow-soft: none;
+  --shadow-elevated: none;
+  --shadow-vibrant: none;
+  --shadow-premium: none;
   /* Désactiver glassmorphism par défaut */
   --glass-bg: var(--bg-elevated);
-  --glass-bg-dark: var(--slate-deep);
+  --glass-bg-dark: var(--bg-elevated);
   --glass-blur: none;
 }
 
@@ -61,12 +70,34 @@
   background: var(--background);
 }
 
+/* Les couleurs de famille sont des surfaces décoratives. Les identifiants
+   métier, états, graphes et légendes gardent leurs propres couleurs. */
+[data-display-mode="minimaliste"] {
+  --cmm-family-primary: #475569;
+  --cmm-family-deep: #334155;
+  --cmm-family-soft: #f1f5f9;
+  --cmm-family-tint: #e2e8f0;
+  --cmm-family-accent: #64748b;
+  --cmm-family-dark: #1e293b;
+  --cmm-surface-background: var(--bg-elevated);
+  --cmm-surface-background-muted: var(--bg-muted);
+}
+
+html[data-theme="dark"][data-display-mode="minimaliste"] {
+  --cmm-family-primary: #cbd5e1;
+  --cmm-family-deep: #e2e8f0;
+  --cmm-family-soft: #1e293b;
+  --cmm-family-tint: #334155;
+  --cmm-family-accent: #94a3b8;
+  --cmm-family-dark: #0f172a;
+}
+
 /* Cards sans glassmorphism mais avec style propre */
 [data-display-mode="minimaliste"] .cmm-minimal {
   backdrop-filter: none;
   background: var(--bg-elevated);
   border-color: var(--border-default);
-  box-shadow: var(--shadow-soft);
+  box-shadow: none;
 }
 
 /* Désactiver animations complexes, garder transitions douces */
@@ -98,7 +129,7 @@
 
 [data-display-mode="minimaliste"] .cmm-navigation-dropdown-item {
   background-image: none !important;
-  box-shadow: var(--shadow-soft);
+  box-shadow: none;
 }
 
 /* Les triggers du ruban possèdent chacun leur bordure réservée : l'accent
@@ -177,6 +208,22 @@
   /* Couleurs unies uniquement */
   --bg-elevated: var(--background);
   --bg-muted: var(--background);
+  --cmm-family-primary: var(--text-primary);
+  --cmm-family-deep: var(--text-primary);
+  --cmm-family-soft: var(--background);
+  --cmm-family-tint: var(--bg-muted);
+  --cmm-family-accent: var(--text-secondary);
+  --cmm-family-dark: var(--text-primary);
+}
+
+/* Thème sombre indépendant : surfaces décoratives neutres et lisibles. */
+html[data-theme="dark"][data-display-mode="sobre"] {
+  --cmm-family-primary: #f1f5f9;
+  --cmm-family-deep: #e2e8f0;
+  --cmm-family-soft: #0b1220;
+  --cmm-family-tint: #1e293b;
+  --cmm-family-accent: #cbd5e1;
+  --cmm-family-dark: #020617;
 }
 
 /* Masquer éléments décoratifs */

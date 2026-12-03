@@ -59,7 +59,7 @@ export async function DashboardOverviewSection({
 
   if (result.status === "error") {
     return (
-      <div data-gsap-reveal className="space-y-4">
+      <div className="space-y-4">
         <SystemStateLayout variant="error" className="max-w-none">
           <SystemStateIcon variant="error">
             <AlertTriangle className="h-7 w-7" />
@@ -105,7 +105,7 @@ export async function DashboardOverviewSection({
   });
 
   return (
-    <div data-gsap-reveal className="space-y-4">
+    <div className="space-y-4">
       <ThirtySecondsSummary
         locale={locale}
         kpis={overview.summary.kpis}

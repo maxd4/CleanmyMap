@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ComponentType, type RefObject } from "react";
+import { useCallback, useRef } from "react";
 import useSWR from "swr";
 import type {
   HomeCommunityActivityResponse,
@@ -15,22 +15,14 @@ type HomeCommunityCredibilityProps = {
   errorMessage?: string | null;
 };
 
-type HomeCommunityCredibilityRevealProps = {
-  sectionRef: RefObject<HTMLElement | null>;
-};
-
-type HomeCommunityCredibilityRevealComponent = ComponentType<HomeCommunityCredibilityRevealProps>;
-
 export function useHomeCommunityCredibility({
   activity,
   errorMessage,
 }: HomeCommunityCredibilityProps) {
-  const sectionRef = useRef<HTMLElement | null>(null);
   const { ref: visibilityRef, isInView: isNearViewport } =
     useInViewOnce<HTMLElement>({ rootMargin: "260px 0px" });
   const setSectionRefs = useCallback(
     (node: HTMLElement | null) => {
-      sectionRef.current = node;
       visibilityRef.current = node;
     },
     [visibilityRef],
@@ -53,10 +45,5 @@ export function useHomeCommunityCredibility({
     refreshError || refreshedActivity?.errorMessage || errorMessage,
   );
 
-  return { setSectionRefs, visibleActivity, hasActivityError, isNearViewport, sectionRef };
+  return { setSectionRefs, visibleActivity, hasActivityError };
 }
-
-export type {
-  HomeCommunityCredibilityProps,
-  HomeCommunityCredibilityRevealComponent,
-};

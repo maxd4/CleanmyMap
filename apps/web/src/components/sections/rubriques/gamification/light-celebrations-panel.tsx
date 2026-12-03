@@ -14,13 +14,13 @@ export function buildLightCelebrationPreview(locale: string): LightCelebrationPr
   return {
     title: fr ? "Palier atteint" : "Threshold reached",
     message: fr
-      ? "Aperçu discret d’une célébration légère: toast, son bref et confetti léger."
-      : "A discreet preview of a light celebration: toast, short sound and light confetti.",
+      ? "Aperçu d’un retour fonctionnel sous forme de notification temporaire."
+      : "Preview of functional feedback as a temporary notification.",
     tone: "generic",
     icon: "✨",
     durationMs: 2800,
-    confetti: true,
-    sound: true,
+    confetti: false,
+    sound: false,
     source: "light-celebrations-panel",
   };
 }

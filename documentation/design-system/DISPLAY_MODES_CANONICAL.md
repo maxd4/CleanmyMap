@@ -1,76 +1,33 @@
 # Modes d’affichage CleanMyMap — contrat canonique
 
-**Statut : `CURRENT`**
+**Statut : CURRENT**
 
-Ce contrat décrit les modes exposés par le runtime actuel. Les valeurs et leur
-parsing appartiennent à `apps/web/src/lib/ui/preferences.ts`; les adaptations
-communes sont dans `apps/web/src/styles/display-modes.css`. Les consommateurs
-utilisent `data-display-mode` ou `useSitePreferences()`.
+Les valeurs et leur parsing appartiennent à apps/web/src/lib/ui/preferences.ts; les adaptations communes sont dans apps/web/src/styles/display-modes.css. Les consommateurs utilisent data-display-mode ou useSitePreferences().
 
 ## Invariants communs
 
-Les modes changent la présentation, jamais les routes, données, permissions,
-fonctionnalités, validations, textes métier ou contrats d'accessibilité. Ils
-ne créent pas de variantes fonctionnelles de page et ne masquent pas de donnée
-utile pour obtenir un rendu plus léger. Le thème `mixed`/`dark` reste
-indépendant du mode d'affichage.
+Les modes changent la présentation, jamais les routes, données, permissions, fonctionnalités, validations, textes métier ou contrats d’accessibilité. Le thème mixed/dark reste indépendant du mode d’affichage.
 
-Le runtime accepte exactement `exhaustif`, `minimaliste` et `sobre`. Toute
-autre valeur revient à `exhaustif`, qui est le mode par défaut.
+Le runtime accepte exactement exhaustif, minimaliste et sobre. Toute autre valeur revient à exhaustif, qui est le mode par défaut.
 
 | Mode | Contrat actuel |
 | --- | --- |
-| `exhaustif` | Présentation complète; les enrichissements visuels restent bornés par les primitives et les règles Motion. |
-| `minimaliste` | Même produit et mêmes composants; fond et surfaces simplifiés, textures, flou décoratif et transformations de cartes limités selon les tokens CSS. |
-| `sobre` | Même produit; police système, surfaces unies, sans ombre décorative, motion neutralisée par les règles CSS du mode. |
+| exhaustif | Présentation complète avec couleurs décoratives de famille, enrichissements utiles et transitions proportionnées. Les couleurs métier restent indépendantes. |
+| minimaliste | Surfaces décoratives noir/blanc/gris adaptées au thème, sans dégradé, ombre ni flou décoratif; transitions utiles courtes. |
+| sobre | Palette décorative neutre, surfaces unies, police système et présentation statique. |
 
-Les dimensions, composants, titres `PageHeader`, familles de couleur et
-contrastes restent gouvernés par leurs contrats spécialisés. `minimaliste` et
-`sobre` ne sont pas des modes de contenu réduit.
+Les dimensions, composants, titres PageHeader, familles de couleur et contrastes restent gouvernés par leurs contrats spécialisés. Minimaliste et sobre conservent les mêmes contenus et fonctionnalités.
 
 ## Parité fonctionnelle et réglages
 
-La navigation conserve, pour chaque profil, les mêmes destinations, actions et
-leur ordre dans les trois modes. Recherche, menus, sommaires et actions
-principales consomment les mêmes projections; le mode ne change ni leur
-disponibilité ni les permissions serveur. Les paramètres proposent les trois
-choix avec les libellés de `preferences.ts`. La préférence reste globale; la
-bascule ne remplace ni les données ni le travail saisi.
+La navigation conserve, pour chaque profil, les mêmes destinations, actions et leur ordre dans les trois modes. Recherche, menus, sommaires et actions principales consomment les mêmes projections; le mode ne change ni leur disponibilité ni les permissions serveur. Les paramètres proposent les trois choix avec les libellés de preferences.ts. La préférence reste globale; la bascule ne remplace ni les données ni le travail saisi.
 
 ## Motion et effets décoratifs
 
-`prefers-reduced-motion` prime sur le mode d'affichage. Les consommateurs
-Framer Motion utilisent `useReducedMotion()`. Le contrat détaillé est dans
-[`MOTION_TRANSITIONS.md`](./MOTION_TRANSITIONS.md).
+prefers-reduced-motion prime sur le mode d’affichage et supprime tout mouvement non essentiel. Les consommateurs Framer Motion utilisent useReducedMotion(). Le contrat détaillé est dans MOTION_TRANSITIONS.md.
 
-Le hook GSAP ne charge ni n'enregistre ses moteurs avant la restauration des
-préférences. Il ne lance les reveals qu'en mode `exhaustif`, quand
-`prefers-reduced-motion` ne s'applique pas; le contenu reste visible en cas
-d'échec ou d'annulation. Les célébrations gardent leur toast et leur durée,
-tandis que son et confettis sont réservés au mode `exhaustif` sans mouvement
-réduit; le module de confettis est importé à la demande. L'export de carte
-d'impact garde son téléchargement et son partage; ses confettis sont différés
-et ne se déclenchent qu'après restauration en mode exhaustif. Les couches
-décoratives legacy de `VibrantBackground` ne sont montées qu'après restauration
-des préférences en mode exhaustif; les variables de palette et de boutons
-restent communes.
+Les reveals automatiques et autres animations purement décoratives ne sont pas lancés, quel que soit le mode. Les célébrations conservent leurs événements, toasts, déduplication et durées; sons et confettis décoratifs sont supprimés. Le téléchargement, le partage et leurs feedbacks fonctionnels sont préservés. Les couleurs métier, légendes, graphiques, alertes et repères nécessaires restent colorés dans tous les modes.
 
-Ces conditions ciblent les moteurs et ornements concernés. Elles ne promettent
-pas une réduction globale du JavaScript, des octets transférés, de la mémoire,
-de l'énergie ou du CO₂ sur toutes les routes.
+## Contraste et accessibilité
 
-## Géométrie, visibilité et limites des preuves
-
-Les modes conservent la géométrie commune et les contenus utiles; les
-différences de surfaces et contrastes restent soumises aux owners spécialisés.
-Clavier, focus, reflow et mouvement réduit s'appliquent à chaque mode. Le
-contrôle navigateur mesure le contraste du rendu; les éléments dont le rendu
-ne peut pas être échantillonné sont qualifiés, pas déclarés conformes par
-supposition.
-
-Aucun gain de ressources n'est contractuel. Toute comparaison des octets,
-requêtes, stabilité et métriques de rendu doit rester liée au candidat, au
-contenu, au navigateur, à l'état cache et aux conditions d'exécution; des
-ressources servies depuis le cache ou sans taille mesurable restent qualifiées
-comme telles. Aucune économie énergétique, amélioration cognitive ou réduction
-d'empreinte carbone n'est revendiquée.
+Les six combinaisons de mode et thème conservent les contrastes requis, l’indicateur de focus, la navigation clavier et le reflow. Les couleurs des données et des états métier ne sont pas neutralisées avec les surfaces décoratives.
