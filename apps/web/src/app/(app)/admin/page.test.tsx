@@ -102,6 +102,21 @@ describe("/admin selective loading and role boundaries", () => {
     expect(mocks.loadAdminAuditSource).not.toHaveBeenCalled();
   });
 
+  it("does not grant the admin page from a granted role when the active role is benevole", async () => {
+    mocks.getCurrentUserIdentity.mockResolvedValueOnce({
+      userId: "u-admin-active-benevole",
+      role: "admin",
+      activeRole: "benevole",
+    });
+
+    const markup = renderToStaticMarkup(await AdminPage({}));
+
+    expect(markup).toContain('data-testid="access-denied"');
+    expect(mocks.loadAdminSources).not.toHaveBeenCalled();
+    expect(mocks.loadAdminInboxSource).not.toHaveBeenCalled();
+    expect(mocks.loadAdminAuditSource).not.toHaveBeenCalled();
+  });
+
   it("loads only the selected tab source on /admin", async () => {
     await AdminPage({ searchParams: Promise.resolve({ tab: "summary" }) });
     expect(mocks.loadAdminSources).toHaveBeenCalledTimes(1);
@@ -153,5 +168,46 @@ describe("/admin selective loading and role boundaries", () => {
     );
     expect(maxMarkup).toContain('data-testid="admin-max-tools"');
     expect(maxMarkup).toContain("Administration avancée");
+
+    mocks.getCurrentUserIdentity.mockResolvedValueOnce({
+      userId: "u-max-active-admin",
+      role: "max",
+      activeRole: "admin",
+    });
+    const grantedMaxActiveAdminMarkup = renderToStaticMarkup(
+      await AdminPage({ searchParams: Promise.resolve({ tab: "advanced" }) }),
+    );
+    expect(grantedMaxActiveAdminMarkup).not.toContain('data-testid="admin-max-tools"');
+  });
+
+  it("keeps administrative tool entry points available to admin and max", async () => {
+    const adminMarkup = renderToStaticMarkup(
+      await AdminPage({ searchParams: Promise.resolve({ tab: "tools" }) }),
+    );
+    for (const href of [
+      "/admin/quiz-bank",
+      "/admin/services",
+      "/admin/forms",
+      "/admin/gamification/xp-audit",
+      "/admin/relations-institutionnelles",
+      "/partners/dashboard",
+    ]) {
+      expect(adminMarkup).toContain(`href="${href}"`);
+    }
+    expect(adminMarkup).not.toContain('href="/admin/godmode"');
+    expect(adminMarkup).not.toContain('href="/admin/brigade-verte"');
+
+    mocks.getCurrentUserIdentity.mockResolvedValueOnce({
+      userId: "u-max",
+      role: "max",
+      activeRole: "max",
+    });
+    const maxMarkup = renderToStaticMarkup(
+      await AdminPage({ searchParams: Promise.resolve({ tab: "tools" }) }),
+    );
+    expect(maxMarkup).toContain('href="/admin/forms"');
+    expect(maxMarkup).toContain('href="/partners/dashboard"');
+    expect(maxMarkup).not.toContain('href="/admin/godmode"');
+    expect(maxMarkup).not.toContain('href="/admin/brigade-verte"');
   });
 });

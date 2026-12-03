@@ -26,7 +26,7 @@ const EXPECTED_PROFILE_ACTIONS: Record<AppProfile, readonly string[]> = {
   scientifique: ["/reports", "/sections/open-data", "/methodologie", "/prints/report"],
   entreprise: [SPONSOR_PORTAL_ROUTE, "/sections/annuaire", "/sections/funding", "/reports"],
   elu: ["/sections/elus", "/reports", "/actions/map", "/prints/report"],
-  admin: [ADMIN_ROUTE, "/reports", ADMIN_GODMODE_ROUTE, DASHBOARD_ROUTE],
+  admin: [ADMIN_ROUTE, "/reports", DASHBOARD_ROUTE],
   max: [ADMIN_GODMODE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE, "/prints/report"],
 };
 
@@ -105,9 +105,9 @@ describe("profile quick access", () => {
       const actions = getProfileActions(profile);
       const hrefs = actions.map((action) => action.href);
 
-      expect(actions).toHaveLength(4);
+      expect(actions).toHaveLength(EXPECTED_PROFILE_ACTIONS[profile].length);
       expect(hrefs).toEqual(EXPECTED_PROFILE_ACTIONS[profile]);
-      expect(new Set(hrefs).size).toBe(4);
+      expect(new Set(hrefs).size).toBe(EXPECTED_PROFILE_ACTIONS[profile].length);
     });
   });
 });

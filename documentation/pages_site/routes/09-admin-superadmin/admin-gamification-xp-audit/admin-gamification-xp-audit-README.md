@@ -36,6 +36,11 @@
 - **Captures attendues** : desktop, mobile
 - **Priorité de correction** : moyenne
 
+## Point d'accès
+
+Les profils actifs `admin` et `max` ouvrent XP Audit depuis
+`/admin?tab=tools`. `checkAdminAccess()` garde également l'accès direct.
+
 ## Références legacy
 
 - Aucun fichier legacy dédié.

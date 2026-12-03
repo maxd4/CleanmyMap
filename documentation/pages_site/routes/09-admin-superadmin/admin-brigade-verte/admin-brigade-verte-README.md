@@ -17,7 +17,7 @@ Rechercher les actions éligibles à la qualification administrative « Quartier
 
 ## Points d'entrée et vues
 
-- URL directe autorisée ; présence dans un menu à vérifier.
+- CTA « Brigade Verte » dans Administration avancée (`/admin?tab=advanced`), visible uniquement avec le rôle actif `max` ; URL directe protégée par `checkCreatorAccess()`.
 - Retour depuis [le détail de qualification](../admin-brigade-verte-action/admin-brigade-verte-action-README.md).
 - Vue de recherche unique, paramètres GET `query`, `date` et `page`. Pagination de dix résultats, critères conservés dans les liens précédent/suivant.
 

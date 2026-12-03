@@ -326,7 +326,6 @@ Feedback, mais ne fait pas partie de ce bloc.
 | `/sections/feedback` | [Idées et problèmes](./routes/04-reseau-discussions/feedback/feedback-README.md) | `public-visible` | pink | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/actors` | [Réseau engagé](./routes/04-reseau-discussions/actors/actors-README.md) | `public-visible` | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/trash-spotter` | [Suivi Trash Spotter](./routes/04-reseau-discussions/trash-spotter/trash-spotter-README.md) | `auth-blur-gate` ; consultation/monitoring secondaire, sans formulaire de création | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
-| `/partners/dashboard` | [Annuaire partenaires](./routes/04-reseau-discussions/partners-dashboard/partners-dashboard-README.md) | `protected` | partenaires / réseau | `apps/web/src/app/(app)/partners/dashboard/page.tsx` |
 | `/partners/onboarding` | [Onboarding partenaire](./routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md) | `protected` | partenaires / réseau | `apps/web/src/app/(app)/partners/onboarding/page.tsx` |
 
 ### Alias et redirections Réseau
@@ -403,14 +402,15 @@ figurent pas et le pattern ne possède donc pas de fiche de page propre.
 
 | Route | Fiche | Accès | Source |
 |---|---|---|---|
-| `/admin` | [Administration](./routes/09-admin-superadmin/admin/admin-README.md) | `protected` + permissions internes | `apps/web/src/app/(app)/admin/page.tsx` |
+| `/admin` | [Administration](./routes/09-admin-superadmin/admin/admin-README.md) | `admin-like` ; rôle actif admin ou max | `apps/web/src/app/(app)/admin/page.tsx` |
 | `/admin/forms` | [Administration des formulaires](./routes/09-admin-superadmin/admin-forms/admin-forms-README.md) | `admin-like` ; capacité `canAccessAdminPage` | `apps/web/src/app/(app)/admin/forms/page.tsx` |
-| `/admin/gamification/xp-audit` | [XP Audit](./routes/09-admin-superadmin/admin-gamification-xp-audit/admin-gamification-xp-audit-README.md) | `protected` + permissions internes | `apps/web/src/app/admin/gamification/xp-audit/page.tsx` |
+| `/admin/gamification/xp-audit` | [XP Audit](./routes/09-admin-superadmin/admin-gamification-xp-audit/admin-gamification-xp-audit-README.md) | `admin-like` ; `checkAdminAccess()` | `apps/web/src/app/admin/gamification/xp-audit/page.tsx` |
 | `/admin/godmode` | [Administration avancée](./routes/09-admin-superadmin/admin-godmode/admin-godmode-README.md) | `max-only` | `apps/web/src/app/(app)/admin/godmode/page.tsx` |
 | `/admin/quiz-bank` | [Banque de quiz](./routes/09-admin-superadmin/admin-quiz-bank/admin-quiz-bank-README.md) | `admin-like` | `apps/web/src/app/(app)/admin/quiz-bank/page.tsx` |
 | `/admin/services` | [Administration des services](./routes/09-admin-superadmin/admin-services/admin-services-README.md) | `protected` + permissions internes | `apps/web/src/app/(app)/admin/services/page.tsx` |
 | `/admin/organizations` | [Mandats des organisations](./routes/09-admin-superadmin/admin-organizations/admin-organizations-README.md) | `admin-like` ; capacité canAccessAdminPage | `apps/web/src/app/admin/organizations/page.tsx` |
 | `/admin/relations-institutionnelles` | [Relations institutionnelles](./routes/09-admin-superadmin/admin-relations-institutionnelles/admin-relations-institutionnelles-README.md) | `admin-like` ; capacité canAccessAdminPage | `apps/web/src/app/admin/relations-institutionnelles/page.tsx` |
+| `/partners/dashboard` | [Revue des partenaires](./routes/09-admin-superadmin/partners-dashboard/partners-dashboard-README.md) | `admin-like` ; `requireAdminAccess()` | `apps/web/src/app/(app)/partners/dashboard/page.tsx` |
 | `/admin/brigade-verte` | [Administration Brigade Verte](./routes/09-admin-superadmin/admin-brigade-verte/admin-brigade-verte-README.md) | `max-only` ; checkCreatorAccess | `apps/web/src/app/admin/brigade-verte/page.tsx` |
 | `/admin/brigade-verte/[actionId]` | [Décision de qualification Brigade Verte](./routes/09-admin-superadmin/admin-brigade-verte-action/admin-brigade-verte-action-README.md) | `max-only` ; checkCreatorAccess | `apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx` |
 

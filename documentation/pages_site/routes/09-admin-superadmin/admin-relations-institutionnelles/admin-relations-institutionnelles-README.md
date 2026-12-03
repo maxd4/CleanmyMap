@@ -17,7 +17,7 @@ Suivi privé des relations institutionnelles et revue de leurs faits et preuves.
 
 ## Points d'entrée et vues
 
-- URL directe autorisée ; point d'entrée depuis le menu ou un autre écran non établi lors de cette lecture statique.
+- Accès direct et CTA « Relations institutionnelles » dans `/admin?tab=tools` pour les rôles actifs `admin` et `max`.
 - Une vue tabulaire, avec détail dépliable de l'identité publique ; pas d'onglet URL identifié.
 - CTA « Mandats des organisations » vers [la revue des mandats](../admin-organizations/admin-organizations-README.md).
 

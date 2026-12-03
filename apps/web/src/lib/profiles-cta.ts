@@ -228,14 +228,6 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
     },
     additionalActions: [
       {
-        href: ADMIN_GODMODE_ROUTE,
-        label: { fr: "Contrôle système", en: "System control" },
-        description: {
-          fr: "Ouvrir l'arbitrage et les outils sensibles",
-          en: "Open arbitration and sensitive tools",
-        },
-      },
-      {
         href: DASHBOARD_ROUTE,
         label: { fr: "Santé du site", en: "Site health" },
         description: {

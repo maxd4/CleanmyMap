@@ -14,6 +14,7 @@ export async function AdminMaxTools({ displayName, identity }: { displayName: st
         <p className="text-sm cmm-text-secondary">Compte actif : {displayName}. Accès aux outils sensibles selon les contrôles existants.</p>
         <div className="flex flex-wrap gap-2">
           <CmmButton href={ADMIN_GODMODE_ROUTE} tone="important">Contrôle système</CmmButton>
+          <CmmButton href="/admin/brigade-verte" tone="secondary">Brigade Verte</CmmButton>
           <CmmButton href="/admin/services" tone="secondary">Services et santé</CmmButton>
           <CmmButton href="/api/health" tone="secondary">État des endpoints</CmmButton>
           <CmmButton href="/reports" tone="secondary">Rapports d’impact</CmmButton>

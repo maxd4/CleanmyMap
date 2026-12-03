@@ -15,6 +15,15 @@ L’inventaire exhaustif des routes canoniques, alias et fiches est tenu dans
 
 ## Points d'accès particuliers
 
+Depuis `/admin?tab=tools`, les profils actifs `admin` et `max` retrouvent les
+accès Feature flags, XP Audit, Relations institutionnelles, Revue des
+partenaires, Banque de quiz et Services & santé. La Revue des partenaires
+reste protégée côté serveur par `requireAdminAccess()` ; le lien ne donne
+aucune capacité aux partenaires ordinaires.
+
+L'onglet `/admin?tab=advanced` et ses CTA Contrôle système et Brigade Verte
+sont réservés au rôle actif `max`.
+
 ### Banque de quiz
 
 La page `/admin/quiz-bank` exige exactement le rôle :
@@ -27,7 +36,8 @@ Un utilisateur non connecté ou d'un autre rôle reçoit `notFound()`.
 
 ### Godmode
 
-`/admin/godmode` reste réservé au profil `max`.
+`/admin/godmode` reste réservé au profil actif `max` et son CTA apparaît dans
+Administration avancée.
 
 ## Snapshots
 

@@ -20,7 +20,7 @@ import { ActionsReportPanel } from "@/components/reports/actions-report-panel";
 import { CmmPageLayout, CmmSectionGroup } from "@/components/ui/cmm-section";
 import { PageHeader } from "@/components/ui/page-header";
 import { canUseSupabaseServerPersistence } from "@/lib/persistence/runtime-store";
-import { buildProfileRoute, ADMIN_GODMODE_ROUTE } from "@/lib/accueil-pilotage-routes";
+import { buildProfileRoute } from "@/lib/accueil-pilotage-routes";
 import { getProfileLabel, getSwitchableProfiles, type AppProfile } from "@/lib/profiles";
 import { resolvePageFamily } from "@/lib/ui/page-families";
 import { buildAdminAlert, buildAdminMetricItems, buildModerationBlockSummaries, loadAdminSources } from "@/lib/admin/admin-dashboard-contract";
@@ -83,14 +83,36 @@ export function AdminPageContent({
       iconClassName: "text-sky-700",
     },
     {
-      id: "system-control",
+      id: "feature-flags",
+      icon: "Settings",
+      title: "Feature flags",
+      description: "Piloter les flags consommés par les parcours actifs.",
+      href: "/admin/forms",
+      badge: "Configuration",
+    },
+    {
+      id: "xp-audit",
       icon: "Activity",
-      title: "Contrôle système",
-      description: "Ouvrir l’arbitrage et les outils sensibles.",
-      href: ADMIN_GODMODE_ROUTE,
-      badge: "Supervision",
-      iconWrapClassName: "bg-violet-100 text-violet-700 border-violet-200/60",
-      iconClassName: "text-violet-700",
+      title: "XP Audit",
+      description: "Consulter le journal technique des variations d’expérience.",
+      href: "/admin/gamification/xp-audit",
+      badge: "Audit",
+    },
+    {
+      id: "institutional-relations",
+      icon: "ShieldCheck",
+      title: "Relations institutionnelles",
+      description: "Examiner les relations et leurs faits documentés.",
+      href: "/admin/relations-institutionnelles",
+      badge: "Relations",
+    },
+    {
+      id: "partner-review",
+      icon: "Inbox",
+      title: "Revue des partenaires",
+      description: "Examiner les demandes et les fiches partenaires persistées.",
+      href: "/partners/dashboard",
+      badge: "Revue",
     },
   ];
 

@@ -38,6 +38,12 @@
 - **Captures attendues** : desktop, mobile
 - **Priorité de correction** : moyenne
 
+## Point d'accès
+
+Les profils actifs `admin` et `max` atteignent Feature flags depuis
+`/admin?tab=tools`. Le garde serveur `checkAdminAccess()` reste obligatoire
+sur l'URL directe.
+
 
 
 

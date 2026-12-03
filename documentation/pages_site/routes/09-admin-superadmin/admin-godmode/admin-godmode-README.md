@@ -37,6 +37,12 @@
 - **Captures attendues** : desktop, mobile
 - **Priorité de correction** : moyenne
 
+## Point d'accès
+
+Le CTA « Contrôle système » est placé dans l'onglet Administration avancée
+de `/admin`, rendu uniquement lorsque le rôle actif est `max`. L'accès direct
+conserve sa garde max côté serveur.
+
 
 
 

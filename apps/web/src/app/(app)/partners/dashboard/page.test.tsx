@@ -157,6 +157,18 @@ describe("/partners/dashboard persisted governance contract", () => {
     expect(mocks.listPublishedSpogomiPartnerImpacts).not.toHaveBeenCalled();
   });
 
+  it("keeps ordinary partner accounts out of the admin-like governance surface", async () => {
+    mocks.getSafeAuthSession.mockResolvedValue({ userId: "partner-1", clerkReachable: true });
+    mocks.requireAdminAccess.mockResolvedValue({ ok: false, status: 403, error: "Forbidden" });
+
+    const markup = renderToStaticMarkup(await PartnersDashboardPage());
+
+    expect(markup).toContain("Accès de gouvernance refusé");
+    expect(markup).not.toContain("Gouvernance des partenariats");
+    expect(mocks.listPublishedPartnerAnnuaireEntries).not.toHaveBeenCalled();
+    expect(mocks.countPartnerOnboardingRequests).not.toHaveBeenCalled();
+  });
+
   it("keeps visitors in a connection state without reading governance data", async () => {
     mocks.getSafeAuthSession.mockResolvedValue({ userId: null, clerkReachable: true });
     mocks.requireAdminAccess.mockResolvedValue({ ok: false, status: 401, error: "Unauthorized" });

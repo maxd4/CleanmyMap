@@ -1,4 +1,4 @@
-# Gouvernance des partenariats
+# Revue des partenaires
 
 ## Fiche canonique
 
@@ -9,8 +9,9 @@
 - `apps/web/src/lib/partners/onboarding-requests-store.ts`
 - `apps/web/src/lib/partners/annuaire-types.ts`
 - **Type fonctionnel** : page de réseau
-- **Famille / bloc fonctionnel** : Réseau & Discussions (bloc)
-- **Statut** : protégé
+- **Famille documentaire** : `09-admin-superadmin` (Admin & Super-admin)
+- **Famille visuelle** : Réseau & Discussions (bloc)
+- **Statut** : `admin-like`
 - **Contexte nécessaire** : Compte connecté avec la capacité effective `ACTIVE_ROLE=admin` ou `ACTIVE_ROLE=max`
 - **Complétion du compte** : Un profil incomplet affiche un rappel non bloquant ; les droits de gouvernance des fiches restent contrôlés séparément.
 - **Objectif utilisateur principal** : Piloter la revue des demandes et des fiches partenaires à partir de données réellement persistées.
@@ -43,6 +44,13 @@
 
 
 ## États à documenter
+
+## Point d'accès
+
+Les rôles actifs `admin` et `max` ouvrent cette revue depuis le CTA « Revue
+des partenaires » dans `/admin?tab=tools`. Le garde serveur
+`requireAdminAccess()` reste appliqué avant toute lecture privilégiée ; les
+partenaires ordinaires ne disposent d'aucun accès à cette interface.
 
 - **loading** : fond `slate`, skeletons sobres, loader discret, même largeur et mêmes espacements que les autres états.
 - **empty state** : fond `slate` doux, ton encourageant, CTA utile unique.
