@@ -1,11 +1,11 @@
 begin;
 select plan(27);
 
-select ok(has_column('public', 'action_attendance_teams', 'planning_structure_key'), 'teams retain a stable originating structure');
-select ok(has_column('public', 'action_attendance_teams', 'planning_team_ordinal'), 'automatically generated teams retain their ordinal');
+select has_column('public', 'action_attendance_teams', 'planning_structure_key', 'teams retain a stable originating structure');
+select has_column('public', 'action_attendance_teams', 'planning_team_ordinal', 'automatically generated teams retain their ordinal');
 select ok(has_function_privilege('service_role', 'public.mutate_action_attendance_team_composition(uuid, text, uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'only the authorized server invokes transactional composition mutations');
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_attendance_team_composition(uuid, text, uuid, text, uuid, jsonb, jsonb)', 'EXECUTE'), 'browser roles cannot invoke transactional composition mutations');
-select ok(has_table('public', 'private_profile_demographic_preferences'), 'personal demographic preferences have a private canonical table');
+select has_table('public', 'private_profile_demographic_preferences', 'personal demographic preferences have a private canonical table');
 select ok(not has_table_privilege('authenticated', 'public.private_profile_demographic_preferences', 'SELECT'), 'authenticated browser roles cannot read personal demographic preferences directly');
 select ok(not has_table_privilege('authenticated', 'public.action_attendance_demographic_share_consents', 'SELECT'), 'action share consent is not directly readable by browser roles');
 

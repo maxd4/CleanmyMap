@@ -1,7 +1,7 @@
 begin;
 select plan(26);
 
-select ok(has_column('public', 'action_attendance_team_members', 'is_leader'), 'team leadership is a property of each canonical membership');
+select has_column('public', 'action_attendance_team_members', 'is_leader', 'team leadership is a property of each canonical membership');
 select ok(has_function_privilege('service_role', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can update team leadership');
 select ok(not has_function_privilege('authenticated', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'browser roles cannot update team leadership directly');
 select ok(has_function_privilege('service_role', 'public.set_action_attendance_entry_forecast_coorganizer(uuid, text, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can persist anonymous forecast coorganization');

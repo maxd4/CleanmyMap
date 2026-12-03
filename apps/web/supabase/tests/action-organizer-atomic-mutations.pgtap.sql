@@ -1,7 +1,7 @@
 begin;
 select plan(24);
 
-select ok(has_table('public', 'action_organizer_mutation_audit'), 'individual organizer mutations have a private audit owner');
+select has_table('public', 'action_organizer_mutation_audit', 'individual organizer mutations have a private audit owner');
 select ok(has_function_privilege('service_role', 'public.mutate_action_organizer(uuid,text,text,text,text,uuid,text)', 'EXECUTE'), 'only the service role can execute organizer mutations');
 select ok(not has_function_privilege('authenticated', 'public.mutate_action_organizer(uuid,text,text,text,text,uuid,text)', 'EXECUTE'), 'authenticated callers cannot bypass the server authorization boundary');
 select ok(has_function_privilege('service_role', 'public.set_action_attendance_entry_forecast_coorganizer(uuid,text,text,uuid,uuid,boolean,integer)', 'EXECUTE'), 'anonymous forecast coorganization uses the authorized transactional RPC');

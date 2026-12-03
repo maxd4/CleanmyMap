@@ -210,6 +210,20 @@ function proofPhase(value) {
   return phase ? { phase } : {};
 }
 
+function proofLocation(value) {
+  const text = String(value ?? "");
+  const internalPosition = text.match(/\bINTERNAL\s+POSITION\s*:\s*(\d+)\b/i)?.[1];
+  const position = internalPosition ? undefined : text.match(/\bPOSITION\s*:\s*(\d+)\b/i)?.[1];
+  const line = text.match(/^\s*LINE\s+(\d+)\s*:/im)?.[1];
+  const functionContext = text.match(/\bPL\/pgSQL function\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*)\s*\([^\r\n)]*\)\s+line\s+(\d+)\b/i);
+  return {
+    ...(position ? { position: Number(position) } : {}),
+    ...(internalPosition ? { internalPosition: Number(internalPosition) } : {}),
+    ...(line ? { line: Number(line) } : {}),
+    ...(functionContext ? { contextRoutine: functionContext[1].toLowerCase(), functionLine: Number(functionContext[2]) } : {}),
+  };
+}
+
 function pgTapFailureAssertions(value) {
   const numbers = [...String(value ?? "").matchAll(/^\s*not ok\s+(\d+)\b/gim)]
     .map((match) => Number(match[1]))
@@ -270,14 +284,33 @@ export function sanitizeProofFailureExcerpt(output) {
     const constraint = line.match(/\bPROOF_CONSTRAINT=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
     const errorCode = line.match(/\bPROOF_ERROR_CODE=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
     const routine = line.match(/\bPROOF_ROUTINE=([a-z0-9_.-]{1,64})\b/i)?.[1]?.toLowerCase();
+    const internalPosition = line.match(/\bINTERNAL\s+POSITION\s*:\s*(\d+)\b/i)?.[1];
+    const position = internalPosition ? undefined : line.match(/\bPOSITION\s*:\s*(\d+)\b/i)?.[1];
+    const sourceLine = line.match(/^\s*LINE\s+(\d+)\s*:/i)?.[1];
+    const functionContext = line.match(/\bPL\/pgSQL function\s+((?:[a-z_][a-z0-9_$]*\.)?[a-z_][a-z0-9_$]*)\s*\([^\r\n)]*\)\s+line\s+(\d+)\b/i);
+    const location = internalPosition
+      ? ` INTERNAL_POSITION=${internalPosition}`
+      : position
+        ? ` POSITION=${position}`
+        : functionContext
+          ? ` ROUTINE=${functionContext[1].toLowerCase()} FUNCTION_LINE=${functionContext[2]}`
+          : sourceLine
+            ? ` LINE=${sourceLine}`
+            : "";
     const expectedErrorAssertion = /\bPROOF_EXPECTED_ERROR_ASSERTION=1\b/i.test(line);
-    if (phase && sqlstate && expectedErrorAssertion) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_EXPECTED_ERROR_ASSERTION=1`;
-    if (phase && sqlstate && constraint && errorCode && routine) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint} PROOF_ERROR_CODE=${errorCode} PROOF_ROUTINE=${routine}`;
-    if (phase && sqlstate && constraint) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint}`;
-    if (phase && sqlstate && errorCode) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_ERROR_CODE=${errorCode}`;
-    if (phase && sqlstate) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate}`;
-    if (phase) return `PROOF_PHASE=${phase}`;
+    if (phase && sqlstate && expectedErrorAssertion) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_EXPECTED_ERROR_ASSERTION=1${location}`;
+    if (phase && sqlstate && constraint && errorCode && routine) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint} PROOF_ERROR_CODE=${errorCode} PROOF_ROUTINE=${routine}${location}`;
+    if (phase && sqlstate && constraint) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint}${location}`;
+    if (phase && sqlstate && errorCode) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate} PROOF_ERROR_CODE=${errorCode}${location}`;
+    if (phase && sqlstate) return `PROOF_PHASE=${phase} SQLSTATE=${sqlstate}${location}`;
+    if (phase) return `PROOF_PHASE=${phase}${location}`;
+    if (sqlstate && internalPosition) return `SQLSTATE=${sqlstate} INTERNAL_POSITION=${internalPosition}`;
+    if (sqlstate && position) return `SQLSTATE=${sqlstate} POSITION=${position}`;
     if (sqlstate) return `SQLSTATE=${sqlstate}`;
+    if (internalPosition) return `INTERNAL_POSITION=${internalPosition}`;
+    if (position) return `POSITION=${position}`;
+    if (functionContext) return `ROUTINE=${functionContext[1].toLowerCase()} FUNCTION_LINE=${functionContext[2]}`;
+    if (sourceLine) return `LINE=${sourceLine}`;
     const assertion = line.match(/^\s*not ok\s+(\d+)\b/i);
     if (assertion) return `not ok ${assertion[1]}`;
     const counts = line.match(/\bFiles\s*=\s*(\d+)\s*,\s*Tests\s*=\s*(\d+)/i);
@@ -703,10 +736,11 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
     const failure = classifyProofFailure({ ...result, diagnostic: sanitizeProofFailureExcerpt(result.output) });
-    record.failure = { ...failure, ...proofPhase(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
+    record.failure = { ...failure, ...proofPhase(result.output), ...proofLocation(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
     if (record.category === "PGTAP") record.counts = pgTapCounts(result.output, record.expectedAssertions ?? null);
     const phase = proofPhase(result.output).phase;
-    record.reason = `step=${record.category ?? "SQL_PROOF"}; command exited with ${result.code}${result.signal ? ` (${result.signal})` : ""}${result.timedOut ? "; timeout=true" : ""}${result.outputTruncated ? "; output_truncated=true" : ""}; category=${failure.category}; origin=${failure.origin}${failure.sqlstate ? `; sqlstate=${failure.sqlstate}` : ""}${phase ? `; phase=${phase}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(result.output)}`;
+    const location = proofLocation(result.output);
+    record.reason = `step=${record.category ?? "SQL_PROOF"}; command exited with ${result.code}${result.signal ? ` (${result.signal})` : ""}${result.timedOut ? "; timeout=true" : ""}${result.outputTruncated ? "; output_truncated=true" : ""}; category=${failure.category}; origin=${failure.origin}${failure.sqlstate ? `; sqlstate=${failure.sqlstate}` : ""}${phase ? `; phase=${phase}` : ""}${location.position ? `; position=${location.position}` : ""}${location.internalPosition ? `; internal_position=${location.internalPosition}` : ""}${location.line ? `; line=${location.line}` : ""}${location.functionLine ? `; function_line=${location.functionLine}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(result.output)}`;
     throw new Error(record.reason);
   }
   try {
@@ -725,9 +759,10 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
     const diagnostic = error instanceof Error ? error.message : String(error);
-    record.failure = { ...classifyProofFailure({ ...result, diagnostic }), ...proofPhase(`${result.output}\n${diagnostic}`), ...proofConstraint(`${result.output}\n${diagnostic}`), ...proofErrorCode(`${result.output}\n${diagnostic}`), ...proofRoutine(`${result.output}\n${diagnostic}`), ...proofExpectedErrorAssertion(`${result.output}\n${diagnostic}`), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
+    record.failure = { ...classifyProofFailure({ ...result, diagnostic }), ...proofPhase(`${result.output}\n${diagnostic}`), ...proofLocation(`${result.output}\n${diagnostic}`), ...proofConstraint(`${result.output}\n${diagnostic}`), ...proofErrorCode(`${result.output}\n${diagnostic}`), ...proofRoutine(`${result.output}\n${diagnostic}`), ...proofExpectedErrorAssertion(`${result.output}\n${diagnostic}`), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
     if (record.category === "PGTAP") record.counts = pgTapCounts(result.output, record.expectedAssertions ?? null);
-    record.reason = `step=${record.category ?? "SQL_PROOF"}; category=${record.failure.category}; origin=${record.failure.origin}${record.failure.sqlstate ? `; sqlstate=${record.failure.sqlstate}` : ""}${record.failure.phase ? `; phase=${record.failure.phase}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(`${result.output}\n${diagnostic}`)}`;
+    const location = proofLocation(`${result.output}\n${diagnostic}`);
+    record.reason = `step=${record.category ?? "SQL_PROOF"}; category=${record.failure.category}; origin=${record.failure.origin}${record.failure.sqlstate ? `; sqlstate=${record.failure.sqlstate}` : ""}${record.failure.phase ? `; phase=${record.failure.phase}` : ""}${location.position ? `; position=${location.position}` : ""}${location.internalPosition ? `; internal_position=${location.internalPosition}` : ""}${location.line ? `; line=${location.line}` : ""}${location.functionLine ? `; function_line=${location.functionLine}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(`${result.output}\n${diagnostic}`)}`;
     throw new Error(record.reason);
   }
 }
