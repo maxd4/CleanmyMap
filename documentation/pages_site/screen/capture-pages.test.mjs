@@ -139,6 +139,7 @@ test("the close-cookie-banner action uses the shared rejection flow", async () =
 
 test("capture routes load from the canonical pages-site index", () => {
   assert.ok(screenCaptureRoutes.some(({ route }) => route === "/"));
+  assert.ok(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents"));
   assert.ok(screenCaptureRoutes.length > 0);
   assert.equal(screenCaptureRoutes.every(({ family, slug, outputPath }) => family && slug && outputPath), true);
   assert.deepEqual(

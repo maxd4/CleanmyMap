@@ -236,6 +236,7 @@ Il n'existe actuellement aucune page canonique `/learn`. Les pages
 ## Agir
 
 | `/spogomi` | [Découverte SPOGOMI](./routes/02-agir/spogomi/spogomi-README.md) | `public-visible` ; événements explicitement publiés | agir | `apps/web/src/app/(app)/spogomi/page.tsx` |
+| `/spogomi/reglements-documents` | [Règlements et documents SPOGOMI](./routes/02-agir/spogomi-reglements-documents/spogomi-reglements-documents-README.md) | `public-visible` ; bibliothèque de référence indexable, progression personnelle adaptée à la session | agir | `apps/web/src/app/(app)/spogomi/reglements-documents/page.tsx` |
 | `/spogomi/demonstration/cachan` | [Démonstration SPOGOMI Cachan](./routes/02-agir/spogomi-demonstration/spogomi-demonstration-README.md) | `public-visible` ; fixture synthétique en lecture seule, non officielle | agir | `apps/web/src/app/(app)/spogomi/demonstration/cachan/page.tsx` |
 | `/spogomi/[eventSlug]` | [Événement SPOGOMI](./routes/02-agir/spogomi-event/spogomi-event-README.md) | `public-visible` ; projection publiée bornée | agir | `apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx` |
 | `/spogomi/mes-evenements` | [Mes événements SPOGOMI](./routes/02-agir/spogomi-events/spogomi-events-README.md) | `protected` ; événements filtrés par les relations événementielles vérifiées et un parcours strictement validé | agir | `apps/web/src/app/(app)/spogomi/mes-evenements/page.tsx` |
