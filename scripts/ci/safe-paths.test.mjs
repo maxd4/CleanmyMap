@@ -111,10 +111,12 @@ test("refuses to delete a foreign replacement while retaining its contents", (t)
     catch (error) { t.skip(`symlink fixtures unavailable on this platform: ${error.message}`); return; }
     const expected = fs.lstatSync(target);
     fs.renameSync(target, `${target}.original`);
-    fs.writeFileSync(target, "replacement resource\n");
+    const replacementDescriptor = fs.openSync(target, "wx", 0o600);
+    try { fs.writeFileSync(replacementDescriptor, "replacement resource\n", "utf8"); }
+    finally { fs.closeSync(replacementDescriptor); }
     assert.equal(unlinkIfUnchangedSync(target, expected, { label: "test resource", allowSymlink: true }), false);
-    assert.equal(fs.readFileSync(target, "utf8"), "replacement resource\n");
-    assert.equal(fs.readFileSync(foreign, "utf8"), "foreign resource\n");
+    assert.equal(readFileNoFollowSync(target).bytes.toString(), "replacement resource\n");
+    assert.equal(readFileNoFollowSync(foreign).bytes.toString(), "foreign resource\n");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

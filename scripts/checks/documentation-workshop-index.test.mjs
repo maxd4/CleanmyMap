@@ -8,6 +8,19 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const actionGuide = "documentation/pages_site/routes/02-agir/actions-new/actions-new-README.md";
 const workshopIndex = "documentation/plans/ateliers-sensibilisation/README.md";
 const resourceIndex = "documentation/plans/ateliers-sensibilisation/ressources/README.md";
+const privateGoogleDocumentHostnames = new Set(["docs.google.com", "drive.google.com"]);
+
+function containsPrivateGoogleDocumentUrl(content) {
+  for (const match of content.matchAll(/(?:https?:)?\/\/[^\s<>"']+/gi)) {
+    try {
+      const url = new URL(match[0], "https://url-check.invalid");
+      if (privateGoogleDocumentHostnames.has(url.hostname.toLowerCase())) return true;
+    } catch {
+      // Invalid URL text is not a private Google Docs or Drive link.
+    }
+  }
+  return false;
+}
 
 function readRepositoryFile(relativePath) {
   return fs.readFileSync(path.join(repositoryRoot, relativePath), "utf8");
@@ -47,6 +60,29 @@ test("le catalogue contient les 20 concepts numérotés et leurs frontières act
   assert.match(workshops, /PLAN \/ INVENTAIRE PRODUIT/);
 });
 
+test("détecte les liens Google Docs/Drive sans rejeter les domaines imitateurs", () => {
+  for (const link of [
+    "https://docs.google.com/document/d/private-id/edit",
+    "https://drive.google.com/file/d/private-id/view",
+    "[document privé](https://docs.google.com/document/d/private-id/edit)",
+    "Voir https://drive.google.com/drive/folders/private-id pour le dossier.",
+    "//docs.google.com/document/d/private-id/edit",
+    "HTTPS://DRIVE.GOOGLE.COM/file/d/private-id/view",
+  ]) {
+    assert.equal(containsPrivateGoogleDocumentUrl(link), true, link);
+  }
+
+  for (const link of [
+    "https://docs.google.com.evil.example/document/d/fake/edit",
+    "https://drive.google.com.attacker.example/file/d/fake/view",
+    "https://evil-docs.google.com/document/d/fake/edit",
+    "https://google.com/drive/folders/public-id",
+    "https://example.com/?next=https://docs.google.com.evil.example/",
+  ]) {
+    assert.equal(containsPrivateGoogleDocumentUrl(link), false, link);
+  }
+});
+
 test("l'organisation et les ressources privées ne deviennent pas un catalogue GitHub", () => {
   const folder = path.join(repositoryRoot, "documentation/plans/ateliers-sensibilisation");
   assert.deepEqual(fs.readdirSync(folder).sort(), ["04-quiz-et-petit-bac.md", "README.md", "ressources"]);
@@ -54,6 +90,6 @@ test("l'organisation et les ressources privées ne deviennent pas un catalogue G
   const resources = readRepositoryFile(resourceIndex);
   assert.match(resources, /R22.*sans fiche/);
   for (const file of [workshopIndex, resourceIndex, "documentation/plans/ateliers-sensibilisation/04-quiz-et-petit-bac.md"]) {
-    assert.doesNotMatch(readRepositoryFile(file), /(?:docs|drive)\.google\.com\//i);
+    assert.equal(containsPrivateGoogleDocumentUrl(readRepositoryFile(file)), false, file);
   }
 });
