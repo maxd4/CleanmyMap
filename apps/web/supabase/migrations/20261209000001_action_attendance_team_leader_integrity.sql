@@ -48,8 +48,6 @@ declare
   v_existing_team_id uuid;
   v_existing_request jsonb;
   v_request jsonb;
-  v_assignments jsonb;
-  v_revisions jsonb;
   v_result jsonb;
   v_before jsonb;
   v_after jsonb;
@@ -134,6 +132,8 @@ declare
   v_operation text;
   v_existing_request jsonb;
   v_request jsonb;
+  v_assignments jsonb;
+  v_revisions jsonb;
   v_result jsonb;
   v_before jsonb;
   v_after jsonb;

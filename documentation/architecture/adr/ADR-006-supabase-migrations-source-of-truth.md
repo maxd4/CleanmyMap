@@ -688,11 +688,13 @@ Le replay isolé du candidat publié `82db2c7` a confirmé que
 `20261209000001_action_attendance_team_leader_integrity.sql` est la première
 migration en échec, avec `SQLSTATE 42601`. Le préfixe précédent de 585
 migrations réussit. La lecture liée de l'historique Supabase confirme que cette
-migration n'est pas enregistrée à distance. Cette exception porte uniquement
-sur la normalisation des validations et du payload d'idempotence de la RPC
-groupée ; elle ne change aucun grant, RLS ni permission de table. Le message
-d'erreur ne fournit pas de position SQL, donc la cause syntaxique précise reste
-à confirmer par le replay complet corrigé.
+migration n'est pas enregistrée à distance. Le job E2E 144584803465
+(run 47198882409) a ensuite établi la cause exacte : `v_assignments` n'est pas
+une variable connue, car `v_assignments` et `v_revisions` étaient déclarées
+dans `set_action_attendance_team_member_leader` mais utilisées par
+`mutate_action_attendance_team_batch`. La correction les déclare dans le bloc
+`DECLARE` de cette dernière fonction. Elle ne réécrit pas les RPC et ne change
+aucun grant, RLS ni permission de table.
 
 La réparation autorise exclusivement le hash ci-dessous avant première
 application. Elle n'autorise ni `migration repair`, ni DDL manuelle, ni
@@ -700,7 +702,23 @@ application distante implicite.
 
 ```text
 20261209000001_BEFORE_HASH: a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3
-20261209000001_AFTER_HASH:  2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a
+20261209000001_AFTER_HASH:  26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934
+```
+
+Correctif préalable à la première application : le job de replay 47198882409
+a localisé le `SQLSTATE 42601` dans `mutate_action_attendance_team_batch` :
+`v_assignments` n'y était pas une variable connue. Les déclarations de
+`v_assignments` et `v_revisions` appartenaient à cette fonction, mais se
+trouvaient dans `set_action_attendance_team_member_leader`. L'historique
+Supabase relu le 3 décembre 2026 ne contient toujours pas cette migration.
+Le replay n'atteint donc aucune migration ultérieure et aucun correctif
+forward-only ne peut être exécuté avant ce blocage. Cette réparation déplace
+uniquement ces déclarations à leur propriétaire et ne change aucun contrat
+d'autorisation.
+
+```text
+20261209000001_CORRECTION_BEFORE_HASH: 2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a
+20261209000001_CORRECTION_AFTER_HASH:  26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934
 ```
 
 ## Interdiction
