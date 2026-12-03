@@ -71,16 +71,27 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 ### R05 — Git partagé et publication
 
-Le travail reste sur `main`; ne pas créer branche, clone ou worktree. Chaque
-lot fonctionnel terminé et conforme est commité et poussé immédiatement sur
-`main`; c'est une obligation de fin de lot. Au début, avant chaque push et
-avant clôture, récupérer `origin/main`, inventorier les commits locaux en
-attente quel qu'en soit l'auteur et les publier s'ils satisfont les contrôles
-essentiels. Le publisher canonique est `npm run publish:main`. Une panne doit
+Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **À la
+fin de chaque lot fonctionnel terminé et conforme, créer un commit et le pousser
+sur `main` : cette étape est obligatoire même si le prompt ne demande pas
+explicitement de commit ou de push.** Ne pas terminer le lot en laissant ses
+changements non commités ou son commit local non publié. Publier chaque lot
+indépendant dès que ses contrôles essentiels passent, sans attendre la fin de
+travaux sans lien. Au début, avant chaque push et avant clôture, récupérer
+`origin/main`, inventorier les commits locaux en attente quel qu'en soit
+l'auteur et les publier s'ils satisfont les contrôles essentiels. Le publisher
+canonique est `npm run publish:main`. Une panne doit
 être corrigée à sa cause; pendant ce temps, publier les lots indépendants
 conformes. Ne pas conditionner la publication à `FULL`, `RELEASE_READY`, à la
 couverture exhaustive, aux audits globaux ou à des corrections hors périmètre.
 Ne jamais réécrire l'historique ou forcer le push.
+
+Si un contrôle essentiel échoue, ne pas contourner le contrôle et ne pas
+présenter le lot comme publié : corriger l'échec, ou signaler explicitement le
+blocage concret et poursuivre les lots indépendants qui restent conformes.
+Un refus de push, un retard distant ou un échec du publisher doit être rapporté
+avec sa preuve et traité avant de déclarer la publication achevée. Avant de
+clôturer, vérifier que le SHA local publié correspond à `origin/main`.
 
 L'attribution est automatique à partir du worktree et des objets Git : tout
 fichier créé, modifié ou supprimé par l'agent dans la conversation appartient
