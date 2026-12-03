@@ -48,6 +48,8 @@ declare
   v_existing_team_id uuid;
   v_existing_request jsonb;
   v_request jsonb;
+  v_assignments jsonb;
+  v_revisions jsonb;
   v_result jsonb;
   v_before jsonb;
   v_after jsonb;
@@ -150,22 +152,31 @@ begin
     or jsonb_typeof(v_expected_revisions) <> 'array' or jsonb_array_length(v_expected_revisions) > 1000 then
     raise exception 'input_invalid' using errcode = '22023';
   end if;
-  if (select count(distinct value->>'entryId') from jsonb_array_elements(p_assignments)) <> jsonb_array_length(p_assignments)
-     or exists (select 1 from jsonb_array_elements(p_assignments) x
-       where coalesce(x->>'entryId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-         or (x ? 'targetTeamId' and x->>'targetTeamId' is not null and x->>'targetTeamId' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'))
-     or exists (select 1 from jsonb_array_elements(v_expected_revisions) r
-       where coalesce(r->>'teamId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-         or coalesce(r->>'revision', '') !~ '^[0-9]+$')) then
+  if exists (
+    select 1 from jsonb_array_elements(p_assignments) as assignment(value)
+    group by value->>'entryId' having count(*) > 1
+  ) then
+    raise exception 'input_invalid' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_assignments) as assignment(value)
+    where coalesce(value->>'entryId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      or (value ? 'targetTeamId' and value->>'targetTeamId' is not null
+        and value->>'targetTeamId' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')) then
+    raise exception 'input_invalid' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_expected_revisions) as expected(value)
+    where coalesce(value->>'teamId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      or coalesce(value->>'revision', '') !~ '^[0-9]+$') then
     raise exception 'input_invalid' using errcode = '22023';
   end if;
 
-  select coalesce(jsonb_agg(jsonb_build_object('entryId', x->>'entryId',
-      'targetTeamId', nullif(x->>'targetTeamId', '')) order by x->>'entryId'), '[]'::jsonb)
-    into v_request from jsonb_array_elements(p_assignments) x;
-  v_request := jsonb_build_object('assignments', v_request, 'expectedRevisions',
-    (select coalesce(jsonb_agg(jsonb_build_object('teamId', r->>'teamId', 'revision', (r->>'revision')::integer)
-      order by r->>'teamId'), '[]'::jsonb) from jsonb_array_elements(v_expected_revisions) r));
+  select coalesce(jsonb_agg(jsonb_build_object('entryId', value->>'entryId',
+      'targetTeamId', nullif(value->>'targetTeamId', '')) order by value->>'entryId'), '[]'::jsonb)
+    into v_assignments from jsonb_array_elements(p_assignments) as assignment(value);
+  select coalesce(jsonb_agg(jsonb_build_object('teamId', value->>'teamId',
+      'revision', (value->>'revision')::integer) order by value->>'teamId'), '[]'::jsonb)
+    into v_revisions from jsonb_array_elements(v_expected_revisions) as expected(value);
+  v_request := jsonb_build_object('assignments', v_assignments, 'expectedRevisions', v_revisions);
 
   perform 1 from public.actions a where a.id = p_action_id for update;
   if not found then raise exception 'action_not_found' using errcode = 'P0002'; end if;

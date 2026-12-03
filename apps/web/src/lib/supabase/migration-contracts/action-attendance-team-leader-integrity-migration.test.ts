@@ -25,7 +25,7 @@ describe("action attendance team leader integrity migration", () => {
   it("binds individual and batch request replays to normalized mutation payloads", () => {
     expect(migration).toContain("'expectedRevision', p_expected_revision");
     expect(migration).toContain("v_existing_request is distinct from v_request");
-    expect(migration).toContain("'assignments', v_request");
+    expect(migration).toContain("'assignments', v_assignments");
     expect(migration).toContain("'expectedRevisions'");
     expect(multipleLeadersTest).toContain("leader retry cannot change its team");
     expect(multipleLeadersTest).toContain("leader retry cannot change its member");

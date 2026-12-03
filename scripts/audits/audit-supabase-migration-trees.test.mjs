@@ -233,6 +233,13 @@ it("approves only the exact repair for the published but unapplied Brigade Verte
   assert.match(source, /4db026bed48cf077d6a0659ae7f780cf3bdabef9129aa05b5e5ab03ca9fa9499/);
 });
 
+it("approves only the isolated pre-application team-leader SQL repair", () => {
+  const source = readFileSync(auditScript, "utf8");
+  assert.match(source, /20261209000001_action_attendance_team_leader_integrity\.sql/);
+  assert.match(source, /2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a/);
+  assert.doesNotMatch(source, /a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3/);
+});
+
 it("normalizes Buffer and UTF-8 string contents before comparing migrations", () => {
   const name = "20260101000000_published.sql";
   assert.deepEqual(

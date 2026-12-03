@@ -682,6 +682,27 @@ distante implicite.
 20261126000006_AFTER_HASH:  7EF08A705EDE9BA2F0FBAAE72E0D02EE245DE156B53B20A6AAC349F5585F34AC
 ```
 
+## Exception de replay pré-application — `20261209000001`
+
+Le replay isolé du candidat publié `82db2c7` a confirmé que
+`20261209000001_action_attendance_team_leader_integrity.sql` est la première
+migration en échec, avec `SQLSTATE 42601`. Le préfixe précédent de 585
+migrations réussit. La lecture liée de l'historique Supabase confirme que cette
+migration n'est pas enregistrée à distance. Cette exception porte uniquement
+sur la normalisation des validations et du payload d'idempotence de la RPC
+groupée ; elle ne change aucun grant, RLS ni permission de table. Le message
+d'erreur ne fournit pas de position SQL, donc la cause syntaxique précise reste
+à confirmer par le replay complet corrigé.
+
+La réparation autorise exclusivement le hash ci-dessous avant première
+application. Elle n'autorise ni `migration repair`, ni DDL manuelle, ni
+application distante implicite.
+
+```text
+20261209000001_BEFORE_HASH: a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3
+20261209000001_AFTER_HASH:  2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a
+```
+
 ## Interdiction
 
 Ne pas maintenir indéfiniment deux copies manuelles sans contrôle de synchronisation.
