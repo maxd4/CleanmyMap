@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { assertSafeDirectoryRoot, assertSafeExternalPath, resolvePathWithinRoot } from "./safe-paths.mjs";
+import { assertSafeDirectoryRoot, assertSafeExternalPath, readFileNoFollow, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-safe-paths-"));
@@ -53,5 +53,87 @@ test("rejects symlinked roots and entries before filesystem access", (t) => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("reads bounded files through one no-follow descriptor and rejects disappeared or linked paths", async (t) => {
+  const root = fixture();
+  const file = path.join(root, "reports", "read.json");
+  const linked = path.join(root, "reports", "linked-read.json");
+  fs.writeFileSync(file, "safe\n");
+  try {
+    assert.equal(readFileNoFollowSync(file, { maxBytes: 16 }).bytes.toString(), "safe\n");
+    assert.equal((await readFileNoFollow(file, { maxBytes: 16 })).bytes.toString(), "safe\n");
+    assert.throws(() => readFileNoFollowSync(file, { maxBytes: 2 }), /exceeds/);
+    assert.throws(() => readFileNoFollowSync(path.join(root, "missing")), (error) => error.code === "ENOENT");
+    try { fs.symlinkSync(file, linked, "file"); }
+    catch (error) { t.skip(`symlink fixtures unavailable on this platform: ${error.message}`); return; }
+    assert.throws(() => readFileNoFollowSync(linked), /symbolic-link|changed while opening/);
+    await assert.rejects(readFileNoFollow(linked), /symbolic-link|changed while opening/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not return data from a path replaced after open", () => {
+  const root = fixture();
+  const file = path.join(root, "reports", "replace.json");
+  const backup = `${file}.original`;
+  const foreign = path.join(root, "foreign.json");
+  fs.writeFileSync(file, "original\n");
+  fs.writeFileSync(foreign, "foreign\n");
+  const lstat = fs.lstatSync;
+  let substituted = false;
+  try {
+    fs.lstatSync = function patchedLstat(candidate, ...args) {
+      if (!substituted && path.resolve(String(candidate)) === file) {
+        substituted = true;
+        fs.renameSync(file, backup);
+        fs.symlinkSync(foreign, file, "file");
+      }
+      return lstat.call(this, candidate, ...args);
+    };
+    assert.throws(() => readFileNoFollowSync(file), /symbolic-link|changed while opening/);
+    assert.equal(fs.readFileSync(foreign, "utf8"), "foreign\n");
+  } finally {
+    fs.lstatSync = lstat;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("refuses to delete a foreign replacement while retaining its contents", (t) => {
+  const root = fixture();
+  const target = path.join(root, "reports", "owned-link");
+  const foreign = path.join(root, "foreign.txt");
+  try {
+    fs.writeFileSync(foreign, "foreign resource\n");
+    try { fs.symlinkSync(foreign, target, "file"); }
+    catch (error) { t.skip(`symlink fixtures unavailable on this platform: ${error.message}`); return; }
+    const expected = fs.lstatSync(target);
+    fs.unlinkSync(target);
+    fs.writeFileSync(target, "replacement resource\n");
+    assert.equal(unlinkIfUnchangedSync(target, expected, { label: "test resource", allowSymlink: true }), false);
+    assert.equal(fs.readFileSync(target, "utf8"), "replacement resource\n");
+    assert.equal(fs.readFileSync(foreign, "utf8"), "foreign resource\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("refuses to delete a foreign directory substituted for an artifact candidate", () => {
+  const root = fixture();
+  const candidate = path.join(root, "reports", "candidate");
+  const foreign = path.join(root, "foreign-candidate");
+  fs.mkdirSync(candidate);
+  fs.mkdirSync(foreign);
+  fs.writeFileSync(path.join(foreign, "keep.txt"), "foreign directory\n");
+  const expected = fs.lstatSync(candidate);
+  try {
+    fs.rmdirSync(candidate);
+    fs.renameSync(foreign, candidate);
+    assert.equal(removeDirectoryIfUnchangedSync(candidate, expected, { label: "test candidate" }), false);
+    assert.equal(fs.readFileSync(path.join(candidate, "keep.txt"), "utf8"), "foreign directory\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

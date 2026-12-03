@@ -2,12 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
-import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "./safe-paths.mjs";
+import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
 export const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
 export const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
+const heldLifecycleLocks = new Set();
 export const CANDIDATE_FAMILIES = Object.freeze({
   PREPUSH: "prepush-candidate",
   PLAYWRIGHT_NEXT: "playwright-next",
@@ -53,11 +54,7 @@ function readLifecycleLock(lockPath) {
   let bytes;
   let owner;
   try {
-    stat = fs.lstatSync(lockPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024) {
-      throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
-    }
-    bytes = fs.readFileSync(lockPath);
+    ({ stat, bytes } = readFileNoFollowSync(lockPath, { maxBytes: 16 * 1024, label: "artifact lifecycle lock" }));
     owner = JSON.parse(bytes.toString("utf8"));
   } catch (error) {
     if (error?.code === "ENOENT") return null;
@@ -147,10 +144,13 @@ function acquireArtifactLifecycleLock(lockPath, owner, { deadline, pollIntervalM
       if (Date.now() - snapshot.stat.mtimeMs < 1_000) {
         throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
       }
-      fs.unlinkSync(lockPath);
+      unlinkIfUnchangedSync(lockPath, snapshot.stat, { label: "orphan artifact lifecycle lock", expectedBytes: snapshot.bytes });
     } finally {
       try {
-        if (fs.readFileSync(recoveryPath, "utf8") === `${recoveryToken}\n`) fs.unlinkSync(recoveryPath);
+        const { bytes, stat } = readFileNoFollowSync(recoveryPath, { maxBytes: 128, label: "artifact lock recovery marker" });
+        if (bytes.toString("utf8") === `${recoveryToken}\n`) {
+          unlinkIfUnchangedSync(recoveryPath, stat, { label: "artifact lock recovery marker", expectedBytes: bytes });
+        }
       } catch (error) { if (error?.code !== "ENOENT") throw error; }
     }
   }
@@ -171,16 +171,26 @@ export function withArtifactLifecycleLock(repositoryRoot, action, {
   fs.mkdirSync(artifactsRoot, { recursive: true });
   assertSafeDirectoryRoot(artifactsRoot, { label: "artifacts root" });
   const lockPath = path.join(artifactsRoot, ".lifecycle.lock");
+  const lockIdentity = process.platform === "win32" ? lockPath.toLowerCase() : lockPath;
+  if (heldLifecycleLocks.has(lockIdentity)) throw new Error(`ARTIFACT_LIFECYCLE_LOCK_ACTIVE: ${lockPath}`);
   const token = randomUUID();
   const owner = { schemaVersion: 1, token, pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() };
   acquireArtifactLifecycleLock(lockPath, owner, { deadline: Date.now() + waitTimeoutMs, pollIntervalMs });
+  heldLifecycleLocks.add(lockIdentity);
   try { return action(); }
   finally {
     try {
-      const current = JSON.parse(fs.readFileSync(lockPath, "utf8"));
-      if (current.token === token) fs.unlinkSync(lockPath);
+      const { bytes, stat } = readFileNoFollowSync(lockPath, { label: "artifact lifecycle lock" });
+      const current = JSON.parse(bytes.toString("utf8"));
+      if (current.token === token) {
+        if (!unlinkIfUnchangedSync(lockPath, stat, { label: "artifact lifecycle lock", expectedBytes: bytes })) {
+          throw new Error(`ARTIFACT_LIFECYCLE_LOCK_RELEASE_REFUSED: ${lockPath}`);
+        }
+      }
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
+    } finally {
+      heldLifecycleLocks.delete(lockIdentity);
     }
   }
 }
@@ -191,11 +201,8 @@ function isWithin(parent, child) {
 }
 
 function readMarker(markerPath, expected) {
-  const markerStat = fs.lstatSync(markerPath);
-  if (!markerStat.isFile() || markerStat.isSymbolicLink() || markerStat.size > 16 * 1024) {
-    throw new Error(`Invalid candidate marker: ${markerPath}`);
-  }
-  const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+  const { bytes } = readFileNoFollowSync(markerPath, { maxBytes: 16 * 1024, label: "candidate marker" });
+  const marker = JSON.parse(bytes.toString("utf8"));
   const repositoryRoot = path.resolve(expected.repositoryRoot);
   if (marker?.version !== 1 || marker.generated !== true || marker.cleanupRequired !== true
     || marker.family !== expected.family || marker.key !== expected.key
@@ -240,7 +247,9 @@ function removeOwnedLink(linkedPath, materializedRoot) {
   if (!stat.isSymbolicLink()) {
     throw new Error(`Refusing to remove a non-link candidate dependency: ${linkedPath}`);
   }
-  fs.unlinkSync(linkedPath);
+  if (!unlinkIfUnchangedSync(linkedPath, stat, { label: "candidate dependency link", allowSymlink: true })) {
+    throw new Error(`Refusing to remove a changed candidate dependency: ${linkedPath}`);
+  }
 }
 
 function createCandidateMaterializationUnlocked({
@@ -277,7 +286,10 @@ function createCandidateMaterializationUnlocked({
   try {
     fs.writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`, "utf8");
   } catch (error) {
-    fs.rmSync(materializedRoot, { recursive: true, force: true });
+    try {
+      const materializedStat = fs.lstatSync(materializedRoot);
+      removeDirectoryIfUnchangedSync(materializedRoot, materializedStat, { label: "candidate materialization" });
+    } catch { /* Preserve an ambiguous path rather than deleting an unverified replacement. */ }
     if (fs.existsSync(candidateRoot) && fs.readdirSync(candidateRoot).length === 0) {
       fs.rmdirSync(candidateRoot);
     }
@@ -316,9 +328,9 @@ function createCandidateMaterializationUnlocked({
       for (const linkedPath of [...linkedPaths].reverse()) {
         removeOwnedLink(linkedPath, materializedRoot);
       }
-      fs.rmSync(materializedRoot, { recursive: true, force: true });
-      if (fs.existsSync(materializedRoot)) {
-        throw new Error(`Candidate cleanup failed: ${materializedRoot}`);
+      const materializedStat = fs.lstatSync(materializedRoot);
+      if (!removeDirectoryIfUnchangedSync(materializedRoot, materializedStat, { label: "candidate materialization" })) {
+        throw new Error(`Candidate cleanup refused a changed target: ${materializedRoot}`);
       }
       cleaned = true;
 

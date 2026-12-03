@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import fsp from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 
 function normalizedPath(value) {
   const resolved = path.resolve(value);
@@ -17,6 +19,116 @@ function validatePathValue(value, label) {
     throw new Error(`Unsafe path supplied for ${label}.`);
   }
   return normalized;
+}
+
+function assertBoundedRegularFile(stat, filePath, maxBytes) {
+  if (!stat.isFile() || stat.size > maxBytes) {
+    throw new Error(`Unsafe file or file exceeds ${maxBytes} bytes: ${filePath}`);
+  }
+}
+
+function assertPathMatchesHandle(filePath, handleStat, label) {
+  const pathStat = fs.lstatSync(filePath);
+  if (pathStat.isSymbolicLink() || !pathStat.isFile()
+    || pathStat.dev !== handleStat.dev || pathStat.ino !== handleStat.ino) {
+    throw new Error(`File changed while opening ${label}: ${filePath}`);
+  }
+}
+
+export function readFileNoFollowSync(filePath, { maxBytes = 16 * 1024, label = "file" } = {}) {
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  let descriptor;
+  try {
+    descriptor = fs.openSync(filePath, flags);
+    const before = fs.fstatSync(descriptor);
+    assertBoundedRegularFile(before, filePath, maxBytes);
+    assertPathMatchesHandle(filePath, before, label);
+    const bytes = fs.readFileSync(descriptor);
+    const after = fs.fstatSync(descriptor);
+    if (after.dev !== before.dev || after.ino !== before.ino || bytes.byteLength > maxBytes) {
+      throw new Error(`File changed while reading ${label}: ${filePath}`);
+    }
+    return { bytes, stat: after };
+  } catch (error) {
+    if (error?.code === "ELOOP") throw new Error(`Refusing symbolic-link ${label}: ${filePath}`);
+    throw error;
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
+}
+
+export async function readFileNoFollow(filePath, { maxBytes = 16 * 1024, label = "file" } = {}) {
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  let handle;
+  try {
+    handle = await fsp.open(filePath, flags);
+    const before = await handle.stat();
+    assertBoundedRegularFile(before, filePath, maxBytes);
+    assertPathMatchesHandle(filePath, before, label);
+    const bytes = await handle.readFile();
+    const after = await handle.stat();
+    if (after.dev !== before.dev || after.ino !== before.ino || bytes.byteLength > maxBytes) {
+      throw new Error(`File changed while reading ${label}: ${filePath}`);
+    }
+    return { bytes, stat: after };
+  } catch (error) {
+    if (error?.code === "ELOOP") throw new Error(`Refusing symbolic-link ${label}: ${filePath}`);
+    throw error;
+  } finally {
+    await handle?.close();
+  }
+}
+
+export function unlinkIfUnchangedSync(filePath, expectedStat, { label = "file", allowSymlink = false, expectedBytes } = {}) {
+  const quarantinePath = path.join(path.dirname(filePath), `.${path.basename(filePath)}.remove-${randomUUID()}`);
+  fs.renameSync(filePath, quarantinePath);
+  let captured;
+  try {
+    captured = fs.lstatSync(quarantinePath);
+    const sameObject = captured.dev === expectedStat.dev && captured.ino === expectedStat.ino;
+    let sameContent = expectedBytes === undefined;
+    if (expectedBytes !== undefined) {
+      try {
+        sameContent = readFileNoFollowSync(quarantinePath, { maxBytes: Math.max(expectedBytes.byteLength, 1), label }).bytes.equals(expectedBytes);
+      } catch { sameContent = false; }
+    }
+    if (!sameObject || !sameContent || (!allowSymlink && (!captured.isFile() || captured.isSymbolicLink()))) {
+      try {
+        let destinationExists = false;
+        try { fs.lstatSync(filePath); destinationExists = true; }
+        catch (error) { if (error?.code !== "ENOENT") throw error; }
+        if (!destinationExists) fs.renameSync(quarantinePath, filePath);
+      } catch (restoreError) {
+        throw new Error(`Changed ${label} was preserved at ${quarantinePath}; restore failed: ${restoreError.message}`);
+      }
+      return false;
+    }
+    fs.unlinkSync(quarantinePath);
+    return true;
+  } catch (error) {
+    if (error?.code === "ENOENT") throw error;
+    throw error;
+  }
+}
+
+export function removeDirectoryIfUnchangedSync(directoryPath, expectedStat, { label = "directory" } = {}) {
+  const quarantinePath = path.join(path.dirname(directoryPath), `.${path.basename(directoryPath)}.remove-${randomUUID()}`);
+  fs.renameSync(directoryPath, quarantinePath);
+  const captured = fs.lstatSync(quarantinePath);
+  if (!captured.isDirectory() || captured.isSymbolicLink()
+    || captured.dev !== expectedStat.dev || captured.ino !== expectedStat.ino) {
+    try {
+      let destinationExists = false;
+      try { fs.lstatSync(directoryPath); destinationExists = true; }
+      catch (error) { if (error?.code !== "ENOENT") throw error; }
+      if (!destinationExists) fs.renameSync(quarantinePath, directoryPath);
+    } catch (restoreError) {
+      throw new Error(`Changed ${label} was preserved at ${quarantinePath}; restore failed: ${restoreError.message}`);
+    }
+    return false;
+  }
+  fs.rmSync(quarantinePath, { recursive: true, force: false });
+  return true;
 }
 
 function assertNoSymlinkInPath(value, { label = "path" } = {}) {

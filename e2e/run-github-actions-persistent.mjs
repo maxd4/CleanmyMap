@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readFileNoFollow } from "../scripts/ci/safe-paths.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -351,9 +352,9 @@ async function runPersistentE2E() {
     let timingSummary = {};
     try {
       const timingSummaryPath = path.join(root, "artifacts", "ci", "e2e-timing-summary.json");
-      const summaryStat = await stat(timingSummaryPath);
+      const { stat: summaryStat, bytes } = await readFileNoFollow(timingSummaryPath, { maxBytes: 256 * 1024, label: "Playwright timing summary" });
       if (summaryStat.mtimeMs >= timingSummaryStartedAt) {
-        timingSummary = JSON.parse(await readFile(timingSummaryPath, "utf8"));
+        timingSummary = JSON.parse(bytes.toString("utf8"));
       }
     } catch { /* The public evidence step records absent timing as unavailable. */ }
     await writeGithubOutputs({

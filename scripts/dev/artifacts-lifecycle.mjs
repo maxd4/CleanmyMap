@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
-import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -79,9 +79,8 @@ function ownerStatus(owner, hostname = os.hostname()) {
 function markerInfo(targetPath, { root, family, key } = {}) {
   try {
     const markerPath = path.join(targetPath, CANDIDATE_MARKER);
-    const stat = fs.lstatSync(markerPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024) return null;
-    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    const { bytes } = readFileNoFollowSync(markerPath, { maxBytes: 16 * 1024, label: "candidate marker" });
+    const marker = JSON.parse(bytes.toString("utf8"));
     const expectedRoot = path.resolve(root);
     if (marker?.version !== 1 || marker.generated !== true || marker.cleanupRequired !== true
       || marker.family !== family || marker.key !== key
@@ -139,8 +138,8 @@ function legacyNextCandidate(root, entry, tracked, now, processState) {
     const tsconfigPath = path.join(absolutePath, "tsconfig.json");
     let config;
     try {
-      if (fs.statSync(tsconfigPath).size > 64 * 1024) return null;
-      config = JSON.parse(fs.readFileSync(tsconfigPath, "utf8"));
+      const { bytes } = readFileNoFollowSync(tsconfigPath, { maxBytes: 64 * 1024, label: "generated candidate tsconfig" });
+      config = JSON.parse(bytes.toString("utf8"));
     } catch { return null; }
     if (typeof config.extends !== "string" || !config.extends.includes("apps/web/tsconfig.json")
       || !Array.isArray(config.include) || !config.include.some((item) => item.includes("apps/web/**/*.ts"))) return null;
@@ -385,8 +384,8 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
         logger(`[artifacts] preserve ${candidate.path}: referenced or reference scan ambiguous`);
         continue;
       }
-      fs.rmSync(candidate.absolutePath, { recursive: true, force: false });
-      if (fs.existsSync(candidate.absolutePath)) throw new Error(`ARTIFACT_DELETE_FAILED:${candidate.path}`);
+      const targetStat = fs.lstatSync(candidate.absolutePath);
+      if (!removeDirectoryIfUnchangedSync(candidate.absolutePath, targetStat, { label: "artifact deletion target" })) continue;
       removed.push(candidate);
     }
     return removed;

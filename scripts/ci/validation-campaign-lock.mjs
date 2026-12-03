@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { assertSafeDirectoryRoot } from "./safe-paths.mjs";
+import { assertSafeDirectoryRoot, readFileNoFollowSync, unlinkIfUnchangedSync } from "./safe-paths.mjs";
 import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
 
 // Serialize resource-heavy campaigns, but let a competing invocation return
@@ -25,11 +25,7 @@ function readCampaignLock(lockPath) {
   let bytes;
   let owner;
   try {
-    stat = fs.lstatSync(lockPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024) {
-      throw new Error(`VALIDATION_CAMPAIGN_LOCK_AMBIGUOUS: ${lockPath}`);
-    }
-    bytes = fs.readFileSync(lockPath);
+    ({ bytes, stat } = readFileNoFollowSync(lockPath, { maxBytes: 16 * 1024, label: "validation campaign lock" }));
     owner = JSON.parse(bytes.toString("utf8"));
   } catch (error) {
     if (error?.code === "ENOENT") return null;
@@ -84,7 +80,9 @@ function inspectOrAcquire(repositoryRoot, lockPath, owner) {
     if (Date.now() - snapshot.stat.mtimeMs < ORPHAN_MIN_AGE_MS) {
       return { waitingFor: snapshot.owner, orphanGraceMs: ORPHAN_MIN_AGE_MS - (Date.now() - snapshot.stat.mtimeMs) };
     }
-    fs.unlinkSync(lockPath);
+    if (!unlinkIfUnchangedSync(lockPath, snapshot.stat, { label: "orphan validation campaign lock", expectedBytes: snapshot.bytes })) {
+      return { retry: true };
+    }
     return { retry: true, recoveredOrphan: true };
   });
 }
@@ -96,7 +94,9 @@ function releaseCampaignLock(repositoryRoot, lockPath, token) {
       || current.owner.hostname !== os.hostname()) {
       throw new Error(`VALIDATION_CAMPAIGN_LOCK_RELEASE_REFUSED: ${lockPath}`);
     }
-    fs.unlinkSync(lockPath);
+    if (!unlinkIfUnchangedSync(lockPath, current.stat, { label: "validation campaign lock", expectedBytes: current.bytes })) {
+      throw new Error(`VALIDATION_CAMPAIGN_LOCK_RELEASE_REFUSED: ${lockPath}`);
+    }
   });
 }
 
