@@ -15,4 +15,11 @@
 - **Limites** : aucun événement, action, participant, mesure, statistique environnementale, classement officiel, gamification ou historique Supabase n'est créé ou consulté. Les présences, résultats, comptages directs de mégots et mesures ajoutées sont synthétiques ; les scores affichés sont des résultats de calcul de simulation et non des résultats sportifs certifiés.
 - **Sécurité** : la route est publique parce qu'elle ne contient aucune donnée personnelle ni donnée persistée ; elle ne remplace ni le catalogue des éditions publiées ni le parcours privé organisateur.
 
+```capture-plan
+{"views":[
+  {"id":"casual","kind":"selector","query":{"tab":"overview","division":"casual"},"anchor":"#spogomi-tab-overview","sessionProfile":"anonymous","dom":{"selector":"nav[aria-label=\"Sélection du format\"] a[aria-current=\"page\"]","text":"Casual"}},
+  {"id":"world-cup","kind":"selector","query":{"tab":"overview","division":"world_cup"},"anchor":"#spogomi-tab-overview","sessionProfile":"anonymous","dom":{"selector":"nav[aria-label=\"Sélection du format\"] a[aria-current=\"page\"]","text":"World Cup"}}
+]}
+```
+
 Le contrat métier est [`documentation/features/spogomi.md`](../../../../features/spogomi.md).

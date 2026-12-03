@@ -1,5 +1,9 @@
 # Gestion SPOGOMI
 
+```capture-plan
+{"businessRequirements":["organizerMandate"],"businessAuthorization":"verified organizer mandate scoped to the selected event","views":[{"id":"organizer-workspace","kind":"authorized-workflow","sessionProfile":"benevole","expectedAccess":"authorized role","dom":{"selector":"main","text":"SPOGOMI"}}]}
+```
+
 ## Fiche canonique
 
 - **Route canonique** : `/spogomi/[eventSlug]/espace`

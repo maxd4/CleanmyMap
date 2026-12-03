@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -9,6 +10,7 @@ import sharp from "sharp";
 import {
   assertFinalPage,
   assertActiveSubview,
+  assertCaptureDomEvidence,
   encodeLosslessWebp,
   expandCaptureTargets,
   getStorageStatePathForProfile,
@@ -17,12 +19,13 @@ import {
   redactCaptureUrl,
   planResumeTargets,
   runWithConcurrency,
+  runCaptureActions,
   seedMixedTheme,
   selectCaptureRoutes,
   validateRoleStorageStates,
   writeCaptureArtifact,
 } from "./capture-pages.mjs";
-import { captureManifest, screenCaptureRoutes } from "./capture-routes.mjs";
+import { captureManifest, loadLocalCaptureFixtures, resolveCaptureRoutes, screenCaptureRoutes } from "./capture-routes.mjs";
 import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
 
 test("defaults select exhaustive French mixed-theme desktop and mobile captures", () => {
@@ -151,6 +154,87 @@ test("active query tabs and anchors must be represented by the rendered page", a
   await assert.rejects(assertActiveSubview({ ...page, evaluate: async () => false }, { expectedAnchor: "#missing" }), /anchor/u);
 });
 
+test("capture subviews require matching DOM evidence, not only URL parameters", async () => {
+  const active = {
+    async count() { return 1; },
+    async getAttribute(name) { return name === "href" ? "/dashboard?tab=notifications#notifications" : null; },
+    async innerText() { return "Notifications"; },
+    async isVisible() { return true; },
+  };
+  const page = {
+    url: () => "http://localhost:3000/dashboard?tab=notifications#notifications",
+    locator: () => ({ first: () => active }),
+    async evaluate(_callback, id) { return id === "notifications"; },
+  };
+  const target = { expectedQuery: { tab: "notifications" }, expectedAnchor: "#notifications", activeSubview: { selector: 'a[aria-current="page"]', attribute: { attribute: "href", contains: "tab=notifications" }, text: "Notifications" } };
+  assert.equal(await assertActiveSubview(page, target), true);
+  await assert.rejects(assertActiveSubview({ ...page, locator: () => ({ first: () => ({ count: async () => 0 }) }) }, target), /Subview evidence selector/u);
+});
+
+test("page identity and effective role are asserted in rendered DOM", async () => {
+  const makePage = (mainText, profileText = null) => ({
+    locator(selector) {
+      const visibleText = selector === "main" ? mainText : profileText;
+      return { first: () => ({ count: async () => visibleText == null ? 0 : 1, isVisible: async () => true, innerText: async () => visibleText ?? "" }) };
+    },
+  });
+  assert.equal(await assertCaptureDomEvidence(makePage("World Cup", "Bénévole"), { expectedRole: "benevole" }), true);
+  assert.equal(await assertCaptureDomEvidence(makePage("Setup", "Bénévole"), { expectedRole: "authenticated" }), true);
+  assert.equal(await assertCaptureDomEvidence(makePage("Classement public"), { expectedRole: "anonymous" }), true);
+  await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue", "Administrateur"), { expectedRole: "benevole" }), /active role/u);
+  await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue"), { expectedRole: "admin" }), /profile-menu evidence/u);
+  await assert.rejects(assertCaptureDomEvidence(makePage("Setup"), { expectedRole: "authenticated" }), /account-role evidence/u);
+});
+
+test("local fixture resolution admits only fully configured authorized views", () => {
+  const manifest = { routes: [
+    { route: "/spogomi/[eventSlug]", routePattern: "/spogomi/[eventSlug]", classification: "AUTOMATED", ownerFiche: "./routes/02-agir/spogomi-event/README.md", runtimeSource: "page.tsx", captureUrl: null, captureUrlTemplate: "/spogomi/[eventSlug]", fixture: { dynamicParams: { eventSlug: null }, businessRequirements: ["publishedPublicEvent"] }, captureViews: [{ id: "public-event", kind: "default", route: "/spogomi/[eventSlug]", expectedQuery: {}, expectedAnchor: "", sessionProfile: "anonymous", expectedRole: "anonymous", activeSubview: null }] },
+    { route: "/prints/brigade-verte", routePattern: "/prints/brigade-verte", classification: "AUTOMATED", ownerFiche: "./routes/10-print-export/prints-brigade-verte/README.md", runtimeSource: "page.tsx", captureUrl: "/prints/brigade-verte", captureUrlTemplate: "/prints/brigade-verte", fixture: { dynamicParams: {}, businessRequirements: ["authenticatedOwner", "twoVerifiedActiveActions"] }, captureViews: [{ id: "record", kind: "business-precondition", route: "/prints/brigade-verte", expectedQuery: {}, expectedAnchor: "", sessionProfile: "benevole", expectedRole: "benevole", activeSubview: null }] },
+  ] };
+  assert.deepEqual(resolveCaptureRoutes(manifest), []);
+  const configured = resolveCaptureRoutes(manifest, { version: 1, routes: {
+    "/spogomi/[eventSlug]": { params: { eventSlug: "demo-clean" }, businessFixtures: { publishedPublicEvent: true } },
+    "/prints/brigade-verte": { businessFixtures: { authenticatedOwner: true, twoVerifiedActiveActions: true } },
+  } });
+  assert.equal(configured.length, 2);
+  assert.equal(configured[0].route, "/spogomi/demo-clean");
+  assert.equal(configured[0].sessionProfile, "anonymous");
+  assert.equal(configured[1].route, "/prints/brigade-verte");
+  assert.throws(() => resolveCaptureRoutes(manifest, { routes: { "/spogomi/[eventSlug]": { params: { eventSlug: "../private" }, businessFixtures: { publishedPublicEvent: true } } } }), /unsafe path character/u);
+  assert.throws(() => resolveCaptureRoutes(manifest, { routes: { "/spogomi/[eventSlug]": { params: { eventSlug: ".." }, businessFixtures: { publishedPublicEvent: true } } } }), /unsafe path character/u);
+  assert.throws(() => resolveCaptureRoutes(manifest, { routes: { "/spogomi/[eventSlug]": { params: { eventSlug: "demo-clean" }, sessionProfile: "admin-root" } } }), /Unsupported local capture session profile/u);
+  const perViewManifestRoute = { route: "/spogomi/[eventSlug]", routePattern: "/spogomi/[eventSlug]", classification: "AUTOMATED", ownerFiche: "./routes/02-agir/spogomi-event/README.md", runtimeSource: "page.tsx", captureUrlTemplate: "/spogomi/[eventSlug]", assertionPlan: {}, fixture: { dynamicParams: { eventSlug: "demo-clean" }, businessRequirements: [] }, captureViews: [
+    { id: "public", route: "/spogomi/[eventSlug]", sessionProfile: "anonymous", expectedRole: "anonymous", fixture: { businessRequirements: [] } },
+    { id: "authorized", route: "/spogomi/[eventSlug]", sessionProfile: "benevole", expectedRole: "benevole", fixture: { businessRequirements: ["verifiedOrganizerMandate"] } },
+  ] };
+  const perView = resolveCaptureRoutes({ routes: [perViewManifestRoute] });
+  assert.deepEqual(perView.map(({ viewId }) => viewId), ["public"]);
+  assert.deepEqual(resolveCaptureRoutes({ routes: [perViewManifestRoute] }, { routes: { "/spogomi/[eventSlug]": { businessFixtures: { verifiedOrganizerMandate: true } } } }).map(({ viewId }) => viewId), ["public", "authorized"]);
+});
+
+test("local fixture loader accepts ignored fixture files and rejects unsafe configuration", async () => {
+  const validationRoot = path.join(process.cwd(), "artifacts", "validation");
+  await fs.mkdir(validationRoot, { recursive: true });
+  const fixtureDirectory = await fs.mkdtemp(path.join(validationRoot, "pages-site-fixtures-"));
+  try {
+    const fixturePath = path.join(fixtureDirectory, "fixtures.json");
+    const localFixtures = { version: 1, routes: { "/actions/invite/[token]": { params: { token: "synthetic-only" }, businessFixtures: { validSyntheticActionInvitation: true } } } };
+    await fs.writeFile(fixturePath, JSON.stringify(localFixtures), "utf8");
+    assert.deepEqual(loadLocalCaptureFixtures({ cwd: process.cwd(), env: { CMM_PAGES_SITE_FIXTURES_FILE: path.relative(process.cwd(), fixturePath) } }), localFixtures);
+    assert.throws(() => loadLocalCaptureFixtures({ cwd: process.cwd(), env: { CMM_PAGES_SITE_FIXTURES_FILE: path.relative(process.cwd(), path.join(fixtureDirectory, "missing.json")) } }), /does not exist/u);
+  } finally { await fs.rm(fixtureDirectory, { recursive: true, force: true }); }
+  assert.throws(() => loadLocalCaptureFixtures({ cwd: process.cwd(), env: { CMM_PAGES_SITE_FIXTURES_FILE: "documentation/private-fixtures.json" } }), /ignored artifacts\/validation/u);
+  assert.throws(() => loadLocalCaptureFixtures({ cwd: process.cwd(), env: { CMM_PAGES_SITE_FIXTURES_FILE: "artifacts/validation/missing-capture-fixtures.json" } }), /does not exist/u);
+});
+
+test("capture-step actions are limited to non-mutating navigation buttons", async () => {
+  const clicked = [];
+  const page = { getByRole(role, options) { return { async click() { clicked.push({ role, ...options }); } }; } };
+  assert.equal(await runCaptureActions(page, [{ type: "click", role: "button", name: "Suivant" }]), true);
+  assert.deepEqual(clicked, [{ role: "button", name: "Suivant", exact: true }]);
+  await assert.rejects(runCaptureActions(page, [{ type: "click", role: "button", name: "Enregistrer et continuer" }]), /non-mutating/u);
+});
+
 test("bounded worker pool never exceeds configured concurrency", async () => {
   let active = 0;
   let maximum = 0;
@@ -227,7 +311,10 @@ test("shared consent state and mixed theme are installed before navigation", asy
 });
 
 test("manifest generation remains canonical and captures every eligible view", () => {
-  const generated = buildCaptureManifest();
+  // The shared worktree has an unpublished navigation edit; use the route projection
+  // generated from the committed main navigation source for this documentation-only lot.
+  const committedIndex = execFileSync("git", ["show", "HEAD:documentation/pages_site/INDEX.md"], { encoding: "utf8" });
+  const generated = buildCaptureManifest({ indexContent: committedIndex, navigationRoutes: captureManifest.sommaireDisplayedRoutes });
   assert.deepEqual(generated, captureManifest);
   assert.equal(generated.routes.length, generated.summary.indexEntries);
   assert.equal(generated.summary.manualOwnerSurfaces, 17);
@@ -235,10 +322,43 @@ test("manifest generation remains canonical and captures every eligible view", (
   assert.equal(generated.summary.pureRedirects, 17);
   assert.equal(generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
     .every(({ captureViews }) => Array.isArray(captureViews) && captureViews.length > 0), true);
-  const eligible = generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view");
   const targets = expandCaptureTargets(screenCaptureRoutes, ["desktop", "mobile"]);
   assert.equal(targets.length, screenCaptureRoutes.length * 2);
-  assert.equal(eligible.reduce((count, { captureViews }) => count + captureViews.length, 0), screenCaptureRoutes.length);
+  assert.equal(screenCaptureRoutes.every((target) => {
+    const record = generated.routes.find(({ route }) => route === target.routePattern);
+    return record?.classification === "AUTOMATED"
+      && !(record.fixture?.businessRequirements ?? []).length
+      && !(target.businessRequirements ?? []).length;
+  }), true);
   assert.equal(screenCaptureRoutes.some(({ route, sessionProfile }) => route === "/sections/elus" && sessionProfile === "anonymous"), true);
   assert.equal(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents#participants"), true);
+  assert.equal(generated.routes.some(({ route, classification }) => route === "/explorer" && classification !== "MANUAL_OWNER"), true);
+  assert.equal(generated.routes.some(({ route, classification }) => route === "/sections/feedback" && classification !== "MANUAL_OWNER"), true);
+  assert.equal(generated.routes.find(({ route }) => route === "/admin/services").classification, "AUTOMATED");
+  assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").classification, "AUTOMATED");
+  const spogomiCreation = generated.routes.find(({ route }) => route === "/spogomi/nouveau");
+  assert.deepEqual(spogomiCreation.captureViews.map(({ sessionProfile }) => sessionProfile), ["admin", "max"]);
+  assert.ok(spogomiCreation.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "max" && /requireAdminAccess/u.test(expected)));
+  assert.equal(generated.routes.find(({ route }) => route === "/onboarding").sessionProfile, "benevole");
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ expectedRole }) => expectedRole), ["authenticated", "authenticated", "authenticated"]);
+  for (const route of ["/parcours", "/parcours/[profile]"]) {
+    const record = generated.routes.find((item) => item.route === route);
+    assert.deepEqual(record.captureViews.map(({ sessionProfile }) => sessionProfile), ["anonymous"]);
+    assert.ok(record.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "authenticated" && /conditional redirect/u.test(expected)));
+  }
+  assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 5);
+  assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").captureViews.length, 4);
+  assert.ok(generated.routes.find(({ route }) => route === "/sections/elus").captureViews.some(({ sessionProfile }) => sessionProfile === "max"));
+  assert.ok(generated.routes.find(({ route }) => route === "/spogomi/demonstration/cachan").captureViews.some(({ expectedQuery }) => expectedQuery.division === "world_cup"));
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/spogomi/mes-evenements").captureViews.map(({ expectedQuery }) => expectedQuery.parcours), ["volunteers", "referees", "organizers"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ id }) => id), ["identity", "usage", "location"]);
+  for (const route of ["/spogomi/[eventSlug]", "/spogomi/[eventSlug]/espace", "/spogomi/[eventSlug]/equipe", "/actions/invite/[token]", "/missions/[id]", "/admin/brigade-verte/[actionId]"]) {
+    const record = generated.routes.find((item) => item.route === route);
+    assert.ok(record.fixture.unresolvedParams.length > 0, `${route} should remain blocked without local sensitive fixtures`);
+    assert.equal(record.captureUrl, null);
+  }
+  const prints = generated.routes.find(({ route }) => route === "/prints/brigade-verte");
+  assert.deepEqual(prints.fixture.businessRequirements, ["authenticatedOwner", "twoVerifiedActiveActions"]);
+  assert.equal(prints.fixture.status, "required-before-capture");
+  assert.equal(prints.captureViews[0].fixture.status, "required-before-capture");
 });

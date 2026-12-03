@@ -1,5 +1,9 @@
 # Profil
 
+```capture-plan
+{"reuse":"../dashboard/dashboard-README.md"}
+```
+
 ## Fiche canonique
 
 - **Route** : `/profil`

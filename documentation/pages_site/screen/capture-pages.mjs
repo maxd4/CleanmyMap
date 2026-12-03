@@ -248,10 +248,26 @@ export function assertFinalPage({ finalUrl, targetUrl, responseStatus, responseU
 }
 
 export async function assertActiveSubview(page, target) {
+  const expectedDom = target.activeSubview;
+  if (expectedDom) {
+    const locator = page.locator(expectedDom.selector).first();
+    if (typeof locator.waitFor === "function") await locator.waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT_MS });
+    if (!(await locator.count())) throw new Error(`Subview evidence selector is missing: ${expectedDom.selector}.`);
+    if (expectedDom.attribute) {
+      const actual = await locator.getAttribute(expectedDom.attribute.attribute ?? "href");
+      if (!actual || !actual.toLocaleLowerCase("fr-FR").includes(String(expectedDom.attribute.contains ?? expectedDom.attribute.value ?? "").toLocaleLowerCase("fr-FR"))) {
+        throw new Error(`Subview evidence attribute does not match ${expectedDom.attribute.value ?? expectedDom.attribute.contains}.`);
+      }
+    }
+    if (expectedDom.text) {
+      const actual = (await locator.innerText().catch(() => "")).trim();
+      if (!actual.toLocaleLowerCase("fr-FR").includes(expectedDom.text.toLocaleLowerCase("fr-FR"))) throw new Error(`Subview evidence text does not include ${expectedDom.text}.`);
+    }
+  }
   const tabEntry = Object.entries(target.expectedQuery ?? {}).find(([key]) => key.toLowerCase() === "tab");
-  if (tabEntry) {
+  if (tabEntry && !expectedDom) {
     const [key, expected] = tabEntry;
-    const active = page.locator('[role="tab"][aria-selected="true"], [role="tab"][data-state="active"], [role="tab"][aria-current="page"], button[data-state="active"]').first();
+    const active = page.locator('[role="tab"][aria-selected="true"], [role="tab"][data-state="active"], [role="tab"][aria-current="page"], [role="tab"][aria-current="location"], a[aria-current="page"], a[aria-current="location"], button[data-state="active"]').first();
     if (!(await active.count())) throw new Error(`Active tab ${key}=${expected} is not exposed by the page.`);
     const evidence = [
       await active.getAttribute("href"),
@@ -267,6 +283,41 @@ export async function assertActiveSubview(page, target) {
   }
   if (target.pageIdentity?.expectedPath && new URL(page.url()).pathname !== target.pageIdentity.expectedPath) {
     throw new Error("Page identity mismatch.");
+  }
+  return true;
+}
+
+const ACTIVE_PROFILE_LABELS = {
+  benevole: "Bénévole", coordinateur: "Coordinateur", scientifique: "Scientifique",
+  entreprise: "Entreprise", elu: "Élu", admin: "Administrateur", max: "IMU",
+};
+
+export async function assertCaptureDomEvidence(page, target) {
+  const identity = target.pageIdentity?.dom ?? { selector: "main", visible: true, nonEmptyText: true };
+  const root = page.locator(identity.selector).first();
+  if (!(await root.count())) throw new Error(`Page identity DOM selector is missing: ${identity.selector}.`);
+  if (identity.visible !== false && root.isVisible && !(await root.isVisible())) throw new Error("Page identity DOM root is not visible.");
+  if (identity.nonEmptyText !== false && !(await root.innerText().catch(() => "")).trim()) throw new Error("Page identity DOM root contains no visible text.");
+
+  const expectedRole = target.expectedRole ?? target.assertionPlan?.role?.expectedProfile;
+  const profileMenu = page.locator('button[aria-label="Menu du profil actif"], button[aria-label="Active profile menu"]').first();
+  const menuCount = await profileMenu.count();
+  if (expectedRole === "anonymous" && menuCount) throw new Error("Anonymous capture unexpectedly rendered an active account role.");
+  if (expectedRole === "authenticated" && !menuCount) throw new Error("Authenticated capture has no visible account-role evidence.");
+  if (ACTIVE_PROFILE_LABELS[expectedRole]) {
+    if (!menuCount) throw new Error(`Active role ${expectedRole} has no visible profile-menu evidence.`);
+    const label = (await profileMenu.innerText().catch(() => "")).trim();
+    if (!label.includes(ACTIVE_PROFILE_LABELS[expectedRole])) throw new Error(`Rendered active role does not match ${expectedRole}.`);
+  }
+  return true;
+}
+
+export async function runCaptureActions(page, actions = []) {
+  for (const action of actions) {
+    if (action.type !== "click" || action.role !== "button" || !action.name || /^(?:enregistrer|publier|supprimer|confirmer|save|publish|delete|confirm)/iu.test(action.name)) {
+      throw new Error("Capture action is not an allowed non-mutating button interaction.");
+    }
+    await page.getByRole("button", { name: action.name, exact: true }).click();
   }
   return true;
 }
@@ -533,6 +584,8 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         request = request.redirectedFrom();
       }
       await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
+      await runCaptureActions(page, target.captureActions);
+      if (target.captureActions?.length) await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
       await assertConsentAndTheme(page, localConsentSeeded);
       const finalUrl = page.url();
       const bodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
@@ -555,6 +608,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, pers
         expectedPath: target.pageIdentity?.expectedPath ?? target.expectedPath,
       });
       if (!bodyText.trim() || !mainText.trim()) throw new Error("The page identity/content region rendered no visible text.");
+      await assertCaptureDomEvidence(page, target);
       await assertActiveSubview(page, target);
       const scale = await page.evaluate(() => ({
         visual: window.visualViewport?.scale ?? 1,
