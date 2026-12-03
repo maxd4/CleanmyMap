@@ -52,4 +52,6 @@ facilite la découverte; les fichiers réels et le checkout font foi.
 Choisir le test le plus ciblé qui couvre le comportement, puis élargir si le
 risque ou un résultat l'exige. Ne pas répéter une preuve compatible. Rapporter
 les statuts réels et les limites sans transformer une preuve partielle en
-succès global.
+succès global. Selon `AGENTS.md`, une validation complémentaire indisponible ou
+non lancée ne retarde pas le commit ou le push; indiquer son statut, sa cause,
+ce qui a été vérifié et la preuve restante à obtenir.

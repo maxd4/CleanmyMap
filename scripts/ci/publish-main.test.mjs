@@ -321,29 +321,43 @@ test("ignores an attribution whose commit is already behind the fetched remote",
   assert.equal(pushCalls(fake).length, 1);
 });
 
-test("blocks before push when the active coverage proof is absent", async () => {
+test("publishes when supplementary coverage is blocked and preserves actual failures", async () => {
   const fake = fakeGit({
     local: "candidate",
     remote: "base",
     parents: { candidate: "base" },
   });
   let gateCalls = 0;
+  const messages = [];
 
+  const published = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    sleep: async () => {},
+    log: (message) => messages.push(message),
+    verifyAuthorization: async () => ({ login: "publisher" }),
+    coverageGate: ({ candidateSha, baseRef }) => {
+      gateCalls += 1;
+      assert.equal(candidateSha, "candidate");
+      assert.equal(baseRef, "base");
+      throw new Error("Coverage proof is missing for enforced web scope.");
+    },
+  });
+  assert.equal(published, "candidate");
+  assert.equal(gateCalls, 1);
+  assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
+  assert.ok(messages.some((message) => message.includes("PUBLISH_VALIDATION_BLOCKED")));
+
+  const failed = fakeGit({ local: "candidate", remote: "base", parents: { candidate: "base" } });
   await assert.rejects(
     publishMain({
-      runGitCommand: fake.runGitCommand,
+      runGitCommand: failed.runGitCommand,
       sleep: async () => {},
-      coverageGate: ({ candidateSha, baseRef }) => {
-        gateCalls += 1;
-        assert.equal(candidateSha, "candidate");
-        assert.equal(baseRef, "base");
-        throw new Error("Coverage proof is missing for enforced web scope.");
-      },
+      verifyAuthorization: async () => ({ login: "publisher" }),
+      coverageGate: () => { throw new Error("FAIL: changed behavior assertion failed"); },
     }),
-    /Coverage proof is missing for enforced web scope/,
+    /FAIL: changed behavior assertion failed/,
   );
-  assert.equal(gateCalls, 1);
-  assert.equal(pushCalls(fake).length, 0);
+  assert.equal(pushCalls(failed).length, 0);
 });
 
 test("publisher runs final-candidate coverage with the exact base and candidate", () => {

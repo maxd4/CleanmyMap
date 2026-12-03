@@ -60,7 +60,7 @@ test("pre-commit and pre-push delegate ordinary and patch whitespace checks to t
   assert.match(selector, /:\(literal\)\$\{relativePath\}/);
 });
 
-test("each conforming publication lot commits and pushes without FULL or exhaustive coverage gates", async () => {
+test("each publication lot commits and pushes when complementary proof is unavailable", async () => {
   const root = await readRepoFile("AGENTS.md");
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
@@ -77,9 +77,10 @@ test("each conforming publication lot commits and pushes without FULL or exhaust
     assert.match(document, /sécurité|intégrité|risque/i);
   }
   assert.match(root, /fichiers et hunks dirty étrangers/);
-  assert.match(executionGuide, /changements\s+étrangers staged, unstaged ou untracked restent intacts/i);
-  assert.match(root, /obligation de fin de lot/);
-  assert.match(root, /ni `FULL`, ni `RELEASE_READY`/);
+  assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
+  assert.match(root, /Chaque\nlot fonctionnel terminé est commité et poussé immédiatement/);
+  assert.match(root, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
+  assert.match(root, /aucun agent ne suspend un lot uniquement par prudence/);
   assert.match(publisher, /publishMain\(\{/);
   assert.doesNotMatch(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.ok(runner.indexOf("runChecksWithScheduler({") < runner.indexOf("runtime.commitCandidate ?? commitCandidate"),
@@ -457,10 +458,10 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
-  assert.match(rootAgents, /obligation de fin de lot/);
-  assert.match(rootAgents, /commits locaux en\s+attente quel qu'en soit l'auteur/);
+  assert.match(rootAgents, /lot fonctionnel terminé est commité et poussé immédiatement/);
+  assert.match(rootAgents, /commits locaux en\s+attente quel\s+qu'en soit l'auteur/);
   assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
-  assert.match(rootAgents, /ni `FULL`, ni `RELEASE_READY`/);
+  assert.match(rootAgents, /`FULL`, `RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
   assert.match(scriptsAgents, /reprend tous les commits locaux en attente/);
   assert.match(chatgpt, /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/is);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);

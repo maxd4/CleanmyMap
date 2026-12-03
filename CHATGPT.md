@@ -4,6 +4,14 @@
 précise seulement le rôle de ChatGPT; les fichiers scoped et les contrats de
 domaine gardent leurs propres responsabilités.
 
+## Communication
+
+Présenter les faits établis directement. Prendre une décision technique
+explicite, expliquer sa raison utile et signaler seulement les incertitudes
+réelles qui peuvent changer la décision. Éviter les précautions génériques,
+répétitions, demandes de confirmation non nécessaires et réserves oratoires.
+Cette concision ne masque jamais un risque démontré ni un résultat réel.
+
 ## Objectif
 
 CleanMyMap est en développement actif. Prioriser la fonctionnalité demandée,
@@ -58,11 +66,12 @@ Une question ou un audit read-only n'exige ni artefact permanent ni commit.
 
 ## Validation et compte rendu
 
-Exécuter le test le plus ciblé qui couvre le comportement, puis élargir
-uniquement si le risque ou un échec le justifie. Ne pas répéter une preuve
-compatible avec le candidat actuel. Distinguer `PASS`, `FAIL`, `BLOCKED`,
-`PENDING` et `NOT_RUN`; ne jamais présenter une absence de validation comme un
-succès.
+Exécuter les validations accessibles, corriger les défauts démontrés et
+distinguer `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` selon `AGENTS.md`.
+Une validation non impérative indisponible ne retarde pas le commit ou le push.
+Pour chaque preuve manquante, rapporter son statut, la cause concrète, ce qui a
+été vérifié et la preuve restant à obtenir, notamment en CI. Ne pas transformer
+une absence de preuve en échec présumé ou en succès.
 
 Rapporter en français, brièvement : résultat, fichiers clés, validations
 exécutées, opérations Git ou distantes effectivement réalisées et limites

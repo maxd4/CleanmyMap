@@ -37,6 +37,9 @@ ou lorsqu'un lot doit être publié.
   distant sans demander une attribution ou identité de publisher.
 - Garder les contrôles de sécurité, secrets, AuthN/AuthZ, RLS et intégrité
   bloquants lorsqu'ils sont concernés. Envoyer les compléments à la CI.
+- Ne pas retarder la publication pour une validation complémentaire
+  `BLOCKED`, `PENDING` ou `NOT_RUN`. La présenter sous son vrai statut, avec sa
+  cause concrète, les contrôles exécutés et la preuve restante.
 - Ne jamais contourner un contrôle obligatoire, une protection de branche, un
   hook ou un garde de fast-forward. Diagnostiquer les échecs réels et ne pas
   inclure de chemin hors attribution.

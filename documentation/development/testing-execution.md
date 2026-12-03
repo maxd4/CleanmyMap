@@ -611,14 +611,15 @@ Les classes `PREEXISTING_CI_FAILURE` et `HOST_ENVIRONMENT` décrivent la preuve
 du blocage ; elles ne rendent pas la validation courante verte et doivent
 rester distinctes de `PASS`, `FAIL` et `NOT_RUN`.
 
-Pour chaque lot fonctionnel conforme, valider les risques directement touchés,
-commiter exactement le candidat attribué et le pousser immédiatement sur `main`;
-vérifier le SHA distant. Les contrôles complémentaires sont transférés à la CI
-et ne conditionnent pas le push. En cas d'échec d'un contrôle essentiel,
-corriger sa cause ou publier les lots indépendants conformes. Les changements
-étrangers staged, unstaged ou untracked restent intacts et ne bloquent pas seuls
-un candidat indépendant. Ne jamais contourner les contrôles de secrets,
-AuthN/AuthZ, RLS, intégrité, hooks ou protections Git.
+Pour chaque lot fonctionnel, exécuter les validations accessibles, corriger
+les défauts démontrés qui le concernent, commiter le candidat attribué et le
+pousser immédiatement sur `main`; vérifier le SHA distant. Une preuve
+complémentaire `BLOCKED`, `PENDING` ou `NOT_RUN` ne retarde pas le push et reste
+visible sous son statut réel; la CI reçoit les contrôles qui lui appartiennent.
+Seuls les hooks et protections impératives de secrets, AuthN/AuthZ, RLS,
+intégrité et Git peuvent arrêter la publication. Les changements étrangers
+staged, unstaged ou untracked restent intacts. Ne jamais contourner les
+protections ni masquer un échec avéré.
 Les résultats historiques Firefox/WebKit ci-dessus ne changent pas de statut
 avant qu'une nouvelle campagne réelle soit exécutée sur le candidat courant.
 

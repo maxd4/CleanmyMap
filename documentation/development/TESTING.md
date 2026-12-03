@@ -32,7 +32,12 @@ Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
 d'échec, lire d'abord le diagnostic compact, isoler la cause et relancer
 uniquement après un changement pertinent ou une nouvelle hypothèse qui peut
-modifier le résultat. Préserver les fichiers dirty étrangers.
+modifier le résultat. Une preuve complémentaire `BLOCKED`, `PENDING` ou
+`NOT_RUN` ne retarde pas à elle seule le commit ou le push; les protections
+impératives restent celles des hooks et du publisher canonique. Pour toute
+preuve manquante, rapporter son statut, la cause concrète, les contrôles
+effectués et la preuve restant à obtenir. Préserver les fichiers dirty
+étrangers.
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :

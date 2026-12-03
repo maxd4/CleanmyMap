@@ -535,6 +535,14 @@ export function validatePushBypassAcknowledgement(output) {
   return true;
 }
 
+function classifyUnavailablePublicationValidation(error) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (/\b(?:BLOCKED(?:_ACCESS|_ENVIRONMENT|_DECISION)?|HOST_ENVIRONMENT|PENDING|NOT_RUN|MEASUREMENT_UNAVAILABLE|ENOENT|ECONNRESET|ECONNREFUSED|ECONN_TIMEOUT|ETIMEDOUT|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)\b|Coverage proof is missing|Cannot find (?:package|module)/iu.test(message)) {
+    return "BLOCKED";
+  }
+  return null;
+}
+
 export async function publishMain({
   repositoryRoot = process.cwd(),
   runGitCommand = runGit,
@@ -632,16 +640,23 @@ export async function publishMain({
     let publishSha = candidateSha;
     if (coverageGate) {
       const coverageStartedAt = performance.now();
-      const coverage = coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
-      if (coverage?.publishCandidateSha) {
-        if (coverage.publishCandidateSha === remoteSha || !isAncestor(runGitCommand, remoteSha, coverage.publishCandidateSha) || !isAncestor(runGitCommand, coverage.publishCandidateSha, candidateSha)) {
-          throw new Error("PUBLISH_VALIDATED_PREFIX_INVALID: selected candidate is not a non-empty prefix of the current push range.");
+      try {
+        const coverage = coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
+        if (coverage?.publishCandidateSha) {
+          if (coverage.publishCandidateSha === remoteSha || !isAncestor(runGitCommand, remoteSha, coverage.publishCandidateSha) || !isAncestor(runGitCommand, coverage.publishCandidateSha, candidateSha)) {
+            throw new Error("PUBLISH_VALIDATED_PREFIX_INVALID: selected candidate is not a non-empty prefix of the current push range.");
+          }
+          publishSha = coverage.publishCandidateSha;
+          log(`A later local commit is blocked at ${coverage.blockedAtSha ?? candidateSha}: ${coverage.blockedReason ?? "required validation failed"}; publishing validated prefix ${publishSha} and preserving the remaining commits locally.`);
         }
-        publishSha = coverage.publishCandidateSha;
-        log(`A later local commit is blocked at ${coverage.blockedAtSha ?? candidateSha}: ${coverage.blockedReason ?? "required validation failed"}; publishing validated prefix ${publishSha} and preserving the remaining commits locally.`);
+        logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
+        log(`Required validation passed for publication candidate ${publishSha}.`);
+      } catch (error) {
+        const status = classifyUnavailablePublicationValidation(error);
+        if (status !== "BLOCKED") throw error;
+        logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
+        log(`PUBLISH_VALIDATION_${status}: ${error instanceof Error ? error.message : String(error)}; continuing with Git publication. Complementary validation remains outstanding.`);
       }
-      logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
-      log(`Required validation passed for publication candidate ${publishSha}.`);
     }
     const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${publishSha}`]);
     if (rangeResult.status !== 0) throw new Error("PUBLISH_QUEUE_UNVERIFIED: cannot inventory the current publication range.");

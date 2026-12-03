@@ -54,12 +54,22 @@ compatible lorsque le SHA/arbre, les sources, les tests et la configuration
 n'ont pas changé. Ne pas relancer une preuve inchangée.
 
 Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING` ou
-`NOT_RUN`. Une preuve absente n'est pas un succès. Les contrôles bloquants
-couvrent les invariants de sécurité/intégrité et les risques directement
-introduits par le lot. Envoyer les contrôles complémentaires à la CI et les
-anomalies non critiques aux registres existants. `FULL` est réservé aux audits
-globaux explicitement demandés; ni `FULL`, ni `RELEASE_READY`, ni une couverture
-exhaustive ne conditionnent un commit ou un push.
+`NOT_RUN`. Leur sens reste distinct : `PASS` est une validation réussie;
+`FAIL` est un échec observé; `BLOCKED` signifie que la validation ne peut pas
+s'exécuter dans l'environnement disponible; `PENDING` signifie qu'elle attend
+notamment la CI; `NOT_RUN` indique qu'elle n'a pas été lancée. `BLOCKED`,
+`PENDING` et `NOT_RUN` ne sont jamais présentés comme `PASS`.
+
+Exécuter les validations accessibles, corriger les défauts démontrés qui
+relèvent du lot, puis publier sans attendre une preuve indisponible ou
+complémentaire. Seuls les contrôles impératifs des hooks et protections Git,
+ainsi que les invariants de sécurité et d'intégrité, peuvent arrêter le commit
+ou le push. Une validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN` ne
+constitue pas un motif d'arrêt; la CI poursuit les contrôles qui lui
+appartiennent. `FULL` est réservé aux audits globaux explicitement demandés.
+`RELEASE_READY`, la couverture exhaustive et les
+validations runtime complémentaires ne conditionnent pas la publication Git;
+aucun d'eux n'est prérequis au push.
 
 ### R04 — Contrats et documentation
 
@@ -71,26 +81,23 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 ### R05 — Git partagé et publication
 
-Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
-sur `main` : cette étape est obligatoire même si le prompt ne demande pas
-explicitement de commit ou de push.** Ne pas terminer le lot en laissant ses
-changements non commités ou son commit local non publié. Publier chaque lot
-indépendant dès que ses contrôles essentiels passent, sans attendre la fin de
-travaux sans lien. Au début, avant chaque push et avant clôture, récupérer
-`origin/main`, inventorier les commits locaux en attente quel qu'en soit
-l'auteur et les publier s'ils satisfont les contrôles essentiels. Le publisher
-canonique est `npm run publish:main`. Une panne doit
-être corrigée à sa cause; pendant ce temps, publier les lots indépendants
-conformes. Ne pas conditionner la publication à `FULL`, `RELEASE_READY`, à la
-couverture exhaustive, aux audits globaux ou à des corrections hors périmètre.
-Ne jamais réécrire l'historique ou forcer le push.
+Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque
+lot fonctionnel terminé et conforme est commité et poussé immédiatement sur `main`**, même
+si le prompt ne le redemande pas. Avant publication, synchroniser `origin/main`
+avec `npm run publish:main`, inventorier les commits locaux en attente quel
+qu'en soit l'auteur et publier les candidats attribués, sans attendre les
+validations complémentaires ou indisponibles. Le publisher vérifie le
+fast-forward, les protections et le SHA effectivement envoyé.
 
-Si un contrôle essentiel échoue, ne pas contourner le contrôle et ne pas
-présenter le lot comme publié : corriger l'échec, ou signaler explicitement le
-blocage concret et poursuivre les lots indépendants qui restent conformes.
-Un refus de push, un retard distant ou un échec du publisher doit être rapporté
-avec sa preuve et traité avant de déclarer la publication achevée. Avant de
-clôturer, vérifier que le SHA local publié correspond à `origin/main`.
+Un résultat `BLOCKED`, `PENDING` ou `NOT_RUN` d'une validation non impérative
+n'arrête ni le commit ni le push. Les défauts démontrés et pertinents sont
+corrigés avant publication; les échecs non impératifs hors lot sont rapportés
+avec leur statut réel et transmis à la CI quand elle en est l'owner. Ne jamais
+contourner un hook, une protection Git, un contrôle de secret, AuthN/AuthZ, RLS,
+un invariant de sécurité ou d'intégrité, ni masquer un `FAIL` observé.
+`npm run publish:main` est le publisher canonique; traiter tout refus effectif
+de ce publisher sans forcer le push. Après publication, vérifier que le SHA
+publié est présent sur `origin/main`.
 
 L'attribution est automatique à partir du worktree et des objets Git : tout
 fichier créé, modifié ou supprimé par l'agent dans la conversation appartient
@@ -113,12 +120,20 @@ push prouve seulement le SHA effectivement présent sur la branche distante.
 
 ### R06 — Clôture
 
-Terminer quand le comportement demandé est réalisé et que ses validations
-proportionnées passent. Une clôture partielle exige un obstacle concret,
-démontré et non résoluble; elle ne suspend pas les lots indépendants. Ne pas
-retenir une fonctionnalité pour des travaux hors périmètre. Rapporter
-brièvement les changements, validations réelles, commit et push vérifiés, et limites matérielles. Ne jamais
-annoncer une release, un déploiement ou une preuve qui n'a pas été observé.
+Terminer quand le comportement demandé est implémenté et les validations
+accessibles sont exécutées. Une clôture partielle exige un obstacle concret,
+démontré et non résoluble qui empêche réellement le comportement demandé; une
+validation non impérative indisponible n'est
+pas une condition de clôture ou de publication. Rapporter uniquement les
+limites réelles qui peuvent changer une décision : statut, cause concrète,
+vérifications effectuées et preuve restante, notamment en CI. Distinguer
+implémentation, commit, push, validation et déploiement; ne jamais annoncer une
+preuve ou un déploiement non observé.
+
+STOP CONDITION : aucun agent ne suspend un lot uniquement par prudence
+discursive ou parce qu'une validation non impérative est indisponible. Les
+protections impératives de sécurité, d'intégrité et de publication Git restent
+applicables.
 
 ## Périmètres sensibles
 

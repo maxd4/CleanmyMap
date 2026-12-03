@@ -31,6 +31,12 @@ preuves rattachées au mauvais contenu.
 - Ne pas convertir `MEASUREMENT_UNAVAILABLE`, une assertion non exécutée ou un
   résultat tronqué en exemption ou en `PASS`. Une exemption d'accessibilité
   exige une preuve explicite correspondant au critère WCAG applicable.
+- Classer une preuve matériellement indisponible `BLOCKED` et une preuve non
+  lancée `NOT_RUN`; ne pas les convertir en succès. Ces statuts ne bloquent pas
+  commit ou push lorsque la validation est complémentaire. Exécuter les
+  protections impératives du hook, corriger les défauts démontrés et publier
+  sans attendre une preuve non impérative; la CI reste propriétaire des
+  validations qui lui sont affectées.
 
 ## Relances et dépendances partagées
 
@@ -38,8 +44,9 @@ preuves rattachées au mauvais contenu.
   lancer le plus petit test discriminant. Avant une répétition de signature,
   utiliser le registre canonique `artifacts/validation/investigation-state.json`
   et fournir une hypothèse causale distincte étayée par un indice nouveau.
-  Sans hypothèse et indice nouveaux, ne pas relancer ; corriger ou déclarer le
-  blocage.
+  Sans hypothèse et indice nouveaux, ne pas relancer; classer la preuve absente
+  `BLOCKED` ou `NOT_RUN` et poursuivre la publication si elle n'est pas
+  impérative.
 - Avant toute commande susceptible de remplacer, réconcilier ou modifier
   `node_modules`, vérifier les campagnes qui l'utilisent. Sérialiser ces
   opérations avec leurs consommateurs et laisser le temps aux processus actifs
@@ -58,3 +65,5 @@ Rattacher chaque résultat au scope, à la source ou au SHA réellement testés.
 Signaler `PASS`, `FAIL`, `BLOCKED`, `PENDING` ou `NOT_RUN` sans assimiler un
 contrôle incomplet à une réussite. Rapporter séparément les tests ciblés,
 campagnes élargies, preuves AuthN et validations de publication.
+Pour une preuve manquante, limiter le rapport à son statut, sa cause concrète,
+ce qui a été vérifié et la preuve restant à obtenir.

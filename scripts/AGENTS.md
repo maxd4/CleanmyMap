@@ -259,7 +259,9 @@ projection offline.
   échec est bloquant pour un verdict final `terminé` ;
 - un outil ou une dépendance absente est un blocage `HOST_ENVIRONMENT` explicite,
   jamais un `SKIPPED_PARALLEL_CHANTIER`. Le fallback manuel matérialise `HEAD`
-  comme candidat dynamique ;
+  comme candidat dynamique. `HOST_ENVIRONMENT` décrit une validation
+  `BLOCKED`, mais ne bloque pas la publication si elle n'appartient pas aux
+  protections impératives du commit ou du push ;
 - l'invocation manuelle du guard sans protocole peut utiliser le fallback
   `origin/main...HEAD`, affiché explicitement comme `manual-fallback`, mais
   ses checks statiques doivent utiliser `--ref=HEAD` ;

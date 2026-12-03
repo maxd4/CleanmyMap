@@ -297,3 +297,6 @@ justifie; un changement documentaire n'exige pas de validation runtime globale.
 Tout lot conforme est commité et poussé immédiatement sur `main`; les preuves
 complémentaires relèvent de la CI et ne retardent pas la publication. Les hooks
 gardent les contrôles de sécurité, secrets et intégrité applicables.
+Une validation complémentaire `BLOCKED`, `PENDING` ou `NOT_RUN` n'arrête pas la
+publication; rapporter uniquement sa cause, les vérifications faites et la
+preuve restante à obtenir. Corriger les défauts Web démontrés avant publication.
