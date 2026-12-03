@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireActionRequestAccessMock = vi.hoisted(() => vi.fn());
+const resolveActionFieldRoleAccessMock = vi.hoisted(() => vi.fn());
 const getSupabaseServerClientMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: requireActionRequestAccessMock }));
+vi.mock("@/lib/actions/field-roles-http", () => ({ resolveActionFieldRoleAccess: resolveActionFieldRoleAccessMock }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: getSupabaseServerClientMock }));
 
 import { DELETE, GET, POST } from "./route";
@@ -22,6 +24,7 @@ describe("action demographic share consent route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireActionRequestAccessMock.mockResolvedValue({ ok: true, userId: "owner-1" });
+    resolveActionFieldRoleAccessMock.mockResolvedValue({ ok: true, action: { access_mode: "invite_link" }, confirmedVolunteer: true, isManager: false });
   });
 
   it("reads only the holder's consent for this action", async () => {
@@ -38,10 +41,31 @@ describe("action demographic share consent route", () => {
     const posted = await POST(new Request("http://localhost", { method: "POST" }), context);
     expect(posted.status).toBe(200);
     expect(posted.headers.get("cache-control")).toBe("private, no-store");
+    expect(resolveActionFieldRoleAccessMock).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111", "owner-1");
     expect(chain.upsert).toHaveBeenCalledWith(expect.objectContaining({ action_id: "11111111-1111-4111-8111-111111111111", user_id: "owner-1", consent_version: "demographic-category-share-v1" }), { onConflict: "action_id,user_id" });
     const revoked = await DELETE(new Request("http://localhost", { method: "DELETE" }), context);
     expect(revoked.status).toBe(200);
     expect(revoked.headers.get("cache-control")).toBe("private, no-store");
+    expect(chain.eq).toHaveBeenCalledWith("action_id", "11111111-1111-4111-8111-111111111111");
+    expect(chain.eq).toHaveBeenCalledWith("user_id", "owner-1");
+  });
+
+  it("refuses a private action consent grant without confirmed contextual access", async () => {
+    resolveActionFieldRoleAccessMock.mockResolvedValue({ ok: false, status: 403 });
+    setupChain();
+    const response = await POST(new Request("http://localhost", { method: "POST" }), context);
+    expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("allows the holder to revoke consent after contextual access is lost", async () => {
+    resolveActionFieldRoleAccessMock.mockResolvedValue({ ok: false, status: 403 });
+    const chain = setupChain();
+    const response = await DELETE(new Request("http://localhost", { method: "DELETE" }), context);
+    expect(response.status).toBe(200);
+    expect(resolveActionFieldRoleAccessMock).not.toHaveBeenCalled();
+    expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ revoked_at: expect.any(String) }));
     expect(chain.eq).toHaveBeenCalledWith("action_id", "11111111-1111-4111-8111-111111111111");
     expect(chain.eq).toHaveBeenCalledWith("user_id", "owner-1");
   });

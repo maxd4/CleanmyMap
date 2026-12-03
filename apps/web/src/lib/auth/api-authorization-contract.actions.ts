@@ -787,10 +787,10 @@ export const actionsAuthorizationContract = {
       evidenceScope: "module",
     },
     POST: {
-      expected: "Only the authenticated account holder can explicitly grant their own demographic sharing consent for one action; it authorizes no other action or account",
+      expected: "Only the authenticated account holder with action manager access or confirmed registration can explicitly grant their own demographic sharing consent for one action; it authorizes no other action or account",
       dimensions: ["authentication", "ownership", "audit"],
-      actual: "requireActionRequestAccess + action/user-scoped consent upsert with version and timestamp + private no-store response to prevent shared-cache disclosure",
-      evidence: ["requireActionRequestAccess", "action_attendance_demographic_share_consents", "consent_version", "consented_at", "private, no-store"],
+      actual: "requireActionRequestAccess + resolveActionFieldRoleAccess checks action manager or confirmed registration before the action/user-scoped consent upsert; DELETE remains available to the holder after access loss",
+      evidence: ["requireActionRequestAccess", "resolveActionFieldRoleAccess", "action_attendance_demographic_share_consents", "consent_version", "consented_at", "private, no-store"],
       evidenceScope: "module",
     },
     DELETE: {

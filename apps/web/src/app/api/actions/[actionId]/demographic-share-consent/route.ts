@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { resolveActionFieldRoleAccess } from "@/lib/actions/field-roles-http";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { handleApiError } from "@/lib/http/api-errors";
@@ -35,6 +36,10 @@ export async function POST(request: Request, context: Context) {
   const parsed = paramsSchema.safeParse(await context.params);
   if (!parsed.success) return privateResponse({ error: "Action invalide." }, 400);
   try {
+    const contextualAccess = await resolveActionFieldRoleAccess(parsed.data.actionId, access.userId);
+    if (!contextualAccess.ok) {
+      return privateResponse({ error: "Accès à l’action requis pour autoriser le partage." }, contextualAccess.status);
+    }
     const now = new Date().toISOString();
     const result = await getSupabaseServerClient(true).from("action_attendance_demographic_share_consents").upsert({
       action_id: parsed.data.actionId, user_id: access.userId, consent_version: consentVersion, consented_at: now, revoked_at: null, updated_at: now,
