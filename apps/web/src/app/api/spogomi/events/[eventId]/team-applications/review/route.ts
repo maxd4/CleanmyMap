@@ -6,6 +6,7 @@ import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/ser
 import { loadAuthorizedSpogomiEvent } from "@/lib/spogomi/route-auth";
 import { SpogomiTeamSelectionError, convertSpogomiTeamApplication, decideSpogomiTeamApplication, loadSpogomiTeamSelectionConfig, updateSpogomiTeamSelectionConfig, type SpogomiTeamSelectionQuestion } from "@/lib/spogomi/team-selection-service";
 
+// Justification force-dynamic: authenticated review decisions and application state are mutable and event-scoped.
 export const dynamic = "force-dynamic";
 const BUCKET = "spogomi-team-applications";
 function failure(error: unknown) {

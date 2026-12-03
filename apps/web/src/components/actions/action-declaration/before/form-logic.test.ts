@@ -64,6 +64,52 @@ describe("pre-action volunteer forecast", () => {
     expect(payload.preparationData?.volunteerParticipation).toEqual({ childrenCount: null, adultCount: null, retiredCount: null });
   });
 
+  it("keeps structure totals identical through validation and the persistence payload", () => {
+    const form = buildValidPreActionForm();
+    form.organizationalRelations = {
+      primaryExpectedParticipants: 60,
+      independentExpectedParticipants: 1,
+      coorganizers: [{
+        structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+        organizerType: "association",
+        organizerId: "org-co",
+        name: "Association partenaire",
+        expectedParticipants: 2,
+      }],
+    };
+    form.volunteersCount = "63";
+
+    expect(validateBeforeActionForm(form)).toEqual([]);
+    const payload = buildBeforeActionPayload({ form, userMetadata: { userId: "user-creator" } });
+    expect(payload.volunteersCount).toBe(63);
+    expect(payload.preparationData?.volunteersExpected).toBe(63);
+    expect(payload.preparationData?.organizationalRelations).toEqual(form.organizationalRelations);
+  });
+
+  it.each(["0", "10000"])("accepts an effectif boundary of %s", (count) => {
+    const form = buildValidPreActionForm();
+    form.volunteersCount = count;
+    form.organizationalRelations = { primaryExpectedParticipants: Number(count), independentExpectedParticipants: 0 };
+    expect(validateBeforeActionForm(form)).toEqual([]);
+  });
+
+  it("rejects out-of-range totals and unnamed co-organizers without dropping their draft row", () => {
+    const form = buildValidPreActionForm();
+    const incomplete = {
+      structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+      organizerType: "association" as const,
+      organizerId: null,
+      name: "",
+      expectedParticipants: 10001,
+    };
+    form.volunteersCount = "10001";
+    form.organizationalRelations = { coorganizers: [incomplete] };
+    const messages = validateBeforeActionForm(form).map((issue) => issue.message);
+    expect(messages).toContain("Le nombre de bénévoles attendus doit être un entier positif ou nul.");
+    expect(messages).toContain("Renseignez le nom de chaque structure coorganisatrice ou supprimez sa ligne avant l'enregistrement.");
+    expect(messages).toContain("Chaque effectif doit être un entier compris entre 0 et 10 000.");
+  });
+
   it("ignores legacy demographic draft values because categories now come from the participant registry", () => {
     const form = buildValidPreActionForm();
     form.volunteersCount = "12";

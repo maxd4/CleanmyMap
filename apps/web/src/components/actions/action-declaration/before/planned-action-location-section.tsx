@@ -80,6 +80,7 @@ export function PlannedActionLocationSection({
 
 export function MeetingLocationFields({
   form,
+  updateField,
   updateFields,
   countryCode,
   hasAttemptedSubmit,
@@ -134,7 +135,7 @@ export function MeetingLocationFields({
         />
         {onCountryCodeChange ? <ActionSearchCountryField countryCode={countryCode} onChange={onCountryCodeChange} /> : null}
         </div>
-        {showArrival ? <RouteDestinationField form={form} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={hasAttemptedSubmit} validationIssueFields={validationIssueFields} /> : null}
+        {showArrival ? <RouteDestinationField form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} hasAttemptedSubmit={hasAttemptedSubmit} validationIssueFields={validationIssueFields} /> : null}
       </div>
       {missingDeparture ? <span id="before-departure-location-error" className="block text-xs font-medium text-rose-700">Indiquez le point de rendez-vous avant d’enregistrer.</span> : null}
     </div>

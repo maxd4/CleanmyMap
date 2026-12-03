@@ -212,7 +212,7 @@
     "@playwright/test": "^1.65.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
-    "@supabase/supabase-js": "^2.118.0",
+    "@supabase/supabase-js": "^2.119.2",
     "c8": "12.0.0",
     "eslint-plugin-sonarjs": "4.2.2",
     "espree": "10.4.0",
@@ -240,12 +240,15 @@
   "overrides": {
     "cross-spawn": "7.1.0",
     "glob": {
-      ".": "14.0.2",
-      "minimatch": "11.0.1"
+      ".": "^14.0.6",
+      "minimatch": "^11.0.8"
     },
     "@expo/fingerprint": {
-      "minimatch": "11.0.1"
+      "minimatch": "10.2.6"
     },
+    "minimatch@^3.0.0": "3.1.5",
+    "minimatch@^10.0.0": "10.2.6",
+    "minimatch@^11.0.0": "11.0.10",
     "deepmerge": "file:apps/mobile/vendor/deepmerge",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -268,12 +271,11 @@
     "protobufjs": "7.6.5",
     "qs": "6.16.1",
     "brace-expansion": "5.0.12",
-    "minimatch": "11.0.1",
     "moment": "2.31.0",
     "js-cookie": "3.0.8",
     "vite": "8.3.5",
     "vitest": "4.1.12",
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "uuid": "11.1.1",
     "rpc-websockets": {
       "uuid": "14.0.2"
@@ -290,11 +292,11 @@
     "@expo/cli": {
       "tar": "7.5.22",
       "undici": "6.27.0",
-      "node-forge": "1.4.3",
+      "node-forge": "1.4.4",
       "zod": "4.6.7"
     },
     "@expo/code-signing-certificates@0.0.6": {
-      "node-forge": "1.4.3"
+      "node-forge": "1.4.4"
     },
     "@expo/xcpretty": {
       "js-yaml": "4.3.2"

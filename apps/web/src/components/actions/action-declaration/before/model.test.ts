@@ -6,6 +6,7 @@ import {
   buildPublicationSummary,
   isResumablePreAction,
   sanitizePreActionForm,
+  sanitizePreActionFormForEditing,
 } from "./model";
 
 describe("pre-action resume contract", () => {
@@ -57,6 +58,48 @@ describe("sanitizePreActionForm", () => {
     expect(sanitized.childrenCount).toBe("");
     expect(sanitized.adultCount).toBe("");
     expect(sanitized.retiredCount).toBe("");
+  });
+
+  it("keeps partial historical totals stable without inferring an unknown primary share", () => {
+    const form = {
+      ...createInitialFormState("Maxence", "action"),
+      volunteersCount: "10",
+      organizationalRelations: { independentExpectedParticipants: 2 },
+    };
+    const once = sanitizePreActionForm(form);
+    const twice = sanitizePreActionForm(once);
+    expect(once.volunteersCount).toBe("10");
+    expect(twice.volunteersCount).toBe("10");
+    expect(once.organizationalRelations?.primaryExpectedParticipants).toBeUndefined();
+    expect(once.organizationalRelations?.independentExpectedParticipants).toBe(2);
+  });
+
+  it("preserves an incomplete or out-of-range structure while the form remains editable", () => {
+    const form = {
+      ...createInitialFormState("Maxence", "action"),
+      volunteersCount: "10",
+      organizationalRelations: {
+        primaryExpectedParticipants: 10001,
+        coorganizers: [{
+          structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+          organizerType: "association" as const,
+          organizerId: null,
+          name: "",
+          expectedParticipants: 10001,
+        }],
+      },
+    };
+    const editing = sanitizePreActionFormForEditing(form);
+    expect(editing.organizationalRelations?.coorganizers).toEqual(form.organizationalRelations.coorganizers);
+    expect(editing.organizationalRelations?.primaryExpectedParticipants).toBe(10001);
+    expect(editing.volunteersCount).toBe("10");
+  });
+
+  it("preserves invalid historical numeric input for validation instead of rewriting it to zero", () => {
+    const form = createInitialFormState("Maxence", "action");
+    form.volunteersCount = "10001";
+    const editing = sanitizePreActionFormForEditing(form);
+    expect(editing.volunteersCount).toBe("10001");
   });
 
   it("removes final harvest fields while keeping expected waste categories", () => {

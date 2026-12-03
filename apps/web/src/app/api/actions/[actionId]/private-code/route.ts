@@ -28,6 +28,7 @@ export async function GET(request: Request, ctx: Context) {
     }
     const result = await supabase.from("action_invitation_links").select("access_code_expires_at, access_code_revoked_at").eq("action_id", actionId).maybeSingle();
     if (result.error) throw result.error;
+    // Justification no-store: invitation-code status is confidential and action-scoped.
     return NextResponse.json({
       active: Boolean(result.data?.access_code_expires_at && !result.data.access_code_revoked_at && Date.parse(result.data.access_code_expires_at) > Date.now()),
       expiresAt: result.data?.access_code_expires_at ?? null,
@@ -63,6 +64,7 @@ export async function POST(request: Request, ctx: Context) {
       p_actor_id: access.userId,
     });
     if (result.error) throw result.error;
+    // Justification no-store: code rotation must not be cached outside this authenticated manager session.
     return NextResponse.json({ status: "ok", expiresAt: result.data }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return handleApiError(error, "POST /api/actions/:actionId/private-code");

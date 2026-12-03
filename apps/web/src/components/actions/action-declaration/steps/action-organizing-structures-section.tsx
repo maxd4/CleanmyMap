@@ -5,6 +5,7 @@ import { OrganizerCombobox } from "@/components/actions/organizer-combobox";
 import { ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL, type OrganizerType } from "@/lib/actions/organizer-type";
 import type { ActiveRole } from "@/lib/domain-language";
 import type { FormState } from "../model";
+import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 import {
   mergeOrganizerAccountSelection,
   parseOrganizerAccounts,
@@ -25,8 +26,10 @@ type Props = {
 
 const structureTypes = ORGANIZER_TYPE_OPTIONS.filter(({ value }) => value !== "spontaneous");
 
-function positiveCount(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+function parseCount(value: string): number | undefined {
+  if (!/^(0|[1-9]\d*)$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : undefined;
 }
 
 export function ActionOrganizingStructuresSection({
@@ -42,23 +45,20 @@ export function ActionOrganizingStructuresSection({
 }: Props) {
   const relations = form.organizationalRelations ?? {};
   const coorganizers = relations.coorganizers ?? [];
-  const legacyCount = Number(form.volunteersCount);
-  const primaryCount = positiveCount(relations.primaryExpectedParticipants ?? (Number.isFinite(legacyCount) ? legacyCount : 0));
-  const independentCount = positiveCount(relations.independentExpectedParticipants);
-  const total = primaryCount + independentCount + coorganizers.reduce((sum, item) => sum + positiveCount(item.expectedParticipants), 0);
+  const legacyCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
+  const { primary: primaryCount, total } = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations });
+  const independentCount = relations.independentExpectedParticipants ?? 0;
   const creatorDisplayName = userMetadata.displayName?.trim() || userMetadata.handle?.trim() || userMetadata.username?.trim() || userMetadata.userId;
   const creatorHandle = userMetadata.handle?.trim() || userMetadata.username?.trim();
 
   const save = (next: typeof relations) => {
     const nextRelations = {
       ...next,
-      primaryExpectedParticipants: positiveCount(next.primaryExpectedParticipants ?? primaryCount),
-      independentExpectedParticipants: positiveCount(next.independentExpectedParticipants ?? independentCount),
+      ...(next.primaryExpectedParticipants !== undefined ? { primaryExpectedParticipants: next.primaryExpectedParticipants } : {}),
+      independentExpectedParticipants: next.independentExpectedParticipants ?? independentCount,
     };
-    const nextTotal = positiveCount(nextRelations.primaryExpectedParticipants)
-      + positiveCount(nextRelations.independentExpectedParticipants)
-      + (nextRelations.coorganizers ?? []).reduce((sum, item) => sum + positiveCount(item.expectedParticipants), 0);
-    updateFields({ organizationalRelations: nextRelations, volunteersCount: String(nextTotal) });
+    const resolved = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations: nextRelations });
+    updateFields({ organizationalRelations: nextRelations, ...(resolved.total !== undefined && resolved.total <= 10000 ? { volunteersCount: String(resolved.total) } : {}) });
   };
 
   function changeOrganizerType(value: string) {
@@ -125,7 +125,7 @@ export function ActionOrganizingStructuresSection({
           ? <label className="min-w-0 text-xs font-semibold text-slate-700">Structure principale<input value={organizationName ?? form.organizerName} readOnly aria-readonly="true" className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-950" /></label>
           : <div className="min-w-0"><OrganizerCombobox id="before-organizer-structure" organizerType={form.organizerType} organizerId={form.organizerId} value={form.organizerName} organizerAccountIds={parseOrganizerAccounts(form.organizerAccounts)} currentUserId={userMetadata.userId} activeRole={userMetadata.activeRole} label="Structure principale" appearance="neutral" onChange={changePrimaryOrganizer} isExistingAction={isExistingAction} required invalid={missingOrganizer} describedBy={missingOrganizer ? "before-organizer-structure-error" : undefined} /></div>}
       <label className="min-w-0 text-xs font-semibold text-slate-700">Effectif prévu · {form.organizerType === "spontaneous" ? "compte personnel" : "structure principale"}
-        <input type="number" min={0} max={10000} step={1} value={primaryCount} aria-invalid={missingVolunteersCount} onChange={(event) => save({ ...relations, primaryExpectedParticipants: positiveCount(Number(event.target.value)) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
+        <input type="number" min={0} max={10000} step={1} value={primaryCount ?? ""} aria-invalid={missingVolunteersCount} onChange={(event) => { const count = parseCount(event.target.value); if (count !== undefined) save({ ...relations, primaryExpectedParticipants: count }); }} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
       </label>
     </>
   );
@@ -148,7 +148,7 @@ export function ActionOrganizingStructuresSection({
           </label>
           <div className="min-w-0"><OrganizerCombobox id={`action-coorganizer-${structure.structureKey}`} organizerType={structure.organizerType} organizerId={structure.organizerId} value={structure.name} currentUserId={userMetadata.userId} activeRole={userMetadata.activeRole} isExistingAction={isExistingAction} label={`Structure coorganisatrice ${index + 1}`} appearance="neutral" onChange={(selection) => save({ ...relations, coorganizers: coorganizers.map((current) => current.structureKey === structure.structureKey ? { ...current, organizerId: selection.id, name: selection.name } : current) })} /></div>
           <label className="min-w-0 text-xs font-semibold text-slate-700">Effectif prévu
-            <input type="number" min={0} max={10000} step={1} value={positiveCount(structure.expectedParticipants)} onChange={(event) => save({ ...relations, coorganizers: coorganizers.map((current) => current.structureKey === structure.structureKey ? { ...current, expectedParticipants: positiveCount(Number(event.target.value)) } : current) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
+            <input type="number" min={0} max={10000} step={1} value={structure.expectedParticipants} onChange={(event) => { const count = parseCount(event.target.value); if (count !== undefined) save({ ...relations, coorganizers: coorganizers.map((current) => current.structureKey === structure.structureKey ? { ...current, expectedParticipants: count } : current) }); }} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
           </label>
           <button type="button" aria-label={`Retirer la structure coorganisatrice ${index + 1}`} className="inline-flex size-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700" onClick={() => save({ ...relations, coorganizers: coorganizers.filter((current) => current.structureKey !== structure.structureKey) })}><X size={16} /></button>
         </div>
@@ -160,10 +160,10 @@ export function ActionOrganizingStructuresSection({
 
       <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-[minmax(12rem,0.5fr)_minmax(0,1fr)] sm:items-end">
         <label className="text-xs font-semibold text-slate-700">Participants indépendants prévus
-          <input type="number" min={0} max={10000} step={1} value={independentCount} onChange={(event) => save({ ...relations, independentExpectedParticipants: positiveCount(Number(event.target.value)) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
+          <input type="number" min={0} max={10000} step={1} value={independentCount} onChange={(event) => { const count = parseCount(event.target.value); if (count !== undefined) save({ ...relations, independentExpectedParticipants: count }); }} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950" />
         </label>
         <p id="before-volunteers-count" tabIndex={-1} aria-invalid={missingVolunteersCount} className={`text-sm font-bold ${missingVolunteersCount ? "text-rose-700" : "text-emerald-950"}`}>
-          Effectif prévisionnel total : <output data-testid="expected-participants-total">{total}</output>
+          Effectif prévisionnel total : <output data-testid="expected-participants-total">{total ?? "—"}</output>
         </p>
       </div>
 

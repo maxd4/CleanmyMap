@@ -13,6 +13,7 @@ import { assertSpogomiTeamChallengeSubmissionAccess, submitSpogomiTeamChallenge,
 import { loadAuthorizedSpogomiEvent } from "@/lib/spogomi/route-auth";
 
 export const runtime = "nodejs";
+// Justification force-dynamic: team challenge evidence and organizer review use current private event state.
 export const dynamic = "force-dynamic";
 const BUCKET = "spogomi-team-challenge-proofs";
 const extension = (mime: string) => mime === "image/jpeg" ? "jpg" : mime.slice("image/".length);

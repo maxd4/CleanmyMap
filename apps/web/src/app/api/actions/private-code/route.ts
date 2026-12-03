@@ -11,9 +11,11 @@ import { isPrivateActionRegistrationRow } from "@/lib/actions/runtime-contracts"
 import { parseActionSingleRow, parseActionSupabaseResult } from "@/lib/actions/query";
 import { verifyRateLimit, createServerRateLimitResponse } from "@/lib/rate-limit/server";
 
+// Justification force-dynamic: invitation by private code depends on current action, rate-limit, and registration state.
 export const dynamic = "force-dynamic";
 
 function invalidCodeResponse() {
+  // Justification no-store: code-entry errors do not reveal or retain private action invitation state.
   return NextResponse.json({ error: "Code invalide ou action indisponible." }, {
     status: 404,
     headers: { "Cache-Control": "private, no-store" },

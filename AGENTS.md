@@ -42,6 +42,11 @@ interdit; les migrations éditables résident uniquement dans
 
 ### R03 — Validation proportionnée
 
+Les exécutions de tests et preuves de navigateur suivent aussi les garde-fous
+opérationnels de [`documentation/development/validation-execution-guardrails.md`](documentation/development/validation-execution-guardrails.md)
+pour le rattachement au worktree, la sélection effective, les relances et
+l'invalidation des preuves devenues obsolètes.
+
 Choisir les tests et contrôles qui couvrent les fichiers, leurs consommateurs
 directs et le risque du changement. Commencer par la validation ciblée. Élargir
 seulement si un impact partagé ou un résultat l'exige. Réutiliser une preuve

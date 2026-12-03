@@ -82,16 +82,18 @@ test("rejects the nested DigestAlgorithm RSA forgery from forge#1152", () => {
 });
 
 test("resolves both Expo consumers to the patched upstream node-forge release", () => {
+  const expoPackage = require.resolve("expo/package.json", { paths: [mobileRoot] });
+  const cliPackage = require.resolve("@expo/cli/package.json", { paths: [path.dirname(expoPackage)] });
   const consumerPackages = [
-    require.resolve("@expo/cli/package.json", { paths: [mobileRoot] }),
-    require.resolve("@expo/code-signing-certificates/package.json", { paths: [mobileRoot] }),
+    cliPackage,
+    require.resolve("@expo/code-signing-certificates/package.json", { paths: [path.dirname(cliPackage)] }),
   ];
   for (const consumerPackage of consumerPackages) {
     const resolvedPackageJson = require.resolve("node-forge/package.json", {
       paths: [path.dirname(consumerPackage)],
     });
     const pkg = JSON.parse(fs.readFileSync(resolvedPackageJson, "utf8"));
-    assert.equal(pkg.version, "1.4.3");
+    assert.equal(pkg.version, "1.4.4");
     const resolvedForge = require(path.dirname(resolvedPackageJson));
     assert.throws(
       () => verifyForgedDigest(resolvedForge),

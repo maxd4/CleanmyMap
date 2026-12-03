@@ -57,6 +57,32 @@ test.describe("public smoke", () => {
     await expect(page.locator("body")).toBeVisible();
   });
 
+  test("Clerk sign-in stays usable on desktop and mobile", async ({ page }) => {
+    for (const width of [1365, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/sign-in");
+
+      await expect(page.getByRole("heading", { name: "Se connecter" })).toBeVisible();
+      await expect(page.getByPlaceholder("Adresse e-mail ou pseudo", { exact: true })).toBeVisible();
+      await expect(page.getByPlaceholder("Mot de passe", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Mot de passe oublié ?" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Afficher le mot de passe" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "LinkedIn" })).toBeVisible();
+
+      const layout = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
+
+      const editorialDisplay = await page
+        .locator('main[data-auth-page="sign-in"] aside')
+        .evaluate((element) => getComputedStyle(element).display);
+      expect(editorialDisplay).toBe(width >= 1024 ? "flex" : "none");
+    }
+  });
+
   test("restores global chrome when leaving sign-in before idle", async ({ page }) => {
     const hydrationErrors: string[] = [];
     page.on("pageerror", (error) => {

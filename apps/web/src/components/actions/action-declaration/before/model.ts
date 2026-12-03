@@ -13,7 +13,7 @@ import {
   normalizeAssociationSelectionForPrefill,
 } from "@/lib/actions/association-options";
 import type { ActionCreationSectionId } from "@/lib/actions/action-creation-sections";
-import { normalizeActionEquipmentNeeds, normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
+import { normalizeActionEquipmentNeeds, normalizeActionOrganizationalRelations, resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 export type SelectOption = {
   value: string;
@@ -255,12 +255,9 @@ export function sanitizePreActionForm(form: FormState): FormState {
       organizationalRelations.independentExpectedParticipants !== undefined ||
       Boolean(organizationalRelations.coorganizers?.length);
     if (hasStructureForecast) {
-      const legacyPrimaryCount = Number(next.volunteersCount);
-      const primaryCount = organizationalRelations.primaryExpectedParticipants ?? (Number.isFinite(legacyPrimaryCount) ? legacyPrimaryCount : 0);
-      next.volunteersCount = String(
-        primaryCount + (organizationalRelations.independentExpectedParticipants ?? 0)
-        + (organizationalRelations.coorganizers ?? []).reduce((sum, structure) => sum + structure.expectedParticipants, 0),
-      );
+      const legacyTotal = /^(0|[1-9]\d*)$/.test(next.volunteersCount) ? Number(next.volunteersCount) : undefined;
+      const resolved = resolveActionExpectedParticipants({ legacyTotal, relations: organizationalRelations });
+      if (resolved.total !== undefined && resolved.total <= 10000) next.volunteersCount = String(resolved.total);
     }
   }
   next.equipmentNeeds = normalizeActionEquipmentNeeds(next.equipmentNeeds) ?? [];
@@ -297,7 +294,13 @@ const PRE_ACTION_EDITING_TEXT_FIELDS = [
 
 /** Apply business invariants without rewriting text the user is still editing. */
 export function sanitizePreActionFormForEditing(form: FormState): FormState {
-  const next = sanitizePreActionForm(form);
+  const relations = normalizeActionOrganizationalRelations(form.organizationalRelations, {
+    preserveDraftValues: true,
+  });
+  const { organizationalRelations: omittedRelations, ...editingBase } = form;
+  void omittedRelations;
+  const next = sanitizePreActionForm({ ...editingBase, organizationalRelations: relations ?? {} });
+  next.organizationalRelations = relations ?? {};
   for (const field of PRE_ACTION_EDITING_TEXT_FIELDS) {
     next[field] = form[field] as never;
   }

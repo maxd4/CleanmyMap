@@ -14,6 +14,7 @@ export function PreparationPlanningFields(
   props: BaseSectionProps & { embedded?: boolean },
 ) {
   const { form, updateField, embedded = false } = props;
+  const wasteCategories = form.wasteCategories ?? [];
   const content = (
     <div className="space-y-3" data-testid="preparation-terrain-fields">
         <SectionLabel icon={ClipboardList} title="Terrain" />
@@ -34,7 +35,7 @@ export function PreparationPlanningFields(
           />
           <ExpectedWasteSection form={form} updateField={updateField} compact />
         </div>
-        {form.wasteCategories.length > 0 ? <WasteFieldSummary value={form.wasteCategories} className="!rounded-xl !p-3" /> : null}
+        {wasteCategories.length > 0 ? <WasteFieldSummary value={wasteCategories} className="!rounded-xl !p-3" /> : null}
     </div>
   );
   return embedded ? content : <CmmCard tone="emerald" variant="glass" size="lg">{content}</CmmCard>;

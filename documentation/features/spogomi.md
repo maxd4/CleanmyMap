@@ -526,6 +526,18 @@ rectification et suppression passent par le contact RGPD existant.
 
 Les règles sportives non validées ne deviennent pas un règlement officiel.
 
+### Capacité World Cup par division
+
+Le plafond d’équipes est une configuration de division stockée dans `regulation_config.teamCapacity.maximumTeams`. Les divisions World Cup reçoivent la valeur initiale de 35; l’organisateur peut la régler dans la configuration du règlement. Le trigger `spogomi_team_capacity_guard` sérialise les insertions sur la ligne de division, puis compte les équipes persistées avant d’accepter une création. Cette protection couvre les RPC d’équipe et les chemins d’import qui créent effectivement des équipes. Elle ne s’applique pas à Casual. Les inscriptions Weezevent de participants ne consomment pas de capacité avant la création d’équipes.
+
+À capacité atteinte, la création est refusée par PostgreSQL avec le message indiquant de rejoindre une équipe incomplète ou de proposer une candidature comme arbitre. Le plafond correspond à la configuration de l’édition; il ne constitue pas une règle internationale universelle.
+
+### Preuves de validation d’une équipe World Cup
+
+Les équipes World Cup utilisent les preuves de quiz participant déjà propriétaires de `spogomi_registration_quiz_proofs`. La RPC de validation exige exactement trois compétiteurs distincts dans la même division et retrouve pour chacun une preuve réussie liée à la version de quiz et à la révision du contrat d’inscription courantes. Une preuve indisponible, obsolète ou manquante bloque la validation. Le service existant d’habilitation et d’attribution arbitre reste l’unique source de qualification; l’arbitre affecté ne peut être compétiteur.
+
+Le défi Team est versionné (`spogomi-team-challenge-v1`) et conserve durée déclarée de 30 minutes, commentaire et chemin de photo dans un bucket privé dédié. La soumission capture la révision de composition, la version de règlement, de quiz, les identités des compétiteurs et les identifiants de preuve. Un organisateur de l’édition doit décider explicitement avec un motif. Les décisions sont append-only et optimistes. Tout changement de roster, de contrat d’inscription, de quiz ou de règlement rend l’ancienne décision inopérante. La projection de validation reste server-only et publique sans réponses de quiz ni données de défi privées.
+
 ### Candidature collective et sélection World Cup
 
 Le parcours optionnel vit dans `spogomi_team_applications`, séparé des admissions individuelles (`spogomi_team_join_requests`). Une édition sans ligne de configuration reste désactivée. L’organisateur peut activer la sélection, définir un maximum d’équipes sélectionnées et configurer les questions obligatoires, critiques ou facultatives; aucun score n’est calculé. Le dossier contient trois membres nommés distincts, leurs réponses et le défi déclaré de 30 minutes. Le référent confirme l’accord des membres au traitement du dossier. La photo utilise le bucket privé `spogomi-team-applications` et n’est consultable que depuis la file authentifiée des organisateurs via une URL signée courte.
@@ -547,15 +559,3 @@ La fiche publique reconnaît « Mon équipe » uniquement à partir de la liaiso
 `/spogomi/reglements-documents` réutilise les traductions pédagogiques, le déroulé en cinq étapes, les formats Casual et World Cup et les exemples historiques du domaine SPOGOMI. Les quatre ancres Participants, Arbitres, Casual et World Cup donnent accès aux repères; une cinquième section distingue les sources externes et archives. La qualification d’arbitre y décrit uniquement le workflow de la plateforme et ne vaut pas formation ou habilitation officielle.
 
 La rubrique sépare les guides CleanMyMap des références publiées et du règlement effectif d’une édition, lequel reste celui de l’organisateur. Les URLs et éditeurs actuellement listés ont été vérifiés le 2 décembre 2026. Aucun PDF ni copie d’archive n’est hébergé; un document ne peut être référencé qu’avec une provenance vérifiable et des droits de diffusion appropriés. `/spogomi` conserve la chronologie, un comparatif synthétique, les compétitions et les informations internationales, puis renvoie vers cette bibliothèque pour les détails.
-
-### Accès contextuel aux règlements et aux quiz SPOGOMI
-
-Les formulaires de quiz participant et arbitre renvoient vers leurs guides généraux dans `/spogomi/reglements-documents`, avec le format choisi. La bibliothèque décrit les thèmes, les seuils et les limites de tentatives des contrats existants, sans exposer de corrections privées. Les quiz conservent leurs consignes, erreurs, progression et actions sur place.
-
-La fiche publique d’événement montre la référence et la version de la division sélectionnée uniquement lorsque son règlement est marqué complet et que sa référence est une URL HTTPS publiable. Dans les autres cas, elle indique que le règlement applicable n’est pas disponible et ne propose que le guide général étiqueté comme tel. La fiche conserve ses informations de sécurité, ses contacts et son assistance.
-
-### Cockpit organisateur : inspection des quiz SPOGOMI
-
-L’onglet « Quiz » de `/spogomi/[eventSlug]/espace` est exposé uniquement lorsque la capacité événementielle `manage` est vérifiée côté serveur. Les définitions sont chargées division par division au moyen des générateurs canoniques des quiz participant et arbitre. Les validateurs existants retirent les clés de correction et les réponses correctes avant leur projection; l’aperçu ne soumet aucune réponse et ne crée ni tentative, ni preuve, ni candidature.
-
-Pour chaque division Casual ou World Cup, l’onglet affiche disponibilité, versions, source, nombre de questions quand le contrat les fournit, seuils et propositions de réponse, avec les questions critiques identifiées. Une indisponibilité affiche les éléments incomplets ou non vérifiés et un lien vers les paramètres. L’onglet utilise la navigation habituelle du cockpit et conserve la confirmation requise lorsqu’un brouillon d’équipe n’est pas enregistré.

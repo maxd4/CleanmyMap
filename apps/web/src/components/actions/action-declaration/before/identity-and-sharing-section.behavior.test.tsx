@@ -70,7 +70,6 @@ describe("IdentityAndSharingSection organization access", () => {
     await act(async () => (host.querySelector('[aria-label="Ajouter une structure coorganisatrice"]') as HTMLButtonElement).click());
     expect(value.updateFields).toHaveBeenCalledWith(expect.objectContaining({
       organizationalRelations: expect.objectContaining({
-        primaryExpectedParticipants: 5,
         independentExpectedParticipants: 0,
         coorganizers: [expect.objectContaining({ structureKey: "8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201", organizerType: "association" })],
       }),

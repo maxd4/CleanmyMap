@@ -107,33 +107,21 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     const saveResponseBody = await saveResponse.json();
     expect(saveResponse.status()).toBeGreaterThanOrEqual(200);
     expect(saveResponse.status(), JSON.stringify(saveResponseBody)).toBeLessThan(300);
-    await expect(page.getByRole("heading", { name: /Vérifier avant publication|Validation administrative en cours/ })).toBeVisible();
-
-    const publish = page.getByRole("button", { name: "Publier l’action", exact: true });
-    if (await publish.isVisible().catch(() => false)) {
-      await publish.click();
-      interactions += 1;
-      await expect(page.getByRole("heading", { name: "Confirmer la publication" })).toBeVisible();
-      await page.getByRole("button", { name: "Confirmer et publier" }).click();
-      interactions += 1;
-    }
-    const finalStatus = page.getByRole("heading", { name: /Action prête et publiée|Validation administrative en cours/ });
-    try {
-      await expect(finalStatus).toBeVisible({ timeout: 20000 });
-    } catch (error) {
-      const visibleHeadings = await page.locator("h1, h2, h3").evaluateAll((nodes) =>
-        nodes
-          .filter((node) => {
-            const element = node as HTMLElement;
-            const style = window.getComputedStyle(element);
-            return style.display !== "none" && style.visibility !== "hidden" && element.getBoundingClientRect().height > 0;
-          })
-          .map((node) => node.textContent?.trim())
-          .filter((text): text is string => Boolean(text)),
-      );
-      const visibleAlerts = await page.getByRole("alert").allTextContents();
-      throw new Error(`${String(error)}\nPost-save diagnostic: url=${page.url()}, headings=${JSON.stringify(visibleHeadings)}, alerts=${JSON.stringify(visibleAlerts)}`);
-    }
+    expect(saveResponseBody.id).toEqual(expect.any(String));
+    const createdActionId = typeof saveResponseBody.id === "string" ? saveResponseBody.id : "";
+    expect(createdActionId).not.toBe("");
+    await expect(page).toHaveURL(new RegExp(`[?&]section=preparer(?:&|$).*actionId=${createdActionId}`));
+    await expect(page.getByRole("heading", { name: "Finaliser la même action" })).toBeVisible();
+    const persistedAction = await page.evaluate(async (actionId) => {
+      const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}`);
+      return { status: response.status, body: await response.json() };
+    }, createdActionId);
+    expect(persistedAction.status, JSON.stringify(persistedAction.body)).toBe(200);
+    expect(persistedAction.body.action).toMatchObject({
+      id: saveResponseBody.id,
+      actionPhase: "pre_action",
+      publishedAt: null,
+    });
     await expect(page.getByText(title)).toBeVisible();
 
     const durationMs = Date.now() - startedAt;

@@ -277,6 +277,22 @@ export const actionsAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "actions/[actionId]/equipment-needs": {
+    GET: {
+      expected: "Authenticated action manager reads private needs and aggregates; published eligible public volunteer, authorized organization member, or confirmed invite-link participant reads only their own promise and public need fields",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireActionRequestAccess + canonical action manager ownership; volunteers require a visible published future pre-action, with organization membership for internal actions or confirmed registration for invite-link actions; service-only read RPC omits aggregates for volunteers",
+      evidence: ["requireActionRequestAccess", "canManageAction", "isPublishedFuturePreAction", "canAccessOrganizationAction", "readActionRegistrationRecord", "get_action_equipment_needs"],
+      evidenceScope: "module",
+    },
+    POST: {
+      expected: "Authorized volunteers replace or withdraw only their own commitment; only action managers record receipts with the current need revision",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireActionRequestAccess + volunteer visibility/organization/registration gates; promise RPC receives authenticated user id; receipt RPC is manager-only and revision-checked",
+      evidence: ["requireActionRequestAccess", "canManageAction", "isPublishedFuturePreAction", "canAccessOrganizationAction", "readActionRegistrationRecord", "set_action_equipment_commitment", "set_action_equipment_received"],
+      evidenceScope: "module",
+    },
+  },
   ...actionFormEditorsAuthorizationContract,
   ...schoolAttestationAuthorizationContract,
   "actions/[actionId]/formalities": {

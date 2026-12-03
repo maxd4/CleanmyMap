@@ -3,8 +3,8 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionEditorRecord } from "@/lib/actions/http";
 import type { FormState } from "../model";
-import type { BeforeValidationField } from "./form-logic";
-import { buildBeforeActionFallbackForm } from "./before-action-form-conversions";
+import { buildBeforeActionPayload, validateBeforeActionForm, type BeforeValidationField } from "./form-logic";
+import { buildBeforeActionFallbackForm, buildBeforeActionInitialForm } from "./before-action-form-conversions";
 import {
   persistBeforeAction,
   useBeforeActionFieldUpdates,
@@ -21,6 +21,7 @@ const publishActionMock = vi.hoisted(() => vi.fn());
 const trackFunnelMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const saveDraftMock = vi.hoisted(() => vi.fn());
 const clearDraftMock = vi.hoisted(() => vi.fn());
+const loadDraftMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/actions/http", () => ({
   createAction: createActionMock,
@@ -32,7 +33,7 @@ vi.mock("@/lib/analytics/funnel-client", () => ({ trackFunnel: trackFunnelMock }
 vi.mock("../draft-storage", () => ({
   saveDraft: saveDraftMock,
   clearDraft: clearDraftMock,
-  loadDraftSnapshot: vi.fn(() => null),
+  loadDraftSnapshot: loadDraftMock,
 }));
 vi.mock("@/lib/route/route-action-handoff", () => ({ consumePlannerActionHandoff: vi.fn(() => null) }));
 
@@ -66,6 +67,7 @@ describe("before-action workflow behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     saveDraftMock.mockReturnValue("2026-10-01T10:00:00.000Z");
+    loadDraftMock.mockReturnValue(null);
     createActionMock.mockResolvedValue({ id: "action-created" });
     updateActionMock.mockResolvedValue({ actionId: "action-existing" });
     fetchActionByIdMock.mockResolvedValue({
@@ -179,6 +181,116 @@ describe("before-action workflow behavior", () => {
         expect(saveDraftMock.mock.lastCall?.[0][field]).toBe(typed);
       }
     }
+    renderer.unmount();
+  });
+
+  it("keeps incomplete co-organizers through real workflow updates, draft resume and submit validation", async () => {
+    let latest!: ReturnType<typeof useBeforeActionFieldUpdates>;
+    let observedForm!: FormState;
+    function Harness() {
+      const [form, setForm] = useState<FormState>({
+        ...validForm(),
+        volunteersCount: "10",
+        organizationalRelations: { independentExpectedParticipants: 2 },
+      });
+      observedForm = form;
+      latest = useBeforeActionFieldUpdates({
+        form,
+        creationRequestId: "creation-structures",
+        submissionState: "idle",
+        persistenceStatus: "clean",
+        isAuthenticated: false,
+        setForm,
+        setPersistenceStatus: () => undefined,
+        setSubmissionState: () => undefined,
+        setErrorMessage: () => undefined,
+        setValidationIssues: () => undefined,
+        setValidationIssueFields: () => undefined,
+      });
+      return null;
+    }
+
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<Harness />); });
+    const newStructure = {
+      structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e",
+      organizerType: "association" as const,
+      organizerId: null,
+      name: "",
+      expectedParticipants: 0,
+    };
+    await act(async () => latest.updateFields({
+      organizationalRelations: { ...observedForm.organizationalRelations, coorganizers: [newStructure] },
+    }));
+    expect(observedForm.organizationalRelations?.coorganizers).toEqual([newStructure]);
+    expect(saveDraftMock.mock.lastCall?.[0].organizationalRelations.coorganizers).toEqual([newStructure]);
+    expect(validateBeforeActionForm(observedForm).map((issue) => issue.message)).toContain(
+      "Renseignez le nom de chaque structure coorganisatrice ou supprimez sa ligne avant l'enregistrement.",
+    );
+
+    const completed = { ...newStructure, name: "Association coorganisatrice" };
+    await act(async () => latest.updateFields({
+      organizationalRelations: { ...observedForm.organizationalRelations, coorganizers: [completed] },
+    }));
+    expect(validateBeforeActionForm(observedForm)).toEqual([]);
+    expect(observedForm.volunteersCount).toBe("10");
+    const payload = buildBeforeActionPayload({ form: observedForm, userMetadata: { userId: "user-1" } });
+    expect(payload.volunteersCount).toBe(10);
+    expect(payload.preparationData?.volunteersExpected).toBe(10);
+
+    await act(async () => latest.updateFields({
+      organizationalRelations: { ...observedForm.organizationalRelations, coorganizers: [] },
+    }));
+    expect(observedForm.organizationalRelations?.coorganizers ?? []).toEqual([]);
+    renderer.unmount();
+
+    const resumedDraft = {
+      ...validForm(),
+      organizationalRelations: { coorganizers: [newStructure] },
+    };
+    loadDraftMock.mockReturnValueOnce({ form: resumedDraft } as never);
+    const resumed = buildBeforeActionInitialForm(["Test"], "Test", "action");
+    expect(resumed.organizationalRelations?.coorganizers).toEqual([newStructure]);
+  });
+
+  it("preserves referenced organizer changes across type switches and keeps typed spaces", async () => {
+    let latest!: ReturnType<typeof useBeforeActionFieldUpdates>;
+    let observedForm!: FormState;
+    function Harness() {
+      const [form, setForm] = useState(validForm());
+      observedForm = form;
+      latest = useBeforeActionFieldUpdates({
+        form,
+        creationRequestId: "creation-organizer",
+        submissionState: "idle",
+        persistenceStatus: "clean",
+        isAuthenticated: false,
+        setForm,
+        setPersistenceStatus: () => undefined,
+        setSubmissionState: () => undefined,
+        setErrorMessage: () => undefined,
+        setValidationIssues: () => undefined,
+        setValidationIssueFields: () => undefined,
+      });
+      return null;
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<Harness />); });
+    await act(async () => latest.updateFields({ organizerType: "association" }));
+    await act(async () => latest.updateFields({
+      organizerId: "org-referenced",
+      organizerName: "Organisation vérifiée",
+      organizerReferenceStatus: "referenced",
+    }));
+    expect(observedForm.associationName).toBe("Organisation vérifiée");
+    await act(async () => latest.updateFields({ organizerType: "spontaneous" }));
+    expect(observedForm.organizerId).toBeNull();
+    await act(async () => latest.updateFields({ organizerType: "association" }));
+    expect(observedForm.organizerId).toBe("org-referenced");
+    expect(observedForm.organizerName).toBe("Organisation vérifiée");
+    expect(observedForm.organizerReferenceStatus).toBe("referenced");
+    await act(async () => latest.updateField("organizerName", "Organisation saisie "));
+    expect(observedForm.organizerName).toBe("Organisation saisie ");
     renderer.unmount();
   });
 

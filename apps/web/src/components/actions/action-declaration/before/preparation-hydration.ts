@@ -5,7 +5,7 @@ import { consumePlannerActionHandoff } from "@/lib/route/route-action-handoff";
 import { normalizeClockTime } from "@/lib/actions/time-contract";
 import type { ActionPreparationContext } from "@/lib/actions/action-preparation-context";
 import type { FormState } from "../model";
-import { sanitizePreActionForm } from "./model";
+import { sanitizePreActionFormForEditing } from "./model";
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
@@ -58,7 +58,7 @@ export function mergePlannerHandoffIntoForm(form: FormState, handoff: ReturnType
   const preparationData = handoff.preparationData
     ? { ...handoff.preparationData, operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined }
     : { operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined };
-  const prepared = sanitizePreActionForm(applyPreparationDataToForm(form, preparationData));
+  const prepared = sanitizePreActionFormForEditing(applyPreparationDataToForm(form, preparationData));
   const departureCoordinate = handoff.operationalRoute.zones.departure.coordinate;
   if (!prepared.latitude.trim() && !prepared.longitude.trim() && departureCoordinate) {
     prepared.latitude = String(departureCoordinate[0]);
@@ -105,7 +105,9 @@ export function usePlannerActionHandoffHydration({
     const currentForm = formRef.current;
     const draft = loadDraftSnapshot(currentForm, currentForm.recordType)?.form;
     if (!handoff && !draft && !hasPreparationContextData(preparationContextRef.current)) return;
-    const prepared = handoff ? mergePlannerHandoffIntoForm(draft ?? currentForm, handoff) : sanitizePreActionForm(draft ?? currentForm);
+    const prepared = handoff
+      ? mergePlannerHandoffIntoForm(draft ?? currentForm, handoff)
+      : sanitizePreActionFormForEditing(draft ?? currentForm);
     const preparedWithContext = applyPreparationContextToForm(prepared, preparationContextRef.current);
     setForm(preparedWithContext);
     onFormChangeRef.current?.(preparedWithContext);

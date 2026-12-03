@@ -216,6 +216,7 @@ async function loadPhotonAddressSuggestions(
 
 function jsonResponse(query: string, status: "ok" | "unavailable", items: GeoAddressSuggestion[]) {
   return NextResponse.json({ status, query, items }, {
+    // Justification no-store: failed geocoding responses contain a user-entered address query and may be transient.
     headers: status === "ok" ? ADDRESS_SUGGESTIONS_CACHE_HEADERS : { "Cache-Control": "no-store" },
   });
 }

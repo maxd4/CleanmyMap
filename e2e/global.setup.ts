@@ -134,6 +134,12 @@ setup("authenticate and save official Clerk state", async ({ page }) => {
   });
   const dashboardResponse = await page.goto("/dashboard");
   await page.locator("body").waitFor();
+  await page.waitForFunction(() => {
+    const clerk = (window as Window & {
+      Clerk?: { loaded?: boolean; user?: { id?: string } | null; session?: { id?: string; status?: string } | null };
+    }).Clerk;
+    return Boolean(clerk?.loaded && clerk.user?.id && clerk.session?.id && clerk.session.status === "active");
+  });
   const serverSurface = await page.locator("main[data-display-mode]").count();
   const authGateVisible = await page.locator("[data-auth-gate-card]").count() > 0;
   const contextCookieNames = (await page.context().cookies(page.url())).map((cookie) => cookie.name);

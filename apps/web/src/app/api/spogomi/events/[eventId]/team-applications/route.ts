@@ -12,6 +12,7 @@ import { ACTION_MEDIA_ALLOWED_MIME_TYPES, ACTION_MEDIA_MAX_SIZE_BYTES } from "@/
 import { SpogomiTeamSelectionError, loadSpogomiTeamSelectionConfig, submitSpogomiTeamApplication, withdrawSpogomiTeamApplication } from "@/lib/spogomi/team-selection-service";
 
 export const runtime = "nodejs";
+// Justification force-dynamic: authenticated team application reads, uploads, and withdrawals depend on current event state.
 export const dynamic = "force-dynamic";
 const BUCKET = "spogomi-team-applications";
 function failure(error: unknown) {

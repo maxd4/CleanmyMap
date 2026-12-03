@@ -10,8 +10,10 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { canAccessOrganizationAction } from "@/lib/organizations/service";
+import { isPublishedFuturePreAction } from "@/lib/actions/temporal";
 
 export const runtime = "nodejs";
+// Justification force-dynamic: the authenticated action equipment projection is mutable and user-specific.
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.discriminatedUnion("operation", [
@@ -20,6 +22,7 @@ const mutationSchema = z.discriminatedUnion("operation", [
 ]);
 
 function json(body: unknown, status = 200) {
+  // Justification no-store: equipment promises and received quantities are private, mutable action data.
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -36,9 +39,10 @@ async function loadAccess(actionId: string, userId: string) {
 }
 
 async function volunteerCanAccess(supabase: ReturnType<typeof getSupabaseServerClient>, action: NonNullable<Awaited<ReturnType<typeof loadActionById>>>, userId: string) {
-  if (action.status === "cancelled" || action.status === "rejected" || action.action_phase !== "pre_action") return false;
+  if (!isPublishedFuturePreAction(action)) return false;
   if (action.access_mode === "internal") return canAccessOrganizationAction(userId, action.id);
-  if (action.access_mode !== "invite_link") return true;
+  if (action.access_mode === "public") return true;
+  if (action.access_mode !== "invite_link") return false;
   const registration = await readActionRegistrationRecord(supabase, { actionId: action.id, userId });
   return registration?.registration_status === "confirmed";
 }

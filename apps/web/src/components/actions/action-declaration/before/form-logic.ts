@@ -5,6 +5,7 @@ import { ACTION_DURATION_MAX_MINUTES, getTimeContractValidationIssues } from "@/
 import type { ActionBeforeDeclarationFormProps } from "./model";
 import { toOptionalNumber } from "../payload-numbers";
 import { normalizeActionInterventionMode } from "@/lib/actions/intervention-mode";
+import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 export type BeforeValidationField =
   | "actionTitle"
@@ -65,7 +66,7 @@ export function validateBeforeActionForm(form: FormState): BeforeValidationIssue
 
 function parseVolunteerCount(value: string): number | undefined {
   const parsed = toOptionalNumber(value);
-  return parsed !== undefined && Number.isInteger(parsed) && parsed >= 0
+  return parsed !== undefined && Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000
     ? parsed
     : undefined;
 }
@@ -79,6 +80,33 @@ function validateVolunteerForecastForm(form: FormState): BeforeValidationIssue[]
     issues.push({
       field: "volunteersCount",
       message: "Le nombre de bénévoles attendus doit être un entier positif ou nul.",
+    });
+  }
+
+  const relations = form.organizationalRelations;
+  const structures = relations?.coorganizers ?? [];
+  if (structures.some((structure) => !structure.name.trim())) {
+    issues.push({
+      field: "associationName",
+      message: "Renseignez le nom de chaque structure coorganisatrice ou supprimez sa ligne avant l'enregistrement.",
+    });
+  }
+  const counts = [
+    relations?.primaryExpectedParticipants,
+    relations?.independentExpectedParticipants,
+    ...structures.map((structure) => structure.expectedParticipants),
+  ].filter((count): count is number => count !== undefined);
+  if (counts.some((count) => !Number.isInteger(count) || count < 0 || count > 10000)) {
+    issues.push({
+      field: "volunteersCount",
+      message: "Chaque effectif doit être un entier compris entre 0 et 10 000.",
+    });
+  }
+  const resolvedTotal = resolveActionExpectedParticipants({ legacyTotal: total, relations }).total;
+  if (resolvedTotal !== undefined && resolvedTotal > 10000) {
+    issues.push({
+      field: "volunteersCount",
+      message: "L'effectif prévisionnel total ne peut pas dépasser 10 000.",
     });
   }
 

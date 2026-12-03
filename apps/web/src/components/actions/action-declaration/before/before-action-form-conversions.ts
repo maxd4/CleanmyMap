@@ -9,7 +9,7 @@ import { fetchActionById } from "@/lib/actions/http";
 import { resolveActionRouteTopology } from "@/lib/actions/route-topology";
 import { createActionInterventionMode } from "@/lib/actions/intervention-mode";
 import type { FormState } from "../model";
-import { sanitizePreActionForm } from "./model";
+import { sanitizePreActionForm, sanitizePreActionFormForEditing } from "./model";
 
 export function createInitialBeforeActionForm(
   actorName: string,
@@ -166,5 +166,5 @@ export function buildBeforeActionInitialForm(
 ): FormState {
   const fallback = buildBeforeActionFallbackForm(actorNameOptions, defaultActorName, initialRecordType);
   const snapshot = loadDraftSnapshot(fallback, initialRecordType, actionId ?? null);
-  return sanitizePreActionForm(snapshot?.form ?? fallback);
+  return snapshot ? sanitizePreActionFormForEditing(snapshot.form) : fallback;
 }

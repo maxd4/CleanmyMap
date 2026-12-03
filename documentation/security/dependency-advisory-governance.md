@@ -23,7 +23,7 @@ par Expo (`@expo/cli`, `@expo/config`, `@expo/config-plugins`,
 `@expo/fingerprint`, `@expo/metro-config`) et Sentry (`@sentry/bundler-plugins`).
 Le contrat mobile reste Expo SDK 57 ; une migration SDK majeure n'est donc pas
 une correction proportionnée de ces advisories. Les overrides racine résolvent
-`glob` vers `14.0.2` et `minimatch` vers `11.0.1` sur toutes ces chaînes (les
+`glob` vers `14.0.7` et `minimatch` vers `11.0.10` sur ces chaînes (les
 plugins ESLint historiques conservent `minimatch@3.1.5` non vulnérable), sans
 changer les manifests Expo ni les permissions natives. Le backport `deepmerge`
 est limité au consommateur Expo et garde l'API CommonJS requise.
@@ -33,7 +33,7 @@ Vérification des dernières releases compatibles Expo SDK 57 le 2026-11-22 :
 `@expo/config-plugins ~57.0.13`, `@expo/fingerprint ^0.20.16` et
 `@expo/metro-config ~57.0.14`. Les releases correspondantes d'Expo ont corrigé
 leurs plages `glob` en `^14.0.3`, également déclarée par
-`@sentry/bundler-plugins` ; l'override courant `14.0.2` est trop bas. En revanche,
+`@sentry/bundler-plugins` ; `14.0.7` satisfait le correctif minimal `14.0.6`. En revanche,
 `@expo/fingerprint` conserve volontairement une plage `minimatch ^10`. La PR
 officielle [expo/expo#53091](https://github.com/expo/expo/pull/53091), fusionnée
 le 2026-11-06, a fermé l'issue [#52735](https://github.com/expo/expo/issues/52735) :
@@ -58,16 +58,11 @@ Trois constats doivent rester distincts :
   ceux-ci peuvent modifier les chemins retenus et donc les résultats de
   fingerprint. La version 11 n'est pas un remplacement sémantiquement neutre.
 
-Le lockfile courant contient `@expo/fingerprint@0.20.13`, dont la déclaration
-reste `minimatch ^10.2.2`, tandis que l'override racine résout minimatch vers
-`11.0.1`. C'est une incompatibilité de plage npm, distincte de la conclusion
-d'exploitabilité d'Expo : le graphe ne doit pas être présenté comme validé par
-`npm ls glob minimatch --all` ou Expo Doctor. `npm ls` reste bloqué par cette
-résolution hors plage (`ELSPROBLEMS` attendu) ; il n'a pas été exécuté dans ce
-lot documentaire. Ne pas rétablir une version 10.x pour faire disparaître ce
-diagnostic, puisque cette version reste déclarée dans la plage de l'advisory.
-Ne pas traiter non plus `11.0.1` comme la résolution upstream attendue pour
-Expo SDK 57.
+Le lockfile résout désormais Expo `57.0.34`, Fingerprint `0.20.17` et son
+`minimatch@10.2.6` déclaré compatible. Les autres consommateurs et `glob`
+utilisent des versions corrigées. Le chemin Fingerprint reste vulnérable selon
+la plage publiée de GHSA-c859-jr93-m5j4 ; sa résolution compatible ne constitue
+pas une correction de cette advisory.
 
 Le blocage de résolution reste ouvert sans échéance fictive. Une résolution
 ultérieure demandera soit une compatibilité officiellement établie qui préserve
@@ -174,7 +169,7 @@ exécution de Metro.
 
 ## Mitigation `node-forge` du graphe Expo
 
-Le package local `apps/mobile/vendor/node-forge` part exactement du tarball
+Le package local historique `apps/mobile/vendor/node-forge` part exactement du tarball
 publié `node-forge@1.4.0`. Il conserve sa licence, son identité et sa
 provenance upstream, mais ne contient que `package.json`, `LICENSE`, ce
 document et les 42 fichiers `lib/*.js` atteignables depuis l'entrée Node
@@ -191,9 +186,10 @@ backport la rejette, puis exerce les fonctions node-forge réellement appelées
 par `@expo/code-signing-certificates`.
 
 Les overrides sont limités à `@expo/cli` et
-`@expo/code-signing-certificates`; aucun override global `node-forge` n'est
-autorisé. Le lockfile doit continuer à résoudre ces deux chemins vers le
-vendor local. CleanMyMap ne déclare actuellement ni `codeSigningCertificate`,
+`@expo/code-signing-certificates` et résolvent maintenant upstream vers
+`node-forge@1.4.4`, qui corrige également CVE-2026-140099 / GHSA-w73w-hhm4-q25p.
+Le test RSA reste une non-régression et vérifie le smoke Expo sur les
+consommateurs installés. CleanMyMap ne déclare actuellement ni `codeSigningCertificate`,
 ni `codeSigningMetadata`, ni `expo-updates` : cette mitigation protège le
 tooling Expo et ne constitue pas une affirmation d'exposition du runtime
 public.
@@ -365,11 +361,11 @@ charge explicite de ce backport par le scanner.
 
 ## Conditions de retrait — `node-forge`
 
-La release upstream `node-forge@1.4.3` publiée sur npm corrige
+La release upstream `node-forge@1.4.4` publiée sur npm corrige `CVE-2026-140099` / `GHSA-w73w-hhm4-q25p`,
 `GHSA-86w9-cpqp-85rv` / `CVE-2026-85393`, `GHSA-7wch-p9px-956x` et les avis
-ultérieurs sur `<=1.4.2`, tout en restant compatible avec `@expo/cli@57.0.28` et
+ultérieurs sur `<=1.4.2`, tout en restant compatible avec `@expo/cli@57.0.35` et
 `@expo/code-signing-certificates@0.0.6`. Les overrides scoped de `package.json`
-pointent désormais vers `1.4.3` sans override global, vérifiés par
+pointent désormais vers `1.4.4` sans override global, vérifiés par
 `apps/mobile/security/node-forge-security.test.mjs` (vecteur RSA forgé et smoke
 test Expo), `npm run security:dependencies` et `npm run check:lockfile-policy`.
 Le dossier historique `apps/mobile/vendor/node-forge` reste conservé pour la

@@ -4,6 +4,7 @@ import {
   ACTION_PREPARATION_CHECKLIST_DEFAULTS,
   normalizeActionPreparationContract,
   normalizeActionOrganizationalRelations,
+  resolveActionExpectedParticipants,
   normalizeEquipmentInventory,
   normalizeRefreshmentsProvided,
   normalizePreparationChecklist,
@@ -50,6 +51,17 @@ describe("ActionPreparationData preparation extensions", () => {
       independentExpectedParticipants: 2,
       coorganizers: [{ structureKey: key, organizerType: "association", organizerId: "association-verified", name: "Collectif local", expectedParticipants: 3 }],
     });
+  });
+
+  it("resolves legacy aggregates idempotently without inventing their unknown primary share", () => {
+    const relations = normalizeActionOrganizationalRelations({ independentExpectedParticipants: 2 });
+    const first = resolveActionExpectedParticipants({ legacyTotal: 10, relations });
+    const second = resolveActionExpectedParticipants({ legacyTotal: first.total, relations });
+    expect(first).toEqual({ primary: undefined, total: 10 });
+    expect(second).toEqual(first);
+    expect(resolveActionExpectedParticipants({ legacyTotal: 10001, relations }).total).toBeUndefined();
+    expect(resolveActionExpectedParticipants({ legacyTotal: 10, relations: { primaryExpectedParticipants: 7, independentExpectedParticipants: 2 } }))
+      .toEqual({ primary: 7, total: 9 });
   });
 
   it("bounds and deduplicates structured checklist items without converting prose", () => {

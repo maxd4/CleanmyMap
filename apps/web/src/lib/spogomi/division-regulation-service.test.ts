@@ -13,6 +13,7 @@ const baseInput = {
   regulationVersion: "casual-test-v1",
   regulationStatus: "complete" as const,
   regulationSourceReference: "synthetic://casual-test-v1",
+  maximumTeams: null,
   teamSize: { casual: { minMembers: 2, maxMembers: 4 } },
   rounding: { decimals: 1, mode: "half_up" as const },
   penalties: [],

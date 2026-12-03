@@ -42,6 +42,7 @@ export const divisionRegulationInputSchema = z.object({
   regulationVersion: z.string().trim().min(1).max(120),
   regulationStatus: z.enum(["incomplete", "complete"]),
   regulationSourceReference: nullableTrimmedString,
+  maximumTeams: z.number().int().positive().max(10000).nullable(),
   teamSize: z.object({
     casual: z.object({
       minMembers: z.number().int().positive().nullable(),
@@ -113,6 +114,7 @@ export async function updateSpogomiDivisionRegulation(params: {
     p_regulation_status: params.input.regulationStatus,
     p_regulation_source_reference: params.input.regulationSourceReference,
     p_regulation_config: {
+      teamCapacity: params.input.maximumTeams === null ? null : { maximumTeams: params.input.maximumTeams },
       rounding: params.input.rounding,
       penalties: params.input.penalties,
       eligibility: params.input.eligibility,

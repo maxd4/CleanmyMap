@@ -286,10 +286,14 @@ export function useBeforeActionFieldUpdates({
       nextForm.arrivalCoordinates = null;
     }
     applyOrganizerFormUpdates(nextForm, form, updates);
-    // Organizer side effects maintain their coupled fields; restore their raw
-    // text afterwards so trailing spaces survive the current keystroke.
-    nextForm.associationName = rawForm.associationName;
-    nextForm.organizerName = rawForm.organizerName;
+    // Keep trailing spaces only when the user edited that text directly.
+    // Type changes and referenced organizer selections must keep their coupled updates.
+    if ("associationName" in updates && !("organizerType" in updates) && !("organizerId" in updates)) {
+      nextForm.associationName = rawForm.associationName;
+    }
+    if ("organizerName" in updates && !("organizerType" in updates) && !("organizerId" in updates)) {
+      nextForm.organizerName = rawForm.organizerName;
+    }
     setForm(nextForm); onFormChange?.(nextForm);
     const savedAt = saveDraft(nextForm, undefined, null, draftActionId ?? null, creationRequestId);
     setPersistenceStatus(
