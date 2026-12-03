@@ -119,9 +119,9 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     expect(persistedAction.status, JSON.stringify(persistedAction.body)).toBe(200);
     expect(persistedAction.body.action).toMatchObject({
       id: saveResponseBody.id,
-      title,
       actionPhase: "pre_action",
       publishedAt: null,
+      preparationData: { actionTitle: title },
     });
 
     const durationMs = Date.now() - startedAt;
