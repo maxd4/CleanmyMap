@@ -145,6 +145,21 @@ function SecuritySection({ copy }: { copy: AccountSettingsCopy }) {
   return <SectionCard title={copy.security} description={copy.securityDescription}><div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4"><KeyRound className="h-5 w-5 text-sky-700" aria-hidden="true" /><span className="text-sm text-slate-700">{copy.clerkSecurity}</span><UserButton /></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><Link href="/politique-confidentialite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-800 hover:bg-sky-100"><Shield className="mb-2 h-5 w-5" aria-hidden="true" />{copy.privacy}</Link><div className="rounded-2xl border border-rose-200 bg-rose-50 p-4"><p className="font-bold text-slate-900">{copy.deletion}</p><p className="mt-1 text-sm text-slate-700">{copy.deletionDescription}</p><Link href="/contact" className="mt-3 inline-flex rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700">{copy.requestDeletion}</Link></div></div></SectionCard>;
 }
 
+function InclusionSection({ copy }: { copy: AccountSettingsCopy }) {
+  return (
+    <SectionCard title={copy.inclusion} description={copy.inclusionDescription}>
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4" role="status">
+        <h3 className="font-bold text-slate-900">{copy.inclusionUnavailable}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-slate-700">{copy.inclusionUnavailableDescription}</p>
+      </div>
+      <nav aria-label={copy.inclusion} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Link href="/profil/impact" className="rounded-xl border border-sky-200 bg-sky-50 p-4 font-bold text-sky-900 underline underline-offset-2 hover:bg-sky-100">{copy.impactProfile}</Link>
+        <Link href="/profil/engagement" className="rounded-xl border border-sky-200 bg-sky-50 p-4 font-bold text-sky-900 underline underline-offset-2 hover:bg-sky-100">{copy.engagementRecord}</Link>
+      </nav>
+    </SectionCard>
+  );
+}
+
 export function AccountSettingsView(props: AccountSettingsViewProps) {
-  return <div className="space-y-6"><IdentitySection props={props} /><PublicIdentitySection props={props} /><LocationsSection props={props} /><PreferencesSection props={props} /><SecuritySection copy={props.copy} /></div>;
+  return <div className="space-y-6"><IdentitySection props={props} /><PublicIdentitySection props={props} /><LocationsSection props={props} /><PreferencesSection props={props} /><InclusionSection copy={props.copy} /><SecuritySection copy={props.copy} /></div>;
 }

@@ -76,6 +76,12 @@ export type AccountSettingsCopy = {
   ageSaved: string;
   ageError: string;
   manageAnalytics: string;
+  inclusion: string;
+  inclusionDescription: string;
+  inclusionUnavailable: string;
+  inclusionUnavailableDescription: string;
+  impactProfile: string;
+  engagementRecord: string;
 };
 
 const COPY: Record<Locale, AccountSettingsCopy> = {
@@ -132,6 +138,12 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     ageSaved: "Tranche d’âge enregistrée.",
     ageError: "Impossible d’enregistrer cette tranche d’âge.",
     manageAnalytics: "Gérer le consentement analytics",
+    inclusion: "Accessibilité et inclusion",
+    inclusionDescription: "Vos déclarations personnelles restent facultatives et indépendantes. La collecte est désactivée pendant l’examen des garanties juridiques et de confidentialité.",
+    inclusionUnavailable: "Déclarations temporairement indisponibles",
+    inclusionUnavailableDescription: "Aucune déclaration n’est demandée ni enregistrée. Consultez vos bilans personnels sans déclaration d’inclusion.",
+    impactProfile: "Consulter mon impact",
+    engagementRecord: "Consulter mon engagement",
   },
   en: {
     identity: "Personal information",
@@ -186,6 +198,12 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     ageSaved: "Age band saved.",
     ageError: "Unable to save this age band.",
     manageAnalytics: "Manage analytics consent",
+    inclusion: "Accessibility and inclusion",
+    inclusionDescription: "Personal declarations remain optional and independent. Collection is disabled while legal and privacy safeguards are reviewed.",
+    inclusionUnavailable: "Declarations temporarily unavailable",
+    inclusionUnavailableDescription: "No declaration is requested or stored. You can view your personal records without an inclusion declaration.",
+    impactProfile: "View my impact",
+    engagementRecord: "View my engagement",
   },
 };
 

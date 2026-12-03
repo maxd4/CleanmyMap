@@ -94,6 +94,12 @@ const copy: AccountSettingsCopy = {
   ageSaved: "Age saved",
   ageError: "Age error",
   manageAnalytics: "Manage analytics",
+  inclusion: "Accessibility and inclusion",
+  inclusionDescription: "Declarations are unavailable while safeguards are reviewed.",
+  inclusionUnavailable: "Declarations temporarily unavailable",
+  inclusionUnavailableDescription: "No declaration is requested or stored.",
+  impactProfile: "View my impact",
+  engagementRecord: "View my engagement",
 };
 
 const initialData: AccountSettingsInitialData = {
@@ -173,7 +179,7 @@ describe("AccountSettingsView rendered behavior", () => {
       ageBand: "unknown",
     });
 
-    expect(renderer.root.findAllByType("section")).toHaveLength(5);
+    expect(renderer.root.findAllByType("section")).toHaveLength(6);
     expect(renderer.root.findAllByProps({ role: "status" }).map((node) => textContent(node.props.children))).toEqual([
       "Saved",
       "Pending",
@@ -188,6 +194,10 @@ describe("AccountSettingsView rendered behavior", () => {
     expect(renderer.root.findAllByProps({ "data-testid": "notification-preferences" })).toHaveLength(1);
     expect(renderer.root.findAllByProps({ href: "/politique-confidentialite" }).length).toBeGreaterThan(0);
     expect(renderer.root.findAllByProps({ href: "/contact" }).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({ href: "/profil/impact" })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ href: "/profil/engagement" })).toHaveLength(1);
+    expect(textContent(renderer.root.findAllByType("h2").map((node) => node.props.children))).toContain("Accessibility and inclusion");
+    expect(textContent(renderer.root.findAllByProps({ role: "status" }).map((node) => node.props.children))).toContain("Declarations temporarily unavailable");
     expect(textContent(renderer.root.findAllByType("p").map((node) => node.props.children))).toContain(testEmail);
     renderer.unmount();
   });

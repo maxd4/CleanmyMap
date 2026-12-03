@@ -36,6 +36,12 @@ Selon les parcours utilisés, CleanMyMap traite notamment :
   privées Clerk et, pour le contrôle analytique côté navigateur, dans le
   cookie dédié. Aucune date de naissance exacte ni pièce d'identité n'est
   collectée ;
+- **Déclarations d'accessibilité et d'inclusion** : CleanMyMap ne demande et ne
+  stocke actuellement aucune déclaration de handicap ou de parcours
+  d'insertion. La rubrique correspondante des réglages indique que la collecte
+  est désactivée pendant l'examen juridique et de confidentialité. Une
+  éventuelle évolution est décrite comme projet non activé dans la
+  [note de gouvernance dédiée](accessibility-inclusion-data-governance.md) ;
 - **Authentification et sécurité** : données de session, identifiants
   techniques, données nécessaires à la prévention des abus et au diagnostic ;
 - **Actions, lieux et médias** : dates, types, libellés, coordonnées, notes,

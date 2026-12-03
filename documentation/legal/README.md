@@ -51,6 +51,10 @@ fiscal, n'annonce aucune réduction fiscale et ne délivre pas de reçu fiscal.
 | [Charte de sécurité et de comportement](charte-benevole.md) | Bonnes pratiques de sécurité et participation terrain | — |
 | [Notification et modération](dsa-signalement-moderation.md) | Signalement de contenu et décision administrative | [Signaler un contenu](https://cleanmymap.fr/signaler-contenu-illicite) |
 
+Le projet de déclarations d'accessibilité et d'inclusion reste **NON ACTIVÉ**.
+Ses finalités, bases légales, mineurs, durées et critères d'AIPD à valider sont
+suivis dans [la note de gouvernance dédiée](accessibility-inclusion-data-governance.md).
+
 Les mentions légales, qui présentent l'éditeur, le directeur de la publication,
 l'hébergeur et les prestataires, sont publiées sur la page
 [Mentions légales](https://cleanmymap.fr/mentions-legales).
