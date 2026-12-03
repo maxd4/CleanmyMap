@@ -58,18 +58,38 @@ Trois constats doivent rester distincts :
   ceux-ci peuvent modifier les chemins retenus et donc les résultats de
   fingerprint. La version 11 n'est pas un remplacement sémantiquement neutre.
 
-Le lockfile résout désormais Expo `57.0.34`, Fingerprint `0.20.17` et son
-`minimatch@10.2.6` déclaré compatible. Les autres consommateurs et `glob`
-utilisent des versions corrigées. Le chemin Fingerprint reste vulnérable selon
-la plage publiée de GHSA-c859-jr93-m5j4 ; sa résolution compatible ne constitue
-pas une correction de cette advisory.
+Le contrat Expo SDK 57 garde `@expo/fingerprint@0.20.17` (plage amont
+`minimatch ^10.2.6`). Son contrat de version sélectionne
+`minimatch@10.2.6` ; imposer la version 11 n'est pas compatible avec les
+changements de correspondance documentés par Expo et rendait `npm ls`
+invalide. Expo explique que le risque d'épuisement mémoire lié à globparts ne
+s'applique pas à son usage du Fingerprint, qui conserve l'optimisation par
+défaut et ne reçoit pas de motifs contrôlés par un attaquant ; Fingerprint
+utilise directement `Minimatch`, pas la méthode `minimatch.escape()` visée par
+GHSA-c859-jr93-m5j4. Cette qualification est limitée à ce consommateur et à
+cette version, et ne constitue pas une exemption globale. Voir l'analyse et la
+décision upstream [Expo #52735](https://github.com/expo/expo/issues/52735).
 
-Le blocage de résolution reste ouvert sans échéance fictive. Une résolution
-ultérieure demandera soit une compatibilité officiellement établie qui préserve
-le comportement de fingerprint attendu, soit un arbitrage distinct de migration
-SDK. Aucun override supplémentaire ni fork n'est ajouté dans l'attente de cette
-preuve. Les changements de plages `glob` décrits ci-dessus sont indépendants de
-la décision Expo sur minimatch.
+Le résultat réel de `createFingerprintAsync` sur `apps/mobile` a été comparé
+avec `minimatch@10.2.6` et `11.0.10` : les deux calculs ont produit le même hash
+et les mêmes 108 sources. Le test
+`apps/mobile/security/expo-glob-minimatch-security.test.mjs` vérifie aussi que
+les décisions d'ignore pour tous les fichiers actuels de l'application restent
+identiques entre les deux versions. Le lockfile distingue l'instance Expo
+10.2.6 des autres consommateurs convergés sur 11.0.10.
+
+Les plugins ESLint historiques restent sur `minimatch@3.1.5`. Leur
+`brace-expansion` est fixé à `1.1.21`, compatible avec cette branche CommonJS ;
+les branches `minimatch@11.0.10` gardent `brace-expansion@5.0.12`. `ws@8.23.0`
+remplace aussi la résolution exacte `8.21.0` de viem, tandis que les branches
+Metro/React Native restent en `ws@7.5.14`.
+
+La chaîne Clerk (`@clerk/backend` → `standardwebhooks`) résout
+`@stablelib/ed25519@2.1.1`. Le test
+`apps/mobile/security/clerk-ed25519-security.test.mjs` vérifie le chargement
+CommonJS de `standardwebhooks`, une signature valide, une signature altérée et
+le rejet d'une signature Ed25519 non canonique. Le contrat Clerk et les
+protections des webhooks restent inchangés.
 
 Les chemins et versions sont vérifiés par
 `apps/mobile/security/expo-glob-minimatch-security.test.mjs`,
