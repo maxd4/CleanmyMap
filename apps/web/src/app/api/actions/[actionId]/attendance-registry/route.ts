@@ -5,6 +5,7 @@ import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
+import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
 import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition } from "@/lib/actions/participation/attendance-registry";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
@@ -39,6 +40,7 @@ const mutationSchema = z.object({
   structureKey: z.string().uuid().nullable().optional(),
   sourceStructureKey: z.string().uuid().nullable().optional(),
   assignments: z.array(z.object({ entryId: z.string().uuid(), targetTeamId: z.string().uuid().nullable() })).max(500).optional(),
+  roleCodes: z.array(z.string().trim().min(1)).max(12).optional(),
 });
 
 function privateJson(body: unknown, status = 200) {
@@ -83,17 +85,47 @@ export async function GET(request: Request, context: Context) {
       listActionAttendanceTeams(access.supabase, access.action.id),
       loadActionRegistrationProjectionForAction(access.supabase, access.action.id),
     ]);
+    const [fieldRoles, organizerRows] = await Promise.all([
+      access.supabase.from("action_field_role_assignments")
+        .select("attendance_entry_id,user_id,role_code")
+        .eq("action_id", access.action.id).eq("assignment_status", "active"),
+      loadActionOrganizerRowsForAction(access.supabase, access.action.id),
+    ]);
+    if (fieldRoles.error) throw fieldRoles.error;
+    const rolesByEntry = new Map<string, Set<string>>();
+    const rolesByUser = new Map<string, Set<string>>();
+    for (const assignment of fieldRoles.data ?? []) {
+      if (assignment.role_code === "group_lead" || assignment.role_code === "organizer_primary" || assignment.role_code === "coorganizer") continue;
+      if (assignment.attendance_entry_id) {
+        const codes = rolesByEntry.get(assignment.attendance_entry_id) ?? new Set<string>();
+        codes.add(assignment.role_code); rolesByEntry.set(assignment.attendance_entry_id, codes);
+      }
+      if (assignment.user_id && !assignment.attendance_entry_id) {
+        const codes = rolesByUser.get(assignment.user_id) ?? new Set<string>();
+        codes.add(assignment.role_code); rolesByUser.set(assignment.user_id, codes);
+      }
+    }
+    const organizerRolesByUser = new Map(organizerRows.map((row) => [row.organizer_clerk_id, row.is_primary ? "organizer_primary" : "coorganizer"]));
+    const teamsByEntry = new Map(teams.flatMap((team) => team.leader_entry_id ? [[team.leader_entry_id, team] as const] : []));
+    const roleEntries = storedEntries.map((entry) => {
+      const codes = new Set(rolesByEntry.get(entry.id) ?? []);
+      if (entry.clerk_user_id) for (const code of rolesByUser.get(entry.clerk_user_id) ?? []) codes.add(code);
+      if (teamsByEntry.has(entry.id)) codes.add("group_lead");
+      const organizerRole = entry.clerk_user_id ? organizerRolesByUser.get(entry.clerk_user_id) : undefined;
+      if (organizerRole) codes.add(organizerRole);
+      return { ...entry, field_role_codes: [...codes] };
+    });
     const preferenceUserIds = [...new Set(storedEntries
       .filter((entry) => entry.demographic_category_source === "account_preference" && entry.clerk_user_id)
       .map((entry) => entry.clerk_user_id!))];
-    let entries = storedEntries;
+    let entries = roleEntries;
     if (preferenceUserIds.length) {
       const consentResult = await access.supabase.from("action_attendance_demographic_share_consents")
         .select("user_id").eq("action_id", access.action.id).in("user_id", preferenceUserIds)
         .not("consented_at", "is", null).is("revoked_at", null);
       if (consentResult.error) throw consentResult.error;
       const consentedUserIds = new Set((consentResult.data ?? []).map((row) => row.user_id));
-      entries = storedEntries.map((entry) => entry.demographic_category_source === "account_preference"
+      entries = roleEntries.map((entry) => entry.demographic_category_source === "account_preference"
         && entry.clerk_user_id && !consentedUserIds.has(entry.clerk_user_id)
         ? { ...entry, demographic_category: null, demographic_category_source: null }
         : entry);
@@ -150,11 +182,29 @@ export async function POST(request: Request, context: Context) {
   if (input.operation === "mark" && !input.attendanceStatus) return privateJson({ error: "Le pointage est requis." }, 400);
   if (input.operation === "category_set" && !input.demographicCategory) return privateJson({ error: "La catégorie démographique est requise." }, 400);
   if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
+  if (input.operation === "field_roles_set" && (!input.entryId || !input.expectedRevision || !input.roleCodes)) return privateJson({ error: "Les responsabilités et la personne sont requises." }, 400);
   if (input.operation === "add" && input.attendanceStatus === "absent") return privateJson({ error: "Une entrée commence sans présence observée." }, 400);
   try {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
+    if (input.operation === "field_roles_set") {
+      const requested = input.roleCodes ?? [];
+      const normalized = normalizeActionFieldRoleCodes(requested);
+      if (normalized.length !== new Set(requested).size || normalized.some((code) => code === "group_lead" || code === "coorganizer" || code === "organizer_primary")) {
+        return privateJson({ error: "Une responsabilité sélectionnée est invalide ou se gère depuis un parcours spécialisé." }, 400);
+      }
+      const result = await access.supabase.rpc("set_action_attendance_entry_field_roles", {
+        p_action_id: access.action.id,
+        p_entry_id: input.entryId,
+        p_expected_revision: input.expectedRevision,
+        p_role_codes: normalized,
+        p_actor_clerk_id: auth.userId,
+        p_request_id: input.requestId,
+      });
+      if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
+      return privateJson({ fieldRoleMutation: result.data });
+    }
     const clerkUserId = input.clerkUserId?.trim();
     if (input.operation === "category_set_many") {
       const assignments = input.categoryAssignments;

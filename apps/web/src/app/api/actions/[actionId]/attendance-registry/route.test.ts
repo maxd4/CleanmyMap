@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   assignStructure: vi.fn(),
   registrations: vi.fn(),
   clerk: vi.fn(),
+  roleRpc: vi.fn(),
+  roleAssignments: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: mocks.access }));
@@ -46,7 +48,14 @@ describe("private action attendance registry routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.access.mockResolvedValue({ ok: true, userId: "clerk-manager" });
-    mocks.client.mockReturnValue({});
+    mocks.roleAssignments.mockReturnValue([]);
+    mocks.client.mockReturnValue({ from: vi.fn((table: string) => {
+      const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), in: vi.fn(), not: vi.fn(), is: vi.fn(),
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve({ data: table === "action_field_role_assignments" ? mocks.roleAssignments() : [], error: null }).then(resolve, reject) };
+      for (const method of [query.select, query.eq, query.order, query.in, query.not, query.is]) method.mockReturnValue(query);
+      return query;
+    }), rpc: mocks.roleRpc });
+    mocks.roleRpc.mockResolvedValue({ data: { entryId: "entry-1", revision: 2, roleCodes: ["equipment_lead"] }, error: null });
     mocks.loadAction.mockResolvedValue({ id: "action-1", created_by_clerk_id: "clerk-owner", action_phase: "pre_action", status: "approved" });
     mocks.identity.mockResolvedValue({ role: "benevole", activeRole: "benevole" });
     mocks.organizers.mockResolvedValue([{ organizer_clerk_id: "clerk-manager" }]);
@@ -222,6 +231,41 @@ describe("private action attendance registry routes", () => {
     }), context);
     expect(batchResponse.status).toBe(200);
     expect(mocks.mutateTeamBatch).toHaveBeenCalledWith({}, expect.objectContaining({ assignments, expectedRevisions: [{ teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", revision: 1 }] }));
+  });
+
+  it("routes anonymous entry role changes through the revisioned field-role RPC", async () => {
+    const response = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10040", operation: "field_roles_set", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 4, roleCodes: ["equipment_lead", "weighing_lead"] }),
+    }), context);
+    expect(response.status).toBe(200);
+    expect(mocks.roleRpc).toHaveBeenCalledWith("set_action_attendance_entry_field_roles", expect.objectContaining({
+      p_action_id: "action-1", p_entry_id: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", p_expected_revision: 4,
+      p_role_codes: ["equipment_lead", "weighing_lead"], p_actor_clerk_id: "clerk-manager",
+    }));
+  });
+
+  it("derives team leader and organizer badges only from their canonical relations", async () => {
+    mocks.list.mockResolvedValue([{ id: "entry-1", action_id: "action-1", display_label: "Participant", clerk_user_id: "user_1", deleted_at: null, demographic_category_source: null }]);
+    mocks.listTeams.mockResolvedValue([{ id: "team-1", action_id: "action-1", name: "Team", leader_entry_id: "entry-1", member_entry_ids: ["entry-1"] }]);
+    mocks.roleAssignments.mockReturnValue([
+      { attendance_entry_id: "entry-1", user_id: "user_1", role_code: "equipment_lead" },
+      { attendance_entry_id: "entry-1", user_id: "user_1", role_code: "group_lead" },
+      { attendance_entry_id: "entry-1", user_id: "user_1", role_code: "organizer_primary" },
+    ]);
+    mocks.organizers.mockResolvedValue([{ organizer_clerk_id: "user_1", is_primary: false }]);
+    const response = await GET(new Request("https://example.test"), context);
+    expect(response.status).toBe(200);
+    expect((await response.json()).entries[0].field_role_codes).toEqual(["equipment_lead", "group_lead", "coorganizer"]);
+  });
+
+  it.each(["group_lead", "coorganizer", "organizer_primary"])("does not route %s through ordinary field assignments", async (roleCode) => {
+    const response = await POST(new Request("https://example.test", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10041", operation: "field_roles_set", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 4, roleCodes: [roleCode] }),
+    }), context);
+    expect(response.status).toBe(400);
+    expect(mocks.roleRpc).not.toHaveBeenCalled();
   });
 
   it("keeps team mutations behind the existing organizer AuthZ and maps duplicate team names", async () => {

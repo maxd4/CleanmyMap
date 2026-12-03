@@ -41,6 +41,8 @@ export const ACTION_FIELD_ROLE_OPTIONS = [
     label: "Référent sacs verre",
     description: "Organisation et suivi des sacs de verre.",
   },
+  { code: "equipment_lead", label: "Référent matériel", description: "Préparation et suivi du matériel de l’action." },
+  { code: "weighing_lead", label: "Référent pesée", description: "Organisation et suivi de la pesée." },
 ] as const;
 
 export type ActionFieldRoleCode = (typeof ACTION_FIELD_ROLE_OPTIONS)[number]["code"];
@@ -55,7 +57,8 @@ type ActionFieldRoleTransferStatus =
 export type ActionFieldRoleAssignment = {
   id: string;
   action_id: string;
-  user_id: string;
+  user_id: string | null;
+  attendance_entry_id?: string | null;
   role_code: ActionFieldRoleCode;
   assignment_status: ActionFieldRoleAssignmentStatus;
   assigned_by_clerk_id: string;
@@ -85,7 +88,7 @@ export type ActionFieldRoleState = {
 };
 
 const ASSIGNMENT_COLUMNS =
-  "id, action_id, user_id, role_code, assignment_status, assigned_by_clerk_id, created_at, updated_at";
+  "id, action_id, user_id, attendance_entry_id, role_code, assignment_status, assigned_by_clerk_id, created_at, updated_at";
 const TRANSFER_COLUMNS =
   "id, action_id, current_primary_user_id, successor_user_id, proposed_by_clerk_id, status, expires_at, created_at, updated_at, decided_at, decided_by_clerk_id, decision_reason";
 
@@ -106,10 +109,11 @@ export async function loadActiveActionFieldRoleAssignments(
     .select(ASSIGNMENT_COLUMNS)
     .eq("action_id", actionId)
     .eq("assignment_status", "active")
+    .order("attendance_entry_id", { ascending: true, nullsFirst: false })
     .order("user_id", { ascending: true })
     .order("role_code", { ascending: true });
   if (result.error) throw new Error(result.error.message);
-  return (result.data ?? []) as ActionFieldRoleAssignment[];
+  return ((result.data ?? []).filter((assignment) => assignment.user_id !== null)) as ActionFieldRoleAssignment[];
 }
 
 export async function loadActionFieldRoleState(

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, Medal, Smile, Cigarette, Hand, Dumbbell, House, Crown, UsersRound } from "lucide-react";
 import { useState, type DragEvent, type FormEvent } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
@@ -11,6 +11,8 @@ import type { ActionAttendanceEntryRow, ActionAttendanceTeamSnapshot } from "@/t
 import { AttendanceDemographicBadge, AttendanceDemographicCategoryButtons, AttendanceDemographicCategorySelect } from "./attendance-demographic-category";
 import { getStructureOriginColor, INDEPENDENT_ORIGIN_COLOR_CLASS, planGlobalTeamDistribution, previewTeamComposition } from "@/lib/actions/participation/team-composition";
 import type { AttendanceDemographicCategory } from "@/lib/actions/participation/attendance-demographics";
+import { ACTION_FIELD_ROLE_OPTIONS } from "@/lib/actions/field-roles";
+import { CmmIcon } from "@/components/ui/cmm-icon";
 
 type Mutation = Omit<AttendanceRegistryMutationRequest, "requestId">;
 type Props = {
@@ -27,6 +29,21 @@ type Props = {
 };
 
 const INDEPENDENT_KEY = "00000000-0000-4000-8000-000000000002";
+const ROLE_ICON: Record<string, { icon: typeof Medal; className: string }> = {
+  group_lead: { icon: Medal, className: "text-amber-700" }, household_waste_bag_lead: { icon: Smile, className: "text-slate-950" },
+  recyclable_bag_lead: { icon: Smile, className: "text-amber-500" }, glass_bag_lead: { icon: Smile, className: "text-emerald-700" },
+  cigarette_bag_lead: { icon: Cigarette, className: "text-slate-700" }, equipment_lead: { icon: Hand, className: "text-violet-700" },
+  weighing_lead: { icon: Dumbbell, className: "text-blue-700" }, welcome_contact: { icon: House, className: "text-sky-700" },
+  coorganizer: { icon: Crown, className: "text-amber-500" }, organizer_primary: { icon: Crown, className: "text-amber-800" },
+};
+function RoleBadges({ codes }: { codes: string[] }) {
+  return <span className="ml-1 inline-flex flex-wrap items-center gap-1 align-middle">{codes.map((code) => {
+    const option = ACTION_FIELD_ROLE_OPTIONS.find((candidate) => candidate.code === code);
+    const icon = ROLE_ICON[code];
+    if (!option || !icon) return null;
+    return <span key={code} title={option.label} aria-label={option.label} className="inline-flex rounded-full border border-slate-200 bg-white/80 p-1"><CmmIcon icon={icon.icon} size="xs" className={icon.className} label={option.label} /></span>;
+  })}</span>;
+}
 function originColor(entry: ActionAttendanceEntryRow, structures: ActionAttendanceStructureSnapshot[]) {
   const key = entry.planning_structure_key ?? INDEPENDENT_KEY;
   if (key === INDEPENDENT_KEY) return INDEPENDENT_ORIGIN_COLOR_CLASS;
@@ -89,9 +106,25 @@ function ParticipantCard({
 
   return <article draggable={!busy} onDragStart={dropStart} onDragEnd={dropEnd} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); event.stopPropagation(); const source = event.dataTransfer.getData("text/plain"); if (source && source !== entry.id) onDropEntry(source, entry.id); }} className={`min-w-0 rounded-lg border p-2 shadow-sm ${color} ${dragging ? "opacity-50" : ""}`} aria-label={`${entry.display_label}, origine ${originName(entry, structures)}`}>
     <div className="flex min-w-0 items-start gap-2">
-      <input type="checkbox" aria-label={`Sélectionner ${entry.display_label}`} checked={selected} onChange={() => onToggle(entry.id)} className="mt-1 shrink-0 accent-violet-800" />
-      <div className="min-w-0 flex-1"><strong className="block break-words">{entry.display_label}</strong><p className="mt-0.5 break-words text-xs">Origine : {originName(entry, structures)}{entry.is_planned_slot ? " · emplacement prévu" : ""}</p><p className="text-xs">{entry.attendance_status === "present" ? "Présent" : entry.attendance_status === "absent" ? "Absent" : "À confirmer"} · <AttendanceDemographicBadge category={entry.demographic_category} forecastDefault={entry.demographic_category_source === "forecast_default"} source={entry.demographic_category_source} /></p></div>
-      <div className="flex shrink-0 flex-col items-end gap-1"><AttendanceDemographicCategorySelect entryLabel={entry.display_label} category={entry.demographic_category} disabled={busy} onSelect={(demographicCategory) => runMutation(onMutate, { operation: "category_set", entryId: entry.id, expectedRevision: entry.revision, demographicCategory })} /><details className="relative"><summary className="min-h-9 cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600">Actions</summary><div className="absolute right-0 z-20 mt-1 w-[min(20rem,80vw)] space-y-2 rounded-xl border border-slate-300 bg-white p-3 text-left shadow-lg">
+      <div className="min-w-0 flex-1"><strong className="break-words">{entry.display_label}</strong><RoleBadges codes={entry.field_role_codes ?? []} /><p className="mt-0.5 break-words text-xs">Origine : {originName(entry, structures)}{entry.is_planned_slot ? " · emplacement prévu" : ""}</p><p className="text-xs">{entry.attendance_status === "present" ? "Présent" : entry.attendance_status === "absent" ? "Absent" : "À confirmer"} · <AttendanceDemographicBadge category={entry.demographic_category} forecastDefault={entry.demographic_category_source === "forecast_default"} source={entry.demographic_category_source} /></p></div>
+      <div className="flex shrink-0 flex-col items-end gap-1"><AttendanceDemographicCategorySelect entryLabel={entry.display_label} category={entry.demographic_category} disabled={busy} onSelect={(demographicCategory) => runMutation(onMutate, { operation: "category_set", entryId: entry.id, expectedRevision: entry.revision, demographicCategory })} />
+      <details className="relative"><summary aria-label={`Responsabilités de ${entry.display_label}`} className="min-h-10 cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600">Responsabilités</summary><div className="absolute right-0 z-20 mt-1 w-[min(20rem,80vw)] rounded-xl border border-slate-300 bg-white p-3 text-left shadow-lg"><fieldset className="space-y-1"><legend className="font-bold">Responsabilités terrain</legend>{ACTION_FIELD_ROLE_OPTIONS.filter(({ code }) => code !== "organizer_primary" && code !== "coorganizer").map(({ code, label: roleLabel, description }) => {
+        const current = new Set((entry.field_role_codes ?? []).filter((value) => value !== "group_lead" && value !== "organizer_primary" && value !== "coorganizer"));
+        const checked = code === "group_lead" ? Boolean(currentTeamId && teams.find(({ id }) => id === currentTeamId)?.leader_entry_id === entry.id) : current.has(code);
+        return <label key={code} title={description} className="flex min-h-10 items-center gap-2 rounded px-2 text-sm hover:bg-slate-50"><input type="checkbox" aria-label={`${roleLabel} — ${entry.display_label}`} checked={checked} disabled={busy || (code === "group_lead" && !currentTeamId)} onChange={(event) => {
+          if (code === "group_lead") {
+            if (!currentTeamId && event.target.checked) return;
+            const team = currentTeamId ? teams.find(({ id }) => id === currentTeamId) : undefined;
+            if (event.target.checked && team?.leader_entry_id && team.leader_entry_id !== entry.id && !window.confirm(`Remplacer le chef actuel de ${team.name} par ${entry.display_label} ?`)) return;
+            runMutation(onMutate, { operation: "leader_set", teamId: currentTeamId ?? undefined, leaderEntryId: event.target.checked ? entry.id : null, expectedRevisions: expectedRevisions(teams, [currentTeamId]) });
+            return;
+          }
+          const next = new Set(current); if (event.target.checked) next.add(code); else next.delete(code);
+          runMutation(onMutate, { operation: "field_roles_set", entryId: entry.id, expectedRevision: entry.revision, roleCodes: [...next] });
+        }} /><span className="flex items-center gap-2"><CmmIcon icon={ROLE_ICON[code]?.icon ?? UsersRound} size="sm" className={ROLE_ICON[code]?.className} /><span>{roleLabel}</span></span></label>;
+      })}</fieldset></div></details>
+      <details className="relative"><summary aria-label={`Opérations pour ${entry.display_label}`} className="min-h-10 cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-lg font-bold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600">⋮</summary><div className="absolute right-0 z-20 mt-1 w-[min(20rem,80vw)] space-y-2 rounded-xl border border-slate-300 bg-white p-3 text-left shadow-lg">
+        <label className="flex min-h-10 items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" checked={selected} onChange={() => onToggle(entry.id)} />Sélectionner pour les opérations groupées</label>
         {renaming ? <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (!label.trim()) return; runMutation(onMutate, { operation: "rename", entryId: entry.id, expectedRevision: entry.revision, displayLabel: label }, () => setRenaming(false)); }}><CmmInput aria-label={`Nom de ${entry.display_label}`} maxLength={160} value={label} onChange={(event) => setLabel(event.target.value)} /><CmmButton type="submit" size="sm" disabled={busy || !label.trim()}>Enregistrer</CmmButton></form> : <CmmButton type="button" size="sm" tone="secondary" disabled={busy} onClick={() => { setLabel(entry.display_label); setRenaming(true); }}>Renommer</CmmButton>}
         {entry.clerk_user_id ? <p className="break-all text-xs">Compte lié : {entry.clerk_user_id}</p> : <div className="space-y-1"><label className="block text-xs font-medium">Identifier / associer un compte<CmmInput value={accountQuery} autoComplete="off" onChange={(event) => { void searchAccounts(event.target.value); }} disabled={busy} placeholder="Rechercher un compte" /></label>{accountError ? <p role="alert" className="text-xs">{accountError}</p> : null}{accounts.length ? <ul className="max-h-28 overflow-y-auto rounded border bg-white">{accounts.map((account) => <li key={account.id}><button type="button" className="min-h-10 w-full px-2 text-left text-xs hover:bg-violet-50" onClick={() => linkAccount(account.id)}>{labelForUser(account)} · Associer</button></li>)}</ul> : null}</div>}
         <label className="block text-xs font-bold">Structure<select aria-label={`Structure de ${entry.display_label}`} value={entry.planning_structure_key ?? INDEPENDENT_KEY} disabled={busy} onChange={(event) => runMutation(onMutate, { operation: "assign_structure", entryId: entry.id, expectedRevision: entry.revision, sourceStructureKey: entry.planning_structure_key, structureKey: event.target.value })} className="mt-1 min-h-10 w-full rounded-lg border border-current/30 bg-white px-2 text-sm font-normal text-slate-950"><option value={INDEPENDENT_KEY}>À titre individuel</option>{structures.filter((structure) => !structure.isIndependent).map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}</select></label>
@@ -120,7 +153,6 @@ function TeamCard({ team, members, teams, entries, structures, busy, canMarkPres
   const [account, setAccount] = useState<ChatUserOption | null>(null);
   const [accounts, setAccounts] = useState<ChatUserOption[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const leaders = members.map(({ id, display_label }) => ({ id, display_label }));
   const addParticipant = (event: FormEvent) => { event.preventDefault(); if (!label.trim()) return; onAdd(team.id, label.trim(), origin, account?.id); setLabel(""); setAccount(null); setAccountQuery(""); };
   const searchAccounts = async (query: string) => {
     setAccountQuery(query);
@@ -132,7 +164,6 @@ function TeamCard({ team, members, teams, entries, structures, busy, canMarkPres
       {editing ? <form className="flex min-w-0 flex-1 gap-2" onSubmit={(event) => { event.preventDefault(); if (name.trim()) runMutation(onMutate, { operation: "team_rename", teamId: team.id, teamName: name }, () => setEditing(false)); }}><CmmInput aria-label="Nom de l’équipe" value={name} onChange={(event) => setName(event.target.value)} /><CmmButton size="sm" type="submit" disabled={busy || !name.trim()}>Enregistrer</CmmButton></form> : <div><h4 className="break-words font-black text-violet-950">{team.name}</h4><p className="text-xs">{members.length} personne{members.length === 1 ? "" : "s"} · {members.filter((entry) => entry.attendance_status === "present").length} présente{members.filter((entry) => entry.attendance_status === "present").length === 1 ? "" : "s"}</p></div>}
       <div className="flex flex-wrap gap-1"><CmmButton type="button" size="sm" tone="secondary" disabled={busy} onClick={() => setEditing(!editing)}>Renommer</CmmButton><CmmButton type="button" size="sm" tone="destructive" disabled={busy} onClick={() => setConfirmDelete(!confirmDelete)}>Supprimer</CmmButton></div>
     </header>
-    <label className="block text-xs font-bold">Chef d’équipe<select aria-label={`Chef d’équipe ${team.name}`} value={team.leader_entry_id ?? ""} disabled={busy || members.length === 0} onChange={(event) => runMutation(onMutate, { operation: "leader_set", teamId: team.id, leaderEntryId: event.target.value || null, expectedRevisions: expectedRevisions(teams, [team.id]) })} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal"><option value="">À désigner</option>{leaders.map((entry) => <option value={entry.id} key={entry.id}>{entry.display_label}</option>)}</select></label>
     {confirmDelete ? <div role="group" aria-label={`Confirmation de suppression de ${team.name}`} className="rounded-lg bg-amber-50 p-2 text-xs"><p>Les personnes restent dans le registre et deviennent sans équipe.</p><div className="mt-2 flex gap-2"><CmmButton type="button" size="sm" tone="destructive" disabled={busy} onClick={() => runMutation(onMutate, { operation: "team_delete", teamId: team.id, expectedRevisions: expectedRevisions(teams, [team.id]) }, () => setConfirmDelete(false))}>Confirmer la suppression</CmmButton><CmmButton type="button" size="sm" tone="secondary" onClick={() => setConfirmDelete(false)}>Annuler</CmmButton></div></div> : null}
     <form className="space-y-2 rounded-lg bg-slate-50 p-2" onSubmit={addParticipant}>
       <CmmField label="Ajouter un participant"><CmmInput maxLength={160} value={label} onChange={(event) => setLabel(event.target.value)} disabled={busy} /></CmmField>

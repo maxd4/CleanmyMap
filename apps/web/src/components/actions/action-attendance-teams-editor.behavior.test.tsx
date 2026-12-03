@@ -95,4 +95,30 @@ describe("ActionAttendanceTeamsEditor", () => {
     await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter une personne sans équipe") ?? null);
     expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", displayLabel: "Créatrice", structureKey: "org-a" });
   });
+
+  it("shows source-derived badges and assigns cumulative field roles to an anonymous entry", async () => {
+    const person = { ...entry("a", "Alice", "org-a"), field_role_codes: ["equipment_lead", "organizer_primary", "coorganizer"] };
+    const mounted = render([person], [team("one", "Équipe 1", ["a"])]);
+    expect(mounted.querySelector('[aria-label="Référent matériel"]')).not.toBeNull();
+    expect(mounted.querySelector('[aria-label="Organisateur référent"]')).not.toBeNull();
+    expect(mounted.querySelector('[aria-label="Coorganisateur"]')).not.toBeNull();
+    const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
+    await act(async () => { menu.open = true; await Promise.resolve(); });
+    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Référent pesée — Alice"]')!;
+    await act(async () => { role.click(); await Promise.resolve(); });
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "field_roles_set", entryId: "a", expectedRevision: 1, roleCodes: ["equipment_lead", "weighing_lead"] }));
+  });
+
+  it("sets the current team lead through leader_set with replacement confirmation", async () => {
+    const mounted = render([entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b")], [
+      { ...team("one", "Équipe 1", ["a", "b"]), leader_entry_id: "a" },
+    ]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Benoît"]')!;
+    await act(async () => { menu.open = true; await Promise.resolve(); });
+    const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Responsable du groupe — Benoît"]')!;
+    await act(async () => { role.click(); await Promise.resolve(); });
+    expect(window.confirm).toHaveBeenCalled();
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "leader_set", teamId: "one", leaderEntryId: "b", expectedRevisions: [{ teamId: "one", revision: 1 }] }));
+  });
 });

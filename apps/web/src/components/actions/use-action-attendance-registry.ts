@@ -78,6 +78,7 @@ export function useActionAttendanceRegistry(actionId: string) {
       mutation.sourceStructureKey ?? null,
       mutation.teamCount ?? null,
       mutation.leaderEntryId ?? null,
+      mutation.roleCodes ?? null,
     ]);
     let requestId = requestKeys.current.get(key);
     if (!requestId) {

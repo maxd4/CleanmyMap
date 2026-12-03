@@ -97,6 +97,9 @@ export async function PUT(request: Request, context: Context) {
   if (!parsed.success) return validationErrorResponse(parsed.error.flatten().fieldErrors);
   const invalidRoleCodes = parsed.data.roleCodes.filter((code) => !isActionFieldRoleCode(code));
   if (invalidRoleCodes.length > 0) return validationErrorResponse({ roleCodes: ["Une responsabilité opérationnelle est inconnue."] });
+  if (parsed.data.roleCodes.some((code) => code === "group_lead" || code === "organizer_primary" || code === "coorganizer")) {
+    return validationErrorResponse({ roleCodes: ["Cette désignation dépend de l’équipe ou de l’organisation de l’action."] });
+  }
 
   try {
     const { actionId } = await context.params;

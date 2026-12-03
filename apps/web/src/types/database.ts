@@ -99,6 +99,7 @@ export type ActionAttendanceEntryRow = {
   is_planned_slot: boolean;
   demographic_category?: string | null;
   demographic_category_source?: "forecast_default" | "organizer" | "account_preference" | null;
+  field_role_codes?: string[];
   deleted_at: string | null;
   deleted_by: string | null;
 };

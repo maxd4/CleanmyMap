@@ -130,3 +130,18 @@ liée à un emplacement prévisionnel dans le registre privé.
 - `action-before-verification-section.tsx` (aperçu météo sans second point d’entrée)
 - `essential-action-section.tsx` (point d’entrée coordination dans la définition)
 - `form-status-views.tsx` (registre disponible après le premier enregistrement)
+
+## Responsabilités dans les équipes
+
+Le registre expose trois contrôles par entrée : catégorie démographique,
+responsabilités terrain à sélection multiple et menu `⋮` de gestion. Les
+responsabilités opérationnelles utilisent `ACTION_FIELD_ROLE_OPTIONS` et les
+affectations privées de `action_field_role_assignments`, désormais rattachées
+à l’entrée canonique du registre même lorsqu’elle est anonyme. Leur mutation
+est révisionnée et auditée dans `action_attendance_entry_audit`.
+
+Le chef reste la relation `action_attendance_teams.leader_entry_id` et passe
+par `leader_set`. Les badges organisateur et coorganisateur sont lus depuis
+`action_organizers`; ils ne peuvent pas être modifiés comme mission terrain.
+Le panneau d’affectations en double est retiré du registre. Le transfert
+d’organisation et le parcours d’attestation restent séparés.
