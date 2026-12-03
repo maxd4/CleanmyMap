@@ -7,6 +7,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 
 export const runtime = "nodejs";
 const updateSchema = z.object({ demographicCategory: z.enum(["child", "adult", "retired"]).nullable() }).strict();
+// Justification no-store: the demographic category is private account data and is returned only to its authenticated owner.
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const privateResponse = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status, headers: privateHeaders });
 

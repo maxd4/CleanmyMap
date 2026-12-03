@@ -15,7 +15,6 @@ import { AttendanceDemographicBadge } from "./attendance-demographic-category";
 import { ActionAttendanceTeamsEditor } from "./action-attendance-teams-editor";
 import type { AttendanceDemographicCounts } from "@/lib/actions/participation/attendance-demographics";
 
-const STATUS_LABELS = { unknown: "À confirmer", present: "Présent", absent: "Absent" } as const;
 const EMPTY_DEMOGRAPHIC_COUNTS: AttendanceDemographicCounts = { childrenCount: 0, adultCount: 0, retiredCount: 0 };
 
 type AttendanceRegistryMode = "preparation" | "day" | "bilan";
@@ -43,8 +42,6 @@ export function ActionAttendanceRegistryPanel({ actionId, mode }: { actionId: st
   const registrationsWithoutEntry = registrations.filter((registration) =>
     !activeEntries.some((entry) => entry.clerk_user_id === registration.userId),
   );
-  const entries = useMemo(() => activeEntries.filter((entry) =>
-    entry.display_label.toLocaleLowerCase("fr").includes(filter.trim().toLocaleLowerCase("fr"))), [activeEntries, filter]);
   const counts = useMemo(() => activeEntries.reduce((total, entry) => ({ ...total, [entry.attendance_status]: total[entry.attendance_status] + 1 }), { unknown: 0, present: 0, absent: 0 }), [activeEntries]);
   if (loadState === "forbidden") return null;
 

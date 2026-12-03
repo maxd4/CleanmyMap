@@ -18,6 +18,22 @@ export const platformAuthorizationContract = {
       evidence: ["requireAuthenticatedAccess"],
     },
   },
+  "users/profile/demographic-category": {
+    GET: {
+      expected: "Authenticated user reads only their own private demographic category",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireActionRequestAccess + user_id predicate on private_profile_demographic_preferences + private no-store response",
+      evidence: ["requireActionRequestAccess", "private_profile_demographic_preferences", "eq(\"user_id\", access.userId)", "privateHeaders"],
+      evidenceScope: "module",
+    },
+    PATCH: {
+      expected: "Authenticated user can set or erase only their own private demographic category through a strict contract",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireActionRequestAccess + strict demographicCategory enum/null schema + owner-filtered delete or owner-keyed upsert + private no-store response",
+      evidence: ["requireActionRequestAccess", "updateSchema", "private_profile_demographic_preferences", "eq(\"user_id\", access.userId)", "onConflict: \"user_id\"", "privateHeaders"],
+      evidenceScope: "module",
+    },
+  },
   "route/recommend": {
     POST: {
       expected: "Authenticated user requests a bounded route recommendation using their current location preference",

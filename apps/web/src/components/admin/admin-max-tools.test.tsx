@@ -18,7 +18,20 @@ describe("max-only administrative entry points", () => {
   it("places system control and Brigade Verte in the advanced administration panel", async () => {
     const markup = renderToStaticMarkup(await AdminMaxTools({
       displayName: "Compte max",
-      identity: { userId: "max-1", role: "max", activeRole: "max" },
+      identity: {
+        userId: "max-1",
+        displayName: "Compte max",
+        handle: "compte-max",
+        firstName: "Compte",
+        username: "compte-max",
+        email: null,
+        currentLevel: 1,
+        actorNameOptions: ["Compte", "compte-max"],
+        role: "max",
+        activeRole: "max",
+        activeProfile: "max",
+        badges: [],
+      },
     }));
 
     expect(markup).toContain('href="/admin/godmode"');

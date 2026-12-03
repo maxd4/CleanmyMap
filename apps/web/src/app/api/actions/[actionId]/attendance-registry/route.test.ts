@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   listTeams: vi.fn(),
   mutate: vi.fn(),
   mutateTeam: vi.fn(),
+  createTeam: vi.fn(),
   mutateTeamBatch: vi.fn(),
   mutateDemographicBatch: vi.fn(),
   setTeamLeader: vi.fn(),
@@ -26,12 +27,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: mocks.access }));
 vi.mock("@/lib/actions/store", () => ({ loadActionById: mocks.loadAction }));
 vi.mock("@/lib/authz", () => ({ getCurrentUserIdentity: mocks.identity }));
-vi.mock("@/lib/actions/participation/organizers", () => ({ loadActionOrganizerRowsForAction: mocks.organizers, syncActionOrganizers: mocks.syncOrganizers }));
+vi.mock("@/lib/actions/participation/organizers", () => ({ loadActionOrganizerRowsForAction: mocks.organizers }));
+vi.mock("@/lib/actions/participation/organizer-sync", () => ({ syncActionOrganizers: mocks.syncOrganizers }));
 vi.mock("@/lib/actions/permissions", () => ({ canManageAction: mocks.canManage }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: mocks.client }));
 vi.mock("@/lib/actions/participation/attendance-registry", () => ({
   listActionAttendanceEntries: mocks.list,
   listActionAttendanceTeams: mocks.listTeams,
+  createActionAttendanceTeamForStructure: mocks.createTeam,
   mutateActionAttendanceEntry: mocks.mutate,
   mutateActionAttendanceTeam: mocks.mutateTeam,
   mutateActionAttendanceTeamBatch: mocks.mutateTeamBatch,
@@ -40,7 +43,7 @@ vi.mock("@/lib/actions/participation/attendance-registry", () => ({
   setActionAttendanceTeamLeader: mocks.setTeamLeader,
   setActionAttendanceEntryForecastCoorganizer: mocks.forecastCoorganizer,
   isAttendanceRegistryOperation: (operation: string) => new Set(["add", "rename", "delete", "link", "mark", "category_set"]).has(operation),
-  isAttendanceTeamOperation: (operation: string) => new Set(["team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set"]).has(operation),
+  isAttendanceTeamOperation: (operation: string) => new Set(["team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute"]).has(operation),
 }));
 vi.mock("@/lib/actions/participation/registration-records", () => ({ loadActionRegistrationProjectionForAction: mocks.registrations }));
 vi.mock("@clerk/nextjs/server", () => ({ clerkClient: mocks.clerk }));
@@ -68,6 +71,7 @@ describe("private action attendance registry routes", () => {
     mocks.list.mockResolvedValue([]);
     mocks.listTeams.mockResolvedValue([]);
     mocks.setTeamLeader.mockResolvedValue({ actionId: "action-1", teams: [] });
+    mocks.createTeam.mockResolvedValue({ alreadyProcessed: false, teams: [] });
     mocks.forecastCoorganizer.mockResolvedValue({ entryId: "entry-1", forecastOnly: true });
     mocks.syncOrganizers.mockResolvedValue({ unresolvedTokens: [], organizers: [{ userId: "user_123" }] });
     mocks.registrations.mockResolvedValue([]);
@@ -116,7 +120,7 @@ describe("private action attendance registry routes", () => {
     const response = await GET(new Request("https://example.test"), context);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ declared: { total: 7, adults: 4, retired: 1, children: 2 }, canMarkPresent: true });
-    expect(mocks.list).toHaveBeenCalledWith({}, "action-1");
+    expect(mocks.list).toHaveBeenCalledWith(expect.anything(), "action-1");
   });
 
   it("returns verified structure keys separately from organizer account relations", async () => {
@@ -133,7 +137,7 @@ describe("private action attendance registry routes", () => {
     expect(await response.json()).toMatchObject({ structures: [
       { structureKey: "00000000-0000-4000-8000-000000000001", name: "Structure principale", isPrimary: true, expectedParticipants: 3 },
       { structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", name: "Structure associée", isPrimary: false, expectedParticipants: 3 },
-      { structureKey: "00000000-0000-4000-8000-000000000002", name: "Participants indépendants", isIndependent: true, expectedParticipants: 1 },
+      { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", isIndependent: true, expectedParticipants: 1 },
     ] });
   });
 
@@ -151,7 +155,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10031", operation: "add", displayLabel: "Sam", attendanceStatus: "present" }),
     }), context);
     expect(response.status).toBe(200);
-    expect(mocks.mutate).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", payload: { display_label: "Sam", attendance_status: "present" } }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actionId: "action-1", payload: { display_label: "Sam", attendance_status: "present" } }));
   });
 
   it("routes individual and grouped category changes through the private registry owners", async () => {
@@ -161,7 +165,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10034", operation: "category_set", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 3, demographicCategory: "child" }),
     }), context);
     expect(individual.status).toBe(200);
-    expect(mocks.mutate).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", operation: "category_set", payload: { demographic_category: "child" } }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actionId: "action-1", operation: "category_set", payload: { demographic_category: "child" } }));
 
     const categoryAssignments = [{ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 3, category: "retired" as const }];
     const grouped = await POST(new Request("https://example.test", {
@@ -169,7 +173,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", operation: "category_set_many", categoryAssignments }),
     }), context);
     expect(grouped.status).toBe(200);
-    expect(mocks.mutateDemographicBatch).toHaveBeenCalledWith({}, expect.objectContaining({ actionId: "action-1", actorClerkId: "clerk-manager", requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", assignments: categoryAssignments }));
+    expect(mocks.mutateDemographicBatch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actionId: "action-1", actorClerkId: "clerk-manager", requestId: "b8ea39b4-30bb-44b8-a827-a59371b10035", assignments: categoryAssignments }));
   });
 
   it("rejects missing assignment arrays before invoking either batch RPC", async () => {
@@ -196,7 +200,7 @@ describe("private action attendance registry routes", () => {
   });
 
   it("sets one team member as an additional leader using the current team revision", async () => {
-    mocks.listTeams.mockResolvedValue([{ id: "team-1", action_id: "action-1", revision: 6, leader_entry_ids: ["entry-a"] }]);
+    mocks.listTeams.mockResolvedValue([{ id: "00000000-0000-4000-8000-000000000001", action_id: "action-1", revision: 6, leader_entry_ids: ["entry-a"] }]);
     const response = await POST(new Request("https://example.test", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10042", operation: "leader_set", teamId: "00000000-0000-4000-8000-000000000001", entryId: "00000000-0000-4000-8000-000000000002", isLeader: true, expectedRevisions: [{ teamId: "00000000-0000-4000-8000-000000000001", revision: 6 }] }),
@@ -242,7 +246,6 @@ describe("private action attendance registry routes", () => {
   });
 
   it("routes team creation through the authorized idempotent RPC owner", async () => {
-    mocks.mutateTeam.mockResolvedValue({ alreadyProcessed: false, teams: [] });
     mocks.mutateTeamBatch.mockResolvedValue({ alreadyProcessed: false, teams: [] });
     mocks.assignStructure.mockResolvedValue({ id: "entry-1" });
     const response = await POST(new Request("https://example.test", {
@@ -251,8 +254,8 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10031", operation: "team_create", teamName: "Équipe A" }),
     }), context);
     expect(response.status).toBe(200);
-    expect(mocks.mutateTeam).toHaveBeenCalledWith({}, expect.objectContaining({
-      actionId: "action-1", actorClerkId: "clerk-manager", operation: "team_create", payload: { name: "Équipe A" },
+    expect(mocks.createTeam).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      actionId: "action-1", actorClerkId: "clerk-manager", name: "Équipe A", structureKey: null,
     }));
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
@@ -264,7 +267,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10032", operation: "assign_structure", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 2, structureKey }),
     }), context);
     expect(assignResponse.status).toBe(200);
-    expect(mocks.assignStructure).toHaveBeenCalledWith({}, expect.objectContaining({ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 2, structureKey }));
+    expect(mocks.assignStructure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 2, structureKey }));
 
     const assignments = [{ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", targetTeamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b" }];
     const batchResponse = await POST(new Request("https://example.test", {
@@ -272,7 +275,7 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10033", operation: "member_assign_many", assignments, expectedRevisions: [{ teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", revision: 1 }] }),
     }), context);
     expect(batchResponse.status).toBe(200);
-    expect(mocks.mutateTeamBatch).toHaveBeenCalledWith({}, expect.objectContaining({ assignments, expectedRevisions: [{ teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", revision: 1 }] }));
+    expect(mocks.mutateTeamBatch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ assignments, expectedRevisions: [{ teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", revision: 1 }] }));
   });
 
   it("routes anonymous entry role changes through the revisioned field-role RPC", async () => {
@@ -317,10 +320,10 @@ describe("private action attendance registry routes", () => {
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10032", operation: "team_create", teamName: "Équipe A" }),
     }), context);
     expect(denied.status).toBe(403);
-    expect(mocks.mutateTeam).not.toHaveBeenCalled();
+    expect(mocks.createTeam).not.toHaveBeenCalled();
 
     mocks.canManage.mockReturnValue(true);
-    mocks.mutateTeam.mockRejectedValue(Object.assign(new Error("duplicate key"), { code: "23505" }));
+    mocks.createTeam.mockRejectedValue(Object.assign(new Error("duplicate key"), { code: "23505" }));
     const conflict = await POST(new Request("https://example.test", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10033", operation: "team_create", teamName: "Équipe A" }),

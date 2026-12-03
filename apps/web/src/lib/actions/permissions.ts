@@ -50,7 +50,7 @@ export function canOverrideActionParticipants(
 
 export function canManageAction(
   identity: ActionPermissionIdentity | null | undefined,
-  action: ActionPermissionTarget,
+  _action: ActionPermissionTarget,
   organizerIds: string[],
 ): boolean {
   if (hasGlobalActionCapability(identity?.activeRole)) {
@@ -106,7 +106,7 @@ export function canManageActionFormEditors(
  */
 export function canManageActionByRelation(
   identity: Pick<ActionPermissionIdentity, "userId"> | null | undefined,
-  action: Pick<ActionPermissionTarget, "createdByClerkId">,
+  _action: Pick<ActionPermissionTarget, "createdByClerkId">,
   organizerIds: string[],
 ): boolean {
   const userId = normalizeUserId(identity?.userId);

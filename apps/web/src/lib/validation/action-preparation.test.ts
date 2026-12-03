@@ -104,6 +104,8 @@ describe("HTTP preparation data contract", () => {
     };
     expect(createActionSchema.safeParse({ ...basePayload, organizerType: "school", organizerName: "École Exemple", organizerId: null, preparationData: { organizationalRelations: relations } }).success).toBe(true);
     expect(updateActionSchema.safeParse({ preparationData: { organizationalRelations: relations } }).success).toBe(true);
+    expect(updateActionSchema.safeParse({ preparationData: { organizationalRelations: { primaryExpectedParticipants: 12, independentExpectedParticipants: 3, expectedTeamCount: 4 } } }).success).toBe(true);
+    expect(updateActionSchema.safeParse({ preparationData: { organizationalRelations: { primaryExpectedParticipants: 10001 } } }).success).toBe(false);
     expect(updateActionSchema.safeParse({ preparationData: { organizationalRelations: { partners: [{ organizerType: "school", name: "École", role: "admin" }] } } }).success).toBe(false);
     expect(updateActionSchema.safeParse({ preparationData: { organizationalRelations: { partners: Array.from({ length: 11 }, () => ({ organizerType: "school", name: "École", role: "other" })) } } }).success).toBe(false);
   });

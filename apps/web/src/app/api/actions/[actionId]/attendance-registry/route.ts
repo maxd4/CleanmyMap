@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
-import { loadActionOrganizerRowsForAction, syncActionOrganizers } from "@/lib/actions/participation/organizers";
+import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
+import { syncActionOrganizers } from "@/lib/actions/participation/organizer-sync";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
 import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader, setActionAttendanceEntryForecastCoorganizer } from "@/lib/actions/participation/attendance-registry";
@@ -347,9 +348,7 @@ export async function POST(request: Request, context: Context) {
         targetTeamId: input.targetTeamId,
         expectedRevisions: input.expectedRevisions,
         payload: input.teamName !== undefined ? { name: input.teamName, ...(input.structureKey !== undefined ? { structureKey: input.structureKey } : {}) }
-          : input.operation === "member_add" ? { displayLabel: input.displayLabel!, structureKey: input.structureKey! }
-            : input.operation === "auto_distribute" ? { structureKey: input.structureKey!, teamCount: String(input.teamCount) }
-              : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
+          : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
       });
       return privateJson({ teamMutation });
     }

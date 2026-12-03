@@ -778,4 +778,27 @@ export const actionsAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "actions/[actionId]/demographic-share-consent": {
+    GET: {
+      expected: "Only the authenticated account holder can read their own demographic sharing consent for one action",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireActionRequestAccess + action/user predicates on the private consent row + private no-store response",
+      evidence: ["requireActionRequestAccess", "action_attendance_demographic_share_consents", "eq(\"user_id\", access.userId)", "private, no-store"],
+      evidenceScope: "module",
+    },
+    POST: {
+      expected: "Only the authenticated account holder can explicitly grant demographic sharing consent for one action",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireActionRequestAccess + action/user-scoped consent upsert with version and timestamp + private no-store response",
+      evidence: ["requireActionRequestAccess", "action_attendance_demographic_share_consents", "consent_version", "consented_at", "private, no-store"],
+      evidenceScope: "module",
+    },
+    DELETE: {
+      expected: "Only the authenticated account holder can revoke their own demographic sharing consent for one action",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireActionRequestAccess + action/user-scoped revocation timestamp update + private no-store response",
+      evidence: ["requireActionRequestAccess", "action_attendance_demographic_share_consents", "revoked_at", "eq(\"user_id\", access.userId)", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
 } as const satisfies ApiAuthorizationContract;

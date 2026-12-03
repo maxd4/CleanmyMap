@@ -108,6 +108,9 @@ const externalOrganizerTypeSchema = z.custom<Exclude<OrganizerType, "spontaneous
   "Type de structure externe invalide.",
 );
 const organizationalRelationsSchema = z.object({
+  primaryExpectedParticipants: z.number().int().min(0).max(10000).optional(),
+  independentExpectedParticipants: z.number().int().min(0).max(10000).optional(),
+  expectedTeamCount: z.number().int().min(0).max(10000).optional(),
   initiator: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("organizer") }).strict(),
     z.object({ kind: z.literal("external_structure"), organizerType: externalOrganizerTypeSchema, name: z.string().trim().min(1).max(120) }).strict(),
