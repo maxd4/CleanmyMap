@@ -10,10 +10,6 @@ type ProfileLookupRow = {
   handle: string | null;
 };
 
-function normalizeComparable(value: string | null | undefined): string {
-  return (value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("fr");
-}
-
 type ResolvedActionAccount = {
   userId: string;
   displayName: string;

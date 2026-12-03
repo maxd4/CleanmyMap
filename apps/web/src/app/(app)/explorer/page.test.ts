@@ -20,7 +20,7 @@ describe("explorer summary presentation contract", () => {
   });
 
   it("keeps profile-aware navigation items directly clickable", () => {
-    expect(source).toContain("getNavigationSommaireSpacesForProfile(");
+    expect(source).toContain("getNavigationSpacesForProfile(");
     expect(source).toContain("displayModePreference.displayMode");
     expect(source).toContain("items: space.items.filter((item) => item.href !== EXPLORER_ROUTE)");
     expect(source).toContain('href={item.href}');

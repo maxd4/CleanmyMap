@@ -1,9 +1,5 @@
 # Parcours
 
-```capture-plan
-{"sessionProfile":"anonymous","sessionRequirement":"anonymous preview; authenticated requests conditionally redirect to the active parcours","businessAuthorization":"authenticated users are redirected to the role-appropriate canonical parcours; anonymous visitors only see the locked preview","conditionalRedirect":{"authenticated":"active role-specific /parcours/[profile]"},"views":[{"id":"anonymous-preview","kind":"anonymous-preview","sessionProfile":"anonymous","expectedAccess":"anonymous preview","dom":{"selector":"main","text":"Découvrir"}}]}
-```
-
 ## Fiche canonique
 
 - **Route** : `/parcours`

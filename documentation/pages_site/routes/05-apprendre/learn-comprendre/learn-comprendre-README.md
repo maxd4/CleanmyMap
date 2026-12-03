@@ -71,7 +71,3 @@ La vue `Graphiques` réutilise exclusivement les engagements et classifications 
 
 - Cette fiche est la source de vérité canonique pour la page.
 - Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.
-
-## Accès contextuel
-
-La carte « Ordres de grandeur » fournit un accès à Climat et planète (/sections/climate).

@@ -1,13 +1,12 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { canManageAction, canManageActionFormEditors } from "@/lib/actions/permissions";
+import { canManageAction } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
-import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
+import { loadActionOrganizerRowsForAction, syncActionOrganizers } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader } from "@/lib/actions/participation/attendance-registry";
-import { projectAttendanceAccountDemographics } from "@/lib/actions/participation/attendance-demographic-projection";
+import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader, setActionAttendanceEntryForecastCoorganizer } from "@/lib/actions/participation/attendance-registry";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
@@ -51,10 +50,6 @@ function privateJson(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-async function privateRegistryJson(supabase: Awaited<ReturnType<typeof getSupabaseServerClient>>, actionId: string, body: unknown) {
-  return privateJson(await projectAttendanceAccountDemographics(supabase, actionId, body));
-}
-
 async function authorizeAction(actionId: string, userId: string) {
   const supabase = getSupabaseServerClient(true);
   const [action, identity, organizerRows] = await Promise.all([
@@ -63,14 +58,12 @@ async function authorizeAction(actionId: string, userId: string) {
     loadActionOrganizerRowsForAction(supabase, actionId),
   ]);
   if (!action) return { ok: false as const, status: 404 as const };
-  const permissionIdentity = { userId, role: identity?.role ?? null, activeRole: identity?.activeRole ?? null };
-  const permissionTarget = { createdByClerkId: action.created_by_clerk_id, actionPhase: action.action_phase, status: action.status };
-  const organizerIds = organizerRows.map((row) => row.organizer_clerk_id);
-  const canManage = canManageAction(permissionIdentity, permissionTarget, organizerIds);
-  const canManagePreparation = canManageActionFormEditors(permissionIdentity, permissionTarget, organizerIds);
-  return canManagePreparation
-    ? { ok: true as const, supabase, action, identity, canManage }
-    : { ok: false as const, status: 403 as const };
+  const allowed = canManageAction(
+    { userId, role: identity?.role ?? null, activeRole: identity?.activeRole ?? null },
+    { createdByClerkId: action.created_by_clerk_id, actionPhase: action.action_phase, status: action.status },
+    organizerRows.map((row) => row.organizer_clerk_id),
+  );
+  return allowed ? { ok: true as const, supabase, action, identity } : { ok: false as const, status: 403 as const };
 }
 
 function mutationStatus(error: unknown): number {
@@ -79,7 +72,6 @@ function mutationStatus(error: unknown): number {
   if (value.code === "P0001") return 409;
   if (value.code === "22023") return 400;
   if (value.code === "P0002") return 404;
-  if (value.code === "42501") return 403;
   return 500;
 }
 
@@ -127,6 +119,21 @@ export async function GET(request: Request, context: Context) {
       if (organizerRole) codes.add(organizerRole);
       return { ...entry, field_role_codes: [...codes] };
     });
+    const preferenceUserIds = [...new Set(storedEntries
+      .filter((entry) => entry.demographic_category_source === "account_preference" && entry.clerk_user_id)
+      .map((entry) => entry.clerk_user_id!))];
+    let entries = roleEntries;
+    if (preferenceUserIds.length) {
+      const consentResult = await access.supabase.from("action_attendance_demographic_share_consents")
+        .select("user_id").eq("action_id", access.action.id).in("user_id", preferenceUserIds)
+        .not("consented_at", "is", null).is("revoked_at", null);
+      if (consentResult.error) throw consentResult.error;
+      const consentedUserIds = new Set((consentResult.data ?? []).map((row) => row.user_id));
+      entries = roleEntries.map((entry) => entry.demographic_category_source === "account_preference"
+        && entry.clerk_user_id && !consentedUserIds.has(entry.clerk_user_id)
+        ? { ...entry, demographic_category: null, demographic_category_source: null }
+        : entry);
+    }
     const relations = normalizeActionOrganizationalRelations(access.action.preparation_data?.organizationalRelations);
     const structures = access.action.organizer_type === "spontaneous"
       ? [{ structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: access.action.volunteers_count ?? 0, isPrimary: false, isIndependent: true }]
@@ -135,9 +142,10 @@ export async function GET(request: Request, context: Context) {
       ...(relations?.coorganizers ?? []).map((structure) => ({ structureKey: structure.structureKey, name: structure.name, organizerType: structure.organizerType, organizerId: structure.organizerId, expectedParticipants: structure.expectedParticipants, isPrimary: false, isIndependent: false })),
       { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
     ];
-    const projection = await projectAttendanceAccountDemographics(access.supabase, access.action.id, {
+    return privateJson({
       actionId: access.action.id,
-      entries: roleEntries,
+      entries,
+      demographics: deriveAttendanceDemographicSummary(entries),
       teams,
       structures,
       registrations,
@@ -149,7 +157,6 @@ export async function GET(request: Request, context: Context) {
       },
       canMarkPresent: Boolean(access.action.event_start_at && Date.now() >= Date.parse(access.action.event_start_at)),
     });
-    return privateJson({ ...projection, demographics: deriveAttendanceDemographicSummary(projection.entries) });
   } catch {
     return handleApiError(new Error("Private attendance registry read failed."), "GET /api/actions/[actionId]/attendance-registry");
   }
@@ -187,22 +194,40 @@ export async function POST(request: Request, context: Context) {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
-    if ((input.operation === "mark" || input.operation === "field_roles_set"
-      || (input.operation === "add" && input.attendanceStatus === "present")) && !access.canManage) {
-      return privateJson({ error: "Cette opération nécessite une responsabilité opérationnelle sur l’action." }, 403);
-    }
     if (input.operation === "organizer_set") {
-      const { data: result, error } = await access.supabase.rpc("mutate_action_attendance_entry_coorganizer", {
-        p_action_id: access.action.id,
-        p_actor_clerk_id: auth.userId,
-        p_active_role: access.identity?.activeRole ?? null,
-        p_request_id: input.requestId,
-        p_entry_id: input.entryId,
-        p_is_coorganizer: input.isOrganizer,
-        p_expected_revision: input.expectedRevision,
+      const entries = await listActionAttendanceEntries(access.supabase, access.action.id);
+      const entry = entries.find(({ id }) => id === input.entryId);
+      if (!entry || entry.revision !== input.expectedRevision) return privateJson({ error: "Cette entrée a changé. Rechargez le registre." }, 409);
+      if (!entry.clerk_user_id) {
+        const roleMutation = await setActionAttendanceEntryForecastCoorganizer(access.supabase, {
+          actionId: access.action.id,
+          actorClerkId: auth.userId,
+          requestId: input.requestId,
+          entryId: entry.id,
+          isOrganizer: input.isOrganizer!,
+          expectedRevision: entry.revision,
+        });
+        return privateJson({ roleMutation });
+      }
+      const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
+      const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
+      if (input.isOrganizer) organizerIds.add(entry.clerk_user_id);
+      else organizerIds.delete(entry.clerk_user_id);
+      const actor = access.identity;
+      const result = await syncActionOrganizers({
+        supabase: access.supabase,
+        actionId: access.action.id,
+        creator: {
+          userId: auth.userId,
+          displayName: actor?.displayName?.trim() || auth.userId,
+          handle: actor?.handle ?? null,
+          username: actor?.username ?? null,
+          email: actor?.email ?? null,
+        },
+        organizerAccounts: [...organizerIds],
       });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { roleMutation: result });
+      if (result.unresolvedTokens.length) return privateJson({ error: "Le compte participant n’a pas pu être vérifié." }, 409);
+      return privateJson({ organizerMutation: { actionId: access.action.id, organizerIds: result.organizers.map(({ userId }) => userId) } });
     }
     if (input.operation === "field_roles_set") {
       const requested = input.roleCodes ?? [];
@@ -219,7 +244,7 @@ export async function POST(request: Request, context: Context) {
         p_request_id: input.requestId,
       });
       if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { fieldRoleMutation: result.data });
+      return privateJson({ fieldRoleMutation: result.data });
     }
     const clerkUserId = input.clerkUserId?.trim();
     if (input.operation === "category_set_many") {
@@ -231,7 +256,7 @@ export async function POST(request: Request, context: Context) {
         requestId: input.requestId,
         assignments,
       });
-      return privateRegistryJson(access.supabase, access.action.id, { demographicMutation });
+      return privateJson({ demographicMutation });
     }
     if (input.operation === "assign_structure") {
       const entryId = input.entryId;
@@ -245,7 +270,7 @@ export async function POST(request: Request, context: Context) {
         expectedRevision,
         structureKey: input.structureKey,
       });
-      return privateRegistryJson(access.supabase, access.action.id, { entry });
+      return privateJson({ entry });
     }
     if (((input.operation === "add" || input.operation === "member_add") && clerkUserId) || input.operation === "link") {
       if (!clerkUserId?.startsWith("user_")) return privateJson({ error: "Le compte Clerk est invalide." }, 400);
@@ -274,7 +299,7 @@ export async function POST(request: Request, context: Context) {
           isLeader: input.isLeader!,
           expectedRevision,
         });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+        return privateJson({ teamMutation });
       }
       if (input.operation === "member_assign_many") {
         const assignments = input.assignments;
@@ -286,7 +311,7 @@ export async function POST(request: Request, context: Context) {
           expectedRevisions: input.expectedRevisions,
           assignments,
         });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+        return privateJson({ teamMutation });
       }
       if (input.operation === "team_create") {
         const teamMutation = await createActionAttendanceTeamForStructure(access.supabase, {
@@ -296,7 +321,7 @@ export async function POST(request: Request, context: Context) {
           name: input.teamName!,
           structureKey: input.structureKey ?? null,
         });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+        return privateJson({ teamMutation });
       }
       if (input.operation === "member_add" || input.operation === "auto_distribute") {
         const teamMutation = await mutateActionAttendanceTeamComposition(access.supabase, {
@@ -310,7 +335,7 @@ export async function POST(request: Request, context: Context) {
             ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, clerkUserId: clerkUserId ?? null, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
             : { teamCount: String(input.teamCount) },
         });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+        return privateJson({ teamMutation });
       }
       const teamMutation = await mutateActionAttendanceTeam(access.supabase, {
         actionId: access.action.id,
@@ -322,24 +347,13 @@ export async function POST(request: Request, context: Context) {
         targetTeamId: input.targetTeamId,
         expectedRevisions: input.expectedRevisions,
         payload: input.teamName !== undefined ? { name: input.teamName, ...(input.structureKey !== undefined ? { structureKey: input.structureKey } : {}) }
-          : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
+          : input.operation === "member_add" ? { displayLabel: input.displayLabel!, structureKey: input.structureKey! }
+            : input.operation === "auto_distribute" ? { structureKey: input.structureKey!, teamCount: String(input.teamCount) }
+              : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
       });
-      return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+      return privateJson({ teamMutation });
     }
     if (!isAttendanceRegistryOperation(input.operation)) return privateJson({ error: "Cette opération du registre n’est pas reconnue." }, 400);
-    if (input.operation === "link") {
-      const { data: result, error } = await access.supabase.rpc("link_action_attendance_entry_and_reconcile_coorganizer", {
-        p_action_id: access.action.id,
-        p_actor_clerk_id: auth.userId,
-        p_active_role: access.identity?.activeRole ?? null,
-        p_request_id: input.requestId,
-        p_entry_id: input.entryId,
-        p_clerk_user_id: clerkUserId!,
-        p_expected_revision: input.expectedRevision,
-      });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return privateRegistryJson(access.supabase, access.action.id, result);
-    }
     const entry = await mutateActionAttendanceEntry(access.supabase, {
       actionId: access.action.id,
       actorClerkId: auth.userId,
@@ -349,7 +363,34 @@ export async function POST(request: Request, context: Context) {
       expectedRevision: input.expectedRevision,
       payload,
     });
-    return privateRegistryJson(access.supabase, access.action.id, { entry });
+    let organizerMutation: { actionId: string; organizerIds: string[] } | undefined;
+    if (input.operation === "link" && entry.clerk_user_id) {
+      const forecastRole = await access.supabase.from("action_field_role_assignments")
+        .select("id").eq("action_id", access.action.id).eq("attendance_entry_id", entry.id)
+        .eq("role_code", "coorganizer").eq("assignment_status", "active").maybeSingle();
+      if (forecastRole.error) throw forecastRole.error;
+      if (forecastRole.data) {
+        const currentRows = await loadActionOrganizerRowsForAction(access.supabase, access.action.id);
+        const organizerIds = new Set(currentRows.map(({ organizer_clerk_id }) => organizer_clerk_id));
+        organizerIds.add(entry.clerk_user_id);
+        const actor = access.identity;
+        const synchronized = await syncActionOrganizers({
+          supabase: access.supabase,
+          actionId: access.action.id,
+          creator: {
+            userId: auth.userId,
+            displayName: actor?.displayName?.trim() || auth.userId,
+            handle: actor?.handle ?? null,
+            username: actor?.username ?? null,
+            email: actor?.email ?? null,
+          },
+          organizerAccounts: [...organizerIds],
+        });
+        if (synchronized.unresolvedTokens.length) throw new Error("Linked coorganizer account could not be verified.");
+        organizerMutation = { actionId: access.action.id, organizerIds: synchronized.organizers.map(({ userId }) => userId) };
+      }
+    }
+    return privateJson({ entry, ...(organizerMutation ? { organizerMutation } : {}) });
   } catch (error) {
     const value = error as { code?: string };
     const status = mutationStatus(error);

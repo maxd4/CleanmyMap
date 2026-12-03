@@ -230,7 +230,6 @@ Il n'existe actuellement aucune page canonique `/learn`. Les pages
 | `/profil/[profile]` | [Profil détaillé](./routes/01-accueil-pilotage/profil-profile/profil-profile-README.md) | `protected` | accueil-pilotage | `apps/web/src/app/(app)/profil/[profile]/page.tsx` |
 | `/profil/impact` | [Profil impact](./routes/01-accueil-pilotage/profil-impact/profil-impact-README.md) | `protected` | accueil-pilotage | `apps/web/src/app/(app)/profil/impact/page.tsx` |
 | `/profil/engagement` | [Profil engagement](./routes/01-accueil-pilotage/profil-engagement/profil-engagement-README.md) | `protected` | accueil-pilotage | `apps/web/src/app/(app)/profil/engagement/page.tsx` |
-| `/reglages` | [Réglages](./routes/08-systeme-utilitaires/reglages/reglages-README.md) | `protected` | `apps/web/src/app/reglages/page.tsx` |
 | `/sponsor-portal` | [Portail décideur](./routes/01-accueil-pilotage/sponsor-portal/sponsor-portal-README.md) | `protected` | pilotage | `apps/web/src/app/(app)/sponsor-portal/page.tsx` |
 | `/sections/elus` | [Gouvernance](./routes/01-accueil-pilotage/gouvernance/gouvernance-README.md) | `auth-disabled-gate` | accueil-pilotage | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
@@ -245,7 +244,7 @@ Il n'existe actuellement aucune page canonique `/learn`. Les pages
 | `/spogomi/[eventSlug]/espace` | [Gestion SPOGOMI](./routes/02-agir/spogomi-gestion/spogomi-gestion-README.md) | `protected` ; organisateur habilité pour l'événement | agir | `apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx` |
 | `/spogomi/[eventSlug]/gestion` | — | `redirect` vers `/spogomi/[eventSlug]/espace` | agir | `apps/web/src/app/(app)/spogomi/[eventSlug]/gestion/page.tsx` |
 | `/spogomi/[eventSlug]/equipe` | [Saisie équipe SPOGOMI](./routes/02-agir/spogomi-team/spogomi-team-README.md) | `partner-session` ; session d'équipe limitée et révocable | agir | `apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx` |
-| `/spogomi/assistance` | [Assistance de rattachement SPOGOMI](./routes/02-agir/spogomi-assistance/spogomi-assistance-README.md) | `clerk-context` ; explication générale publique ; transmission avec session authentifiée et invitation valide | agir | `apps/web/src/app/(app)/spogomi/assistance/page.tsx` |
+| `/spogomi/assistance` | [Assistance de rattachement SPOGOMI](./routes/02-agir/spogomi-assistance/spogomi-assistance-README.md) | `protected` ; invitation explicite et session contrôlée côté serveur | agir | `apps/web/src/app/(app)/spogomi/assistance/page.tsx` |
 
 ### Entrées visibles du bloc
 
@@ -271,10 +270,6 @@ entrées visibles appartiennent à la navigation primaire Agir.
 | `/sections/rejoindre-une-action` | [Rejoindre une action](./routes/02-agir/rejoindre-une-action/rejoindre-une-action-README.md) | `public-visible` ; **entrée visible** ; compte requis pour rejoindre | agir, exception nommée | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/missions/[id]` | [Missions](./routes/02-agir/missions/missions-README.md) | `protected` ; workflow/deep-link hors navigation primaire | agir | `apps/web/src/app/(app)/missions/[id]/page.tsx` |
 | `/signalement` | [Signalement déchets](./routes/02-agir/signalement/signalement-README.md) | `clerk-context` ; **entrée visible** ; formulaire accessible sans compte ; identité requise pour transmettre, gérer les preuves et consulter ses observations | agir | `apps/web/src/app/(app)/signalement/page.tsx` |
-| `/sections/trash-spotter` | [Suivi Trash Spotter](./routes/02-agir/trash-spotter/trash-spotter-README.md) | `auth-blur-gate` ; consultation/monitoring secondaire, sans formulaire de création | agir | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
-
-Le Sommaire inclut aussi Classement public (Analyse & Contexte) et Mode École
-(Guide & Outils). Ce sont des entrées de catégories, hors ruban principal.
 
 `/missions/[id]` reste une route dynamique : `[id]` est un segment paramétré
 de l'App Router. Cette propriété décrit la forme de la route et ne remplace
@@ -331,6 +326,7 @@ Feedback, mais ne fait pas partie de ce bloc.
 |---|---|---|---|---|
 | `/sections/feedback` | [Idées et problèmes](./routes/04-reseau-discussions/feedback/feedback-README.md) | `public-visible` | pink | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/actors` | [Réseau engagé](./routes/04-reseau-discussions/actors/actors-README.md) | `public-visible` | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/trash-spotter` | [Suivi Trash Spotter](./routes/04-reseau-discussions/trash-spotter/trash-spotter-README.md) | `auth-blur-gate` ; consultation/monitoring secondaire, sans formulaire de création | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/partners/onboarding` | [Onboarding partenaire](./routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md) | `protected` | partenaires / réseau | `apps/web/src/app/(app)/partners/onboarding/page.tsx` |
 
 ### Alias et redirections Réseau
@@ -395,6 +391,7 @@ Note : aucune page canonique `/learn` n'est documentée dans l'état actuel. Le 
 |---|---|---|---|
 | `/error/429` | [Erreur 429](./routes/08-systeme-utilitaires/error-429/error-429-README.md) | `public-visible` | `apps/web/src/app/error/429/page.tsx` |
 | `/preview/actions/new` | [Prévisualisation QA du formulaire canonique](./routes/08-systeme-utilitaires/preview-actions-new/preview-actions-new-README.md) | `standalone` | `apps/web/src/app/preview/actions/new/page.tsx` |
+| `/reglages` | [Réglages](./routes/08-systeme-utilitaires/reglages/reglages-README.md) | `protected` | `apps/web/src/app/reglages/page.tsx` |
 | `/sections/[sectionId]` | pattern dynamique partagé — pas une page autonome | `dynamic` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
 Le pattern `/sections/[sectionId]` est un mécanisme de rendu partagé. Les

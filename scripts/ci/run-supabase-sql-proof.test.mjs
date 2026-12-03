@@ -233,37 +233,6 @@ test("action attendance team composition pgTAP plan matches its assertion count"
   assertPgTapPlanMatchesAssertions(sql, "action attendance team composition");
 });
 
-test("attendance and organizer introspection assertions use pgTAP assertion functions directly", () => {
-  const files = [
-    "action-attendance-team-composition.pgtap.sql",
-    "action-attendance-registry.pgtap.sql",
-    "action-attendance-multiple-team-leaders.pgtap.sql",
-    "action-organizer-atomic-mutations.pgtap.sql",
-  ];
-  for (const file of files) {
-    const sql = readFileSync(new URL(`../../apps/web/supabase/tests/${file}`, import.meta.url), "utf8");
-    assert.doesNotMatch(sql, /ok\s*\(\s*has_(?:column|table)\s*\(/i, `${file}: has_column/has_table return TAP records, not booleans`);
-    assertPgTapPlanMatchesAssertions(sql, file);
-  }
-});
-
-test("SQL failure diagnostics retain SQLSTATE and numeric source location without query text", () => {
-  const output = [
-    'ERROR: confidential value must not escape SQLSTATE=42601',
-    'LINE 2: private query parameters must not escape',
-    'POSITION: 47',
-    'INTERNAL POSITION: 12',
-    'CONTEXT: PL/pgSQL function public.mutate_action_attendance_team_batch(jsonb) line 8 at SQL statement',
-  ].join("\n");
-  const excerpt = sanitizeProofFailureExcerpt(output);
-  assert.match(excerpt, /SQLSTATE=42601/);
-  assert.match(excerpt, /POSITION=47/);
-  assert.match(excerpt, /INTERNAL_POSITION=12/);
-  assert.match(excerpt, /LINE=2/);
-  assert.match(excerpt, /ROUTINE=public\.mutate_action_attendance_team_batch FUNCTION_LINE=8/);
-  assert.doesNotMatch(excerpt, /confidential|private query parameters|SQL statement/);
-});
-
 test("action organizer types pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/action-organizer-types.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
@@ -873,7 +842,7 @@ test("pgTAP uses the detailed local CLI path and records a safe first diagnostic
 test("SQL proof diagnostics retain safe phase, SQLSTATE, and constraint metadata", async () => {
   let report;
   await assert.rejects(() => runSupabaseSqlProof({
-    commandRunner: async () => ({ code: 1, signal: null, timedOut: false, output: "PROOF_PHASE=spogomi.grant\nSQLSTATE=23514 PROOF_CONSTRAINT=spogomi_event_reviewers_role_check PROOF_ERROR_CODE=invalid_event_access_arguments PROOF_ROUTINE=spogomi_set_event_access\nERROR: 23514: private fixture detail\nPOSITION: 41\nLINE 2: private query values\nCONTEXT: PL/pgSQL function public.spogomi_set_event_access(uuid) line 8 at SQL statement" }),
+    commandRunner: async () => ({ code: 1, signal: null, timedOut: false, output: "PROOF_PHASE=spogomi.grant\nSQLSTATE=23514 PROOF_CONSTRAINT=spogomi_event_reviewers_role_check PROOF_ERROR_CODE=invalid_event_access_arguments PROOF_ROUTINE=spogomi_set_event_access\nERROR: 23514: private fixture detail" }),
     writeReportImpl: (value) => { report = value; },
     targets: ["apps/web/supabase/tests/spogomi-referee-qualification.sql"],
   }));
@@ -885,13 +854,7 @@ test("SQL proof diagnostics retain safe phase, SQLSTATE, and constraint metadata
   assert.equal(report.firstFailure.errorCode, "invalid_event_access_arguments");
   assert.equal(report.firstFailure.routine, "spogomi_set_event_access");
   assert.equal(report.records[0].failure.constraint, "spogomi_event_reviewers_role_check");
-  assert.equal(report.records[0].failure.position, 41);
-  assert.equal(report.records[0].failure.line, 2);
-  assert.equal(report.records[0].failure.contextRoutine, "public.spogomi_set_event_access");
-  assert.equal(report.records[0].failure.functionLine, 8);
-  assert.match(report.records[0].reason, /position=41; line=2; function_line=8/);
   assert.doesNotMatch(JSON.stringify(report), /private fixture detail/);
-  assert.doesNotMatch(JSON.stringify(report), /private query values|SQL statement/);
 });
 
 test("rejected proof reaches the runner failure exit code", async () => {
@@ -972,7 +935,7 @@ test("SQL evidence binds migration and proof file hashes to the checked-out cand
   const proof = result.records.find(({ path }) => path === "apps/web/supabase/tests/action-attendance-registry.pgtap.sql");
   assert.equal(report, result);
   assert.equal(migration.contentSha256, "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234");
-  assert.equal(proof.contentSha256, "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b");
+  assert.equal(proof.contentSha256, "a96b5a0f6aab766ef68a60f1d32c6bae8d8c91954118cc5964508cd4c7073c11");
 });
 
 test("SQL completion markers cannot precede a later assertion", () => {

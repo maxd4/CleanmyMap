@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import useSWR from "swr";
 import type { UserIdentity } from "@/lib/authz";
@@ -9,7 +8,6 @@ import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { BadgePictogram, getAccountBadgeIconName } from "@/components/gamification/badge-icon";
 import { BadgeSurface } from "@/components/gamification/badge-surface";
 import { CmmDropdown } from "@/components/ui/cmm-dropdown";
-import { buildProfileRoute } from "@/lib/accueil-pilotage-routes";
 import {
   getProfileLabel,
   type AppProfile,
@@ -326,11 +324,6 @@ function AccountRoleMenuContent({
       </p>
       <ul className="space-y-1" role="none">
         {renderProfileItems(profileMenuGroups.openProfiles)}
-      </ul>
-
-      <ul className="mt-2 space-y-1 border-t border-white/12 pt-2" role="group" aria-label={locale === "fr" ? "Accès personnels" : "Personal links"}>
-        <li role="none"><Link role="menuitem" href={buildProfileRoute(identity.activeRole)} onClick={onClose} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10">{locale === "fr" ? "Profil détaillé" : "Detailed profile"}</Link></li>
-        <li role="none"><Link role="menuitem" href="/reglages" onClick={onClose} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10">{locale === "fr" ? "Réglages" : "Settings"}</Link></li>
       </ul>
 
       <div role="separator" className="my-3 border-t border-white/12" />

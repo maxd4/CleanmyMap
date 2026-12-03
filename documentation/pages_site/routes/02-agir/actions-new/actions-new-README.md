@@ -387,7 +387,3 @@ La navigation Web au clavier est exécutée dans l’E2E ; rôles et annonces Mo
 ## Concision progressive
 
 Le message du parcours guidé conserve visible la possibilité de quitter puis reprendre la préparation avant publication; l’instruction de suivre les étapes est portée par le stepper. Les consignes des formulaires, le détail des démarches et les états de validation ne sont pas repliés par le mode d’affichage.
-
-## Accès contextuel
-
-Le lien de bas de page « Historique terrain » ouvre /actions/history.

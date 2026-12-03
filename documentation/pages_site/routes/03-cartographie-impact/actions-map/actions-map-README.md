@@ -1,4 +1,4 @@
-# Carte des actions
+﻿# Carte des actions
 
 ## Fiche canonique
 
@@ -551,7 +551,3 @@ permet pas de la classer comme plogging.
 ## Concision progressive
 
 Le sous-titre garde visible la distinction entre observations et projections ainsi que la limite essentielle : une projection n’est pas une mesure actuelle du terrain. Le lien textuel répété vers la méthodologie a été retiré; le CTA Méthodologie et la légende détaillée restent accessibles.
-
-## Accès contextuels
-
-Le bandeau propose Créer une action, Méthodologie et Suivi Trash Spotter (/sections/trash-spotter).

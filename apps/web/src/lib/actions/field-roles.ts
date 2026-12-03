@@ -152,6 +152,20 @@ export async function loadActionFieldRoleState(
   };
 }
 
+export async function replaceActionFieldRoles(
+  supabase: SupabaseClient,
+  params: { actionId: string; userId: string; roleCodes: readonly ActionFieldRoleCode[]; actorId: string },
+): Promise<ActionFieldRoleAssignment[]> {
+  const result = await supabase.rpc("assign_action_field_roles", {
+    p_action_id: params.actionId,
+    p_user_id: params.userId,
+    p_role_codes: params.roleCodes,
+    p_actor_id: params.actorId,
+  });
+  if (result.error) throw new Error(result.error.message);
+  return (result.data ?? []) as ActionFieldRoleAssignment[];
+}
+
 export async function proposeActionFieldRoleTransfer(
   supabase: SupabaseClient,
   params: { actionId: string; successorUserId: string; actorId: string; actorIsGlobalAdmin: boolean },

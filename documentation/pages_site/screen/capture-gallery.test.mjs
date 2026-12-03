@@ -133,24 +133,6 @@ test("gallery recognizes real WebP provenance but leaves visual acceptance pendi
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
-test("gallery accepts valid expected-campaign evidence even when its fixture is not retained", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-fixture-received-"));
-  try {
-    const written = await writeCampaign(root);
-    const manifest = {
-      ...captureManifest,
-      routes: captureManifest.routes.map((route) => route.routePattern === written.route.routePattern
-        ? { ...route, fixture: { ...route.fixture, status: "required-before-capture", businessRequirements: ["sensitiveLocalFixture"] } }
-        : route),
-    };
-    const item = getItem(await buildGalleryData(manifest, root, { expectedRuntimeSha: campaignSha }), written);
-    assert.equal(item.status, "awaiting-visual-review");
-    assert.equal(item.technicalStatus, "valid");
-    assert.equal(item.visualStatus, "pending");
-    assert.equal(item.image !== null, true);
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
-});
-
 test("gallery rejects text named WebP, forged fingerprints, and mismatched runtime SHA", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-invalid-"));
   try {

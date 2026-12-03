@@ -5,7 +5,6 @@ import { loadUserLevelRankingSummary } from "@/lib/gamification/progression/prog
 import { loadPilotageOverview } from "@/lib/pilotage/overview";
 import { getServerDisplayMode } from "@/lib/server-preferences";
 import { toProfile } from "@/lib/profiles";
-import { listCurrentUserMissions } from "@/lib/missions/mission-access";
 
 type DashboardOverviewResult =
   | {
@@ -63,18 +62,15 @@ export async function loadDashboardPageData({
 }
 
 export async function loadDashboardEngagementData(userId: string) {
-  const [userLevelRanking, referralSummary, ownedMissionResult] = await Promise.all([
+  const [userLevelRanking, referralSummary] = await Promise.all([
     loadUserLevelRankingSummary(userId).catch(() => null),
     fetchCachedReferralSummary(userId).catch(() => null),
-    listCurrentUserMissions().then((items) => ({ status: "available" as const, items }))
-      .catch(() => ({ status: "unavailable" as const, items: [] })),
   ]);
-  return { userLevelRanking, referralSummary, ownedMissions: ownedMissionResult };
+  return { userLevelRanking, referralSummary };
 }
 
 /** Existing display components consume the available engagement projections. */
 export type DashboardPageData = {
   userLevelRanking: Awaited<ReturnType<typeof loadUserLevelRankingSummary>>;
   referralSummary: Awaited<ReturnType<typeof fetchCachedReferralSummary>> | null;
-  ownedMissions: Awaited<ReturnType<typeof loadDashboardEngagementData>>["ownedMissions"];
 };

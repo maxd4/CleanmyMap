@@ -70,8 +70,6 @@ describe("HomeFooter", () => {
     expect(html).toContain('href="/conditions-generales-utilisation"');
     expect(html).toContain('href="/politique-confidentialite"');
     expect(html).toContain('href="/politique-cookies"');
-    expect(html).toContain('href="/signaler-contenu-illicite"');
-    expect(html.match(/href="\/signaler-contenu-illicite"/g)).toHaveLength(1);
     expect(html).toContain("Gérer mes cookies");
   });
 

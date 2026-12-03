@@ -26,8 +26,6 @@ describe("ReportsPageV2Layout", () => {
     expect(markup).not.toContain("Mesurer les actions, comprendre les résultats");
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
     expect(markup).toContain('id="reports-tabpanel-analysis"');
-    expect(markup).toContain('href="/prints/report"');
-    expect(markup).toContain('href="/sections/climate"');
   });
 
   it("renders file sections only inside generation", () => {
@@ -42,17 +40,6 @@ describe("ReportsPageV2Layout", () => {
 
     expect(markup).toContain("Mes fichiers actifs");
     expect(markup).toContain('id="reports-tabpanel-generation"');
-  });
-
-  it("keeps contextual report destinations available in English", () => {
-    const markup = renderToStaticMarkup(React.createElement(ReportsPageV2Layout, {
-      activeTab: "analysis",
-      locale: "en",
-    }));
-    expect(markup).toContain('href="/prints/report"');
-    expect(markup).toContain("Printable report");
-    expect(markup).toContain('href="/sections/climate"');
-    expect(markup).toContain("Climate &amp; Biodiversity impact");
   });
 
   it("renders the public library section inside generation", () => {

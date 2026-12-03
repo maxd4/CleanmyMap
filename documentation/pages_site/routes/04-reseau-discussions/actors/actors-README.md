@@ -22,7 +22,7 @@
 ## États à documenter
 
 - **loading** : skeletons séparés pour les hotspots cartographiques et les cartes d'acteurs.
-- **error** : le composant ne lit pas le champ `error` de SWR et ne rend aucun message d’erreur dédié. Si aucun résultat n’est disponible, les projections restent vides (ou dans leur état vide); si des données initiales ou en cache sont disponibles, elles peuvent rester affichées malgré l’échec réseau. Aucun refus d'accès n'est attendu pour cette route publique.
+- **error** : le composant ne lit pas le champ `error` de SWR ; un échec réseau n’a donc pas de message d’erreur dédié et les listes retombent sur les mêmes projections vides. Aucun refus d'accès n'est attendu pour cette route publique.
 - **empty state** : absence d'action sur la période ou absence d'acteur nommé dans les actions récentes.
 - **access refused** : non applicable à la consultation publique ; aucune capacité métier n'est ouverte par cette visibilité.
 - **Architecture commune** : `SectionShell`, `RubriqueCard`, `CmmSkeleton`, `ActionsMapFeed` et les agrégats `buildActorActivityCards`.

@@ -90,7 +90,3 @@ Les actions terminées disposent d'une consultation séparée des photos de bila
 
 - Cette fiche est la source de vérité canonique pour la page.
 - Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.
-
-## Accès contextuel
-
-Un CTA « Consulter les rapports » ouvre /reports.

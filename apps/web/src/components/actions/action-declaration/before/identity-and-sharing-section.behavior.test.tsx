@@ -57,19 +57,17 @@ describe("IdentityAndSharingSection organization access", () => {
       form: { ...initialState, recordType: "action", organizerType: "association", organizerName: "Association principale", volunteersCount: "5" },
     });
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
-    const globalType = host.querySelector<HTMLSelectElement>("#before-organizer-type");
-    const primaryType = host.querySelector<HTMLSelectElement>('[aria-label="Type de structure principale"]');
+    const primaryType = host.querySelector<HTMLSelectElement>("#before-organizer-type");
     const primarySearch = host.querySelector('[data-testid="organizer-choice"]');
-    expect(globalType).not.toBeNull();
     expect(primaryType).not.toBeNull();
     expect(primarySearch).not.toBeNull();
     expect(primaryType!.value).toBe("association");
-    expect(globalType!.options[0]?.value).toBe("spontaneous");
+    expect(primaryType!.options[0]?.value).toBe("spontaneous");
     expect(primaryType!.closest('[data-testid="primary-organizer-card"]')).toBe(primarySearch!.closest('[data-testid="primary-organizer-card"]'));
     expect(Boolean(primaryType!.compareDocumentPosition(primarySearch!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(host.textContent).toContain("Effectif prévu · structure principale");
     expect(host.textContent).toContain("Effectif prévisionnel total : 5");
-    expect(globalType!.options[0]?.textContent).toContain("Action spontanée");
+    expect(primaryType!.options[0]?.textContent).toBe("Action spontanée");
     const addButton = host.querySelector<HTMLButtonElement>('[aria-label="Ajouter une structure coorganisatrice"]');
     expect(addButton?.textContent).toContain("Ajouter une structure coorganisatrice");
     expect(addButton?.className).toContain("min-h-12");
@@ -83,8 +81,7 @@ describe("IdentityAndSharingSection organization access", () => {
     await act(async () => root.render(createElement(IdentityAndSharingSection, { ...value, form: coorganizerForm } as never)));
     const primaryCard = host.querySelector<HTMLElement>('[data-testid="primary-organizer-card"]');
     const coorganizerCard = host.querySelector<HTMLElement>('[data-testid="coorganizer-card"]');
-    expect(primaryCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_7rem_2.5rem]");
-    expect(coorganizerCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_7rem_2.5rem]");
+    expect(primaryCard?.className).toBe(coorganizerCard?.className);
     expect(value.updateFields).toHaveBeenCalledWith(expect.objectContaining({
       organizationalRelations: expect.objectContaining({
         independentExpectedParticipants: 0,
@@ -123,7 +120,7 @@ describe("IdentityAndSharingSection organization access", () => {
   });
 
   it("renders organization-scoped controls and applies explicit organizer and access choices", async () => {
-    const value = props({ form: { ...initialState, organizerType: "association", organizerName: "Association vérifiée" } });
+    const value = props();
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
     expect(host.querySelector('[data-testid="private-access"]')?.getAttribute("data-scoped")).toBe("true");
     expect(host.querySelector('[data-testid="relations"]')).not.toBeNull();
@@ -137,15 +134,15 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(value.updateField).toHaveBeenCalledWith("fieldRoleSelections", { "user-c": [] });
   });
 
-  it("shows spontaneous participants without assigning the creator as a participant", async () => {
+  it("shows the personal account as spontaneous primary organizer without a structure search", async () => {
     const value = props({
       organizationScoped: false,
       form: { ...initialState, recordType: "action", organizerType: "spontaneous", organizerId: null, volunteersCount: "3" },
     });
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
-    expect(host.querySelector('[data-testid="spontaneous-action-participants"]')?.textContent).toContain("sans être inscrit comme participant");
+    expect(host.querySelector('[data-testid="personal-primary-organizer"]')?.textContent).toContain("fallback");
     expect(host.querySelector('[data-testid="organizer-choice"]')).toBeNull();
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Nombre de participants de l’action spontanée"]')?.value).toBe("3");
+    expect(host.textContent).toContain("Effectif prévu · compte personnel");
     expect(host.textContent).toContain("Effectif prévisionnel total : 3");
   });
 

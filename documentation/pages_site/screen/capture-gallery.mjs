@@ -201,6 +201,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         if (route.classification === "MANUAL_OWNER") status = technicalStatus = "manual";
         else if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
         else if (route.classification === "PATTERN_ONLY") status = technicalStatus = "pattern-no-render";
+        else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
         else if (!input.expectedRuntimeValid && records.length) status = technicalStatus = "runtime-expectation-required";
         else if (!record && records.some((candidate) => candidate.runtimeSha !== expectedRuntimeSha)) status = technicalStatus = "runtime-mismatch";
         else if (record?.captureStatus === "failed") status = technicalStatus = "capture-failed";
@@ -209,8 +210,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
           status = "awaiting-visual-review";
           technicalStatus = "valid";
           visualStatus = "pending";
-        } else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
-        else if (record) status = technicalStatus = "invalid-provenance";
+        } else if (record) status = technicalStatus = "invalid-provenance";
         else status = technicalStatus = "missing";
         items.push({
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",

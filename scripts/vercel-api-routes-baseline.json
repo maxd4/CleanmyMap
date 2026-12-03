@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 265,
+  "apiRouteCount": 263,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -92,20 +92,6 @@
       "reason": "Projection authentifiée du briefing Jour J, avec relecture de l'action, des organisateurs et de l'inscription confirmée avant exposition des informations opérationnelles.",
       "costContract": "GET borné à un actionId et à l'identité Clerk courante ; les droits organisateur ou bénévole confirmé sont revalidés côté serveur, la réponse ne doit pas être partagée par cache et aucune présence terrain n'est créée.",
       "reviewedAt": "2026-10-11"
-    },
-    {
-      "route": "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
-      "introducedBy": "5fab0af087780a4c0f360438650bea5ba76e2266",
-      "reason": "Consentement facultatif détenu par le titulaire et limité au partage de sa catégorie démographique dans une action précise.",
-      "costContract": "GET/POST/DELETE limités à l’identité Clerk et à un actionId ; aucune catégorie personnelle n’est copiée dans l’action. Consentement révocable, versionné, réponses private/no-store et aucun accès nominatif organisateur sans permission contextualisée.",
-      "reviewedAt": "2026-12-03"
-    },
-    {
-      "route": "apps/web/src/app/api/users/profile/demographic-category/route.ts",
-      "introducedBy": "5fab0af087780a4c0f360438650bea5ba76e2266",
-      "reason": "Préférence démographique facultative et privée, modifiable et effaçable par le titulaire du compte.",
-      "costContract": "GET/PATCH limités à l’identité Clerk, aux catégories autorisées ou à l’effacement ; lecture et écriture filtrées par user_id, aucune projection publique ni déduction automatique, réponses private/no-store.",
-      "reviewedAt": "2026-12-03"
     },
     {
       "route": "apps/web/src/app/api/actions/[actionId]/field-roles/route.ts",
@@ -707,7 +693,6 @@
     "apps/web/src/app/api/actions/[actionId]/buddy/route.ts",
     "apps/web/src/app/api/actions/[actionId]/cancel/route.ts",
     "apps/web/src/app/api/actions/[actionId]/day/route.ts",
-    "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
     "apps/web/src/app/api/actions/[actionId]/duplicate/route.ts",
     "apps/web/src/app/api/actions/[actionId]/equipment-needs/route.ts",
     "apps/web/src/app/api/actions/[actionId]/field-roles/route.ts",
@@ -943,7 +928,6 @@
     "apps/web/src/app/api/uptime/route.ts",
     "apps/web/src/app/api/users/checklist-progress/route.ts",
     "apps/web/src/app/api/users/map-viewport-fallback/route.ts",
-    "apps/web/src/app/api/users/profile/demographic-category/route.ts",
     "apps/web/src/app/api/users/profile/display-name-mode/route.ts",
     "apps/web/src/app/api/users/profile/handle/route.ts",
     "apps/web/src/app/api/users/profile/leaderboard-opt-in/route.ts",

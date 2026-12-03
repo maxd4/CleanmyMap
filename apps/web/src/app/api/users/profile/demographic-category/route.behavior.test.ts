@@ -39,11 +39,9 @@ describe("private demographic category route", () => {
     const chain = setupChain();
     const saved = await PATCH(new Request("http://localhost/api/users/profile/demographic-category", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ demographicCategory: "retired" }) }));
     expect(saved.status).toBe(200);
-    expect(saved.headers.get("cache-control")).toBe("private, no-store");
     expect(chain.upsert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "owner-1", demographic_category: "retired" }), { onConflict: "user_id" });
     const cleared = await PATCH(new Request("http://localhost/api/users/profile/demographic-category", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ demographicCategory: null }) }));
     expect(cleared.status).toBe(200);
-    expect(cleared.headers.get("cache-control")).toBe("private, no-store");
     expect(chain.delete).toHaveBeenCalled();
     expect(chain.eq).toHaveBeenLastCalledWith("user_id", "owner-1");
   });

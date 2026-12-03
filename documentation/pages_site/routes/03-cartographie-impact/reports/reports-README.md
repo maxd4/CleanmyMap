@@ -84,7 +84,3 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 ## Concision progressive
 
 Les sous-titres génériques répétés par les onglets et sections sont retirés. Les limites des proxys, les données manquantes et les couvertures restent visibles avec les indicateurs. Le référentiel KPI est consultable dans un disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste et sobre.
-
-## Accès contextuels
-
-Le bandeau de /reports ouvre le Rapport imprimable (/prints/report) et Impact Climat & Biodiversité (/sections/climate).

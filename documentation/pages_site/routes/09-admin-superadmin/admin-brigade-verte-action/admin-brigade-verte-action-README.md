@@ -4,10 +4,6 @@
 
 ## Fiche canonique
 
-```capture-plan
-{"businessRequirements":["qualifiedMaxAction"],"sessionProfile":"max","sessionRequirement":"authenticated max account","businessAuthorization":"active max role and action-specific qualification permission","views":[{"id":"qualification-review","kind":"max-protected","sessionProfile":"max","expectedRole":"max","expectedAccess":"authorized role","dom":{"selector":"main","text":"qualification"}}]}
-```
-
 - **Route** : `/admin/brigade-verte/[actionId]`
 - **Famille documentaire** : `09-admin-superadmin`
 - **Famille visuelle** : administration

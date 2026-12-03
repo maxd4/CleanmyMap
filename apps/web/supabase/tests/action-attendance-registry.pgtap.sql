@@ -43,9 +43,9 @@ select throws_ok(
   format($sql$select public.mutate_action_attendance_entry(%L, 'organizer-a', %L, 'mark', (select id from public.action_attendance_entries where action_id = %L and display_label = 'Même nom' limit 1), 1, '{"attendance_status":"present"}'::jsonb)$sql$, (select action_id from attendance_fixture), gen_random_uuid(), (select action_id from attendance_fixture)),
   'P0001', null, 'attendance cannot be marked before the effective start'
 );
-select has_column('public', 'action_attendance_entries', 'planning_structure_key', 'attendance entries retain their organizing structure key');
-select has_column('public', 'action_attendance_entries', 'planning_slot_ordinal', 'forecast positions have a stable ordinal');
-select has_column('public', 'action_attendance_entries', 'is_planned_slot', 'forecast positions remain distinguishable from identified entries');
+select ok(has_column('public', 'action_attendance_entries', 'planning_structure_key'), 'attendance entries retain their organizing structure key');
+select ok(has_column('public', 'action_attendance_entries', 'planning_slot_ordinal'), 'forecast positions have a stable ordinal');
+select ok(has_column('public', 'action_attendance_entries', 'is_planned_slot'), 'forecast positions remain distinguishable from identified entries');
 update public.actions as action set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object(
   'primaryExpectedParticipants',2,'independentExpectedParticipants',1,
   'coorganizers',jsonb_build_array(jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000003','name','Coorganisatrice','expectedParticipants',2))))

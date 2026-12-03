@@ -430,7 +430,3 @@ Contenu des méthodes, sources, limites, carte d’actions, quotas, empreinte IA
 scénarisée et empreinte technique. Les scénarios IA restent non persistés et
 distincts des KPI terrain.
 ```
-
-## Accès contextuels
-
-Le bandeau propose Rapports (/reports) et conserve les liens spécifiques vers l’empreinte IA et les quotas.

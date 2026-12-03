@@ -21,7 +21,6 @@ import {
   normalizeRefreshmentsProvided,
   normalizeSuggestedMaterials,
   normalizeActionOrganizationalRelationsForFrame,
-  normalizeActionOrganizationalRelations,
 } from "../../../lib/actions/preparation-contract";
 import { normalizeActionInterventionMode } from "@/lib/actions/intervention-mode";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
@@ -158,7 +157,7 @@ function buildPreparationContentFields(
   const equipmentInventory = normalizeEquipmentInventory(form.equipmentInventory);
   const refreshmentsProvided = normalizeRefreshmentsProvided(form.refreshmentsProvided);
   const legacyVolunteerCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
-  const organizationalRelations = normalizeActionOrganizationalRelationsForFrame(form.organizerType || null, form.organizationalRelations, legacyVolunteerCount);
+  const organizationalRelations = normalizeActionOrganizationalRelationsForFrame(form.organizerType, form.organizationalRelations, legacyVolunteerCount);
   return {
     plogging: form.plogging,
     ...(form.organizerReferenceStatus ? { organizerReferenceStatus: form.organizerReferenceStatus } : {}),

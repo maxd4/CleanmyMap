@@ -72,8 +72,6 @@ workflow ou de compatibilité hors navigation primaire. `/sections/route`,
 `/sections/weather` et `/sections/guide` sont des compatibilités qui redirigent
 vers les panneaux du shell `/actions/new`. `/missions/[id]` est réservé au
 workflow et aux deep-links ; il n'est jamais une rubrique primaire.
-`/sections/trash-spotter` appartient aussi à Agir au niveau produit, comme
-destination secondaire hors ruban principal.
 
 ### Cartographie & Impact
 
@@ -91,12 +89,13 @@ destination secondaire hors ruban principal.
 /sections/messagerie
 /sections/open-data
 /sections/funding
+/sections/trash-spotter
 ```
 
-`/sections/trash-spotter` appartient à la famille produit Agir comme surface
-secondaire de consultation et de monitoring, sans entrer dans le ruban principal.
-La création d'une observation Trash Spotter passe exclusivement par
-`/signalement`, l'entrée canonique du bloc Agir.
+`/sections/trash-spotter` reste dans `Réseau & Discussions` comme surface
+secondaire de consultation et de monitoring. La création d'une observation
+Trash Spotter passe exclusivement par `/signalement`, l'entrée canonique du
+bloc Agir.
 
 D'autres routes sont résolues directement par leur préfixe ou leur domaine :
 authentification, pages légales, administration, impressions, actions,

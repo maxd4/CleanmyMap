@@ -1,9 +1,5 @@
 # Saisie équipe SPOGOMI
 
-```capture-plan
-{"businessRequirements":["validPartnerTeamSession"],"sessionProfile":"partner-session","sessionRequirement":"revocable event/team invitation session","businessAuthorization":"valid partner session scoped to the selected event and team","views":[{"id":"partner-team-entry","kind":"partner-session","sessionProfile":"partner-session","expectedRole":"partner-session","expectedAccess":"authorized role","dom":{"selector":"main","text":"équipe"}}]}
-```
-
 ## Fiche canonique
 
 - **Route** : `/spogomi/[eventSlug]/equipe`

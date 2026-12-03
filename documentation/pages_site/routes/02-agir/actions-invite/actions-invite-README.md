@@ -17,10 +17,6 @@ détails de la collecte reste protégée par la route Actions authentifiée.
 
 ## Fiche canonique
 
-```capture-plan
-{"businessRequirements":["validSyntheticActionInvitation"],"sessionProfile":"benevole","sessionRequirement":"authenticated","businessAuthorization":"valid synthetic invitation token scoped to the selected action and invited recipient","views":[{"id":"invitation-details","kind":"invitation","sessionProfile":"benevole","expectedAccess":"authorized role","dom":{"selector":"main","text":"action"}}]}
-```
-
 - **Route** : `/actions/invite/[token]`
 - **Fichier source** : `apps/web/src/app/(app)/actions/invite/[token]/page.tsx`
 - **Type fonctionnel** : deep-link privé d'inscription et de rattachement

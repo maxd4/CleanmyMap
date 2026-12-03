@@ -85,14 +85,6 @@ describe("vercel regression gates", () => {
         "8c2c161f592ea57458af2251fad228abb1a78298",
       ],
       [
-        "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
-        "5fab0af087780a4c0f360438650bea5ba76e2266",
-      ],
-      [
-        "apps/web/src/app/api/users/profile/demographic-category/route.ts",
-        "5fab0af087780a4c0f360438650bea5ba76e2266",
-      ],
-      [
         "apps/web/src/app/api/actions/[actionId]/accessibility-observations/route.ts",
         "188e08adab248645ee037b2d19076b01f8d7290a",
       ],

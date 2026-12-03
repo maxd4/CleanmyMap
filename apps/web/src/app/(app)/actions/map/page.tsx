@@ -49,9 +49,6 @@ export default function ActionsMapPage() {
               <CmmButton href="/methodologie" tone="secondary" variant="pill">
                 Méthodologie <ArrowRight size={14} aria-hidden="true" />
               </CmmButton>
-              <CmmButton href="/sections/trash-spotter" tone="tertiary" variant="pill">
-                Suivi Trash Spotter <ArrowRight size={14} aria-hidden="true" />
-              </CmmButton>
             </CmmButtonGroup>
           }
         />

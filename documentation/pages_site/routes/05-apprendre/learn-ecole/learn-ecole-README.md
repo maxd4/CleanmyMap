@@ -1,9 +1,5 @@
 # Mode École
 
-```capture-plan
-{"sessionProfile":"anonymous","sessionRequirement":"anonymous public access","views":[{"id":"launch","kind":"tab","query":{},"anchor":"#choisir-niveau","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"choisir-niveau\"][aria-selected=\"true\"]","text":"Lancer une séance"}},{"id":"prepare","kind":"tab","query":{},"anchor":"#fiche-enseignant","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"fiche-enseignant\"][aria-selected=\"true\"]","text":"Préparer la séance"}},{"id":"student-sheet","kind":"tab","query":{},"anchor":"#fiche-eleve","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"fiche-eleve\"][aria-selected=\"true\"]","text":"Fiche élève"}},{"id":"question-bank","kind":"tab","query":{},"anchor":"#banque-questions","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"banque-questions\"][aria-selected=\"true\"]","text":"Banque de questions"}}]}
-```
-
 Page pédagogique publique pour préparer et lancer un atelier collectif CleanMyMap en classe.
 
 ## Route

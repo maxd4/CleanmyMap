@@ -194,8 +194,6 @@ describe("AccountIdentityChip behavior", () => {
     expect(host.textContent).toContain("UTILISER LE SITE COMME");
     expect(host.textContent).toContain("NIVEAU DE COMPTE");
     expect(host.textContent).toContain("Évolution du compte · En attente");
-    expect(host.querySelector('a[href="/profil/benevole"]')?.textContent).toBe("Profil détaillé");
-    expect(host.querySelector('a[href="/reglages"]')?.textContent).toBe("Réglages");
     expect(host.querySelectorAll('[role="menuitemradio"]')).toHaveLength(7);
     expect(host.querySelector('[role="menuitemradio"][aria-checked="true"]')).not.toBeNull();
 
@@ -517,8 +515,6 @@ describe("MobileAccountMenu and shared controller behavior", () => {
       mobileTrigger.click();
     });
     expect(host.querySelector("#mobile-account-menu-panel")).not.toBeNull();
-    expect(host.querySelector('a[href="/profil/benevole"]')?.textContent).toBe("Profil détaillé");
-    expect(host.querySelector('a[href="/reglages"]')?.textContent).toBe("Réglages");
 
     expect(mediaChangeListener).not.toBeNull();
     await act(async () => {

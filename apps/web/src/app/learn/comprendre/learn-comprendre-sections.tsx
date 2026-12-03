@@ -54,11 +54,6 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
       <ThemeIntroduction locale={locale} icon={Calculator}
         title={{ fr: "Comparer des ordres de grandeur", en: "Compare orders of magnitude" }}
         description={{ fr: "Manipulez les deux outils existants pour relier une quantité à une échelle compréhensible, sans confondre un proxy et une mesure.", en: "Use the two existing tools to connect a quantity to an understandable scale without confusing a proxy with a measurement." }} />
-      <div className="flex justify-start">
-        <CmmButton href="/sections/climate" tone="secondary" size="sm">
-          {fr ? "Explorer Climat et planète" : "Explore Climate and planet"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </CmmButton>
-      </div>
       <DeferredLearnVulgarisationMagnitudeComparator locale={locale} />
       <DeferredImpactOrderOfMagnitudeSection locale={locale} />
       <div className="grid gap-3 md:grid-cols-2">

@@ -9,10 +9,6 @@ const leaderDeletionFixMigration = readFileSync(
   new URL("../../../../supabase/migrations/20261123000004_fix_action_attendance_team_leader_detach.sql", import.meta.url),
   "utf8",
 );
-const zeroTeamDistributionMigration = readFileSync(
-  new URL("../../../../supabase/migrations/20261207000002_action_attendance_zero_team_distribution.sql", import.meta.url),
-  "utf8",
-);
 
 describe("private action attendance teams migration", () => {
   it("adds a forward-only private schema over stable entries with same-action references", () => {
@@ -52,16 +48,5 @@ describe("private action attendance teams migration", () => {
     expect(leaderDeletionFixMigration).toContain("v_after := public.action_attendance_team_snapshot");
     expect(leaderDeletionFixMigration).toContain("'member_removed_with_entry', v_before, v_after");
     expect(leaderDeletionFixMigration).not.toMatch(/^\s*(?:grant|revoke)\b/imu);
-  });
-
-  it("allows zero-team confirmation without deleting entries or independent responsibilities", () => {
-    expect(zeroTeamDistributionMigration).toContain("v_entry_count>0 and v_team_count>v_entry_count");
-    expect(zeroTeamDistributionMigration).toContain("delete from public.action_attendance_teams where action_id=p_action_id");
-    expect(zeroTeamDistributionMigration).toContain("revision_conflict");
-    expect(zeroTeamDistributionMigration).toContain("insert into public.action_attendance_team_audit");
-    expect(zeroTeamDistributionMigration).toContain("grant execute on function public.mutate_action_attendance_team_composition");
-    expect(zeroTeamDistributionMigration).toContain("to service_role");
-    expect(zeroTeamDistributionMigration).not.toMatch(/delete\s+from\s+public\.action_attendance_entries/iu);
-    expect(zeroTeamDistributionMigration).not.toMatch(/delete\s+from\s+public\.action_field_role_assignments/iu);
   });
 });

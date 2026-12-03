@@ -65,10 +65,10 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
   ["20261122000008_personal_ai_import_integrity.sql", new Set(["ee1c38cc5604ee07370a582caf5393d37deb17b520674f08715052ee392a4e3b"])],
   ["20261124000005_spogomi_team_referee_assignments.sql", new Set(["b1b574385b56eeb184c8d9faffe6a013c2f6ab6aa6141584648369d5129d88e1"])],
   ["20261126000006_harden_external_action_sync_mandates_and_snapshots.sql", new Set(["7ef08a705ede9ba2f0fbaae72e0d02ee245de156b53b20a6aac349f5585f34ac"])],
-  // The pending 20261209 migration failed replay because batch-local JSONB
-  // variables were declared in the separate leader setter. This exact repair
-  // moves those declarations into the batch function before first application.
-  ["20261209000001_action_attendance_team_leader_integrity.sql", new Set(["26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934"])],
+  // The pending 20261209 migration was isolated as the first SQLSTATE 42601
+  // failure on an ephemeral replay. This exact repair simplifies PL/pgSQL
+  // validation and canonical request construction before first application.
+  ["20261209000001_action_attendance_team_leader_integrity.sql", new Set(["2839ca81a5a201ae07a0889665f3a853daf36ce5427b9b87e6d83affdf5fc84a"])],
   // This published migration was still pending remotely; authorized SQL
   // execution reproduced repeated metadata and then a non-idempotent note
   // replacement. These exact repairs merge equal keys and remove old markers.

@@ -59,7 +59,7 @@ export function MethodologiePageClient(props: MethodologiePageClientProps) {
           family={resolvePageFamily("/methodologie")}
           title={isFrench ? "Méthodologie" : "Methodology"}
           subtitle={isFrench ? "Données, méthodes de calcul, sources et limites des rubriques CleanMyMap." : "Data, calculations, sources and limitations across CleanMyMap."}
-          action={<div className="flex flex-wrap gap-2"><CmmButton href="/reports" tone="primary">{isFrench ? "Consulter les rapports" : "View reports"}</CmmButton><CmmButton href="/reports?tab=empreinte-ia" tone="secondary">{isFrench ? "Mon empreinte IA" : "My AI footprint"}</CmmButton><CmmButton href="/reports?tab=quotas" tone="secondary">{isFrench ? "Quotas des services" : "Service quotas"}</CmmButton></div>}
+          action={<div className="flex flex-wrap gap-2"><CmmButton href="/reports?tab=empreinte-ia" tone="primary">{isFrench ? "Mon empreinte IA" : "My AI footprint"}</CmmButton><CmmButton href="/reports?tab=quotas" tone="secondary">{isFrench ? "Quotas des services" : "Service quotas"}</CmmButton></div>}
         />
 
         <MethodologyNavigationDocumentation
