@@ -663,15 +663,32 @@ L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
 une qualification `PER_REQUEST` explicite et `requestCount` absent ou égal à
 1; les agrégats non ventilés restent des scénarios proxy ou `NA`.
 
-Le solveur pédagogique 0+08 compare deux objectifs distincts à chacun des 101
-pas de préférence : carbone conditionnel lié à la matière réellement
-réincorporée et une seule voie hydrique choisie (`RISQUE_CONVENTIONNEL` ou
-`EAU_CONSOMMEE_ACV`). Le proxy de 500 L/mégot décrit un risque potentiel de
-pollution et n'est pas une économie d'eau consommée. Les facteurs ADEME BNR
-2021 (plastique 2,702; aluminium 6,407; verre 1,948 kgCO₂e/kg de MPR) portent
-sur la matière réincorporée, pas la masse collectée. L'incinération et le
-stockage ont un bénéfice de recyclage nul, mais leurs émissions de traitement
-restent `NA`.
+Le solveur de collecte **V2** est le successeur unique du solveur 0+08. Il
+évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
+indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement
+si un facteur compatible existe, et nombre entier de mégots. Le risque
+conventionnel de 500 L/mégot reste un indicateur séparé, jamais une cible
+d'économie d'eau. Les hypothèses de rendement, composition, récupération et
+incorporation sont versionnées mais non calibrées (« Inventé par GPT 6.2 sol
+élevé ») ; l'optimum est limité aux positions explorées. Le bilan comparatif
+BNR 2021 est porté par kg de matière secondaire effectivement incorporée, pas
+par kg collecté. La méthode ajoute acier/fonte et textiles compatibles au
+carbone, ainsi que l'énergie fossile pour plastique, aluminium, verre, acier,
+textile et papier-carton et l'énergie totale pour papier-carton. Le carbone
+papier-carton reste `NA` faute de signe suffisamment établi ; son indicateur
+fossile peut être négatif et n'est pas l'énergie électrique IA. L'incinération
+et le stockage n'obtiennent aucun crédit matière ; leurs émissions de
+traitement restent `NA`.
+
+Le panneau interactif est accessible dans `/methodologie` et depuis
+`/reports?tab=empreinte-ia`. Le scénario méthodologique d'un million de tokens
+reste distinct de l'estimation personnelle. Dans Rapports, une seule estimation
+courante ou un seul snapshot actif owner-scoped est sélectionné ; aucune
+addition, écriture d'historique ou persistance de scénario n'est ajoutée par le
+solveur. Les protections terrain restent canoniques : catégories et
+`collectionAllowed` viennent du catalogue/adaptateur de sécurité, le verre
+cassé est exclu et aucune filière ni matière n'est déduite d'un métal générique.
+Le résultat est comparatif et pédagogique, jamais une compensation.
 
 Une destination inconnue, un facteur absent, une cible inconnue ou une limite
 de mesure requise produit `UNKNOWN`; un mécanisme nul face à une cible positive
@@ -682,7 +699,8 @@ physique. La projection retourne aussi la version des règles de collecte et
 les versions effectives des facteurs BNR, fournisseur et proxy terrain.
 L'ancien ratio de « cleanwalks équivalentes » n'est pas utilisé.
 
-Les déclarations personnelles facultativement enregistrées sous `/learn/empreinte-ia`
+Les déclarations personnelles facultativement enregistrées sous
+`/reports?tab=empreinte-ia`
 sont des données privées owner-scoped, distinctes des mesures du site, des KPI
 terrain, de la gamification et des snapshots environnementaux du projet. Leur
 normalisation est versionnée (`personal-ai-declaration-v1`) et le snapshot

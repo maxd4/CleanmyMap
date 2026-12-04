@@ -120,8 +120,8 @@ describe("personal AI declaration client", () => {
   it("offers reimport instead of generic editing for a stored import", async () => {
     const imported = {
       id: "imported-declaration-1", source_identity_hash: "a".repeat(64), status: "ACTIVE",
-      declaration: { provider: "OPENAI", periodStartUtc: null, periodEndUtc: null },
-      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null } },
+      declaration: { provider: "OPENAI", source: "PROVIDER_EXPORT", periodStartUtc: null, periodEndUtc: null },
+      snapshot: { physicalTotals: { operationalKgCo2e: 0.42, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
       created_at: "2026-11-22T00:00:00.000Z",
     };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [imported], hasMore: false }), { status: 200 })));
@@ -132,6 +132,18 @@ describe("personal AI declaration client", () => {
     expect(row?.textContent).toContain("réimportez la source");
     expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Modifier")).toBe(false);
     expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Exclure")).toBe(true);
+
+    const source = container.querySelector<HTMLSelectElement>("#ai-collection-source-title + select")
+      ?? [...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => [...select.options].some((option) => option.value === imported.id));
+    expect(source).toBeTruthy();
+    expect([...source!.options].map((option) => option.value)).toEqual(["", imported.id]);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(source, imported.id);
+      source!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("PROVIDER_EXPORT");
+    expect(container.textContent).toContain("0,42 kg");
+    expect(container.textContent).toContain("une seule estimation IA sélectionnée");
   });
 
   it("updates status, paginates history and deletes only after explicit confirmation", async () => {

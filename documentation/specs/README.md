@@ -52,7 +52,7 @@ Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-d
 | `cartographie-ui` | candidats complets consommés | Runtime intégré ; compléments de réception navigateur publiés ; correctif de ciblage des filtres cartographiques en attente de preuve CI persistante, voir ligne 13 |
 | `messagerie-ui` | candidats UI et SQL | Actif ; validation UI/DB/concurrence/couverture et publication restent à établir (ligne 21) |
 | `gamification-ui` | candidats consommés ; réception navigateur authentifiée exécutée, mutation persistée réservée à la lane éphémère | Moteur actif et expansion conditionnelle restent distincts ; réception finale selon la ligne 14 |
-| `empreinte-ia` | candidats 0+08/1/2 et plans futurs | Acquis qualifiés selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |
+| `empreinte-ia` | solveur collecte V2 reçu, lots 0+08/1/2 et plans futurs | Contrats runtime reçus selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |
 | `suppression-charte-dark` | plan historique | Non autorisé et contradictoire avec le contrat premium courant ; aucune action runtime ni candidate à reprendre |
 
 Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboard 4, pilotage 5, accueil 4, reports 4, méthode 2, Open Data 2, financement 2 et Apprendre 4. Les suites sans numérotation (cartographie, messagerie, gamification, transfert, empreinte IA, SYNC-A et SEC) restent suivies par leurs owners et statuts ci-dessus ou dans les lignes du programme ; aucun candidat n'est considéré consommé sur la seule base de son nom.

@@ -50,6 +50,21 @@ BNR 2012-2021, évaluation environnementale, modélisation 2021 : https://librai
 
 Le rendement d'incorporation d'une collecte propre dépend du tri, contamination, acceptation, pertes de préparation, type de matériau, technologie, destination, année et transport. Les `30/70/100 %` des scénarios `19` sont fictifs, non des moyennes nationales ni des propriétés d'une structure. Aucun résultat d'incorporation n'est attribué à une association ou une entreprise sans provenance de la filière et lien à l'Action.
 
+**Réception dans le registre V2 (4 décembre 2026) :** les entrées runtime
+versionnées `2021.1` sont `ademe-bnr-steel-incorporation-2021` (1,578
+kgCO₂e/kg MPR), `ademe-bnr-textile-incorporation-2021` (7,454 kgCO₂e/kg MPR,
+textiles compatibles uniquement), les indicateurs `kWh_fossil/kg_MPR` pour
+plastique (9,383), aluminium (26,71), verre (2,109), acier/fonte (3,681),
+textile (7,527) et papier-carton (-2,155), plus `kWh_total/kg_MPR` pour
+papier-carton (6,676). Leurs identifiants sont respectivement
+`ademe-bnr-{steel,textile}-incorporation-2021`,
+`ademe-bnr-{plastic,aluminium,glass,steel,textile,paper-cardboard}-fossil-energy-2021`
+et `ademe-bnr-paper-cardboard-total-energy-2021`. Ils réutilisent les sources
+BNR ci-dessus, ne changent pas les trois facteurs carbone existants et
+n'autorisent aucune conversion en électricité d'usage IA. Le carbone
+papier-carton reste `NA` par défaut, et l'énergie fossile négative peut refléter
+la frontière comparative BNR.
+
 ## 5. Ramassage et traitement final : quatre questions distinctes
 
 | Traitement | Recyclage matière incorporé ? | CO₂e de la filière | Ce que CleanMyMap peut dire |

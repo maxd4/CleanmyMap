@@ -1,0 +1,323 @@
+/** CANDIDATE: pure successor of ai-cleanwalk-goal-solver.ts, no dependency on UI/DB.
+ * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
+ * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
+ */
+export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2-candidate';
+export type Target = {
+    mode: 'DISABLED';
+} | {
+    mode: 'UNKNOWN';
+} | {
+    mode: 'ACTIVE';
+    value: number;
+};
+export type Metric = 'carbon' | 'water' | 'butts';
+export type Destination = 'RECYCLING' | 'REUSE' | 'INCINERATION_WITH_RECOVERY' | 'INCINERATION_NO_RECOVERY' | 'LANDFILL' | 'SPECIALIZED' | 'NO_RECYCLING_CREDIT' | 'UNKNOWN';
+export type Factor = {
+    value: number;
+    id: string;
+    version: string;
+    solidity: number;
+    source: string;
+    unit: string;
+    scope: string;
+};
+export type MaterialFlow = {
+    id: string;
+    material: string;
+    share: number;
+    destination: Destination;
+    collectionAllowed: boolean;
+    incorporationYield: number | null;
+    carbonPerKgMpr: Factor | null;
+    waterPerKgMpr: Factor | null;
+    fossilEnergyPerKgMpr?: Factor | null;
+};
+export type ButtFlow = {
+    id: string;
+    share: number;
+    destination: Destination;
+    treatedFraction: number | null;
+    acceptsComparability: boolean;
+    carbonPerTreatedButt: Factor | null;
+    waterPerTreatedButt: Factor | null;
+};
+export type Input = {
+    targets: Record<Metric, Target>;
+    materials: readonly MaterialFlow[];
+    buttFlows: readonly ButtFlow[];
+    wasteRate: number;
+    buttRate: number;
+    rateVersion: string;
+    preferredPercent: number;
+    maxPersonHours?: number | null;
+    maxWasteKg?: number | null;
+    maxButts?: number | null;
+    availableByMaterialKg?: Readonly<Record<string, number>>;
+    riskLitersPerButt: Factor;
+};
+export type Quantity = {
+    knownContribution: number;
+    total: number | null;
+    coverage: number | null;
+};
+export type Status = 'FEASIBLE_SCENARIO' | 'INFEASIBLE' | 'UNKNOWN' | 'OVER_BUDGET' | 'NOT_FOUND';
+export type Position = {
+    percent: number;
+    actualButtPercent: number | null;
+    status: Status;
+    requiredPersonHours: number | null;
+    wasteKg: number | null;
+    buttsCount: number | null;
+    carbon: Quantity | null;
+    water: Quantity | null;
+    coverageByStream: {
+        wasteCarbon: number | null;
+        buttCarbon: number | null;
+        wasteWater: number | null;
+        buttWater: number | null;
+    } | null;
+    fossilEnergy: Quantity | null;
+    waterRiskLiters: number | null;
+    constraints: Record<Metric, 'DISABLED' | 'UNKNOWN' | 'MET' | 'UNMET'>;
+    reasons: string[];
+    materials: {
+        id: string;
+        collectedKg: number;
+        incorporatedKg: number | null;
+        recyclingCarbon: number | null;
+        netWaterSavings: number | null;
+        fossilEnergySavings: number | null;
+        treatmentEmissionsKgCo2e: null;
+        netTreatmentClimateKgCo2e: null;
+    }[];
+    buttFlows: {
+        id: string;
+        expectedAllocatedCount: number;
+        expectedTreatedCount: number | null;
+    }[];
+};
+const metrics: readonly Metric[] = ['carbon', 'water', 'butts'];
+const TOL = 1e-10;
+function assertNumber(n: number, label: string, max = Number.MAX_SAFE_INTEGER) { if (!Number.isFinite(n) || n < 0 || n > max)
+    throw new Error(`Invalid ${label}`); }
+function assertFactor(f: Factor | null | undefined, signed: boolean, units: readonly string[]) { if (f == null)
+    return; if (!Number.isFinite(f.value) || Math.abs(f.value) > Number.MAX_SAFE_INTEGER || (!signed && f.value < 0) || !f.id || !f.version || !f.source || !f.scope || !units.includes(f.unit) || !Number.isFinite(f.solidity) || f.solidity < 0 || f.solidity > 10)
+    throw new Error('Invalid factor/provenance'); }
+function assertShares(rows: readonly {
+    id: string;
+    share: number;
+}[]) { const seen = new Set<string>(); let s = 0; for (const r of rows) {
+    if (!r.id || seen.has(r.id))
+        throw new Error('Duplicate or missing flow id');
+    seen.add(r.id);
+    assertNumber(r.share, 'share', 1);
+    s += r.share;
+} if (Math.abs(s - 1) > TOL)
+    throw new Error('Flow shares must sum to 1'); }
+function assertInput(i: Input) {
+    assertNumber(i.wasteRate, 'wasteRate');
+    assertNumber(i.buttRate, 'buttRate');
+    if (!i.rateVersion)
+        throw new Error('Missing rate provenance');
+    if (!Number.isInteger(i.preferredPercent) || i.preferredPercent < 0 || i.preferredPercent > 100)
+        throw new Error('Invalid percent');
+    for (const m of metrics) {
+        const t = i.targets[m];
+        if (!t || !['ACTIVE', 'UNKNOWN', 'DISABLED'].includes(t.mode))
+            throw new Error('Invalid target');
+        if (t.mode === 'ACTIVE') {
+            assertNumber(t.value, m);
+            if (m === 'butts' && !Number.isSafeInteger(t.value))
+                throw new Error('Butt target must be integer');
+        }
+    }
+    for (const [name, v] of [['time', i.maxPersonHours], ['mass', i.maxWasteKg], ['butts', i.maxButts]] as const)
+        if (v != null) {
+            assertNumber(v, name);
+            if (name === 'butts' && !Number.isSafeInteger(v))
+                throw new Error('Butt availability must be integer');
+        }
+    for (const [material, v] of Object.entries(i.availableByMaterialKg ?? {})) {
+        if (!material)
+            throw new Error('Invalid availability material');
+        assertNumber(v, 'material availability');
+    }
+    assertShares(i.materials);
+    assertShares(i.buttFlows);
+    if (!i.riskLitersPerButt)
+        throw new Error('Missing risk factor');
+    assertFactor(i.riskLitersPerButt, false, ['L_risk/butt']);
+    const destinations: readonly Destination[] = ['RECYCLING', 'REUSE', 'INCINERATION_WITH_RECOVERY', 'INCINERATION_NO_RECOVERY', 'LANDFILL', 'SPECIALIZED', 'NO_RECYCLING_CREDIT', 'UNKNOWN'];
+    for (const r of i.materials) {
+        if (!destinations.includes(r.destination) || !r.material || typeof r.collectionAllowed !== 'boolean' || (r.share > 0 && !r.collectionAllowed))
+            throw new Error('Invalid or unsafe material flow');
+        if (r.incorporationYield !== null)
+            assertNumber(r.incorporationYield, 'incorporationYield', 1);
+        if (r.destination !== 'RECYCLING' && r.incorporationYield !== null && r.incorporationYield !== 0)
+            throw new Error('No incorporation outside recycling');
+        assertFactor(r.carbonPerKgMpr, true, ['kgCO2e/kg_MPR']);
+        assertFactor(r.waterPerKgMpr, true, ['L_consumed/kg_MPR']);
+        assertFactor(r.fossilEnergyPerKgMpr, true, ['kWh_fossil/kg_MPR']);
+    }
+    for (const r of i.buttFlows) {
+        if (!destinations.includes(r.destination) || typeof r.acceptsComparability !== 'boolean')
+            throw new Error('Invalid butt flow');
+        if (r.treatedFraction !== null)
+            assertNumber(r.treatedFraction, 'treatedFraction', 1);
+        assertFactor(r.carbonPerTreatedButt, true, ['kgCO2/butt', 'kgCO2e/butt']);
+        assertFactor(r.waterPerTreatedButt, true, ['L_consumed/butt']);
+    }
+}
+function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fossilEnergy'): number | null {
+    if (r.destination === 'UNKNOWN')
+        return null;
+    if (r.destination !== 'RECYCLING')
+        return metric === 'carbon' || metric === 'fossilEnergy' ? 0 : null;
+    if (r.incorporationYield === 0)
+        return 0;
+    const f = metric === 'carbon' ? r.carbonPerKgMpr : metric === 'water' ? r.waterPerKgMpr : r.fossilEnergyPerKgMpr;
+    return r.incorporationYield === null || f == null ? null : r.incorporationYield * f.value;
+}
+function buttFactor(r: ButtFlow, metric: 'carbon' | 'water'): number | null {
+    if (r.destination === 'UNKNOWN')
+        return null;
+    if (r.destination !== 'RECYCLING' && r.destination !== 'SPECIALIZED')
+        return metric === 'carbon' ? 0 : null;
+    if (r.treatedFraction === 0)
+        return 0;
+    if ((metric === 'carbon' && !r.acceptsComparability) || r.treatedFraction === null)
+        return null;
+    const f = metric === 'carbon' ? r.carbonPerTreatedButt : r.waterPerTreatedButt;
+    return f == null ? null : r.treatedFraction * f.value;
+}
+function quantity<T extends {
+    share: number;
+}>(rows: readonly T[], amount: number, factor: (r: T) => number | null): Quantity {
+    if (amount === 0)
+        return { knownContribution: 0, total: 0, coverage: null };
+    let known = 0, coverage = 0, complete = true;
+    for (const r of rows) {
+        if (r.share === 0)
+            continue;
+        const f = factor(r);
+        if (f === null) {
+            complete = false;
+            continue;
+        }
+        known += amount * r.share * f;
+        coverage += r.share;
+    }
+    if (!Number.isFinite(known))
+        throw new Error('Non-finite projection');
+    return { knownContribution: known, total: complete ? known : null, coverage: Math.min(1, coverage) };
+}
+function sum(a: Quantity, b: Quantity): Quantity { const knownContribution = a.knownContribution + b.knownContribution; if (!Number.isFinite(knownContribution))
+    throw new Error('Non-finite projection'); return { knownContribution, total: a.total === null || b.total === null ? null : knownContribution, coverage: null }; }
+function empty(percent: number, status: Status, reason: string, i: Input): Position { return { percent, actualButtPercent: null, status, requiredPersonHours: null, wasteKg: null, buttsCount: null, carbon: null, water: null, coverageByStream: null, fossilEnergy: null, waterRiskLiters: null, constraints: Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'DISABLED' ? 'DISABLED' : 'UNKNOWN'])) as Position['constraints'], reasons: [reason], materials: [], buttFlows: [] }; }
+function materialMassLimit(i: Input): number {
+    const shares = new Map<string, number>();
+    for (const row of i.materials)
+        shares.set(row.material, (shares.get(row.material) ?? 0) + row.share);
+    let limit = i.maxWasteKg ?? Infinity;
+    for (const [material, value] of Object.entries(i.availableByMaterialKg ?? {})) {
+        const share = shares.get(material) ?? 0;
+        if (share > 0)
+            limit = Math.min(limit, value / share);
+    }
+    return limit;
+}
+function project(i: Input, percent: number, mass: number, n: number): Position {
+    const wt = mass === 0 ? 0 : mass / i.wasteRate, bt = n === 0 ? 0 : n / i.buttRate, h = wt + bt;
+    if (![mass, h, n, n * i.riskLitersPerButt.value].every(Number.isFinite) || !Number.isSafeInteger(n) || mass < 0 || mass > Number.MAX_SAFE_INTEGER || h > Number.MAX_SAFE_INTEGER || n < 0)
+        return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
+    const wasteCarbon = quantity(i.materials, mass, r => materialFactor(r, 'carbon')), buttCarbon = quantity(i.buttFlows, n, r => buttFactor(r, 'carbon'));
+    const wasteWater = quantity(i.materials, mass, r => materialFactor(r, 'water')), buttWater = quantity(i.buttFlows, n, r => buttFactor(r, 'water'));
+    const carbon = sum(wasteCarbon, buttCarbon), water = sum(wasteWater, buttWater);
+    const coverageByStream = { wasteCarbon: wasteCarbon.coverage, buttCarbon: buttCarbon.coverage, wasteWater: wasteWater.coverage, buttWater: buttWater.coverage };
+    const fossilEnergy = quantity(i.materials, mass, r => materialFactor(r, 'fossilEnergy'));
+    const outputs = { carbon: carbon.total, water: water.total, butts: n };
+    const constraints = Object.fromEntries(metrics.map(m => { const t = i.targets[m], v = outputs[m]; return [m, t.mode === 'DISABLED' ? 'DISABLED' : t.mode === 'UNKNOWN' || v === null ? 'UNKNOWN' : v >= t.value - 1e-12 * Math.abs(t.value) ? 'MET' : 'UNMET']; })) as Position['constraints'];
+    const reasons: string[] = [];
+    let status: Status = 'FEASIBLE_SCENARIO';
+    if (i.maxPersonHours != null && h > i.maxPersonHours + 1e-12 * Math.abs(i.maxPersonHours)) {
+        status = 'OVER_BUDGET';
+        reasons.push('TIME_CAP');
+    }
+    if (mass > materialMassLimit(i) || (i.maxButts != null && n > i.maxButts)) {
+        status = 'NOT_FOUND';
+        reasons.push('AVAILABILITY');
+    }
+    if (Object.values(constraints).includes('UNMET')) {
+        if (status === 'FEASIBLE_SCENARIO')
+            status = 'NOT_FOUND';
+        reasons.push('UNMET_CONSTRAINT');
+    }
+    if (Object.values(constraints).includes('UNKNOWN')) {
+        if (status === 'FEASIBLE_SCENARIO')
+            status = 'UNKNOWN';
+        reasons.push('UNKNOWN_CONSTRAINT');
+    }
+    const waterRiskLiters = n * i.riskLitersPerButt.value;
+    const contribution = (amount: number, factor: number | null) => amount === 0 ? 0 : factor === null ? null : amount * factor;
+    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, constraints, reasons, materials: i.materials.map(r => ({ id: r.id, collectedKg: mass * r.share, incorporatedKg: mass * r.share === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null ? null : mass * r.share * r.incorporationYield) : 0, recyclingCarbon: contribution(mass * r.share, materialFactor(r, 'carbon')), netWaterSavings: contribution(mass * r.share, materialFactor(r, 'water')), fossilEnergySavings: contribution(mass * r.share, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null })), buttFlows: i.buttFlows.map(r => ({ id: r.id, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction })) };
+}
+function solvePosition(i: Input, percent: number): Position {
+    const p = percent / 100, d = (1 - p) * i.wasteRate, b = p * i.buttRate;
+    // Continuous lower bound for the requested split. Unknowns do not erase known objectives.
+    const rates = { carbon: sum(quantity(i.materials, d, r => materialFactor(r, 'carbon')), quantity(i.buttFlows, b, r => buttFactor(r, 'carbon'))).total, water: sum(quantity(i.materials, d, r => materialFactor(r, 'water')), quantity(i.buttFlows, b, r => buttFactor(r, 'water'))).total, butts: b };
+    let h = 0, solvable = 0, active = 0;
+    for (const m of metrics) {
+        const t = i.targets[m], r = rates[m];
+        if (t.mode !== 'ACTIVE')
+            continue;
+        active++;
+        if (t.value === 0) {
+            solvable++;
+            continue;
+        }
+        if (r === null)
+            continue;
+        if (r <= 0) {
+            const wasteOnly = m === 'butts' ? 0 : quantity(i.materials, d, row => materialFactor(row, m)).total;
+            const buttOnly = m === 'butts' ? b : quantity(i.buttFlows, b, row => buttFactor(row, m)).total;
+            return empty(percent, wasteOnly !== null && buttOnly !== null && wasteOnly <= 0 && buttOnly <= 0 ? 'INFEASIBLE' : 'NOT_FOUND', `NON_POSITIVE_CONTINUOUS_RATE:${m}`, i);
+        }
+        solvable++;
+        h = Math.max(h, t.value / r);
+    }
+    if (active > 0 && solvable === 0)
+        return empty(percent, 'UNKNOWN', 'NO_SOLVABLE_ACTIVE_TARGET', i);
+    if (active === 0 && metrics.some(m => i.targets[m].mode === 'UNKNOWN'))
+        return empty(percent, 'UNKNOWN', 'NO_KNOWN_TARGET', i);
+    if (!Number.isFinite(h) || !Number.isFinite(h * d) || !Number.isSafeInteger(Math.ceil(h * b)))
+        return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
+    // Reserve the entire time for integer butts. Keep continuous waste allocation.
+    // The actual split may differ from preference. Never advertise a global discrete optimum.
+    const mass = h * d, n = Math.ceil(h * b);
+    return project(i, percent, mass, n);
+}
+export function solveAiCleanwalkGoalsV2(i: Input) {
+    assertInput(i);
+    const positions = Array.from({ length: 101 }, (_, p) => solvePosition(i, p));
+    const eligible = positions.filter(p => p.status === 'FEASIBLE_SCENARIO');
+    const optimal = eligible.reduce<Position | null>((best, p) => best === null || p.requiredPersonHours! < best.requiredPersonHours! || (p.requiredPersonHours === best.requiredPersonHours && Math.abs(p.percent - i.preferredPercent) < Math.abs(best.percent - i.preferredPercent)) ? p : best, null);
+    const independent = Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'ACTIVE' ? solvePosition({ ...i, targets: Object.fromEntries(metrics.map(k => [k, k === m ? i.targets[k] : { mode: 'DISABLED' }])) as Input['targets'] }, i.preferredPercent) : null])) as Record<Metric, Position | null>;
+    const factorVersions = [i.rateVersion, ...new Set([i.riskLitersPerButt, ...i.materials.flatMap(r => [r.carbonPerKgMpr, r.waterPerKgMpr, r.fossilEnergyPerKgMpr]), ...i.buttFlows.flatMap(r => [r.carbonPerTreatedButt, r.waterPerTreatedButt])].filter((f): f is Factor => f != null).map(f => `${f.id}@${f.version}`))];
+    return { scienceVersion: COLLECTION_SCIENCE_VERSION, factorVersions, scenarioInput: structuredClone(i), positions, selected: positions[i.preferredPercent], eligiblePercents: eligible.map(p => p.percent), optimal, independent, overallStatus: eligible.length ? 'HAS_FEASIBLE_POSITION' : positions.some(p => p.status === 'UNKNOWN' || p.status === 'NOT_FOUND') ? 'UNRESOLVED' : 'NO_FEASIBLE_POSITION' };
+}
+/** Fixed-mix, fixed-share budget scan. Does not claim a global discrete optimum. */
+export function maximizeCarbonInBudgetV2(i: Input) {
+    assertInput(i);
+    if (i.maxPersonHours == null)
+        throw new Error('Budget required');
+    const cap = i.maxPersonHours;
+    const positions = Array.from({ length: 101 }, (_, p) => {
+        const mass = Math.min(cap * (1 - p / 100) * i.wasteRate, materialMassLimit(i));
+        const n = Math.min(Math.floor(cap * p / 100 * i.buttRate), i.maxButts ?? Infinity);
+        return project(i, p, mass, n);
+    });
+    const zero = project(i, i.preferredPercent, 0, 0);
+    const optimal = [...positions, zero].filter(p => p.status === 'FEASIBLE_SCENARIO' && p.carbon?.total != null).reduce<Position | null>((best, p) => best === null || p.carbon!.total! > best.carbon!.total! || (p.carbon!.total === best.carbon!.total && p.requiredPersonHours! < best.requiredPersonHours!) ? p : best, null);
+    return { positions, optimal, selected: positions[i.preferredPercent], hasUnknownCarbonCandidates: positions.some(p => p.carbon?.total == null) };
+}

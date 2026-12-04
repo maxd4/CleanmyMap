@@ -2,6 +2,15 @@
 
 **Statut : `PLAN / CANDIDAT D'INTÉGRATION`, pas `CURRENT`.** 20 novembre 2026.
 
+**Réception partielle mise à jour le 4 décembre 2026 :** les décisions durables
+et le solveur de collecte ont été intégrés dans le contrat canonique
+[`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md). Le solveur
+V2 succède à 0+08 et constitue le seul moteur actif. Les valeurs/scénarios
+numériques de ce document restent des propositions et fixtures historiques ;
+ils ne doivent pas être présentés comme des observations ni comme la méthode
+runtime courante. Les capacités marquées PLAN dans les sections ci-dessous
+restent non reçues.
+
 **Source de vérité d'exécution :** branche `main` de `maxd4/CleanmyMap`, code et documents `CURRENT`. Lectures ponctuelles pour ce document : noyau `aba903a25dd4cbccc562af1a522397eb7d42bf08`, attribution et gamification `aa812eda971838370308418ed288672aae4944b0` (les futures intégrations doivent recontrôler `main`).
 
 **Décision produit révisée :** les tokens alimentent les estimations IA puis deux **objectifs de comparaison distincts** (CO₂e et eau). La collecte de déchets et celle de mégots peuvent avoir des bénéfices dans les deux domaines, mais chaque contribution est quantifiée uniquement avec un facteur applicable à son mécanisme. Un mégot **effectivement recyclé** peut faire l'objet d'un scénario CO₂e spécifique ; un mégot non recyclé n'obtient aucun crédit carbone automatique. Les déchets recyclés peuvent avoir un bilan net d'eau positif, négatif ou inconnu. Le proxy `500 L/mégot` concerne le risque de contamination et **ne peut pas être additionné** à des litres d'eau consommée économisés. Le curseur représente une préférence d'effort et recalcule les quantités pour les objectifs démontrables et, séparément, pour l'analogie hydrique conventionnelle. Il n'établit aucune compensation physique ou certifiée.

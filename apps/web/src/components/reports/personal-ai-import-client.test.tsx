@@ -98,6 +98,9 @@ describe("PersonalAiImportClient", () => {
 
   it("maps a CSV with explicit identity and confirms normalized rows after owner-scoped duplicate reads", async () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
+    let declarationsUpdated = false;
+    const onDeclarationsUpdated = () => { declarationsUpdated = true; };
+    window.addEventListener("personal-ai-declarations-updated", onDeclarationsUpdated);
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = String(input);
@@ -135,6 +138,8 @@ describe("PersonalAiImportClient", () => {
     await act(async () => previewSelection.click());
     await clickButton("Confirmer 1 ligne(s)");
     expect(container.textContent).toContain("1 ligne(s) relue(s)");
+    expect(declarationsUpdated).toBe(true);
+    window.removeEventListener("personal-ai-declarations-updated", onDeclarationsUpdated);
     expect(calls.map((call) => call.url)).toEqual([
       "/api/personal-ai/declarations?limit=50&offset=0",
       "/api/personal-ai/imports",

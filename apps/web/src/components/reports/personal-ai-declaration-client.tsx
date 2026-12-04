@@ -6,6 +6,7 @@ import { CmmCard } from "@/components/ui/cmm-card";
 import { estimatePersonalAiFootprint, type PersonalAiFootprintEstimate } from "@/lib/environmental-impact-estimator/personal-ai-estimator";
 import { listAiModels } from "@/lib/environmental-impact-estimator/model-catalog";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
+import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
 
 type FormState = {
@@ -103,6 +104,7 @@ export function PersonalAiDeclarationClient() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
   const [items, setItems] = useState<DeclarationRow[]>([]);
+  const [selectedScenarioSourceId, setSelectedScenarioSourceId] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -121,7 +123,12 @@ export function PersonalAiDeclarationClient() {
     };
     refresh();
     window.addEventListener("personal-ai-chat-scenario-saved", refresh);
-    return () => { active = false; window.removeEventListener("personal-ai-chat-scenario-saved", refresh); };
+    window.addEventListener("personal-ai-declarations-updated", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("personal-ai-chat-scenario-saved", refresh);
+      window.removeEventListener("personal-ai-declarations-updated", refresh);
+    };
   }, [isLoaded, isSignedIn]);
 
   const normalized = useMemo(() => {
@@ -139,6 +146,7 @@ export function PersonalAiDeclarationClient() {
     try {
       const declaration = normalizePersonalAiDeclaration(toDraft(form));
       setEstimate(estimatePersonalAiFootprint(toPersonalAiEstimatorInput(declaration)));
+      setSelectedScenarioSourceId("draft");
     } catch (cause) {
       setEstimate(null);
       setError(cause instanceof Error ? cause.message : "Vérifiez les champs de la déclaration.");
@@ -192,6 +200,13 @@ export function PersonalAiDeclarationClient() {
   }
 
   const number = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
+  const selectedScenarioRow = items.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
+  const scenarioEstimate = selectedScenarioSourceId === "draft" ? estimate : selectedScenarioRow?.snapshot ?? null;
+  const scenarioSourceLabel = selectedScenarioSourceId === "draft"
+    ? `Estimation courante non enregistrée · ${form.source} · ${form.periodStart}–${form.periodEnd} UTC`
+    : selectedScenarioRow
+      ? `${selectedScenarioRow.declaration.source} · ${selectedScenarioRow.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"}–${selectedScenarioRow.declaration.periodEndUtc?.slice(0, 10) ?? "période inconnue"} UTC · méthode ${selectedScenarioRow.snapshot.methodologyTrace.version}`
+      : "";
   const fields = (values: Array<[string, string, (value: string) => void, string?]>) => values.map(([label, value, onChange, type = "number"]) => (
     <label key={label} className="grid gap-1 text-sm text-slate-800">{label}<input type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "any" : undefined} value={value} onChange={(event) => onChange(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
   ));
@@ -235,6 +250,17 @@ export function PersonalAiDeclarationClient() {
       <p className="mt-4 text-sm text-slate-700">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>
       <ul aria-label="Sources scientifiques" className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => <li key={source} className="break-all"><a className="text-rose-800 underline" href={source} target="_blank" rel="noreferrer">{source}</a></li>)}</ul>
     </CmmCard> : null}
+
+    {(estimate || items.some((item) => item.status === "ACTIVE")) ? <section className="grid gap-3" aria-labelledby="ai-collection-source-title">
+      <label id="ai-collection-source-title" className="grid gap-1 text-sm font-semibold text-slate-800">Source unique pour le scénario de collecte
+        <select value={selectedScenarioSourceId} onChange={(event) => setSelectedScenarioSourceId(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
+          <option value="">Choisir une estimation sans les cumuler</option>
+          {estimate ? <option value="draft">Estimation courante (non enregistrée)</option> : null}
+          {items.filter((item) => item.status === "ACTIVE").map((item) => <option key={item.id} value={item.id}>{item.declaration.source} · {item.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"} · {item.id.slice(0, 8)}</option>)}
+        </select>
+      </label>
+      {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} sourceLabel={scenarioSourceLabel} isFrench /> : null}
+    </section> : null}
 
     {isSignedIn ? (
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-history-title">

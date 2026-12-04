@@ -158,6 +158,7 @@ export function PersonalAiImportClient() {
       if (persistedRows.length !== rows.length) throw new Error("La réponse ne contient pas toutes les lignes normalisées relues; réessayez sans risque de doublons.");
       setSavedRows(persistedRows);
       setMessage(`${persistedRows.length} ligne(s) relue(s) après confirmation atomique.`);
+      window.dispatchEvent(new Event("personal-ai-declarations-updated"));
       setPreview([]); setSelected(new Set()); setFile(null); setHeaders([]); setRejectedCount(0);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Confirmation indisponible."); }
     finally { setBusy(false); }

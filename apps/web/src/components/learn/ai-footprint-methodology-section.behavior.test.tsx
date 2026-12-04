@@ -33,24 +33,33 @@ describe("AiFootprintMethodologySection interactions", () => {
     });
   }
 
-  it("recalculates from selected region, explicit recycling assumptions, and the chosen butt path", () => {
+  it("requires safe glass handling before resolving the independent V2 goals", () => {
     render();
-    const status = () => host.querySelector('[role="status"]')?.textContent ?? "";
-    const region = host.querySelectorAll("select")[1] as HTMLSelectElement;
-    const waterMode = host.querySelectorAll("select")[2] as HTMLSelectElement;
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Confirmez les conditions de collecte sûre du verre");
+    expect(host.textContent).toContain("aucun facteur ACV comparable n’est disponible");
+    expect(host.textContent).toContain("n’est jamais une cible d’économie d’eau");
+    expect(host.querySelector('input[type="range"]')).toBeTruthy();
+    const residualDestination = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Destination hypothétique du résidu"))?.querySelector("select");
+    expect(residualDestination).toBeTruthy();
+    expect([...residualDestination!.options].map((option) => option.value)).toContain("INCINERATION_WITH_RECOVERY");
+    changeValue(residualDestination!, "LANDFILL");
+
     const checks = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+    act(() => { checks[2]!.click(); });
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Données insuffisantes");
+    expect(host.textContent).toContain("Position choisie");
+    expect(host.textContent).toContain("CO₂e indépendant");
+    expect(host.textContent).toContain("Eau indépendante");
+    expect(host.textContent).toContain("Mégots indépendants");
+    expect(host.textContent).toContain("NA");
 
-    expect(status()).toContain("UNKNOWN");
-    changeValue(region, "US_PROXY");
-    changeValue(waterMode, "RISQUE_CONVENTIONNEL");
-    act(() => { checks[0].click(); });
-    expect(status()).toContain("FEASIBLE_SCENARIO");
-
-    changeValue(slider, "100");
-    expect(status()).toContain("INFEASIBLE");
-    act(() => { checks[1].click(); });
-    expect(status()).toContain("FEASIBLE_SCENARIO");
+    const buttGoal = [...host.querySelectorAll("label")].find((label) => label.textContent?.includes("Objectif de mégots entiers"))?.querySelector("input");
+    expect(buttGoal).toBeTruthy();
+    changeValue(buttGoal!, "2.5");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("entier positif ou nul");
+    changeValue(buttGoal!, "100");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("offers the secondary link to the personal declaration page", () => {

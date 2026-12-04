@@ -10,6 +10,24 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 - **Navigation `/reports` :** quatre onglets principaux : Génération, Analyse, Mon empreinte IA et Quotas des services. Dans Génération, `Mes fichiers` et `Tous les fichiers` sont deux sections indépendantes, fermées par défaut. `?tab=files` et `?tab=library` ouvrent respectivement ces sections ; l'historique personnel reste owner-scoped derrière AuthN/AuthZ, tandis que la bibliothèque publiée reste consultable anonymement via sa projection publique. Les chargements de section sont conditionnels. L'alias `pilotage` et les paramètres utiles `detail`, `actionId`, `resumeId` restent compatibles.
 - **Empreinte IA :** `/reports?tab=empreinte-ia` réutilise les formulaires, estimateurs, importeurs, API et politiques existants. Le calcul demeure anonyme ; l'enregistrement et la confirmation d'import restent privés et authentifiés. `/learn/empreinte-ia` redirige de façon permanente vers cette vue. Les empreintes personnelle, technique CleanMyMap et terrain restent distinctes ; `NA` et les provenances sont préservés.
+
+### Scénario de collecte V2
+
+Le panneau de décision V2 reçoit au choix l'estimation courante non enregistrée
+ou un seul snapshot `ACTIVE` appartenant à l'utilisateur. Il ne somme pas les
+déclarations, n'associe pas une estimation au scénario méthodologique d'un
+million de tokens et n'écrit pas dans l'historique. Une réimportation réussie
+rafraîchit la liste depuis l'API owner-scoped.
+
+Les objectifs carbone comparatif, eau nette ACV et nombre entier de mégots
+restent indépendants. Une eau ACV sans facteur comparable vaut `NA`; 500
+L/mégot décrit seulement un risque hydrique conventionnel. La composition et
+les taux de collecte/récupération sont des hypothèses non calibrées. La
+résolution des catégories réutilise le catalogue et l'adaptateur de sécurité
+terrain, et le scénario exige une confirmation de collecte sûre du verre;
+aucune donnée saisie par le client ne peut autoriser un flux dangereux. Les
+résultats restent pédagogiques, ne créent aucune déclaration ni contribution
+de gamification et ne revendiquent aucune compensation.
 - **Quotas des services :** `/reports?tab=quotas` utilise les projections publiques et la présentation existante. Sa consultation ne déclenche pas de capture fournisseur. Méthodologie conserve les sources, explications et l'ancre historique `#quota-services`, avec accès à la vue interactive.
 
 - `POST /api/reports/ai-export` sert les configurations `single_action` et

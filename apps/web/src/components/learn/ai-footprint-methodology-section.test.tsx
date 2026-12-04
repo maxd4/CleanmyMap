@@ -3,22 +3,25 @@ import { describe, expect, it } from "vitest";
 import { AiFootprintMethodologySection } from "./ai-footprint-methodology-section";
 
 describe("AiFootprintMethodologySection", () => {
-  it("renders a French, read-only scenario with separate energy, carbon, water, and collection goals", () => {
+  it("renders the reference estimate and the V2 collection scenario with explicit limits", () => {
     const markup = renderToStaticMarkup(<AiFootprintMethodologySection isFrench />);
     expect(markup).toContain('id="ai-footprint-methodology-title"');
     expect(markup).toContain("France 2025 (RTE, consommation)");
     expect(markup).toContain("États-Unis (proxy 2024)");
-    expect(markup).toContain("Mon empreinte IA : scénarios pédagogiques");
-    expect(markup).toContain("Aucune collecte ne compense physiquement");
-    expect(markup).toContain('type="range" min="0" max="100" step="1"');
-    expect(markup).toContain("ai-collection-share");
+    expect(markup).toContain("Mon empreinte IA : scénario de référence");
+    expect(markup).toContain("Scénario pédagogique de collecte");
+    expect(markup).toContain("Cette simulation distincte porte sur un million de tokens hypothétiques");
+    expect(markup).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau");
+    expect(markup).toContain("Confirmer que le flux verre est identifié et manipulable en sécurité");
+    expect(markup).toContain("ne constitue pas une compensation");
     expect(markup).toContain("role=\"status\"");
   });
 
   it("provides the corresponding English labels", () => {
     const markup = renderToStaticMarkup(<AiFootprintMethodologySection isFrench={false} />);
-    expect(markup).toContain("My AI footprint: educational scenarios");
+    expect(markup).toContain("My AI footprint: reference scenario");
+    expect(markup).toContain("Educational collection scenario");
     expect(markup).toContain("Unknown region");
-    expect(markup).toContain("The 500 L/butt proxy describes potential pollution risk");
+    expect(markup).toContain("The 500 L/butt risk proxy is never a water-savings target");
   });
 });

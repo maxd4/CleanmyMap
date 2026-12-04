@@ -378,25 +378,37 @@ moteur.
 
 ## Empreinte IA et scénarios de collecte
 
-La page affiche un bloc pédagogique « Mon empreinte IA » séparé des indicateurs
-terrain. Il calcule le scénario textuel existant pour un million de tokens,
-avec choix du scénario énergétique et d'un facteur régional explicitement
-hypothétique. Le facteur France 2025 est opt-in; la valeur historique France
-2024 reste le défaut du registre.
+La page affiche un scénario méthodologique distinct d'un million de tokens,
+avec choix d'une hypothèse énergétique et d'une région. Le facteur France 2025
+est explicitement opt-in; la valeur France 2024 reste la référence historique
+du registre. Ce calcul ne décrit ni un fournisseur précis ni une collecte
+réelle.
 
-Le même bloc permet d'examiner deux objectifs distincts via un curseur :
-recyclage carbone lié à la matière BNR effectivement réincorporée, et une seule
-voie hydrique à la fois (risque conventionnel des mégots ou eau consommée nette
-ACV). Les hypothèses de composition/réincorporation et l'allégation fournisseur
-sur le traitement des mégots sont désactivées par défaut et choisies comme
-scénarios. Les destinations inconnues restent `NA`; l'incinération ne reçoit
-aucun crédit de recyclage et ses émissions de traitement restent inconnues.
+Le solveur de collecte **V2** est l'unique moteur actif, successeur de 0+08.
+Son curseur explore 101 positions et conserve trois objectifs indépendants :
+bénéfice carbone comparatif lié à la matière BNR effectivement incorporée,
+eau nette ACV seulement si un facteur compatible est disponible, et quantité
+entière de mégots. Le proxy 500 L/mégot décrit un risque potentiel de pollution,
+jamais une économie ou une cible d'eau. Les scénarios de rendement, composition,
+récupération et incorporation sont des hypothèses non calibrées, non des
+observations; l'optimum signifie uniquement le meilleur parmi les positions
+explorées. Le bilan BNR est par kg de MPR incorporée. Le carbone papier-carton
+reste `NA`; le fossile négatif éventuel est distinct de l'électricité IA.
 
-Le composant ne sauvegarde pas les sélections, ne modifie ni les KPI terrain ni
-les contributions/gamification, et ne présente pas de nombre de cleanwalks,
-d'économie certifiée ou de compensation. L'énergie, le CO₂e, l'eau indirecte,
-le risque hydrique conventionnel et l'eau nette ACV restent des indicateurs
-séparés.
+La résolution des matières passe par le registre scientifique et l'adaptateur
+du catalogue terrain. Les catégories admissibles et `collectionAllowed` ne
+proviennent pas d'une valeur fournie librement par le navigateur; les matières
+et filières ne sont pas inférées d'un métal générique, et le verre cassé est
+exclu. La confirmation de sécurité du flux verre est requise dans le panneau.
+Les destinations sans crédit restent sans bénéfice attribué et les émissions
+de traitement inconnues restent `NA`.
+
+Le même panneau est raccordé à `/reports?tab=empreinte-ia`. Dans cette page,
+une estimation courante ou un seul snapshot actif privé owner-scoped est choisi
+à la fois; ils ne sont ni cumulés ni mélangés au scénario du million de tokens.
+L'estimateur de collecte ne sauvegarde aucune sélection, ne modifie ni les
+déclarations et leurs historiques, ni les KPI terrain et la gamification, et
+ne revendique aucune compensation.
 
 ## Blocs fonctionnels
 

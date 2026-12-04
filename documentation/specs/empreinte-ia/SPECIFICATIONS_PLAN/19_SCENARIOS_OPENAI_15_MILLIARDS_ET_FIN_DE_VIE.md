@@ -2,6 +2,14 @@
 
 **Statut : PLAN / documentation scientifique et jeu de références, pas un prompt Codex autonome. Date : 20 novembre 2026.** Scénarios reproductibles, mais **aucune mesure d'énergie du compte OpenAI ni d'une cleanwalk**. Les valeurs sont à comparer dans les tests de `08` et `18`, avec exactitude des unités et arrondis uniquement en UI.
 
+**Repère de réception (4 décembre 2026) :** ce document conserve des scénarios
+V1 historiques et des fixtures numériques. Ils ne décrivent pas le solveur
+runtime courant et ne doivent pas être recopiés comme résultats V2. Le contrat
+actif est le solveur collecte V2 décrit dans
+[`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md) ; ses
+hypothèses restent non calibrées et les émissions de traitement restent
+inconnues.
+
 ## A. Entrée et incertitude
 
 L'utilisateur déclare `T=15 000 000 000` « tokens générés sur mon compte Codex ». On ne sait pas si ce compteur couvre seulement les tokens de sortie ou tous les tokens d'activité. S'il représente uniquement les sorties, aucune empreinte totale d'utilisation ne peut être déduite sans les entrées, les mises en cache et les appels aux outils. On affiche donc un **scénario calculé sur le volume déclaré**, avec couverture potentiellement incomplète.

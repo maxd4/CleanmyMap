@@ -12,7 +12,7 @@ La réception a exécuté les tests Vitest ciblés des owners actuels : **8 fich
 - `apps/web/src/lib/environmental-impact-estimator/scientific-registry.ts`, `personal-ai-estimator.ts` et `ecologits-adapter.ts` possèdent les contrats d'estimation. Le nouveau moteur n'est pas un second registre scientifique et ne transforme pas les tarifs en énergie.
 - `apps/web/src/components/environmental-impact-estimator/environmental-impact-curve-chart-view.tsx` utilise un SVG informatif et des boutons natifs accessibles. Le composant candidat reprend ce principe.
 - Les tests web existants utilisent Vitest et les tests de vue `renderToStaticMarkup`.
-- L'interface de comparaison du lot 21 ne doit pas être branchée prématurément : les lots 0+08 et la route personnelle existent désormais, mais les dépendances et preuves scientifiques prévues pour le lot 21 restent à satisfaire. Son point d'entrée futur est `/reports?tab=empreinte-ia`.
+- L'interface de comparaison du lot 21 ne doit pas être branchée prématurément : le solveur de collecte V2 et la route personnelle existent désormais, mais les dépendances et preuves scientifiques prévues pour le lot 21 restent à satisfaire. Son point d'entrée futur est `/reports?tab=empreinte-ia`.
 
 ## Fichiers applicatifs produits, sans changement dans GitHub
 
@@ -45,7 +45,7 @@ Aucun fichier n'a été créé dans un nouveau catalogue parallèle et aucun cod
 
 ## Intégration restante, bornée
 
-Après livraison des lots préalables dans l'ordre `3 → 4+09 → 11 → 12 → 10 → 14 → 15 → 16 → 18 → 21`, réexaminer `main` et ses tests/consommateurs ; intégrer les fichiers ci-dessus à l'owner actuel ou les adapter sans créer de doublon. Construire les offres **réellement déployables**, preuves de qualité/coûts/régions et un raccordement au calcul physique existant ; réutiliser le solveur 0+08 pour recalculer les déchets et mégots **sans mutation**. La page personnelle doit rester protégée par AuthN/AuthZ. Conserver les validations de provenance et de comparabilité **sur serveur ou au niveau de l'owner de données**, et ne pas croire les simples indicateurs booléens provenant du client. Cet ordre est `PLAN / CONDITIONAL` ; aucun lot ultérieur n'est réputé intégré.
+Après livraison des lots préalables dans l'ordre `3 → 4+09 → 11 → 12 → 10 → 14 → 15 → 16 → 18 → 21`, réexaminer `main` et ses tests/consommateurs ; intégrer les fichiers ci-dessus à l'owner actuel ou les adapter sans créer de doublon. Construire les offres **réellement déployables**, preuves de qualité/coûts/régions et un raccordement au calcul physique existant ; réutiliser le solveur collecte V2 pour recalculer les déchets et mégots **sans mutation**. La page personnelle doit rester protégée par AuthN/AuthZ. Conserver les validations de provenance et de comparabilité **sur serveur ou au niveau de l'owner de données**, et ne pas croire les simples indicateurs booléens provenant du client. Cet ordre est `PLAN / CONDITIONAL` ; aucun lot ultérieur n'est réputé intégré.
 
 Exécuter alors les vrais tests Vitest, le typecheck, la couverture pertinente, les tests UI clavier/responsive et les tests d'absence d'appels externes et d'écritures. Mettre à jour seulement les documents canoniques effectivement concernés. L'ordre et les critères de STOP du lot 21 dans les 5 spécifications restent prioritaires.
 
