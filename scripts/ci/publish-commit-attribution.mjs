@@ -70,10 +70,22 @@ export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(),
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(parentSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(treeSha ?? ""))) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: parent and tree are required.");
   const normalizedFiles = sortedUnique(files);
   if (!normalizedFiles.length) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: empty change set.");
-  const patchSha256 = commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand });
-  const intentId = randomUUID();
   const normalizedParents = (parentShas ?? [parentSha]).map((sha) => String(sha).toLowerCase());
   if (!normalizedParents.length || normalizedParents.length > 2 || normalizedParents.some((sha) => !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha)) || normalizedParents[0] !== parentSha.toLowerCase()) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: invalid parent list.");
+  const git = runGitCommand ?? ((args) => runGitResult(repositoryRoot, args));
+  const history = git(["rev-list", "--all", "--reflog", "--parents"]);
+  if (history.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot establish that the candidate commit does not already exist.");
+  for (const row of history.stdout.split(/\r?\n/).filter(Boolean)) {
+    const [existingSha, ...existingParents] = row.trim().split(/\s+/);
+    if (JSON.stringify(existingParents) !== JSON.stringify(normalizedParents)) continue;
+    const existingTree = git(["rev-parse", `${existingSha}^{tree}`]);
+    if (existingTree.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect existing commit ${existingSha}.`);
+    if (existingTree.stdout.trim().toLowerCase() === String(treeSha).toLowerCase()) {
+      throw new Error(`PUBLISH_ATTRIBUTION_INTENT_LATE: matching commit ${existingSha} already exists; recovery requires its previously prepared intent.`);
+    }
+  }
+  const patchSha256 = commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand });
+  const intentId = randomUUID();
   const record = { schemaVersion: 1, kind: "commit-attribution-intent", intentId, parentSha: parentSha.toLowerCase(), parentShas: normalizedParents, scope: String(scope || normalizedFiles.join(",")), treeSha: treeSha.toLowerCase(), files: normalizedFiles, patchSha256, evidence: Array.isArray(evidence) ? evidence : [], preparedAt: new Date().toISOString() };
   writeAtomicJson(path.join(attributionRegistry(repositoryRoot), "intents"), `${intentId}.json`, record);
   return record;
@@ -106,6 +118,11 @@ function verifyCommitAttestation({ repositoryRoot, facts, runGitCommand }) {
     throw new Error(`PUBLISH_ATTRIBUTION_INVALID: ${facts.commitSha} attestation cannot be read.`);
   }
   const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId: attestation.intentId, parentSha: facts.parents[0], parentShas: facts.parents, treeSha: facts.treeSha, files: facts.changedPaths, runGitCommand });
+  const intentPreparedAt = Date.parse(intent.preparedAt);
+  const commitTimestamp = Date.parse(facts.committedAt);
+  if (!Number.isFinite(intentPreparedAt) || !Number.isFinite(commitTimestamp) || Math.floor(intentPreparedAt / 1000) > Math.floor(commitTimestamp / 1000)) {
+    throw new Error(`PUBLISH_ATTRIBUTION_INTENT_LATE: ${facts.commitSha} intent timestamp is later than the Git commit timestamp.`);
+  }
   const expectedPatch = facts.parents.length > 0 ? commitPatchHash({ repositoryRoot, parentSha: facts.parents[0], treeSha: facts.treeSha, runGitCommand }) : null;
   if (attestation.schemaVersion !== 1 || attestation.kind !== "commit-attribution-attestation" || !attestation.scope || attestation.scope !== intent.scope || !Array.isArray(attestation.evidence) || JSON.stringify(attestation.evidence) !== JSON.stringify(intent.evidence) || attestation.commitSha !== facts.commitSha || attestation.parents?.join(" ") !== facts.parents.join(" ") || attestation.treeSha !== facts.treeSha || JSON.stringify(attestation.files) !== JSON.stringify(facts.changedPaths) || attestation.patchSha256 !== expectedPatch) {
     throw new Error(`PUBLISH_ATTRIBUTION_MISMATCH: ${facts.commitSha} does not match its pre-commit intent and Git objects.`);

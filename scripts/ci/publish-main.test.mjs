@@ -14,7 +14,7 @@ import {
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
+import { prepareCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -214,6 +214,15 @@ test("refuses the real publication path when a candidate commit has no attestati
     execFileSync("git", ["add", "--", "apps/web/src/unattested.ts"], { cwd: root });
     execFileSync("git", ["commit", "--quiet", "-m", "unattested candidate"], { cwd: root });
     const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const parentSha = execFileSync("git", ["rev-parse", `${candidateSha}^`], { cwd: root, encoding: "utf8" }).trim();
+    const treeSha = execFileSync("git", ["rev-parse", `${candidateSha}^{tree}`], { cwd: root, encoding: "utf8" }).trim();
+    assert.throws(() => prepareCommitAttributionIntent({
+      repositoryRoot: root,
+      parentSha,
+      treeSha,
+      files: ["apps/web/src/unattested.ts"],
+      scope: "retroactive fixture",
+    }), /PUBLISH_ATTRIBUTION_INTENT_LATE/);
 
     await assert.rejects(
       publishMainImpl({
@@ -234,6 +243,49 @@ test("refuses the real publication path when a candidate commit has no attestati
     removePathWithRetry(root, { recursive: true });
     removePathWithRetry(remote, { recursive: true });
   }
+});
+
+test("real publisher selects and pushes the attested predecessor of an unattested descendant", async (t) => {
+  const root = fixtureRepository();
+  const remote = `${root}-origin.git`;
+  t.after(() => {
+    removePathWithRetry(root, { recursive: true });
+    removePathWithRetry(remote, { recursive: true });
+  });
+  execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", remote]);
+  execFileSync("git", ["remote", "add", "origin", remote], { cwd: root });
+  execFileSync("git", ["push", "--quiet", "-u", "origin", "main"], { cwd: root });
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "attested.ts"), "export const value = 'published';\n");
+  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/attested.ts"] });
+  const { commitSha: attestedPrefix } = commitCandidate({ repositoryRoot: root, candidate, commitMessage: "attested predecessor", runPreCommit: false });
+  candidate.cleanup();
+
+  fs.writeFileSync(path.join(root, "unattested.md"), "created without a pre-commit intent\n");
+  execFileSync("git", ["add", "--", "unattested.md"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "unattested descendant"], { cwd: root });
+  const unattestedTip = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const runGitCommand = (args) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+    return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+  };
+
+  const published = await publishMainImpl({
+    repositoryRoot: root,
+    runGitCommand,
+    verifyAuthorization: async () => ({ login: "publisher" }),
+    acquireFinalizationLock: () => ({ token: "real-prefix-attribution-test", nested: false, release() {} }),
+    sleep: async () => {},
+    log: () => {},
+  });
+
+  const remoteTip = execFileSync("git", ["--git-dir", remote, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
+  assert.equal(published, attestedPrefix);
+  assert.equal(remoteTip, attestedPrefix);
+  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), unattestedTip);
+  assert.doesNotThrow(() => execFileSync("git", ["merge-base", "--is-ancestor", baseSha, remoteTip], { cwd: root, stdio: "ignore" }));
+  assert.notEqual(remoteTip, unattestedTip);
 });
 
 test("optional attribution metadata failures do not undo a successful push", async () => {

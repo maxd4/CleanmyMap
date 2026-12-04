@@ -584,6 +584,32 @@ function classifyUnavailablePublicationValidation(error) {
   return null;
 }
 
+function isAttributionRejection(error) {
+  return /PUBLISH_ATTRIBUTION_(?:MISSING|INVALID|MISMATCH|INTENT_MISSING|INTENT_MISMATCH|INTENT_LATE)/.test(error instanceof Error ? error.message : String(error));
+}
+
+function selectLatestAttestedPrefix({ repositoryRoot, remoteSha, candidateSha, runGitCommand, verifyAttributions, log }) {
+  try {
+    verifyAttributions({ repositoryRoot, remoteSha, candidateSha, runGitCommand });
+    return candidateSha;
+  } catch (error) {
+    if (!isAttributionRejection(error)) throw error;
+    const firstParent = runGitCommand(["rev-list", "--first-parent", "--reverse", `${remoteSha}..${candidateSha}`]);
+    if (firstParent.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate first-parent publication prefixes.");
+    const prefixes = firstParent.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
+    for (const prefixSha of prefixes.reverse()) {
+      try {
+        verifyAttributions({ repositoryRoot, remoteSha, candidateSha: prefixSha, runGitCommand });
+        log(`An unattested descendant blocks ${candidateSha}; selecting the latest attested prefix ${prefixSha} and preserving later commits locally.`);
+        return prefixSha;
+      } catch (prefixError) {
+        if (!isAttributionRejection(prefixError)) throw prefixError;
+      }
+    }
+    throw error;
+  }
+}
+
 export async function publishMain({
   repositoryRoot = process.cwd(),
   runGitCommand = runGit,
@@ -680,13 +706,14 @@ export async function publishMain({
 
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
     const attributionStartedAt = performance.now();
-    let publishSha = candidateSha;
+    const attestedCandidateSha = selectLatestAttestedPrefix({ repositoryRoot, remoteSha, candidateSha, runGitCommand, verifyAttributions, log });
+    let publishSha = attestedCandidateSha;
     if (coverageGate) {
       const coverageStartedAt = performance.now();
       try {
-        const coverage = coverageGate({ candidateSha, baseRef: remoteSha, runGitCommand });
+        const coverage = coverageGate({ candidateSha: attestedCandidateSha, baseRef: remoteSha, runGitCommand });
         if (coverage?.publishCandidateSha) {
-          if (coverage.publishCandidateSha === remoteSha || !isAncestor(runGitCommand, remoteSha, coverage.publishCandidateSha) || !isAncestor(runGitCommand, coverage.publishCandidateSha, candidateSha)) {
+          if (coverage.publishCandidateSha === remoteSha || !isAncestor(runGitCommand, remoteSha, coverage.publishCandidateSha) || !isAncestor(runGitCommand, coverage.publishCandidateSha, attestedCandidateSha)) {
             throw new Error("PUBLISH_VALIDATED_PREFIX_INVALID: selected candidate is not a non-empty prefix of the current push range.");
           }
           publishSha = coverage.publishCandidateSha;

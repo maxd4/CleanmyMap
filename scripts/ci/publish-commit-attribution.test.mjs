@@ -119,6 +119,31 @@ test("interrupted finalization recovers only from the unique durable pre-commit 
   assert.ok(intent.intentId);
 });
 
+test("rejects an intent whose durable timestamp is later than the existing Git commit", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-late-intent-time-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--initial-branch=main", "--quiet"]);
+  git(root, ["config", "user.name", "Attribution Test"]);
+  git(root, ["config", "user.email", "attribution@example.invalid"]);
+  fs.writeFileSync(path.join(root, "base.md"), "base\n"); git(root, ["add", "."]); git(root, ["commit", "--quiet", "-m", "base"]);
+  fs.writeFileSync(path.join(root, "owned.md"), "owned\n"); git(root, ["add", "."]);
+  const candidate = commitWithIntent(root, "already created");
+  const commonDir = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  const attestationPath = path.join(commonDir, "cleanmymap-commit-attribution", "attestations", `${candidate}.json`);
+  const attestation = JSON.parse(fs.readFileSync(attestationPath, "utf8"));
+  const intentPath = path.join(commonDir, "cleanmymap-commit-attribution", "intents", `${attestation.intentId}.json`);
+  const intent = JSON.parse(fs.readFileSync(intentPath, "utf8"));
+  const committedAt = Date.parse(git(root, ["show", "-s", "--format=%cI", candidate]));
+  intent.preparedAt = new Date(committedAt + 5000).toISOString();
+  fs.writeFileSync(intentPath, JSON.stringify(intent));
+
+  assert.throws(() => verifyPublishedCommitAttributions({
+    repositoryRoot: root,
+    remoteSha: git(root, ["rev-parse", `${candidate}^`]),
+    candidateSha: candidate,
+  }), /PUBLISH_ATTRIBUTION_INTENT_LATE/);
+});
+
 test("an altered attestation blocks publication", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-corrupt-metadata-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
