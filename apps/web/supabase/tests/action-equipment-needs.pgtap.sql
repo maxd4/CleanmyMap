@@ -142,12 +142,40 @@ update public.action_registrations set registration_status='cancelled' where act
 select ok((select cancelled_at is not null and quantity=0 from public.action_equipment_commitments where action_id='00000000-0000-4000-8000-000000000844' and need_id='00000000-0000-4000-8000-000000000853' and volunteer_clerk_id='equipment-invitee'), 'cancelling registration withdraws its equipment promise');
 select throws_ok($test$ select public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000844','00000000-0000-4000-8000-000000000853','equipment-invitee',1) $test$,'42501','action_equipment_commitment_access_denied','a cancelled invite registration cannot promise again');
 
-select lives_ok($test$ select public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000845','00000000-0000-4000-8000-000000000854','equipment-org-owner',1) $test$,'active linked organization owner can access an internal action');
-update public.organization_memberships set state='revoked' where organization_id='00000000-0000-4000-8000-000000000842' and clerk_user_id='equipment-org-owner';
+select is((public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000845','00000000-0000-4000-8000-000000000854','equipment-org-owner',1)->>'quantity')::integer, 1, 'active linked organization owner can access an internal action');
+-- PROOF_PHASE=equipment.fixture_revocation
+do $revocation$
+declare
+  v_rows integer;
+  v_sqlstate text;
+  v_constraint text;
+  v_context text;
+  v_routine text;
+begin
+  update public.organization_memberships set state='revoked'
+  where organization_id='00000000-0000-4000-8000-000000000842' and clerk_user_id='equipment-org-owner';
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then
+    raise exception using errcode = 'P0001',
+      message = format('PROOF_PHASE=equipment.fixture_revocation SQLSTATE=P0001 PROOF_CONSTRAINT=membership_rows PROOF_ROUTINE=fixture_update; affected_rows=%s', v_rows);
+  end if;
+exception when others then
+  get stacked diagnostics v_sqlstate = returned_sqlstate, v_constraint = constraint_name, v_context = pg_exception_context;
+  v_routine := coalesce((regexp_match(v_context, 'PL/pgSQL function ([^ (]+)'))[1], 'fixture_update');
+  raise exception using errcode = v_sqlstate,
+    message = format('PROOF_PHASE=equipment.fixture_revocation SQLSTATE=%s PROOF_CONSTRAINT=%s PROOF_ROUTINE=%s',
+      v_sqlstate, coalesce(v_constraint, 'none'), v_routine);
+end;
+$revocation$;
 select throws_ok($test$ select public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000845','00000000-0000-4000-8000-000000000854','equipment-org-owner',2) $test$,'42501','action_equipment_commitment_access_denied','revoked organization membership cannot mutate an internal promise');
-select is((select quantity from public.action_equipment_commitments where action_id='00000000-0000-4000-8000-000000000845' and need_id='00000000-0000-4000-8000-000000000854' and volunteer_clerk_id='equipment-org-owner'), 1, 'denied internal promise leaves its previous value unchanged');
+select is((select m.state || ':' || c.quantity::text
+  from public.organization_memberships m
+  join public.action_equipment_commitments c on c.action_id='00000000-0000-4000-8000-000000000845'
+    and c.need_id='00000000-0000-4000-8000-000000000854' and c.volunteer_clerk_id='equipment-org-owner'
+  where m.organization_id='00000000-0000-4000-8000-000000000842' and m.clerk_user_id='equipment-org-owner'),
+  'revoked:1', 'membership revocation persists and the denied internal promise leaves its previous value unchanged');
 
-select lives_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',2,4,'equipment-manager') $test$,'action creator can record a receipt');
+select is((select (public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',2,4,'equipment-manager')).received_quantity), 4, 'action creator records and receives the new receipt quantity');
 select is((select received_quantity from public.action_equipment_needs where id='00000000-0000-4000-8000-000000000851'), 4, 'receipt mutation persists its new value');
 select throws_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',2,5,'equipment-unrelated-user') $test$,'42501','action_equipment_management_access_denied','unrelated actor cannot record a receipt');
 select lives_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000846','00000000-0000-4000-8000-000000000855',1,1,'equipment-coorganizer') $test$,'current action organizer can record a receipt');
