@@ -58,3 +58,22 @@ test("does not report unchanged blobs as restoration signals", (t) => {
   const signals = scanGitRegressionSignals({ repositoryRoot: root, baseRef: base, candidateRef: head });
   assert.deepEqual(signals, []);
 });
+
+test("date scan ignores blob versions that exist only on a non-ancestral branch", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-regression-ancestry-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--initial-branch=main", "--quiet"]);
+  git(root, ["config", "user.name", "Regression Signal Test"]);
+  git(root, ["config", "user.email", "regression-signal@example.invalid"]);
+  fs.writeFileSync(path.join(root, "feature.ts"), "export const value = 'base';\n");
+  commit(root, "base");
+  git(root, ["switch", "--quiet", "-c", "unmerged-history"]);
+  fs.writeFileSync(path.join(root, "feature.ts"), "export const value = 'return';\n");
+  commit(root, "unmerged matching blob");
+  git(root, ["switch", "--quiet", "main"]);
+  fs.writeFileSync(path.join(root, "feature.ts"), "export const value = 'return';\n");
+  commit(root, "main change matches unmerged history");
+
+  const signals = scanGitRegressionSignals({ repositoryRoot: root, since: "2000-01-01" });
+  assert.equal(signals.some((signal) => signal.kind === "older-blob-match" && signal.path === "feature.ts"), false);
+});

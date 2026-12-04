@@ -61,9 +61,11 @@ function selectedCommits(repositoryRoot, { baseRef, candidateRef, since }) {
     if (!baseRef || !candidateRef) throw new Error("GIT_REGRESSION_SCAN_RANGE_INVALID: provide both baseRef and candidateRef.");
     return new Set(runGit(repositoryRoot, ["rev-list", "--topo-order", "--reverse", `${baseRef}..${candidateRef}`]).split(/\r?\n/).filter(Boolean));
   }
-  const cutoff = Date.parse(`${since || "2026-11-23"}T00:00:00Z`);
+  const cutoff = Date.parse(`${since || "2026-11-18"}T00:00:00Z`);
   if (!Number.isFinite(cutoff)) throw new Error("GIT_REGRESSION_SCAN_DATE_INVALID: expected YYYY-MM-DD.");
-  const history = runGit(repositoryRoot, ["log", "--all", "--topo-order", "--reverse", "--format=@@@%H%x09%ct"]);
+  // Date scans follow only the checked-out branch ancestry. Unmerged refs are
+  // unrelated evidence and must not manufacture a historic blob match.
+  const history = runGit(repositoryRoot, ["log", "HEAD", "--topo-order", "--reverse", "--format=@@@%H%x09%ct"]);
   const selected = new Set();
   for (const line of history.split(/\r?\n/)) {
     if (!line.startsWith("@@@")) continue;
@@ -73,10 +75,10 @@ function selectedCommits(repositoryRoot, { baseRef, candidateRef, since }) {
   return selected;
 }
 
-export function scanGitRegressionSignals({ repositoryRoot = process.cwd(), baseRef, candidateRef, since = "2026-11-23" } = {}) {
+export function scanGitRegressionSignals({ repositoryRoot = process.cwd(), baseRef, candidateRef, since = "2026-11-18" } = {}) {
   const selected = selectedCommits(repositoryRoot, { baseRef, candidateRef, since });
   const raw = runGit(repositoryRoot, [
-    "log", "--all", "--topo-order", "--reverse", "--raw", "--full-history", "--no-abbrev", "--no-renames",
+    "log", "HEAD", "--topo-order", "--reverse", "--raw", "--full-history", "--no-abbrev", "--no-renames",
     "--diff-merges=first-parent", "--format=@@@%H%x09%ct",
   ]);
   const historyByPath = new Map();
@@ -141,7 +143,7 @@ export function scanGitRegressionSignals({ repositoryRoot = process.cwd(), baseR
 }
 
 function parseArgs(argv) {
-  const options = { since: "2026-11-23" };
+  const options = { since: "2026-11-18" };
   for (const argument of argv) {
     if (argument.startsWith("--range=")) {
       const [baseRef, candidateRef, ...extra] = argument.slice("--range=".length).split("..");
