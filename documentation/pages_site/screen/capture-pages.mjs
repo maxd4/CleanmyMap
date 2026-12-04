@@ -10,15 +10,21 @@ import {
   dismissRejectedCookieBanner,
 } from "../../../e2e/browser-validation-consent.mjs";
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
+import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { buildCaptureKey } from "./capture-key.mjs";
-import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
 const manifestPath = path.join(screenRoot, "capture-manifest.json");
-const runRoot = path.join(repoRoot, "artifacts", "validation", "pages-site-captures");
+export function getCaptureRunRoot(verifiedSourceRepositoryRoot) {
+  if (typeof verifiedSourceRepositoryRoot !== "string" || !path.isAbsolute(verifiedSourceRepositoryRoot)) {
+    throw new Error("Capture output requires the verified source repository root.");
+  }
+  return resolvePathWithinRoot(path.resolve(verifiedSourceRepositoryRoot), "artifacts/validation/pages-site-captures", { label: "capture output" });
+}
 const VIEWPORTS = Object.freeze({
   desktop: { width: 1440, height: 960, isMobile: false, hasTouch: false },
   mobile: { width: 390, height: 844, isMobile: true, hasTouch: true },
@@ -586,12 +592,12 @@ async function hashFile(filePath) {
   return sha256(await fs.readFile(filePath));
 }
 
-export async function planResumeTargets(targets, captures, runDir, expectedRuntimeSha) {
+export async function planResumeTargets(targets, captures, runDir, runManifest, verifiedRuntimeAttestation) {
   const remaining = [];
   for (const target of targets) {
     const saved = captures[target.captureKey];
     if (saved?.status === "success" && saved.artifacts?.length) {
-      const valid = await Promise.all(saved.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, expectedRuntimeSha)));
+      const valid = await Promise.all(saved.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, runManifest, verifiedRuntimeAttestation)));
       if (valid.every(Boolean)) continue;
       saved.status = "failed";
       saved.error = "Previously successful image or provenance sidecar failed integrity verification.";
@@ -613,21 +619,16 @@ export async function writeCaptureArtifact(runDir, relativePath, contents) {
 async function readCaptureArtifact(runDir, relativePath, maxBytes = Number.MAX_SAFE_INTEGER) {
   if (typeof relativePath !== "string" || !relativePath) throw new Error("Capture artifact path is missing.");
   const root = await fs.realpath(runDir);
-  const targetPath = path.resolve(root, relativePath);
-  const relative = path.relative(root, targetPath);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Capture artifact path escaped its run directory.");
-  const metadata = await fs.lstat(targetPath);
-  if (metadata.isSymbolicLink() || !metadata.isFile() || metadata.size > maxBytes) throw new Error("Capture artifact is not a safe regular file.");
-  const realPath = await fs.realpath(targetPath);
-  if (path.relative(root, realPath).startsWith("..")) throw new Error("Capture artifact resolved outside its run directory.");
-  return fs.readFile(realPath);
+  const targetPath = resolvePathWithinRoot(root, relativePath, { label: "capture artifact" });
+  const { bytes } = await readFileNoFollow(targetPath, { maxBytes, label: "capture artifact" });
+  return bytes;
 }
 
-export async function verifyCaptureArtifact(runDir, artifact, target, expectedRuntimeSha) {
+export async function verifyCaptureArtifact(runDir, artifact, target, runManifest, verifiedRuntimeAttestation) {
   try {
     if (!/^[a-f0-9]{64}$/iu.test(artifact?.sha256 ?? "")
       || !/^[a-f0-9]{64}$/iu.test(artifact?.provenanceSha256 ?? "")
-      || !/^[a-f0-9]{40}$/iu.test(expectedRuntimeSha ?? "")
+      || !/^[a-f0-9]{40}$/iu.test(runManifest?.runtimeSha ?? "")
       || !artifact?.provenance) return false;
     const [imageBytes, provenanceBytes] = await Promise.all([
       readCaptureArtifact(runDir, artifact.image),
@@ -639,13 +640,21 @@ export async function verifyCaptureArtifact(runDir, artifact, target, expectedRu
       && provenance.captureKey === target.captureKey
       && provenance.image === artifact.image
       && provenance.imageSha256 === artifact.sha256
-      && provenance.runtimeSha === expectedRuntimeSha
-      && provenance.repositoryCommit === expectedRuntimeSha
+      && provenance.runtimeSha === runManifest.runtimeSha
+      && runManifest.runtimeSha === verifiedRuntimeAttestation?.runtimeSha
+      && runManifest.checkoutSha === verifiedRuntimeAttestation?.checkoutSha
+      && runManifest.runtimeAttestation?.runtimeAttested === verifiedRuntimeAttestation?.runtimeAttested
+      && runManifest.runtimeAttestation?.candidateTreeSha === verifiedRuntimeAttestation?.candidateTreeSha
+      && runManifest.runtimeAttestation?.candidateAttestationMethod === verifiedRuntimeAttestation?.candidateAttestationMethod
+      && runManifest.runtimeAttestation?.buildId === verifiedRuntimeAttestation?.buildId
+      && runManifest.runtimeAttestation?.buildManifestSha256 === verifiedRuntimeAttestation?.buildManifestSha256
+      && isRuntimeAttestationValid(runManifest, verifiedRuntimeAttestation?.candidateTreeSha)
       && provenance.routePattern === target.routePattern
       && provenance.activeView === target.viewId
       && provenance.role === target.sessionProfile
       && provenance.viewport?.name === target.viewport
       && isCaptureToolEvidenceValid(provenance, await hashFile(fileURLToPath(import.meta.url)))
+      && isRuntimeAttestationSidecarValid(runManifest, provenance, verifiedRuntimeAttestation?.candidateTreeSha)
       && isRuntimeSourceEvidenceValid(provenance, target.runtimeSource, await hashCaptureRuntimeSource(repoRoot, target.runtimeSource));
   } catch { return false; }
 }
@@ -693,11 +702,11 @@ export async function assertCapturePreferences(page, localConsentSeeded, options
   }
 }
 
-async function captureTarget(browser, target, options, runDir, runManifest, persist) {
+async function captureTarget(browser, target, options, runDir, runManifest, verifiedRuntimeAttestation, persist) {
   let attemptsInThisRun = 0;
   const capture = runManifest.captures[target.captureKey];
   if (capture.status === "success" && capture.artifacts?.length) {
-    const valid = await Promise.all(capture.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, runManifest.runtimeSha)));
+    const valid = await Promise.all(capture.artifacts.map((artifact) => verifyCaptureArtifact(runDir, artifact, target, runManifest, verifiedRuntimeAttestation)));
     if (valid.every(Boolean)) return;
     capture.status = "failed";
     capture.error = "Previously successful image or provenance sidecar failed integrity verification.";
@@ -892,9 +901,8 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
   const fingerprint = getRunFingerprint({ options, targets, repositorySha, runtimeSha: runtimeAttestation.runtimeSha, runtimeBuildManifestSha256: runtimeAttestation.buildManifestSha256, manifestSha });
   const runId = options.resumeRunId ?? options.runId ?? `${new Date().toISOString().replace(/[:.]/gu, "-")}-${randomUUID().slice(0, 8)}`;
   if (!safeRunId(runId)) throw new Error("Generated run identity is invalid.");
-  const runDir = path.resolve(runRoot, runId);
-  const relative = path.relative(runRoot, runDir);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Capture run path escaped its temporary output root.");
+  const runRoot = getCaptureRunRoot(options.env.CMM_CANONICAL_REPO_ROOT ?? "");
+  const runDir = resolvePathWithinRoot(runRoot, runId, { label: "capture run" });
   const runManifestPath = path.join(runDir, "run-manifest.json");
   let runManifest;
 
@@ -921,6 +929,10 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       await writeCheckpoint(runManifestPath, runManifest);
     } else if (runManifest.schemaVersion !== 2 || runManifest.fingerprint !== fingerprint
       || runManifest.runtimeSha !== runtimeAttestation.runtimeSha
+      || runManifest.runtimeAttestation?.runtimeAttested !== runtimeAttestation.runtimeAttested
+      || runManifest.runtimeAttestation?.candidateTreeSha !== runtimeAttestation.candidateTreeSha
+      || runManifest.runtimeAttestation?.candidateAttestationMethod !== runtimeAttestation.candidateAttestationMethod
+      || runManifest.runtimeAttestation?.buildId !== runtimeAttestation.buildId
       || runManifest.runtimeAttestation?.buildManifestSha256 !== runtimeAttestation.buildManifestSha256) {
       throw new Error("Resume configuration or attested runtime does not match the stored run manifest.");
     }
@@ -955,7 +967,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
     checkpoint = checkpoint.then(() => writeCheckpoint(runManifestPath, runManifest));
     return checkpoint;
   };
-  const remaining = await planResumeTargets(targets, runManifest.captures, runDir, runManifest.runtimeSha);
+  const remaining = await planResumeTargets(targets, runManifest.captures, runDir, runManifest, runtimeAttestation);
   if (options.dryRun) return { runId, runDir, targets: remaining, totalTargets: targets.length };
   if (!remaining.length) return { runId, runDir, totalTargets: targets.length, skippedCompleted: targets.length, succeeded: 0, failed: [] };
 
@@ -963,7 +975,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
   const browser = await chromium.launch(launch);
   try {
     const outcomes = await runWithConcurrency(remaining, options.concurrency, async (target) => {
-      await captureTarget(browser, target, options, runDir, runManifest, persist);
+      await captureTarget(browser, target, options, runDir, runManifest, runtimeAttestation, persist);
       return target.captureKey;
     });
     await persist();

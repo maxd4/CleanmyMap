@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -8,7 +7,7 @@ import test from "node:test";
 import vm from "node:vm";
 import sharp from "sharp";
 import { buildCaptureKey } from "./capture-key.mjs";
-import { CAPTURE_TOOL_NAME, hashCaptureRuntimeSource } from "./capture-provenance.mjs";
+import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, isRuntimeAttestationValid } from "./capture-provenance.mjs";
 import {
   assertFinalPage,
   assertActiveSubview,
@@ -17,6 +16,7 @@ import {
   encodeLosslessWebp,
   expandCaptureTargets,
   getStorageStatePathForProfile,
+  getCaptureRunRoot,
   installRejectedCookieConsent,
   parseCaptureArgs,
   redactCaptureUrl,
@@ -369,19 +369,42 @@ test("temporary artifacts reject path traversal and never overwrite prior files"
   }
 });
 
+test("capture output stays in the verified source repository after candidate cleanup", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-root-"));
+  const sourceRepository = path.join(directory, "source");
+  const candidateRepository = path.join(directory, "candidate");
+  try {
+    await fs.mkdir(sourceRepository);
+    await fs.mkdir(candidateRepository);
+    const runRoot = getCaptureRunRoot(sourceRepository);
+    assert.equal(runRoot, path.join(sourceRepository, "artifacts", "validation", "pages-site-captures"));
+    await fs.mkdir(runRoot, { recursive: true });
+    await fs.writeFile(path.join(runRoot, "proof"), "retained");
+    await fs.rm(candidateRepository, { recursive: true });
+    assert.equal(await fs.readFile(path.join(runRoot, "proof"), "utf8"), "retained");
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("resume requires a coherent SHA-256 image and provenance sidecar, then retries safely", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-resume-"));
   try {
     const bytes = Buffer.from("verified image bytes");
     const digest = createHash("sha256").update(bytes).digest("hex");
     const runtimeSha = "a".repeat(40);
+    const runtimeAttestation = { runtimeAttested: true, checkoutSha: runtimeSha, runtimeSha,
+      candidateTreeSha: "b".repeat(40), candidateAttestationMethod: "materialized-git-tree-v1",
+      buildId: "test-build", buildManifestSha256: "e".repeat(64) };
+    const runManifest = { repositorySha: runtimeSha, checkoutSha: runtimeSha, runtimeSha, runtimeAttestation };
     const sourceRoute = screenCaptureRoutes.find((route) => route.runtimeSource);
     assert.ok(sourceRoute);
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, sourceRoute.runtimeSource);
     assert.ok(runtimeSourceSha);
     const runnerSha = createHash("sha256").update(await fs.readFile(new URL("./capture-pages.mjs", import.meta.url))).digest("hex");
     const target = { captureKey: "ok", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
-    const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest, runtimeSha, repositoryCommit: runtimeSha,
+    const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest,
+      ...createCaptureRuntimeSidecarEvidence(runManifest),
       routePattern: sourceRoute.routePattern, activeView: "default", role: "anonymous", viewport: { name: "desktop" },
       captureTool: CAPTURE_TOOL_NAME, captureToolSha256: runnerSha, runtimeSource: sourceRoute.runtimeSource, runtimeSourceSha256: runtimeSourceSha };
     const provenanceBytes = Buffer.from(JSON.stringify(provenance));
@@ -395,21 +418,28 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
       corrupt: { status: "success", artifacts: [{ image: "ok.webp", provenance: "ok.provenance.json", sha256: "c".repeat(64), provenanceSha256: provenanceSha }] },
       "missing-sidecar": { status: "success", artifacts: [{ image: "ok.webp", sha256: digest }] },
     };
-    const remaining = await planResumeTargets(targets, captures, directory, runtimeSha);
+    const remaining = await planResumeTargets(targets, captures, directory, runManifest, runtimeAttestation);
     assert.deepEqual(remaining.map(({ captureKey }) => captureKey), ["failed", "corrupt", "missing-sidecar"]);
     assert.equal(captures.corrupt.status, "failed");
-    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runtimeSha), true);
-    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, "d".repeat(40)), false);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest, runtimeAttestation), true);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest), false);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest, { ...runtimeAttestation, buildId: "other-build" }), false);
+    const staleRunManifest = { ...runManifest, runtimeAttestation: { ...runtimeAttestation, candidateTreeSha: "c".repeat(40) } };
+    assert.equal(isRuntimeAttestationValid(staleRunManifest, runtimeAttestation.candidateTreeSha), false);
+    const staleCapture = { status: "success", artifacts: captures.ok.artifacts };
+    const staleCaptures = { ok: staleCapture };
+    assert.deepEqual(await planResumeTargets([target], staleCaptures, directory, staleRunManifest, runtimeAttestation), [target]);
+    assert.equal(staleCapture.status, "failed");
     const runnerRelativePath = { ...provenance, captureTool: "documentation/pages_site/screen/capture-pages.mjs" };
     const runnerPathBytes = Buffer.from(JSON.stringify(runnerRelativePath));
     await fs.writeFile(path.join(directory, "ok.provenance.json"), runnerPathBytes);
     captures.ok.artifacts[0].provenanceSha256 = createHash("sha256").update(runnerPathBytes).digest("hex");
-    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runtimeSha), true);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest, runtimeAttestation), true);
     const wrongSource = { ...provenance, runtimeSourceSha256: "b".repeat(64) };
     const wrongSourceBytes = Buffer.from(JSON.stringify(wrongSource));
     await fs.writeFile(path.join(directory, "ok.provenance.json"), wrongSourceBytes);
     captures.ok.artifacts[0].provenanceSha256 = createHash("sha256").update(wrongSourceBytes).digest("hex");
-    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runtimeSha), false);
+    assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest, runtimeAttestation), false);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
@@ -545,10 +575,7 @@ test("scrolling back to the top is bounded when real input cannot move the page"
 });
 
 test("manifest generation remains canonical and captures every eligible view", () => {
-  // The shared worktree has an unpublished navigation edit; use the route projection
-  // generated from the committed main navigation source for this documentation-only lot.
-  const committedIndex = execFileSync("git", ["show", "HEAD:documentation/pages_site/INDEX.md"], { encoding: "utf8" });
-  const generated = buildCaptureManifest({ indexContent: committedIndex, navigationRoutes: captureManifest.sommaireDisplayedRoutes });
+  const generated = buildCaptureManifest();
   assert.deepEqual(generated, captureManifest);
   assert.equal(generated.routes.length, generated.summary.indexEntries);
   assert.equal(generated.summary.manualOwnerSurfaces, generated.routes.filter(({ classification }) => classification === "MANUAL_OWNER").length);
