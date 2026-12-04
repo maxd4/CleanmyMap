@@ -38,14 +38,19 @@ facilite la découverte; les fichiers réels et le checkout font foi.
   sur `main`. Reprendre aussi les commits publiables en attente,
   indépendamment de leur auteur. La publication Git ne dépend ni de `FULL`, ni
   d'une release, ni d'une couverture exhaustive.
-- Préserver les fichiers dirty étrangers et leur staging; ils seuls ne bloquent
-  pas un push indépendant. Garder les hooks de sécurité et d'intégrité actifs.
-- L'attribution du lot est automatique : les fichiers créés, modifiés ou
-  supprimés par l'agent lui appartiennent. Un fichier dirty préexistant non
-  touché reste étranger; s'il est modifié, préserver ses changements et valider
-  son contenu résultant complet. Git fournit la provenance des commits; aucune
-  déclaration d'owner ou confirmation n'est requise. Publier les commits locaux
-  en attente et synchroniser `origin/main` dès que possible.
+- Avant toute écriture Git, relever la base locale et distante, la branche,
+  l'arbre d'index et les changements staged, unstaged et untracked. Les
+  changements préexistants sont étrangers jusqu'à attribution au niveau des
+  hunks; modifier un fichier dirty ne transfère pas ses autres hunks.
+- Préserver les fichiers, hunks, index staged et fichiers untracked étrangers;
+  ils seuls ne bloquent pas un push indépendant. Construire chaque candidat
+  dans un `GIT_INDEX_FILE` isolé depuis `HEAD` avec le patch exact attribué,
+  incluant les opérations binaires et les deux chemins d'un renommage. Garder
+  les hooks de sécurité et d'intégrité actifs.
+- Chaque nouveau commit exige une intention préalable vérifiable. Publier les
+  commits conformes en attente avec `npm run publish:main`, qui synchronise
+  `origin/main` et vérifie les intentions de tous les commits. Ne jamais pousser
+  directement ni forcer l'historique; vérifier le SHA publié sur `origin/main`.
 
 ## Validation
 

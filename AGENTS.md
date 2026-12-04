@@ -15,6 +15,15 @@ Pour une recherche QMD importante, vérifier la fraîcheur de la collection et
 la rafraîchir seulement si elle a plus de 24 h ou si le checkout a beaucoup
 changé.
 
+`AGENTS.md` est l'unique autorité des règles universelles pour tous les agents
+et fournisseurs. `CHATGPT.md`, `documentation/development/GEMINI.md` et les
+skills spécialisées les complètent sans les remplacer ni les contredire.
+Avant toute réécriture, compression ou déplacement de règles, inventorier les
+obligations et vérifier leur conservation ou leur remplacement explicite; ne
+jamais supprimer silencieusement une protection. Tout assouplissement
+substantiel de sécurité, d'intégrité ou de publication exige une autorisation
+explicite du propriétaire.
+
 ## Règles de travail
 
 ### R01 — Développement produit par défaut
@@ -101,6 +110,15 @@ L'historique déjà présent sur `origin/main` est la frontière de transition,
 sans réécriture rétroactive. Le publisher vérifie aussi le fast-forward, les
 protections et le SHA effectivement envoyé.
 
+Au début de chaque lot Git, rafraîchir `origin/main` puis relever la racine,
+`HEAD`, `origin/main`, la branche, l'arbre de l'index et l'état porcelain des
+changements indexés, non indexés et non suivis. La base est le dernier état
+réconcilié avec `main`. Les modifications préexistantes restent étrangères
+jusqu'à attribution explicite au niveau des hunks; éditer un fichier dirty ne
+transfère pas son contenu préexistant. Avant chaque écriture, relire la version
+actuelle et vérifier qu'elle n'a pas changé depuis l'inspection; réconcilier
+seulement les hunks concernés.
+
 Un résultat `BLOCKED`, `PENDING` ou `NOT_RUN` d'une validation non impérative
 n'arrête ni le commit ni le push. Les défauts démontrés et pertinents sont
 corrigés avant publication; les échecs non impératifs hors lot sont rapportés
@@ -130,8 +148,13 @@ pas une publication indépendante.
 
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
 les fichiers non suivis; leur présence seule ne bloque jamais un push
-indépendant. Stager seulement les chemins attribués, de préférence avec
-l'index isolé décrit dans `scripts/AGENTS.md`. Ne jamais contourner hooks,
+indépendant. Construire chaque candidat dans l'index isolé décrit dans
+`scripts/AGENTS.md`; ne jamais utiliser l'index partagé comme source du lot.
+Attester les hunks exacts, y compris les opérations binaires, créations,
+suppression et renommages (chemins source et destination). Le commit doit
+correspondre exactement au parent, à l'arbre et aux chemins du candidat.
+Ne jamais pousser directement : utiliser le publisher canonique après le
+commit validé. Ne jamais contourner hooks,
 secrets, AuthN/AuthZ, RLS, intégrité des données ou protections concurrentes.
 La publication Git, l'intégration et la réception de release restent distinctes. Un
 push prouve seulement le SHA effectivement présent sur la branche distante.

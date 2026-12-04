@@ -83,13 +83,19 @@ précise les mécanismes propres aux scripts et hooks.
   `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE` identifient des contenus distincts;
   une preuve n'est réutilisable que si les entrées pertinentes correspondent.
 - Préserver les fichiers, hunks et index staged étrangers. Le candidat est
-  reconstruit dans un `GIT_INDEX_FILE` isolé depuis `HEAD` par application du
+  reconstruit dans un index isolé depuis `HEAD` (`GIT_INDEX_FILE`) par application du
   patch attribué; les hooks vérifient le scope et l'attestation exacts.
   `run_validation_mode --auto-publish` exige `--candidate-patch-file` contenant
   uniquement les hunks du lot; `--candidate-file` doit énumérer exactement les
   chemins réels de ce patch. Le fichier patch est une entrée locale, pas une
   preuve d'attribution à lui seul : il doit être construit à partir des
   modifications prévues après inspection des changements préexistants.
+- Les inventaires de chemins utilisent `--no-renames` afin qu’un renommage
+  soit explicitement représenté par la suppression du chemin source et la
+  création du chemin destination. Construire les patches avec `--binary
+  --full-index`; ils préservent les octets et les modes des binaires. Les
+  créations, suppressions et deux côtés de renommage restent tous dans le
+  scope et l’attestation du candidat.
 - Un lot fonctionnel conforme est commité et poussé immédiatement. Les hooks
   bloquent les invariants de sécurité/intégrité et les risques directs du lot;
   tests exhaustifs, coverage V8 et audits qualité non critiques sont transférés

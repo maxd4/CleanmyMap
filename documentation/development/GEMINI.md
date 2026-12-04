@@ -19,24 +19,10 @@ Ce document synthétise les repères d'environnement sans modifier aucune règle
 ## 2. Invariant de Workflow Git : `MAIN-ONLY / MULTI-WRITER`
 
 * **Travail direct sur `main`** dans le checkout canonique : ne jamais créer de branche locale, worktree ou clone alternatif pour des tâches ordinaires.
-* **Chaque lot validé doit être commité et poussé immédiatement sur `origin/main`** :
-  ```powershell
-  # 1. Validation ciblée
-  npm run typecheck -w apps/web
-  npm run test -w apps/web -- <motif>
-
-  # 2. Staging ciblé (ne jamais faire git add -A par commodité)
-  git add <fichiers-du-lot>
-
-  # 3. Commit structuré avec message conventionnel
-  git commit -m "type(scope): message court..."
-
-  # 4. Push fast-forward & convergence
-  git push origin main
-  git fetch origin main
-  git status  # doit être clean : ahead 0 / behind 0
-  ```
-* **Préservation des modifications préexistantes** : les fichiers modifiés hors de votre lot ne doivent jamais être écrasés ou restaurés arbitrairement.
+* **Établir la base avant toute écriture** : rafraîchir `origin/main`, puis relever la racine, la branche, `HEAD`, `origin/main`, l'arbre de l'index et l'état staged/unstaged/untracked. Les changements déjà présents sont étrangers jusqu'à attribution précise des hunks; éditer un fichier dirty ne transfère pas ses autres changements.
+* **Préserver le worktree et l'index partagés** : relire l'état actuel avant chaque écriture, appliquer uniquement les hunks du lot dans un `GIT_INDEX_FILE` isolé depuis `HEAD` et expliciter les chemins des créations, suppressions, binaires et renommages (source et destination). Ne pas utiliser `git add`, `git commit` ou `git push` directement pour publier un lot.
+* **Valider et publier chaque lot indépendant immédiatement** : exécuter les tests ciblés sur le candidat exact, le committer avec son intention préalable, puis utiliser exclusivement `npm run publish:main`. Le publisher synchronise `origin/main`, vérifie les intentions de tous les commits en attente, les protections et le fast-forward. Après publication, confirmer que le SHA commité est présent sur `origin/main`; des changements dirty étrangers n'empêchent pas cette convergence.
+* **Préserver l'historique** : ne pas réécrire ni forcer les mises à jour. Ne publier aucun commit dont l'attestation manque, est altérée ou ne correspond pas à ses parents, son arbre et son patch. Les commits historiques déjà publiés forment la frontière de transition.
 
 ---
 

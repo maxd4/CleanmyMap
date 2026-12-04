@@ -38,6 +38,17 @@ impératives restent celles des hooks et du publisher canonique. Pour toute
 preuve manquante, rapporter son statut, la cause concrète, les contrôles
 effectués et la preuve restant à obtenir. Préserver les fichiers dirty
 étrangers.
+
+### Publisher Git et intégrité des candidats
+
+Toute modification du publisher, des hooks ou de l'attestation Git doit être
+validée avec des dépôts Git temporaires minimaux, sans copier le dépôt complet
+CleanMyMap. Les tests couvrent les intentions absentes ou altérées, les parents
+et arbres obsolètes, les changements staged/unstaged étrangers, et les chemins
+de fichiers binaires, créations, suppressions et renommages (source et
+destination). Une correspondance de blob historique est un signal à examiner,
+pas une preuve automatique de régression. Vérifier également qu'un candidat
+non conforme est refusé avant toute mise à jour distante.
 ## Niveau de preuve et contrats exécutés
 
 Toujours distinguer :

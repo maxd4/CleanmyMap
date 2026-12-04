@@ -33,6 +33,11 @@ automatiquement dans un lot produit.
   poursuivre les lots indépendants. Ne jamais restaurer une version ancienne,
   supprimer une assertion pertinente ou réduire une protection pour obtenir un
   PASS artificiel.
+- Au début du lot, rafraîchir `origin/main` et relever `HEAD`, la branche,
+  l'arbre d'index, ainsi que les changements staged, unstaged et untracked.
+  Traiter les modifications préexistantes comme étrangères jusqu'à attribution
+  explicite de leurs hunks; modifier un fichier dirty ne transfère pas ses
+  autres changements.
 - Conserver les changements dirty étrangers et leur staging. Travailler sur les
   seuls chemins attribués, rester sur `main`, récupérer `origin/main` et
   synchroniser les commits conservés avec le publisher canonique avant push et
