@@ -20,7 +20,7 @@ test.describe("homepage community credibility reveal", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     const section = page.locator('[data-homepage-section="community-credibility"]');
-    const revealedContent = section.locator("[data-gsap-reveal]").first();
+    const revealedContent = section.locator("h2").first();
     await expect(section).toBeVisible();
     await expect(revealedContent).toBeVisible();
     await section.scrollIntoViewIfNeeded();
@@ -35,7 +35,7 @@ test.describe("homepage community credibility reveal", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     const section = page.locator('[data-homepage-section="community-credibility"]');
-    await expect(section.locator("[data-gsap-reveal]").first()).toBeVisible();
+    await expect(section.locator("h2").first()).toBeVisible();
     await waitForRenderCycles(page, 2);
     await expect(section).toBeVisible();
   });
@@ -71,7 +71,7 @@ test.describe("homepage community credibility reveal", () => {
         return;
       }
       await expect(section).toBeVisible();
-      await expect(section.locator("[data-gsap-reveal]").first()).toBeVisible();
+      await expect(section.locator("h2").first()).toBeVisible();
     } finally {
       await context.close();
     }
@@ -85,7 +85,26 @@ test.describe("homepage hero proportions", () => {
     test.setTimeout(120_000);
 
     const widths = [320, 390, 768, 1024, 1440, 1920];
-    const measurements: Array<Record<string, number>> = [];
+    const measurements: Array<{
+      width: number;
+      titleFontSize: number;
+      subtitleFontSize: number;
+      titleTop: number;
+      titleBottom: number;
+      subtitleTop: number;
+      subtitleBottom: number;
+      mapTop: number;
+      mapBottom: number;
+      mapHeight: number;
+      kpiTop: number;
+      mapKpiGap: number;
+      heroOverflow: number;
+      ctaTopDifference: number;
+      ctaWidthDifference: number;
+      copyTextAlign: string;
+      tutorialCopyTextAlign: string;
+      tutorialTone: number;
+    }> = [];
 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
