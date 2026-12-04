@@ -28,7 +28,10 @@ describe("action field roles contract", () => {
   });
 
   it("reads only active assignments and the pending transfer projection", async () => {
-    const assignmentQuery = { select: vi.fn(() => assignmentQuery), eq: vi.fn(() => assignmentQuery), order: vi.fn(() => assignmentQuery) };
+    const assignmentQuery = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
+    assignmentQuery.select.mockReturnValue(assignmentQuery);
+    assignmentQuery.eq.mockReturnValue(assignmentQuery);
+    assignmentQuery.order.mockReturnValue(assignmentQuery);
     assignmentQuery.order.mockImplementationOnce(() => assignmentQuery).mockImplementationOnce(() => assignmentQuery).mockResolvedValueOnce({ data: [{ id: "a1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" }], error: null });
     const transferQuery = { select: vi.fn(() => transferQuery), eq: vi.fn(() => transferQuery), order: vi.fn(() => transferQuery), limit: vi.fn().mockResolvedValue({ data: [{ id: "t1", status: "pending" }], error: null }) };
     const supabase = { from: vi.fn((table: string) => table === "action_field_role_assignments" ? assignmentQuery : transferQuery) } as never;
