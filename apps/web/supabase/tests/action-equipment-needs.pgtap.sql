@@ -193,7 +193,30 @@ select throws_ok($test$ select public.set_action_equipment_commitment('00000000-
 select is((select count(*)::integer from public.action_equipment_commitments where need_id='00000000-0000-4000-8000-000000000852'), 0, 'denied inactive promise creates no commitment row');
 
 select lives_ok($test$ select public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851','equipment-volunteer-c',2) $test$,'public volunteer can promise before action cancellation');
-update public.actions set status='cancelled', cancelled_at=now() where id='00000000-0000-4000-8000-000000000843';
+-- PROOF_PHASE=equipment.action_cancellation
+ do $cancellation$
+ declare
+   v_rows integer;
+   v_sqlstate text;
+   v_constraint text;
+   v_context text;
+   v_routine text;
+ begin
+   update public.actions set status='cancelled', cancelled_at=now()
+   where id='00000000-0000-4000-8000-000000000843';
+   get diagnostics v_rows = row_count;
+   if v_rows <> 1 then
+     raise exception using errcode = 'P0001',
+       message = format('PROOF_PHASE=equipment.action_cancellation SQLSTATE=P0001 PROOF_CONSTRAINT=action_rows PROOF_ROUTINE=fixture_update; affected_rows=%s', v_rows);
+   end if;
+ exception when others then
+   get stacked diagnostics v_sqlstate = returned_sqlstate, v_constraint = constraint_name, v_context = pg_exception_context;
+   v_routine := coalesce((regexp_match(v_context, 'PL/pgSQL function ([^ (]+)'))[1], 'fixture_update');
+   raise exception using errcode = v_sqlstate,
+     message = format('PROOF_PHASE=equipment.action_cancellation SQLSTATE=%s PROOF_CONSTRAINT=%s PROOF_ROUTINE=%s',
+       v_sqlstate, coalesce(v_constraint, 'none'), v_routine);
+ end;
+ $cancellation$;
 select ok(not exists(select 1 from public.action_equipment_commitments where action_id='00000000-0000-4000-8000-000000000843' and cancelled_at is null and quantity>0), 'cancelling an action withdraws every active promise');
 select throws_ok($test$ select public.set_action_equipment_commitment('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851','equipment-volunteer-d',1) $test$,'42501','action_equipment_commitment_access_denied','cancelled action denies new promises');
 
