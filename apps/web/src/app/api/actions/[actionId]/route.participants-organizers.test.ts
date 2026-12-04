@@ -214,6 +214,7 @@ describe("PATCH /api/actions/:actionId — participants et organisateurs", () =>
 
     expect(response.status).toBe(200);
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ organizer_name: "Compte A" }));
+    expect(updateMock).not.toHaveBeenCalledWith(expect.objectContaining({ volunteers_count: 0 }));
     expect(syncActionOrganizersMock).not.toHaveBeenCalled();
   });
 
@@ -241,7 +242,7 @@ describe("PATCH /api/actions/:actionId — participants et organisateurs", () =>
     expect(syncActionOrganizersMock).not.toHaveBeenCalled();
   });
 
-  it("allows a descriptive spontaneous pseudo on a non-final pre-action PATCH", async () => {
+  it("does not let a preparation editor change spontaneous organizer identity", async () => {
     loadActionByIdMock.mockResolvedValueOnce(createPatchAction({
       organizer_type: "spontaneous",
       organizer_id: null,
@@ -253,19 +254,12 @@ describe("PATCH /api/actions/:actionId — participants et organisateurs", () =>
     const response = await patchAction({
       organizerName: "Nouveau pseudo descriptif",
       preparationData: {
-        organizerReferenceStatus: "referenced",
         safetyInstructions: "Rester sur le chemin balisé",
       },
     });
 
-    expect(response.status).toBe(200);
-    expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({
-      organizer_name: "Nouveau pseudo descriptif",
-      preparation_data: expect.objectContaining({
-        organizerReferenceStatus: "declared_unreferenced",
-        safetyInstructions: "Rester sur le chemin balisé",
-      }),
-    }));
+    expect(response.status).toBe(403);
+    expect(updateMock).not.toHaveBeenCalled();
   });
 
   it("rejects a spontaneous finalization without a real organizer account", async () => {

@@ -186,14 +186,18 @@ export async function preparePatchMutation({
   if (nextOrganizerType === "spontaneous") {
     const sourcePreparation = parsedBody.preparationData ?? (current.preparation_data as ActionUpdateInput["preparationData"] | null) ?? {};
     const legacyTotal = parsedBody.volunteersCount ?? current.volunteers_count;
+    const sourceRelations = sourcePreparation.organizationalRelations as Record<string, unknown> | null | undefined;
+    const hasExplicitParticipantCount = typeof legacyTotal === "number"
+      || typeof sourceRelations?.primaryExpectedParticipants === "number"
+      || typeof sourceRelations?.independentExpectedParticipants === "number"
+      || (Array.isArray(sourceRelations?.coorganizers) && sourceRelations.coorganizers.length > 0);
     const relations = normalizeActionOrganizationalRelationsForFrame(nextOrganizerType, sourcePreparation.organizationalRelations, legacyTotal);
     const total = resolveActionExpectedParticipants({ legacyTotal, relations }).total;
     parsedBody = {
       ...parsedBody,
       organizerId: null,
-      organizerName: "",
       preparationData: { ...sourcePreparation, organizationalRelations: relations },
-      ...(total !== undefined ? { volunteersCount: total } : {}),
+      ...(total !== undefined && hasExplicitParticipantCount ? { volunteersCount: total } : {}),
     };
   }
 
