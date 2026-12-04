@@ -40,10 +40,6 @@ test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence
     repositoryRoot: root,
     remoteSha: baseSha,
     candidateSha,
-    runGitCommand: (args) => {
-      const result = execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-      return { status: 0, stdout: result, stderr: "" };
-    },
   });
   assert.equal(inventory.length, 1);
   assert.deepEqual(inventory[0].changedPaths, ["lot.md"]);
@@ -69,10 +65,6 @@ test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence
     repositoryRoot: root,
     remoteSha: baseSha,
     candidateSha,
-    runGitCommand: (args) => {
-      const result = execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-      return { status: 0, stdout: result, stderr: "" };
-    },
   }));
 });
 
@@ -86,8 +78,7 @@ test("publisher rejects a commit whose pre-commit intent is absent", (t) => {
   const base = git(root, ["rev-parse", "HEAD"]);
   fs.writeFileSync(path.join(root, "reports-README.md"), "concurrent hunk\n"); git(root, ["add", "."]); git(root, ["commit", "--quiet", "-m", "unassigned prior writer"]);
   const candidate = git(root, ["rev-parse", "HEAD"]);
-  const runGitCommand = (args) => { try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }), stderr: "" }; } catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; } };
-  assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: base, candidateSha: candidate, runGitCommand }), /PUBLISH_ATTRIBUTION_MISSING/);
+  assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: base, candidateSha: candidate }), /PUBLISH_ATTRIBUTION_MISSING/);
   assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: candidate }), null, "verification must not fabricate post-commit provenance");
 });
 

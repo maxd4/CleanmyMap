@@ -245,7 +245,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   recoverPostCommitAttribution();
 }
 
-export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, runGitCommand, repositoryRoot = process.cwd() }) {
+export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, runGitCommand = (args) => runGitResult(repositoryRoot, args), repositoryRoot = process.cwd() }) {
   const commitsResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
   if (commitsResult.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate the commits being published.");
   const inventory = [];
