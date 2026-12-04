@@ -7,7 +7,6 @@ import {
   STORAGE_KEYS,
   THEMES,
 } from "@/lib/ui/preferences";
-import Script from "next/script";
 
 const DISPLAY_MODE_INITIALIZER_SCRIPT = `(() => {
   const localeFallback = ${JSON.stringify(DEFAULT_LOCALE)};
@@ -38,9 +37,8 @@ const DISPLAY_MODE_INITIALIZER_SCRIPT = `(() => {
 
 export function DisplayModeInitializer() {
   return (
-    <Script
+    <script
       id="cleanmymap-display-mode-initializer"
-      strategy="beforeInteractive"
       dangerouslySetInnerHTML={{ __html: DISPLAY_MODE_INITIALIZER_SCRIPT }}
     />
   );

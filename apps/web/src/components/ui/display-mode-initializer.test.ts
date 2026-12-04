@@ -22,20 +22,18 @@ function runInitializer(values: Record<string, string | null>) {
 }
 
 describe("display mode initializer", () => {
-  it("renders both early initializers through Next Script without raw script children", () => {
+  it("renders both early initializers as inline scripts before the application content", () => {
     const display = DisplayModeInitializer();
     const capture = CaptureModeInitializer();
 
-    expect(display.type).not.toBe("script");
+    expect(display.type).toBe("script");
     expect(display.props).toMatchObject({
       id: "cleanmymap-display-mode-initializer",
-      strategy: "beforeInteractive",
       dangerouslySetInnerHTML: { __html: DISPLAY_MODE_INITIALIZER_SCRIPT },
     });
-    expect(capture.type).not.toBe("script");
+    expect(capture.type).toBe("script");
     expect(capture.props).toMatchObject({
       id: "cleanmymap-capture-mode-initializer",
-      strategy: "beforeInteractive",
       dangerouslySetInnerHTML: { __html: CAPTURE_MODE_INITIALIZER_SCRIPT },
     });
   });

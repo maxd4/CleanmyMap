@@ -18,7 +18,6 @@ export function PrivateActionCodeJoinDialog({ fr, onClose }: { fr: boolean; onCl
   useEffect(() => {
     if (!action) return;
     let active = true;
-    setShareConsentLoading(true);
     void fetch(`/api/actions/${encodeURIComponent(action.id)}/demographic-share-consent`, { cache: "no-store" }).then(async (response) => {
       if (!response.ok) return;
       const payload = await response.json() as { enabled?: boolean };
@@ -33,6 +32,7 @@ export function PrivateActionCodeJoinDialog({ fr, onClose }: { fr: boolean; onCl
       const response = await fetch("/api/actions/private-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
       const body = await response.json();
       if (!response.ok || !body?.action) throw new Error(body?.error ?? (fr ? "Code invalide ou action indisponible." : "Invalid code or unavailable action."));
+      setShareConsentLoading(true);
       setAction(body.action as PrivateActionPreview);
     } catch (error) { setMessage(error instanceof Error ? error.message : (fr ? "Une erreur est survenue." : "An error occurred.")); }
     finally { setBusy(false); }

@@ -118,6 +118,8 @@ function isDuplicate(left: GeoAddressSuggestion, right: GeoAddressSuggestion): b
 }
 
 export function getLocalGeoAddressSuggestions(_query: string, _limit: number): GeoAddressSuggestion[] {
+  void _query;
+  void _limit;
   return [];
 }
 

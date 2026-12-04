@@ -346,10 +346,7 @@ async function resolveStandardActionContext(params: {
   return { payload: resolvedPayload, organizerResolution, participantResolution };
 }
 
-function resolveOrganizerRequirement(
-  _payload: CreateActionPayload,
-  _organizerResolution: OrganizerResolution,
-) {
+function resolveOrganizerRequirement() {
   return "optional" as const;
 }
 
@@ -369,7 +366,7 @@ async function createPersistedAction(params: {
       userId: params.userId,
       payload: params.payload,
       organizers: params.organizerResolution.organizers,
-      organizerRequirement: resolveOrganizerRequirement(params.payload, params.organizerResolution),
+      organizerRequirement: resolveOrganizerRequirement(),
       manualParticipants: params.participantResolution.participants,
       status: "pending",
       clientRequestId: params.idempotencyKey,

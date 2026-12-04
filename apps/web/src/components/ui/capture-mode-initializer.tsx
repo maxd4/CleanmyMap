@@ -1,5 +1,3 @@
-import Script from "next/script";
-
 export const CAPTURE_MODE_QUERY_PARAM = "cmmCapture";
 export const CAPTURE_MODE_QUERY_VALUE = "1";
 
@@ -21,9 +19,8 @@ export const CAPTURE_MODE_INITIALIZER_SCRIPT = `(() => {
 
 export function CaptureModeInitializer() {
   return (
-    <Script
+    <script
       id="cleanmymap-capture-mode-initializer"
-      strategy="beforeInteractive"
       dangerouslySetInnerHTML={{ __html: CAPTURE_MODE_INITIALIZER_SCRIPT }}
     />
   );
