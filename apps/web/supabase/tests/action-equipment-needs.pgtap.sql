@@ -153,7 +153,8 @@ declare
   v_routine text;
 begin
   update public.organization_memberships set state='revoked'
-  where organization_id='00000000-0000-4000-8000-000000000842' and clerk_user_id='equipment-org-owner';
+  where organization_id=(select id from public.organizations where partner_entry_id='test-equipment-org')
+    and clerk_user_id='equipment-org-owner';
   get diagnostics v_rows = row_count;
   if v_rows <> 1 then
     raise exception using errcode = 'P0001',
@@ -172,7 +173,8 @@ select is((select m.state || ':' || c.quantity::text
   from public.organization_memberships m
   join public.action_equipment_commitments c on c.action_id='00000000-0000-4000-8000-000000000845'
     and c.need_id='00000000-0000-4000-8000-000000000854' and c.volunteer_clerk_id='equipment-org-owner'
-  where m.organization_id='00000000-0000-4000-8000-000000000842' and m.clerk_user_id='equipment-org-owner'),
+  where m.organization_id=(select id from public.organizations where partner_entry_id='test-equipment-org')
+    and m.clerk_user_id='equipment-org-owner'),
   'revoked:1', 'membership revocation persists and the denied internal promise leaves its previous value unchanged');
 
 select is((select (public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',2,4,'equipment-manager')).received_quantity), 4, 'action creator records and receives the new receipt quantity');
