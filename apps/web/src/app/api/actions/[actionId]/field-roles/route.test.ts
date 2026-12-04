@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireActionRequestAccessMock = vi.hoisted(() => vi.fn());
-const resolveActionFieldRoleAccessMock = vi.hoisted(() => vi.fn());
 const loadActionFieldRoleStateMock = vi.hoisted(() => vi.fn());
 const replaceActionFieldRolesMock = vi.hoisted(() => vi.fn());
 const readActionRegistrationRecordMock = vi.hoisted(() => vi.fn());
 const loadActionParticipationReviewsMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: requireActionRequestAccessMock }));
+const resolveActionFieldRoleAccessMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/actions/field-roles-http", () => ({ resolveActionFieldRoleAccess: resolveActionFieldRoleAccessMock }));
 vi.mock("@/lib/actions/field-roles", () => ({
-  ACTION_FIELD_ROLE_OPTIONS: [{ code: "group_lead", label: "Responsable", description: "Coordination" }],
-  isActionFieldRoleCode: (value: string) => value === "group_lead",
+  ACTION_FIELD_ROLE_OPTIONS: [{ code: "cigarette_bag_lead", label: "Responsable", description: "Coordination" }],
+  isActionFieldRoleCode: (value: string) => value === "cigarette_bag_lead",
   normalizeActionFieldRoleCodes: (values: string[]) => [...new Set(values)],
   loadActionFieldRoleState: loadActionFieldRoleStateMock,
   replaceActionFieldRoles: replaceActionFieldRolesMock,
@@ -63,14 +63,14 @@ describe("/api/actions/[actionId]/field-roles", () => {
 
   it("lets a confirmed volunteer replace only their own roles through the RPC", async () => {
     const { PUT } = await import("./route");
-    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ roleCodes: ["group_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
+    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ roleCodes: ["cigarette_bag_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
     expect(response.status).toBe(200);
-    expect(replaceActionFieldRolesMock).toHaveBeenCalledWith({}, { actionId: "action-1", userId: "volunteer-1", roleCodes: ["group_lead"], actorId: "volunteer-1" });
+    expect(replaceActionFieldRolesMock).toHaveBeenCalledWith({}, { actionId: "action-1", userId: "volunteer-1", roleCodes: ["cigarette_bag_lead"], actorId: "volunteer-1" });
   });
 
   it("prevents a volunteer from targeting another confirmed account", async () => {
     const { PUT } = await import("./route");
-    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ userId: "other-user", roleCodes: ["group_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
+    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ userId: "other-user", roleCodes: ["cigarette_bag_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
     expect(response.status).toBe(403);
     expect(replaceActionFieldRolesMock).not.toHaveBeenCalled();
   });
@@ -79,7 +79,7 @@ describe("/api/actions/[actionId]/field-roles", () => {
     resolveActionFieldRoleAccessMock.mockResolvedValue({ ...baseAccess, isManager: true });
     readActionRegistrationRecordMock.mockResolvedValue({ registration_status: "pending" });
     const { PUT } = await import("./route");
-    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ userId: "pending-user", roleCodes: ["group_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
+    const response = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ userId: "pending-user", roleCodes: ["cigarette_bag_lead"] }) }), { params: Promise.resolve({ actionId: "action-1" }) });
     expect(response.status).toBe(409);
     expect(replaceActionFieldRolesMock).not.toHaveBeenCalled();
   });

@@ -31,10 +31,10 @@ let host: HTMLDivElement;
 let root: Root;
 let mutate: ReturnType<typeof vi.fn<(...args: [Omit<AttendanceRegistryMutationRequest, "requestId">]) => Promise<void>>>;
 
-function render(people = [entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b"), entry("i", "Inès")], teams = [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])] as ActionAttendanceTeamSnapshot[]) {
+function render(people = [entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b"), entry("i", "Inès")], teams = [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])] as ActionAttendanceTeamSnapshot[], expectedTeamCount = 2) {
   mutate = vi.fn(async () => undefined);
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  act(() => root.render(<ActionAttendanceTeamsEditor entries={people} teams={teams} structures={structures} expectedTeamCount={2} participantTotal={people.length} busyKey={null} onMutate={async (request) => { await mutate(request); }} />));
+  act(() => root.render(<ActionAttendanceTeamsEditor entries={people} teams={teams} structures={structures} expectedTeamCount={expectedTeamCount} participantTotal={people.length} busyKey={null} onMutate={async (request) => { await mutate(request); }} />));
   return host;
 }
 
@@ -59,6 +59,17 @@ describe("ActionAttendanceTeamsEditor", () => {
     expect(mounted.textContent).toContain("Association A");
     expect(mounted.textContent).toContain("Association B");
     expect(mounted.textContent).toContain("À titre individuel");
+  });
+
+  it("previews and confirms a zero-team distribution for an existing roster", async () => {
+    const mounted = render(undefined, [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])], 0);
+    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Préparer l’aperçu") ?? null);
+    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Confirmer la répartition") ?? null);
+    expect(mutate).toHaveBeenLastCalledWith({
+      operation: "auto_distribute",
+      teamCount: 0,
+      expectedRevisions: [{ teamId: "one", revision: 1 }, { teamId: "two", revision: 1 }],
+    });
   });
 
   it("offers an accessible keyboard exchange control and sends one atomic revision-checked swap", async () => {
@@ -104,6 +115,7 @@ describe("ActionAttendanceTeamsEditor", () => {
     expect(mounted.querySelector('[aria-label="Coorganisateur"]')).not.toBeNull();
     const menu = mounted.querySelector<HTMLDetailsElement>('details summary[aria-label="Responsabilités de Alice"]')!;
     await act(async () => { menu.open = true; await Promise.resolve(); });
+    expect(mounted.querySelector<HTMLInputElement>('input[aria-label="Coorganisateur — Alice"]')?.checked).toBe(true);
     const role = mounted.querySelector<HTMLInputElement>('input[aria-label="Référent pesée — Alice"]')!;
     await act(async () => { role.click(); await Promise.resolve(); });
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ operation: "field_roles_set", entryId: "a", expectedRevision: 1, roleCodes: ["equipment_lead", "weighing_lead"] }));

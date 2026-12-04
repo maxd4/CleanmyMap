@@ -1,4 +1,5 @@
 import { getCurrentUserIdentity } from "@/lib/authz";
+import { validationErrorResponse } from "@/lib/http/api-errors";
 import { resolveActionOrganizers } from "@/lib/actions/participation/organizers";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionRow } from "@/types/database";
