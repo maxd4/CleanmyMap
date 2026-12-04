@@ -177,14 +177,14 @@ test("late auth, join persistence, idempotence, leave and reread", async ({ page
 
   await page.goto("/sections/rejoindre-un-formulaire");
   const card = groupJoinCard(page);
-  await expect(card.getByRole("button", { name: "Demander à participer" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Demander à s'inscrire" })).toBeVisible();
 
   const joinResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     new URL(response.url()).pathname === "/api/actions/group-join",
   );
-  await card.getByRole("button", { name: "Demander à participer" }).click();
-  const dialog = page.getByRole("dialog", { name: "Confirmer cette participation ?" });
+  await card.getByRole("button", { name: "Demander à s'inscrire" }).click();
+  const dialog = page.getByRole("dialog", { name: "Confirmer cette inscription ?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
   const joinResponse = await joinResponsePromise;

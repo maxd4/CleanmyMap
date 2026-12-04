@@ -1,6 +1,8 @@
 -- PostgreSQL behavior for private equipment promises, organizer receipts,
 -- visibility gates, cancellation, stale revisions and authorization revocation.
 begin;
+-- Keep pgTAP functions visible in the proof session only; production RPCs retain their own configured search_path.
+set local search_path = pgtap, extensions, public;
 select plan(60);
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"equipment-needs-proof"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
@@ -35,36 +37,84 @@ select lives_ok($test$ select public.bootstrap_organization(
   'test-equipment-org', 'equipment-org-ref', 'equipment-org-owner', '00000000-0000-4000-8000-000000000842'
 ) $test$,'verified organization fixture uses the canonical bootstrap transaction');
 
-select lives_ok($test$ insert into public.actions(
+-- PROOF_PHASE=equipment.fixture_setup
+do $fixture$
+declare
+  v_sqlstate text;
+  v_constraint text;
+  v_context text;
+  v_routine text;
+begin
+  insert into public.actions(
   id, created_by_clerk_id, action_date, event_start_time, event_start_at, published_at,
   moderation_visibility, review_state, status, action_phase, access_mode,
   organizer_type, organizer_id, location_label, latitude, longitude, volunteers_count, duration_minutes
 ) values
-  ('00000000-0000-4000-8000-000000000843', 'equipment-manager', current_date + 10, time '12:00', now() + interval '10 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-manager', 'Equipment public A', 48.85, 2.35, 2, 60),
-  ('00000000-0000-4000-8000-000000000844', 'equipment-invite-owner', current_date + 11, time '12:00', now() + interval '11 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'invite_link', 'individual', 'equipment-invite-owner', 'Equipment invite B', 48.86, 2.36, 2, 60),
+  ('00000000-0000-4000-8000-000000000843', 'equipment-manager', current_date + 10, time '12:00', now() + interval '10 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'spontaneous', null, 'Equipment public A', 48.85, 2.35, 2, 60),
+  ('00000000-0000-4000-8000-000000000844', 'equipment-invite-owner', current_date + 11, time '12:00', now() + interval '11 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'invite_link', 'spontaneous', null, 'Equipment invite B', 48.86, 2.36, 2, 60),
   ('00000000-0000-4000-8000-000000000845', 'equipment-internal-creator', current_date + 12, time '12:00', now() + interval '12 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'internal', 'company', 'equipment-org-ref', 'Equipment internal C', 48.87, 2.37, 2, 60),
-  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'individual', 'equipment-unrelated-creator', 'Equipment organizer D', 48.88, 2.38, 2, 60);
-insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
-select '00000000-0000-4000-8000-000000000845', o.id, 'equipment-org-owner'
-from public.organizations o where o.partner_entry_id = 'test-equipment-org'
-$test$,'Actions and organization link fixture rows insert');
-select lives_ok($test$ insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
-values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false) $test$,'co-organizer ownership fixture inserts');
+  ('00000000-0000-4000-8000-000000000846', 'equipment-unrelated-creator', current_date + 13, time '12:00', now() + interval '13 days', now(), 'visible', 'not_required', 'approved', 'pre_action', 'public', 'spontaneous', null, 'Equipment organizer D', 48.88, 2.38, 2, 60);
+  insert into public.action_organizations(action_id, organization_id, linked_by_clerk_id)
+  select '00000000-0000-4000-8000-000000000845', o.id, 'equipment-org-owner'
+  from public.organizations o where o.partner_entry_id = 'test-equipment-org';
+  insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
+  values ('00000000-0000-4000-8000-000000000846', 'equipment-coorganizer', 'Equipment co-organizer', false);
+exception when others then
+  get stacked diagnostics v_sqlstate = returned_sqlstate, v_constraint = constraint_name, v_context = pg_exception_context;
+  v_routine := coalesce((regexp_match(v_context, 'PL/pgSQL function ([^ (]+)'))[1], 'unknown');
+  raise exception using errcode = v_sqlstate,
+    message = format('PROOF_PHASE=equipment.fixture_setup SQLSTATE=%s PROOF_CONSTRAINT=%s PROOF_ROUTINE=%s',
+      v_sqlstate, coalesce(v_constraint, 'none'), v_routine);
+end;
+$fixture$;
 
-select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+select ok((select count(*) = 4
+  and bool_and(organizer_type = 'spontaneous' and organizer_id is null) filter (where id in (
+    '00000000-0000-4000-8000-000000000843', '00000000-0000-4000-8000-000000000844', '00000000-0000-4000-8000-000000000846'
+  ))
+  and exists (select 1 from public.actions where id = '00000000-0000-4000-8000-000000000845' and organizer_type = 'company' and organizer_id = 'equipment-org-ref')
+  and exists (select 1 from public.action_organizations ao join public.organizations o on o.id = ao.organization_id
+    where ao.action_id = '00000000-0000-4000-8000-000000000845' and o.partner_entry_id = 'test-equipment-org')
+  from public.actions where id in (
+    '00000000-0000-4000-8000-000000000843', '00000000-0000-4000-8000-000000000844',
+    '00000000-0000-4000-8000-000000000845', '00000000-0000-4000-8000-000000000846'
+  )), 'all action fixtures and the company organization link persist with canonical organizer data');
+select is((select count(*)::integer from public.action_organizers where action_id = '00000000-0000-4000-8000-000000000846' and organizer_clerk_id = 'equipment-coorganizer'), 1, 'co-organizer fixture row persists');
+
+-- PROOF_PHASE=equipment.need_projection
+do $projection$
+declare
+  v_sqlstate text;
+  v_constraint text;
+  v_context text;
+  v_routine text;
+begin
+  update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000851','catalogKey','glovesPairs','quantity',8),
   jsonb_build_object('id','00000000-0000-4000-8000-000000000852','catalogKey','garbageBags','quantity',4)
-)) where id = '00000000-0000-4000-8000-000000000843' $test$,'public preparation equipment fixture projects needs');
-select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+  )) where id = '00000000-0000-4000-8000-000000000843';
+  update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000853','catalogKey','grabbers','quantity',3)
-)) where id = '00000000-0000-4000-8000-000000000844' $test$,'invite preparation equipment fixture projects needs');
-select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+  )) where id = '00000000-0000-4000-8000-000000000844';
+  update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000854','catalogKey','highVisibilityVests','quantity',2)
-)) where id = '00000000-0000-4000-8000-000000000845' $test$,'internal preparation equipment fixture projects needs');
-select lives_ok($test$ update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
+  )) where id = '00000000-0000-4000-8000-000000000845';
+  update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000855','catalogKey','cigaretteButtBags','quantity',2)
-)) where id = '00000000-0000-4000-8000-000000000846' $test$,'co-organizer preparation equipment fixture projects needs');
+  )) where id = '00000000-0000-4000-8000-000000000846';
+exception when others then
+  get stacked diagnostics v_sqlstate = returned_sqlstate, v_constraint = constraint_name, v_context = pg_exception_context;
+  v_routine := coalesce((regexp_match(v_context, 'PL/pgSQL function ([^ (]+)'))[1], 'unknown');
+  raise exception using errcode = v_sqlstate,
+    message = format('PROOF_PHASE=equipment.need_projection SQLSTATE=%s PROOF_CONSTRAINT=%s PROOF_ROUTINE=%s',
+      v_sqlstate, coalesce(v_constraint, 'none'), v_routine);
+end;
+$projection$;
 
+select is((select count(*)::integer from public.action_equipment_needs where action_id='00000000-0000-4000-8000-000000000843' and active), 2, 'public preparation projects both active equipment need rows');
+select is((select count(*)::integer from public.action_equipment_needs where action_id='00000000-0000-4000-8000-000000000844' and active and id='00000000-0000-4000-8000-000000000853' and requested_quantity=3), 1, 'invite preparation persists its active need');
+select is((select count(*)::integer from public.action_equipment_needs where action_id='00000000-0000-4000-8000-000000000845' and active and id='00000000-0000-4000-8000-000000000854' and requested_quantity=2), 1, 'internal company preparation persists its active need');
+select is((select count(*)::integer from public.action_equipment_needs where action_id='00000000-0000-4000-8000-000000000846' and active and id='00000000-0000-4000-8000-000000000855' and requested_quantity=2), 1, 'co-organizer preparation persists its active need');
 select is((select requested_quantity from public.action_equipment_needs where id='00000000-0000-4000-8000-000000000851'), 8, 'action preparation creates a persisted equipment need');
 update public.actions set preparation_data = jsonb_build_object('equipmentNeeds', jsonb_build_array(
   jsonb_build_object('id','00000000-0000-4000-8000-000000000851','catalogKey','glovesPairs','quantity',9),

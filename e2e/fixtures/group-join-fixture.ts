@@ -38,13 +38,21 @@ export async function assertGroupJoinFixtureIsPresent(): Promise<void> {
 }
 
 export async function cleanupGroupJoinFixtureParticipants(): Promise<void> {
+  await assertGroupJoinFixtureIsPresent();
   const { url, serviceRoleKey } = requireLocalEnvironment();
   const client = createClient(url, serviceRoleKey, { auth: { persistSession: false } });
-  const result = await client
+  const registrations = await client
+    .from("action_registrations")
+    .delete()
+    .eq("action_id", GROUP_JOIN_FIXTURE_ID);
+  if (registrations.error) {
+    throw new Error(`Unable to clean local group-join fixture registrations: ${registrations.error.message}`);
+  }
+  const participants = await client
     .from("action_participants")
     .delete()
     .eq("action_id", GROUP_JOIN_FIXTURE_ID);
-  if (result.error) {
-    throw new Error(`Unable to clean local group-join fixture participants: ${result.error.message}`);
+  if (participants.error) {
+    throw new Error(`Unable to clean local group-join fixture participants: ${participants.error.message}`);
   }
 }
