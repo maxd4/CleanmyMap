@@ -52,6 +52,19 @@ test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence
   assert.equal(inventory[0].patchSha256.length, 64);
   assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: candidateSha }).treeSha, git(root, ["rev-parse", `${candidateSha}^{tree}`]));
 
+  const commonDir = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  const attestationPath = path.join(commonDir, "cleanmymap-commit-attribution", "attestations", `${candidateSha}.json`);
+  const attestation = JSON.parse(fs.readFileSync(attestationPath, "utf8"));
+  assert.doesNotThrow(() => finalizeCommitAttribution({
+    repositoryRoot: root,
+    commitSha: candidateSha,
+    parentSha: baseSha,
+    treeSha: git(root, ["rev-parse", `${candidateSha}^{tree}`]),
+    files: ["lot.md"],
+    intentId: attestation.intentId,
+    evidence: attestation.evidence,
+  }), "interrupted attestation finalization must be safely repeatable");
+
   assert.doesNotThrow(() => verifyPublishedCommitAttributions({
     repositoryRoot: root,
     remoteSha: baseSha,

@@ -33,8 +33,8 @@ function writeAtomicJson(root, name, record) {
     catch (error) {
       if (error?.code !== "EEXIST") throw error;
       const existing = JSON.parse(fs.readFileSync(target, "utf8"));
-      const { recordedAt: _existingAt, ...existingIdentity } = existing;
-      const { recordedAt: _recordedAt, ...recordIdentity } = record;
+      const { recordedAt: _existingAt, attestedAt: _existingAttestedAt, ...existingIdentity } = existing;
+      const { recordedAt: _recordedAt, attestedAt: _recordAttestedAt, ...recordIdentity } = record;
       if (JSON.stringify(existingIdentity) !== JSON.stringify(recordIdentity)) throw new Error("PUBLISH_ATTRIBUTION_COLLISION: shared queue record differs.");
     }
   } finally {
