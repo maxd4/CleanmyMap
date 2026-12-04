@@ -1,5 +1,9 @@
 # Nouvelle compétition SPOGOMI
 
+```capture-plan
+{"sessionProfile":"admin","sessionRequirement":"authenticated","businessAuthorization":"requireAdminAccess() permits active admin and max capability","additionalAccessScenarios":[{"sessionProfile":"max","expected":"requireAdminAccess() grants admin page access","businessAuthorization":"active max capability"}],"views":[{"id":"creation-form","kind":"protected-form","expectedAccess":"authorized role","expectedRole":"admin","dom":{"selector":"main","text":"Nouvelle compétition"}},{"id":"creation-form-max","kind":"protected-form","sessionProfile":"max","expectedRole":"max","expectedAccess":"authorized role","dom":{"selector":"main","text":"Nouvelle compétition"}}]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/spogomi/nouveau`

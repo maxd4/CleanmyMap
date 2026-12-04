@@ -1,5 +1,9 @@
 # Événement SPOGOMI
 
+```capture-plan
+{"businessRequirements":["publishedPublicEvent"],"views":[{"id":"public-event","kind":"default","sessionProfile":"anonymous","expectedAccess":"public","dom":{"selector":"main","text":"SPOGOMI"}}]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/spogomi/[eventSlug]`

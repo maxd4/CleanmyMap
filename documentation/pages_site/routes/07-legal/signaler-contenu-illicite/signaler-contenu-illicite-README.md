@@ -42,3 +42,7 @@ déclarant de qualifier juridiquement parfaitement les faits.
 - tests de persistance avant notification et de tolérance à une panne email ;
 - tests de lecture creator inbox, de décision admin, d'audit et d'absence de mutation publique ;
 - migration Supabase avec RLS service-only et audit de sécurité.
+
+## Accès contextuel
+
+La page est accessible depuis le volet Informations du footer global.

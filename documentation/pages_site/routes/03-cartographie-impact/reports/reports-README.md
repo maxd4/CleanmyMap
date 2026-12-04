@@ -2,6 +2,10 @@
 
 Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore proposées (`PLAN`) et les liens historiques (`COMPATIBILITY`). Le runtime et ses tests priment sur toute formulation documentaire.
 
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated","views":[{"id":"generation","kind":"tab","query":{"tab":"generation"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Onglets des rapports\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=generation"},"text":"Génération"}},{"id":"analysis-summary","kind":"tab","query":{"tab":"analysis"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Onglets des rapports\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=analysis"},"text":"Analyse"}},{"id":"analysis-detail","kind":"detail-state","query":{"tab":"analysis","detail":"1"},"expectedRole":"benevole","dom":{"selector":"#reports-analysis-title","text":"Analyse des résultats"}},{"id":"my-files","kind":"section-state","query":{"tab":"files"},"sessionProfile":"benevole","expectedRole":"benevole","businessRequirements":["reportHistoryOwnerFixture"],"dom":{"selector":"summary a[aria-expanded=\"true\"]","text":"Mes fichiers"}},{"id":"public-library","kind":"section-state","query":{"tab":"library"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"summary a[aria-expanded=\"true\"]","text":"Tous les fichiers"}},{"id":"ai-footprint","kind":"tab","query":{"tab":"empreinte-ia"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"nav[aria-label=\"Onglets des rapports\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=empreinte-ia"},"text":"Mon empreinte IA"}},{"id":"service-quotas","kind":"tab","query":{"tab":"quotas"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"nav[aria-label=\"Onglets des rapports\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=quotas"},"text":"Quotas des services"}}]}
+```
+
 ## `CURRENT`
 
 - **Navigation `/reports` :** quatre onglets principaux : Génération, Analyse, Mon empreinte IA et Quotas des services. Dans Génération, `Mes fichiers` et `Tous les fichiers` sont deux sections indépendantes, fermées par défaut. `?tab=files` et `?tab=library` ouvrent respectivement ces sections ; l'historique personnel reste owner-scoped derrière AuthN/AuthZ, tandis que la bibliothèque publiée reste consultable anonymement via sa projection publique. Les chargements de section sont conditionnels. L'alias `pilotage` et les paramètres utiles `detail`, `actionId`, `resumeId` restent compatibles.
@@ -81,6 +85,14 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 - **Présentation Génération et Analyse :** la sélection (périmètre, période, filtres), la composition, la vérification et l’export sont distingués. Le PDF natif reste le CTA principal ; le brief IA reste indépendant. Le résumé n’assimile ni corpus vide, ni chargement incomplet, ni échec à une couverture intégrale. Analyse détaillée : activité terrain et couverture de chaque mesure, tendances mensuelles puis équivalences et qualité ; les masses/effectifs inconnus ne produisent pas de zéro affiché, les ratios sans dénominateur sont indisponibles, les séries laissent des lacunes quand aucune observation ne les soutient. Les participations cumulées ne sont pas des personnes uniques. Les événements et sources indisponibles sont signalés. Le référentiel KPI reste consultable. Aucune évolution des formules, des quotas, des snapshots ou des règles d’accès. Voir [synthèse imprimable](../../10-print-export/prints-report/prints-report-README.md), distincte du PDF officiel.
 
+## Accès contextuels
+
+Le bandeau de /reports ouvre le Rapport imprimable (/prints/report) et Impact Climat & Biodiversité (/sections/climate).
+
 ## Concision progressive
 
-Les sous-titres génériques répétés par les onglets et sections sont retirés. Les limites des proxys, les données manquantes et les couvertures restent visibles avec les indicateurs. Le référentiel KPI est consultable dans un disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste et sobre.
+Les sous-titres génériques répétés par les onglets et sections sont retirés.
+Les limites des proxys, les données manquantes et les couvertures restent
+visibles avec les indicateurs. Le référentiel KPI est consultable dans un
+disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste
+et sobre.

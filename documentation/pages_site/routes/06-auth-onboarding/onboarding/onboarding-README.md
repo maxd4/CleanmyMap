@@ -1,5 +1,13 @@
 # Onboarding
 
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated","businessAuthorization":"authenticated account identity required before rendering the three setup steps","views":[
+  {"id":"identity","kind":"local-step","sessionProfile":"benevole","expectedRole":"authenticated","expectedAccess":"authenticated","dom":{"selector":"nav[aria-label=\"Progression de la configuration\"] li[aria-current=\"step\"]","text":"Identité"}},
+  {"id":"usage","kind":"local-step","sessionProfile":"benevole","expectedRole":"authenticated","expectedAccess":"authenticated","actions":[{"type":"click","role":"button","name":"Suivant"}],"dom":{"selector":"nav[aria-label=\"Progression de la configuration\"] li[aria-current=\"step\"]","text":"Utilisation"}},
+  {"id":"location","kind":"local-step","sessionProfile":"benevole","expectedRole":"authenticated","expectedAccess":"authenticated","actions":[{"type":"click","role":"button","name":"Suivant"},{"type":"click","role":"button","name":"Suivant"}],"dom":{"selector":"nav[aria-label=\"Progression de la configuration\"] li[aria-current=\"step\"]","text":"Localisation"}}
+]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/onboarding`

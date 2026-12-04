@@ -1,5 +1,9 @@
 # Relevé imprimable Brigade Verte
 
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated","businessAuthorization":"authenticated owner plus two verified active Brigade Verte action proofs","businessRequirements":["authenticatedOwner","twoVerifiedActiveActions"],"views":[{"id":"verified-record","kind":"business-precondition","sessionProfile":"benevole","expectedAccess":"authorized role","dom":{"selector":"main","text":"Relevé Personnel de Participations"}}]}
+```
+
 **Statut documentaire :** CURRENT
 
 ## Fiche canonique

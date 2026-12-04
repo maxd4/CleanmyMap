@@ -14,7 +14,7 @@
 - **Action principale attendue** : Créer une action ou ouvrir un raccourci utile du quotidien.
 - **Palette attendue** : amber / orange
 - **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.
-- **Configuration** : le dashboard expose un CTA secondaire vers `/reglages` ; les préférences, la confidentialité et la demande de suppression sont gérées sur cette surface canonique.
+- **Configuration** : le menu du compte et la vue Compte donnent accès au profil détaillé du rôle actif et à `/reglages` ; les préférences, la confidentialité et la demande de suppression restent gérées sur cette surface canonique.
 - **Terminée** : non
 - **Couleurs actuellement détectées** : amber — canvas #fff2df, halo rgba(249, 115, 22, 0.26)
 - **Incohérences de couleurs** : Aucune incohérence de couleur détectée avec la règle actuelle.
@@ -48,11 +48,22 @@
 
 ## Navigation et chargement
 
+```capture-plan
+{"views":[
+  {"id":"today","kind":"tab","query":{},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"/dashboard","text":"Aujourd'hui"}},
+  {"id":"notifications","kind":"tab","query":{"tab":"notifications"},"anchor":"#notifications","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=notifications","text":"Notifications"}},
+  {"id":"collective","kind":"tab","query":{"tab":"collective"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=collective","text":"Indicateurs collectifs"}},
+  {"id":"engagement","kind":"tab","query":{"tab":"engagement"},"anchor":"#parrainage","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=engagement","text":"Engagement"}},
+  {"id":"account","kind":"tab","query":{"tab":"account"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=account","text":"Compte"}}
+]}
+```
+
 - Aujourd'hui (par défaut) : accès prioritaires du rôle actif, suivi des participations via le dossier d'engagement, historique terrain et profil. Aucun KPI collectif n'est présenté comme personnel.
 - La vue Aujourd'hui offre aussi les accès FR/EN directs à `/reports?tab=empreinte-ia` (calcul anonyme, sauvegarde authentifiée) et `/reports?tab=quotas` (projection publique des quotas). Ces liens ne chargent pas de données dans le dashboard.
 - Notifications : centre de suivi existant, chargé seulement à l'ouverture.
 - Indicateurs collectifs : agrégat de plateforme approuvé via `loadPilotageOverview`, comparaison sur 30 jours, dernière activité publiée disponible (qui peut être antérieure à la période), limites de source et recommandations ; aucun scope personnel implicite.
-- Engagement : parrainages et classement global par consentement existant, accès au profil détaillé, erreurs de données indépendantes.
+- Engagement : parrainages et classement global par consentement existant, liens vers l'historique terrain, les événements SPOGOMI filtrés par relations vérifiées, et les missions détenues par l'utilisateur ; chaque détail de mission revalide l'accès propriétaire côté serveur. Les liens existants vers le profil, l'impact et le dossier d'engagement restent en place.
+- Indicateurs collectifs : lien secondaire vers `/reports`; les métriques restent des données de plateforme et ne sont pas assimilées à l'activité personnelle.
 - Compte : rôle attribué, rôle actif, changement de parcours autorisé, lien vers l'évolution du compte et réglages. Aucune nouvelle mutation.
 - Le raccourci « Mon organisation » est disponible dès qu'une adhésion organisationnelle active ou une invitation valide est liée au compte Clerk, quel que soit le rôle actif. Sa visibilité ne confère aucun droit : les données et mutations sont revalidées côté serveur par les API entreprise.
 - Depuis ce raccourci, le workspace entreprise ouvre ses collectes, établissements, campagnes, bilans RSE et Vue d’ensemble selon les autorisations d’adhésion; les détails canoniques sont décrits dans [Organisations entreprise — CURRENT](../../../../features/enterprise-organizations-CURRENT.md).

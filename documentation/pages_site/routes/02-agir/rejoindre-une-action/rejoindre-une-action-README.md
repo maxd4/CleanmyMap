@@ -509,3 +509,7 @@ parcours. Le Jour J signale une sélection d'itinéraire qui ne correspond plus
 à la version active. Ni cette sélection ni sa source ne garantissent une
 accessibilité actuelle ; une modification de tracé ou de conditions rend la
 vérification antérieure incertaine.
+
+## Accès contextuels
+
+La carte Compétitions SPOGOMI conserve son lien /spogomi ; le lien « Classement public » mène à /sections/leaderboard.

@@ -1,5 +1,9 @@
 # Missions
 
+```capture-plan
+{"businessRequirements":["authorizedMissionMembership"],"sessionProfile":"benevole","sessionRequirement":"authenticated","businessAuthorization":"owner mission membership or active admin/max access, checked server-side","views":[{"id":"authorized-mission","kind":"authorized-workflow","sessionProfile":"benevole","expectedAccess":"authorized role","dom":{"selector":"main","text":"Mission"}}]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/missions/[id]`

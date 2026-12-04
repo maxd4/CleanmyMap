@@ -1,5 +1,9 @@
 # Parcours par profil
 
+```capture-plan
+{"reuse":"../parcours/parcours-README.md"}
+```
+
 ## Fiche canonique
 
 - **Route** : `/parcours/[profile]`

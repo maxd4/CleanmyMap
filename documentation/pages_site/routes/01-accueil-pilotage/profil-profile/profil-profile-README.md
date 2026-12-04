@@ -2,6 +2,10 @@
 
 ## Fiche canonique
 
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated active-role profile","businessAuthorization":"viewer may read only their own profile or an authorized active role profile","views":[{"id":"summary","kind":"tab","query":{"tab":"summary"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=summary"},"text":"Ma progression"}},{"id":"badges","kind":"tab","query":{"tab":"badges"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=badges"},"text":"Badges et distinctions"}},{"id":"referrals","kind":"tab","query":{"tab":"referrals"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=referrals"},"text":"Parrainage"}},{"id":"account","kind":"tab","query":{"tab":"account"},"expectedRole":"benevole","dom":{"selector":"nav[aria-label=\"Navigation du profil\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=account"},"text":"Compte et rôles"}}]}
+```
+
 - **Route** : `/profil/[profile]`
 - **Fichier(s) source(s)** :
 - `apps/web/src/app/(app)/profil/[profile]/page.tsx`
@@ -26,6 +30,7 @@
 - Le bloc « Légendes territoriales » expose la projection personnelle des cinq grades, des territoires concernés, des titres confirmés, des rangs, des cleanwalks admissibles, de la fenêtre de 90 jours, des détentions et des récompenses ; il ne publie aucune donnée privée d’un tiers.
 - Le consentement territorial et sa révocation restent gérés dans `/reglages`, sans bloquer la consultation privée de la progression.
 - Configuration : le bloc « Configuration » expose « Ouvrir les réglages » vers `/reglages` ; la confidentialité, la suppression et les préférences ne sont pas dupliquées dans le profil.
+- L'onglet `Compte et rôles` conserve un accès direct à `/reglages` après les informations de rôle attribué et de rôle actif.
 - indicateurs prioritaires
 - **Textes à réduire ou supprimer** :
 - Rappels redondants

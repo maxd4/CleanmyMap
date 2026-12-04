@@ -1,5 +1,9 @@
 ﻿# Gouvernance
 
+```capture-plan
+{"sessionProfile":"elu","sessionRequirement":"authenticated elected-representative role","businessAuthorization":"active élu or max role; read-only public aggregates","additionalAccessScenarios":[{"sessionProfile":"max","expected":"canReadGovernanceAggregates permits active max role","businessAuthorization":"active max capability"}],"views":[{"id":"summary","kind":"tab","query":{},"expectedRole":"elu","dom":{"selector":"nav[aria-label=\"Vues de décision\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"/sections/elus"},"text":"Synthèse"}},{"id":"summary-max","kind":"tab","query":{},"sessionProfile":"max","expectedRole":"max","dom":{"selector":"nav[aria-label=\"Vues de décision\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"/sections/elus"},"text":"Synthèse"}},{"id":"zones","kind":"tab","query":{"tab":"zones"},"expectedRole":"elu","dom":{"selector":"nav[aria-label=\"Vues de décision\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=zones"},"text":"Zones et priorités"}},{"id":"methods","kind":"tab","query":{"tab":"methods"},"expectedRole":"elu","dom":{"selector":"nav[aria-label=\"Vues de décision\"] a[aria-current=\"page\"]","attribute":{"attribute":"href","contains":"tab=methods"},"text":"Méthodes et rapports"}}]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/sections/elus`

@@ -12,4 +12,12 @@
 - **Scénario synthétique** : l’édition Cachan mixed n’est présentée que si elle existe dans le catalogue serveur du compte organisateur autorisé. Sa carte affiche le marquage « Démonstration fictive, données synthétiques, règlement non officiel » et ouvre le cockpit canonique ; un participant multirôle reste dans le parcours bénévole lorsqu’il a choisi `parcours=volunteers`.
 - **Limites** : aucun nouveau privilège, service métier, modèle de donnée ou système d'identité n'est introduit ; un participant sans fiche publique n'obtient pas de route privée de gestion
 
+```capture-plan
+{"sessionProfile":"benevole","businessAuthorization":"verified account relations are required for events, referee credentials, and organizer permissions","views":[
+  {"id":"volunteers","kind":"filter","query":{"parcours":"volunteers"},"businessRequirements":["verifiedParticipantRelation"],"dom":{"selector":"main h1","text":"Mes participations SPOGOMI"}},
+  {"id":"referees","kind":"filter","query":{"parcours":"referees"},"businessRequirements":["verifiedRefereeRelation"],"dom":{"selector":"main h1","text":"Mes habilitations SPOGOMI"}},
+  {"id":"organizers","kind":"filter","query":{"parcours":"organizers"},"businessRequirements":["verifiedOrganizerRelation"],"dom":{"selector":"main h1","text":"Mes événements SPOGOMI"}}
+]}
+```
+
 Le contrat métier est [`documentation/features/spogomi.md`](../../../../features/spogomi.md).
