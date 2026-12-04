@@ -245,7 +245,7 @@ test("refuses the real publication path when a candidate commit has no attestati
   }
 });
 
-test("real publisher selects and pushes the attested predecessor of an unattested descendant", async (t) => {
+test("real publisher pushes two attested commits and preserves the unattested descendant", async (t) => {
   const root = fixtureRepository();
   const remote = `${root}-origin.git`;
   t.after(() => {
@@ -257,10 +257,14 @@ test("real publisher selects and pushes the attested predecessor of an unatteste
   execFileSync("git", ["push", "--quiet", "-u", "origin", "main"], { cwd: root });
   const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 
-  fs.writeFileSync(path.join(root, "apps", "web", "src", "attested.ts"), "export const value = 'published';\n");
-  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/attested.ts"] });
-  const { commitSha: attestedPrefix } = commitCandidate({ repositoryRoot: root, candidate, commitMessage: "attested predecessor", runPreCommit: false });
-  candidate.cleanup();
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "attested-one.ts"), "export const value = 'first';\n");
+  const firstCandidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/attested-one.ts"] });
+  const { commitSha: firstAttested } = commitCandidate({ repositoryRoot: root, candidate: firstCandidate, commitMessage: "first attested lot", runPreCommit: false });
+  firstCandidate.cleanup();
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "attested-two.ts"), "export const value = 'second';\n");
+  const secondCandidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/attested-two.ts"] });
+  const { commitSha: attestedPrefix } = commitCandidate({ repositoryRoot: root, candidate: secondCandidate, commitMessage: "second attested lot", runPreCommit: false });
+  secondCandidate.cleanup();
 
   fs.writeFileSync(path.join(root, "unattested.md"), "created without a pre-commit intent\n");
   execFileSync("git", ["add", "--", "unattested.md"], { cwd: root });
@@ -283,12 +287,13 @@ test("real publisher selects and pushes the attested predecessor of an unatteste
   const remoteTip = execFileSync("git", ["--git-dir", remote, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
   assert.equal(published, attestedPrefix);
   assert.equal(remoteTip, attestedPrefix);
+  assert.doesNotThrow(() => execFileSync("git", ["merge-base", "--is-ancestor", firstAttested, remoteTip], { cwd: root, stdio: "ignore" }));
   assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), unattestedTip);
   assert.doesNotThrow(() => execFileSync("git", ["merge-base", "--is-ancestor", baseSha, remoteTip], { cwd: root, stdio: "ignore" }));
   assert.notEqual(remoteTip, unattestedTip);
 });
 
-test("optional attribution metadata failures do not undo a successful push", async () => {
+test("secondary provenance projection failures do not undo a successful push", async () => {
   const fake = fakeGit();
   const result = await publishMain({
     repositoryRoot: path.join(os.tmpdir(), "missing-cleanmymap-attribution-repository"),

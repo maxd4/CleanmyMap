@@ -50,6 +50,7 @@ export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), comm
   }
   const normalizedFiles = sortedUnique(files);
   if (!intentId) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISSING: a pre-commit intent is required.");
+  assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId });
   const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId, parentSha, parentShas: normalizedParents, treeSha, files: normalizedFiles });
   const actualPatchSha256 = commitPatchHash({ repositoryRoot, parentSha, treeSha });
   if (intent.patchSha256 !== actualPatchSha256) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISMATCH: committed Git objects differ from the pre-commit intent.");
@@ -64,6 +65,15 @@ function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = (
   const patch = runGitCommand(["diff", "--binary", "--full-index", parentSha, treeSha, "--"]);
   if (patch.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
   return createHash("sha256").update(patch.stdout).digest("hex");
+}
+
+function assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId, runGitCommand = (args) => runGitResult(repositoryRoot, args) }) {
+  const message = runGitCommand(["show", "-s", "--format=%B", commitSha]);
+  if (message.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect commit message for ${commitSha}.`);
+  const trailers = message.stdout.match(/^CleanMyMap-Attribution-Intent: ([0-9a-f-]{36})\s*$/gim) ?? [];
+  if (trailers.length !== 1 || trailers[0].split(":").slice(1).join(":").trim() !== intentId) {
+    throw new Error(`PUBLISH_ATTRIBUTION_INTENT_MISSING: ${commitSha} does not carry its pre-commit intent identifier.`);
+  }
 }
 
 export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(), parentSha, parentShas, treeSha, files, scope = "", evidence = [], runGitCommand } = {}) {
@@ -118,6 +128,7 @@ function verifyCommitAttestation({ repositoryRoot, facts, runGitCommand }) {
     throw new Error(`PUBLISH_ATTRIBUTION_INVALID: ${facts.commitSha} attestation cannot be read.`);
   }
   const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId: attestation.intentId, parentSha: facts.parents[0], parentShas: facts.parents, treeSha: facts.treeSha, files: facts.changedPaths, runGitCommand });
+  assertCommitIntentTrailer({ repositoryRoot, commitSha: facts.commitSha, intentId: attestation.intentId, runGitCommand });
   const intentPreparedAt = Date.parse(intent.preparedAt);
   const commitTimestamp = Date.parse(facts.committedAt);
   if (!Number.isFinite(intentPreparedAt) || !Number.isFinite(commitTimestamp) || Math.floor(intentPreparedAt / 1000) > Math.floor(commitTimestamp / 1000)) {
@@ -140,6 +151,7 @@ export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(),
   const resolutionPaths = sortedUnique(runRaw(["show", "--no-renames", "--remerge-diff", "--format=", "--name-only", "-z", commitSha]).split("\0"));
   const mergeFacts = commitGitFacts({ repositoryRoot, commitSha });
   if (!intentId) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISSING: a pre-commit merge intent is required.");
+  assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId });
   const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId, parentSha: parentShas[0], parentShas, treeSha, files: mergeFacts.changedPaths });
   const patchSha256 = commitPatchHash({ repositoryRoot, parentSha: parentShas[0], treeSha });
   if (intent.patchSha256 !== patchSha256) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISMATCH: merge commit differs from its pre-commit intent.");

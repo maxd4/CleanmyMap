@@ -337,7 +337,8 @@ export function commitCandidate({
     const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: candidate.evidence ?? [] });
     verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
     const parentSha = candidate.baseSha;
-    const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
+    const message = `${commitMessage || "chore(deploy): publish validated candidate"}\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`;
+    const commit = runGitAt(repositoryRoot, ["commit", "-m", message], { env: commitEnv });
     const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
     const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", `${commitSha}^{tree}`], { env: candidate.callerIndexEnv });
     if (committedTreeSha !== candidate.candidateTreeSha) {
@@ -552,7 +553,8 @@ function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand,
   runMergePreCommitHook(repositoryRoot, treeSha);
   const mergeFiles = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", localSha, treeSha, "--"], { env: worktreeGitEnv() }).split("\0"));
   const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: localSha, parentShas: [localSha, remoteSha], treeSha, files: mergeFiles, scope: "publish-main coordinated merge", evidence: [{ kind: "coordinated-merge", parents: [localSha, remoteSha] }] });
-  const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", "Merge origin/main into main"]);
+  const message = `Merge origin/main into main\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`;
+  const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", message]);
   if (commit.status !== 0) throw new Error(`PUBLISH_MERGE_COMMIT_FAILED: ${(commit.stderr || commit.stdout).trim()}`);
   const mergeSha = commit.stdout.trim();
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(mergeSha)) throw new Error("PUBLISH_MERGE_COMMIT_UNVERIFIED: commit-tree did not return a full SHA.");

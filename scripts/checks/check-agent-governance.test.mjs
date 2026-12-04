@@ -16,7 +16,7 @@ function createValidFixture() {
     "AGENTS.md": [
       "apps/web scripts documentation DEVELOPMENT sécurité intégrité FULL origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication Git dirty étrangers CURRENT PASS NOT_RUN chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement",
       rules.replace("R01 — RULE", "R01 — DÉVELOPPEMENT").replace("R06 — RULE", "R06 — CLÔTURE"),
-      "L'objectif principal est de livrer des améliorations produit utiles. Chaque commit nouveau doit avoir une intention de lot préparée avant le commit. Le publisher et le hook pre-push vérifient l'attestation contre les objets Git. Avant toute écriture, relire la version actuelle, examiner ses écarts à HEAD, identifier les changements préexistants et vérifier que l'empreinte lue est toujours valide. Les commits non conformes ne sont ni fabriqués a posteriori ni propagés. Commencer par la validation ciblée. `FULL` est réservé aux audits globaux explicitement demandés.",
+      "L'objectif principal est de livrer des améliorations produit utiles. Chaque commit nouveau doit avoir une intention de lot préparée avant le commit. Le publisher et le hook pre-push vérifient l'attestation contre les objets Git. Avant toute écriture, relire la version actuelle, examiner ses écarts à HEAD, identifier les changements préexistants et vérifier que l'empreinte lue est toujours valide. Les commits non conformes ne sont ni fabriqués a posteriori ni propagés. Avant toute réécriture, compression ou déplacement de règles, inventorier les obligations et vérifier leur conservation ou leur remplacement explicite; ne jamais supprimer silencieusement une protection. Tout assouplissement substantiel de sécurité, d'intégrité ou de publication exige une autorisation explicite du propriétaire. L'index isolé décrit dans scripts/AGENTS.md part de HEAD. Commencer par la validation ciblée. `FULL` est réservé aux audits globaux explicitement demandés.",
       "Une demande d'implémentation impose une modification effective du code. Publier progressivement les lots indépendants cohérents. Une clôture partielle exige un obstacle concret, démontré et non résoluble.",
       "La résolution des obstacles est autonome : un conflit, une écriture concurrente ou un échec est diagnostiqué, corrigé et retesté.",
       "### LEGACY / COMPATIBILITY",
@@ -178,6 +178,27 @@ describe("AGENTS hierarchy governance", () => {
         assert.ok(
           findings.some((finding) => finding.includes("required universal contract is missing or weakened")),
           `must reject removal of: ${expected}`,
+        );
+      } finally {
+        fs.rmSync(fixture, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("rejects rewriting or relaxing the governance protections without authorization", () => {
+    const regressions = [
+      ["Avant toute réécriture, compression ou déplacement de règles", "Après toute réécriture, ignorer les règles supprimées"],
+      ["ne jamais supprimer silencieusement une protection", "peut supprimer silencieusement une protection"],
+      ["exige une autorisation explicite du propriétaire", "ne requiert pas une autorisation du propriétaire"],
+    ];
+    for (const [expected, weakened] of regressions) {
+      const fixture = createValidFixture();
+      const agentsPath = path.join(fixture, "AGENTS.md");
+      fs.writeFileSync(agentsPath, fs.readFileSync(agentsPath, "utf8").replace(expected, weakened));
+      try {
+        assert.ok(
+          validateAgentGovernance(fixture).some((finding) => finding.includes("missing structural invariant marker")),
+          `must reject weakening: ${expected}`,
         );
       } finally {
         fs.rmSync(fixture, { recursive: true, force: true });

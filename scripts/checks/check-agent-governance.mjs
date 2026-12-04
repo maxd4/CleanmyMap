@@ -39,7 +39,7 @@ const skippedDirectories = new Set([
 ]);
 
 const requiredMarkers = new Map([
-  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", "CURRENT", "PASS", "NOT_RUN"]],
+  ["AGENTS.md", ["apps/web", "scripts", "documentation", "DEVELOPMENT", "sécurité", "intégrité", "FULL", "origin/main", "dirty étrangers", "publication Git", "Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement", "Avant toute réécriture, compression ou déplacement de règles", "ne jamais supprimer silencieusement une protection", "Tout assouplissement substantiel de sécurité, d'intégrité ou de publication exige une autorisation explicite du propriétaire", "index isolé décrit dans", "CURRENT", "PASS", "NOT_RUN"]],
   ["apps/web/AGENTS.md", ["Next.js", "Server/Client", "Leaflet"]],
   ["apps/web/src/app/api/AGENTS.md", ["AuthN", "AuthZ", "contrat de réponse propre"]],
   ["apps/web/supabase/AGENTS.md", ["apps/web/supabase/migrations/", "unique", "RLS"]],

@@ -16,7 +16,7 @@ function commitWithIntent(root, message) {
   const treeSha = git(root, ["write-tree"]);
   const files = git(root, ["diff", "--cached", "--name-only", "-z", parentSha]).split("\0").filter(Boolean).sort();
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files, evidence: [{ kind: "targeted-test", status: "PASS" }] });
-  git(root, ["commit", "--quiet", "-m", message]);
+  git(root, ["commit", "--quiet", "-m", `${message}\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
   const commitSha = git(root, ["rev-parse", "HEAD"]);
   finalizeCommitAttribution({ repositoryRoot: root, commitSha, parentSha, treeSha, files, intentId: intent.intentId, evidence: intent.evidence });
   return commitSha;
@@ -78,6 +78,16 @@ test("publisher rejects a commit whose pre-commit intent is absent", (t) => {
   const base = git(root, ["rev-parse", "HEAD"]);
   fs.writeFileSync(path.join(root, "reports-README.md"), "concurrent hunk\n"); git(root, ["add", "."]); git(root, ["commit", "--quiet", "-m", "unassigned prior writer"]);
   const candidate = git(root, ["rev-parse", "HEAD"]);
+  const treeSha = git(root, ["rev-parse", `${candidate}^{tree}`]);
+  assert.throws(() => prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: base, treeSha, files: ["reports-README.md"], scope: "late attempt" }), /PUBLISH_ATTRIBUTION_INTENT_LATE/);
+  assert.throws(() => finalizeCommitAttribution({
+    repositoryRoot: root,
+    commitSha: candidate,
+    parentSha: base,
+    treeSha,
+    files: ["reports-README.md"],
+    intentId: "00000000-0000-4000-8000-000000000000",
+  }), /PUBLISH_ATTRIBUTION_INTENT_MISSING/);
   assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: base, candidateSha: candidate }), /PUBLISH_ATTRIBUTION_MISSING/);
   assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: candidate }), null, "verification must not fabricate post-commit provenance");
 });
@@ -110,7 +120,7 @@ test("interrupted finalization recovers only from the unique durable pre-commit 
   fs.writeFileSync(path.join(root, "lot.md"), "attributed\n"); git(root, ["add", "lot.md"]);
   const treeSha = git(root, ["write-tree"]);
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: base, treeSha, files: ["lot.md"], scope: "recovery fixture", evidence: [{ kind: "targeted-test", status: "PASS" }] });
-  git(root, ["commit", "--quiet", "-m", "interrupted after object creation"]);
+  git(root, ["commit", "--quiet", "-m", `interrupted after object creation\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
   const commitSha = git(root, ["rev-parse", "HEAD"]);
   assert.equal(recoverPostCommitAttribution({ repositoryRoot: root }), commitSha);
   const runGitCommand = (args) => { try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }), stderr: "" }; } catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: "" }; } };
@@ -240,7 +250,7 @@ test("merge resolution attribution records both parents, result tree, and path p
   const treeSha = git(root, ["write-tree"]);
   const mergeFiles = git(root, ["diff", "--name-only", "-z", local, treeSha]).split("\0").filter(Boolean).sort();
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: local, parentShas: [local, remote], treeSha, files: mergeFiles, evidence: [{ kind: "merge-resolution-test", status: "PASS" }] });
-  git(root, ["commit", "--quiet", "-m", "merge resolution"]);
+  git(root, ["commit", "--quiet", "-m", `merge resolution\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
   const merge = git(root, ["rev-parse", "HEAD"]);
   const result = finalizeMergeCommitAttribution({ repositoryRoot: root, commitSha: merge, intentId: intent.intentId, files: ["shared.md"], publisher: "coordinated resolution" });
   assert.deepEqual(result.parentShas, [local, remote]);
