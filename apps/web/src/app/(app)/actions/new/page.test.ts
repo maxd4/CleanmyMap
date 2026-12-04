@@ -1,7 +1,16 @@
 import React from "react";
 import { readFileSync } from "node:fs";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as renderRaw } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SitePreferencesProvider } from "@/components/ui/site-preferences-provider";
+
+const TestSitePreferencesProvider = SitePreferencesProvider as React.ComponentType<
+  Omit<React.ComponentProps<typeof SitePreferencesProvider>, "children"> & { children?: React.ReactNode }
+>;
+
+function renderWithPreferences(element: React.ReactNode) {
+  return renderRaw(React.createElement(TestSitePreferencesProvider, { initialLocale: "fr" }, element));
+}
 
 const mocks = vi.hoisted(() => ({
   getSafeAuthSession: vi.fn(),
@@ -81,7 +90,7 @@ describe("action creation entry point", () => {
   });
 
   it("passes the anonymous auth state and return context to the direct action forms", async () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({
           fromEventId: "event-42",
@@ -127,7 +136,7 @@ describe("action creation entry point", () => {
       locationType: "residence",
     });
 
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({
           fromEventId: "event-42",
@@ -147,7 +156,7 @@ describe("action creation entry point", () => {
   });
 
   it("keeps the planner entry path and linked event in the canonical auth return", async () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({ from: "planner", fromEventId: "event-42" }),
       }),
@@ -162,7 +171,7 @@ describe("action creation entry point", () => {
   });
 
   it("keeps the duplication source through an authentication redirect", async () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({ duplicateFrom: "source-action-42" }),
       }),
@@ -177,7 +186,7 @@ describe("action creation entry point", () => {
   });
 
   it("maps legacy formalities links to preparation without changing the action identity", async () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({
           step: "paris",
@@ -194,7 +203,7 @@ describe("action creation entry point", () => {
 
   it("keeps a published pre-action on the before-action path when it is resumed", async () => {
     mocks.resolveActionResumePhase.mockResolvedValue("pre_action");
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({ from: "before", actionId: "action-42" }),
       }),
@@ -208,7 +217,7 @@ describe("action creation entry point", () => {
   it("resumes a persisted pre-action on the Pré-formulaire tab", async () => {
     mocks.resolveActionResumePhase.mockResolvedValue("pre_action");
 
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({ actionId: "pre-action-42" }),
       }),
@@ -219,7 +228,7 @@ describe("action creation entry point", () => {
   });
 
   it("does not resolve an action when an explicit tab is supplied", async () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithPreferences(
       await NewActionPage({
         searchParams: Promise.resolve({
           actionId: "private-action-42",

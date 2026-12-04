@@ -134,8 +134,13 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(requests[0]).toMatchObject({ operation: "category_set", entryId: "entry-1", expectedRevision: 1, demographicCategory: "child" });
 
     await act(async () => {
-      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Adult slot"]')!.click();
-      mounted.querySelector<HTMLInputElement>('[aria-label="Sélectionner Child slot"]')!.click();
+      for (const label of ["Adult slot", "Child slot"]) {
+        const operations = [...mounted.querySelectorAll("details")]
+          .find((details) => details.querySelector("summary")?.getAttribute("aria-label") === `Opérations pour ${label}`);
+        expect(operations).toBeDefined();
+        operations!.open = true;
+        mounted.querySelector<HTMLInputElement>(`[aria-label="Sélectionner ${label} pour les opérations groupées"]`)!.click();
+      }
     });
     await act(async () => {
       mounted.querySelector<HTMLButtonElement>('[aria-label="Enfant · la sélection"]')?.click();
@@ -208,7 +213,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(panel.querySelector('[data-testid="action-attendance-teams"] article[aria-label^="Alex"]')).not.toBeNull();
     await setInput(identity, "Équipe du pont");
     expect(requests).toHaveLength(0);
-    expect(mounted.textContent).toContain("Vous pouvez rechercher un compte Clerk (facultatif)");
+    expect(mounted.textContent).toContain("Vous pouvez rechercher un compte (facultatif)");
     const addButton = [...panel.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter à la liste");
     await act(async () => { addButton?.click(); await Promise.resolve(); await Promise.resolve(); });
     expect(requests[0]).toMatchObject({ operation: "add", displayLabel: "Équipe du pont", attendanceStatus: "unknown" });
@@ -229,14 +234,14 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     }));
     const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const linkButtons = [...mounted.querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.textContent === "Associer un compte");
-    await act(async () => { linkButtons[0]?.click(); });
-    const panel = mounted.querySelector<HTMLElement>('[data-testid="action-attendance-registry-day"]');
-    const identity = panel ? fieldInput(panel, "Identité") : null;
-    if (!identity) throw new Error("identity input missing");
-    await setInput(identity, "alex");
+    const operations = mounted.querySelector<HTMLDetailsElement>('details > summary[aria-label="Opérations pour Alex Martin"]')?.parentElement;
+    if (!(operations instanceof HTMLDetailsElement)) throw new Error("entry operations missing");
+    operations.open = true;
+    const accountSearch = operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]');
+    if (!accountSearch) throw new Error("account search missing");
+    await setInput(accountSearch, "alex");
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const result = [...panel!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("associer"));
+    const result = [...operations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Associer"));
     await act(async () => { result?.click(); await Promise.resolve(); await Promise.resolve(); });
     expect(requests[0]).toMatchObject({ operation: "link", entryId: "entry-1", expectedRevision: 1, clerkUserId: "user_123" });
     expect(active[0]).toMatchObject({ display_label: "Alex Martin", attendance_status: "unknown", observed_at: null, clerk_user_id: "user_123" });
@@ -251,17 +256,18 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     }));
     const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const linkButton = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Associer un compte");
-    await act(async () => { linkButton?.click(); });
-    const panel = mounted.querySelector<HTMLElement>('[data-testid="action-attendance-registry-day"]');
-    const identity = panel ? fieldInput(panel, "Identité") : null;
-    if (!identity) throw new Error("identity input missing");
-    await setInput(identity, "alex");
+    const operations = mounted.querySelector<HTMLDetailsElement>('details > summary[aria-label="Opérations pour Alex Martin"]')?.parentElement;
+    if (!(operations instanceof HTMLDetailsElement)) throw new Error("entry operations missing");
+    operations.open = true;
+    const accountSearch = operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]');
+    if (!accountSearch) throw new Error("account search missing");
+    await setInput(accountSearch, "alex");
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const result = [...panel!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("associer"));
+    const result = [...operations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Associer"));
     await act(async () => { result?.click(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
     expect(mounted.textContent).toContain("Cette entrée a changé. Rechargez le registre.");
-    expect(mounted.textContent).toContain("Choisissez un compte");
+    expect(operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]')?.value).toBe("alex");
+    expect([...operations.querySelectorAll<HTMLButtonElement>("button")].some((button) => button.textContent?.includes("Associer"))).toBe(true);
   });
 
   it("announces network failures and retains the identity draft for retry", async () => {

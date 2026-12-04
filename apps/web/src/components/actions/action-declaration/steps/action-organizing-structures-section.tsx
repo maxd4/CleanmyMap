@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { OrganizerCombobox } from "@/components/actions/organizer-combobox";
 import { ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL, type OrganizerType } from "@/lib/actions/organizer-type";
@@ -52,7 +52,13 @@ export function ActionOrganizingStructuresSection({
   missingVolunteersCount = false,
 }: Props) {
   const latestForm = useRef(form);
-  latestForm.current = form;
+  useLayoutEffect(() => {
+    latestForm.current = form;
+  }, [form]);
+  const updateLatestForm = (updates: Partial<FormState>) => {
+    latestForm.current = { ...latestForm.current, ...updates };
+    updateFields(updates);
+  };
   const relations = form.organizationalRelations ?? {};
   const coorganizers = relations.coorganizers ?? [];
   const legacyCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
@@ -74,7 +80,7 @@ export function ActionOrganizingStructuresSection({
       independentExpectedParticipants: next.independentExpectedParticipants ?? independentCount,
     };
     const resolved = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations: nextRelations });
-    updateFields({ organizationalRelations: nextRelations, ...(resolved.total !== undefined && resolved.total <= 10000 ? { volunteersCount: String(resolved.total) } : {}) });
+    updateLatestForm({ organizationalRelations: nextRelations, ...(resolved.total !== undefined && resolved.total <= 10000 ? { volunteersCount: String(resolved.total) } : {}) });
   };
 
   const adjustParticipantCount = (structureKey: string, delta: number) => {
@@ -96,7 +102,7 @@ export function ActionOrganizingStructuresSection({
       nextRelations.coorganizers = (nextRelations.coorganizers ?? []).map((item) => item.structureKey === structureKey ? { ...item, expectedParticipants: Math.max(0, item.expectedParticipants + delta) } : item);
     }
     const resolved = resolveActionExpectedParticipants({ legacyTotal: Number(current.volunteersCount) || undefined, relations: nextRelations });
-    updateFields({ organizationalRelations: { ...nextRelations }, ...(resolved.total !== undefined ? { volunteersCount: String(resolved.total) } : {}) });
+    updateLatestForm({ organizationalRelations: { ...nextRelations }, ...(resolved.total !== undefined ? { volunteersCount: String(resolved.total) } : {}) });
   };
   const handleStructureMoved = (sourceStructureKey: string | null, targetStructureKey: string | null) => {
     if (sourceStructureKey === targetStructureKey) return;
@@ -115,14 +121,14 @@ export function ActionOrganizingStructuresSection({
     change(sourceStructureKey ?? primaryKey, -1);
     change(targetStructureKey, 1);
     const resolved = resolveActionExpectedParticipants({ legacyTotal: Number(current.volunteersCount) || undefined, relations: nextRelations });
-    updateFields({ organizationalRelations: nextRelations, ...(resolved.total !== undefined ? { volunteersCount: String(resolved.total) } : {}) });
+    updateLatestForm({ organizationalRelations: nextRelations, ...(resolved.total !== undefined ? { volunteersCount: String(resolved.total) } : {}) });
   };
 
   function changeOrganizerType(value: string) {
     const nextType = value as FormState["organizerType"];
     if (nextType === "spontaneous") {
       const currentTotal = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations }).total ?? 0;
-      updateFields({ organizerType: nextType, organizerTypeDrafts: form.organizerTypeDrafts, organizerId: null, organizerName: SPONTANEOUS_PENDING_ORGANIZER_LABEL, associationName: "Action spontanée", organizerReferenceStatus: null, organizationalRelations: { ...relations, primaryExpectedParticipants: 0, independentExpectedParticipants: currentTotal, coorganizers: [] }, volunteersCount: String(currentTotal) });
+      updateLatestForm({ organizerType: nextType, organizerTypeDrafts: form.organizerTypeDrafts, organizerId: null, organizerName: SPONTANEOUS_PENDING_ORGANIZER_LABEL, associationName: "Action spontanée", organizerReferenceStatus: null, organizationalRelations: { ...relations, primaryExpectedParticipants: 0, independentExpectedParticipants: currentTotal, coorganizers: [] }, volunteersCount: String(currentTotal) });
       return;
     }
     const drafts = {
@@ -137,7 +143,7 @@ export function ActionOrganizingStructuresSection({
       } : {}),
     };
     const restored = nextType ? drafts[nextType] : undefined;
-    updateFields({
+    updateLatestForm({
       organizerType: nextType,
       organizerTypeDrafts: drafts,
       organizerId: restored?.organizerId ?? null,
@@ -164,7 +170,7 @@ export function ActionOrganizingStructuresSection({
         ? form.organizerName.trim() && form.organizerName !== SPONTANEOUS_PENDING_ORGANIZER_LABEL ? form.organizerName.trim() : SPONTANEOUS_PENDING_ORGANIZER_LABEL
         : preserveSpontaneousOrganizerName(form.organizerName, selectedAccountWasAccepted ? selection.name : SPONTANEOUS_PENDING_ORGANIZER_LABEL, spontaneousAccountIds);
     }
-    updateFields({
+    updateLatestForm({
       organizerId: selection.id,
       organizerName,
       organizerReferenceStatus: selection.referenceStatus ?? null,
@@ -241,7 +247,7 @@ export function ActionOrganizingStructuresSection({
         <h4 id="action-team-composition-title" className="text-sm font-bold text-emerald-950">Composition des équipes</h4>
         <p className="text-xs text-slate-700">Les équipes sont équilibrées sur l’effectif total; les origines sont alternées lorsque possible. Une composition existante ne change qu’après confirmation explicite.</p>
         {(() => { const preview = previewTeamComposition(total ?? 0, relations.expectedTeamCount ?? 0); return <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm" data-testid="team-composition-preview" aria-live="polite">{preview.valid ? (preview.sizes.length ? `${preview.sizes.join(" · ")} personne${preview.sizes.length === 1 && preview.sizes[0] === 1 ? "" : "s"} par équipe.` : `${preview.unassigned} personne${preview.unassigned === 1 ? "" : "s"} sans équipe prévue.`) : `Choisissez un nombre entre 1 et ${total ?? 0} équipes, ou 0 pour ne pas créer d’équipe.`}</p>; })()}
-        {!spontaneous && form.recordType === "action" ? <ActionOrganizationalRelationsSection form={form} updateField={(key, value) => updateFields({ [key]: value } as Partial<FormState>)} embedded /> : null}
+        {!spontaneous && form.recordType === "action" ? <ActionOrganizationalRelationsSection form={form} updateField={(key, value) => updateLatestForm({ [key]: value } as Partial<FormState>)} embedded /> : null}
         {form.recordType === "action" ? <ActionAttendanceTeamCompositionSection actionId={actionId} structures={forecastStructures} expectedTeamCount={relations.expectedTeamCount ?? 0} participantTotal={total ?? 0} onParticipantAdded={(structureKey) => adjustParticipantCount(structureKey, 1)} onStructureMoved={handleStructureMoved} /> : null}
       </section>
 

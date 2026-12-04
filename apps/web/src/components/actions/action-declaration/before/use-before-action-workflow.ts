@@ -1,4 +1,4 @@
-import { type FormEvent, type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
+import { type FormEvent, type Dispatch, type SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { applyPreparationDataToForm, parseOrganizerAccounts, preservePersistedOrganizerPrimary } from "../payload";
 import { clearDraft, saveDraft, loadDraftSnapshot } from "../draft-storage";
 import { consumePlannerActionHandoff } from "@/lib/route/route-action-handoff";
@@ -274,7 +274,9 @@ export function useBeforeActionFieldUpdates({
 }) {
   const hasTrackedStartRef = useRef(false);
   const latestFormRef = useRef(form);
-  latestFormRef.current = form;
+  useLayoutEffect(() => {
+    latestFormRef.current = form;
+  }, [form]);
   const updateFields = (updates: Partial<FormState>) => {
     const currentForm = latestFormRef.current;
     if (!hasTrackedStartRef.current) {

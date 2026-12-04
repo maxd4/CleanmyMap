@@ -47,7 +47,7 @@ export function TerrainActionSection({
     </div>}
     imageContent={<ActionRouteReferenceImage actionId={actionId} mediaId={form.routeReferenceImageMediaId} onMediaIdChange={(id) => updateField("routeReferenceImageMediaId", id)} pendingFile={pendingRouteReferenceImage} onPendingFileChange={onPendingRouteReferenceImageChange} />}
   />;
-  if (mode !== "multi_zone") {
+  if (mode === "fixed_area") {
     const hasPlannedTrace = form.plannedRouteGpx?.files?.some((file) => file.segments.some((segment) => segment.coordinates.length > 1));
     return <CmmCard tone="emerald" variant="glass" size="md"><div className="space-y-3">{routeEntryPanel}{hasPlannedTrace ? <TerrainMapPanel form={form} compact /> : null}{form.operationalRoute ? <CmmDisclosure summary={<ActionFormDisclosureSummary label="Parcours opérationnel existant" detail="prévu · non observé" />} tone="emerald" size="sm"><OperationalRouteEditor operationalRoute={form.operationalRoute} onChange={(operationalRoute) => updateField("operationalRoute", operationalRoute)} compact /></CmmDisclosure> : null}</div></CmmCard>;
   }

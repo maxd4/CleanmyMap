@@ -88,8 +88,8 @@ describe("ActionBeforeDeclarationForm", () => {
     expect(html.match(/data-testid="action-creation-action-bar"/g)).toHaveLength(1);
     expect(html.match(/type="submit"/g)).toHaveLength(1);
     expect(html).toContain("Organisation et participants");
-    expect(html).toContain("Type de structure");
-    expect(html).toContain("Établissement scolaire ou universitaire");
+    expect(html).toContain("Cadre global");
+    expect(html).toContain("Action organisée · Établissement scolaire ou universitaire");
     expect(html).toContain("Action prévue");
     expect(html).toContain("Préparer l’action");
     expect(html).toContain("Déchets attendus");
@@ -386,6 +386,12 @@ describe("ActionBeforeDeclarationForm", () => {
   it("keeps co-organizers, invitations and participant teams under one management section", () => {
     const form = createInitialFormState("legacy-alias", "action");
     form.organizerType = "association";
+    form.organizerName = "Association principale";
+    form.organizationalRelations = {
+      primaryExpectedParticipants: 3,
+      independentExpectedParticipants: 1,
+      coorganizers: [{ structureKey: "coorganizer-test", organizerType: "company", organizerId: "company-1", name: "Entreprise partenaire", expectedParticipants: 2 }],
+    };
     form.organizerAccounts = "user-organizer, user-organizer";
     form.participantAccounts = ["user-participant", "user-participant"];
 
@@ -408,7 +414,10 @@ describe("ActionBeforeDeclarationForm", () => {
 
     expect(html).toContain("Structure principale et coorganisatrices");
     expect(html).toContain("Participants et équipes");
-    expect(html).toContain("Organisateurs associés");
+    expect(html).toContain("Comptes organisateurs");
+    expect(html).toContain('data-testid="coorganizer-card"');
+    expect(html).toContain("Entreprise partenaire");
+    expect(html).toContain('data-testid="forecast-team-composition"');
     expect(html).toContain("Visibilité et inscriptions");
     expect(html).toContain("Inviter des membres");
     expect(html).toContain("Autoriser les demandes d&#x27;inscription");
