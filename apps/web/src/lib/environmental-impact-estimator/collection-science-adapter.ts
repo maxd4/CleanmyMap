@@ -1,5 +1,5 @@
-/** CANDIDATE: connect qualified material identities to the existing registry and safety owner.
- * Requires the accompanying targeted registry additions to be integrated first.
+/** Connect qualified material identities to the existing registry and safety owner.
+ * Registry factors are resolved through the canonical scientific registry.
  */
 import { getScientificFactor, type ScientificFactorRecord } from './scientific-registry';
 import { getWasteCategory, type WasteCategorySlug } from '../waste';

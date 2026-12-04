@@ -1,4 +1,4 @@
-/** CANDIDATE: scenario factory using canonical factors; no assertion of observed collection. */
+/** Scenario factory using canonical factors; no assertion of observed collection. */
 import type { Factor, Input, Target, MaterialFlow, ButtFlow } from './ai-cleanwalk-goal-solver-v2';
 import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_ILLUSTRATIVE_MIX, collectionScenario, type ScenarioLevel } from './collection-scenario-parameters';
 import type { Variation } from './collection-sensitivity-analysis';

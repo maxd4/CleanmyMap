@@ -1,4 +1,4 @@
-/** CANDIDATE: pure successor of ai-cleanwalk-goal-solver.ts, no dependency on UI/DB.
+/** Pure successor of ai-cleanwalk-goal-solver.ts, with no UI or database dependency.
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
  * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
  */

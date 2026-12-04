@@ -1,5 +1,5 @@
-/** CANDIDATE: target apps/web/src/lib/environmental-impact-estimator/collection-scenario-parameters.ts */
-export const COLLECTION_ASSUMPTIONS_VERSION = 'collection-assumptions-v2.0-candidate';
+/** Versioned assumptions for the V2 collection scenario. */
+export const COLLECTION_ASSUMPTIONS_VERSION = 'collection-assumptions-v2.0';
 export type ScenarioLevel = 'low' | 'central' | 'high';
 export type Assumption = Readonly<{
     id: string;

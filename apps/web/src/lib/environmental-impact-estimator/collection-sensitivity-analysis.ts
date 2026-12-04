@@ -1,4 +1,4 @@
-/** CANDIDATE: sensitivity of each output, at fixed preference or best scanned position. */
+/** Sensitivity of each output at a fixed preference or the best scanned position. */
 import { solveAiCleanwalkGoalsV2, type Input, type Position } from './ai-cleanwalk-goal-solver-v2';
 import { evaluateSensitivity, weightedSolidity } from './collection-sensitivity';
 export type OutputMetric = 'hours' | 'mass' | 'butts' | 'carbon' | 'water' | 'fossilEnergy';

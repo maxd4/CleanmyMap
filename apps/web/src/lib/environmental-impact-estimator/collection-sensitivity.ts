@@ -1,4 +1,4 @@
-/** CANDIDATE: target apps/web/src/lib/environmental-impact-estimator/collection-sensitivity.ts */
+/** Sensitivity calculations for the V2 collection solver. */
 export type SensitivityValue = {
     value: number | null;
     status: string;
