@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(26);
 
 select has_column('public', 'action_attendance_team_members', 'is_leader', 'team leadership is a property of each canonical membership');
 select ok(has_function_privilege('service_role', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can update team leadership');
@@ -35,11 +35,10 @@ select public.set_action_attendance_team_member_leader(action_id, 'multi-leader-
 select public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b, true, 3) from multi_leader_fixture;
 select is((select count(*)::integer from public.action_attendance_team_members m join multi_leader_fixture f on f.action_id=m.action_id and f.team_a=m.team_id where m.is_leader), 2, 'adding a second lead keeps both team members designated');
 select is((select revision from public.action_attendance_teams where id=(select team_a from multi_leader_fixture)), 4, 'each leadership mutation advances the team revision');
-select is(public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b, true, 3)->>'alreadyProcessed', 'false', 'an idempotent retry returns its original result');
-select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_b, entry_b), '22023', 'idempotency_key_reused', 'leader retry cannot change its team');
-select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_a), '22023', 'idempotency_key_reused', 'leader retry cannot change its member');
-select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_a), '22023', 'idempotency_key_reused', 'leader retry cannot change its member');
-select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,false,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b), '22023', 'idempotency_key_reused', 'leader retry cannot change the requested responsibility');
+select is(public.set_action_attendance_team_member_leader(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b, true, 3)->>'alreadyProcessed', 'false', 'an idempotent retry returns its original result') from multi_leader_fixture;
+select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_b, entry_b), '22023', 'idempotency_key_reused', 'leader retry cannot change its team') from multi_leader_fixture;
+select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_a), '22023', 'idempotency_key_reused', 'leader retry cannot change its member') from multi_leader_fixture;
+select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,false,3)', action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666602', team_a, entry_b), '22023', 'idempotency_key_reused', 'leader retry cannot change the requested responsibility') from multi_leader_fixture;
 select throws_ok(format('select public.set_action_attendance_team_member_leader(%L,%L,%L,%L,%L,true,1)', action_id, 'multi-leader-test', gen_random_uuid(), team_a, entry_a), '40001', 'revision_conflict', 'stale concurrent updates are rejected') from multi_leader_fixture;
 select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi-leader-test', null, '66666666-6666-4666-8666-666666666603', entry_a, true, 1) from multi_leader_fixture;
 select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi-leader-test', null, '66666666-6666-4666-8666-666666666604', entry_b, true, 1) from multi_leader_fixture;
@@ -61,7 +60,7 @@ select public.mutate_action_attendance_team_batch(action_id, 'multi-leader-test'
   jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 4), jsonb_build_object('teamId', team_b, 'revision', 1))) from multi_leader_fixture;
 select is(public.mutate_action_attendance_team_batch(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666614',
   jsonb_build_array(jsonb_build_object('entryId', entry_b, 'targetTeamId', team_b)),
-  jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 4), jsonb_build_object('teamId', team_b, 'revision', 1)))->>'alreadyProcessed', 'false', 'batch retry returns the original move');
+  jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 4), jsonb_build_object('teamId', team_b, 'revision', 1)))->>'alreadyProcessed', 'false', 'batch retry returns the original move') from multi_leader_fixture;
 select throws_ok(format($sql$select public.mutate_action_attendance_team_batch(%L,'multi-leader-test',%L,%L::jsonb,%L::jsonb)$sql$,
   action_id, '66666666-6666-4666-8666-666666666614', jsonb_build_array(jsonb_build_object('entryId', entry_b, 'targetTeamId', team_a)),
   jsonb_build_array(jsonb_build_object('teamId', team_a, 'revision', 4), jsonb_build_object('teamId', team_b, 'revision', 1))),
