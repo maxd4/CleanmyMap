@@ -691,6 +691,9 @@ function Invoke-GuardStep {
     }
 
     foreach ($range in $ranges) {
+        Invoke-GuardStep "commit attribution attestation ($range)" {
+            node scripts/ci/publish-commit-attribution.mjs "--verify-range=$range"
+        }
         Invoke-GuardStep "PUSH_CANDIDATE diff check ($range)" {
             node scripts/ci/check-patch-whitespace.mjs "--range=$range"
         }

@@ -53,6 +53,7 @@ export function parseArgs(argv) {
     validateWebInventory: false,
     autoPublish: false,
     candidateFiles: [],
+    candidatePatchFile: "",
     commitMessage: "",
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -108,6 +109,11 @@ export function parseArgs(argv) {
       index += 1;
     } else if (arg.startsWith("--candidate-file=")) {
       options.candidateFiles.push(arg.slice("--candidate-file=".length));
+    } else if (arg === "--candidate-patch-file" && next) {
+      options.candidatePatchFile = next;
+      index += 1;
+    } else if (arg.startsWith("--candidate-patch-file=")) {
+      options.candidatePatchFile = arg.slice("--candidate-patch-file=".length);
     } else if (arg === "--commit-message" && next) {
       options.commitMessage = next;
       index += 1;
@@ -503,6 +509,8 @@ async function runValidationModeAttempt(
       publicationCandidate = (runtime.captureCandidate ?? captureWorktreeCandidate)({
         repositoryRoot,
         candidateFiles: options.candidateFiles,
+        candidatePatch: options.candidatePatchFile ? fs.readFileSync(path.resolve(repositoryRoot, options.candidatePatchFile), "utf8") : undefined,
+        scope: options.commitMessage || "DEPLOY validated worktree candidate",
       });
       process.env.GIT_INDEX_FILE = publicationCandidate.indexPath;
       publicationIndexRestored = false;
@@ -551,7 +559,7 @@ async function runValidationModeAttempt(
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
         allowUnpublishedCandidate: Boolean(publicationCandidate),
-        allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
+        allowedDirtyFiles: [options.deploymentProofPath, options.candidatePatchFile].filter(Boolean),
         vercelClient: runtime.vercelClient,
       })
       : null;
@@ -742,7 +750,7 @@ async function runValidationModeAttempt(
         candidateScope: effectiveOptions.candidateScope,
         allowDirtyCandidate: Boolean(publicationCandidate),
         allowUnpublishedCandidate: Boolean(publicationCandidate),
-        allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
+        allowedDirtyFiles: [options.deploymentProofPath, options.candidatePatchFile].filter(Boolean),
         vercelClient: runtime.vercelClient,
       })
       : null;
@@ -834,6 +842,15 @@ async function runValidationModeAttempt(
       log(`RELEASE_READY: ${verdict === "PASS" ? "PENDING_PUBLICATION" : "NO"}`);
       if (verdict !== "PASS") return verdict === "INCOMPLETE" ? 2 : 1;
 
+      publicationCandidate.evidence = [{
+        kind: "validation-run",
+        mode: plan.mode,
+        verdict,
+        candidateSha: completionSha,
+        candidateTreeSha: publicationCandidate.candidateTreeSha,
+        completedAt: new Date().toISOString(),
+      }];
+
       previousFinalizationToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
       const finalizationLock = acquirePublicationFinalizationLock({ repositoryRoot, candidateSha });
       process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
@@ -861,7 +878,7 @@ async function runValidationModeAttempt(
           deploymentProof,
           allowDirtyCandidate: true,
           allowUnpublishedCandidate: true,
-          allowedDirtyFiles: options.deploymentProofPath ? [options.deploymentProofPath] : [],
+          allowedDirtyFiles: [options.deploymentProofPath, options.candidatePatchFile].filter(Boolean),
           vercelClient: runtime.vercelClient,
         });
         const finalTreeSha = getCandidateTreeSha(repositoryRoot, committed.commitSha);

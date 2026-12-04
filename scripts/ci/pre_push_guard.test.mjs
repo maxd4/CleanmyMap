@@ -51,6 +51,10 @@ if (command === "node" && args[0] === "scripts/ci/behavioral-validation-proof.mj
   if (logPath) appendFileSync(logPath, command + " " + args.join(" ") + "\\n");
   process.exit(Number(process.env.GUARD_TEST_BEHAVIOR_PROOF_EXIT ?? 1));
 }
+if (command === "node" && args[0] === "scripts/ci/publish-commit-attribution.mjs") {
+  if (logPath) appendFileSync(logPath, command + " " + args.join(" ") + "\\n");
+  process.exit(Number(process.env.GUARD_TEST_ATTRIBUTION_EXIT ?? 0));
+}
 if (command === "node" && (args[0]?.endsWith("scripts/checks/validation-policy.mjs") || args[0]?.endsWith("git-test.cjs"))) {
   const result = spawnSync(process.execPath, args, { stdio: "inherit", env: process.env });
   process.exit(result.status ?? 1);
@@ -124,6 +128,7 @@ function runGuard({
   catFileExit = 0,
   full = false,
   behaviorProofExit = 1,
+  attributionExit = 0,
 } = {}) {
   const testRoot = mkdtempSync(join(tmpdir(), "cleanmymap-pre-push-guard-"));
   const scriptsRoot = join(testRoot, "scripts", "ci");
@@ -152,6 +157,7 @@ function runGuard({
   writeCommandStub(binRoot, "npx", ['>>"%GUARD_TEST_LOG%" echo npx %*']);
   writeCommandStub(binRoot, "node", [
     'if /I "%~1"=="scripts/ci/behavioral-validation-proof.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_BEHAVIOR_PROOF_EXIT%)',
+    'if /I "%~1"=="scripts/ci/publish-commit-attribution.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_ATTRIBUTION_EXIT%)',
     ...(secretAuditExit === 0
       ? []
       : [`if /I "%~1"=="scripts/checks/secret-audit.mjs" exit /b ${secretAuditExit}`]),
@@ -194,6 +200,7 @@ function runGuard({
           PATH: `${binRoot}${delimiter}${process.env.PATH ?? ""}`,
           GUARD_TEST_SECRET_AUDIT_EXIT: String(secretAuditExit),
           GUARD_TEST_BEHAVIOR_PROOF_EXIT: String(behaviorProofExit),
+          GUARD_TEST_ATTRIBUTION_EXIT: String(attributionExit),
         }),
         windowsHide: true,
         maxBuffer: 2 * 1024 * 1024,
@@ -300,6 +307,19 @@ test("pre-push retains candidate security checks for changed workflow configurat
   assertCommandPrefix(result.log, "node scripts/ci/run-static-candidate-check.mjs --ref=refs/ci-local --script=scripts/checks/check-github-actions-security.mjs -- --ref=refs/ci-local");
   assertNoCommand(result.log, "scripts/checks/check-root-file-hygiene.mjs");
   assertCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/ci-local --candidate-range=refs/ci-remote..refs/ci-local");
+});
+
+test("pre-push stops a direct publication when the required commit attestation is missing", () => {
+  const range = "refs/attested-remote..refs/attested-local";
+  const result = runGuard({
+    attributionExit: 23,
+    records: ["refs/heads/main refs/attested-local refs/heads/main refs/attested-remote"],
+    rangeFiles: { [range]: ["scripts/ci/publish-main.mjs"] },
+  });
+
+  assert.notEqual(result.status, 0, result.output);
+  assertCommandPrefix(result.log, `node scripts/ci/publish-commit-attribution.mjs --verify-range=${range}`);
+  assertNoCommand(result.log, "node scripts/checks/secret-audit.mjs --candidate-ref=refs/attested-local --candidate-range=refs/attested-remote..refs/attested-local");
 });
 
 test("pre-push leaves behavioral and coverage validation to CI even when a prior proof exists", () => {

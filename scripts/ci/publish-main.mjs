@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, finalizeMergeCommitAttribution, recordPublicationProvenance, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -33,11 +33,12 @@ function sortedUnique(files = []) {
   return [...new Set(files.map(normalizePath).filter(Boolean))].sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function runGitAt(repositoryRoot, args, { env = process.env, allowFailure = false } = {}) {
+function runGitAt(repositoryRoot, args, { env = process.env, allowFailure = false, input } = {}) {
   const result = spawnSync(gitExecutable(), args, {
     cwd: repositoryRoot,
     env: { ...env, GIT_OPTIONAL_LOCKS: "0" },
     encoding: "utf8",
+    input,
   });
   const normalized = {
     status: result.status ?? 1,
@@ -85,9 +86,10 @@ function createTemporaryIndex(repositoryRoot, baseSha) {
   }
 }
 
-function stageCandidateIntoIndex(repositoryRoot, index, candidateFiles) {
+function stageCandidateIntoIndex(repositoryRoot, index, candidateFiles, candidatePatch) {
   if (candidateFiles.length === 0) throw new Error("DEPLOY publication requires at least one attributed candidate file.");
-  runGitAt(repositoryRoot, ["add", "--", ...candidateFiles], { env: index.env });
+  if (typeof candidatePatch !== "string" || !candidatePatch.trim()) throw new Error("DEPLOY_PUBLICATION_PATCH_REQUIRED: provide the exact attributed patch for this lot.");
+  runGitAt(repositoryRoot, ["apply", "--cached", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: candidatePatch });
   const treeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: index.env });
   return { treeSha, env: index.env };
 }
@@ -99,7 +101,10 @@ function candidateFingerprint(repositoryRoot, candidateFiles) {
     hash.update(file);
     hash.update("\0");
     try {
-      hash.update(fs.readFileSync(absolute));
+      const stat = fs.lstatSync(absolute);
+      hash.update(stat.isSymbolicLink() ? "120000" : (stat.mode & 0o111) ? "100755" : "100644");
+      hash.update("\0");
+      hash.update(stat.isSymbolicLink() ? fs.readlinkSync(absolute) : fs.readFileSync(absolute));
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
       hash.update("<deleted>");
@@ -130,22 +135,21 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
     fs.copyFileSync(indexPath, temporaryIndexPath);
     const isolatedIndexEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: temporaryIndexPath };
     for (const file of candidate.candidateFiles) {
-      const stagedDelta = runGitAt(repositoryRoot, ["diff", "--cached", "--quiet", candidate.baseSha, "--", file], {
-        env: isolatedIndexEnv,
-        allowFailure: true,
-      });
-      if (stagedDelta.status === 1) continue;
-      if (stagedDelta.status !== 0) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_UNVERIFIED: ${file}`);
+      const stagedPatch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: isolatedIndexEnv }).stdout;
       const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv });
       const entry = committedEntry.stdout.split("\0").filter(Boolean)[0];
       if (!entry) {
         runGitAt(repositoryRoot, ["update-index", "--force-remove", "--", file], { env: isolatedIndexEnv });
-        continue;
+      } else {
+        const tab = entry.indexOf("\t");
+        const [mode, objectType, objectSha] = entry.slice(0, tab).split(" ");
+        if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
+        runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
       }
-      const tab = entry.indexOf("\t");
-      const [mode, objectType, objectSha] = entry.slice(0, tab).split(" ");
-      if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
-      runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
+      if (stagedPatch) {
+        try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: isolatedIndexEnv, input: stagedPatch }); }
+        catch (error) { throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: staged foreign changes to ${file} do not apply cleanly to the committed candidate. ${error instanceof Error ? error.message : String(error)}`); }
+      }
     }
     const updatedIndex = fs.readFileSync(temporaryIndexPath);
     fs.ftruncateSync(lockFd, 0);
@@ -165,7 +169,30 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
   }
 }
 
-export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candidateFiles = [] } = {}) {
+function preflightCallerIndexSynchronization(repositoryRoot, candidate) {
+  const index = createTemporaryIndex(repositoryRoot, candidate.candidateTreeSha);
+  const callerIndexDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-caller-preflight-"));
+  const callerIndexPath = path.join(callerIndexDirectory, "index");
+  const sourceIndexPath = candidate.callerIndexEnv.GIT_INDEX_FILE
+    ? path.resolve(repositoryRoot, candidate.callerIndexEnv.GIT_INDEX_FILE)
+    : path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "index"], { env: candidate.callerIndexEnv }));
+  try {
+    fs.copyFileSync(sourceIndexPath, callerIndexPath);
+    const callerEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: callerIndexPath };
+    for (const file of candidate.candidateFiles) {
+      const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
+      if (patch) runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch });
+    }
+  } catch (error) {
+    if (String(error?.message ?? error).includes("patch does not apply")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: staged foreign hunks conflict with the candidate: ${error.message}`);
+    throw error;
+  } finally {
+    fs.rmSync(index.directory, { recursive: true, force: true });
+    fs.rmSync(callerIndexDirectory, { recursive: true, force: true });
+  }
+}
+
+export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candidateFiles = [], candidatePatch, scope = "" } = {}) {
   assertMain((args) => runGitAt(repositoryRoot, args));
   assertNoOperationInProgress((args) => runGitAt(repositoryRoot, args, { allowFailure: true }));
 
@@ -188,7 +215,7 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
   const callerIndexEnv = { ...process.env };
   try {
     const sourceFingerprintBeforeStage = candidateFingerprint(repositoryRoot, attributedFiles);
-    const candidate = stageCandidateIntoIndex(repositoryRoot, index, attributedFiles);
+    const candidate = stageCandidateIntoIndex(repositoryRoot, index, attributedFiles, candidatePatch);
     const worktreeFingerprint = candidateFingerprint(repositoryRoot, attributedFiles);
     if (worktreeFingerprint !== sourceFingerprintBeforeStage) {
       const error = new Error("DEPLOY_PUBLICATION_CANDIDATE_FILES_CHANGED_DURING_CAPTURE: attributed worktree files changed while constructing the temporary index.");
@@ -200,11 +227,15 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
       fs.rmSync(index.directory, { recursive: true, force: true });
       throw makeCandidateRevalidationError(repositoryRoot, baseSha, currentSha, attributedFiles, "during candidate capture");
     }
+    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", baseSha, candidate.treeSha, "--"], { env: index.env }).split("\0"));
+    if (!actualPaths.length || actualPaths.some((file) => !attributedFiles.includes(file)) || attributedFiles.some((file) => !actualPaths.includes(file))) throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: patch paths differ from the declared lot (${actualPaths.join(", ") || "empty patch"}).`);
     return {
       repositoryRoot,
       baseSha,
       callerIndexEnv,
       candidateFiles: attributedFiles,
+      actualPaths,
+      scope: String(scope || attributedFiles.join(",")),
       candidateTreeSha: candidate.treeSha,
       worktreeFingerprint,
       indexPath: index.indexPath,
@@ -288,11 +319,13 @@ export function commitCandidate({
       if (currentTreeSha !== candidate.candidateTreeSha) {
         throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: ${phase}; expected ${candidate.candidateTreeSha}, got ${currentTreeSha}.`);
       }
+      if (JSON.stringify(sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", candidate.baseSha, currentTreeSha, "--"], { env: candidate.indexEnv }).split("\0"))) !== JSON.stringify(candidate.actualPaths)) throw new Error(`DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED: ${phase}.`);
       const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
       const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
       if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
         throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
       }
+      preflightCallerIndexSynchronization(repositoryRoot, candidate);
     };
 
     assertFinalizationCandidate("before pre-commit guard");
@@ -301,6 +334,8 @@ export function commitCandidate({
       if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
     }
     assertFinalizationCandidate("after pre-commit guard");
+    const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: candidate.evidence ?? [] });
+    verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
     const parentSha = candidate.baseSha;
     const commit = runGitAt(repositoryRoot, ["commit", "-m", commitMessage || "chore(deploy): publish validated candidate"], { env: commitEnv });
     const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
@@ -313,8 +348,7 @@ export function commitCandidate({
     const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
-    try { finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [] }); }
-    catch { /* Git commit facts are authoritative; optional attribution metadata cannot undo a commit. */ }
+    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [], intentId: intent.intentId });
     synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
   } finally {
@@ -482,13 +516,18 @@ function runMergePostCommitHook(repositoryRoot) {
   if ((result.status ?? 1) !== 0) throw new Error(`PUBLISH_MERGE_POSTCOMMIT_FAILED: ${(result.stderr || result.stdout || "existing post-commit hook failed").trim()}`);
 }
 
-function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths = [] }) {
+function assertMergeTreeConflictFree(localSha, remoteSha, runGitCommand) {
   const merged = runGitCommand(["merge-tree", "--write-tree", localSha, remoteSha]);
   if (merged.status !== 0) {
     const conflicts = (merged.stdout || merged.stderr).trim().slice(0, 2000);
     throw new Error(`PUBLISH_CONTENT_CONFLICT: divergent main histories contain incompatible content; merge-tree reported: ${conflicts || "unknown conflict"}`);
   }
-  let treeSha = merged.stdout.trim().split(/\s+/)[0];
+  return merged.stdout.trim().split(/\s+/)[0];
+}
+
+function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths = [] }) {
+  const treeResult = assertMergeTreeConflictFree(localSha, remoteSha, runGitCommand);
+  let treeSha = treeResult;
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(treeSha)) throw new Error("PUBLISH_MERGE_TREE_UNVERIFIED: merge-tree did not return a full tree SHA.");
   if (mergeTreeDropPaths.length > 0) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-merge-drop-index-"));
@@ -511,11 +550,13 @@ function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand,
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   }
   runMergePreCommitHook(repositoryRoot, treeSha);
+  const mergeFiles = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", localSha, treeSha, "--"], { env: worktreeGitEnv() }).split("\0"));
+  const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: localSha, parentShas: [localSha, remoteSha], treeSha, files: mergeFiles, scope: "publish-main coordinated merge", evidence: [{ kind: "coordinated-merge", parents: [localSha, remoteSha] }] });
   const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", "Merge origin/main into main"]);
   if (commit.status !== 0) throw new Error(`PUBLISH_MERGE_COMMIT_FAILED: ${(commit.stderr || commit.stdout).trim()}`);
   const mergeSha = commit.stdout.trim();
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(mergeSha)) throw new Error("PUBLISH_MERGE_COMMIT_UNVERIFIED: commit-tree did not return a full SHA.");
-  return { mergeSha, treeSha };
+  return { mergeSha, treeSha, intentId: intent.intentId };
 }
 
 export function validatePushBypassAcknowledgement(output) {
@@ -555,6 +596,7 @@ export async function publishMain({
   expectedRemoteSha = "",
   mergeTreeDropPaths = [],
   acquireFinalizationLock = null,
+  verifyAttributions = verifyPublishedCommitAttributions,
 } = {}) {
   assertMain(runGitCommand);
   assertNoOperationInProgress(runGitCommand);
@@ -592,12 +634,13 @@ export async function publishMain({
         continue;
       } else {
         const localSha = candidateSha;
-        const { mergeSha, treeSha } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths });
+        assertMergeTreeConflictFree(localSha, remoteSha, runGitCommand);
         if (!acquireFinalizationLock) throw new Error("PUBLISH_MERGE_FINALIZATION_LOCK_REQUIRED: cannot advance main to a merge candidate without the shared publication lock.");
         const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
-        const finalizationLock = acquireFinalizationLock({ candidateSha: mergeSha });
+        const finalizationLock = acquireFinalizationLock({ candidateSha: localSha });
         if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
         try {
+          const { mergeSha, treeSha, intentId } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths });
           const mergeFetch = runGitCommand(["fetch", "origin", "main"]);
           if (mergeFetch.status !== 0) throw new Error(`Merge finalization fetch failed: ${(mergeFetch.stderr || mergeFetch.stdout).trim()}`);
           const latestLocal = assertLocalMainMatchesCandidate(runGitCommand, "before merge candidate ref update");
@@ -612,9 +655,9 @@ export async function publishMain({
             throw new Error("PUBLISH_MERGE_IDENTITY_MISMATCH: created merge commit identity differs from the verified candidate.");
           }
           try {
-            finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, publisher: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
+            finalizeMergeCommitAttribution({ repositoryRoot, commitSha: mergeSha, intentId, publisher: "publish-main coordinated merge", evidence: [{ kind: "parent-attribution-inheritance", parents: [localSha, remoteSha] }] });
           } catch (error) {
-            log(`Optional merge attribution metadata was not recorded: ${error instanceof Error ? error.message : String(error)}`);
+            throw new Error(`PUBLISH_MERGE_ATTRIBUTION_FAILED: ${error instanceof Error ? error.message : String(error)}`);
           }
           try { moveMainAndCheckout(runGitCommand, localSha, mergeSha, "merge finalization"); }
           catch (error) {
@@ -660,7 +703,7 @@ export async function publishMain({
     }
     const rangeResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${publishSha}`]);
     if (rangeResult.status !== 0) throw new Error("PUBLISH_QUEUE_UNVERIFIED: cannot inventory the current publication range.");
-    verifyPublishedCommitAttributions({ repositoryRoot, remoteSha, candidateSha: publishSha, runGitCommand });
+    verifyAttributions({ repositoryRoot, remoteSha, candidateSha: publishSha, runGitCommand });
     logElapsed("PUBLISH_COMMIT_ATTRIBUTION", attributionStartedAt);
     const pushUrl = resolveSinglePushDestination(runGitCommand);
     const authorizationStartedAt = performance.now();

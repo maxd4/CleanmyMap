@@ -27,6 +27,12 @@ automatiquement dans un lot produit.
 - Lire les sources canoniques et les règles scoped qui concernent réellement
   le changement. Les anciens échanges, index QMD et plans ne remplacent pas le
   code ou les contrats actuels.
+- Résoudre les obstacles de façon autonome : établir la cause d'un conflit,
+  d'une écriture concurrente, d'un problème de dépendance ou d'un échec de
+  validation; appliquer une correction sûre, relancer la preuve ciblée et
+  poursuivre les lots indépendants. Ne jamais restaurer une version ancienne,
+  supprimer une assertion pertinente ou réduire une protection pour obtenir un
+  PASS artificiel.
 - Conserver les changements dirty étrangers et leur staging. Travailler sur les
   seuls chemins attribués, rester sur `main`, récupérer `origin/main` et
   synchroniser les commits conservés avec le publisher canonique avant push et
@@ -36,13 +42,19 @@ automatiquement dans un lot produit.
   reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
   dirty étrangers seuls ne bloquent pas un push indépendant. Garder les gardes
   de sécurité, secrets, AuthN/AuthZ, RLS et intégrité.
-- L'agent s'attribue automatiquement les fichiers qu'il crée, modifie ou
-  supprime. Les fichiers dirty préexistants qu'il ne touche pas restent
-  étrangers; s'il en modifie un, il préserve et valide le contenu résultant
-  complet. Git fournit les faits d'auteur, committer, parents, arbre et chemins
-  pour chaque commit. Ne demander aucune attribution ou désignation de
-  publisher; publier les commits locaux en attente et synchroniser le retard
-  distant sans bloquer sur les fichiers dirty étrangers non repris.
+- Avant toute écriture, relire la version actuelle, examiner ses écarts à
+  `HEAD`, reconnaître les modifications préexistantes et confirmer l'empreinte
+  juste avant application. Si le fichier évolue, relire et réappliquer les
+  changements prévus. Ne jamais reconstruire aveuglément depuis une lecture
+  ancienne, un SHA historique ou un candidat obsolète. Les chemins d'une
+  allowlist ne prouvent pas l'attribution : préserver les hunks étrangers et
+  construire le candidat dans un index isolé avec les changements réels du lot.
+- Chaque commit nouveau exige une intention préalable liée aux parents, au
+  périmètre, au patch, à l'arbre candidat et aux validations pertinentes. Le
+  publisher et pre-push rejettent toute attestation absente, altérée ou
+  divergente. Ne pas fabriquer rétroactivement une intention depuis Git seul;
+  l'historique déjà publié est la frontière de transition. Publier les préfixes
+  conformes sans inclure un commit non conforme ni réécrire l'historique.
 - Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
   les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
 

@@ -31,6 +31,13 @@ implémenter, valider et publier progressivement les lots indépendants cohéren
 Ne clôturer partiellement que face à un obstacle concret, démontré et non
 résoluble; poursuivre tous les lots qui n'en dépendent pas.
 
+La résolution des obstacles est autonome : après un conflit, une écriture
+concurrente, un échec de dépendance ou de validation, établir la cause, essayer
+les alternatives compatibles, corriger et relancer la preuve ciblée. Un fichier
+dirty ou un premier refus ne met pas fin au travail. Ne jamais rétablir un
+contenu ancien, retirer une assertion pertinente ou réduire une protection
+pour obtenir artificiellement un succès.
+
 ### R02 — Sécurité et intégrité
 
 Ne jamais exposer de secrets, contourner AuthN/AuthZ ou RLS, affaiblir une
@@ -84,10 +91,15 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque
 lot fonctionnel terminé et conforme est commité et poussé immédiatement sur `main`**, même
 si le prompt ne le redemande pas. Avant publication, synchroniser `origin/main`
-avec `npm run publish:main`, inventorier les commits locaux en attente quel
-qu'en soit l'auteur et publier les candidats attribués, sans attendre les
-validations complémentaires ou indisponibles. Le publisher vérifie le
-fast-forward, les protections et le SHA effectivement envoyé.
+avec `npm run publish:main`, inventorier les commits locaux en attente et ne
+publier que les préfixes conformes. Chaque commit nouveau doit avoir une
+intention de lot préparée avant le commit, liée à ses parents, son périmètre,
+son patch, son arbre candidat et ses preuves de validation. Le publisher et le
+hook pre-push vérifient l'attestation contre les objets Git; l'auteur, les
+chemins ou un sidecar créé après coup ne prouvent pas l'attribution.
+L'historique déjà présent sur `origin/main` est la frontière de transition,
+sans réécriture rétroactive. Le publisher vérifie aussi le fast-forward, les
+protections et le SHA effectivement envoyé.
 
 Un résultat `BLOCKED`, `PENDING` ou `NOT_RUN` d'une validation non impérative
 n'arrête ni le commit ni le push. Les défauts démontrés et pertinents sont
@@ -99,16 +111,22 @@ un invariant de sécurité ou d'intégrité, ni masquer un `FAIL` observé.
 de ce publisher sans forcer le push. Après publication, vérifier que le SHA
 publié est présent sur `origin/main`.
 
-L'attribution est automatique à partir du worktree et des objets Git : tout
-fichier créé, modifié ou supprimé par l'agent dans la conversation appartient
-à son lot. Un fichier dirty préexistant non touché reste étranger. Si l'agent
-modifie ensuite ce fichier, il prend en charge le résultat complet en
-préservant les changements antérieurs et en validant le contenu final. Pour
-chaque commit, Git fournit l'auteur, le committer, les parents, l'arbre et les
-chemins; l'attribution historique inconnue n'exige ni manifeste supplémentaire
-ni confirmation. Tout commit local non publié est repris dès que possible et
-tout retard sur `origin/main` est synchronisé. Les fichiers dirty étrangers
-non repris ne bloquent jamais ces opérations.
+Les chemins autorisés ne suffisent pas à établir l'attribution : l'index
+isolé part de `HEAD` et n'intègre que le patch exact du lot. Avant toute
+écriture, relire la version actuelle, examiner ses écarts à `HEAD`, identifier
+les changements préexistants et vérifier que l'empreinte lue est toujours
+valide. En cas d'évolution, relire et réappliquer seulement les changements
+prévus. Ne pas reconstruire un fichier depuis une lecture ancienne, la mémoire,
+un commit historique ou un candidat obsolète. Préserver les hunks, fichiers et
+index staged étrangers. Si `HEAD` avance, reconstruire et revalider depuis la
+nouvelle base; résoudre les collisions sans perte. Les modifications reçues
+d'un candidat ancien doivent être réconciliées avec le contenu actuel.
+
+Tout commit local nouveau doit posséder son intention préalable; les commits
+non conformes ne sont ni fabriqués a posteriori ni propagés. Un préfixe conforme
+peut être publié indépendamment si cela ne requiert ni réécriture ni inclusion
+d'un commit non conforme. Les fichiers dirty étrangers non repris ne bloquent
+pas une publication indépendante.
 
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
 les fichiers non suivis; leur présence seule ne bloque jamais un push

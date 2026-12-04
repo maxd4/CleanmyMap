@@ -28,6 +28,25 @@ function fixtureRepository() {
   return root;
 }
 
+function exactCandidatePatch(repositoryRoot, candidateFiles) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-explicit-patch-"));
+  const indexPath = path.join(directory, "index");
+  const env = { ...process.env, GIT_INDEX_FILE: indexPath };
+  try {
+    execFileSync("git", ["read-tree", "HEAD"], { cwd: repositoryRoot, env });
+    try { execFileSync("git", ["add", "--", ...candidateFiles], { cwd: repositoryRoot, env }); }
+    catch { return ""; }
+    return execFileSync("git", ["diff", "--binary", "--full-index", "--cached", "HEAD", "--", ...candidateFiles], { cwd: repositoryRoot, env, encoding: "utf8" });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function captureCandidate(options) {
+  const candidateFiles = options.candidateFiles ?? [];
+  return captureWorktreeCandidate({ ...options, candidatePatch: options.candidatePatch ?? exactCandidatePatch(options.repositoryRoot, candidateFiles) });
+}
+
 function fakeGit({
   pushResults = [{ status: 0, stdout: "", stderr: "" }],
   local = "candidate",
@@ -136,7 +155,7 @@ function fakeGit({
 }
 
 function publishMain(options = {}) {
-  return publishMainImpl({ attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }], verifyAuthorization: async () => ({ login: "publisher" }), ...options });
+  return publishMainImpl({ verifyAttributions: () => [], verifyAuthorization: async () => ({ login: "publisher" }), ...options });
 }
 
 function pushCalls(fake) {
@@ -166,15 +185,15 @@ test("publishes exactly the immutable candidate SHA with an explicit refspec", a
 
 test("publishes without prior lot attribution while preserving validation failures", async () => {
   const noAllowlist = fakeGit();
-  const published = await publishMainImpl({ runGitCommand: noAllowlist.runGitCommand, verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} });
+  const published = await publishMain({ runGitCommand: noAllowlist.runGitCommand, sleep: async () => {} });
   assert.equal(published, "candidate");
   assert.equal(pushCalls(noAllowlist).length, 1);
   const foreign = fakeGit({ commitFiles: { candidate: ["AGENTS.md", "foreign.txt"] } });
-  const publishedForeign = await publishMainImpl({ runGitCommand: foreign.runGitCommand, attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }], verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} });
+  const publishedForeign = await publishMain({ runGitCommand: foreign.runGitCommand, sleep: async () => {} });
   assert.equal(publishedForeign, "candidate");
   assert.equal(pushCalls(foreign).length, 1);
   const invalid = fakeGit();
-  await assert.rejects(publishMainImpl({ runGitCommand: invalid.runGitCommand, coverageGate: () => { throw new Error("SECURITY_VALIDATION_FAILED: fixture"); }, verifyAuthorization: async () => ({ login: "publisher" }), sleep: async () => {} }), /SECURITY_VALIDATION_FAILED/);
+  await assert.rejects(publishMain({ runGitCommand: invalid.runGitCommand, coverageGate: () => { throw new Error("SECURITY_VALIDATION_FAILED: fixture"); }, sleep: async () => {} }), /SECURITY_VALIDATION_FAILED/);
   assert.equal(pushCalls(invalid).length, 0);
 });
 
@@ -193,9 +212,8 @@ test("optional attribution metadata failures do not undo a successful push", asy
 
 test("authenticates the effective push URL instead of the fetch URL", async () => {
   const fake = fakeGit({ pushDestinations: ["https://github.com/another-owner/another-repo.git"] });
-  await assert.rejects(publishMainImpl({
+  await assert.rejects(publishMain({
     runGitCommand: fake.runGitCommand,
-    attributedCommits: [{ commitSha: "candidate", files: ["AGENTS.md"] }],
     verifyAuthorization: verifyGitHubPushAuthorization,
     sleep: async () => {},
   }), /PUBLISH_AUTH_REMOTE_UNSUPPORTED/);
@@ -240,7 +258,7 @@ test("publishes validated commits from multiple writers using Git object paths",
 
   assert.equal(published, "candidate");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
-  assert.equal(fake.calls.filter((args) => args[0] === "diff-tree").length, 6);
+  assert.equal(fake.calls.filter((args) => args[0] === "diff-tree").length, 0);
 });
 
 test("inspects every real commit so a foreign add-then-delete cannot disappear from the net diff", async () => {
@@ -276,9 +294,8 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
       { commitSha: lotASha, files: ["lot-a.md"] },
       { commitSha: lotBSha, files: ["lot-b.md", "foreign.txt"] },
     ];
-    const published = await publishMainImpl({
+    const published = await publishMain({
       runGitCommand,
-      attributedCommits: incomplete,
       verifyAuthorization: async () => ({ login: "publisher" }),
       sleep: async () => {},
     });
@@ -293,7 +310,7 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
 test("records already converged refs without issuing an empty push", async () => {
   const fake = fakeGit({ local: "base", remote: "base", parents: { base: "root" } });
   let authorizationCalls = 0;
-  const published = await publishMainImpl({
+  const published = await publishMain({
     runGitCommand: fake.runGitCommand,
     sleep: async () => {},
     expectedRemoteSha: "outdated-reference",
@@ -308,12 +325,8 @@ test("records already converged refs without issuing an empty push", async () =>
 
 test("ignores an attribution whose commit is already behind the fetched remote", async () => {
   const fake = fakeGit({ local: "candidate", remote: "published", parents: { candidate: "published" } });
-  const published = await publishMainImpl({
+  const published = await publishMain({
     runGitCommand: fake.runGitCommand,
-    attributedCommits: [
-      { commitSha: "published", files: ["older-lot.md"] },
-      { commitSha: "candidate", files: ["AGENTS.md"] },
-    ],
     verifyAuthorization: async () => ({ login: "publisher" }),
     sleep: async () => {},
   });
@@ -423,14 +436,8 @@ test("publishes independent same-file hunks and leaves the failing descendant lo
     commitFiles: { first: ["apps/web/src/page.tsx"], good: ["apps/web/src/page.tsx"], blocked: ["apps/web/src/page.tsx"], tip: ["scripts/AGENTS.md"] },
   });
   const validated = [];
-  const published = await publishMainImpl({
+  const published = await publishMain({
     runGitCommand: fake.runGitCommand,
-    attributedCommits: [
-      { commitSha: "first", files: ["apps/web/src/page.tsx"] },
-      { commitSha: "good", files: ["apps/web/src/page.tsx"] },
-      { commitSha: "blocked", files: ["apps/web/src/page.tsx"] },
-      { commitSha: "tip", files: ["CHATGPT.md"] },
-    ],
     coverageGate: ({ candidateSha }) => {
       validated.push(candidateSha);
       if (candidateSha === "tip") return { publishCandidateSha: "good" };
@@ -820,7 +827,7 @@ test("fast-forward materializes remote-only files without disturbing dirty local
   }
 });
 
-test("publishes a clean two-parent merge when optional attribution registry is unavailable", async () => {
+test("refuses a merge candidate when the mandatory attribution registry is unavailable", async () => {
   const root = fixtureRepository();
   const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-origin-"));
   const bare = path.join(remoteRoot, "origin.git");
@@ -857,7 +864,7 @@ test("publishes a clean two-parent merge when optional attribution registry is u
       catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
     };
 
-    const published = await publishMain({
+    await assert.rejects(publishMain({
       repositoryRoot: root,
       runGitCommand,
       mergeTreeDropPaths: ["documentation/specs/pages-site-capture"],
@@ -865,34 +872,14 @@ test("publishes a clean two-parent merge when optional attribution registry is u
       verifyAuthorization: async () => ({ login: "fixture-publisher" }),
       acquireFinalizationLock: () => ({ token: "fixture-lock", release() {} }),
       log: (message) => publisherLogs.push(message),
-    });
-
-    assert.ok(publisherLogs.some((message) => message.includes("Optional merge attribution metadata was not recorded")));
-    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), published);
-    assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), published);
-    assert.equal(execFileSync("git", ["ls-tree", "-r", "--name-only", published, "--", "documentation/specs/pages-site-capture"], { cwd: root, encoding: "utf8" }).trim(), "");
-    assert.deepEqual(execFileSync("git", ["rev-list", "--parents", "-n", "1", published], { cwd: root, encoding: "utf8" }).trim().split(/\s+/).slice(1), [localSha, remoteSha]);
-    assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "remote lot\n");
-    const remoteIndexEntry = execFileSync("git", ["ls-files", "--stage", "--", "remote.md"], { cwd: root, encoding: "utf8" }).trim();
-    const remoteTreeEntry = execFileSync("git", ["ls-tree", published, "--", "remote.md"], { cwd: root, encoding: "utf8" }).trim();
-    assert.ok(remoteIndexEntry.includes(remoteTreeEntry.split(/\s+/)[2]), "remote.md is present in the checkout index at the merge blob");
+    }), /ENOTDIR|PUBLISH_ATTRIBUTION/);
+    assert.deepEqual(publisherLogs, []);
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), localSha);
+    assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), remoteSha);
     assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), "unstaged foreign\n");
     assert.equal(fs.readFileSync(path.join(root, "untracked.txt"), "utf8"), "untracked foreign\n");
-    const stagedPaths = execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
-    const unstagedPaths = execFileSync("git", ["diff", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
-    assert.ok(stagedPaths.includes("staged.txt"));
-    assert.ok(!stagedPaths.includes("remote.md"), "remote content must not appear as a staged deletion or addition");
-    assert.deepEqual(unstagedPaths, ["README.md"]);
-    assert.equal(execFileSync("git", ["show", `${published}:remote.md`], { cwd: root, encoding: "utf8" }).replaceAll("\r\n", "\n"), "remote lot\n");
+    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).includes("staged.txt"));
 
-    fs.writeFileSync(path.join(root, "follow-up.md"), "next local lot\n");
-    const followUpIndex = path.join(root, ".git", "follow-up-index");
-    const followUpEnv = { ...process.env, GIT_INDEX_FILE: followUpIndex };
-    execFileSync("git", ["read-tree", "HEAD"], { cwd: root, env: followUpEnv });
-    execFileSync("git", ["add", "--", "follow-up.md"], { cwd: root, env: followUpEnv });
-    execFileSync("git", ["commit", "--quiet", "-m", "follow up after reconciliation"], { cwd: root, env: followUpEnv });
-    assert.equal(execFileSync("git", ["show", "HEAD:remote.md"], { cwd: root, encoding: "utf8" }).replaceAll("\r\n", "\n"), "remote lot\n", "the next commit must not revert a remote-only file");
-    assert.ok(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).includes("staged.txt"), "the foreign shared index entry remains staged");
   } finally {
     removePathWithRetry(root, { recursive: true });
     removePathWithRetry(remoteRoot, { recursive: true });
@@ -918,7 +905,7 @@ test("captures staged, unstaged, and untracked attributed files in one exact tre
     execFileSync("git", ["add", "--", "staged.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "README.md"), "unstaged\n");
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
-    const candidate = captureWorktreeCandidate({
+    const candidate = captureCandidate({
       repositoryRoot: root,
       candidateFiles: ["README.md", "staged.txt", "apps/web/src/page.tsx"],
     });
@@ -933,6 +920,33 @@ test("captures staged, unstaged, and untracked attributed files in one exact tre
   }
 });
 
+test("applies only the explicit attributed hunk while preserving a foreign hunk in the same file", () => {
+  const root = fixtureRepository();
+  const page = path.join(root, "apps", "web", "src", "page.tsx");
+  try {
+    fs.writeFileSync(page, "base one\nbase two\n");
+    execFileSync("git", ["add", "--", "apps/web/src/page.tsx"], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "page baseline"], { cwd: root });
+    fs.writeFileSync(page, "candidate one\nforeign two\n");
+    const candidatePatch = [
+      "diff --git a/apps/web/src/page.tsx b/apps/web/src/page.tsx",
+      "--- a/apps/web/src/page.tsx",
+      "+++ b/apps/web/src/page.tsx",
+      "@@ -1,2 +1,2 @@",
+      "-base one",
+      "+candidate one",
+      " base two",
+      "",
+    ].join("\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"], candidatePatch });
+    assert.equal(execFileSync("git", ["show", `${candidate.candidateTreeSha}:apps/web/src/page.tsx`], { cwd: root, encoding: "utf8" }), "candidate one\nbase two\n");
+    commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+    assert.equal(fs.readFileSync(page, "utf8"), "candidate one\nforeign two\n");
+    assert.equal(execFileSync("git", ["show", "HEAD:apps/web/src/page.tsx"], { cwd: root, encoding: "utf8" }), "candidate one\nbase two\n");
+    candidate.cleanup();
+  } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
 test("excludes staged, unstaged, and untracked foreign files while preserving them", () => {
   const root = fixtureRepository();
   try {
@@ -941,7 +955,7 @@ test("excludes staged, unstaged, and untracked foreign files while preserving th
     fs.writeFileSync(path.join(root, "staged-foreign.txt"), "foreign staged\n");
     execFileSync("git", ["add", "--", "staged-foreign.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "untracked-foreign.txt"), "foreign untracked\n");
-    const candidate = captureWorktreeCandidate({
+    const candidate = captureCandidate({
       repositoryRoot: root,
       candidateFiles: ["apps/web/src/page.tsx"],
     });
@@ -974,7 +988,7 @@ test("captures two independent valid files while preserving an unrelated failing
       fs.writeFileSync(absolute, contents);
     }
 
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: [validA, validB] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [validA, validB] });
     try {
       const included = execFileSync("git", ["diff", "--name-only", candidate.baseSha, candidate.candidateTreeSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/).sort();
       assert.deepEqual(included, [validA, validB].sort());
@@ -995,7 +1009,7 @@ test("blocks generated candidate files without blocking unrelated dirty paths", 
     fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
     fs.writeFileSync(path.join(root, "artifacts", "report.json"), "{}\n");
     assert.throws(
-      () => captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["artifacts/report.json"] }),
+      () => captureCandidate({ repositoryRoot: root, candidateFiles: ["artifacts/report.json"] }),
       /GENERATED_ARTIFACT/,
     );
     assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), "unrelated dirty\n");
@@ -1009,7 +1023,7 @@ test("commits exactly the validated tree and derives paths from the Git commit",
   try {
     const file = path.join(root, "apps", "web", "src", "page.tsx");
     fs.writeFileSync(file, "export default null;\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     const result = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
     assert.equal(execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim(), candidate.candidateTreeSha);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
@@ -1023,20 +1037,19 @@ test("commits exactly the validated tree and derives paths from the Git commit",
   }
 });
 
-test("recovers attribution from Git commit objects without a durable intent", () => {
+test("post-commit recovery never fabricates a missing attribution intent", () => {
   const root = fixtureRepository();
   try {
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     // Simulate interruption after git created the commit but before metadata recording.
     execFileSync("git", ["add", "--", "apps/web/src/page.tsx"], { cwd: root });
     execFileSync("git", ["commit", "--quiet", "-m", "interrupted"], { cwd: root });
     const recovered = recoverPostCommitAttribution({ repositoryRoot: root });
     assert.equal(recovered, execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim());
-    assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: recovered }).kind, "git-verified-commit-provenance");
+    assert.equal(readCommitProvenance({ repositoryRoot: root, commitSha: recovered }), null);
     const queued = readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === recovered);
-    assert.deepEqual(queued?.files, ["apps/web/src/page.tsx"]);
-    assert.equal(queued?.owner.name, "CleanMyMap fixture");
+    assert.equal(queued, undefined);
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });
@@ -1048,7 +1061,7 @@ test("the isolated commit primitive records its exact tree and leaves V8 to the 
   try {
     const file = path.join(root, "apps", "web", "src", "undercovered.ts");
     fs.writeFileSync(file, "export function choice(value) { return value ? 1 : 0; }\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/undercovered.ts"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/undercovered.ts"] });
     const commands = [];
     const result = commitCandidate({
       repositoryRoot: root,
@@ -1076,14 +1089,14 @@ test("rejects an isolated index whose complete diff exceeds its authorized paths
     fs.mkdirSync(path.dirname(foreignPath), { recursive: true });
     fs.writeFileSync(page, "export default null;\n");
     fs.writeFileSync(foreignPath, "const setup = true;\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     execFileSync("git", ["add", "--", foreignRelative], { cwd: root, env: candidate.indexEnv });
     candidate.candidateTreeSha = execFileSync("git", ["write-tree"], { cwd: root, env: candidate.indexEnv, encoding: "utf8" }).trim();
     let hookCalled = false;
 
     assert.throws(
       () => commitCandidate({ repositoryRoot: root, candidate, runCommand: () => { hookCalled = true; return { status: 0 }; } }),
-      /DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID.*e2e\/action-reconciliation-concurrency\.mjs/,
+      /DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED/,
     );
     assert.equal(hookCalled, false);
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
@@ -1108,12 +1121,12 @@ test("serializes a second writer during pre-commit and prevents the historical f
     fs.writeFileSync(foreignAbsolute, "const setup = true;\nconst unrelated = true;\n");
     const ownedAbsolute = path.join(root, "apps", "web", "src", "page.tsx");
     fs.writeFileSync(ownedAbsolute, "export default null;\n");
-    const parentCandidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const parentCandidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     const moduleUrl = new URL("./publish-main.mjs", import.meta.url).href;
     const childSource = `
       import { captureWorktreeCandidate, commitCandidate } from ${JSON.stringify(moduleUrl)};
       const repositoryRoot = process.argv[1];
-      const candidate = captureWorktreeCandidate({ repositoryRoot, candidateFiles: ["e2e/action-reconciliation-concurrency.mjs"] });
+      const candidate = captureWorktreeCandidate({ repositoryRoot, candidateFiles: ["e2e/action-reconciliation-concurrency.mjs"], candidatePatch: process.env.CANDIDATE_PATCH });
       process.stdout.write(JSON.stringify({ ready: true, baseSha: candidate.baseSha }) + "\\n");
       for await (const _chunk of process.stdin) break;
       try {
@@ -1125,6 +1138,7 @@ test("serializes a second writer during pre-commit and prevents the historical f
     `;
     const competitorEnv = { ...process.env };
     delete competitorEnv.CMM_FINALIZATION_LOCK_TOKEN;
+    competitorEnv.CANDIDATE_PATCH = exactCandidatePatch(root, [foreignRelative]);
     competitor = spawn(process.execPath, ["--input-type=module", "-e", childSource, root], { cwd: root, env: competitorEnv, stdio: ["pipe", "pipe", "inherit"] });
     let childOutput = "";
     const childReady = new Promise((resolve, reject) => {
@@ -1180,7 +1194,7 @@ test("revalidates the parent after a foreign commit lands inside the pre-commit 
     execFileSync("git", ["commit", "--quiet", "-m", "foreign action baseline"], { cwd: root });
     fs.writeFileSync(foreignPath, "const setup = true;\nconst unrelated = true;\n");
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     let foreignCommitSha = "";
 
     assert.throws(() => commitCandidate({
@@ -1212,7 +1226,7 @@ test("commits attributed files without consuming another writer's staged changes
     execFileSync("git", ["add", "--", "foreign-staged.txt"], { cwd: root });
     fs.writeFileSync(path.join(root, "README.md"), "preserve unstaged\n");
     fs.writeFileSync(path.join(root, "foreign-untracked.txt"), "preserve untracked\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
 
     const committedPaths = execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", committed.commitSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/);
@@ -1226,27 +1240,62 @@ test("commits attributed files without consuming another writer's staged changes
   }
 });
 
-test("does not overwrite another writer's staged version of an attributed path", () => {
+test("refuses an overlapping staged hunk before committing the attributed path", () => {
   const root = fixtureRepository();
   try {
     const file = path.join(root, "apps", "web", "src", "shared.ts");
     fs.writeFileSync(file, "export const owner = 'candidate';\n");
     execFileSync("git", ["add", "--", "apps/web/src/shared.ts"], { cwd: root });
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/shared.ts"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/shared.ts"] });
     const otherWriterVersion = "export const owner = 'other-writer';\n";
     fs.writeFileSync(file, otherWriterVersion);
     execFileSync("git", ["add", "--", "apps/web/src/shared.ts"], { cwd: root });
     fs.writeFileSync(file, "export const owner = 'candidate';\n");
 
-    const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
-    const committedContent = execFileSync("git", ["show", `${committed.commitSha}:apps/web/src/shared.ts`], { cwd: root, encoding: "utf8" });
+    assert.throws(() => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false }), /CALLER_INDEX_REBASE_CONFLICT/);
     const stagedContent = execFileSync("git", ["show", ":apps/web/src/shared.ts"], { cwd: root, encoding: "utf8" });
-    assert.equal(committedContent, "export const owner = 'candidate';\n");
+    assert.throws(() => execFileSync("git", ["cat-file", "-e", "HEAD:apps/web/src/shared.ts"], { cwd: root, stdio: "ignore" }));
     assert.equal(stagedContent, otherWriterVersion);
+    assert.equal(fs.readFileSync(file, "utf8"), "export const owner = 'candidate';\n");
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
+});
+
+test("rebases a disjoint foreign staged hunk onto the committed candidate tree", () => {
+  const root = fixtureRepository();
+  const relative = "apps/web/src/page.tsx";
+  const absolute = path.join(root, ...relative.split("/"));
+  try {
+    fs.writeFileSync(absolute, "base one\nkeep two\nkeep three\nkeep four\nbase five\nkeep six\n");
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "page baseline"], { cwd: root });
+    fs.writeFileSync(absolute, "base one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    fs.writeFileSync(absolute, "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    const candidatePatch = [
+      `diff --git a/${relative} b/${relative}`,
+      `--- a/${relative}`,
+      `+++ b/${relative}`,
+      "@@ -1,6 +1,6 @@",
+      "-base one",
+      "+candidate one",
+      " keep two",
+      " keep three",
+      " keep four",
+      " base five",
+      " keep six",
+      "",
+    ].join("\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [relative], candidatePatch });
+    const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+    assert.equal(execFileSync("git", ["show", `${committed.commitSha}:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nbase five\nkeep six\n");
+    assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    assert.match(execFileSync("git", ["diff", "--cached", "--", relative], { cwd: root, encoding: "utf8" }), /foreign five/);
+    candidate.cleanup();
+  } finally { removePathWithRetry(root, { recursive: true }); }
 });
 
 test("refuses caller-index synchronization while another process owns Git's index lock", async () => {
@@ -1255,7 +1304,7 @@ test("refuses caller-index synchronization while another process owns Git's inde
   let lockOwner;
   try {
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
-    const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
     lockOwner = spawn(process.execPath, ["-e", `const fs=require('node:fs'); const fd=fs.openSync(process.argv[1],'wx',0o600); fs.writeSync(fd,'other-writer-lock\\n'); process.stdout.write('READY'); setInterval(()=>{},1000);`, lockPath], { stdio: ["ignore", "pipe", "ignore"] });
     await new Promise((resolve, reject) => {
       lockOwner.once("error", reject);

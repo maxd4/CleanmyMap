@@ -42,6 +42,7 @@ test("does not require or accept manual commit attribution", () => {
     validateWebInventory: false,
     autoPublish: false,
     candidateFiles: ["current-lot.ts"],
+    candidatePatchFile: "",
     commitMessage: "",
   });
 });
@@ -1075,6 +1076,20 @@ function publicationFixture() {
   return root;
 }
 
+function writeCandidatePatch(root, files) {
+  const indexDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-patch-index-"));
+  const indexPath = path.join(indexDirectory, "index");
+  const env = { ...process.env, GIT_INDEX_FILE: indexPath };
+  try {
+    execFileSync("git", ["read-tree", "HEAD"], { cwd: root, env });
+    execFileSync("git", ["add", "--", ...files], { cwd: root, env });
+    const patch = execFileSync("git", ["diff", "--binary", "--full-index", "--cached", "HEAD", "--", ...files], { cwd: root, env, encoding: "utf8" });
+    const patchPath = path.join(root, "candidate.patch");
+    fs.writeFileSync(patchPath, patch);
+    return patchPath;
+  } finally { fs.rmSync(indexDirectory, { recursive: true, force: true }); }
+}
+
 function publicationProof(baseSha) {
   return {
     version: 1,
@@ -1140,11 +1155,13 @@ async function runAutoPublicationFixture({ runCheck, createRunCheck, publishMain
   const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const proofPath = path.join(root, "vercel-proof.json");
   fs.writeFileSync(proofPath, JSON.stringify(publicationProof(productionLag ? productionSha : baseSha)));
+  const patchPath = writeCandidatePatch(root, ["apps/web/src/page.tsx"]);
   const effectiveRunCheck = createRunCheck?.(root) ?? runCheck ?? (async () => ({ status: "PASS", exitCode: 0 }));
   const result = await runValidationMode({
     mode: "DEPLOY",
     autoPublish: true,
     candidateFiles: ["apps/web/src/page.tsx"],
+    candidatePatchFile: patchPath,
     deploymentReferenceSha: productionLag ? productionSha : baseSha,
     deploymentProofPath: proofPath,
     maxParallel: 1,
@@ -1156,7 +1173,7 @@ async function runAutoPublicationFixture({ runCheck, createRunCheck, publishMain
     commitCandidate: commitCandidateImpl,
     log,
   }));
-  return { root, result, baseSha, productionSha: productionLag ? productionSha : baseSha, proofPath };
+  return { root, result, baseSha, productionSha: productionLag ? productionSha : baseSha, proofPath, patchPath };
 }
 
 test("publishes a candidate based on origin/main when Production Vercel is older", async () => {
@@ -1273,11 +1290,13 @@ test("restores the caller Git index and removes the temporary index after prefli
   const before = process.env.GIT_INDEX_FILE;
   process.env.GIT_INDEX_FILE = previous;
   let captured;
+  const patchPath = writeCandidatePatch(root, ["apps/web/src/page.tsx"]);
   try {
     await assert.rejects(runValidationMode({
       mode: "DEPLOY",
       autoPublish: true,
       candidateFiles: ["apps/web/src/page.tsx"],
+      candidatePatchFile: patchPath,
       deploymentProofPath: missingProof,
     }, {
       repositoryRoot: root,
@@ -1384,10 +1403,12 @@ test("automatic publication preserves foreign staged, unstaged, untracked, and i
     const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     const proofPath = path.join(root, "vercel-proof.json");
     fs.writeFileSync(proofPath, JSON.stringify(publicationProof(baseSha)));
+    const patchPath = writeCandidatePatch(root, ["apps/web/src/page.tsx"]);
     const result = await runValidationMode({
       mode: "DEPLOY",
       autoPublish: true,
       candidateFiles: ["apps/web/src/page.tsx"],
+      candidatePatchFile: patchPath,
       deploymentReferenceSha: baseSha,
       deploymentProofPath: proofPath,
     }, publicationRuntime(root, { runCheck: async () => ({ status: "PASS" }) }));

@@ -82,28 +82,39 @@ précise les mécanismes propres aux scripts et hooks.
 - Les scopes `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`,
   `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE` identifient des contenus distincts;
   une preuve n'est réutilisable que si les entrées pertinentes correspondent.
-- Préserver les fichiers et hunks étrangers. Le staging attribué s'appuie sur
-  un `GIT_INDEX_FILE` isolé; les hooks vérifient leur scope exact et les chemins
-  hors allowlist sont refusés.
+- Préserver les fichiers, hunks et index staged étrangers. Le candidat est
+  reconstruit dans un `GIT_INDEX_FILE` isolé depuis `HEAD` par application du
+  patch attribué; les hooks vérifient le scope et l'attestation exacts.
+  `run_validation_mode --auto-publish` exige `--candidate-patch-file` contenant
+  uniquement les hunks du lot; `--candidate-file` doit énumérer exactement les
+  chemins réels de ce patch. Le fichier patch est une entrée locale, pas une
+  preuve d'attribution à lui seul : il doit être construit à partir des
+  modifications prévues après inspection des changements préexistants.
 - Un lot fonctionnel conforme est commité et poussé immédiatement. Les hooks
   bloquent les invariants de sécurité/intégrité et les risques directs du lot;
   tests exhaustifs, coverage V8 et audits qualité non critiques sont transférés
   à la CI. Aucun contrôle ne peut contourner secrets, AuthN/AuthZ, RLS,
   intégrité, syntaxe SQL sensible ou protection Git.
-- Le publisher `npm run publish:main` reprend tous les commits locaux en attente,
-  quel qu'en soit l'auteur, et
-  vérifie la destination, les protections et le SHA distant. Il ne modifie pas
-  le staging étranger et ne réécrit pas l'historique.
-- L'attribution du lot découle automatiquement des fichiers touchés dans la
-  conversation; un fichier dirty préexistant non touché reste étranger. Si un
-  fichier dirty est modifié, son contenu antérieur est préservé et le résultat
-  complet est validé. Le publisher inventorie les commits, auteurs, committers,
-  parents, arbres et chemins depuis Git. Il ne requiert ni `--publish-attribution`,
-  variable d'attribution ou manifeste de lot, ni confirmation d'owner; les
-  sidecars de provenance sont informatifs et ne bloquent pas un push sûr.
-  Tout commit local non publié est publié dès que possible et tout retard sur
-  `origin/main` est synchronisé. Les fichiers dirty étrangers non repris ne
-  bloquent pas ces opérations.
+- Le publisher `npm run publish:main` synchronise `origin/main`, puis ne pousse
+  qu'un préfixe conforme. Chaque nouveau commit exige une intention préalable
+  liée aux parents, au périmètre, au patch, à l'arbre et aux preuves. Le
+  publisher et le hook pre-push vérifient une attestation cohérente; les faits
+  Git seuls et une provenance enregistrée après commit ne suffisent pas.
+  L'historique déjà sur `origin/main` est la transition explicite; ne pas le
+  réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
+  commit non conforme, si cela ne requiert pas de réécriture.
+- Avant toute écriture, relire la version actuelle, examiner les écarts à
+  `HEAD`, identifier le travail préexistant et vérifier l'empreinte avant
+  l'application ciblée. En cas de changement concurrent, relire et réappliquer
+  le seul patch prévu. Ne jamais restaurer une lecture, un SHA ou un candidat
+  ancien à l'aveugle. Une allowlist de chemins n'est pas une attribution; le
+  candidat comprend uniquement des modifications réelles attestées. Ne pas
+  prétendre contrôler les écritures d'éditeurs externes.
+- Résoudre les obstacles de façon autonome : analyser un conflit ou un échec,
+  essayer les options compatibles, corriger la cause et relancer la preuve
+  ciblée. Un fichier dirty, un premier refus ou un problème local ne justifie
+  pas d'abandonner les lots indépendants; ne jamais affaiblir une protection ni
+  retirer une assertion pour obtenir artificiellement un PASS.
 - Les candidats durables restent décrits par un manifeste
   `CANDIDATE.manifest.json` sous `documentation/specs/<chantier>/`; les sorties
   de validation éphémères restent sous `artifacts/validation/`. Les empreintes
