@@ -27,6 +27,7 @@ describe("ActionFieldRolesPanel", () => {
     await act(async () => { renderer = create(<ActionFieldRolesPanel actionId="action-1" />); await Promise.resolve(); });
     const text = renderer.root.findAllByType("p").map((paragraph) => Array.isArray(paragraph.props.children) ? paragraph.props.children.join("") : String(paragraph.props.children));
     expect(text).toContain("Responsable");
+    expect(text).toContain("Les affectations opérationnelles se gèrent depuis le registre de présence et les équipes.");
     expect(text).toContain("1 participation confirmée · ce décompte ne constate pas les présences sur place.");
     expect(renderer.root.findAllByType("input")).toHaveLength(0);
     expect(renderer.root.findAllByType("button").some((button) => button.props.children === "Enregistrer")).toBe(false);
