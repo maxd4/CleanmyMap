@@ -82,7 +82,7 @@ export function ActionOrganizingStructuresSection({
     const nextRelations = { ...(current.organizationalRelations ?? {}), coorganizers: [...(current.organizationalRelations?.coorganizers ?? [])] };
     const currentTotal = Number.isFinite(Number(current.volunteersCount)) ? Number(current.volunteersCount) : 0;
     const otherOriginCounts = nextRelations.coorganizers.reduce((sum, item) => sum + item.expectedParticipants, 0) + (nextRelations.independentExpectedParticipants ?? 0);
-    if (nextRelations.primaryExpectedParticipants === undefined && current.organizerType !== "spontaneous") {
+    if (nextRelations.primaryExpectedParticipants === undefined && String(current.organizerType) !== "spontaneous") {
       nextRelations.primaryExpectedParticipants = Math.max(0, currentTotal - otherOriginCounts);
     }
     const keyPrimary = "00000000-0000-4000-8000-000000000001";
@@ -141,10 +141,10 @@ export function ActionOrganizingStructuresSection({
       organizerType: nextType,
       organizerTypeDrafts: drafts,
       organizerId: restored?.organizerId ?? null,
-      organizerName: restored?.organizerName ?? (nextType === "spontaneous"
+      organizerName: restored?.organizerName ?? (String(nextType) === "spontaneous"
         ? form.organizerAccounts.trim() ? SPONTANEOUS_PENDING_ORGANIZER_LABEL : form.actorName
         : ""),
-      associationName: restored?.associationName ?? (nextType === "spontaneous" ? "Action spontanée" : ""),
+      associationName: restored?.associationName ?? (String(nextType) === "spontaneous" ? "Action spontanée" : ""),
       organizerReferenceStatus: restored?.organizerReferenceStatus ?? null,
     });
   }
