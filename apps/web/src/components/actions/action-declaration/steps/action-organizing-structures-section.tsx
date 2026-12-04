@@ -127,8 +127,24 @@ export function ActionOrganizingStructuresSection({
   function changeOrganizerType(value: string) {
     const nextType = value as FormState["organizerType"];
     if (nextType === "spontaneous") {
-      const currentTotal = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations }).total ?? 0;
-      updateLatestForm({ organizerType: nextType, organizerTypeDrafts: form.organizerTypeDrafts, organizerId: null, organizerName: SPONTANEOUS_PENDING_ORGANIZER_LABEL, associationName: "Action spontanée", organizerReferenceStatus: null, organizationalRelations: { ...relations, primaryExpectedParticipants: 0, independentExpectedParticipants: currentTotal, coorganizers: [] }, volunteersCount: String(currentTotal) });
+      // Creation requires a positive total even while optional preparation fields remain incomplete.
+      const resolvedTotal = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations }).total;
+      const currentTotal = resolvedTotal !== undefined && resolvedTotal > 0 ? resolvedTotal : 1;
+      updateLatestForm({
+        organizerType: nextType,
+        organizerTypeDrafts: form.organizerTypeDrafts,
+        organizerId: null,
+        organizerName: SPONTANEOUS_PENDING_ORGANIZER_LABEL,
+        associationName: "Action spontanée",
+        organizerReferenceStatus: null,
+        organizationalRelations: {
+          ...relations,
+          primaryExpectedParticipants: 0,
+          independentExpectedParticipants: currentTotal,
+          coorganizers: [],
+        },
+        volunteersCount: String(currentTotal),
+      });
       return;
     }
     const drafts = {

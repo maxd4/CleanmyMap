@@ -27,7 +27,7 @@ select lives_ok($test$ insert into public.partner_onboarding_requests(
   contact_name, contact_channel, contact_details, motivation, status, creator_state
 ) values (
   '00000000-0000-4000-8000-000000000841', 'equipment-org-owner', 'Equipment Org', 'entreprise', 'equipment-org-ref',
-  'Equipment Owner', 'email', 'equipment@example.test', 'equipment authorization proof', 'accepted', 'accepted'
+  'Equipment Owner', 'email', 'equipment@example.test', 'equipment authorization proof', 'accepted', 'accepted')
 $test$,'verified organization request fixture inserts');
 select lives_ok($test$ insert into public.partner_annuaire_entries(id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data)
 values ('test-equipment-org', '00000000-0000-4000-8000-000000000841', 'accepted', now(), 'equipment-reviewer', '{"name":"Equipment Org"}') $test$,'verified organization directory fixture inserts');

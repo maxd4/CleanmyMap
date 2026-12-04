@@ -91,6 +91,38 @@ describe("spontaneous organizer selection behavior", () => {
     expect(updateFields).not.toHaveBeenCalled();
   });
 
+  it("keeps a spontaneous creation draft within the required positive total while optional fields stay unset", () => {
+    const form = createInitialFormState("Créateur", "action");
+    const updateFields = vi.fn();
+    let renderer!: ReactTestRenderer;
+
+    act(() => {
+      renderer = create(React.createElement(ActionOrganizingStructuresSection, {
+        form,
+        updateFields,
+        userMetadata: { userId: "user-creator" },
+      }));
+    });
+
+    const organizerType = renderer.root.findAllByType("select").find((select) => select.props.id === "before-organizer-type");
+    expect(organizerType).toBeDefined();
+    act(() => organizerType?.props.onChange({ target: { value: "spontaneous" } }));
+
+    expect(updateFields).toHaveBeenCalledWith(expect.objectContaining({
+      organizerType: "spontaneous",
+      volunteersCount: "1",
+      organizationalRelations: expect.objectContaining({
+        primaryExpectedParticipants: 0,
+        independentExpectedParticipants: 1,
+      }),
+    }));
+    const updates = updateFields.mock.calls[0]?.[0];
+    expect(updates).not.toHaveProperty("childrenCount");
+    expect(updates).not.toHaveProperty("adultCount");
+    expect(updates).not.toHaveProperty("retiredCount");
+    renderer.unmount();
+  });
+
   it("keeps the persisted primary and presents a selected account as a co-organizer in an existing action", () => {
     const form = createInitialFormState("Créateur", "action");
     form.organizerType = "spontaneous";
