@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CmmButton } from "@/components/ui/cmm-button";
+import { CmmButton, CmmButtonGroup } from "@/components/ui/cmm-button";
 import { CmmGrid, CmmGridItem } from "@/components/ui/cmm-grid";
 import { PageHeader } from "@/components/ui/page-header";
 import { resolvePageFamily } from "@/lib/ui/page-families";
@@ -39,9 +39,17 @@ export function ReportsPageV2Layout({
           family={pageFamily}
           title="Rapports d’impact"
           action={
-            <CmmButton href="/profil/engagement" tone="secondary" size="sm">
-              Valoriser mon engagement
-            </CmmButton>
+            <CmmButtonGroup>
+              <CmmButton href="/profil/engagement" tone="secondary" size="sm">
+                Valoriser mon engagement
+              </CmmButton>
+              <CmmButton href="/prints/report" tone="secondary" size="sm">
+                {locale === "en" ? "Printable report" : "Rapport imprimable"}
+              </CmmButton>
+              <CmmButton href="/sections/climate" tone="tertiary" size="sm">
+                {locale === "en" ? "Climate & Biodiversity impact" : "Impact Climat & Biodiversité"}
+              </CmmButton>
+            </CmmButtonGroup>
           }
           className="w-full"
         />

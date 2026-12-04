@@ -21,6 +21,10 @@ const supportDateRetentionMigration = readFileSync(
   new URL("../../../../supabase/migrations/20261122000005_action_accessibility_support_date_retention.sql", import.meta.url),
   "utf8",
 );
+const entryReconciliationMigration = readFileSync(
+  new URL("../../../../supabase/migrations/20261207000001_action_field_roles_entry_reconciliation.sql", import.meta.url),
+  "utf8",
+);
 
 describe("action field roles migration STATIC_CONTRACT", () => {
   it("keeps field roles separate from the organizer authority and closes direct client access", () => {
@@ -72,5 +76,13 @@ describe("action field roles migration STATIC_CONTRACT", () => {
     expect(supportDateRetentionMigration).toContain("security definer");
     expect(supportDateRetentionMigration).toContain("set search_path = pg_catalog, public");
     expect(supportDateRetentionMigration).toContain("revoke all on function public.reconcile_action_accessibility_support_retention() from public, anon, authenticated");
+  });
+
+  it("keeps operational role replacement independent from coorganization and binds linked entry assignments", () => {
+    expect(entryReconciliationMigration).toContain("drop function if exists public.assign_action_field_roles(uuid, text, text[], text)");
+    expect(entryReconciliationMigration).toMatch(/set assignment_status = 'revoked'[\s\S]*?role_code in \('cigarette_bag_lead',[\s\S]*?and not \(role_code = any\(v_codes\)\)/);
+    expect(entryReconciliationMigration).toMatch(/attendance_entry_id = new\.id[\s\S]*?set user_id = new\.clerk_user_id/);
+    expect(entryReconciliationMigration).toContain("legacy.role_code in ('cigarette_bag_lead'");
+    expect(entryReconciliationMigration).toContain("set search_path = pg_catalog, public");
   });
 });

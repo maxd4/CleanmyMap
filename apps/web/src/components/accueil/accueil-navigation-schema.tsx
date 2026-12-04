@@ -284,11 +284,8 @@ export function HomeNavigationSchema() {
             id="home-navigation-title"
             className="whitespace-nowrap text-emerald-950 text-[clamp(2rem,4.4vw,5rem)] font-black leading-none tracking-[-0.03em]"
           >
-            L&apos;union fait la force
+            Nos parcours
           </h2>
-          <p className="mx-auto mt-3 max-w-none whitespace-nowrap text-[clamp(0.7rem,1.7vw,1.85rem)] leading-snug tracking-[-0.04em] text-black">
-            Partager un moment sportif et convivial tout en agissant en faveur de l&apos;environnement
-          </p>
         </header>
 
         <NavigationAudiences />

@@ -31,6 +31,21 @@ export type MissionAccessResult =
   | { kind: "forbidden" }
   | { kind: "ok"; mission: MissionSummary; points: MissionGpsPoint[] };
 
+export async function listCurrentUserMissions(): Promise<MissionSummary[]> {
+  const authentication = await requireAuthenticatedAccess();
+  if (!authentication.ok) return [];
+
+  const supabase = getSupabaseServerClient(true);
+  const result = await supabase
+    .from("missions")
+    .select("id, label, status, started_at, ended_at, distance_m, duration_s")
+    .eq("volunteer_id", authentication.userId)
+    .order("started_at", { ascending: false })
+    .limit(5);
+  if (result.error) throw result.error;
+  return (result.data ?? []) as MissionSummary[];
+}
+
 export async function readAuthorizedMission(
   missionId: string,
 ): Promise<MissionAccessResult> {

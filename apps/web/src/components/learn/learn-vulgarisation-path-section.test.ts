@@ -6,7 +6,7 @@ import { LearnVulgarisationPathSection } from "./learn-vulgarisation-path-sectio
 describe("LearnVulgarisationPathSection", () => {
   it("preserves the four useful destinations without fabricated progress", () => {
     const markup = renderToStaticMarkup(React.createElement(LearnVulgarisationPathSection, { locale: "fr" }));
-    for (const href of ["/methodologie", "/reports", "/actions/new", "/actions/map"]) expect(markup).toContain(`href="${href}"`);
+    for (const href of ["/methodologie", "/sections/climate", "/actions/new", "/actions/map"]) expect(markup).toContain(`href="${href}"`);
     expect(markup).not.toContain("Progression de lecture");
     expect(markup).not.toContain("width:25%");
   });

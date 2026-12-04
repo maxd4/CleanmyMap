@@ -146,7 +146,7 @@ describe("POST /api/actions — création standard et pré-action", () => {
     {
       label: "sans compte ni option d'attente",
       overrides: { organizerAccounts: [] as string[], organizerName: undefined },
-      status: 422,
+      status: 201,
     },
     {
       label: "avec organisateur en attente",
@@ -174,14 +174,18 @@ describe("POST /api/actions — création standard et pré-action", () => {
     }
   }, 15000);
 
-  it("keeps a declared spontaneous pseudo descriptive and rejects it for a final declaration without a real account", async () => {
+  it("keeps spontaneous provenance without implicitly enrolling the creator", async () => {
     const draftResponse = await postSubmitPayload(buildSubmitPayload({
       organizerAccounts: [],
       organizerName: "Pseudo descriptif",
       submissionMode: "quick",
     }));
     expect(draftResponse.status).toBe(201);
-    expect(createActionMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payload: expect.objectContaining({ organizerId: null, organizerName: "Pseudo descriptif", preparationData: expect.objectContaining({ organizerReferenceStatus: "declared_unreferenced" }) }) }));
+    expect(createActionMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      organizers: [],
+      manualParticipants: [],
+      payload: expect.objectContaining({ organizerId: null, organizerAccounts: [], preparationData: expect.objectContaining({ organizerReferenceStatus: "declared_unreferenced" }) }),
+    }));
     createActionMock.mockClear();
 
     const finalResponse = await postSubmitPayload(buildSubmitPayload({
@@ -189,8 +193,12 @@ describe("POST /api/actions — création standard et pré-action", () => {
       organizerName: "Pseudo descriptif",
       submissionMode: "complete",
     }));
-    expect(finalResponse.status).toBe(422);
-    expect(createActionMock).not.toHaveBeenCalled();
+    expect(finalResponse.status).toBe(201);
+    expect(createActionMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      organizers: [],
+      manualParticipants: [],
+      payload: expect.objectContaining({ organizerId: null, organizerAccounts: [] }),
+    }));
   }, 15000);
 
   it("derives spontaneous provenance from resolved accounts instead of client declarations", async () => {

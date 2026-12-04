@@ -32,5 +32,6 @@ describe("detailed profile gamification contract", () => {
     expect(pageSource).toContain("redirect(buildProfileRoute(identity.activeRole))");
     expect(pageSource).toContain('id="parrainage"');
     expect(pageSource).toContain('href="/reglages"');
+    expect(pageSource).toContain('isEn ? "Preferences and account" : "Préférences et compte"');
   });
 });

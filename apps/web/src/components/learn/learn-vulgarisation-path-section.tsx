@@ -5,7 +5,7 @@ import type { LearnLocale } from "@/lib/learning/learn-rubric-data";
 
 const STEPS = [
   { icon: BookOpenText, title: { fr: "Contexte", en: "Context" }, detail: { fr: "Identifier la source, la période et le périmètre.", en: "Identify the source, period and scope." }, href: "/methodologie", link: { fr: "Voir la méthode", en: "See the method" } },
-  { icon: BarChart3, title: { fr: "Ordres de grandeur", en: "Orders of magnitude" }, detail: { fr: "Comparer des indicateurs définis sur la même base.", en: "Compare indicators defined on the same basis." }, href: "/reports", link: { fr: "Lire un rapport", en: "Read a report" } },
+  { icon: BarChart3, title: { fr: "Ordres de grandeur", en: "Orders of magnitude" }, detail: { fr: "Comparer des indicateurs définis sur la même base.", en: "Compare indicators defined on the same basis." }, href: "/sections/climate", link: { fr: "Climat et planète", en: "Climate and planet" } },
   { icon: Route, title: { fr: "Méthodologie", en: "Methodology" }, detail: { fr: "Documenter les mesures et les données manquantes.", en: "Document measurements and missing data." }, href: "/actions/new", link: { fr: "Déclarer une action", en: "Report an action" } },
   { icon: MapPinned, title: { fr: "Exemples CleanMyMap", en: "CleanMyMap examples" }, detail: { fr: "Observer la couverture territoriale des interventions.", en: "Explore territorial coverage of interventions." }, href: "/actions/map", link: { fr: "Ouvrir la carte", en: "Open the map" } },
 ] as const;

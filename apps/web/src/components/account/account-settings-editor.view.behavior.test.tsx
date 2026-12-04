@@ -1,11 +1,19 @@
 import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountSettingsCopy, AccountSettingsInitialData } from "./account-settings-editor";
 import { AccountSettingsView } from "./account-settings-editor.view";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const requestCookieConsentPreferencesMock = vi.hoisted(() => vi.fn());
 
@@ -157,6 +165,12 @@ function renderView(overrides: Partial<ViewProps> = {}) {
 
 function textContent(value: unknown): string {
   if (Array.isArray(value)) return value.map(textContent).join("");
+  if (typeof value === "object" && value !== null) {
+    if ("children" in value && Array.isArray(value.children)) return textContent(value.children);
+    if ("props" in value && typeof value.props === "object" && value.props !== null && "children" in value.props) {
+      return textContent(value.props.children);
+    }
+  }
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
@@ -179,8 +193,12 @@ describe("AccountSettingsView rendered behavior", () => {
       ageBand: "unknown",
     });
 
-    expect(renderer.root.findAllByType("section")).toHaveLength(6);
-    expect(renderer.root.findAllByProps({ role: "status" }).map((node) => textContent(node.props.children))).toEqual([
+    expect(renderer.root.findAllByType("h2")).toHaveLength(6);
+    const saveStatusMessages = renderer.root.findAllByProps({ role: "status" })
+      .filter((node) => node.type === "p")
+      .map((node) => textContent(node))
+      .filter((message) => ["Saved", "Pending", "Saving", "Age saved"].includes(message));
+    expect(saveStatusMessages).toEqual([
       "Saved",
       "Pending",
       "Saving",
@@ -194,10 +212,20 @@ describe("AccountSettingsView rendered behavior", () => {
     expect(renderer.root.findAllByProps({ "data-testid": "notification-preferences" })).toHaveLength(1);
     expect(renderer.root.findAllByProps({ href: "/politique-confidentialite" }).length).toBeGreaterThan(0);
     expect(renderer.root.findAllByProps({ href: "/contact" }).length).toBeGreaterThan(0);
-    expect(renderer.root.findAllByProps({ href: "/profil/impact" })).toHaveLength(1);
-    expect(renderer.root.findAllByProps({ href: "/profil/engagement" })).toHaveLength(1);
-    expect(textContent(renderer.root.findAllByType("h2").map((node) => node.props.children))).toContain("Accessibility and inclusion");
-    expect(textContent(renderer.root.findAllByProps({ role: "status" }).map((node) => node.props.children))).toContain("Declarations temporarily unavailable");
+    expect(renderer.root.findAllByProps({ "aria-label": "Catégorie démographique personnelle" })).toHaveLength(1);
+    const inclusionSection = renderer.root.findAllByType("section").find((section) =>
+      section.findAllByType("h2").some((heading) => textContent(heading) === "Accessibility and inclusion"),
+    );
+    expect(inclusionSection).toBeDefined();
+    const inclusionStatus = inclusionSection?.findByProps({ role: "status" });
+    expect(inclusionStatus?.type).toBe("div");
+    expect(textContent(inclusionStatus?.findByType("h3"))).toBe("Declarations temporarily unavailable");
+    expect(textContent(inclusionStatus?.findByType("p"))).toBe("No declaration is requested or stored.");
+    for (const controlType of ["input", "select", "textarea", "button"] as const) {
+      expect(inclusionSection?.findAllByType(controlType)).toHaveLength(0);
+    }
+    expect(inclusionSection?.findAllByType("a").filter((link) => link.props.href === "/profil/impact")).toHaveLength(1);
+    expect(inclusionSection?.findAllByType("a").filter((link) => link.props.href === "/profil/engagement")).toHaveLength(1);
     expect(textContent(renderer.root.findAllByType("p").map((node) => node.props.children))).toContain(testEmail);
     renderer.unmount();
   });

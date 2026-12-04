@@ -170,6 +170,8 @@ const FIELD_ROLE_CATEGORIES: Record<ActionFieldRoleCode, EngagementProofMissionC
   recyclable_bag_lead: "waste_stream_referent",
   household_waste_bag_lead: "waste_stream_referent",
   glass_bag_lead: "waste_stream_referent",
+  equipment_lead: "accompaniment_awareness_logistics",
+  weighing_lead: "waste_stream_referent",
 };
 
 export function availableField<T>(value: T): EngagementProofField<T> {

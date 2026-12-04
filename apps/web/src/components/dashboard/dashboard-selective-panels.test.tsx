@@ -52,6 +52,7 @@ describe("Dashboard selective panels behavioral consumption", () => {
     expect(partialMarkup).toContain("Indicateurs collectifs");
     expect(partialMarkup).toContain("Source partielle ou tronquée : interprétez les indicateurs avec prudence.");
     expect(partialMarkup).toContain('data-testid="overview-section"');
+    expect(partialMarkup).toContain('href="/reports"');
 
     mocks.loadDashboardOverviewResult.mockResolvedValueOnce({
       status: "error",
@@ -68,12 +69,17 @@ describe("Dashboard selective panels behavioral consumption", () => {
     mocks.loadDashboardEngagementData.mockResolvedValueOnce({
       referralSummary: null,
       userLevelRanking: { topRows: [{ userId: "u1" }], currentUserRow: null },
+      ownedMissions: { status: "available", items: [{ id: "owned-1", label: "Mission autorisée" }] },
     });
     const referralErrMarkup = renderToStaticMarkup(
       await DashboardEngagementPanel({ userId: "u1", profile: "benevole", locale: "fr" }),
     );
     expect(referralErrMarkup).toContain("Les données de parrainage sont momentanément indisponibles.");
     expect(referralErrMarkup).toContain("Classement chargé");
+    expect(referralErrMarkup).toContain('href="/actions/history"');
+    expect(referralErrMarkup).toContain('href="/spogomi/mes-evenements"');
+    expect(referralErrMarkup).toContain('href="/missions/owned-1"');
+    expect(referralErrMarkup).toContain("Mission autorisée");
 
     mocks.loadDashboardEngagementData.mockResolvedValueOnce({
       referralSummary: {
@@ -85,6 +91,7 @@ describe("Dashboard selective panels behavioral consumption", () => {
         referralAwardedXp: 3,
       },
       userLevelRanking: null,
+      ownedMissions: { status: "available", items: [] },
     });
     const rankingErrMarkup = renderToStaticMarkup(
       await DashboardEngagementPanel({ userId: "u1", profile: "benevole", locale: "fr" }),
@@ -102,6 +109,7 @@ describe("Dashboard selective panels behavioral consumption", () => {
         referralAwardedXp: 0,
       },
       userLevelRanking: { topRows: [], currentUserRow: null },
+      ownedMissions: { status: "available", items: [] },
     });
     const emptyRankingMarkup = renderToStaticMarkup(
       await DashboardEngagementPanel({ userId: "u1", profile: "benevole", locale: "fr" }),

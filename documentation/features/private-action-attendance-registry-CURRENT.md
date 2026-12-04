@@ -16,8 +16,21 @@ sur toutes les entrées actives.
 
 ## Équipes facultatives
 
-Les organisateurs autorisés peuvent gérer des équipes privées depuis les trois
-phases du même registre : créer, renommer, retirer une équipe, affecter ou
+Le créateur de l’action et ses coorganisateurs vérifiés peuvent gérer la
+préparation privée depuis les trois phases du même registre : modifier les
+participants prévisionnels, les structures, les équipes et les coorganisateurs.
+Le créateur n’est pas ajouté aux organisateurs, aux participants ni aux équipes.
+Le droit de préparation ne donne pas les capacités de pointage, de modération,
+de validation administrative ou d’attestation; le pointage et l’affectation des
+rôles opérationnels restent réservés aux gestionnaires autorisés de l’action.
+Les coorganisateurs vérifiés sont ajoutés ou retirés individuellement dans une
+transaction qui vérifie de nouveau le créateur, la relation actuelle et le rôle
+global sous verrou d’action, conserve les autres affectations et écrit un audit
+idempotent. Les responsabilités prévisionnelles sans compte restent sans droit
+informatique. La révocation d’un coorganisateur ne retire pas une délégation
+indépendante d’éditeur du formulaire.
+
+Les équipes peuvent être gérées pour l’action depuis le même registre : créer, renommer, retirer une équipe, affecter ou
 déplacer une entrée et la remettre « Sans équipe ». Une entrée stable appartient
 à zéro ou une équipe. Les équipes sans membre restent présentes et aucun
 participant n’est supprimé lorsque l’équipe est retirée.
@@ -248,3 +261,11 @@ libres et les homonymes restent indépendants. La participation finale confirmé
 garde sa source et son parcours distincts. Les anciennes affectations de rôles
 `organizer_primary` et `coorganizer` et leurs attestations restent lisibles,
 mais ces valeurs ne sont plus proposées comme missions opérationnelles.
+
+Les responsabilités opérationnelles ont pour owner l’affectation à l’entrée du
+registre, y compris après association ultérieure d’un compte. Leur remplacement
+ne révoque que les rôles opérationnels sélectionnés. Les chefs restent portés
+par les membres de l’équipe, les coorganisateurs authentifiés par
+`action_organizers`, et les coorganisateurs anonymes par les seules affectations
+prévisionnelles. L’ancienne écriture par compte est retirée ; les anciennes
+affectations et attestations restent conservées pour les lecteurs historiques.
