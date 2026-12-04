@@ -120,7 +120,7 @@ export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(),
   if (identity[0] !== commitSha || identity.length !== 3) throw new Error("PUBLISH_MERGE_ATTRIBUTION_INVALID: expected the exact merge SHA and two parents.");
   const parentShas = identity.slice(1);
   const treeSha = run(["rev-parse", `${commitSha}^{tree}`]);
-  const resolutionPaths = sortedUnique(runRaw(["show", "--remerge-diff", "--format=", "--name-only", "-z", commitSha]).split("\0"));
+  const resolutionPaths = sortedUnique(runRaw(["show", "--no-renames", "--remerge-diff", "--format=", "--name-only", "-z", commitSha]).split("\0"));
   const mergeFacts = commitGitFacts({ repositoryRoot, commitSha });
   if (!intentId) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISSING: a pre-commit merge intent is required.");
   const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId, parentSha: parentShas[0], parentShas, treeSha, files: mergeFacts.changedPaths });
@@ -130,7 +130,7 @@ export function finalizeMergeCommitAttribution({ repositoryRoot = process.cwd(),
   // merge paths and no lot owner is inferred from a resolution.
   void files;
   const recordedPublisher = String(publisher || owner || "unknown");
-  const inheritedPaths = sortedUnique(runRaw(["diff-tree", "--no-commit-id", "--name-only", "-z", "-m", "-r", commitSha, "--"]).split("\0"))
+  const inheritedPaths = sortedUnique(runRaw(["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-m", "-r", commitSha, "--"]).split("\0"))
     .filter((file) => !resolutionPaths.includes(file));
   const root = attributionRegistry(repositoryRoot);
   writeAtomicJson(root, `commit-${commitSha.toLowerCase()}.json`, {
@@ -163,7 +163,7 @@ export function recoverPostCommitAttribution({ repositoryRoot = process.cwd(), r
   const parents = runGitCommand(["rev-list", "--parents", "-n", "1", commitSha]);
   if (parents.status !== 0) return commitSha;
   const parentShas = parents.stdout.trim().split(/\s+/).slice(1);
-  const actual = runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha]);
+  const actual = runGitCommand(["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha]);
   if (actual.status !== 0) return commitSha;
   const actualFiles = sortedUnique(actual.stdout.split("\0"));
   const tree = runGitCommand(["rev-parse", `${commitSha}^{tree}`]);
@@ -209,8 +209,8 @@ function commitGitFacts({ repositoryRoot, commitSha, runGitCommand = (args) => r
   if (sha !== commitSha || !treeSha) throw new Error(`PUBLISH_PROVENANCE_UNVERIFIED: incomplete Git identity for ${commitSha}.`);
   const parents = parentText ? parentText.split(" ") : [];
   const paths = parents.length > 0
-    ? runGitCommand(["diff", "--name-only", "-z", parents[0], commitSha, "--"])
-    : runGitCommand(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha, "--"]);
+    ? runGitCommand(["diff", "--name-only", "--no-renames", "-z", parents[0], commitSha, "--"])
+    : runGitCommand(["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha, "--"]);
   if (paths.status !== 0) throw new Error(`PUBLISH_PROVENANCE_UNVERIFIED: cannot inspect changed paths for ${commitSha}.`);
   return { commitSha: sha, parents, treeSha, author: { name: authorName, email: authorEmail }, committer: { name: committerName, email: committerEmail }, authoredAt, committedAt, changedPaths: sortedUnique(paths.stdout.split("\0")) };
 }

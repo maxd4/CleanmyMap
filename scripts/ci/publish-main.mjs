@@ -63,8 +63,8 @@ function worktreeGitEnv() {
 
 function inventoryWorktree(repositoryRoot) {
   const env = worktreeGitEnv();
-  const tracked = gitTextAt(repositoryRoot, ["diff", "--name-only", "HEAD", "--"], { env });
-  const staged = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--"], { env });
+  const tracked = gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "HEAD", "--"], { env });
+  const staged = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--no-renames", "--"], { env });
   const untracked = gitTextAt(repositoryRoot, ["ls-files", "--others", "--exclude-standard"], { env });
   return sortedUnique(`${tracked}\n${staged}\n${untracked}`.split(/\r?\n/));
 }
@@ -227,7 +227,7 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
       fs.rmSync(index.directory, { recursive: true, force: true });
       throw makeCandidateRevalidationError(repositoryRoot, baseSha, currentSha, attributedFiles, "during candidate capture");
     }
-    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", baseSha, candidate.treeSha, "--"], { env: index.env }).split("\0"));
+    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", baseSha, candidate.treeSha, "--"], { env: index.env }).split("\0"));
     if (!actualPaths.length || actualPaths.some((file) => !attributedFiles.includes(file)) || attributedFiles.some((file) => !actualPaths.includes(file))) throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: patch paths differ from the declared lot (${actualPaths.join(", ") || "empty patch"}).`);
     return {
       repositoryRoot,
@@ -252,7 +252,7 @@ export function makeCandidateRevalidationError(repositoryRoot, baseSha, currentS
   const commits = gitTextAt(repositoryRoot, ["rev-list", "--reverse", `${baseSha}..${currentSha}`]).split(/\r?\n/).filter(Boolean);
   const advancedPaths = new Set();
   for (const commitSha of commits) {
-    const paths = gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "-m", commitSha]).split("\0").filter(Boolean);
+    const paths = gitTextAt(repositoryRoot, ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "-m", commitSha]).split("\0").filter(Boolean);
     for (const file of paths) advancedPaths.add(file);
   }
   const overlaps = sortedUnique(candidateFiles).filter((file) => advancedPaths.has(file));
@@ -319,8 +319,8 @@ export function commitCandidate({
       if (currentTreeSha !== candidate.candidateTreeSha) {
         throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: ${phase}; expected ${candidate.candidateTreeSha}, got ${currentTreeSha}.`);
       }
-      if (JSON.stringify(sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", candidate.baseSha, currentTreeSha, "--"], { env: candidate.indexEnv }).split("\0"))) !== JSON.stringify(candidate.actualPaths)) throw new Error(`DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED: ${phase}.`);
-      const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
+      if (JSON.stringify(sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, currentTreeSha, "--"], { env: candidate.indexEnv }).split("\0"))) !== JSON.stringify(candidate.actualPaths)) throw new Error(`DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED: ${phase}.`);
+      const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
       const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
       if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
         throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
@@ -345,7 +345,7 @@ export function commitCandidate({
     }
     const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
     if (committedParent !== parentSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${parentSha}, got ${committedParent || "none"}.`);
-    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
+    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
     finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [], intentId: intent.intentId });
@@ -550,7 +550,7 @@ function createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand,
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   }
   runMergePreCommitHook(repositoryRoot, treeSha);
-  const mergeFiles = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "-z", localSha, treeSha, "--"], { env: worktreeGitEnv() }).split("\0"));
+  const mergeFiles = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", localSha, treeSha, "--"], { env: worktreeGitEnv() }).split("\0"));
   const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: localSha, parentShas: [localSha, remoteSha], treeSha, files: mergeFiles, scope: "publish-main coordinated merge", evidence: [{ kind: "coordinated-merge", parents: [localSha, remoteSha] }] });
   const commit = runGitCommand(["commit-tree", treeSha, "-p", localSha, "-p", remoteSha, "-m", "Merge origin/main into main"]);
   if (commit.status !== 0) throw new Error(`PUBLISH_MERGE_COMMIT_FAILED: ${(commit.stderr || commit.stdout).trim()}`);

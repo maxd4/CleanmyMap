@@ -155,6 +155,8 @@ function fakeGit({
 }
 
 function publishMain(options = {}) {
+  // State-machine fixtures stub attestation inventory; tests of the real
+  // publication boundary use publishMainImpl without this override.
   return publishMainImpl({ verifyAttributions: () => [], verifyAuthorization: async () => ({ login: "publisher" }), ...options });
 }
 
@@ -183,7 +185,7 @@ test("publishes exactly the immutable candidate SHA with an explicit refspec", a
   assert.equal(fake.calls.some((args) => ["reset", "stash", "clean"].includes(args[0])), false);
 });
 
-test("publishes without prior lot attribution while preserving validation failures", async () => {
+test("keeps state-machine fixtures independent from attribution while preserving validation failures", async () => {
   const noAllowlist = fakeGit();
   const published = await publishMain({ runGitCommand: noAllowlist.runGitCommand, sleep: async () => {} });
   assert.equal(published, "candidate");
@@ -195,6 +197,43 @@ test("publishes without prior lot attribution while preserving validation failur
   const invalid = fakeGit();
   await assert.rejects(publishMain({ runGitCommand: invalid.runGitCommand, coverageGate: () => { throw new Error("SECURITY_VALIDATION_FAILED: fixture"); }, sleep: async () => {} }), /SECURITY_VALIDATION_FAILED/);
   assert.equal(pushCalls(invalid).length, 0);
+});
+
+test("refuses the real publication path when a candidate commit has no attestation", async () => {
+  const root = fixtureRepository();
+  const remote = `${root}-origin.git`;
+  try {
+    execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", remote]);
+    execFileSync("git", ["remote", "add", "origin", remote], { cwd: root });
+    execFileSync("git", ["push", "--quiet", "-u", "origin", "main"], { cwd: root });
+    const emptyHooks = path.join(root, "empty-hooks");
+    fs.mkdirSync(emptyHooks);
+    execFileSync("git", ["config", "core.hooksPath", emptyHooks], { cwd: root });
+    const publishedBase = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "unattested.ts"), "export const value = true;\n");
+    execFileSync("git", ["add", "--", "apps/web/src/unattested.ts"], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "unattested candidate"], { cwd: root });
+    const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+
+    await assert.rejects(
+      publishMainImpl({
+        repositoryRoot: root,
+        runGitCommand: (args) => {
+          const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+          return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+        },
+        verifyAuthorization: async () => ({ login: "publisher" }),
+        acquireFinalizationLock: () => ({ token: "unattested-candidate", nested: false, release() {} }),
+      }),
+      /PUBLISH_ATTRIBUTION_MISSING/,
+    );
+
+    assert.equal(execFileSync("git", ["--git-dir", remote, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim(), publishedBase);
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidateSha);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+    removePathWithRetry(remote, { recursive: true });
+  }
 });
 
 test("optional attribution metadata failures do not undo a successful push", async () => {
@@ -915,6 +954,44 @@ test("captures staged, unstaged, and untracked attributed files in one exact tre
     }).trim().split(/\r?\n/).filter(Boolean).sort((left, right) => left.localeCompare(right, "en"));
     assert.deepEqual(changed, ["README.md", "apps/web/src/page.tsx", "staged.txt"].sort((left, right) => left.localeCompare(right, "en")));
     candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("captures a binary rename and deletion as one exact attributed candidate", () => {
+  const root = fixtureRepository();
+  const source = "apps/web/src/old-logo.bin";
+  const destination = "apps/web/src/new-logo.bin";
+  try {
+    const sourcePath = path.join(root, ...source.split("/"));
+    fs.writeFileSync(sourcePath, Buffer.from([0, 255, 17, 128, 10]));
+    execFileSync("git", ["add", "--", source], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "binary baseline"], { cwd: root });
+    const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    fs.renameSync(sourcePath, path.join(root, ...destination.split("/")));
+    fs.rmSync(path.join(root, "README.md"));
+
+    const candidate = captureCandidate({
+      repositoryRoot: root,
+      candidateFiles: ["README.md", source, destination],
+    });
+    try {
+      const changes = execFileSync("git", ["diff", "--name-status", "--find-renames", baseSha, candidate.candidateTreeSha], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/);
+      assert.ok(changes.some((line) => /^R100\s+apps\/web\/src\/old-logo\.bin\s+apps\/web\/src\/new-logo\.bin$/u.test(line)));
+      assert.ok(changes.includes("D\tREADME.md"));
+      assert.deepEqual(
+        execFileSync("git", ["show", `${candidate.candidateTreeSha}:${destination}`], { cwd: root }),
+        Buffer.from([0, 255, 17, 128, 10]),
+      );
+      assert.throws(() => execFileSync("git", ["cat-file", "-e", `${candidate.candidateTreeSha}:${source}`], { cwd: root, stdio: "ignore" }));
+      const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+      const queued = readPublicationQueue({ repositoryRoot: root }).find((item) => item.commitSha === committed.commitSha);
+      assert.deepEqual(queued?.files, [destination, source, "README.md"]);
+      assert.equal(execFileSync("git", ["rev-parse", `${committed.commitSha}^{tree}`], { cwd: root, encoding: "utf8" }).trim(), candidate.candidateTreeSha);
+    } finally {
+      candidate.cleanup();
+    }
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
