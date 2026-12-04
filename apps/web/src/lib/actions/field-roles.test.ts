@@ -5,7 +5,6 @@ import {
   loadActiveActionFieldRoleAssignments,
   loadActionFieldRoleState,
   normalizeActionFieldRoleCodes,
-  replaceActionFieldRoles,
   respondToActionFieldRoleTransfer,
 } from "./field-roles";
 
@@ -20,6 +19,8 @@ describe("action field roles contract", () => {
       "recyclable_bag_lead",
       "household_waste_bag_lead",
       "glass_bag_lead",
+      "equipment_lead",
+      "weighing_lead",
     ]);
     expect(isActionFieldRoleCode("group_lead")).toBe(true);
     expect(isActionFieldRoleCode("admin")).toBe(false);
@@ -27,8 +28,8 @@ describe("action field roles contract", () => {
   });
 
   it("reads only active assignments and the pending transfer projection", async () => {
-    const assignmentOrder = { order: vi.fn().mockResolvedValue({ data: [{ id: "a1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" }], error: null }) };
-    const assignmentQuery = { select: vi.fn(() => assignmentQuery), eq: vi.fn(() => assignmentQuery), order: vi.fn().mockImplementationOnce(() => assignmentOrder).mockImplementationOnce(() => assignmentOrder) };
+    const assignmentQuery = { select: vi.fn(() => assignmentQuery), eq: vi.fn(() => assignmentQuery), order: vi.fn(() => assignmentQuery) };
+    assignmentQuery.order.mockImplementationOnce(() => assignmentQuery).mockImplementationOnce(() => assignmentQuery).mockResolvedValueOnce({ data: [{ id: "a1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" }], error: null });
     const transferQuery = { select: vi.fn(() => transferQuery), eq: vi.fn(() => transferQuery), order: vi.fn(() => transferQuery), limit: vi.fn().mockResolvedValue({ data: [{ id: "t1", status: "pending" }], error: null }) };
     const supabase = { from: vi.fn((table: string) => table === "action_field_role_assignments" ? assignmentQuery : transferQuery) } as never;
     await expect(loadActionFieldRoleState(supabase, "action-1")).resolves.toMatchObject({ assignments: [{ user_id: "user-1" }], pendingTransfer: { id: "t1" }, transferProposals: [{ id: "t1" }] });
@@ -40,16 +41,10 @@ describe("action field roles contract", () => {
       eq: vi.fn(() => query),
       order: vi.fn(() => query),
     };
-    query.order.mockImplementationOnce(() => query).mockImplementationOnce(() => Promise.resolve({ data: null, error: new Error("assignment read failed") }) as never);
+    query.order.mockImplementationOnce(() => query).mockImplementationOnce(() => query).mockImplementationOnce(() => Promise.resolve({ data: null, error: new Error("assignment read failed") }) as never);
     const supabase = { from: vi.fn(() => query) } as never;
 
     await expect(loadActiveActionFieldRoleAssignments(supabase, "action-1")).rejects.toThrow("assignment read failed");
-  });
-
-  it("delegates replacement to the transactional server RPC", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: [{ id: "a1" }], error: null });
-    await expect(replaceActionFieldRoles({ rpc } as never, { actionId: "action-1", userId: "user-1", roleCodes: ["group_lead"], actorId: "user-1" })).resolves.toEqual([{ id: "a1" }]);
-    expect(rpc).toHaveBeenCalledWith("assign_action_field_roles", expect.objectContaining({ p_action_id: "action-1", p_user_id: "user-1", p_role_codes: ["group_lead"] }));
   });
 
   it("passes the action scope to the response RPC", async () => {
@@ -66,17 +61,6 @@ describe("action field roles contract", () => {
     [[" household_waste_bag_lead "], ["household_waste_bag_lead"]],
   ] as const)("normalizes role input case %j without granting unknown capabilities", (input, expected) => {
     expect(normalizeActionFieldRoleCodes(input)).toEqual(expected);
-  });
-
-  it("propagates a transactional assignment failure instead of returning a partial list", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "assignment conflict" } });
-
-    await expect(replaceActionFieldRoles({ rpc } as never, {
-      actionId: "action-1",
-      userId: "user-1",
-      roleCodes: ["group_lead"],
-      actorId: "admin-1",
-    })).rejects.toThrow("assignment conflict");
   });
 
   it("sends a null reason when a transfer is accepted without a justification", async () => {
