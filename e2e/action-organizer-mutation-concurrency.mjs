@@ -110,7 +110,7 @@ try {
   proofPhase = "attendance_coorganizer_persistence";
   const persistedCoorganizer = await run(`select e.revision::text || ':' || count(a.id)::text || ':' || (select count(*)::text from public.action_organizers where action_id = '${actionId}'::uuid and organizer_clerk_id = 'concurrent-coorganizer') from public.action_attendance_entries e left join public.action_attendance_entry_audit a on a.action_id = e.action_id and a.entry_id = e.id and a.request_id = '${attendanceRequestId}'::uuid where e.action_id = '${actionId}'::uuid and e.id = '${attendanceEntryId}'::uuid group by e.revision;`);
   assert.equal(persistedCoorganizer.stdout.trim(), "2:1:1", "concurrent exact retries persist one entry revision, one audit and one organizer relation");
-  console.log("EXECUTED_DB_CONTRACT: Action organizer two-session grants preserve both relations and audit rows; attendance coorganizer exact retries serialize to one mutation.");
+  console.log("EXECUTED_DB_CONTRACT: Action organizer two-session grants preserve both relations and audit rows. Attendance coorganizer exact retries serialize to one mutation.");
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   const sqlstate = message.match(/\bSQLSTATE\s*[:=]\s*([0-9A-Z]{5})\b/i)?.[1] ?? (error?.code === "ERR_ASSERTION" ? "ASSERT" : "PROCESS");
