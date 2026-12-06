@@ -10,10 +10,17 @@ périmètre et ne retardent pas une fonctionnalité sans lien direct.
 
 `main` et le checkout canonique sont les sources Git de référence. Respecter
 l'instruction la plus spécifique applicable et lire les contrats directement
-concernés. QMD peut aider à découvrir les sources; le fichier réel fait foi.
-Pour une recherche QMD importante, vérifier la fraîcheur de la collection et
-la rafraîchir seulement si elle a plus de 24 h ou si le checkout a beaucoup
-changé.
+concernés. QMD est facultatif et sert uniquement à découvrir de la documentation.
+Pour les recherches précises, les consommateurs, les audits historiques et les
+modifications de code, privilégier `rg`, Git et la lecture directe. Lorsque QMD
+est utile, privilégier `qmd search` avec un nombre limité de résultats; réserver
+les recherches sémantiques approfondies aux situations où la recherche directe
+ne suffit pas. Conserver l'actualisation automatique existante toutes les
+24 heures, sans lancer systématiquement `qmd status`, `qmd update`, `qmd embed`
+ou `qmd cleanup` pendant les tâches. Si l'index est obsolète, poursuivre par la
+lecture directe plutôt que d'attendre une réindexation. Vérifier toujours la
+source Git correspondante avant d'utiliser QMD comme preuve de son état actuel
+ou historique. L'absence de QMD ne bloque jamais un chantier.
 
 `AGENTS.md` est l'unique autorité des règles universelles pour tous les agents
 et fournisseurs. `CHATGPT.md`, `documentation/development/GEMINI.md` et les
