@@ -41,7 +41,7 @@ packaging==26.4
 pandas==3.1.2
 pillow==13.0.0
 pluggy==1.7.0
-posthog==7.91.4
+posthog==8.10.1
 protobuf==7.36.2
 pyarrow==26.0.1
 pydeck==0.9.3

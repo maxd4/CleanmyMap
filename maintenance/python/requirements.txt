@@ -14,4 +14,4 @@ qrcode[pil]>=8.2,<9
 openpyxl>=3.1.5,<4
 thefuzz>=0.22.1,<1
 python-Levenshtein>=0.27.5,<1
-posthog>=7.87.1,<8
+posthog>=8.10.1,<9
