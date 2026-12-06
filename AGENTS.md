@@ -46,6 +46,12 @@ les alternatives compatibles, corriger et relancer la preuve ciblée. Un fichier
 dirty ou un premier refus ne met pas fin au travail. Ne jamais rétablir un
 contenu ancien, retirer une assertion pertinente ou réduire une protection
 pour obtenir artificiellement un succès.
+Ne jamais interrompre le travail par une demande interactive visant à identifier
+le thread ou l'identité du propriétaire de hunks étrangers. L'identité inconnue
+n'empêche pas une réconciliation vérifiable : conserver les hunks, tenter leur
+réapplication ciblée et poursuivre les lots indépendants. Si un chevauchement
+reste incompatible, isoler uniquement le candidat dépendant et rapporter les
+chemins, hunks, arbres et échec observé dans le bilan final.
 
 ### R02 — Sécurité et intégrité
 
@@ -118,6 +124,12 @@ jusqu'à attribution explicite au niveau des hunks; éditer un fichier dirty ne
 transfère pas son contenu préexistant. Avant chaque écriture, relire la version
 actuelle et vérifier qu'elle n'a pas changé depuis l'inspection; réconcilier
 seulement les hunks concernés.
+L'identité du writer des hunks étrangers, y compris son thread, n'est pas un
+prérequis et ne doit jamais faire l'objet d'une demande interactive. Comparer
+leurs versions à la base, tenter une réapplication ciblée et poursuivre les
+lots indépendants. Si un chevauchement reste incompatible, préserver les deux
+contributions, isoler uniquement le candidat dépendant et rapporter les chemins,
+les hunks et l'échec observé.
 
 Un résultat `BLOCKED`, `PENDING` ou `NOT_RUN` d'une validation non impérative
 n'arrête ni le commit ni le push. Les défauts démontrés et pertinents sont
@@ -139,6 +151,11 @@ un commit historique ou un candidat obsolète. Préserver les hunks, fichiers et
 index staged étrangers. Si `HEAD` avance, reconstruire et revalider depuis la
 nouvelle base; résoudre les collisions sans perte. Les modifications reçues
 d'un candidat ancien doivent être réconciliées avec le contenu actuel.
+Après une avancée de parent ou une modification concurrente, reconstruire le
+candidat depuis le dernier état réconcilié et relancer les seules preuves
+invalidées. Borner à trois reconstructions par candidat; ne pas répéter un
+conflit sémantique ou une contention sans changement d'entrée. Garder le
+candidat irréductiblement bloqué isolé et continuer les lots indépendants.
 
 Tout commit local nouveau doit posséder son intention préalable; les commits
 non conformes ne sont ni fabriqués a posteriori ni propagés. Un préfixe conforme

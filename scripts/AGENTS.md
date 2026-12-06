@@ -121,6 +121,14 @@ précise les mécanismes propres aux scripts et hooks.
   ciblée. Un fichier dirty, un premier refus ou un problème local ne justifie
   pas d'abandonner les lots indépendants; ne jamais affaiblir une protection ni
   retirer une assertion pour obtenir artificiellement un PASS.
+  Ne jamais solliciter l'utilisateur pour identifier le propriétaire ou le
+  thread des hunks étrangers. Examiner les traces disponibles; leur identité
+  inconnue seule ne bloque pas la réconciliation. Préserver l'index partagé,
+  réappliquer les hunks compatibles dans l'index isolé et reconstruire/revalider
+  depuis la nouvelle base, avec au plus trois tentatives. Un conflit sémantique
+  irréductible isole seulement le candidat dépendant; conserver les deux
+  contributions, rapporter les chemins et diagnostics, puis poursuivre les
+  candidats indépendants.
 - Les candidats durables restent décrits par un manifeste
   `CANDIDATE.manifest.json` sous `documentation/specs/<chantier>/`; les sorties
   de validation éphémères restent sous `artifacts/validation/`. Les empreintes

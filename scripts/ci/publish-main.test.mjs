@@ -1398,7 +1398,7 @@ test("refuses an overlapping staged hunk before committing the attributed path",
   }
 });
 
-test("rebases a disjoint foreign staged hunk onto the committed candidate tree", () => {
+test("rebases a compatible staged hunk from an unknown writer without asking for ownership", () => {
   const root = fixtureRepository();
   const relative = "apps/web/src/page.tsx";
   const absolute = path.join(root, ...relative.split("/"));
@@ -1428,6 +1428,98 @@ test("rebases a disjoint foreign staged hunk onto the committed candidate tree",
     assert.equal(execFileSync("git", ["show", `${committed.commitSha}:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nbase five\nkeep six\n");
     assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
     assert.match(execFileSync("git", ["diff", "--cached", "--", relative], { cwd: root, encoding: "utf8" }), /foreign five/);
+    assert.equal(execFileSync("git", ["status", "--porcelain", "--", relative], { cwd: root, encoding: "utf8" }).trim(), "M  apps/web/src/page.tsx");
+    candidate.cleanup();
+  } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
+test("rechecks and preserves a conflicting staged hunk that arrives after initial preflight", () => {
+  const root = fixtureRepository();
+  const relative = "apps/web/src/page.tsx";
+  const absolute = path.join(root, ...relative.split("/"));
+  try {
+    fs.writeFileSync(absolute, "base line\nbase line\n");
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "page baseline"], { cwd: root });
+    fs.writeFileSync(absolute, "candidate line\nbase line\n");
+    const candidatePatch = [
+      `diff --git a/${relative} b/${relative}`,
+      `--- a/${relative}`,
+      `+++ b/${relative}`,
+      "@@ -1,2 +1,2 @@",
+      "-base line",
+      "+candidate line",
+      " base line",
+      "",
+    ].join("\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [relative], candidatePatch });
+    const result = () => commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      runPreCommit: true,
+      runCommand: () => {
+        fs.writeFileSync(absolute, "foreign line\nbase line\n");
+        execFileSync("git", ["add", "--", relative], { cwd: root });
+        fs.writeFileSync(absolute, "candidate line\nbase line\n");
+        return { status: 0, stdout: "guard passed", stderr: "" };
+      },
+    });
+
+    assert.throws(result, (error) => {
+      assert.equal(error.code, "DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT");
+      assert.deepEqual(error.conflictPaths, [relative]);
+      assert.equal(error.preservedSharedIndex, true);
+      assert.equal(error.retryable, false);
+      return true;
+    });
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
+    assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "foreign line\nbase line\n");
+    assert.equal(fs.readFileSync(absolute, "utf8"), "candidate line\nbase line\n");
+    assert.equal(fs.existsSync(path.join(root, ".git", "index.lock")), false);
+    candidate.cleanup();
+  } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
+test("rechecks and merges a compatible staged hunk arriving after initial preflight", () => {
+  const root = fixtureRepository();
+  const relative = "apps/web/src/page.tsx";
+  const absolute = path.join(root, ...relative.split("/"));
+  try {
+    fs.writeFileSync(absolute, "base one\nkeep two\nkeep three\nkeep four\nbase five\nkeep six\n");
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "page baseline"], { cwd: root });
+    fs.writeFileSync(absolute, "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    const candidatePatch = [
+      `diff --git a/${relative} b/${relative}`,
+      `--- a/${relative}`,
+      `+++ b/${relative}`,
+      "@@ -1,6 +1,6 @@",
+      "-base one",
+      "+candidate one",
+      " keep two",
+      " keep three",
+      " keep four",
+      " base five",
+      " keep six",
+      "",
+    ].join("\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [relative], candidatePatch });
+    const committed = commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      runPreCommit: true,
+      runCommand: () => {
+        fs.writeFileSync(absolute, "base one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+        execFileSync("git", ["add", "--", relative], { cwd: root });
+        fs.writeFileSync(absolute, "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+        return { status: 0, stdout: "guard passed", stderr: "" };
+      },
+    });
+
+    assert.equal(execFileSync("git", ["show", `${committed.commitSha}:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nbase five\nkeep six\n");
+    assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    assert.equal(fs.readFileSync(absolute, "utf8"), "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
+    assert.equal(fs.existsSync(path.join(root, ".git", "index.lock")), false);
     candidate.cleanup();
   } finally { removePathWithRetry(root, { recursive: true }); }
 });
@@ -1449,7 +1541,7 @@ test("refuses caller-index synchronization while another process owns Git's inde
       /DEPLOY_PUBLICATION_CALLER_INDEX_BUSY/,
     );
     assert.equal(fs.readFileSync(lockPath, "utf8"), "other-writer-lock\n");
-    assert.equal(execFileSync("git", ["status", "--porcelain", "--", "apps/web/src/page.tsx"], { cwd: root, encoding: "utf8" }).trim(), "D  apps/web/src/page.tsx\n?? apps/web/src/page.tsx");
+    assert.equal(execFileSync("git", ["status", "--porcelain", "--", "apps/web/src/page.tsx"], { cwd: root, encoding: "utf8" }).trim(), "?? apps/web/src/page.tsx");
     lockOwner.kill();
     await new Promise((resolve) => lockOwner.once("close", resolve));
     candidate.cleanup();

@@ -114,22 +114,54 @@ function candidateFingerprint(repositoryRoot, candidateFiles) {
   return hash.digest("hex");
 }
 
-function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
+function resolveCallerIndexPath(repositoryRoot, candidate) {
   const configuredIndex = candidate.callerIndexEnv.GIT_INDEX_FILE;
-  const indexPath = configuredIndex
+  return configuredIndex
     ? path.resolve(repositoryRoot, configuredIndex)
     : path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "index"], { env: candidate.callerIndexEnv }));
+}
+
+function acquireCallerIndexLock(repositoryRoot, candidate) {
+  const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
   const lockPath = `${indexPath}.lock`;
-  let lockFd;
-  let ownsLock = false;
+  let fd;
+  try { fd = fs.openSync(lockPath, "wx", 0o600); }
+  catch (error) {
+    if (error?.code === "EEXIST") {
+      const busy = new Error("DEPLOY_PUBLICATION_CALLER_INDEX_BUSY: another writer owns the shared index lock.");
+      busy.code = "DEPLOY_PUBLICATION_CALLER_INDEX_BUSY";
+      throw busy;
+    }
+    throw error;
+  }
+  return { indexPath, lockPath, fd, consumed: false };
+}
+
+function releaseCallerIndexLock(lock) {
+  if (!lock || lock.consumed) return;
+  try { fs.closeSync(lock.fd); } catch { /* Close is best effort during cleanup. */ }
+  try { fs.unlinkSync(lock.lockPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+  lock.consumed = true;
+}
+
+function callerIndexConflict(file, error, phase) {
+  const conflict = new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: ${phase}; staged foreign changes to ${file} do not apply cleanly to the committed candidate. ${error instanceof Error ? error.message : String(error)}`);
+  conflict.code = "DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT";
+  conflict.conflictPaths = [file];
+  conflict.preservedSharedIndex = true;
+  conflict.retryable = false;
+  return conflict;
+}
+
+function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock) {
+  const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
+  if (!callerIndexLock || callerIndexLock.indexPath !== indexPath || callerIndexLock.consumed) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_LOCK_REQUIRED: synchronization must use the lock held across final preflight and commit.");
+  }
+  const lockPath = callerIndexLock.lockPath;
+  let lockFd = callerIndexLock.fd;
   let temporaryDirectory;
   try {
-    try { lockFd = fs.openSync(lockPath, "wx", 0o600); }
-    catch (error) {
-      if (error?.code === "EEXIST") throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_BUSY: another writer owns the shared index lock.");
-      throw error;
-    }
-    ownsLock = true;
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-caller-index-"));
     const temporaryIndexPath = path.join(temporaryDirectory, "index");
     fs.copyFileSync(indexPath, temporaryIndexPath);
@@ -148,7 +180,7 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
       }
       if (stagedPatch) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: isolatedIndexEnv, input: stagedPatch }); }
-        catch (error) { throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: staged foreign changes to ${file} do not apply cleanly to the committed candidate. ${error instanceof Error ? error.message : String(error)}`); }
+        catch (error) { throw callerIndexConflict(file, error, "post-commit synchronization"); }
       }
     }
     const updatedIndex = fs.readFileSync(temporaryIndexPath);
@@ -159,17 +191,14 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha) {
     fs.closeSync(lockFd);
     lockFd = undefined;
     fs.renameSync(lockPath, indexPath);
-    ownsLock = false;
+    callerIndexLock.consumed = true;
   } finally {
-    if (lockFd !== undefined) fs.closeSync(lockFd);
-    if (ownsLock) {
-      try { fs.unlinkSync(lockPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
-    }
+    // commitCandidate releases this lock unless the atomic index swap consumed it.
     if (temporaryDirectory) fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 }
 
-function preflightCallerIndexSynchronization(repositoryRoot, candidate) {
+function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = "preflight") {
   const index = createTemporaryIndex(repositoryRoot, candidate.candidateTreeSha);
   const callerIndexDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-caller-preflight-"));
   const callerIndexPath = path.join(callerIndexDirectory, "index");
@@ -181,11 +210,11 @@ function preflightCallerIndexSynchronization(repositoryRoot, candidate) {
     const callerEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: callerIndexPath };
     for (const file of candidate.candidateFiles) {
       const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
-      if (patch) runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch });
+      if (patch) {
+        try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch }); }
+        catch (error) { throw callerIndexConflict(file, error, phase); }
+      }
     }
-  } catch (error) {
-    if (String(error?.message ?? error).includes("patch does not apply")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: staged foreign hunks conflict with the candidate: ${error.message}`);
-    throw error;
   } finally {
     fs.rmSync(index.directory, { recursive: true, force: true });
     fs.rmSync(callerIndexDirectory, { recursive: true, force: true });
@@ -325,7 +354,7 @@ export function commitCandidate({
       if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
         throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
       }
-      preflightCallerIndexSynchronization(repositoryRoot, candidate);
+      preflightCallerIndexSynchronization(repositoryRoot, candidate, phase);
     };
 
     assertFinalizationCandidate("before pre-commit guard");
@@ -333,6 +362,8 @@ export function commitCandidate({
       const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
       if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
     }
+    const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate);
+    try {
     assertFinalizationCandidate("after pre-commit guard");
     const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: candidate.evidence ?? [] });
     verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
@@ -350,8 +381,11 @@ export function commitCandidate({
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
     finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [], intentId: intent.intentId });
-    synchronizeCallerIndex(repositoryRoot, candidate, commitSha);
+    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
+    } finally {
+      releaseCallerIndexLock(callerIndexLock);
+    }
   } finally {
     if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
     if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;

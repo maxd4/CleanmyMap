@@ -33,6 +33,9 @@ automatiquement dans un lot produit.
   poursuivre les lots indépendants. Ne jamais restaurer une version ancienne,
   supprimer une assertion pertinente ou réduire une protection pour obtenir un
   PASS artificiel.
+  Ne jamais demander à l'utilisateur d'identifier le thread ou le propriétaire
+  de hunks étrangers. Chercher les traces disponibles; l'identité inconnue
+  seule ne bloque pas une réconciliation vérifiable.
 - Au début du lot, rafraîchir `origin/main` et relever `HEAD`, la branche,
   l'arbre d'index, ainsi que les changements staged, unstaged et untracked.
   Traiter les modifications préexistantes comme étrangères jusqu'à attribution
@@ -62,6 +65,12 @@ automatiquement dans un lot produit.
   conformes sans inclure un commit non conforme ni réécrire l'historique.
 - Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
   les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
+  Réconcilier automatiquement les hunks compatibles dans l'index isolé,
+  reconstruire et revalider depuis la nouvelle base après évolution, avec au plus
+  trois tentatives. Si le chevauchement reste incompatible, préserver l'index et
+  les fichiers des deux côtés, isoler ce candidat et poursuivre les lots
+  indépendants; rapporter les chemins et diagnostics plutôt que solliciter
+  l'utilisateur ou répéter la même tentative.
 
 ## Produit, sécurité et documentation
 
