@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
-import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
@@ -50,6 +50,63 @@ test("inventory skips symlinks and preserves candidates containing links", () =>
     assert.equal(inventory.symlinks, 1);
     assert.equal(inventory.candidates.length, 0);
     assert.equal(inventory.diagnostics.some((entry) => entry.endsWith(".run-fixture:SYMLINK_PRESENT")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("cleaner preserves inactive candidates until the 24-hour expiry", () => {
+  const root = fixture();
+  try {
+    writeCandidate(root, { ageMs: 60 * 60 * 1000 });
+    const planned = findOwnedCandidates(root, new Set(), Date.now(), { known: true, active: false });
+    assert.equal(planned.candidates.length, 0);
+    assert.equal(planned.diagnostics.some((entry) => entry.endsWith(":NOT_EXPIRED")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("candidate-family inventory scopes traversal to the requested family", () => {
+  const root = fixture();
+  try {
+    writeCandidate(root);
+    const report = inventoryArtifacts(root, { known: true, active: false }, () => {}, { candidateFamilies: ["prepush-candidate"] });
+    assert.equal(report.scope, "prepush-candidate");
+    assert.equal(report.candidates.length, 1);
+    assert.equal(report.candidates[0].path.includes("playwright-next"), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("removes a candidate link only when persisted path and target provenance match", () => {
+  const root = fixture();
+  try {
+    const target = writeCandidate(root);
+    const external = path.join(root, "outside-target");
+    fs.mkdirSync(external);
+    fs.writeFileSync(path.join(external, "keep.txt"), "keep target");
+    const linkPath = path.join(target, "external-link");
+    try { fs.symlinkSync(external, linkPath, "junction"); }
+    catch (error) { return; }
+    const markerPath = path.join(target, CANDIDATE_MARKER);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    marker.ownedLinks = [{ path: "external-link", target: external }];
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    const result = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(result.deleted.some((candidate) => candidate.absolutePath === target), true);
+    assert.equal(fs.existsSync(path.join(external, "keep.txt")), true);
+    assert.equal(fs.existsSync(target), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("metadata traversal summarizes large trees without retaining per-file records", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-large-tree-"));
+  try {
+    for (let index = 0; index < 5_000; index += 1) {
+      fs.writeFileSync(path.join(root, `file-${String(index).padStart(5, "0")}.bin`), "x");
+    }
+    const first = metadataTree(root);
+    const second = metadataTree(root);
+    assert.equal(first.files, 5_000);
+    assert.equal(first.logicalBytes, 5_000);
+    assert.equal("files" in first && Array.isArray(first.files), false);
+    assert.equal(first.fingerprint, second.fingerprint);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

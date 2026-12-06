@@ -140,14 +140,28 @@ export function resolveReferencedArtifacts(root) {
       collectArtifactPathTokens(document, paths);
     } else collectArtifactPathTokens(text, paths);
   }
+  const referencedAncestors = new Set(paths);
+  for (const reference of paths) {
+    let separator = reference.lastIndexOf("/");
+    while (separator > 0) {
+      referencedAncestors.add(reference.slice(0, separator));
+      separator = reference.lastIndexOf("/", separator - 1);
+    }
+  }
   return {
     ambiguous: false,
     paths,
     includes(relativePath) {
       const needle = normalizedReferencePath(relativePath);
-      return [...paths].some((reference) => reference === needle
-        || reference.startsWith(`${needle}/`)
-        || needle.startsWith(`${reference}/`));
+      if (referencedAncestors.has(needle)) return true;
+      let candidate = needle;
+      while (candidate) {
+        if (paths.has(candidate)) return true;
+        const separator = candidate.lastIndexOf("/");
+        if (separator < 0) break;
+        candidate = candidate.slice(0, separator);
+      }
+      return false;
     },
   };
 }

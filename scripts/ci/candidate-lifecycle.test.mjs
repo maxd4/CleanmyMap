@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
@@ -25,6 +26,13 @@ function createFixture() {
 function cleanupFixture(root) {
   const fixtureContainer = path.basename(root) === "repository" ? path.dirname(root) : root;
   fs.rmSync(fixtureContainer, { recursive: true, force: true });
+}
+
+function absentPid() {
+  for (let pid = 2_000_000_000; pid > 1_999_990_000; pid -= 1) {
+    try { process.kill(pid, 0); } catch (error) { if (error?.code === "ESRCH" || error?.code === "ENOENT") return pid; }
+  }
+  throw new Error("No absent pid found for fixture.");
 }
 
 test("creates and cleans a prepush candidate in the canonical root", () => {
@@ -75,6 +83,68 @@ test("cleans after a failed operation without touching a foreign artifact", () =
   } finally {
     cleanupFixture(root);
   }
+});
+
+test("persists owned junction provenance and cleanup removes only the link", (t) => {
+  const root = createFixture();
+  try {
+    const materialization = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const source = path.join(root, "dependency-source");
+    const destination = path.join(materialization.materializedRoot, "tree", "node_modules");
+    fs.mkdirSync(source, { recursive: true });
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    try { fs.symlinkSync(source, destination, "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    materialization.registerOwnedLink(destination, source);
+    const marker = JSON.parse(fs.readFileSync(materialization.markerPath, "utf8"));
+    assert.deepEqual(marker.ownedLinks.map((link) => link.path), ["tree/node_modules"]);
+    materialization.cleanup();
+    assert.equal(fs.existsSync(source), true);
+    assert.equal(fs.existsSync(materialization.materializedRoot), false);
+  } finally { cleanupFixture(root); }
+});
+
+test("next candidate creation reaps an expired unreferenced abandoned candidate with recorded links", (t) => {
+  const root = createFixture();
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    const old = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const source = path.join(root, "dependency-source");
+    const destination = path.join(old.materializedRoot, "tree", "node_modules");
+    fs.mkdirSync(source, { recursive: true });
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    try { fs.symlinkSync(source, destination, "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    old.registerOwnedLink(destination, source);
+    const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
+    marker.owner.pid = absentPid();
+    marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(old.markerPath, JSON.stringify(marker));
+    const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
+    assert.equal(fs.existsSync(old.materializedRoot), false);
+    assert.equal(fs.existsSync(source), true);
+    later.cleanup();
+  } finally { cleanupFixture(root); }
+});
+
+test("automatic reaping preserves historical candidates whose link provenance is absent", () => {
+  const root = createFixture();
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    const old = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const source = path.join(root, "dependency-source");
+    const destination = path.join(old.materializedRoot, "node_modules");
+    fs.mkdirSync(source, { recursive: true });
+    try { fs.symlinkSync(source, destination, "junction"); } catch { return; }
+    const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
+    marker.owner.pid = absentPid();
+    marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(old.markerPath, JSON.stringify(marker));
+    const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
+    assert.equal(fs.existsSync(old.materializedRoot), true);
+    assert.equal(fs.existsSync(source), true);
+    later.cleanup();
+  } finally { cleanupFixture(root); }
 });
 
 test("releases the lifecycle lock after both successful and failed actions", () => {

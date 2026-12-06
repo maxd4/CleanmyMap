@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { randomUUID } from "node:crypto";
-import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
+import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolveLexicalPathWithinRoot, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
+import { gitExecutable } from "./git-executable.mjs";
+import { resolveReferencedArtifacts } from "../dev/artifact-retention.mjs";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
 export const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
@@ -212,6 +215,10 @@ function readMarker(markerPath, expected) {
     || marker.owner.pid !== expected.ownerPid || marker.owner.hostname !== expected.hostname
     || (marker.owner.childPids !== undefined && (!Array.isArray(marker.owner.childPids)
       || marker.owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0)))
+    || (marker.ownedLinks !== undefined && (!Array.isArray(marker.ownedLinks)
+      || marker.ownedLinks.length > 10_000
+      || marker.ownedLinks.some((link) => !link || typeof link.path !== "string" || typeof link.target !== "string"
+        || link.path.replaceAll("\\", "/").split("/").includes("..") || path.isAbsolute(link.path))))
     || path.resolve(marker.repositoryRoot ?? "") !== repositoryRoot
     || path.resolve(marker.materializedRoot ?? "") !== path.resolve(expected.materializedRoot)
     || !Number.isFinite(Date.parse(marker.createdAt))) {
@@ -252,6 +259,137 @@ function removeOwnedLink(linkedPath, materializedRoot) {
   }
 }
 
+function normalizedTarget(value) {
+  const resolved = path.resolve(value).replace(/^\\\\\?\\/, "");
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function recordOwnedLinkUnlocked(materializedRoot, marker, markerPath, linkedPath, targetPath) {
+  if (!isWithin(materializedRoot, linkedPath)) throw new Error("Candidate link is outside its materialization.");
+  assertSafeDirectoryRoot(path.dirname(linkedPath), { label: "candidate link parent" });
+  const relativePath = path.relative(materializedRoot, linkedPath).replaceAll("\\", "/");
+  const links = Array.isArray(marker.ownedLinks) ? marker.ownedLinks : [];
+  const existing = links.find((item) => item.path === relativePath);
+  const record = { path: relativePath, target: path.resolve(targetPath) };
+  if (existing && normalizedTarget(existing.target) !== normalizedTarget(record.target)) throw new Error(`Candidate link provenance conflicts: ${relativePath}`);
+  if (!existing) links.push(record);
+  marker.ownedLinks = links;
+  fs.writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`, "utf8");
+}
+
+function verifyOwnedLink(linkedPath, targetPath) {
+  const stat = fs.lstatSync(linkedPath);
+  if (!stat.isSymbolicLink()) throw new Error(`Candidate link is not a link: ${linkedPath}`);
+  const actualTarget = path.resolve(path.dirname(linkedPath), fs.readlinkSync(linkedPath));
+  if (normalizedTarget(actualTarget) !== normalizedTarget(targetPath)) throw new Error(`Candidate link target changed: ${linkedPath}`);
+}
+
+function detachRecordedLinks(marker, materializedRoot) {
+  const links = marker.ownedLinks;
+  if (!Array.isArray(links)) return false;
+  const seen = new Set();
+  for (const link of [...links].reverse()) {
+    if (!link || typeof link.path !== "string" || typeof link.target !== "string" || seen.has(link.path)) return false;
+    seen.add(link.path);
+    let absolute;
+    try { absolute = resolveLexicalPathWithinRoot(materializedRoot, link.path, { label: "recorded candidate link" }); }
+    catch { return false; }
+    try { assertSafeDirectoryRoot(path.dirname(absolute), { label: "recorded candidate link parent" }); }
+    catch { return false; }
+    let stat;
+    try { stat = fs.lstatSync(absolute); }
+    catch (error) { if (error?.code === "ENOENT") continue; return false; }
+    if (!stat.isSymbolicLink()) return false;
+    const actualTarget = path.resolve(path.dirname(absolute), fs.readlinkSync(absolute));
+    if (normalizedTarget(actualTarget) !== normalizedTarget(link.target)) return false;
+    if (!unlinkIfUnchangedSync(absolute, stat, { label: "recorded candidate dependency link", allowSymlink: true })) return false;
+  }
+  return true;
+}
+
+function inspectAbandonedTree(materializedRoot) {
+  const hash = createHash("sha256");
+  const links = [];
+  let files = 0;
+  let errors = 0;
+  const visit = (absolute, relative = "", depth = 0) => {
+    if (depth > 64 || files > 1_000_000) { errors += 1; return; }
+    let stat;
+    try { stat = fs.lstatSync(absolute); } catch { errors += 1; return; }
+    if (stat.isSymbolicLink()) { links.push({ path: relative.replaceAll("\\", "/"), target: path.resolve(path.dirname(absolute), fs.readlinkSync(absolute)) }); return; }
+    if (stat.isFile()) { files += 1; hash.update(`F\0${relative}\0${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}\n`); return; }
+    if (!stat.isDirectory()) { errors += 1; return; }
+    hash.update(`D\0${relative}\0${stat.dev}:${stat.ino}\n`);
+    let entries;
+    try { entries = fs.readdirSync(absolute, { withFileTypes: true }); } catch { errors += 1; return; }
+    entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const entry of entries) visit(path.join(absolute, entry.name), relative ? `${relative}/${entry.name}` : entry.name, depth + 1);
+  };
+  visit(materializedRoot);
+  return { fingerprint: hash.digest("hex"), links, files, errors };
+}
+
+function ownerIsAbsent(owner) {
+  if (!owner || owner.hostname !== os.hostname() || !Number.isInteger(owner.pid) || owner.pid <= 0) return false;
+  if (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) return false;
+  for (const pid of [owner.pid, ...(owner.childPids ?? [])]) {
+    try { process.kill(pid, 0); return false; }
+    catch (error) { if (error?.code !== "ESRCH" && error?.code !== "ENOENT") return false; }
+  }
+  return true;
+}
+
+function cleanupAbandonedFamilyCandidates(repositoryRoot, family) {
+  const familyRoot = getCandidateFamilyRoot(repositoryRoot, family);
+  let keys;
+  try { keys = fs.readdirSync(familyRoot, { withFileTypes: true }); } catch { return; }
+  let references;
+  try { references = resolveReferencedArtifacts(repositoryRoot); }
+  catch { return; }
+  if (references.ambiguous || typeof references.includes !== "function") return;
+  for (const keyEntry of keys) {
+    if (!keyEntry.isDirectory() || keyEntry.isSymbolicLink()) continue;
+    const key = keyEntry.name;
+    try { assertCandidateKey(family, key); } catch { continue; }
+    const candidateRoot = path.join(familyRoot, key);
+    let runs;
+    try { assertSafeDirectoryRoot(candidateRoot, { label: "candidate key root" }); runs = fs.readdirSync(candidateRoot, { withFileTypes: true }); } catch { continue; }
+    for (const run of runs) {
+    if (!run.isDirectory() || run.isSymbolicLink() || !run.name.startsWith(".run-")) continue;
+    const materializedRoot = path.join(candidateRoot, run.name);
+    try { assertSafeDirectoryRoot(materializedRoot, { label: "abandoned candidate" }); } catch { continue; }
+    let marker;
+    try {
+      const { bytes } = readFileNoFollowSync(path.join(materializedRoot, CANDIDATE_MARKER), { maxBytes: 16 * 1024, label: "candidate marker" });
+      marker = JSON.parse(bytes.toString("utf8"));
+    } catch { continue; }
+    if (marker?.version !== 1 || marker.generated !== true || marker.cleanupRequired !== true
+      || marker.family !== family || marker.key !== key || marker.owner?.hostname !== os.hostname()
+      || (marker.owner.childPids !== undefined && (!Array.isArray(marker.owner.childPids) || marker.owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0)))
+      || path.resolve(marker.repositoryRoot ?? "") !== path.resolve(repositoryRoot)
+      || path.resolve(marker.materializedRoot ?? "") !== path.resolve(materializedRoot)
+      || !Number.isFinite(Date.parse(marker.createdAt)) || Date.now() - Date.parse(marker.createdAt) < 24 * 60 * 60 * 1000
+      || !ownerIsAbsent(marker.owner)) continue;
+    const relative = path.relative(repositoryRoot, materializedRoot).replaceAll("\\", "/");
+    if (references.includes(relative)) continue;
+    let tracked;
+    try {
+      const output = execFileSync(gitExecutable(), ["ls-files", "-z", "--", relative], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      tracked = output.length > 0;
+    } catch { continue; }
+    if (tracked) continue;
+    const before = inspectAbandonedTree(materializedRoot);
+    if (before.errors || before.links.some((link) => !marker.ownedLinks?.some((owned) => owned.path === link.path
+      && normalizedTarget(owned.target) === normalizedTarget(link.target)))) continue;
+    if (!detachRecordedLinks(marker, materializedRoot)) continue;
+    const after = inspectAbandonedTree(materializedRoot);
+    if (after.errors || after.links.length || after.fingerprint !== before.fingerprint) continue;
+    const stat = fs.lstatSync(materializedRoot);
+    removeDirectoryIfUnchangedSync(materializedRoot, stat, { label: "abandoned candidate" });
+    }
+  }
+}
+
 function createCandidateMaterializationUnlocked({
   repositoryRoot,
   family = CANDIDATE_FAMILIES.PREPUSH,
@@ -268,6 +406,7 @@ function createCandidateMaterializationUnlocked({
   const candidateRoot = path.join(familyRoot, normalizedKey);
   fs.mkdirSync(candidateRoot, { recursive: true });
   assertSafeDirectoryRoot(candidateRoot, { label: "candidate key root" });
+  cleanupAbandonedFamilyCandidates(normalizedRepositoryRoot, family);
   const materializedRoot = fs.mkdtempSync(path.join(candidateRoot, ".run-"));
   assertSafeDirectoryRoot(materializedRoot, { label: "candidate materialization" });
   const markerPath = path.join(materializedRoot, CANDIDATE_MARKER);
@@ -307,6 +446,22 @@ function createCandidateMaterializationUnlocked({
     candidateRoot,
     materializedRoot,
     markerPath,
+    recordOwnedLink(linkedPath, targetPath) {
+      return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {
+        assertSafeDirectoryRoot(materializedRoot, { label: "candidate materialization" });
+        const persistedMarker = readMarker(markerPath, { repositoryRoot: normalizedRepositoryRoot, family, key: normalizedKey, materializedRoot, ownerPid: process.pid, hostname: os.hostname() });
+        recordOwnedLinkUnlocked(materializedRoot, persistedMarker, markerPath, linkedPath, targetPath);
+      });
+    },
+    verifyOwnedLink(linkedPath, targetPath) { verifyOwnedLink(linkedPath, targetPath); },
+    registerOwnedLink(linkedPath, targetPath) {
+      return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {
+        assertSafeDirectoryRoot(materializedRoot, { label: "candidate materialization" });
+        const persistedMarker = readMarker(markerPath, { repositoryRoot: normalizedRepositoryRoot, family, key: normalizedKey, materializedRoot, ownerPid: process.pid, hostname: os.hostname() });
+        recordOwnedLinkUnlocked(materializedRoot, persistedMarker, markerPath, linkedPath, targetPath);
+        verifyOwnedLink(linkedPath, targetPath);
+      });
+    },
     setChildProcess(pid, active = true) {
       if (!Number.isInteger(pid) || pid <= 0) throw new Error("Candidate child process ID must be a positive integer.");
       return withArtifactLifecycleLock(normalizedRepositoryRoot, () => {
@@ -325,8 +480,11 @@ function createCandidateMaterializationUnlocked({
       const persistedMarker = readMarker(markerPath, { repositoryRoot: normalizedRepositoryRoot, family, key: normalizedKey, materializedRoot, ownerPid: process.pid, hostname: os.hostname() });
       assertCandidateChildrenStopped(persistedMarker, markerPath);
 
-      for (const linkedPath of [...linkedPaths].reverse()) {
-        removeOwnedLink(linkedPath, materializedRoot);
+      const recordedLinks = new Set((persistedMarker.ownedLinks ?? []).map((link) => path.resolve(materializedRoot, ...link.path.split("/"))));
+      for (const linkedPath of [...new Set([...linkedPaths, ...recordedLinks])].reverse()) {
+        if (recordedLinks.has(path.resolve(linkedPath))) {
+          if (!detachRecordedLinks({ ownedLinks: [persistedMarker.ownedLinks.find((link) => path.resolve(materializedRoot, ...link.path.split("/")) === path.resolve(linkedPath))] }, materializedRoot)) throw new Error(`Refusing to remove a changed recorded candidate link: ${linkedPath}`);
+        } else removeOwnedLink(linkedPath, materializedRoot);
       }
       const materializedStat = fs.lstatSync(materializedRoot);
       if (!removeDirectoryIfUnchangedSync(materializedRoot, materializedStat, { label: "candidate materialization" })) {
@@ -351,6 +509,11 @@ function createCandidateMaterializationUnlocked({
 
 export function createCandidateMaterialization(options) {
   return withArtifactLifecycleLock(options.repositoryRoot, () => createCandidateMaterializationUnlocked(options));
+}
+
+export function detachCandidateOwnedLinks(materializedRoot, marker) {
+  assertSafeDirectoryRoot(materializedRoot, { label: "candidate link cleanup root" });
+  return detachRecordedLinks(marker, materializedRoot);
 }
 
 export function installCandidateSignalCleanup(materialization, exit = process.exit) {

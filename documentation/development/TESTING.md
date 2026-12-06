@@ -431,11 +431,19 @@ Ne jamais versionner une preuve dans `artifacts/` par commodité. Vérifier sa
 provenance, sa reproductibilité et son emplacement documentaire avant de la
 conserver.
 
-`npm run artifacts:inventory` produit un inventaire metadata-only. La commande
+`npm run artifacts:inventory` produit un inventaire metadata-only avec un
+parcours déterministe borné (profondeur 96, deux millions d'entrées) qui agrège
+les compteurs et calcule les empreintes au fil de la lecture, sans conserver un
+objet par fichier. Les références sont indexées une fois pour éviter de les
+reparcourir pour chaque fichier. La commande
 `npm run artifacts:clean` est en dry-run et `npm run artifacts:clean --
 --apply` supprime les candidates générées dont le marqueur complet, le dépôt,
 la famille, la clé, l'owner local et ses enfants concordent, sont absents, non
-suivis et inchangés au moment de la suppression. Les builds Next hérités ne
+suivis et inchangés au moment de la suppression, après au moins 24 h. Pour
+éviter de rebalayer les autres artefacts lors d'une opération ciblée, le cleaner
+accepte `--candidate-family=prepush-candidate` ou
+`--candidate-family=playwright-next`; ce mode ne classe que les candidates de
+la famille demandée. Les builds Next hérités ne
 sont admissibles que si leur `tsconfig` généré ou leur structure `.next/dev`
 allowlistée prouve le producteur ; le détecteur processus est revalidé sous
 verrou juste avant chaque suppression et toute erreur ou incertitude préserve
@@ -443,7 +451,15 @@ la cible. Les rapports bruts Playwright et logs ordinaires expirent après 7
 jours, les diagnostics compacts après 30 jours. Le reporter Playwright, la
 fermeture du serveur isolé, le producteur de logs bornés et le cleaner
 déclenchent cette rétention ; les références de preuve, validations actives,
-chemins suivis, liens, sauvegardes et exports sont préservés. La rétention des
+chemins suivis, sauvegardes et exports sont préservés. Les nouveaux runners
+enregistrent pour chaque lien sa destination relative et sa cible absolue dans
+le marqueur ; un lien n'est détaché que si son parent est un répertoire réel et
+si la cible observée concorde. À la création d'une candidate, un balayage sous
+le verrou commun peut supprimer les candidates locales âgées d'au moins 24 h,
+seulement si le propriétaire local et ses enfants sont absents, le chemin n'est
+pas suivi ni référencé, le parcours est sans erreur et tous les liens ont une
+provenance concordante. Les marqueurs historiques sans provenance de liens
+restent conservés. La rétention des
 quality-audits reste gérée par son owner canonique. Le quota cible est ≤2 Go
 hors preuves protégées et runs actifs ; au-delà de 5 Go le rapport l'alerte
 sans supprimer les preuves essentielles. Le scan récursif n'est pas ajouté

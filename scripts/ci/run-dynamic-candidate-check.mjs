@@ -170,15 +170,17 @@ function materializeGitTree(candidateTreeRoot, entries, blobs) {
   }
 }
 
-function linkDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths) {
+function linkDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths, lifecycle) {
   if (!fs.existsSync(sourcePath)) return;
   const destination = path.join(candidateTreeRoot, ...relativePath.split("/"));
   fs.mkdirSync(path.dirname(destination), { recursive: true });
+  lifecycle.recordOwnedLink(destination, sourcePath);
   fs.symlinkSync(sourcePath, destination, "junction");
+  lifecycle.verifyOwnedLink(destination, sourcePath);
   linkedPaths.push(destination);
 }
 
-function linkWorkspaceDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths) {
+function linkWorkspaceDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths, lifecycle) {
   if (!fs.existsSync(sourcePath)) return;
   const overlayPath = path.join(
     candidateTreeRoot,
@@ -190,12 +192,16 @@ function linkWorkspaceDirectory(candidateTreeRoot, relativePath, sourcePath, lin
   for (const entry of fs.readdirSync(sourcePath, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const entryDestination = path.join(overlayPath, entry.name);
+    lifecycle.recordOwnedLink(entryDestination, path.join(sourcePath, entry.name));
     fs.symlinkSync(path.join(sourcePath, entry.name), entryDestination, "junction");
+    lifecycle.verifyOwnedLink(entryDestination, path.join(sourcePath, entry.name));
     linkedPaths.push(entryDestination);
   }
   const destination = path.join(candidateTreeRoot, ...relativePath.split("/"));
   fs.mkdirSync(path.dirname(destination), { recursive: true });
+  lifecycle.recordOwnedLink(destination, overlayPath);
   fs.symlinkSync(overlayPath, destination, "junction");
+  lifecycle.verifyOwnedLink(destination, overlayPath);
   linkedPaths.push(destination);
 }
 
@@ -284,16 +290,17 @@ function materializeCandidate(repositoryRoot, candidateRef, dependencyMode) {
     if (dependencyMode === "reuse" && dependenciesMatch) {
       for (const relativePath of CANONICAL_DEPENDENCY_PATHS) {
         const sourcePath = path.join(canonicalRoot, ...relativePath.split("/"));
-        if (relativePath === "node_modules") linkDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths);
-        else linkWorkspaceDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths);
+        if (relativePath === "node_modules") linkDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths, lifecycle);
+        else linkWorkspaceDirectory(candidateTreeRoot, relativePath, sourcePath, linkedPaths, lifecycle);
       }
     }
-    linkDirectory(candidateTreeRoot, ".vercel", path.join(repositoryRoot, ".vercel"), linkedPaths);
+    linkDirectory(candidateTreeRoot, ".vercel", path.join(repositoryRoot, ".vercel"), linkedPaths, lifecycle);
     linkDirectory(
       candidateTreeRoot,
       "apps/web/.vercel",
       path.join(repositoryRoot, "apps", "web", ".vercel"),
       linkedPaths,
+      lifecycle,
     );
 
     const gitEnvironment = {
