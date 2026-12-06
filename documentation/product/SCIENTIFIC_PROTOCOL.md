@@ -728,6 +728,22 @@ physique. La projection retourne aussi la version des règles de collecte et
 les versions effectives des facteurs BNR, fournisseur et proxy terrain.
 L'ancien ratio de « cleanwalks équivalentes » n'est pas utilisé.
 
+**Périmètre non exhaustif et non-compensabilité.** Les indicateurs d'empreinte
+IA ne couvrent pas intégralement le travail humain d'annotation/modération, la
+captation des gestes pour la robotisation, les transformations du travail, les
+enjeux de création et de droits, de souveraineté, de gouvernance et de conflits,
+l'emprise au sol et les nuisances territoriales, l'extraction et les déchets
+électroniques, ainsi que les effets cognitifs et sociaux. Des indicateurs
+peuvent être mesurés à l'échelle d'un site, d'un secteur ou d'une population ;
+leur attribution à un utilisateur exige une méthode indépendante et démontrée.
+Les effets non attribuables, incertains ou non commensurables sont documentés
+séparément. Aucun nombre de mégots, kg de déchets, volume d'eau, crédit carbone
+ou score de gamification ne neutralise ces impacts. Les collectes ont une valeur
+locale indépendante et leurs bénéfices comparatifs sont conditionnels. Les
+résultats numériques ne constituent jamais une évaluation exhaustive ou une
+compensation de l'IA. Les sources et limites sont tenues dans le registre de
+preuves du document `20` de `documentation/specs/empreinte-ia/SPECIFICATIONS_PLAN/`.
+
 Les déclarations personnelles facultativement enregistrées sous
 `/reports?tab=empreinte-ia`
 sont des données privées owner-scoped, distinctes des mesures du site, des KPI
