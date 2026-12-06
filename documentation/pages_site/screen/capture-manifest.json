@@ -4145,7 +4145,8 @@
           "à l’écran. Les onglets et commandes sont utilisables au clavier.",
           "sont accessibles dans `/reports?tab=empreinte-ia`.",
           "La lecture interactive des quotas est portée par `/reports?tab=quotas` ;",
-          "La barre de quatre commandes reste limitée aux rubriques de l’onglet actif."
+          "La barre de quatre commandes reste limitée aux rubriques de l’onglet actif.",
+          "Le même panneau est raccordé à `/reports?tab=empreinte-ia`. Dans cette page,"
         ],
         "source": "URL references and tab notes in the canonical owner fiche"
       },
