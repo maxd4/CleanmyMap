@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(31);
 
 select has_column('public', 'action_attendance_team_members', 'is_leader', 'team leadership is a property of each canonical membership');
 select ok(has_function_privilege('service_role', 'public.set_action_attendance_team_member_leader(uuid, text, uuid, uuid, uuid, boolean, integer)', 'EXECUTE'), 'only the authorized server can update team leadership');
@@ -44,15 +44,25 @@ select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi
 select public.set_action_attendance_entry_forecast_coorganizer(action_id, 'multi-leader-test', null, '66666666-6666-4666-8666-666666666604', entry_b, true, 1) from multi_leader_fixture;
 
 select public.set_action_attendance_entry_field_roles(action_id, entry_a, 2, array['equipment_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666605') from multi_leader_fixture;
+select is((public.set_action_attendance_entry_field_roles(action_id, entry_a, 2, array['equipment_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666605')->>'revision')::integer, 3, 'an exact field-role retry returns its original revision') from multi_leader_fixture;
+select throws_ok(format('select public.set_action_attendance_entry_field_roles(%L,%L,2,array[%L]::text[],%L,%L)', action_id, entry_a, 'weighing_lead', 'multi-leader-test', '66666666-6666-4666-8666-666666666605'), '22023', 'idempotency_key_reused', 'a field-role retry cannot change requested responsibilities') from multi_leader_fixture;
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='coorganizer' and r.assignment_status='active'), 1, 'setting operational roles leaves anonymous coorganization active');
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='equipment_lead' and r.assignment_status='active'), 1, 'operational role assignment is persisted on the registry entry');
 select public.set_action_attendance_entry_field_roles(action_id, entry_a, 3, '{}'::text[], 'multi-leader-test', '66666666-6666-4666-8666-666666666606') from multi_leader_fixture;
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='equipment_lead' and r.assignment_status='active'), 0, 'removing one operational role revokes only that role');
+select public.set_action_attendance_entry_field_roles(action_id, entry_a, 4, array['equipment_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666616') from multi_leader_fixture;
+select public.set_action_attendance_entry_field_roles(action_id, entry_a, 5, '{}'::text[], 'multi-leader-test', '66666666-6666-4666-8666-666666666617') from multi_leader_fixture;
+select public.set_action_attendance_entry_field_roles(action_id, entry_a, 6, array['equipment_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666618') from multi_leader_fixture;
+select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='equipment_lead' and r.assignment_status='active'), 1, 'reassignment after multiple revocations has one active responsibility');
+select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='equipment_lead' and r.assignment_status='revoked'), 2, 'reassignment preserves both revoked historical rows');
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_a and r.role_code='coorganizer' and r.assignment_status='active'), 1, 'revoking operational roles cannot remove coorganization');
 select throws_ok(format('select public.set_action_attendance_entry_field_roles(%L,%L,3,array[%L]::text[],%L,%L)', action_id, entry_a, 'equipment_lead', 'multi-leader-test', '66666666-6666-4666-8666-666666666609'), '40001', 'action_attendance_entry_revision_conflict', 'a concurrent stale role edit is rejected') from multi_leader_fixture;
 select public.set_action_attendance_entry_field_roles(action_id, entry_b, 2, array['weighing_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666607') from multi_leader_fixture;
+insert into public.action_field_role_assignments(action_id, user_id, attendance_entry_id, role_code, assignment_status, assigned_by_clerk_id)
+select action_id, 'user_linked_fixture', null, 'equipment_lead', 'revoked', 'original-field-role-assignor' from multi_leader_fixture;
 select public.mutate_action_attendance_entry(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666608', 'link', entry_b, 3, '{"clerk_user_id":"user_linked_fixture"}'::jsonb) from multi_leader_fixture;
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id='user_linked_fixture' and r.role_code='weighing_lead' and r.assignment_status='active'), 1, 'linking an entry reconciles its active operational assignment to the account');
+select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id='user_linked_fixture' and r.role_code='equipment_lead' and r.assignment_status='revoked' and r.assigned_by_clerk_id='original-field-role-assignor'), 1, 'account linking preserves revoked role history and its original attribution');
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id is null and r.role_code='coorganizer' and r.assignment_status='active'), 1, 'linking does not duplicate forecast coorganization into operational assignments');
 
 select public.mutate_action_attendance_team_batch(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666614',

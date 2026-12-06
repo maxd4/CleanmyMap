@@ -124,6 +124,21 @@ try {
   const roleFinal = await run(`select (select string_agg(role_code, ',') from public.action_field_role_assignments where action_id=e.action_id and attendance_entry_id=e.id and assignment_status='active') || ':' || e.revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id=e.action_id and entry_id=e.id and operation='field_roles_set') from public.action_attendance_entries e where e.id='${entryId}'::uuid;`);
   assert.equal(roleFinal.stdout.trim(), "equipment_lead:3:1", "one role replacement, revision and audit must persist");
 
+  proofPhase = "field_role_reassignment_after_revocations";
+  await run(`
+    begin;
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-role-history"}', true);
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 3, '{}'::text[], 'attendance-role-history', '33333333-3333-4333-8333-333333333412'::uuid);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 4, array['equipment_lead'], 'attendance-role-history', '33333333-3333-4333-8333-333333333413'::uuid);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 5, '{}'::text[], 'attendance-role-history', '33333333-3333-4333-8333-333333333414'::uuid);
+    select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 6, array['equipment_lead'], 'attendance-role-history', '33333333-3333-4333-8333-333333333415'::uuid);
+    commit;
+  `);
+  const roleHistoryFinal = await run(`select count(*) filter (where assignment_status='active')::text || ':' || count(*) filter (where assignment_status='revoked')::text || ':' || e.revision::text from public.action_field_role_assignments r join public.action_attendance_entries e on e.action_id=r.action_id and e.id=r.attendance_entry_id where r.action_id='${actionId}'::uuid and r.attendance_entry_id='${entryId}'::uuid and r.role_code='equipment_lead' group by e.revision;`);
+  assert.equal(roleHistoryFinal.stdout.trim(), "1:2:7", "serialized reassignment after repeated revocations preserves two history rows and exactly one active assignment");
+
   await run(`
     begin;
     set local role service_role;
