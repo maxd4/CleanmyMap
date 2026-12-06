@@ -1,12 +1,13 @@
 # CleanMyMap
 
 <p align="center">
-  <img src="./documentation/logo-grand-clair.png" alt="CleanMyMap — plateforme citoyenne de dépollution" width="640" />
+  <img src="./documentation/logo-grand-clair.png" alt="CleanMyMap — projet environnemental et pédagogique" width="640" />
 </p>
 
 <p align="center">
   <strong>Agir · Cartographier · Impacter · Sensibiliser</strong><br />
-  Plateforme civic-tech pour repérer, organiser, mesurer et coordonner des actions citoyennes de dépollution.
+  Projet environnemental et pédagogique à deux piliers complémentaires.<br />
+  cleanmymap.fr, plateforme numérique open source, accompagne l'organisation des cleanwalks ; les ateliers CleanMyMap sensibilisent les élèves au développement durable.
 </p>
 
 <p align="center">
@@ -29,14 +30,19 @@ Une action de dépollution demande souvent de passer entre plusieurs outils pour
 
 ## La proposition
 
-CleanMyMap rassemble ce parcours dans un même espace local. La plateforme relie les observations de terrain, la cartographie, l'organisation des actions, la coordination entre acteurs et la lecture des résultats.
+CleanMyMap est un projet environnemental et pédagogique dont l'application est un outil au service du projet global. Il associe deux piliers complémentaires :
 
-Elle s'adresse notamment aux citoyens, associations, collectivités et acteurs locaux qui veulent agir sur leur territoire avec des informations et des méthodes explicites.
+- **Volet numérique — cleanmymap.fr :** plateforme web open source qui facilite l'organisation, la participation et la valorisation des cleanwalks auprès des bénévoles, associations, entreprises et étudiants.
+- **Volet pédagogique — ateliers CleanMyMap :** une vingtaine d'ateliers de sensibilisation en cours de conception pour les établissements scolaires. Ils visent à permettre aux élèves de s'approprier les principes du développement durable avant ou après une action de cleanwalk. Leur finalisation et leur déploiement restent `PLAN`.
+
+Une cleanwalk est une action de terrain ; elle n'est ni la plateforme ni l'ensemble du projet. Les établissements scolaires, les enseignants et les élèves sont des publics du projet. Cette audience ne crée aucun rôle applicatif ni permission nouvelle.
+
+Le projet s'adresse notamment aux bénévoles, associations, entreprises, étudiants et communautés éducatives. Les actions de cleanwalk restent portées par leurs organisateurs et participants ; les ateliers constituent un dispositif pédagogique distinct, en préparation.
 
 La [vision et les objectifs](./documentation/product/vision-et-objectifs.md)
-décrivent le périmètre de référence : relier repérer, préparer, mobiliser, agir,
-documenter et partager, tout en distinguant les capacités `CURRENT` des
-objectifs et extensions encore en développement.
+décrivent le positionnement `CURRENT` du projet et distinguent la plateforme
+numérique existante, les cleanwalks de terrain et les ateliers pédagogiques
+`PLAN`.
 
 À long terme, CleanMyMap vise à devenir une infrastructure numérique commune
 de coordination de la dépollution citoyenne, expérimentée à Paris puis

@@ -1,10 +1,11 @@
 # Ateliers de sensibilisation CleanMyMap
 
-**Statut : PLAN / INVENTAIRE PRODUIT.** Projection documentaire de « Synthèse idées ateliers de sensibilisation CMM », document Google Docs de référence consulté le 3 décembre 2026 (dernière modification observée le 29 novembre 2026). Les vingt concepts sont documentés, pas des séances réalisées, des offres contractualisées ni des fonctionnalités numériques disponibles.
+**Statut : PLAN / INVENTAIRE PRODUIT.** Projection documentaire de « Synthèse idées ateliers de sensibilisation CMM », document Google Docs de référence consulté le 6 décembre 2026. Les vingt concepts sont documentés, pas des séances réalisées, des offres contractualisées ni des fonctionnalités numériques disponibles.
 
 ## Responsabilités et sources
 
 - Google Drive privé `cleanmymap/ateliers` : synthèse canonique des concepts, guide opérationnel, fiches, matériels, budgets, veille, contacts, droits et organisation. Les documents originaux se recherchent par leur titre via le connecteur autorisé ; aucun identifiant ni lien Drive privé n'est publié.
+- La synthèse décrit les concepts et le guide opérationnel détaille les séances. Leur référencement privé et la règle permettant aux agents de les retrouver figurent dans les README Drive `cleanmymap` et `cleanmymap/ateliers` ; ne pas recopier leurs URL ou identifiants ici.
 - GitHub : catalogue produit concis, contrats logiciels et preuves, sans fiches d'animation, listes nominatives, devis ou copies de supports externes. Le code et les fiches CURRENT demeurent l'autorité du runtime.
 - [Mode École CURRENT](../../pages_site/routes/05-apprendre/learn-ecole/learn-ecole-README.md), [plan de l'atelier 04 et futur Mode Ateliers](./04-quiz-et-petit-bac.md), [frontière des ressources](./ressources/README.md) et [roadmap produit priorisée](../../product/roadmap-priorisee.md).
 

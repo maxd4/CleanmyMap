@@ -6,7 +6,11 @@
 
 ## 1. Problème et proposition de valeur
 
-Les initiatives locales de collecte de déchets utilisent souvent des outils dispersés : cartes, échanges privés, formulaires, fichiers et comptes rendus. CleanMyMap cherche à relier la séquence **repérer → préparer → mobiliser → agir → documenter → partager** dans une plateforme citoyenne open source.
+CleanMyMap est un projet environnemental et pédagogique reposant sur deux piliers complémentaires. Le volet numérique, **cleanmymap.fr**, est une plateforme web open source qui facilite l'organisation, la participation et la valorisation des cleanwalks. Le volet pédagogique est un dispositif d'une vingtaine d'ateliers de sensibilisation en cours de conception pour les établissements scolaires, afin que les élèves s'approprient les principes du développement durable avant ou après une action de cleanwalk. La finalisation et le déploiement des ateliers restent `PLAN`.
+
+L'application est un outil au service du projet global et n'en constitue pas l'intégralité. Une cleanwalk désigne une action de terrain ; les ateliers CleanMyMap désignent le dispositif pédagogique. Ces éléments sont complémentaires et gardent des responsabilités distinctes.
+
+La plateforme relie la séquence **repérer → préparer → mobiliser → agir → documenter → partager**. Elle facilite l'organisation et la participation aux actions auprès des bénévoles, associations, entreprises et étudiants. Les établissements scolaires, enseignants et élèves font aussi partie des publics du projet, en particulier dans son volet pédagogique ; cette audience ne crée aucun rôle applicatif ni permission nouvelle.
 
 **Proposition de valeur :** permettre à un acteur de créer ou rejoindre une action de dépollution, d'en documenter les résultats avec une provenance identifiable et d'obtenir des restitutions utiles à la continuité de l'engagement, à la coordination et aux partenaires.
 
@@ -54,6 +58,8 @@ est l'[ambition territoriale pour Paris](./ambition-territoriale-paris.md).
 | Représentant d'entreprise | Étudier un partenariat et lire des indicateurs autorisés | Pas de scope entreprise implicite |
 | Élu / décideur public | Consulter des projections et organiser la coopération territoriale | Pas de scope territorial ou pouvoir administratif implicite |
 | Scientifique | Accéder aux méthodologies et données publiques ou assainies | Aucune donnée privée par le seul persona scientifique |
+| Établissement scolaire / enseignant | Préparer une sensibilisation et, selon les possibilités, relier apprentissage et action de terrain | Les ateliers restent `PLAN` ; aucune disponibilité, validation pédagogique ou relation de partenariat n'est présumée |
+| Élève | S'approprier des principes de développement durable dans un cadre pédagogique | Public du projet, pas un rôle applicatif ; aucune création de compte ou collecte de données élèves n'est impliquée |
 | Admin / modérateur | Qualifier, modérer et superviser les données | AuthN/AuthZ explicite, audit des mutations sensibles |
 
 **Principe :** un persona UX, un rôle attribué, le rôle actif et la relation à une organisation sont quatre notions distinctes.

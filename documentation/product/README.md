@@ -2,8 +2,12 @@
 
 Point d'entrée de la documentation produit CleanMyMap.
 
-La source de référence pour le positionnement, les publics, la boucle produit
-et les limites déclaratives est [`vision-et-objectifs.md`](./vision-et-objectifs.md).
+La source de référence pour le positionnement global `CURRENT`, les publics,
+les deux piliers du projet, la boucle produit et les limites déclaratives est
+[`vision-et-objectifs.md`](./vision-et-objectifs.md). Le détail des concepts
+d'ateliers et leur statut `PLAN` sont dans le [plan pédagogique](../plans/ateliers-sensibilisation/README.md) ;
+les sources opérationnelles privées restent sur Google Drive selon la
+[politique documentaire](../development/DOCUMENTATION_POLICY.md).
 Les documents spécialisés décrivent ensuite leur contrat propre : ils ne
 doivent pas transformer un objectif en résultat mesuré, une capacité planifiée
 en fonctionnalité disponible, ni une relation UX en permission serveur.
