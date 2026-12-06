@@ -9,7 +9,7 @@ select has_table('public', 'private_profile_demographic_preferences', 'personal 
 select ok(not has_table_privilege('authenticated', 'public.private_profile_demographic_preferences', 'SELECT'), 'authenticated browser roles cannot read personal demographic preferences directly');
 select ok(not has_table_privilege('authenticated', 'public.action_attendance_demographic_share_consents', 'SELECT'), 'action share consent is not directly readable by browser roles');
 
-create temp table composition_fixture(action_id uuid primary key, team_a uuid, team_b uuid, entry_id uuid, entry_primary uuid, entry_independent uuid);
+create temp table composition_fixture(action_id uuid primary key, team_a uuid, team_b uuid, entry_id uuid, entry_primary uuid, entry_independent uuid, roster_before_zero jsonb);
 grant select, insert, update on composition_fixture to service_role;
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-composition-test"}', true);
@@ -55,12 +55,22 @@ select public.assign_action_attendance_structure_with_count_sync(f.action_id,'or
 select is((select volunteers_count from public.actions where id=(select action_id from composition_fixture)),3,'moving a person between structures preserves the total');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000002' and deleted_at is null),2,'moving a person consumes the new destination forecast slot');
 select public.set_action_attendance_entry_field_roles(f.action_id,f.entry_id,(select revision from public.action_attendance_entries where id=f.entry_id),array['equipment_lead'],'organizer-a','44444444-4444-4444-8444-444444444511') from composition_fixture f;
+update composition_fixture f set roster_before_zero=(select jsonb_agg(jsonb_build_object('id',e.id,'structure',e.planning_structure_key,'ordinal',e.planning_slot_ordinal,
+  'provenance',e.provenance,'category',e.demographic_category,'source',e.demographic_category_source,'roles',coalesce(r.roles,'[]'::jsonb)) order by e.id)
+  from public.action_attendance_entries e left join lateral (select jsonb_agg(a.role_code order by a.role_code) roles from public.action_field_role_assignments a
+    where a.action_id=e.action_id and a.attendance_entry_id=e.id and a.assignment_status='active') r on true
+  where e.action_id=f.action_id and e.deleted_at is null);
 select public.mutate_action_attendance_team_composition(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444507','auto_distribute',null,
   (select jsonb_agg(jsonb_build_object('teamId',id,'revision',revision) order by id) from public.action_attendance_teams where action_id=f.action_id),
   '{"teamCount":0}'::jsonb) from composition_fixture f;
 select is((select count(*)::integer from public.action_attendance_teams where action_id=(select action_id from composition_fixture)),0,'a confirmed zero-team plan removes all teams');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and deleted_at is null),3,'a zero-team plan preserves every participant entry');
-select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and deleted_at is null and demographic_category='adult' and demographic_category_source='forecast_default'),2,'zero-team distribution preserves forecast categories and provenance');
+select is((select jsonb_agg(jsonb_build_object('id',e.id,'structure',e.planning_structure_key,'ordinal',e.planning_slot_ordinal,
+  'provenance',e.provenance,'category',e.demographic_category,'source',e.demographic_category_source,'roles',coalesce(r.roles,'[]'::jsonb)) order by e.id)
+  from public.action_attendance_entries e left join lateral (select jsonb_agg(a.role_code order by a.role_code) roles from public.action_field_role_assignments a
+    where a.action_id=e.action_id and a.attendance_entry_id=e.id and a.assignment_status='active') r on true
+  where e.action_id=(select action_id from composition_fixture) and e.deleted_at is null),
+  (select roster_before_zero from composition_fixture),'zero-team distribution preserves exact identities, origins, categories, provenance and responsibilities without a fixed demographic count');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000001' and deleted_at is null),1,'zero-team distribution preserves primary-structure origins');
 select is((select count(*)::integer from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and planning_structure_key='00000000-0000-4000-8000-000000000002' and deleted_at is null),2,'zero-team distribution preserves independent-participant origins');
 select is((select (preparation_data #>> '{organizationalRelations,expectedTeamCount}')::integer from public.actions where id=(select action_id from composition_fixture)),0,'the confirmed zero-team plan persists for reload');
