@@ -51,6 +51,7 @@ const NAVIGATION_DROPDOWN_ITEM_ICONS: Record<string, LucideIcon> = {
   reports: BarChart3,
   gamification: Medal,
   network: Users,
+  actors: Users,
   community: Heart,
   messagerie: MessageCircle,
   "open-data": Eye,
