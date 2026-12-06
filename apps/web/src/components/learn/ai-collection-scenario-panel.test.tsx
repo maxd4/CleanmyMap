@@ -34,6 +34,12 @@ async function setCheckbox(labelText: string, checked: boolean) {
   });
 }
 
+async function observeDefaultCompositionCategories() {
+  for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) {
+    await setCheckbox(policyLabel, true);
+  }
+}
+
 async function setLabeledInput(labelText: string, value: string) {
   const label = [...container.querySelectorAll("label")].find((candidate) => candidate.textContent?.includes(labelText));
   const input = label?.querySelector<HTMLInputElement>("input");
@@ -49,6 +55,7 @@ afterEach(async () => {
 describe("AiCollectionScenarioPanel interactions", () => {
   it("shows feasible selected and optimal positions when carbon is disabled and only the butt target applies", async () => {
     await mount();
+    await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setCheckbox("Comparer au carbone opérationnel", false);
 
@@ -61,6 +68,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
   it("keeps budget-mode status tied to the budget result while retaining real independent target status", async () => {
     await mount();
+    await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setCheckbox("Comparer au carbone opérationnel", false);
     await changeInput([...container.querySelectorAll<HTMLInputElement>("input")].find((input) => input.closest("label")?.textContent?.includes("Plafond de temps volontaire"))!, "2");
@@ -77,6 +85,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={null} sourceLabel="test" isFrench />); });
+    await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setCheckbox("Comparer au carbone opérationnel", true);
 
@@ -86,6 +95,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
   it("accepts editable characterized mass, steel selection and residual uncharacterized mass", async () => {
     await mount();
+    await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setLabeledInput("Part de la masse (%)", "40");
     const materialSelect = [...container.querySelectorAll("label")].find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
@@ -103,9 +113,17 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
   it("rejects composition totals above 100 percent instead of renormalizing them", async () => {
     await mount();
+    await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setLabeledInput("Part de la masse (%)", "101");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("totalisant au plus 100 %");
+    expect(container.textContent).not.toContain("Position choisie");
+  });
+
+  it("does not treat the illustrative composition as evidence that its categories were observed", async () => {
+    await mount();
+    expect(container.textContent).toContain("Une catégorie observée ne prouve ni collecte, ni composition, ni recyclabilité.");
+    await setCheckbox("Confirmer que le flux verre", true);
     expect(container.textContent).not.toContain("Position choisie");
   });
 });

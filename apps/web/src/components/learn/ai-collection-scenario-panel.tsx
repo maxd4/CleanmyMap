@@ -88,7 +88,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
   const [residualDestination, setResidualDestination] = useState<ResidualDestination>("UNKNOWN");
   const [qualifiedButtsEnabled, setQualifiedButtsEnabled] = useState(false);
   const [safeHandlingConfirmed, setSafeHandlingConfirmed] = useState(false);
-  const [observedCategories, setObservedCategories] = useState<string[]>(["plastic", "metal", "glass"]);
+  const [observedCategories, setObservedCategories] = useState<string[]>([]);
   const [composition, setComposition] = useState<Record<string, string>>({ plastic: "50", metal: "10", glass: "40" });
   const [metalMaterial, setMetalMaterial] = useState<"STEEL" | "ALUMINIUM">("ALUMINIUM");
   const [recyclingFractions, setRecyclingFractions] = useState<Record<string, string>>({});

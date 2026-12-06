@@ -45,6 +45,12 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect([...residualDestination!.options].map((option) => option.value)).toContain("INCINERATION_WITH_RECOVERY");
     changeValue(residualDestination!, "LANDFILL");
 
+    for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) {
+      const observed = [...host.querySelectorAll("label")]
+        .find((label) => label.textContent?.includes(policyLabel))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+      expect(observed).toBeTruthy();
+      act(() => { observed!.click(); });
+    }
     const glassSafety = [...host.querySelectorAll("label")]
       .find((label) => label.textContent?.includes("Confirmer que le flux verre"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(glassSafety).toBeTruthy();

@@ -409,8 +409,9 @@ reste `NA`; le fossile négatif éventuel est distinct de l'électricité IA.
 La résolution des matières passe par le registre scientifique et l'adaptateur
 du catalogue terrain. Les 19 catégories terrain et neuf lignes de
 caractérisation massique restent celles des owners existants. Une composition
-massique est saisie séparément des catégories simplement observées; les parts
-totalisent au plus 100 %, et le reliquat est non caractérisé. Les destinations
+massique est saisie séparément des catégories simplement observées; aucune
+catégorie terrain n'est précochée. Les parts totalisent au plus 100 %, et le
+reliquat est non caractérisé. Les destinations
 sont fractionnées par matériau avec fractions orientées, traitées et
 incorporées distinctes. Les catégories dangereuses refusent le calcul ordinaire
 selon le catalogue; le verre cassé reste exclu et une confirmation de sécurité

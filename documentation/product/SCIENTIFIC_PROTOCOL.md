@@ -698,7 +698,8 @@ numérique du solveur V2. La seule reprise explicite des rendements terrain
 mesures ni des maxima physiques. V2 utilise `5 kg/person-hour` et
 `180 butts/person-hour` au niveau central. Le panneau propose initialement un
 mix synthétique `50/10/40`, modifiable par l'utilisateur dans les neuf lignes
-de caractérisation massique canoniques. Les parts saisies totalisent au plus
+de caractérisation massique canoniques. Aucune catégorie terrain n'est
+précochée comme observée. Les parts saisies totalisent au plus
 100 %; le reliquat est conservé comme masse non caractérisée, sans facteur.
 Pour chaque matériau, la part orientée vers le recyclage, la fraction traitée
 et le rendement d'incorporation sont des entrées distinctes. Les sorties
