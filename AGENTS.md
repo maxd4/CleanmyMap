@@ -232,6 +232,27 @@ peut être publié indépendamment si cela ne requiert ni réécriture ni inclus
 d'un commit non conforme. Les fichiers dirty étrangers non repris ne bloquent
 pas une publication indépendante.
 
+L'unique exception de récupération d'une chaîne locale non publiable est
+`npm run recover:unpublished-chain -- --manifest=<json>`, selon
+`scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md` et son implémentation testée. Elle ne
+s'applique qu'à des commits strictement non publiés, linéaires au-dessus d'un
+`origin/main` fraîchement vérifié, quand l'attribution originale est invalide,
+manquante ou liée à un parent historique qui diffère du parent Git réel. Elle
+requiert une autorisation explicite de l'utilisateur; une demande qui nomme
+expressément la récupération de cette chaîne vaut cette autorisation. Avant
+toute mutation, présenter le manifeste et le plan `--dry-run`, incluant la base,
+le `HEAD`, les commits et leur preuve d'attribution. Le mécanisme doit préserver
+les commits et objets originaux sous ref dédiée ainsi qu'un backup vérifié des
+intentions, attestations, patches binaires, index brut, staging et fichiers
+dirty/untracked. Il reconstruit uniquement les deltas démontrés, prépare une
+nouvelle intention authentique liée au parent reconstruit avant chaque nouveau
+commit, conserve les attestations originales sans les valider ni les réutiliser,
+et vérifie l'équivalence du tree final et l'empreinte de l'état partagé avant
+une mise à jour CAS de `main`. Aucun objet ni ref distante n'est réécrit; après
+récupération, seul `npm run publish:main` peut publier le préfixe vérifié en
+fast-forward. En cas d'ambiguïté, conflit ou preuve insuffisante, ne pas muter
+`main`; garder le backup et isoler la chaîne bloquée.
+
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
 les fichiers non suivis; leur présence seule ne bloque jamais un push
 indépendant. Construire chaque candidat dans l'index isolé décrit dans

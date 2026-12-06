@@ -7,6 +7,11 @@ historique Git local non publiable à cause d'intentions invalides ou manquantes
 Elle vise uniquement une chaîne linéaire strictement au-dessus de `origin/main`.
 La référence distante, son historique et les objets publiés ne sont jamais
 réécrits. La publication éventuelle passe ensuite par `npm run publish:main`.
+Une récupération effective requiert l'autorisation explicite de l'utilisateur.
+Avant mutation, fournir le manifeste et le résultat `--dry-run` avec la base,
+le `HEAD`, les commits sources, leur classement d'attribution et les deltas qui
+seraient rejoués. Une demande explicite de récupérer cette chaîne constitue
+cette autorisation; ne pas lancer la phase mutante pour une simple investigation.
 
 La transaction refuse les merges, les commits déjà inclus dans `origin/main`,
 les intentions absentes ou ambiguës, les patches dont le contenu ou les chemins
