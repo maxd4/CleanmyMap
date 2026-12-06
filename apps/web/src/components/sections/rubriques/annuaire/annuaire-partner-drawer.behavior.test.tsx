@@ -99,6 +99,7 @@ const publishedEntry = {
       actionCount: 2,
       zonesCovered: 1,
       recurrence: "Actions récurrentes",
+      lastActionAt: "2026-08-26T10:00:00.000Z",
       provenance: { source: "Bilan terrain vérifié" },
     },
     pastActions: ["Collectes documentées"],
@@ -137,6 +138,8 @@ describe("AnnuairePartnerDrawer interactions", () => {
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Ressource éditoriale");
     expect(dialog?.textContent).toContain("Gennevilliers");
+    expect(dialog?.textContent).not.toContain("Disponibilité déclarée");
+    expect(dialog?.textContent).not.toContain("Structure validée");
     const limitations = Array.from(dialog?.querySelectorAll("details") ?? []).find(detail => detail.querySelector("summary")?.textContent?.includes("Limites"));
     expect(limitations).toBeDefined();
     expect(limitations?.querySelector('a[href="https://www.ckfd.fr/recyclage-dechets/megot-de-cigarette"]')).toBeTruthy();
@@ -153,6 +156,12 @@ describe("AnnuairePartnerDrawer interactions", () => {
     const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute("aria-labelledby")).toBeTruthy();
     expect(dialog?.querySelector('h2')?.textContent).toBe(publishedEntry.name);
+    expect(dialog?.textContent).toContain("Fiche partenaire publiée");
+    expect(dialog?.textContent).toContain("Structure validée");
+    expect(dialog?.textContent).toContain("Disponibilité déclarée");
+    expect(dialog?.textContent).toContain("Sur rendez-vous");
+    expect(dialog?.textContent).toMatch(/Il y a \d+j/);
+    expect(dialog?.textContent).not.toMatch(/CERTIFIÉ|Partenaire actif/);
     expect(document.body.querySelector('a[href="#"]')).toBeNull();
     expect(document.body.textContent).not.toContain(publishedEntry.internalAdminContact?.email);
     expect(document.body.textContent).not.toContain(publishedEntry.internalAdminContact?.phone);
@@ -164,6 +173,23 @@ describe("AnnuairePartnerDrawer interactions", () => {
       "https://www.instagram.com/pikpik_environnement/",
     );
     expect(document.body.textContent).toContain("Bilan terrain vérifié");
+  });
+
+  it("keeps an unconfirmed published structure distinct from a certification claim", () => {
+    mount(
+      <AnnuairePartnerDrawer
+        entry={{ ...publishedEntry, verificationStatus: "en_cours", qualificationStatus: "contact_non_qualifie" }}
+        isOpen
+        onClose={vi.fn()}
+        fr
+      />,
+    );
+
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Fiche partenaire publiée");
+    expect(dialog?.textContent).toContain("Structure à confirmer");
+    expect(dialog?.textContent).toContain("Disponibilité déclarée");
+    expect(dialog?.textContent).not.toMatch(/CERTIFIÉ|Structure validée|Partenaire actif/);
   });
 
   it("closes on Escape and restores focus to the opening control", () => {

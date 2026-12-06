@@ -6,11 +6,18 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnnuaireLogic } from "./use-annuaire-logic";
 import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { getNetworkNeighbourhood } from "./annuaire-graph-interactions";
+import { buildGeoNetworkEntities, getAllGeoRelations } from "./annuaire-geo-network.model";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 vi.mock("next/dynamic", () => ({
-  default: () => () => React.createElement("div", { "data-testid": "map" }),
+  default: () => (props: { entities?: Array<{ id: string }>; relations?: unknown[]; selectedId?: string | null }) => React.createElement("div", {
+    "data-testid": "map",
+    "data-entity-ids": props.entities?.map((entity) => entity.id).join(",") ?? "",
+    "data-selected-id": props.selectedId ?? "",
+    "data-relation-count": props.relations?.length ?? 0,
+  }),
 }));
 
 vi.mock("@/components/ui/cmm-button", () => ({
@@ -77,8 +84,12 @@ function Harness({
   onSelect = () => undefined,
   onLocate,
   domain = "social",
+  initialSelectedActorId = null,
+  networkFixture = false,
 }: {
   domain?: AnnuaireLogic["engagementDomain"];
+  initialSelectedActorId?: string | null;
+  networkFixture?: boolean;
   fr: boolean;
   mode?: "map";
   targetArrondissement?: number | null;
@@ -86,6 +97,7 @@ function Harness({
   onLocate?: (id: string) => void;
 }) {
   const [filters, setFilters] = React.useState({ ...initialFilters, engagementDomain: domain });
+  const [selectedActorId, setSelectedActorId] = React.useState(initialSelectedActorId);
   const resetFilters = React.useMemo(
     () =>
       vi.fn(() => {
@@ -100,7 +112,11 @@ function Harness({
       }),
     [],
   );
-  const results = filters.engagementDomain === "all" ? [entry] : [];
+  const results = filters.engagementDomain === "all"
+    ? networkFixture
+      ? INITIAL_ANNUAIRE_ENTRIES.map((item) => ({ ...item, distanceKm: null }))
+      : [entry]
+    : [];
   const logic = {
     ...filters,
     setSearchTerm: (value: string) => setFilters((current) => ({ ...current, searchTerm: value })),
@@ -128,8 +144,8 @@ function Harness({
         logic={logic}
         fr={fr}
         mode={mode}
-        selectedActorId={null}
-        onSelectedActorIdChange={onSelect}
+        selectedActorId={selectedActorId}
+        onSelectedActorIdChange={(id) => { setSelectedActorId(id); onSelect(id); }}
         onLocateActor={onLocate}
       />
       <output data-testid="filter-state">{JSON.stringify(filters)}</output>
@@ -284,5 +300,25 @@ describe("Annuaire exploration modes", () => {
     expect(compact?.textContent).toContain("Structure restaurée");
     act(() => (compact as HTMLButtonElement).click());
     expect(onSelect).toHaveBeenCalledWith("entry-1");
+  });
+
+  it("isolates the selected actor's neighbours and explains that logo size is not influence", () => {
+    const entries = INITIAL_ANNUAIRE_ENTRIES.map((item) => ({ ...item, distanceKm: null }));
+    const allEntities = buildGeoNetworkEntities(entries, entries, true);
+    const allRelations = getAllGeoRelations(allEntities);
+    const expectedNeighbourIds = getNetworkNeighbourhood("operator-ckfd", allRelations, 1);
+    expect(expectedNeighbourIds.has("evt-je-veux-aider")).toBe(false);
+
+    const container = mount(<Harness fr domain="all" initialSelectedActorId="operator-ckfd" networkFixture />);
+    const label = Array.from(container.querySelectorAll("label")).find((item) => item.textContent?.startsWith("Voisinage"));
+    const depth = label?.querySelector("select");
+    expect(depth?.disabled).toBe(false);
+    change(depth as HTMLSelectElement, "1");
+
+    const map = container.querySelector<HTMLElement>('[data-testid="map"]');
+    const actualIds = (map?.getAttribute("data-entity-ids") ?? "").split(",").filter(Boolean).sort();
+    expect(actualIds).toEqual([...expectedNeighbourIds].sort());
+    expect(actualIds).not.toContain("evt-je-veux-aider");
+    expect(container.textContent).toContain("Taille des logos : nombre de voisins documentés, pas un score d’influence.");
   });
 });

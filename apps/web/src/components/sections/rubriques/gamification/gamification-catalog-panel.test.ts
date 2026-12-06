@@ -22,8 +22,8 @@ const collection: NonNullable<GamificationSummary["engagementCollections"]>[numb
   nextBadge: { id: "engagement_collection:mobilisation", label: "Mobilisation — 5" }, remaining: 2, xpRecorded: 0.5,
 };
 
-function render(view: CatalogView, value = summary()) {
-  return renderToStaticMarkup(createElement(GamificationCatalogPanel, { summary: value, loading: false, error: null, locale: "fr", view }));
+function render(view: CatalogView, value = summary(), locale = "fr") {
+  return renderToStaticMarkup(createElement(GamificationCatalogPanel, { summary: value, loading: false, error: null, locale, view }));
 }
 
 describe("Gamification catalog views", () => {
@@ -60,6 +60,18 @@ describe("Gamification catalog views", () => {
     expect(markup).toContain("Reconnaissance · sans XP");
     expect(markup).not.toContain("+0 XP");
     expect(markup).toContain('id="milestone-parcours_documente"');
+  });
+
+  it.each([
+    ["fr", "Nouveau", "Acquis"],
+    ["en", "New", "Acquired"],
+  ])("labels a completed milestone as new in %s when its rules migration flag is set", (locale, label, stateLabel) => {
+    const completedNewMilestone = milestone({ isNewSinceLastRulesMigration: true });
+    const markup = render("acquired", summary({ progressions: [], milestones: [completedNewMilestone] }), locale);
+
+    expect(markup).toContain(stateLabel);
+    expect(markup).toContain(label);
+    expect(markup).toContain("Parcours documenté");
   });
 
   it("displays only canonical progress, acquired tier, conditions and future rewards in active tasks", () => {

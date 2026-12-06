@@ -31,6 +31,27 @@ test("desktop: one searchable catalogue, featured filter and canonical public pr
   await expect(page.getByRole("tab",{name:"Services publics"})).toHaveAttribute("aria-selected","true");
   await expect(page.getByTestId("public-cleanliness-organization").locator("aside h3")).toContainText("Syctom");
 });
+test("keeps the filtered actor selected while switching Annuaire tabs", async ({ page }) => {
+  const catalog = await openCatalogue(page, 1440, 900);
+  const search = catalog.getByRole("searchbox");
+  await search.fill("CKFD");
+  const row = catalog.locator('[data-catalog-key="directory:operator-ckfd"]');
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: /Explorer le réseau de/ }).click();
+
+  const mapTab = page.getByRole("tab", { name: "Carte & réseau", exact: true });
+  await expect(mapTab).toHaveAttribute("aria-selected", "true");
+  const mapPanel = page.locator("#annuaire-panel-map");
+  await expect(mapPanel.getByRole("searchbox")).toHaveValue("CKFD");
+  await expect(mapPanel.locator('ul[aria-label="Résultats de l\'annuaire"] button[aria-pressed="true"]')).toContainText("CKFD");
+  await expect(mapPanel.getByRole("complementary", { name: "Fiche détaillée de la structure" })).toContainText("CKFD");
+
+  await page.getByRole("tab", { name: "Services publics", exact: true }).click();
+  await mapTab.click();
+  await expect(mapPanel.getByRole("searchbox")).toHaveValue("CKFD");
+  await expect(mapPanel.locator('ul[aria-label="Résultats de l\'annuaire"] button[aria-pressed="true"]')).toContainText("CKFD");
+  await expect(mapPanel.getByRole("complementary", { name: "Fiche détaillée de la structure" })).toContainText("CKFD");
+});
 test("mobile: compact list and empty-state reset",async({page})=>{
   const catalog=await openCatalogue(page,390,844);
   await catalog.getByRole("button",{name:"Liste",exact:true}).click();
