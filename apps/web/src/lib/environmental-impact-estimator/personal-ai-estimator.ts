@@ -12,6 +12,7 @@ import {
   isEcologitsRequestGranularityQualified,
   type EcologitsUsageGranularity,
 } from "./ecologits-adapter";
+import { resolveEcologitsModelReference } from "./ecologits-model-reference";
 import {
   ANTI_DOUBLE_COUNTING_RULES,
   evaluateDataQualityDiagnostic,
@@ -148,15 +149,24 @@ function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): 
   const hoster = resolveHosterForModel(modelRecord, input.hosterOperator);
 
   if (modelRecord) {
+    const reference = resolveEcologitsModelReference(modelRecord);
+    const resolvedModelRecord = reference.status === "EXACT_SCALAR"
+      ? { ...modelRecord, architecture: reference.architecture }
+      : modelRecord;
+    if (reference.status === "EXACT_SCALAR") {
+      notes.push(`Architecture résolue depuis ${reference.source}; valeurs amont utilisées comme source numérique unique.`);
+    } else if (reference.status === "RANGE_OR_WARNING") {
+      notes.push(`Référence EcoLogits non substituée pour ${modelRecord.name} (${reference.source}) : ${reference.details.join(" ")} Les intervalles ne sont pas moyennés et ne deviennent pas des paramètres observés.`);
+    }
     notes.push(`Modèle identifié : ${modelRecord.name} (Éditeur: ${modelRecord.publisher}, Opérateur/Hébergeur: ${hoster.name}, Licence: ${modelRecord.license}).`);
     return {
-      modelRecord,
+      modelRecord: resolvedModelRecord,
       modelDetails: {
-        id: modelRecord.id, name: modelRecord.name, publisher: modelRecord.publisher, hoster: hoster.name,
-        weightsAvailability: modelRecord.weightsAvailability, architectureType: modelRecord.architecture.type,
-        totalParametersBillion: modelRecord.architecture.totalParametersBillion,
-        activeParametersBillion: modelRecord.architecture.activeParametersBillion,
-        isReasoningModel: modelRecord.architecture.isReasoningModel,
+        id: resolvedModelRecord.id, name: resolvedModelRecord.name, publisher: resolvedModelRecord.publisher, hoster: hoster.name,
+        weightsAvailability: resolvedModelRecord.weightsAvailability, architectureType: resolvedModelRecord.architecture.type,
+        totalParametersBillion: resolvedModelRecord.architecture.totalParametersBillion,
+        activeParametersBillion: resolvedModelRecord.architecture.activeParametersBillion,
+        isReasoningModel: resolvedModelRecord.architecture.isReasoningModel,
       },
     };
   }

@@ -54,6 +54,13 @@ export type AiModelRecord = {
   readonly weightsAvailability: WeightsAvailability;
   readonly license: string;
   readonly architecture: AiModelArchitecture;
+  /** Exact upstream EcoLogits identity for reference lookup; does not replace the stable CMM ID. */
+  readonly ecologitsReference?: {
+    readonly provider: "openai" | "mistralai" | "huggingface_hub";
+    readonly name: string;
+    /** Family-only references may expose ranges/warnings, never usable scalar architecture. */
+    readonly exactVersion: boolean;
+  };
   readonly possibleHosters: readonly AiModelHoster[];
   readonly verifiableSources: readonly string[];
   readonly notes?: string;
@@ -145,6 +152,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       activeParametersBillion: null,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "openai", name: "gpt-4o", exactVersion: false },
     possibleHosters: [STANDARD_HOSTERS.OPENAI_DIRECT, STANDARD_HOSTERS.AZURE_OPENAI],
     verifiableSources: [
       "https://openai.com/index/hello-gpt-4o/",
@@ -166,6 +174,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       activeParametersBillion: null,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "openai", name: "gpt-4o-mini", exactVersion: false },
     possibleHosters: [STANDARD_HOSTERS.OPENAI_DIRECT, STANDARD_HOSTERS.AZURE_OPENAI],
     verifiableSources: [
       "https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/",
@@ -186,6 +195,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       activeParametersBillion: null,
       isReasoningModel: true,
     },
+    ecologitsReference: { provider: "openai", name: "o1", exactVersion: false },
     possibleHosters: [STANDARD_HOSTERS.OPENAI_DIRECT, STANDARD_HOSTERS.AZURE_OPENAI],
     verifiableSources: [
       "https://openai.com/index/introducing-openai-o1/",
@@ -206,6 +216,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       activeParametersBillion: null,
       isReasoningModel: true,
     },
+    ecologitsReference: { provider: "openai", name: "o3-mini", exactVersion: false },
     possibleHosters: [STANDARD_HOSTERS.OPENAI_DIRECT, STANDARD_HOSTERS.AZURE_OPENAI],
     verifiableSources: [
       "https://openai.com/index/openai-o3-mini/",
@@ -273,10 +284,11 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     license: "Mistral Research & Commercial License",
     architecture: {
       type: "dense",
-      totalParametersBillion: 123,
-      activeParametersBillion: 123,
+      totalParametersBillion: 122.61,
+      activeParametersBillion: 122.61,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "huggingface_hub", name: "mistralai/Mistral-Large-Instruct-2407", exactVersion: true },
     possibleHosters: [
       STANDARD_HOSTERS.MISTRAL_DIRECT,
       STANDARD_HOSTERS.AZURE_OPENAI,
@@ -286,7 +298,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     verifiableSources: [
       "https://mistral.ai/news/mistral-large-2407/",
     ],
-    notes: "123 milliards de paramètres denses.",
+    notes: "Architecture dense résolue depuis le référentiel EcoLogits exact.",
   },
   {
     id: "mistralai/mixtral-8x22b-instruct",
@@ -298,10 +310,11 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     license: "Apache-2.0",
     architecture: {
       type: "moe",
-      totalParametersBillion: 141,
-      activeParametersBillion: 39,
+      totalParametersBillion: 140.6,
+      activeParametersBillion: 39.1,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "huggingface_hub", name: "mistralai/Mixtral-8x22B-Instruct-v0.1", exactVersion: true },
     possibleHosters: [
       STANDARD_HOSTERS.MISTRAL_DIRECT,
       STANDARD_HOSTERS.SCALEWAY,
@@ -311,7 +324,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     verifiableSources: [
       "https://mistral.ai/news/mixtral-8x22b/",
     ],
-    notes: "Architecture MoE 8x22B : 141B paramètres au total, 39B actifs par token.",
+    notes: "Architecture MoE résolue depuis le référentiel EcoLogits exact; paramètres actifs et totaux restent distincts.",
   },
   {
     id: "mistralai/mistral-small-2409",
@@ -348,10 +361,11 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     license: "Llama 3.1 Community License",
     architecture: {
       type: "dense",
-      totalParametersBillion: 8,
-      activeParametersBillion: 8,
+      totalParametersBillion: 8.03,
+      activeParametersBillion: 8.03,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-8B-Instruct", exactVersion: true },
     possibleHosters: [
       STANDARD_HOSTERS.AWS_BEDROCK,
       STANDARD_HOSTERS.TOGETHER_AI,
@@ -373,10 +387,11 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     license: "Llama 3.1 Community License",
     architecture: {
       type: "dense",
-      totalParametersBillion: 70,
-      activeParametersBillion: 70,
+      totalParametersBillion: 70.55,
+      activeParametersBillion: 70.55,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-70B-Instruct", exactVersion: true },
     possibleHosters: [
       STANDARD_HOSTERS.AWS_BEDROCK,
       STANDARD_HOSTERS.AZURE_OPENAI,
@@ -398,10 +413,11 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     license: "Llama 3.1 Community License",
     architecture: {
       type: "dense",
-      totalParametersBillion: 405,
-      activeParametersBillion: 405,
+      totalParametersBillion: 405.85,
+      activeParametersBillion: 405.85,
       isReasoningModel: false,
     },
+    ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-405B-Instruct", exactVersion: true },
     possibleHosters: [
       STANDARD_HOSTERS.AWS_BEDROCK,
       STANDARD_HOSTERS.AZURE_OPENAI,

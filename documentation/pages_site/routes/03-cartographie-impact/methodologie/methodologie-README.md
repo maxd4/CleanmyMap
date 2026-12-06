@@ -384,6 +384,17 @@ est explicitement opt-in; la valeur France 2024 reste la référence historique
 du registre. Ce calcul ne décrit ni un fournisseur précis ni une collecte
 réelle.
 
+L'estimateur personnel qualifie une requête texte avec le DAG officiel
+EcoLogits.js 3.0.0 lorsque le modèle est documenté et que la ventilation des
+tokens est explicitement `PER_REQUEST`. Les paramètres de cinq éditions
+publiques exactes sont résolus depuis le référentiel de cette version; une
+plage amont ou un avertissement reste signalé comme estimation et ne devient
+pas une valeur scalaire. Les correspondances de famille propriétaires ne sont
+pas utilisées pour dimensionner le calcul. Les facteurs régionaux, leurs
+millésimes et leurs frontières restent ceux du registre CMM lorsqu'aucune
+équivalence n'est démontrée; les régions inconnues et les composantes d'eau
+incomplètes restent `NA`.
+
 Le solveur de collecte **V2** est l'unique moteur actif, successeur de 0+08.
 Son curseur explore 101 positions et conserve trois objectifs indépendants :
 bénéfice carbone comparatif lié à la matière BNR effectivement incorporée,

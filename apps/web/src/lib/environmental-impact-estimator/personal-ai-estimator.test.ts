@@ -209,7 +209,7 @@ describe("personal-ai-estimator", () => {
     expect(result.modelDetails?.id).toBe("meta-llama/llama-3.1-70b-instruct");
     expect(result.modelDetails?.publisher).toBe("Meta");
     expect(result.modelDetails?.hoster).toBe("AWS Bedrock");
-    expect(result.modelDetails?.activeParametersBillion).toBe(70);
+    expect(result.modelDetails?.activeParametersBillion).toBe(70.55);
 
     expect(result.physicalTotals.itEnergyKwh).toBeGreaterThan(0);
     expect(result.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
@@ -219,6 +219,20 @@ describe("personal-ai-estimator", () => {
     expect(result.physicalTotals.indirectWaterLiters).toBeGreaterThan(0);
     expect(result.physicalTotals.totalWaterLiters).toBeGreaterThan(0);
     expect(result.dataQuality).toBe("DOCUMENTED_MODEL");
+  });
+
+  it("restitue les plages et avertissements EcoLogits sans les moyenner ni les traiter comme observés", () => {
+    const result = estimatePersonalAiFootprint({
+      modelId: "openai/gpt-4o",
+      textUsage: { inputTokens: 100, outputTokens: 50, granularity: "PER_REQUEST" },
+      region: "US",
+    });
+    const notes = result.methodologyNotes.join(" ");
+    expect(notes).toContain("44–132B");
+    expect(notes).toContain("model-arch-not-released");
+    expect(notes).toContain("ne sont pas moyennés");
+    expect(result.modelDetails?.activeParametersBillion).toBeNull();
+    expect(result.dataQuality).toBe("PROXY_SCENARIO");
   });
 
   it("gère les modèles de raisonnement sans multiplicateur artificiel de réflexion", () => {

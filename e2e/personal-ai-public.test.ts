@@ -48,6 +48,27 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   expect(privateApiCalls).toBe(0);
 });
 
+test("resolves an exact EcoLogits model and carries its estimate into the V2 collection goals", async ({ page }) => {
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
+  await page.getByLabel("Modèle du catalogue").selectOption("mistralai/mixtral-8x22b-instruct");
+  await page.getByLabel("Granularité").selectOption("PER_REQUEST");
+  await page.getByLabel("Tokens d’entrée déclarés").fill("10000");
+  await page.getByLabel("Tokens de sortie visibles").fill("1000");
+  await page.getByLabel("Nombre de requêtes déclaré").fill("1");
+  await page.getByRole("button", { name: "Calculer", exact: true }).click();
+  await expect(page.getByText(/valeurs amont utilisées comme source numérique unique/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
+
+  await page.locator('select:has(option[value="draft"])').selectOption("draft");
+  await expect(page.getByRole("heading", { name: "Scénario pédagogique de collecte" })).toBeVisible();
+  await expect(page.getByText(/eau ACV comparable : NA/)).toBeVisible();
+  await page.getByLabel(/Confirmer que le flux verre/).check();
+  await page.getByRole("button", { name: "Calculer", exact: true }).last().click();
+  await expect(page.getByText(/Meilleure position parmi les 101 positions explorées/)).toBeVisible();
+  await expect(page.getByText(/Eau indépendante/)).toBeVisible();
+});
+
 test("anonymous chatbot user gets a traceable quick scenario without tokens or private writes", async ({ page }) => {
   let privateApiCalls = 0;
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1; });

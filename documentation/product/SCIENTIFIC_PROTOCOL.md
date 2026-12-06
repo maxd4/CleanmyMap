@@ -657,6 +657,16 @@ l'IT et de l'énergie de datacenter; la part incrémentale n'est calculée que s
 une puissance à vide est déclarée. `pueApplied` indique explicitement si le
 PUE a été appliqué aux kWh IT du calcul. Les scénarios textuels bas/central/haut
 restent des hypothèses versionnées et ne sont pas des mesures fournisseur.
+Pour une requête éligible, l'adaptateur utilise le DAG officiel
+`@ecologits/ecologits.js@3.0.0` (MPL-2.0; source empaquetée
+`c739e8d61f6a12a85864adb698ab85623fe70f3c`). Les paramètres proviennent du
+référentiel installé uniquement pour les identités exactes dont les valeurs
+concordent avec le catalogue historique à la précision publiée. Les valeurs
+historiques non couvertes restent disponibles; les plages et avertissements
+EcoLogits sont des estimations documentées, non des observations et non des
+scalaires de calcul. Le facteur électrique RTE et le facteur hydrique indirect
+LBNL restent inchangés : les mixes EcoLogits n'ont pas une équivalence de
+frontière et de millésime démontrée avec eux.
 L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
 `cloud_api`; avec `local_device`, faute de frontière physique, ses résultats
 énergétiques et dérivés restent `NA`. La conformité EcoLogits demande aussi

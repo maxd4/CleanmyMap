@@ -8,6 +8,7 @@ import {
   STANDARD_HOSTERS,
   type AiModelRecord,
 } from "./model-catalog";
+import { resolveEcologitsModelReference } from "./ecologits-model-reference";
 
 describe("model-catalog", () => {
   it("contient un catalogue de modèles variés avec identifiants uniques", () => {
@@ -90,18 +91,48 @@ describe("model-catalog", () => {
   it("documente l'architecture des modèles ouverts (dense et MoE)", () => {
     const mistralLarge = requireAiModel("mistralai/mistral-large-2407");
     expect(mistralLarge.architecture.type).toBe("dense");
-    expect(mistralLarge.architecture.activeParametersBillion).toBe(123);
-    expect(mistralLarge.architecture.totalParametersBillion).toBe(123);
+    expect(mistralLarge.architecture.activeParametersBillion).toBe(122.61);
+    expect(mistralLarge.architecture.totalParametersBillion).toBe(122.61);
 
     const mixtral = requireAiModel("mistralai/mixtral-8x22b-instruct");
     expect(mixtral.architecture.type).toBe("moe");
-    expect(mixtral.architecture.totalParametersBillion).toBe(141);
-    expect(mixtral.architecture.activeParametersBillion).toBe(39);
+    expect(mixtral.architecture.totalParametersBillion).toBe(140.6);
+    expect(mixtral.architecture.activeParametersBillion).toBe(39.1);
 
     const deepseekV3 = requireAiModel("deepseek-ai/deepseek-v3");
     expect(deepseekV3.architecture.type).toBe("moe");
     expect(deepseekV3.architecture.totalParametersBillion).toBe(671);
     expect(deepseekV3.architecture.activeParametersBillion).toBe(37);
+  });
+
+  it("utilise les scalaires EcoLogits exacts sans perdre les identités CMM et conserve les plages comme estimations", () => {
+    const equivalents = [
+      ["mistralai/mistral-large-2407", 122.61, 122.61],
+      ["mistralai/mixtral-8x22b-instruct", 39.1, 140.6],
+      ["meta-llama/llama-3.1-8b-instruct", 8.03, 8.03],
+      ["meta-llama/llama-3.1-70b-instruct", 70.55, 70.55],
+      ["meta-llama/llama-3.1-405b-instruct", 405.85, 405.85],
+    ] as const;
+    for (const [id, active, total] of equivalents) {
+      const record = requireAiModel(id);
+      const resolution = resolveEcologitsModelReference(record);
+      expect(record.id).toBe(id);
+      expect(resolution.status).toBe("EXACT_SCALAR");
+      if (resolution.status === "EXACT_SCALAR") {
+        expect(resolution.architecture.activeParametersBillion).toBe(active);
+        expect(resolution.architecture.totalParametersBillion).toBe(total);
+      }
+    }
+
+    const proprietary = resolveEcologitsModelReference(requireAiModel("openai/gpt-4o"));
+    expect(proprietary.status).toBe("RANGE_OR_WARNING");
+    if (proprietary.status === "RANGE_OR_WARNING") {
+      expect(proprietary.details.join(" ")).toContain("intervalle EcoLogits");
+      expect(proprietary.details.join(" ")).toContain("model-arch-not-released");
+      expect(proprietary.details.join(" ")).toContain("Correspondance de famille seulement");
+    }
+
+    expect(resolveEcologitsModelReference(requireAiModel("google/gemini-1.5-pro")).status).toBe("UNAVAILABLE");
   });
 
   it("gère les recherches flexibles via findAiModel et les erreurs via requireAiModel", () => {
