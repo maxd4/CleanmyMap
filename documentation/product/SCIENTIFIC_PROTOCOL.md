@@ -680,6 +680,25 @@ fossile peut être négatif et n'est pas l'énergie électrique IA. L'incinérat
 et le stockage n'obtiennent aucun crédit matière ; leurs émissions de
 traitement restent `NA`.
 
+Le dossier [`19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md`](../specs/empreinte-ia/SPECIFICATIONS_PLAN/19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md)
+est une référence `PLAN/HISTORY` des calculs IA et collecte V1, pas une fixture
+numérique du solveur V2. La seule reprise explicite des rendements terrain
+`9,9 kg/person-hour` et `380 butts/person-hour` est leur emploi comme bornes
+`high` hypothétiques de `collection-assumptions-v2.0`; ils ne sont ni des
+mesures ni des maxima physiques. V2 utilise `5 kg/person-hour` et
+`180 butts/person-hour` au niveau central. Le mix central reste une composition
+fictive; ses parts `50/10/40` reprennent seulement la composition synthétique
+V1, pas une mesure de terrain. Son rendement d'incorporation central (`0,75`)
+et sa part orientée vers le recyclage (`0,60`) sont deux paramètres distincts,
+pas une reprise du `0,70` d'incorporation unique de V1. Les scénarios IA de
+15 milliards de tokens, leurs facteurs d'énergie et les heures, pourcentages
+et résultats V1 ne paramètrent pas V2. Les facteurs ADEME V2 proviennent du
+registre avec leurs unités par kg MPR; le facteur fournisseur mégot
+`0,0035 kgCO2/butt` garde la qualification de déclaration fournisseur, distincte
+de `kgCO2e`, et n'est pris en compte qu'après acceptation explicite. Les tests
+de référence V2 vérifient ces provenances, unités et bilans de matière sans
+attendre les sorties numériques des tableaux V1.
+
 Le panneau interactif est accessible dans `/methodologie` et depuis
 `/reports?tab=empreinte-ia`. Le scénario méthodologique d'un million de tokens
 reste distinct de l'estimation personnelle. Dans Rapports, une seule estimation

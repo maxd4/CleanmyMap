@@ -1,6 +1,6 @@
 # Dossier de calcul et fixtures : 15 milliards de tokens Codex, recyclage et devenir des déchets
 
-**Statut : PLAN / documentation scientifique et jeu de références, pas un prompt Codex autonome. Date : 20 novembre 2026.** Scénarios reproductibles, mais **aucune mesure d'énergie du compte OpenAI ni d'une cleanwalk**. Les valeurs sont à comparer dans les tests de `08` et `18`, avec exactitude des unités et arrondis uniquement en UI.
+**Statut : PLAN / HISTORY / documentation scientifique et jeu de références, pas un prompt Codex autonome. Date : 20 novembre 2026.** Scénarios reproductibles, mais **aucune mesure d'énergie du compte OpenAI ni d'une cleanwalk**. Les valeurs ci-dessous ne sont pas des sorties attendues du solveur V2. Leur reproduction éventuelle doit être explicitement limitée aux formules V1 de ce dossier; les invariants encore communs au moteur courant sont suivis par `ai-cleanwalk-goal-solver-v2.test.ts` et `collection-science-adapter.test.ts`, sous le contrat canonique [`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md).
 
 **Repère de réception (4 décembre 2026) :** ce document conserve des scénarios
 V1 historiques et des fixtures numériques. Ils ne décrivent pas le solveur
@@ -9,6 +9,28 @@ actif est le solveur collecte V2 décrit dans
 [`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md) ; ses
 hypothèses restent non calibrées et les émissions de traitement restent
 inconnues.
+
+### Qualification de provenance et d'unités
+
+| Élément historique | Qualification | Unité / conversion | Portée actuelle |
+|---|---|---|---|
+| `15 000 000 000` tokens | Entrée déclarée du scénario, non mesure vérifiée du compte | tokens ÷ `1 000 000` = `15 000` millions de tokens | N'alimente pas le solveur de collecte V2. |
+| `0,34 Wh/requête` et `0,000085 gallon US/requête` | Référence publique attribuée à une requête ChatGPT moyenne, frontière et distribution inconnues; pas une mesure Codex | `1 gallon US = 3 785,411784 mL`; `0,000085 gallon US ≈ 0,322 mL` | Ne permet aucune conversion en kWh/Mtokens sans modèle et distribution de tokens. |
+| `0,3 Wh/requête GPT-4o` | Référence d'étude externe rapportée par OpenAI Academy, pas mesure du compte Codex | Wh/requête | Contexte historique seulement. |
+| `a = 0,06 / 0,30 / 0,60` et `PUE = 1,15` | Hypothèses énergétiques V1, non calibrées et non mesurées | kWh IT/million de tokens; PUE sans unité | Les kWh IT/site sont des calculs V1 : `T/1e6 × a`, puis `× PUE`. |
+| Facteurs carbone US `0,35` et FR `0,0200` | Proxies de scénario de mix électrique, pas localisation ni mesure de l'inférence Codex | kgCO₂e/kWh | Les résultats carbone sont calculés (`kWh site × facteur`), pas observés. |
+| `4,52 L/kWh` | Référence hydrique indirecte US 2023 utilisée par le scénario V1 | L/kWh; `eau indirecte = kWh site × 4,52` | Pas un volume d'eau propre à Codex; distinct du risque `500 L/mégot`. |
+| `9,9 kg/h`, `380 mégots/h`, `50/10/40 %`, `y = 70 %`, `p = 20/80 %` | Hypothèses synthétiques de cleanwalk V1; aucune collecte mesurée | kg/personne-heure; mégots/personne-heure; fractions | `9,9` et `380` sont repris uniquement comme bornes `high` dans `collection-assumptions-v2.0`; central V2 = `5 kg/person-hour` et `180 butts/person-hour`. Les fractions V1 ne sont pas les paramètres de contrôle V2. |
+| Facteurs BNR `2,702`, `6,407`, `1,948` | Références secondaires ADEME 2021 par matière secondaire incorporée, pas mesures de collecte locale | kgCO₂e/kg MPR | Réutilisés via le registre/adaptateur V2 avec unité `kgCO2e/kg_MPR`; ne pas les multiplier directement par la masse collectée sans rendement d'incorporation. |
+| Facteur fournisseur `0,0035` et proxy de risque `500` | Déclaration fournisseur en CO₂ non validée comme ACV; proxy de pollution hydrique non causalement mesuré | kgCO₂/butt; L de risque/butt | Le facteur fournisseur demande une acceptation explicite en V2. `500 L/butt` reste un indicateur séparé, jamais une économie d'eau ACV. |
+| Heures, masses, nombres et réductions des tableaux V1 | Résultats dérivés des hypothèses et facteurs ci-dessus | h-personne; kg collectés; mégots entiers (`ceil`) | Résultats reproductibles uniquement par les équations V1; ils ne constituent ni mesures, ni sorties V2, ni preuves de compensation. |
+
+Dans V2, `recyclingFraction` (part orientée vers la filière) et
+`incorporationYield` (part réincorporée après orientation) sont deux hypothèses
+distinctes. Le `0,70` V1 ne doit donc pas être traité comme une valeur centrale
+ou un équivalent de l'une ou l'autre. Le contrat courant, les sources et les
+tests de paramètres V2 sont dans `SCIENTIFIC_PROTOCOL.md` et
+`apps/web/src/lib/environmental-impact-estimator/collection-scenario-parameters.ts`.
 
 ## A. Entrée et incertitude
 
@@ -131,7 +153,13 @@ Le scénario « tous les déchets sont **incinérés** » représente, pour les 
 
 Sources : ministère français https://www.ecologie.gouv.fr/politiques-publiques/traitement-dechets ; ADEME BNR https://librairie.ademe.fr/economie-circulaire-et-dechets/6993-8665-bilan-national-du-recyclage-bnr-2012-2021-evaluation-environnementale.html ; GHG Protocol https://ghgprotocol.org/blog/inventory-and-project-accounting .
 
-## F. Invariants de vérification
+## F. Invariants des fixtures historiques V1 (non attendus du solveur V2)
+
+Les assertions numériques suivantes servent uniquement à reproduire ces
+fixtures V1. Elles ne doivent pas être portées telles quelles dans les tests
+du moteur courant; les invariants communs (provenance, unité, bilan kg/MPR,
+compte entier de mégots et distinction risque/eau ACV) sont testés selon le
+contrat V2 canonique.
 
 1. Toutes les cellules non prouvées sont soit `ASSUMPTION/PROXY`, soit `NA`, jamais présentées comme mesure ou gain réel.
 2. L'inversion des scénarios montre le facteur dix sur les kWh et le facteur dix sur CO₂e **à mix identique**.
