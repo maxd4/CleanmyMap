@@ -81,8 +81,9 @@ try {
     select set_config('request.jwt.claims', '{"role":"service_role","sub":"action-organizer-creator"}', true);
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${writerAName}-coorganizer', true);
-    select public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
-      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1)->>'alreadyProcessed';
+    select 'COORGANIZER_A:' || jsonb_extract_path_text(
+      public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
+        '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1), 'alreadyProcessed');
     select pg_sleep(1.5);
     commit;
   `);
@@ -95,16 +96,17 @@ try {
     select set_config('request.jwt.claims', '{"role":"service_role","sub":"action-organizer-creator"}', true);
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${writerBName}-coorganizer', true);
-    select public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
-      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1)->>'alreadyProcessed';
+    select 'COORGANIZER_B:' || jsonb_extract_path_text(
+      public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
+        '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1), 'alreadyProcessed');
     commit;
   `);
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerBName}-coorganizer' and wait_event_type = 'Lock') then 'COORGANIZER_B_WAITING' else 'COORGANIZER_B_NOT_WAITING' end;`, "COORGANIZER_B_WAITING");
   console.log("ORG_CONCURRENCY_STEP=coorganizer_writer_b_waiting");
   const [coorganizerResultA, coorganizerResultB] = await Promise.all([coorganizerWriterA, coorganizerWriterB]);
-  const lastResult = (stdout) => stdout.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).at(-1);
-  assert.equal(lastResult(coorganizerResultA.stdout), "false", "the first serialized mutation owns the audited request");
-  assert.equal(lastResult(coorganizerResultB.stdout), "true", "the second session receives the exact idempotent result");
+  const resultLine = (stdout, prefix) => stdout.split(/\r?\n/u).map((line) => line.trim()).find((line) => line.startsWith(prefix));
+  assert.equal(resultLine(coorganizerResultA.stdout, "COORGANIZER_A:"), "COORGANIZER_A:false", "the first serialized mutation owns the audited request");
+  assert.equal(resultLine(coorganizerResultB.stdout, "COORGANIZER_B:"), "COORGANIZER_B:true", "the second session receives the exact idempotent result");
   proofPhase = "attendance_coorganizer_persistence";
   const persistedCoorganizer = await run(`select e.revision::text || ':' || count(a.id)::text || ':' || (select count(*)::text from public.action_organizers where action_id = '${actionId}'::uuid and organizer_clerk_id = 'concurrent-coorganizer') from public.action_attendance_entries e left join public.action_attendance_entry_audit a on a.action_id = e.action_id and a.entry_id = e.id and a.request_id = '${attendanceRequestId}'::uuid where e.action_id = '${actionId}'::uuid and e.id = '${attendanceEntryId}'::uuid group by e.revision;`);
   assert.equal(persistedCoorganizer.stdout.trim(), "2:1:1", "concurrent exact retries persist one entry revision, one audit and one organizer relation");
