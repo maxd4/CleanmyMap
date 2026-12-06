@@ -6,6 +6,7 @@ import {
   Cigarette,
   FileText,
   Heart,
+  MapPin,
   Trash2,
   UserPlus,
   Users,
@@ -20,12 +21,14 @@ import {
   COMMUNITY_CREDIBILITY_TITLE_STYLE,
 } from "./accueil-community-credibility-visuals";
 
-const COMMUNITY_ACTION_SLOTS = 3;
+const MAX_COMMUNITY_ACTIONS = 3;
 
 function ActionPreview({
   image,
+  className,
 }: {
   image: HomeCommunityActivitySummary["items"][number]["image"];
+  className?: string;
 }) {
   const hasImage = image.url !== null;
   const isFallbackImage = image.source === "fallbackImage";
@@ -33,14 +36,14 @@ function ActionPreview({
   return (
     <div
       aria-label={!hasImage ? "Aucune image disponible" : undefined}
-      className="relative h-20 w-24 shrink-0 overflow-hidden rounded-[1.05rem] border border-emerald-100/70 bg-white/80 sm:h-[5.25rem] sm:w-[8.5rem]"
+      className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-[1.05rem] border border-emerald-100/70 bg-white/80 xl:h-[5.25rem] xl:w-[8.5rem] ${className ?? ""}`}
     >
       {isFallbackImage ? (
         <Image
           src={image.url}
           alt={image.alt}
           fill
-          sizes="(min-width: 640px) 136px, 96px"
+          sizes="(min-width: 1280px) 136px, 64px"
           loading="lazy"
           className="object-cover"
         />
@@ -72,10 +75,9 @@ function CommunityActivityCard({
       aria-label={`Voir l'action ${item.title}`}
       className="group block rounded-[1.25rem] border border-white/90 bg-white/80 px-3 py-3.5 shadow-[0_14px_26px_-24px_rgba(4,78,58,0.45)] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-50 sm:px-4 sm:py-4"
     >
-      <article className="flex items-start gap-3 sm:gap-4">
+      <article className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-2 xl:grid-cols-[8.5rem_minmax(0,1fr)_4.75rem] xl:gap-x-4">
         <ActionPreview image={item.image} />
-        <div className="flex min-w-0 flex-1 items-start gap-3 self-stretch py-0.5">
-          <div className="min-w-0 flex-1">
+        <div className="min-w-0 py-0.5">
             <h3 className="break-words text-[13px] font-black leading-tight text-[#082d35] sm:text-sm">
               {item.title}
             </h3>
@@ -103,8 +105,8 @@ function CommunityActivityCard({
                 {item.location}
               </span>
             </div>
-          </div>
-          <div className="flex w-[4.75rem] shrink-0 flex-col items-end justify-between gap-2 self-stretch">
+        </div>
+        <div className="col-span-2 flex items-center justify-between gap-2 border-t border-emerald-100/70 pt-2 xl:col-span-1 xl:row-span-2 xl:flex-col xl:items-end xl:justify-between xl:border-0 xl:pt-0">
             <time
               className="whitespace-nowrap cmm-text-caption font-semibold text-[#476c76]"
               dateTime={item.dateLabel}
@@ -115,32 +117,26 @@ function CommunityActivityCard({
               <CheckCircle2 size={12} />
               {item.statusLabel}
             </span>
-          </div>
         </div>
       </article>
     </Link>
   );
 }
 
-function CommunityActivityPlaceholder() {
+function CommunityActivityEmptyState() {
   return (
-    <article
-      data-home-community-action-card
-      data-home-community-action-placeholder
-      aria-label="Aucune action récente disponible"
-      className="flex min-h-[7.25rem] items-start gap-3 rounded-[1.25rem] border border-white/80 bg-white/55 px-3 py-3 text-[#476c76] shadow-[0_14px_26px_-24px_rgba(4,78,58,0.3)] sm:gap-4 sm:px-4"
+    <div
+      data-home-community-action-empty-state
+      role="status"
+      className="mt-4 flex min-h-14 items-center gap-3 rounded-[1.1rem] border border-emerald-100 bg-white/65 px-4 py-3 text-[#315c67]"
     >
-      <ActionPreview
-        image={{ source: "none", url: null, alt: "", isFallback: false }}
-      />
-      <div className="flex min-w-0 flex-1 items-center self-stretch">
-        <div className="space-y-2">
-          <p className="text-[13px] font-black leading-tight sm:text-sm">
-            Aucune action récente disponible
-          </p>
-        </div>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <MapPin size={17} aria-hidden="true" />
       </div>
-    </article>
+      <p className="min-w-0 text-sm font-bold leading-snug">
+        Aucune action vérifiée disponible pour le moment.
+      </p>
+    </div>
   );
 }
 
@@ -151,10 +147,12 @@ export function HomeCommunityActivityPanel({
   activity: HomeCommunityActivitySummary;
   hasActivityError: boolean;
 }) {
+  const recentActions = activity.items.slice(0, MAX_COMMUNITY_ACTIONS);
+
   return (
-    <div className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-[2.25rem] border border-white/85 bg-white/58 p-5 shadow-[0_28px_70px_-50px_rgba(7,95,71,0.42)] backdrop-blur-xl sm:p-7 lg:min-h-[760px] lg:p-7 xl:p-8">
+    <div className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-[2.25rem] border border-white/85 bg-white/58 p-5 shadow-[0_28px_70px_-50px_rgba(7,95,71,0.42)] backdrop-blur-xl sm:p-7 lg:p-7 xl:p-8">
       <CommunityCredibilityLandscape variant="community" />
-      <div className="flex items-start gap-4">
+      <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white/75 text-emerald-700 shadow-[0_16px_30px_-22px_rgba(6,95,70,0.55)]">
           <Users size={26} />
         </div>
@@ -215,7 +213,7 @@ export function HomeCommunityActivityPanel({
         </CmmButton>
       </div>
 
-      {hasActivityError ? (
+      {hasActivityError && recentActions.length > 0 ? (
         <div
           role="alert"
           className="mt-3 rounded-[1.2rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
@@ -224,47 +222,56 @@ export function HomeCommunityActivityPanel({
         </div>
       ) : null}
 
-      <div className="mt-4 space-y-3">
-        {Array.from({ length: COMMUNITY_ACTION_SLOTS }, (_, index) => {
-          const item = activity.items[index];
-
-          return item ? (
+      {recentActions.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          {recentActions.map((item) => (
             <CommunityActivityCard key={item.id} item={item} />
-          ) : (
-            <CommunityActivityPlaceholder key={`placeholder-${index}`} />
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : hasActivityError ? (
+        <div
+          data-home-community-action-empty-state
+          role="alert"
+          className="mt-4 flex min-h-14 items-center gap-3 rounded-[1.1rem] border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100">
+            <MapPin size={17} aria-hidden="true" />
+          </div>
+          <p className="min-w-0 text-sm font-bold leading-snug">
+            {HOMEPAGE_ACTIVITY_UNAVAILABLE_MESSAGE}
+          </p>
+        </div>
+      ) : (
+        <CommunityActivityEmptyState />
+      )}
 
-      <div
-        className="mt-8 grid gap-3 lg:grid-cols-3"
-      >
+      <div className="mt-auto grid gap-3 pt-8 sm:grid-cols-2 xl:grid-cols-3">
         <CmmButton
           href="/reports"
           tone="critical"
           variant="pill"
-          className="h-12 w-full min-w-0 gap-2 px-5 text-[13px] font-black"
+          className="h-auto min-h-12 w-full min-w-0 gap-2 px-5 py-2 text-[13px] font-black"
         >
-          <FileText size={16} />
-          Générer un rapport d&apos;impact
+          <FileText className="shrink-0" size={16} />
+          <span className="min-w-0 text-balance leading-tight">Générer un rapport d&apos;impact</span>
           <ArrowRight size={15} />
         </CmmButton>
         <CmmButton
           href="/actions/new"
           tone="primary"
           variant="pill"
-          className="h-12 w-full min-w-0 gap-2 px-5 text-[13px] font-black"
+          className="h-auto min-h-12 w-full min-w-0 gap-2 px-5 py-2 text-[13px] font-black"
         >
-          Créer une action
+          <span className="min-w-0 text-balance leading-tight">Créer une action</span>
           <ArrowRight size={15} />
         </CmmButton>
         <CmmButton
           href="/sections/rejoindre-une-action"
           tone="secondary"
           variant="pill"
-          className="h-12 w-full min-w-0 gap-2 px-5 text-[13px] font-black"
+          className="h-auto min-h-12 w-full min-w-0 gap-2 px-5 py-2 text-[13px] font-black"
         >
-          Rejoindre une action
+          <span className="min-w-0 text-balance leading-tight">Rejoindre une action</span>
           <ArrowRight size={15} />
         </CmmButton>
       </div>

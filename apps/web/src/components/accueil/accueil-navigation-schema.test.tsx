@@ -14,6 +14,8 @@ describe("HomeNavigationSchema", () => {
     expect(html).toContain("text-emerald-950");
     expect(html).toContain("École et ateliers");
     expect(html).toContain("whitespace-nowrap");
+    expect(html).toContain("text-balance");
+    expect(html).not.toContain("lg:whitespace-nowrap");
     expect(html).toContain("text-slate-900");
     expect(html).not.toContain("Cultivons l&#x27;entraide");
     expect(html).not.toContain("font-[cursive]");

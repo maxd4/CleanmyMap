@@ -9,7 +9,7 @@ La page présente CleanMyMap comme un projet environnemental et pédagogique à 
 - **Hero** : conserve le slogan officiel « Agir · Cartographier · Impacter · Sensibiliser » et lui adjoint une courte présentation des deux volets, localisée selon `locale` (`fr`/`en`). La colonne textuelle reste centrée et propose « Consulter la carte » et « Rejoindre une action » ; les autres contrôles et états restent gouvernés par le composant existant.
 - **Footer** : conserve le slogan secondaire canonique comme signature, selon la source produit.
 - **Preview cartographique** : aperçu public des Actions via `ActionsMapFeed`, avec politique d'actions `approved`, période `current_year` et références de pollution V6 de la carte canonique. Sur desktop, sa hauteur visuelle s'étend vers la rangée KPI sans déplacer cette rangée ; sur tablette et mobile, elle conserve une hauteur bornée. La homepage peut limiter la quantité, adapter le viewport et masquer des contrôles, mais ne calcule ni score ni règle de couleur autonome.
-- **Origine, terrain et crédibilité** : présente la plateforme, la vingtaine d'ateliers scolaires en conception, leurs publics (établissements, enseignants et élèves) et la complémentarité sensibilisation → mobilisation → cleanwalk → valorisation des résultats. Le lien « Découvrir les ateliers scolaires » mène à `/learn/ecole`. Les preuves et actions restent celles de leurs sources canoniques ; aucune relation partenariale ni donnée de résultat n'est ajoutée.
+- **Origine, terrain et crédibilité** : conserve une présentation courte du DU Engagement de Sorbonne Université, des actions cartographiées, de la méthodologie publiée et du code open source. Les cartes de preuve et leurs destinations restent celles de leurs sources canoniques. Le CTA « Découvrir les ateliers scolaires » mène à `/learn/ecole` sans répéter la présentation des deux volets.
 - **Apprendre** : le menu du bloc expose Comprendre, S'entraîner, Bonnes pratiques et École et ateliers pédagogiques. La page `/learn/ecole` présente les ressources numériques et le volet pédagogique en conception.
 - **KPI Impact terrain** : les six KPI, leurs équivalences et leurs bulles d'explication proviennent exclusivement du dernier snapshot mensuel public persisté par le cron Impact terrain. Le chemin KPI de la homepage ne lance aucun agrégat, scan d'actions ou recalcul lors d'une visite ; le flux d'activité communautaire indépendant reste borné à trois actions récentes. La date `generatedAt` et la mention de mise à jour mensuelle sont affichées lorsque le snapshot est disponible ; son absence produit « Données d’impact indisponibles » plutôt qu'un zéro.
 - **Navigation et approfondissement** : chaque carte ou CTA délègue les éventuels contrôles AuthN/AuthZ à la page, au handler et au domaine propriétaire.
@@ -52,7 +52,10 @@ Aucune mesure de conversion, vérification navigateur, capture ou résultat de t
 
 Le bloc « Origine, terrain et crédibilité » conserve les preuves dans un seul disclosure. Il est ouvert
 en mode exhaustif et replié en modes minimaliste et sobre ; les CTA et les
-actions vérifiées restent visibles. Le slogan redondant de la navigation et
+actions vérifiées restent visibles. En absence de données récentes, Communauté
+affiche un état compact unique, sans cartes d'action vides. Les panneaux
+s'étirent ensemble en affichage côte à côte sans hauteur minimale artificielle.
+Le slogan redondant de la navigation et
 les phrases de remplissage sous la communauté ont été retirés. Les valeurs et
 les faits de preuve ne sont pas supprimés.
 

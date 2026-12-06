@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeCommunityActivitySummary } from "@/lib/accueil/data";
+import { HOMEPAGE_ACTIVITY_UNAVAILABLE_MESSAGE } from "./accueil-community-credibility.activity";
 
 vi.mock("next/image", () => ({
   default: (props: Record<string, unknown>) => {
@@ -44,6 +45,35 @@ function buildActivity(
 }
 
 describe("HomeCommunityActivityPanel image boundaries", () => {
+  it("uses one compact status for an empty verified-action list", () => {
+    const markup = renderToStaticMarkup(
+      <HomeCommunityActivityPanel
+        activity={{ visibleActions: 0, distinctLocations: 0, items: [] }}
+        hasActivityError={false}
+      />,
+    );
+
+    expect(markup.match(/data-home-community-action-empty-state/g)).toHaveLength(1);
+    expect(markup).toContain('role="status"');
+    expect(markup).toContain("Aucune action vérifiée disponible pour le moment.");
+    expect(markup).not.toContain("data-home-community-action-placeholder");
+    expect(markup).not.toContain("Aucune image disponible");
+  });
+
+  it("uses one compact alert when verified actions are unavailable", () => {
+    const markup = renderToStaticMarkup(
+      <HomeCommunityActivityPanel
+        activity={{ visibleActions: 0, distinctLocations: 0, items: [] }}
+        hasActivityError
+      />,
+    );
+
+    expect(markup.match(/data-home-community-action-empty-state/g)).toHaveLength(1);
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain(HOMEPAGE_ACTIVITY_UNAVAILABLE_MESSAGE);
+    expect(markup).not.toContain("Aucune action vérifiée disponible pour le moment.");
+  });
+
   it("uses responsive lazy Next images only for canonical local fallbacks", () => {
     const markup = renderToStaticMarkup(
       <HomeCommunityActivityPanel
@@ -61,7 +91,8 @@ describe("HomeCommunityActivityPanel image boundaries", () => {
 
     expect(markup).toContain('src="/images/action-fallbacks/cleanup-park-01.webp"');
     expect(markup).toContain('alt="Nettoyage participatif dans un parc"');
-    expect(markup).toContain('sizes="(min-width: 640px) 136px, 96px"');
+    expect(markup).toContain('sizes="(min-width: 1280px) 136px, 64px"');
+    expect(markup).toContain("grid-cols-[4rem_minmax(0,1fr)]");
     expect(markup).toContain('loading="lazy"');
     expect(markup).not.toContain("background-image");
   });

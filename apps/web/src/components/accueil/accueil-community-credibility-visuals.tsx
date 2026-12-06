@@ -14,7 +14,7 @@ export function CommunityCredibilityLandscape({
   return (
     <svg
       aria-hidden="true"
-      className={`pointer-events-none absolute right-[-1.5rem] top-[-1rem] h-48 w-64 opacity-60 sm:h-56 sm:w-80 ${
+      className={`pointer-events-none absolute right-0 top-[-1rem] h-48 w-64 opacity-60 sm:h-56 sm:w-80 ${
         variant === "credibility" ? "text-violet-200/80" : "text-emerald-200/90"
       }`}
       fill="none"

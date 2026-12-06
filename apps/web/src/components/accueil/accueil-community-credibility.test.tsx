@@ -87,21 +87,21 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     expect(source).not.toContain('from "@/lib/animations/use-gsap-reveal"');
   });
 
-  it("combines the credibility content into one responsive card", () => {
+  it("keeps credibility concise and focused on documented origins and proof", () => {
     const markup = renderToStaticMarkup(
       <HomeCommunityCredibility activity={EMPTY_ACTIVITY} />,
     );
 
     expect(markup.match(/data-credibility-combined-card/g)).toHaveLength(1);
-    expect(markup.match(/data-credibility-ecosystem-step/g)).toHaveLength(4);
-    expect(markup).toContain("Une vingtaine d’ateliers de sensibilisation sont en cours de conception");
-    expect(markup).toContain("Les ressources numériques et les ateliers se complètent");
-    expect(markup).toContain("Sensibiliser");
-    expect(markup).toContain("Valoriser");
+    expect(markup).not.toContain("data-credibility-ecosystem-step");
+    expect(markup).toContain("Né au sein du DU Engagement de Sorbonne Université");
+    expect(markup).toContain("méthodologie publiée et d’un code open source");
+    expect(markup).not.toContain("Les ressources numériques et les ateliers se complètent");
+    expect(markup).not.toContain("Sensibiliser");
     expect(markup).toContain('href="/learn/ecole"');
     expect(markup).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(markup).toContain('href="https://github.com/maxd4/CleanMyMap"');
-    expect(markup).not.toContain("Étapes de construction de l'écosystème");
+    expect(markup).toContain("Origine, méthode et transparence");
   });
 
   it.each(["minimaliste", "sobre"] as const)("keeps project context available on demand in %s", (displayMode) => {
@@ -109,9 +109,9 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     const markup = renderToStaticMarkup(<HomeCommunityCredibility activity={EMPTY_ACTIVITY} />);
 
     expect(markup).toContain('data-disclosure-tone="emerald"');
-    expect(markup).toContain("Plateforme, pédagogie et terrain");
+    expect(markup).toContain("Origine, méthode et transparence");
     expect(markup).not.toMatch(/<details open[^>]*data-disclosure-tone="emerald"/);
-    expect(markup).toContain("CleanMyMap est un projet environnemental et pédagogique");
+    expect(markup).toContain("Né au sein du DU Engagement de Sorbonne Université");
     expect(markup).toContain('href="/reports"');
   });
 
@@ -150,19 +150,29 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     expect(markup).toContain('data-cmm-button-tone="important"');
   });
 
-  it("keeps three clickable action slots and reserves empty structures", () => {
+  it("renders only the real action instead of reserving empty cards", () => {
     const markup = renderToStaticMarkup(
       <HomeCommunityCredibility activity={ONE_ITEM_ACTIVITY} />,
     );
 
-    expect(markup.match(/data-home-community-action-card/g)).toHaveLength(3);
-    expect(markup.match(/data-home-community-action-placeholder/g)).toHaveLength(2);
+    expect(markup.match(/data-home-community-action-card/g)).toHaveLength(1);
+    expect(markup).not.toContain("data-home-community-action-placeholder");
     expect(markup).toContain(
       'href="/actions/map?actionId=action-1"',
     );
     expect(markup).toContain(
       'aria-label="Voir l&#x27;action La Brigade Verte a réuni 10 bénévoles le 14/04/2026"',
     );
+  });
+
+  it("shows one compact state when no verified actions are available", () => {
+    const markup = renderToStaticMarkup(
+      <HomeCommunityCredibility activity={EMPTY_ACTIVITY} />,
+    );
+
+    expect(markup.match(/data-home-community-action-empty-state/g)).toHaveLength(1);
+    expect(markup).toContain("Aucune action vérifiée disponible pour le moment.");
+    expect(markup).not.toContain("data-home-community-action-placeholder");
   });
 
   it("parses a valid JSON activity response", async () => {

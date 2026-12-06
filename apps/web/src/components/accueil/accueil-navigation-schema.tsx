@@ -221,8 +221,8 @@ function NavigationCard({ path }: { path: NavigationPath }) {
         <p className="mb-3 text-center text-xs font-semibold tracking-tight text-slate-900 lg:hidden">
           {path.audience}
         </p>
-        <h3 className="text-center text-[clamp(1.35rem,2.2vw,2.7rem)] font-black leading-[1.06] tracking-[-0.03em] text-slate-950 lg:whitespace-nowrap">
-        {path.title}
+        <h3 className="min-w-0 text-balance text-center text-[clamp(1.35rem,2.2vw,2.7rem)] font-black leading-[1.06] tracking-[-0.03em] text-slate-950">
+          {path.title}
         </h3>
 
         <nav aria-label={`Parcours ${path.audience}`} className="relative mt-5 lg:mt-5">
