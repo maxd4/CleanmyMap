@@ -446,9 +446,9 @@ accepte `--candidate-family=prepush-candidate` ou
 la famille demandée. Les builds Next hérités ne
 sont admissibles que si leur `tsconfig` généré ou leur structure `.next/dev`
 allowlistée prouve le producteur ; le détecteur processus est revalidé sous
-verrou juste avant chaque suppression et toute erreur ou incertitude préserve
-la cible. Les rapports bruts Playwright et logs ordinaires expirent après 7
-jours, les diagnostics compacts après 30 jours. Le reporter Playwright, la
+verrou juste avant chaque suppression et exclut son propre PID. Toute erreur ou
+incertitude préserve la cible. Les rapports bruts Playwright et logs ordinaires
+expirent après 7 jours, les diagnostics compacts après 30 jours. Le reporter Playwright, la
 fermeture du serveur isolé, le producteur de logs bornés et le cleaner
 déclenchent cette rétention ; les références de preuve, validations actives,
 chemins suivis, sauvegardes et exports sont préservés. Les nouveaux runners

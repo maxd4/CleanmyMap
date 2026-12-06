@@ -272,6 +272,16 @@ test("production process resolver detects an active independent bounded-log prod
   }
 });
 
+test("process resolver excludes its own Playwright-scoped command line", () => {
+  const root = fixture();
+  const moduleUrl = new URL("./artifacts-lifecycle.mjs", import.meta.url).href;
+  const script = `import(${JSON.stringify(moduleUrl)}).then(({hasActiveNextProcess})=>console.log(JSON.stringify(hasActiveNextProcess(process.argv[1]))))`;
+  try {
+    const output = execFileSync(process.execPath, ["--input-type=module", "-e", script, root, "playwright"], { cwd: root, encoding: "utf8" }).trim();
+    assert.deepEqual(JSON.parse(output), { known: true, active: false });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("recognizes only old generated Next outputs and deletes them when no matching process is active", () => {
   const root = fixture();
   const target = path.join(root, "artifacts", "validation", "playwright-compatibility-01234567-1234-1234-1234-123456789abc-next");

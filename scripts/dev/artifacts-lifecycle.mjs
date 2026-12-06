@@ -144,7 +144,7 @@ function markerInfo(targetPath, { root, family, key } = {}) {
 
 function hasActiveNextProcess(root, { excludePids = [] } = {}) {
   const rootNeedle = path.resolve(root).toLowerCase();
-  const excluded = new Set(excludePids);
+  const excluded = new Set([process.pid, ...excludePids]);
   try {
     if (process.platform === "win32") {
       const encoded = Buffer.from(rootNeedle, "utf16le").toString("base64");
