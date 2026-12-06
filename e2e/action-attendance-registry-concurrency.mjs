@@ -17,6 +17,7 @@ const roleWriterAName = "attendance-registry-role-writer-a";
 const roleWriterBName = "attendance-registry-role-writer-b";
 const run = (sql, timeoutMs = 15_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let proofPhase = "attendance_registry_setup";
 
 async function waitForActivity(sql, marker, timeoutMs = 8_000) {
   const deadline = Date.now() + timeoutMs;
@@ -236,6 +237,17 @@ try {
   const batchFinal = await run(`select count(m.entry_id)::text || ':' || t.revision::text || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id=t.action_id and operation='member_assign_many') from public.action_attendance_teams t left join public.action_attendance_team_members m on m.team_id=t.id and m.action_id=t.action_id where t.id='${batchTeamId}'::uuid group by t.action_id,t.revision;`);
   assert.equal(batchFinal.stdout.trim(), "1:2:1", "one concurrent batch, one revision and one audit persist");
   console.log("EXECUTED_DB_CONTRACT: Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed.");
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const sqlstate = message.match(/\bSQLSTATE\s*[:=]\s*([0-9A-Z]{5})\b/i)?.[1]
+    ?? (error?.code === "ERR_ASSERTION" ? "ASSERT" : "PROCESS");
+  const proofConstraint = /Timed out waiting/i.test(message) ? "activity_timeout"
+    : /second concurrent role replacement/i.test(message) ? "role_stale_revision"
+      : /repeated revocations/i.test(message) ? "role_history_persistence"
+        : /psql exited/i.test(message) ? "postgres_command"
+          : "assertion_or_process";
+  console.error(`PROOF_PHASE=${proofPhase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${proofConstraint}`);
+  throw error;
 } finally {
   await run(cleanup);
 }
