@@ -18,6 +18,7 @@ import { RubriqueCard } from "@/components/ui/rubrique-card";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { CompostPoint } from "@/lib/learning/compost-guide-data";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 type CompostMapCanvasProps = {
   points: CompostPoint[];
@@ -106,6 +107,7 @@ export function CompostMapCanvas({ points }: CompostMapCanvasProps) {
 
       <div className="relative h-[480px]">
         <MapContainer
+          {...CMM_LEAFLET_MAP_OPTIONS}
           center={center}
           zoom={11}
           scrollWheelZoom={false}

@@ -7,6 +7,7 @@ import { Compass, MapPin, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((mod) => mod.MapContainer),
@@ -161,6 +162,7 @@ function MapPreviewFrame({
     <div className="relative overflow-hidden rounded-[1.75rem] border border-white/40 bg-slate-950/90">
       <div className="relative h-[18rem] overflow-hidden">
         <MapContainer
+          {...CMM_LEAFLET_MAP_OPTIONS}
           center={center as [number, number]}
           zoom={zoom}
           scrollWheelZoom={false}

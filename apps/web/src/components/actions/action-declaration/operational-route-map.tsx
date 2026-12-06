@@ -7,6 +7,7 @@ import type { OperationalRoute } from "@/lib/route/route-operational";
 import { getOperationalRouteMeetingPoint, getPublicOperationalRouteSegments } from "@/lib/route/route-operational";
 import { TERRITORY_CENTER, buildTerritoryLeafletBounds } from "@/lib/geo/territory";
 import { cn } from "@/lib/utils";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 function FitOperationalRouteBounds({ operationalRoute }: { operationalRoute: OperationalRoute }) {
   const map = useMap();
@@ -43,6 +44,7 @@ export function OperationalRouteMap({ operationalRoute, compact = false }: { ope
   return (
     <div className={cn("overflow-hidden rounded-2xl border border-emerald-200/70", compact ? "h-[240px]" : "h-[320px]")}>
       <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
         center={TERRITORY_CENTER}
         zoom={5}
         minZoom={4}

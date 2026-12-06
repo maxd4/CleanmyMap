@@ -6,6 +6,7 @@ import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-lea
 import "leaflet/dist/leaflet.css";
 import type { ActionLocationCoordinates } from "@/lib/actions/types";
 import { buildTerritoryLeafletBounds, TERRITORY_CENTER } from "@/lib/geo/territory";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 const LOCATION_ICON = L.divIcon({
   className: "spogomi-location-marker",
@@ -57,6 +58,7 @@ export function SpogomiLocationMap({
   return (
     <div className="relative h-[280px] overflow-hidden rounded-2xl border border-emerald-200/80 bg-emerald-50 sm:h-[320px]" aria-label="Carte de sélection du lieu">
       <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
         center={coordinates ? [coordinates.latitude, coordinates.longitude] : TERRITORY_CENTER}
         zoom={coordinates ? 15 : 5}
         minZoom={4}

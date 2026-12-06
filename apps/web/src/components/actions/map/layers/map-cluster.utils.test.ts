@@ -15,6 +15,15 @@ describe("map-cluster utils", () => {
     expect(resolveClusterRadius(17)).toBe(34);
   });
 
+  it("keeps cluster radius tiers stable across fractional zoom steps", () => {
+    expect(resolveClusterRadius(13.75)).toBe(66);
+    expect(resolveClusterRadius(14)).toBe(66);
+    expect(resolveClusterRadius(14.25)).toBe(48);
+    expect(resolveClusterRadius(15.75)).toBe(48);
+    expect(resolveClusterRadius(16)).toBe(48);
+    expect(resolveClusterRadius(16.25)).toBe(34);
+  });
+
   it("tiers clusters by density", () => {
     expect(resolveClusterDensityTier(4)).toBe("low");
     expect(resolveClusterDensityTier(8)).toBe("medium");

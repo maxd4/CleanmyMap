@@ -4,6 +4,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import { useEffect } from "react";
 import "leaflet/dist/leaflet.css";
 import { buildTerritoryLeafletBounds, TERRITORY_CENTER } from "@/lib/geo/territory";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 function FitPoint({ coordinate }: { coordinate: [number, number] }) {
   const map = useMap();
@@ -25,6 +26,7 @@ export function TerrainMapCanvas({ coordinate, label, plannedRoutes = [] }: { co
   const routePoints = plannedRoutes.flat();
   return (
     <MapContainer
+      {...CMM_LEAFLET_MAP_OPTIONS}
       center={TERRITORY_CENTER}
       zoom={5}
       minZoom={4}

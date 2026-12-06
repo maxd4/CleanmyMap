@@ -29,6 +29,7 @@ import type {
   RouteRiskHeatmapCategory,
 } from "@/lib/route/route-risk-heatmap-contract";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 const EMPTY_CENTER: [number, number] = [48.8566, 2.3522];
 
@@ -603,6 +604,7 @@ function RouteMapCanvas({
       <RouteMapModeLabel groupRoutes={groupRoutes} visibleGroupRoutes={visibleGroupRoutes} routeGeometry={routeGeometry} fr={fr} />
       {comparison ? <div className="pointer-events-none absolute right-4 top-4 z-[1000] rounded-xl border border-white/15 bg-slate-950/85 px-3 py-2 text-xs font-bold text-white backdrop-blur-xl" aria-label={fr ? "Légende de comparaison des itinéraires" : "Route comparison legend"}><span className="mr-3 inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-1 w-6 border-t-2 border-dashed border-slate-300" />{fr ? "ancien" : "current"}</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-1 w-6 border-t-2 border-amber-300" />{fr ? "proposé" : "proposed"}</span></div> : null}
       <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
         center={center}
         zoom={13}
         scrollWheelZoom={false}

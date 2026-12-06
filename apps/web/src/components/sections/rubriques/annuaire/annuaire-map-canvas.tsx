@@ -19,6 +19,7 @@ import L from "leaflet";
 import { cn } from "@/lib/utils";
 import type { AnnuaireEntry } from "@/lib/partners/annuaire-types";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { PARIS_RELATION_TYPE_META } from "@/lib/partners/paris-cleanwalk-network";
 import {
@@ -206,6 +207,7 @@ export function AnnuaireMapCanvas({
       </div>
 
       <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
         center={[48.8566, 2.3522]}
         zoom={12}
         scrollWheelZoom

@@ -20,6 +20,7 @@ import { ACTIONS_MAP_DISPLAY_MODE_OPTIONS } from "./map/filters/actions-map-disp
 import { ActionsMapFilterControls } from "./map/filters/actions-map-filter-controls";
 import { SignalementMarkers, ShapeLayers, InfrastructureMarkers, TrashSpotterMarkers, PlasticOriginsLayer } from "./map/layers/map-layers";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 import type { ShapeBasemapMode } from "./map/layers/map-layers.shared";
 import { ActionsMapCanvasStyles } from "./actions-map-canvas-styles";
 import { ActionsMapCanvasViewport } from "./actions-map-canvas-viewport";
@@ -268,7 +269,7 @@ export function ActionsMapCanvasView({
   return (
     <div className={cn("relative overflow-hidden rounded-[2rem]", mapShellClasses, isMinimalPreview && "h-full rounded-none border-0 bg-transparent shadow-none ring-0", className)}>
       <ActionsMapCanvasControls {...controls} isMinimalPreview={isMinimalPreview} activePanel={activePanel} setActivePanel={setActivePanel} predictiveHeatmapMode={predictiveHeatmapMode} setPredictiveHeatmapMode={setPredictiveHeatmapMode} />
-      <MapContainer center={mapCenter} zoom={mapZoom} scrollWheelZoom zoomControl={!isHomepagePreview} className={isMinimalPreview ? cn("h-full min-h-[18rem] w-full", mapCanvasClass, fullViewport ? "min-h-full" : null) : fullViewport ? `h-[100dvh] min-h-[100dvh] w-full ${mapCanvasClass}` : `h-[68vh] min-h-[34rem] w-full md:h-[74vh] md:min-h-[42rem] ${mapCanvasClass}`}>
+      <MapContainer {...CMM_LEAFLET_MAP_OPTIONS} center={mapCenter} zoom={mapZoom} scrollWheelZoom zoomControl={!isHomepagePreview} className={isMinimalPreview ? cn("h-full min-h-[18rem] w-full", mapCanvasClass, fullViewport ? "min-h-full" : null) : fullViewport ? `h-[100dvh] min-h-[100dvh] w-full ${mapCanvasClass}` : `h-[68vh] min-h-[34rem] w-full md:h-[74vh] md:min-h-[42rem] ${mapCanvasClass}`}>
         <ActionsMapCanvasViewport viewportRequest={viewportRequest} viewportRequestKey={viewportRequestKey} onViewportChange={onViewportChange} onViewportInteraction={onViewportInteraction} />
         {!isMinimalPreview ? <MapControls center={logicalRecenterViewport.center} zoom={logicalRecenterViewport.zoom} variant="immersive" tone={tone} position="right" /> : null}
         <TileLayer attribution={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].attribution} url={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].url} crossOrigin="anonymous" />

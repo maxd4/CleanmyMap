@@ -8,6 +8,7 @@ import L from "leaflet";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AlertTriangle, Camera, CheckCircle2, FileText, MapPin, Trash2 } from "lucide-react";
 import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
 type Point = {
   latitude: number;
@@ -97,6 +98,7 @@ export function MissionMap({ points, actions = [] }: MissionMapProps) {
   return (
     <div className="relative z-0 h-[500px] w-full overflow-hidden rounded-[3rem] border border-white/5 shadow-inner">
       <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
         center={[centerLat, centerLng]}
         zoom={16}
         style={{ height: "100%", width: "100%" }}
