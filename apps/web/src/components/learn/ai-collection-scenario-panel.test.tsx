@@ -48,7 +48,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Statut : Scénario réalisable");
     expect(container.textContent).toContain("Position choisie · 50 %");
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
-    expect(container.textContent).toContain("Eau indépendanteDonnées insuffisantes");
+    expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
     expect(container.textContent).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau.");
   });
 
@@ -62,6 +62,18 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Statut : Scénario réalisable");
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées");
     expect(container.textContent).toContain("Mégots indépendantsScénario réalisable");
-    expect(container.textContent).toContain("Eau indépendanteDonnées insuffisantes");
+    expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
+  });
+
+  it("distinguishes an explicitly enabled unknown target from disabled objectives", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={null} sourceLabel="test" isFrench />); });
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setCheckbox("Comparer au carbone opérationnel", true);
+
+    expect(container.textContent).toContain("CO₂e indépendantDonnées insuffisantes");
+    expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
   });
 });

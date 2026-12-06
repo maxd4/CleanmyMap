@@ -7,6 +7,7 @@ import {
   maximizeCarbonInBudgetV2,
   type Factor,
   type Input,
+  type Metric,
   type MaterialFlow,
   type Position,
   type Target,
@@ -48,6 +49,7 @@ function statusLabel(status: string, isFrench: boolean): string {
     FEASIBLE_SCENARIO: "Scénario réalisable",
     INFEASIBLE: "Objectif impossible avec ce mécanisme",
     UNKNOWN: "Données insuffisantes",
+    DISABLED: "Objectif désactivé",
     OVER_BUDGET: "Plafond de temps dépassé",
     NOT_FOUND: "Aucune position connue ne satisfait les contraintes",
     HAS_FEASIBLE_POSITION: "Positions réalisables disponibles",
@@ -58,6 +60,7 @@ function statusLabel(status: string, isFrench: boolean): string {
     FEASIBLE_SCENARIO: "Feasible scenario",
     INFEASIBLE: "Goal is impossible with this mechanism",
     UNKNOWN: "Insufficient data",
+    DISABLED: "Goal disabled",
     OVER_BUDGET: "Time cap exceeded",
     NOT_FOUND: "No known position satisfies the constraints",
     HAS_FEASIBLE_POSITION: "Feasible positions available",
@@ -165,6 +168,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
   }, [input, optimizationMode]);
 
   const number = (value: number | null | undefined, digits = 2) => value == null ? "NA" : new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: digits }).format(value);
+  const independentStatus = (metric: Metric, status: string | undefined) => statusLabel(status ?? (input?.targets[metric].mode === "DISABLED" ? "DISABLED" : "UNKNOWN"), fr);
   const renderPosition = (position: Position | null | undefined) => position ? <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{[[words.hours, position.requiredPersonHours, "h"], [words.waste, position.wasteKg, "kg"], [words.count, position.buttsCount, ""], [words.carbonValue, position.carbon?.knownContribution ?? null, "kgCO₂e"], [words.fossil, position.fossilEnergy?.total ?? null, "kWh fossiles"], [words.risk, position.waterRiskLiters, "L"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl> : <p className="mt-2 text-sm text-slate-700">{fr ? "Aucune position résolue." : "No resolved position."}</p>;
 
   return <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="ai-collection-scenario-title">
@@ -193,7 +197,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       <p role="status" className="mt-4 font-semibold text-slate-900">{words.status} : {statusLabel(result.selected?.status ?? result.overallStatus, fr)}</p>
       <h4 className="mt-3 font-bold text-slate-900">{words.selected} · {preferredPercent} %</h4>{renderPosition(result.selected)}
       {result.optimal ? <><h4 className="mt-4 font-bold text-slate-900">{words.optimal} · {result.optimal.percent} %</h4>{renderPosition(result.optimal)}</> : null}
-      <dl className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-3"><div><dt className="font-semibold">CO₂e indépendant</dt><dd>{statusLabel(result.independent.carbon?.status ?? "UNKNOWN", fr)}</dd></div><div><dt className="font-semibold">Eau indépendante</dt><dd>{statusLabel(result.independent.water?.status ?? "UNKNOWN", fr)}</dd></div><div><dt className="font-semibold">Mégots indépendants</dt><dd>{statusLabel(result.independent.butts?.status ?? "UNKNOWN", fr)}</dd></div></dl>
+      <dl className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-3"><div><dt className="font-semibold">CO₂e indépendant</dt><dd>{independentStatus("carbon", result.independent.carbon?.status)}</dd></div><div><dt className="font-semibold">Eau indépendante</dt><dd>{independentStatus("water", result.independent.water?.status)}</dd></div><div><dt className="font-semibold">Mégots indépendants</dt><dd>{independentStatus("butts", result.independent.butts?.status)}</dd></div></dl>
     </> : null}
     <p className="mt-4 text-xs text-slate-600">{words.caveat}</p>
   </CmmCard>;
