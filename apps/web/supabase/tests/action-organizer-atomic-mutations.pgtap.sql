@@ -87,7 +87,7 @@ select is((select revision::text || ':' || count(*) filter (where role_code = 'c
   from public.action_attendance_entries e left join public.action_field_role_assignments r
     on r.action_id = e.action_id and r.attendance_entry_id = e.id
   where e.action_id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0001' and e.id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0021'
-  group by e.revision), '2:1', 'stale and incompatible retries do not partially change the entry or role');
+  group by e.revision), '2:0', 'stale and incompatible retries do not partially change the entry or revoked role');
 select is((select count(*)::integer from public.action_attendance_entry_audit
   where action_id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0001' and entry_id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0021'
     and request_id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0030' and before_value->>'expectedRevision' = '1'
