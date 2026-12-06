@@ -138,6 +138,58 @@ lots indépendants. Si un chevauchement reste incompatible, préserver les deux
 contributions, isoler uniquement le candidat dépendant et rapporter les chemins,
 les hunks et l'échec observé.
 
+La réconciliation locale/distante est une obligation continue, pas une étape
+facultative de clôture. L'exécuter à l'ouverture de chaque session, avant tout
+commit, dès qu'une désynchronisation est constatée, après tout échec du
+publisher et à la clôture du lot. À chaque déclenchement : actualiser
+`origin/main`; comparer `HEAD`, `main` et `origin/main` et inventorier les
+commits locaux non publiés, distants manquants et divergences; vérifier pour
+chaque commit les intentions préalables, attestations, validations, dépendances
+et conditions de publication; résoudre les blocages relevant de ses capacités;
+puis publier immédiatement tous les commits en attente éligibles, même s'ils
+sont indépendants du chantier courant, avec `npm run publish:main`. Vérifier
+ensuite la référence distante et l'état réconcilié. Ne jamais intégrer les
+modifications non committées étrangères à cette procédure.
+
+À chaque même déclencheur, gérer aussi l'état dirty sans exiger un working tree
+globalement propre. Inventorier `tracked`, `untracked` et `staged`, en séparant
+les hunks indexés et non indexés; rattacher chaque hunk à un lot, une intention,
+un manifeste candidat ou une preuve existante. Classer au niveau du hunk :
+`ACTIVE` (travail en cours), `COMPLETE` (travail fini mais non commité),
+`FORGOTTEN` (provenance et achèvement prouvés, mais hunk encore omis),
+`BLOCKED` (dépendance ou contrôle bloquant), `UNKNOWN` (attribution ou état
+insuffisamment prouvé) ou `LOCAL_ONLY` (artefact privé/local sans changement
+destiné à Git). Un fichier peut contenir des hunks de plusieurs lots.
+
+Préserver sans modification les lots `ACTIVE` et les contributions étrangères.
+Récupérer un hunk `FORGOTTEN` seulement si sa provenance, sa cohérence avec la
+base courante et son achèvement sont établis; son ancienneté seule ne prouve
+jamais son abandon. Finaliser puis publier immédiatement tout lot récupéré qui
+est conforme et publiable. Garder `BLOCKED`, `UNKNOWN` et `LOCAL_ONLY` hors du
+candidat publié; préserver leur contenu et consigner précisément leur statut et
+la preuve ou condition manquante. Réutiliser les intentions, manifestes,
+attestations, index isolés et mécanismes de sauvegarde existants; ne créer ni
+registre concurrent ni staging global (`git add -A`).
+
+À la clôture du lot, comparer son périmètre et ses hunks au commit produit et
+vérifier qu'aucun hunk appartenant à ce lot n'est resté hors commit. Pour chaque
+résidu, indiquer son état (`ACTIVE`, `BLOCKED`, `UNKNOWN` ou `LOCAL_ONLY`) et la
+raison concrète. Les lots actifs ou inconnus n'empêchent pas la clôture d'un
+lot indépendant. Ne pas déclarer la branche réconciliée si des commits publiés
+ou dirty récupérables conformes restent en attente.
+
+Après un refus du publisher, conserver son diagnostic, rafraîchir les refs,
+réexaminer la chaîne et tenter une correction sûre si elle est établie; après
+une correction, reconstruire et revalider seulement les preuves invalidées,
+puis relancer le publisher. Ne pas répéter sans changement de cause. Ne jamais
+fabriquer ou réécrire une intention/attestation, contourner un contrôle,
+réécrire l'historique ou forcer le push. Publier tout préfixe conforme que le
+publisher peut isoler sans embarquer de commit non conforme. Si la chaîne
+empêche matériellement toute publication, poursuivre les travaux compatibles
+et consigner les SHA, le contrôle bloquant, le diagnostic et la preuve qui
+manque; un tel blocage ne justifie ni l'abandon de travaux indépendants ni une
+présentation de la branche comme réconciliée.
+
 Un résultat `BLOCKED`, `PENDING` ou `NOT_RUN` d'une validation non impérative
 n'arrête ni le commit ni le push. Les défauts démontrés et pertinents sont
 corrigés avant publication; les échecs non impératifs hors lot sont rapportés

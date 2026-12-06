@@ -106,9 +106,21 @@ précise les mécanismes propres aux scripts et hooks.
   liée aux parents, au périmètre, au patch, à l'arbre et aux preuves. Le
   publisher et le hook pre-push vérifient une attestation cohérente; les faits
   Git seuls et une provenance enregistrée après commit ne suffisent pas.
-  La seule exception de reconstruction locale non publiée est définie dans
-  `scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md`; elle n'autorise jamais la
-  réécriture de `origin/main` et repasse ensuite par `npm run publish:main`.
+  Les déclencheurs obligatoires et la procédure de réconciliation sont définis
+  uniquement dans `AGENTS.md` R05; invoquer ce même publisher à l'ouverture,
+  avant commit, après désynchronisation ou échec, et à la clôture. Après un
+  refus, rafraîchir `origin/main`, inventorier à nouveau les deux côtés et
+  traiter les causes résolubles avant une nouvelle tentative; conserver les
+  diagnostics des préfixes sans preuve suffisante. Ne pas ajouter de second
+  mécanisme de publication ni intégrer les changements non committés étrangers.
+  Aux mêmes déclencheurs, inventorier séparément les changements tracked,
+  staged, unstaged et untracked; attribuer les hunks au moyen des intentions et
+  manifestes existants, puis les classer selon `AGENTS.md` R05. Ne jamais
+  utiliser de staging global ni exiger un working tree globalement propre. En
+  clôture, comparer les hunks du lot aux objets commités et expliquer tout
+  résidu de sa portée. L'exception de reconstruction locale non publiée reste
+  définie dans `scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md`; elle n'autorise jamais
+  la réécriture de `origin/main` et repasse ensuite par `npm run publish:main`.
   L'historique déjà sur `origin/main` est la transition explicite; ne pas le
   réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
   commit non conforme, si cela ne requiert pas de réécriture.

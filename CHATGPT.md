@@ -36,15 +36,32 @@ automatiquement dans un lot produit.
   Ne jamais demander à l'utilisateur d'identifier le thread ou le propriétaire
   de hunks étrangers. Chercher les traces disponibles; l'identité inconnue
   seule ne bloque pas une réconciliation vérifiable.
+- Appliquer systématiquement la procédure de réconciliation locale/distante
+  décrite dans `AGENTS.md` R05 à l'ouverture de chaque session, avant tout
+  commit, dès une désynchronisation, après un échec du publisher et à la
+  clôture. Actualiser les refs, inventorier les commits manquants de chaque
+  côté, vérifier leurs attestations, validations, dépendances et éligibilité,
+  corriger les blocages résolubles, publier tous les commits éligibles via
+  `npm run publish:main`, puis vérifier la convergence. Ne pas intégrer les
+  changements non committés étrangers; garder visibles et documentés les
+  blocages résiduels. `AGENTS.md` R05 reste l'unique procédure universelle.
+- À ces mêmes déclencheurs, inventorier séparément les changements tracked,
+  staged, unstaged et untracked puis attribuer et classer les hunks selon la
+  procédure `AGENTS.md` R05 (`ACTIVE`, `COMPLETE`, `FORGOTTEN`, `BLOCKED`,
+  `UNKNOWN`, `LOCAL_ONLY`). Préserver les lots actifs et étrangers; ne récupérer
+  un hunk oublié que si sa provenance et son achèvement sont prouvés. À la
+  clôture, expliquer chaque hunk du lot resté hors commit. Ne pas exiger un
+  working tree globalement propre ni utiliser de staging global ou de registre
+  parallèle.
 - Au début du lot, rafraîchir `origin/main` et relever `HEAD`, la branche,
   l'arbre d'index, ainsi que les changements staged, unstaged et untracked.
   Traiter les modifications préexistantes comme étrangères jusqu'à attribution
   explicite de leurs hunks; modifier un fichier dirty ne transfère pas ses
   autres changements.
 - Conserver les changements dirty étrangers et leur staging. Travailler sur les
-  seuls chemins attribués, rester sur `main`, récupérer `origin/main` et
-  synchroniser les commits conservés avec le publisher canonique avant push et
-  clôture. Ne pas créer de branche, clone ou worktree, ni réécrire l'historique.
+  seuls chemins attribués et rester sur `main`. La publication et la
+  réconciliation suivent les déclencheurs systématiques de `AGENTS.md` R05.
+  Ne pas créer de branche, clone ou worktree, ni réécrire l'historique.
 - Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
   sur `main`;
   reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
