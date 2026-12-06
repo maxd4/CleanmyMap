@@ -60,6 +60,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/action-accessibility-support.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-claims-visibility.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-explicit-reactivation.pgtap.sql",
+    "apps/web/supabase/tests/action-attendance-ordinal-composition-regression.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-retention.pgtap.sql",
     "apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql",
@@ -128,6 +129,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-team-referees.sql"), true);
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-registration-quiz.sql"), true);
   assert.deepEqual(inventory.multisession, [
+    "e2e/action-attendance-composition-concurrency.mjs",
     "e2e/action-attendance-registry-concurrency.mjs",
     "e2e/action-attendance-teams-concurrency.mjs",
     "e2e/action-buddy-concurrency.mjs",
@@ -149,6 +151,17 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/spogomi-concurrency.mjs",
     "e2e/territorial-legend-revision-concurrency.mjs",
   ]);
+});
+
+test("attendance composition concurrency proof preserves consumed ordinals across two sessions", () => {
+  const source = readFileSync(new URL("../../e2e/action-attendance-composition-concurrency.mjs", import.meta.url), "utf8");
+  assert.match(source, /attendance-composition-writer-a/);
+  assert.match(source, /attendance-composition-writer-b/);
+  assert.match(source, /waitForActivity/);
+  assert.match(source, /assign_action_attendance_structure_with_count_sync/);
+  assert.match(source, /mutate_action_attendance_team_composition/);
+  assert.match(source, /3:2:1:1:1/);
+  assert.match(source, /created_by_clerk_id = 'attendance-composition-setup'/);
 });
 
 test("personal AI declarations pgTAP plan matches its assertion count", () => {
@@ -225,6 +238,11 @@ test("action attendance teams pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/action-attendance-teams.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "action attendance teams");
+});
+
+test("attendance ordinal and demographic regression pgTAP plan matches its assertions", () => {
+  const path = new URL("../../apps/web/supabase/tests/action-attendance-ordinal-composition-regression.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "attendance ordinal composition regression");
 });
 
 test("action attendance team composition pgTAP plan matches its assertion count", () => {

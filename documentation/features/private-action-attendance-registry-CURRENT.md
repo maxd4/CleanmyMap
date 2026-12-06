@@ -86,7 +86,10 @@ réutilise l’identifiant stable des autres emplacements retirés.
 L’affectation à une structure et les mutations d’équipes vérifient l’autorisation côté serveur,
 révision, portée de l’action, idempotence et audit. Une équipe peut mélanger
 plusieurs structures; la structure et l’équipe restent deux relations
-distinctes.
+distinctes. Lorsqu’une personne est déplacée vers un ordinal prévisionnel,
+elle en reprend atomiquement l’ordinal; l’emplacement historique consommé est
+conservé comme tombstone sans ordinal afin que les synchronisations répétées ne
+puissent pas le réactiver.
 
 ## Catégories démographiques
 
@@ -134,7 +137,12 @@ forward-only `20261204000001_action_attendance_protect_explicit_categories.sql`
 remplace uniquement les deux fonctions de synchronisation existantes.
 `20261204000004_action_attendance_demographic_resolution.sql` ajoute le stockage
 privé des préférences et autorisations, les défauts côté serveur et la
-résolution atomique pour les ajouts et liaisons.
+résolution atomique pour les ajouts et liaisons. L’ajout par composition
+d’équipe applique la même priorité de catégorie explicite, préférence consentie,
+puis défaut prévisionnel. La migration forward-only
+`20261210000002_action_attendance_forecast_ordinal_reconciliation.sql` conserve
+l’occupation des ordinaux consommés lors d’un déplacement de structure et
+reconcilie cette résolution démographique avec les mutations de composition.
 
 La couverture PostgreSQL comportementale est dans
 `apps/web/supabase/tests/action-attendance-demographic-categories.pgtap.sql` :

@@ -146,6 +146,21 @@ export const SQL_PROOF_OBJECTS = new Map([
   ]],
 ]);
 
+MULTISESSION_PROOFS.set("e2e/action-attendance-composition-concurrency.mjs", /Action attendance composition idempotency, consumed ordinal preservation and two-session redistribution passed\./);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composition-regression.pgtap.sql", [
+  "public.assign_action_attendance_structure_with_count_sync",
+  "public.mutate_action_attendance_team_composition",
+  "public.sync_action_attendance_planned_slot_group",
+  "public.action_field_role_assignments",
+  "public.private_profile_demographic_preferences",
+  "public.action_attendance_demographic_share_consents",
+]);
+SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
+  "public.assign_action_attendance_structure_with_count_sync",
+  "public.mutate_action_attendance_team_composition",
+  "public.sync_action_attendance_planned_slot_group",
+]);
+
 function normalizePath(filePath) {
   return filePath.replaceAll("\\", "/");
 }
