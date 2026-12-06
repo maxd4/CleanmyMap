@@ -465,6 +465,16 @@ hors preuves protégées et runs actifs ; au-delà de 5 Go le rapport l'alerte
 sans supprimer les preuves essentielles. Le scan récursif n'est pas ajouté
 aux hooks.
 
+Incident HISTORY (2026-12-06) : un nettoyage a supprimé prématurément neuf
+candidates Playwright (4,424,524,029 octets), dont huit créées depuis moins de
+24 h, avant que le délai minimal soit appliqué uniformément. Les candidates
+n'avaient pas de référence connue au moment du nettoyage ; la vérification
+actuelle ne trouve aucune référence résiduelle et confirme que les neuf chemins
+n'existent plus. Cette suppression était prématurée : une absence de processus
+et de référence ne prouve pas qu'un run récent est abandonné. Les nettoyeurs
+doivent donc appliquer le délai minimal de 24 h et revalider l'état sous le
+verrou juste avant suppression.
+
 Les lanceurs Windows locaux sont conservés directement sous `/.bat/`, dossier
 ignoré et jamais versionné. Aucun sous-dossier `root-wrappers` ni lanceur `.bat`
 à la racine Git n'est autorisé ; les commandes du workspace mobile restent la

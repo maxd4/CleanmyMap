@@ -210,10 +210,10 @@ test("ambiguous reference resolution excludes candidates from planning and delet
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
 });
 
-test("cleans exited candidates immediately but keeps active, child-owned and tracked candidates", () => {
+test("classifies expired exited candidates while keeping active, child-owned and tracked candidates", () => {
   const root = fixture();
   try {
-    const recent = writeCandidate(root, { ageMs: 2_000 });
+    const recent = writeCandidate(root, { ageMs: 25 * 60 * 60 * 1000 });
     const active = writeCandidate(root, { key: "1123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
     const tracked = writeCandidate(root, { key: "2123456789abcdef0123456789abcdef01234567" });
     execFileSync("git", ["add", "--", path.relative(root, tracked)], { cwd: root });

@@ -370,6 +370,9 @@ function cleanupAbandonedFamilyCandidates(repositoryRoot, family) {
       || path.resolve(marker.materializedRoot ?? "") !== path.resolve(materializedRoot)
       || !Number.isFinite(Date.parse(marker.createdAt)) || Date.now() - Date.parse(marker.createdAt) < 24 * 60 * 60 * 1000
       || !ownerIsAbsent(marker.owner)) continue;
+    // Historical markers do not prove which links belong to the candidate.
+    // Preserve them without traversing potentially large dependency trees.
+    if (!Array.isArray(marker.ownedLinks)) continue;
     const relative = path.relative(repositoryRoot, materializedRoot).replaceAll("\\", "/");
     if (references.includes(relative)) continue;
     let tracked;
@@ -418,6 +421,7 @@ function createCandidateMaterializationUnlocked({
     key: normalizedKey,
     purpose: purpose ?? "candidate-validation",
     owner: { pid: process.pid, hostname: os.hostname(), childPids: [] },
+    ownedLinks: [],
     repositoryRoot: normalizedRepositoryRoot,
     materializedRoot,
     createdAt: new Date().toISOString(),

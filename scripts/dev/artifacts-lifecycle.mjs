@@ -346,6 +346,8 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
   }
   const candidateStateForPath = (relativePath) => {
     if (!relativePath.startsWith("validation/")) return null;
+    const exactCandidate = candidateStates.get(relativePath);
+    if (exactCandidate) return { state: exactCandidate, localPath: "" };
     const familyEnd = relativePath.indexOf("/", "validation/".length);
     if (familyEnd < 0) return null;
     const family = relativePath.slice(0, familyEnd);
@@ -385,8 +387,8 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     while (activePrefix) {
       const separator = activePrefix.lastIndexOf("/");
       if (separator < 0) break;
-      activePrefix = activePrefix.slice(0, separator + 1);
-      if (activeRunPaths.has(activePrefix)) { isActive = true; break; }
+      activePrefix = activePrefix.slice(0, separator);
+      if (activeRunPaths.has(`${activePrefix}/`)) { isActive = true; break; }
     }
     const isUnknownCandidate = /^validation\/(?:prepush-candidate|playwright-next|playwright-.+-next|visual-pilot-next|cross-platform-compat-next)(\/|$)/i.test(file.path)
       && !isCandidate && !isActive;

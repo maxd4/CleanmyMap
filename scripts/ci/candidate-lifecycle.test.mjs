@@ -127,6 +127,22 @@ test("next candidate creation reaps an expired unreferenced abandoned candidate 
   } finally { cleanupFixture(root); }
 });
 
+test("new candidates record an empty link set so expired link-free runs can be reaped", () => {
+  const root = createFixture();
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    const old = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
+    assert.deepEqual(marker.ownedLinks, []);
+    marker.owner.pid = absentPid();
+    marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(old.markerPath, JSON.stringify(marker));
+    const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
+    assert.equal(fs.existsSync(old.materializedRoot), false);
+    later.cleanup();
+  } finally { cleanupFixture(root); }
+});
+
 test("automatic reaping preserves historical candidates whose link provenance is absent", () => {
   const root = createFixture();
   try {
@@ -143,6 +159,34 @@ test("automatic reaping preserves historical candidates whose link provenance is
     const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
     assert.equal(fs.existsSync(old.materializedRoot), true);
     assert.equal(fs.existsSync(source), true);
+    later.cleanup();
+  } finally { cleanupFixture(root); }
+});
+
+test("creation preserves and skips traversal of a large legacy candidate without link provenance", () => {
+  const root = createFixture();
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    const old = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const payload = path.join(old.materializedRoot, "large-tree");
+    fs.mkdirSync(payload);
+    for (let index = 0; index < 5_000; index += 1) fs.writeFileSync(path.join(payload, `file-${index}.bin`), "x");
+    const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
+    delete marker.ownedLinks;
+    marker.owner.pid = absentPid();
+    marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(old.markerPath, JSON.stringify(marker));
+    const originalLstat = fs.lstatSync;
+    let payloadLstats = 0;
+    fs.lstatSync = function (target, ...args) {
+      if (path.resolve(String(target)).startsWith(`${path.resolve(payload)}${path.sep}`)) payloadLstats += 1;
+      return originalLstat.call(this, target, ...args);
+    };
+    let later;
+    try { later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" }); }
+    finally { fs.lstatSync = originalLstat; }
+    assert.equal(payloadLstats, 0);
+    assert.equal(fs.existsSync(old.materializedRoot), true);
     later.cleanup();
   } finally { cleanupFixture(root); }
 });
