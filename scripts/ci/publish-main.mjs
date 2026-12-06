@@ -144,10 +144,14 @@ function releaseCallerIndexLock(lock) {
   lock.consumed = true;
 }
 
-function callerIndexConflict(file, error, phase) {
+function callerIndexConflict(candidate, file, error, phase) {
   const conflict = new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: ${phase}; staged foreign changes to ${file} do not apply cleanly to the committed candidate. ${error instanceof Error ? error.message : String(error)}`);
   conflict.code = "DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT";
   conflict.conflictPaths = [file];
+  conflict.baseSha = candidate.baseSha;
+  conflict.candidateTreeSha = candidate.candidateTreeSha;
+  conflict.candidateFiles = [...candidate.candidateFiles];
+  conflict.candidateIsolated = true;
   conflict.preservedSharedIndex = true;
   conflict.retryable = false;
   return conflict;
@@ -180,7 +184,7 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerInde
       }
       if (stagedPatch) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: isolatedIndexEnv, input: stagedPatch }); }
-        catch (error) { throw callerIndexConflict(file, error, "post-commit synchronization"); }
+        catch (error) { throw callerIndexConflict(candidate, file, error, "post-commit synchronization"); }
       }
     }
     const updatedIndex = fs.readFileSync(temporaryIndexPath);
@@ -212,7 +216,7 @@ function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = 
       const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
       if (patch) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch }); }
-        catch (error) { throw callerIndexConflict(file, error, phase); }
+        catch (error) { throw callerIndexConflict(candidate, file, error, phase); }
       }
     }
   } finally {

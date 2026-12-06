@@ -1468,6 +1468,10 @@ test("rechecks and preserves a conflicting staged hunk that arrives after initia
     assert.throws(result, (error) => {
       assert.equal(error.code, "DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT");
       assert.deepEqual(error.conflictPaths, [relative]);
+      assert.equal(error.baseSha, candidate.baseSha);
+      assert.equal(error.candidateTreeSha, candidate.candidateTreeSha);
+      assert.deepEqual(error.candidateFiles, [relative]);
+      assert.equal(error.candidateIsolated, true);
       assert.equal(error.preservedSharedIndex, true);
       assert.equal(error.retryable, false);
       return true;
