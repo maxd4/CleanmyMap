@@ -202,7 +202,7 @@ select lives_ok($test$ select public.set_action_equipment_commitment('00000000-0
    v_context text;
    v_routine text;
  begin
-   update public.actions set status='cancelled', cancelled_at=now()
+   update public.actions set status='cancelled', cancelled_at=now(), cancelled_by_clerk_id='equipment-manager', cancelled_from_status='approved'
    where id='00000000-0000-4000-8000-000000000843';
    get diagnostics v_rows = row_count;
    if v_rows <> 1 then
