@@ -2,7 +2,7 @@
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
  * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
  */
-export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2-candidate';
+export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2';
 export type Target = {
     mode: 'DISABLED';
 } | {

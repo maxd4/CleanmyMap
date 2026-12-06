@@ -138,7 +138,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     return {
       targets: {
         carbon: targetFromEstimate(carbonTargetKgCo2e, carbonEnabled),
-        water: { mode: "UNKNOWN" },
+        water: { mode: "DISABLED" },
         butts: parsedButts === null ? { mode: "UNKNOWN" } : { mode: "ACTIVE", value: parsedButts },
       },
       materials: materialRows,
@@ -157,8 +157,8 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     if (optimizationMode === "budget" && input.maxPersonHours !== null) {
       const budgetInput: Input = { ...input, targets: { carbon: { mode: "DISABLED" }, water: { mode: "DISABLED" }, butts: { mode: "DISABLED" } } };
       const budget = maximizeCarbonInBudgetV2(budgetInput);
-      const solved = solveAiCleanwalkGoalsV2(budgetInput);
-      return { selected: budget.selected, optimal: budget.optimal, independent: solved.independent, overallStatus: solved.overallStatus };
+      const solved = solveAiCleanwalkGoalsV2(input);
+      return { selected: budget.selected, optimal: budget.optimal, independent: solved.independent, overallStatus: budget.selected.status };
     }
     const solved = solveAiCleanwalkGoalsV2(input);
     return { selected: solved.selected, optimal: solved.optimal, independent: solved.independent, overallStatus: solved.overallStatus };

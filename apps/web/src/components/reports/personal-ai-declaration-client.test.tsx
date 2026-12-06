@@ -35,7 +35,39 @@ afterEach(async () => {
 
 describe("personal AI declaration client", () => {
   beforeEach(() => {
-    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
+    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-a" } });
+  });
+
+  it("isolates private snapshots across account changes and ignores late responses", async () => {
+    let resolveA!: (response: Response) => void;
+    let activeUserId = "account-a";
+    const accountAResponse = new Promise<Response>((resolve) => { resolveA = resolve; });
+    const row = (id: string) => ({
+      id, status: "ACTIVE", declaration: { provider: "OPENAI", source: "MANUAL", periodStartUtc: null, periodEndUtc: null },
+      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
+      created_at: "2026-11-22T00:00:00.000Z",
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/personal-ai/declarations?limit=50" && activeUserId === "account-a") return accountAResponse;
+      return Promise.resolve(new Response(JSON.stringify({ items: [row("account-b-private")], hasMore: false }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+
+    activeUserId = "account-b";
+    clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-b" } });
+    await act(async () => { root.render(<PersonalAiDeclarationClient />); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(container.querySelector('[data-declaration-id="account-b-private"]')).toBeTruthy();
+    resolveA(new Response(JSON.stringify({ items: [row("account-a-private")], hasMore: false }), { status: 200 }));
+    await act(async () => { await accountAResponse; await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(container.querySelector('[data-declaration-id="account-a-private"]')).toBeNull();
+    expect(container.querySelector('[data-declaration-id="account-b-private"]')).toBeTruthy();
+
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    await act(async () => { root.render(<PersonalAiDeclarationClient />); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(container.querySelector('[data-declaration-id="account-b-private"]')).toBeNull();
+    expect([...container.querySelectorAll<HTMLOptionElement>("select option")].some((option) => option.value === "account-b-private")).toBe(false);
   });
 
   it("sends raw HTTP drafts for create and edit so the strict API normalizes them server-side", async () => {

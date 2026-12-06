@@ -100,12 +100,18 @@ function formFromDraft(draft: PersonalAiDeclarationDraft): FormState {
 const models = listAiModels();
 
 export function PersonalAiDeclarationClient() {
-  const { isSignedIn, isLoaded } = useUser();
+  const { isSignedIn, isLoaded, user } = useUser();
+  const userId = isSignedIn ? user?.id ?? null : null;
+  const identityKey = isLoaded && userId ? `account:${userId}` : "anonymous";
+  return <PersonalAiDeclarationSession key={identityKey} isSignedIn={Boolean(isSignedIn)} isLoaded={isLoaded} userId={userId} />;
+}
+
+function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
   const [items, setItems] = useState<DeclarationRow[]>([]);
-  const [selectedScenarioSourceId, setSelectedScenarioSourceId] = useState("");
   const [hasMore, setHasMore] = useState(false);
+  const [selectedScenarioSourceId, setSelectedScenarioSourceId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,7 +119,7 @@ export function PersonalAiDeclarationClient() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded || !userId) return;
     let active = true;
     const refresh = () => {
       void fetch("/api/personal-ai/declarations?limit=50", { cache: "no-store" })
@@ -129,7 +135,7 @@ export function PersonalAiDeclarationClient() {
       window.removeEventListener("personal-ai-chat-scenario-saved", refresh);
       window.removeEventListener("personal-ai-declarations-updated", refresh);
     };
-  }, [isLoaded, isSignedIn]);
+  }, [isLoaded, userId]);
 
   const normalized = useMemo(() => {
     if (!estimate) return null;
@@ -154,7 +160,8 @@ export function PersonalAiDeclarationClient() {
   }
 
   async function save() {
-    if (!normalized || !isSignedIn) return;
+    const requestUserId = userId;
+    if (!normalized || !requestUserId) return;
     const draft = toDraft(form);
     setBusy(true); setError(""); setMessage("");
     try {
@@ -164,6 +171,7 @@ export function PersonalAiDeclarationClient() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Enregistrement indisponible.");
+      if (userId !== requestUserId) return;
       if (editingId) setItems((current) => current.map((item) => item.id === editingId ? payload.item : item));
       else setItems((current) => [payload.item, ...current]);
       setEditingId(null); setForm(emptyForm()); setEstimate(null); setMessage("Déclaration enregistrée dans votre espace privé.");
@@ -173,34 +181,44 @@ export function PersonalAiDeclarationClient() {
   }
 
   async function updateStatus(item: DeclarationRow, status: "ACTIVE" | "EXCLUDED") {
+    const requestUserId = userId;
+    if (!requestUserId) return;
     const response = await fetch(`/api/personal-ai/declarations/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
     if (!response.ok) throw new Error("Mise à jour indisponible.");
     const payload = await response.json();
+    if (userId !== requestUserId) return;
     setItems((current) => current.map((row) => row.id === item.id ? payload.item : row));
   }
 
   async function remove(item: DeclarationRow) {
     if (!window.confirm("Supprimer définitivement cette déclaration ?")) return;
+    const requestUserId = userId;
+    if (!requestUserId) return;
     const response = await fetch(`/api/personal-ai/declarations/${item.id}`, { method: "DELETE" });
     if (!response.ok) { setError("Suppression indisponible."); return; }
+    if (userId !== requestUserId) return;
     setItems((current) => current.filter((row) => row.id !== item.id));
     if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setEstimate(null); }
   }
 
   async function loadMore() {
+    const requestUserId = userId;
+    if (!requestUserId) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/personal-ai/declarations?limit=50&offset=${items.length}`, { cache: "no-store" });
+      const response = await fetch(`/api/personal-ai/declarations?limit=50&offset=${visibleItems.length}`, { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Historique privé indisponible.");
+      if (userId !== requestUserId) return;
       setItems((current) => [...current, ...payload.items]); setHasMore(payload.hasMore);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Historique privé indisponible.");
     } finally { setBusy(false); }
   }
 
+  const visibleItems = userId ? items : [];
   const number = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
-  const selectedScenarioRow = items.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
+  const selectedScenarioRow = visibleItems.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
   const scenarioEstimate = selectedScenarioSourceId === "draft" ? estimate : selectedScenarioRow?.snapshot ?? null;
   const scenarioSourceLabel = selectedScenarioSourceId === "draft"
     ? `Estimation courante non enregistrée · ${form.source} · ${form.periodStart}–${form.periodEnd} UTC`
@@ -251,12 +269,12 @@ export function PersonalAiDeclarationClient() {
       <ul aria-label="Sources scientifiques" className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => <li key={source} className="break-all"><a className="text-rose-800 underline" href={source} target="_blank" rel="noreferrer">{source}</a></li>)}</ul>
     </CmmCard> : null}
 
-    {(estimate || items.some((item) => item.status === "ACTIVE")) ? <section className="grid gap-3" aria-labelledby="ai-collection-source-title">
+    {(estimate || visibleItems.some((item) => item.status === "ACTIVE")) ? <section className="grid gap-3" aria-labelledby="ai-collection-source-title">
       <label id="ai-collection-source-title" className="grid gap-1 text-sm font-semibold text-slate-800">Source unique pour le scénario de collecte
         <select value={selectedScenarioSourceId} onChange={(event) => setSelectedScenarioSourceId(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
           <option value="">Choisir une estimation sans les cumuler</option>
           {estimate ? <option value="draft">Estimation courante (non enregistrée)</option> : null}
-          {items.filter((item) => item.status === "ACTIVE").map((item) => <option key={item.id} value={item.id}>{item.declaration.source} · {item.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"} · {item.id.slice(0, 8)}</option>)}
+          {visibleItems.filter((item) => item.status === "ACTIVE").map((item) => <option key={item.id} value={item.id}>{item.declaration.source} · {item.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"} · {item.id.slice(0, 8)}</option>)}
         </select>
       </label>
       {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} sourceLabel={scenarioSourceLabel} isFrench /> : null}
@@ -265,11 +283,11 @@ export function PersonalAiDeclarationClient() {
     {isSignedIn ? (
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-history-title">
         <h2 id="personal-ai-history-title" className="text-xl font-black text-slate-950">Mes déclarations privées</h2>
-        {items.length === 0 ? (
+        {visibleItems.length === 0 ? (
           <p className="mt-3 text-sm text-slate-700">Aucune déclaration enregistrée.</p>
         ) : (
           <ul className="mt-4 grid gap-3">
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <li key={item.id} data-testid="personal-ai-declaration-row" data-declaration-id={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <p className="font-bold text-slate-950">
                   {item.declaration.quickScenario

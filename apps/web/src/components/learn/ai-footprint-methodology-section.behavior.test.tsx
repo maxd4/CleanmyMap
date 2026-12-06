@@ -47,7 +47,7 @@ describe("AiFootprintMethodologySection interactions", () => {
 
     const checks = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     act(() => { checks[2]!.click(); });
-    expect(host.querySelector('[role="status"]')?.textContent).toContain("Données insuffisantes");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Scénario réalisable");
     expect(host.textContent).toContain("Position choisie");
     expect(host.textContent).toContain("CO₂e indépendant");
     expect(host.textContent).toContain("Eau indépendante");

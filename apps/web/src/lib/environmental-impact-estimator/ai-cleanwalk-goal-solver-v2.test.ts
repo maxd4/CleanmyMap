@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 import assert from 'node:assert/strict';
-import { solveAiCleanwalkGoalsV2, maximizeCarbonInBudgetV2, type Factor, type Input, type MaterialFlow, type ButtFlow, type Target } from './ai-cleanwalk-goal-solver-v2';
+import { COLLECTION_SCIENCE_VERSION, solveAiCleanwalkGoalsV2, maximizeCarbonInBudgetV2, type Factor, type Input, type MaterialFlow, type ButtFlow, type Target } from './ai-cleanwalk-goal-solver-v2';
 import { evaluateSensitivity, weightedSolidity } from './collection-sensitivity';
 import { analyzeCollectionSensitivity } from './collection-sensitivity-analysis';
 import { illustrativeInput, scenarioVariations, type IllustrativeOptions } from './collection-illustrative-model';
@@ -18,6 +18,7 @@ const butts: ButtFlow = { id: 'no-credit', share: 1, destination: 'NO_RECYCLING_
 function input(overrides: Partial<Input> = {}): Input { return { targets: { carbon: active(1), water: disabled, butts: disabled }, materials: [material], buttFlows: [butts], wasteRate: 5, buttRate: 180, rateVersion: 'fixture', preferredPercent: 0, riskLitersPerButt: risk, ...overrides }; }
 const close = (a: number | null | undefined, b: number, tol = 1e-8) => { assert.ok(a != null && Math.abs(a - b) <= tol, `${a} != ${b}`); };
 it('keeps carbon computable when water target is unknown', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: unknown, butts: disabled } })); assert.equal(r.selected.status, 'UNKNOWN'); close(r.selected.wasteKg, 1 / 2.702); close(r.selected.carbon?.total, 1); assert.equal(r.independent.carbon?.status, 'FEASIBLE_SCENARIO'); });
+it('uses the finalized V2 identifier for new results', () => { assert.equal(COLLECTION_SCIENCE_VERSION, 'collection-comparison-v2'); });
 it('does not use 500 L risk as a water constraint', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: disabled, water: active(500), butts: active(1) }, preferredPercent: 100 })); assert.equal(r.selected.status, 'UNKNOWN'); assert.equal(r.selected.buttsCount, 1); assert.equal(r.selected.waterRiskLiters, 500); assert.equal(r.selected.water?.total, null); });
 it('active zero water target rejects an adverse net water result', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: active(0), butts: disabled }, materials: [{ ...material, waterPerKgMpr: w(-2) }] })); assert.equal(r.selected.status, 'NOT_FOUND'); assert.equal(r.selected.constraints.water, 'UNMET'); close(r.selected.water?.total, -2 / 2.702); });
 it('zero activity is a known zero even if factors are missing', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(0), water: active(0), butts: active(0) }, materials: [{ ...material, carbonPerKgMpr: null }] })); assert.equal(r.selected.status, 'FEASIBLE_SCENARIO'); assert.equal(r.selected.requiredPersonHours, 0); assert.equal(r.selected.water?.total, 0); });

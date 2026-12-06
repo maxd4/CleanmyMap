@@ -1,0 +1,67 @@
+/** @vitest-environment jsdom */
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+import { AiCollectionScenarioPanel } from "./ai-collection-scenario-panel";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function mount() {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={0} sourceLabel="test" isFrench />); });
+}
+
+async function changeInput(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+async function setCheckbox(labelText: string, checked: boolean) {
+  const label = [...container.querySelectorAll("label")].find((candidate) => candidate.textContent?.includes(labelText));
+  const input = label?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (!input) throw new Error(`Checkbox not found: ${labelText}`);
+  await act(async () => {
+    if (input.checked !== checked) input.click();
+  });
+}
+
+afterEach(async () => {
+  if (root) await act(async () => root.unmount());
+  container?.remove();
+});
+
+describe("AiCollectionScenarioPanel interactions", () => {
+  it("shows feasible selected and optimal positions when carbon is disabled and only the butt target applies", async () => {
+    await mount();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setCheckbox("Comparer au carbone opérationnel", false);
+
+    expect(container.textContent).toContain("Statut : Scénario réalisable");
+    expect(container.textContent).toContain("Position choisie · 50 %");
+    expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
+    expect(container.textContent).toContain("Eau indépendanteDonnées insuffisantes");
+    expect(container.textContent).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau.");
+  });
+
+  it("keeps budget-mode status tied to the budget result while retaining real independent target status", async () => {
+    await mount();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setCheckbox("Comparer au carbone opérationnel", false);
+    await changeInput([...container.querySelectorAll<HTMLInputElement>("input")].find((input) => input.closest("label")?.textContent?.includes("Plafond de temps volontaire"))!, "2");
+    await setCheckbox("Maximiser le bénéfice carbone connu", true);
+
+    expect(container.textContent).toContain("Statut : Scénario réalisable");
+    expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées");
+    expect(container.textContent).toContain("Mégots indépendantsScénario réalisable");
+    expect(container.textContent).toContain("Eau indépendanteDonnées insuffisantes");
+  });
+});
