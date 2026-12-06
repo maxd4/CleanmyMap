@@ -32,10 +32,12 @@ describe("action field roles contract", () => {
     assignmentQuery.select.mockReturnValue(assignmentQuery);
     assignmentQuery.eq.mockReturnValue(assignmentQuery);
     assignmentQuery.order.mockReturnValue(assignmentQuery);
-    assignmentQuery.order.mockImplementationOnce(() => assignmentQuery).mockImplementationOnce(() => assignmentQuery).mockResolvedValueOnce({ data: [{ id: "a1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" }], error: null });
+    assignmentQuery.order.mockImplementationOnce(() => assignmentQuery).mockImplementationOnce(() => assignmentQuery).mockResolvedValueOnce({ data: [{ id: "a1", user_id: "user-1", attendance_entry_id: "entry-1", role_code: "equipment_lead", assignment_status: "active" }], error: null });
     const transferQuery = { select: vi.fn(() => transferQuery), eq: vi.fn(() => transferQuery), order: vi.fn(() => transferQuery), limit: vi.fn().mockResolvedValue({ data: [{ id: "t1", status: "pending" }], error: null }) };
     const supabase = { from: vi.fn((table: string) => table === "action_field_role_assignments" ? assignmentQuery : transferQuery) } as never;
-    await expect(loadActionFieldRoleState(supabase, "action-1")).resolves.toMatchObject({ assignments: [{ user_id: "user-1" }], pendingTransfer: { id: "t1" }, transferProposals: [{ id: "t1" }] });
+    await expect(loadActionFieldRoleState(supabase, "action-1")).resolves.toMatchObject({ assignments: [{ user_id: "user-1", attendance_entry_id: "entry-1", role_code: "equipment_lead" }], pendingTransfer: { id: "t1" }, transferProposals: [{ id: "t1" }] });
+    expect(assignmentQuery.select).toHaveBeenCalledWith(expect.stringContaining("attendance_entry_id"));
+    expect(assignmentQuery.select).toHaveBeenCalledWith(expect.stringContaining("role_code"));
   });
 
   it("propagates active assignment query failures from the shared loader", async () => {

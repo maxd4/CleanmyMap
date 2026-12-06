@@ -7,8 +7,14 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis });
 const serverState = {
   status: "ok",
   actionId: "action-1",
-  roleOptions: [{ code: "group_lead", label: "Responsable", description: "Coordination" }],
-  assignments: [{ id: "assignment-1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" as const }],
+  roleOptions: [
+    { code: "group_lead", label: "Responsable", description: "Coordination" },
+    { code: "equipment_lead", label: "Référent matériel", description: "Matériel" },
+  ],
+  assignments: [
+    { id: "assignment-1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" as const },
+    { id: "assignment-2", user_id: "user-1", role_code: "equipment_lead", assignment_status: "active" as const },
+  ],
   confirmedParticipants: [{ userId: "user-1", displayName: "Bénévole", handle: null, registrationStatus: "confirmed" }],
   organizers: [],
   pendingTransfer: null,
@@ -26,7 +32,8 @@ describe("ActionFieldRolesPanel", () => {
     let renderer!: ReturnType<typeof create>;
     await act(async () => { renderer = create(<ActionFieldRolesPanel actionId="action-1" />); await Promise.resolve(); });
     const text = renderer.root.findAllByType("p").map((paragraph) => Array.isArray(paragraph.props.children) ? paragraph.props.children.join("") : String(paragraph.props.children));
-    expect(text).toContain("Responsable");
+    expect(text.some((value) => value.includes("Responsable"))).toBe(true);
+    expect(text.some((value) => value.includes("Référent matériel"))).toBe(true);
     expect(text).toContain("Les affectations opérationnelles se gèrent depuis le registre de présence et les équipes.");
     expect(text).toContain("1 participation confirmée · ce décompte ne constate pas les présences sur place.");
     expect(renderer.root.findAllByType("input")).toHaveLength(0);
