@@ -173,7 +173,7 @@ describe("useWeatherLocationSuggestions request lifecycle", () => {
     hook.renderer.unmount();
   });
 
-  it("keeps the local fallback, stays empty for a short query, and aborts on unmount", async () => {
+  it("reports a remote failure when no local fallback exists, stays empty for a short query, and aborts on unmount", async () => {
     const request = deferred<Response>();
     const fetchMock = vi.fn(() => request.promise);
     vi.stubGlobal("fetch", fetchMock);
@@ -190,8 +190,8 @@ describe("useWeatherLocationSuggestions request lifecycle", () => {
       await flushPromises();
     });
 
-    expect(hook.current.locationSuggestions.data?.items.length).toBeGreaterThan(0);
-    expect(hook.current.locationSuggestionsError).toBeNull();
+    expect(hook.current.locationSuggestions.data).toBeUndefined();
+    expect(hook.current.locationSuggestionsError).toBe("location_suggestions_unavailable");
 
     hook.render("ab");
     expect(hook.current.locationSuggestions.data).toBeUndefined();

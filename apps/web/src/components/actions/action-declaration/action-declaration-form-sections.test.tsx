@@ -99,7 +99,9 @@ describe("ActionDeclarationValidationSummary", () => {
     form.organizerType = "spontaneous";
     const retainedMarkup = renderToStaticMarkup(<ActionDeclarationFormSections {...props} />);
     expect(retainedMarkup).toContain("Association partenaire");
-    expect(retainedMarkup).toContain("Initiative et partenaires déclarés");
+    expect(retainedMarkup).toContain("Partenaires et origine de l’initiative");
+    expect(retainedMarkup).toContain("Qui est à l’initiative ?");
+    expect(retainedMarkup).toContain("Structures partenaires");
   });
 
   it("renders the five groups once and keeps the primary CTA unique", () => {

@@ -11,6 +11,83 @@ beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("PrivateActionAccessSection embedded controls", () => {
+  it("keeps a generated code usable before persistence and saves it when the action is persisted", async () => {
+    const onChange = vi.fn();
+    await act(async () => root.render(createElement(PrivateActionAccessSection, {
+      accessMode: "public",
+      actionId: null,
+      onChange,
+      locale: "fr",
+    })));
+    const invitationMode = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+      .find(input => input.getAttribute("aria-label") === "Privée, sur invitation");
+    await act(async () => invitationMode?.click());
+    expect(onChange).toHaveBeenCalledWith("invite_link");
+    expect(fetch).not.toHaveBeenCalled();
+
+    await act(async () => root.render(createElement(PrivateActionAccessSection, {
+      accessMode: "invite_link",
+      actionId: null,
+      onChange,
+      locale: "fr",
+    })));
+    const regenerateBeforeSave = [...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Régénérer"));
+    expect(regenerateBeforeSave?.disabled).toBe(false);
+    expect(host.querySelector("code")?.textContent).toMatch(/^[A-Z0-9]{8}$/);
+
+    await act(async () => root.render(createElement(PrivateActionAccessSection, {
+      accessMode: "invite_link",
+      actionId,
+      onChange,
+      locale: "fr",
+    })));
+    expect(fetch).toHaveBeenCalledWith(`/api/actions/${actionId}/private-code`, expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ code: host.querySelector("code")?.textContent }),
+    }));
+    expect([...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Copier"))?.disabled).toBe(false);
+    expect([...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Régénérer"))?.disabled).toBe(false);
+  });
+
+  it("clears code-saving busy state when visibility changes and resumes for the persisted private action", async () => {
+    const pendingSaves: Array<(response: Response) => void> = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/private-code") && init?.method === "POST") {
+        return new Promise<Response>(resolve => pendingSaves.push(resolve));
+      }
+      if (url.endsWith("/private-code")) return Promise.resolve(new Response(JSON.stringify({ active: false }), { status: 200 }));
+      if (url.endsWith("/invite-link")) return Promise.resolve(new Response(JSON.stringify({ active: false }), { status: 200 }));
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    }));
+    const onChange = vi.fn();
+    const render = (accessMode: "public" | "invite_link") => createElement(PrivateActionAccessSection, {
+      actionId,
+      accessMode,
+      onChange,
+      locale: "fr",
+    });
+    await act(async () => root.render(render("invite_link")));
+    await act(async () => [...host.querySelectorAll("button")]
+      .find(button => button.textContent?.includes("Régénérer"))?.click());
+    expect(pendingSaves).toHaveLength(1);
+    expect([...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Régénérer"))?.disabled).toBe(true);
+
+    await act(async () => root.render(render("public")));
+    await act(async () => root.render(render("invite_link")));
+    expect(pendingSaves).toHaveLength(2);
+    await act(async () => pendingSaves[1](new Response("{}", { status: 200 })));
+    expect([...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Régénérer"))?.disabled).toBe(false);
+    await act(async () => pendingSaves[0](new Response("{}", { status: 200 })));
+    expect([...host.querySelectorAll<HTMLButtonElement>("button")]
+      .find(button => button.textContent?.includes("Régénérer"))?.disabled).toBe(false);
+  });
+
   it("offers internal access only in an organization scoped form and keeps it distinct from invitation links", async () => {
     const onChange = vi.fn();
     await act(async () => root.render(createElement(PrivateActionAccessSection, {
