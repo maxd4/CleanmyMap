@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 import assert from 'node:assert/strict';
-import { classifyLocalCollectionCandidates, isOrdinaryCollectionEligible, resolveButtProviderFactor, resolveCollectionMaterialFactors } from './collection-science-adapter';
+import { classifyLocalCollectionCandidates, COLLECTION_CHARACTERIZATION_CATEGORIES, COLLECTION_TERRAIN_CATEGORIES, collectionMaterialCandidates, isOrdinaryCollectionEligible, resolveButtProviderFactor, resolveCollectionCategorySafety, resolveCollectionMaterialFactors } from './collection-science-adapter';
 it('resolves registry entries only for qualified and compatible material identities', () => {
   assert.equal(resolveCollectionMaterialFactors('STEEL','metal',true).carbon?.value,1.578);
   assert.equal(resolveCollectionMaterialFactors('TEXTILE','textile',true).carbon?.value,7.454);
@@ -21,4 +21,13 @@ it('safety policy dominates user priorities, without ranking environmental toxic
   const r=classifyLocalCollectionCandidates(['plastic','sharps','cigarette_butt','battery','plastic'],['sharps','cigarette_butt','plastic']);
   assert.deepEqual(r.eligible,['cigarette_butt','plastic']);
   assert.deepEqual(r.specializedOrReport,['sharps','battery']);
+});
+it('reuses all canonical field and characterization categories without treating them as proof of material', () => {
+  assert.equal(COLLECTION_TERRAIN_CATEGORIES.length, 19);
+  assert.equal(COLLECTION_CHARACTERIZATION_CATEGORIES.length, 9);
+  assert.deepEqual(collectionMaterialCandidates('metal'), ['ALUMINIUM', 'STEEL']);
+  assert.deepEqual(collectionMaterialCandidates('sanitary_medical'), ['OTHER']);
+  assert.equal(resolveCollectionCategorySafety('battery').eligible, false);
+  assert.equal(resolveCollectionCategorySafety('metal').eligible, true);
+  assert.equal(resolveCollectionMaterialFactors('STEEL', 'metal', false).carbon, null);
 });

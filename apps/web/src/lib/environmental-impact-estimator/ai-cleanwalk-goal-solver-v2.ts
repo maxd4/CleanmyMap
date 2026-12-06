@@ -2,7 +2,7 @@
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
  * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
  */
-export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2';
+export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2.1';
 export type Target = {
     mode: 'DISABLED';
 } | {
@@ -28,6 +28,7 @@ export type MaterialFlow = {
     share: number;
     destination: Destination;
     collectionAllowed: boolean;
+    treatedFraction?: number | null;
     incorporationYield: number | null;
     carbonPerKgMpr: Factor | null;
     waterPerKgMpr: Factor | null;
@@ -83,7 +84,10 @@ export type Position = {
     reasons: string[];
     materials: {
         id: string;
+        material: string;
         collectedKg: number;
+        orientedKg: number | null;
+        treatedKg: number | null;
         incorporatedKg: number | null;
         recyclingCarbon: number | null;
         netWaterSavings: number | null;
@@ -154,6 +158,8 @@ function assertInput(i: Input) {
             throw new Error('Invalid or unsafe material flow');
         if (r.incorporationYield !== null)
             assertNumber(r.incorporationYield, 'incorporationYield', 1);
+        if (r.treatedFraction != null)
+            assertNumber(r.treatedFraction, 'treatedFraction', 1);
         if (r.destination !== 'RECYCLING' && r.incorporationYield !== null && r.incorporationYield !== 0)
             throw new Error('No incorporation outside recycling');
         assertFactor(r.carbonPerKgMpr, true, ['kgCO2e/kg_MPR']);
@@ -177,7 +183,7 @@ function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fossilEne
     if (r.incorporationYield === 0)
         return 0;
     const f = metric === 'carbon' ? r.carbonPerKgMpr : metric === 'water' ? r.waterPerKgMpr : r.fossilEnergyPerKgMpr;
-    return r.incorporationYield === null || f == null ? null : r.incorporationYield * f.value;
+    return r.incorporationYield === null || f == null ? null : (r.treatedFraction ?? 1) * r.incorporationYield * f.value;
 }
 function buttFactor(r: ButtFlow, metric: 'carbon' | 'water'): number | null {
     if (r.destination === 'UNKNOWN')
@@ -260,7 +266,7 @@ function project(i: Input, percent: number, mass: number, n: number): Position {
     }
     const waterRiskLiters = n * i.riskLitersPerButt.value;
     const contribution = (amount: number, factor: number | null) => amount === 0 ? 0 : factor === null ? null : amount * factor;
-    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, constraints, reasons, materials: i.materials.map(r => ({ id: r.id, collectedKg: mass * r.share, incorporatedKg: mass * r.share === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null ? null : mass * r.share * r.incorporationYield) : 0, recyclingCarbon: contribution(mass * r.share, materialFactor(r, 'carbon')), netWaterSavings: contribution(mass * r.share, materialFactor(r, 'water')), fossilEnergySavings: contribution(mass * r.share, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null })), buttFlows: i.buttFlows.map(r => ({ id: r.id, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction })) };
+    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction })) };
 }
 function solvePosition(i: Input, percent: number): Position {
     const p = percent / 100, d = (1 - p) * i.wasteRate, b = p * i.buttRate;

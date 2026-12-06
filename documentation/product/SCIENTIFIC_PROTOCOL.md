@@ -673,7 +673,7 @@ L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
 une qualification `PER_REQUEST` explicite et `requestCount` absent ou égal à
 1; les agrégats non ventilés restent des scénarios proxy ou `NA`.
 
-Le solveur de collecte **V2** est le successeur unique du solveur 0+08. Il
+Le solveur de collecte **V2.1** est le successeur unique du solveur 0+08. Il
 évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
 indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement
 si un facteur compatible existe, et nombre entier de mégots. Le risque
@@ -696,9 +696,14 @@ numérique du solveur V2. La seule reprise explicite des rendements terrain
 `9,9 kg/person-hour` et `380 butts/person-hour` est leur emploi comme bornes
 `high` hypothétiques de `collection-assumptions-v2.0`; ils ne sont ni des
 mesures ni des maxima physiques. V2 utilise `5 kg/person-hour` et
-`180 butts/person-hour` au niveau central. Le mix central reste une composition
-fictive; ses parts `50/10/40` reprennent seulement la composition synthétique
-V1, pas une mesure de terrain. Son rendement d'incorporation central (`0,75`)
+`180 butts/person-hour` au niveau central. Le panneau propose initialement un
+mix synthétique `50/10/40`, modifiable par l'utilisateur dans les neuf lignes
+de caractérisation massique canoniques. Les parts saisies totalisent au plus
+100 %; le reliquat est conservé comme masse non caractérisée, sans facteur.
+Pour chaque matériau, la part orientée vers le recyclage, la fraction traitée
+et le rendement d'incorporation sont des entrées distinctes. Les sorties
+distinguent les masses collectées, orientées, traitées et réincorporées. Le
+rendement d'incorporation central (`0,75`)
 et sa part orientée vers le recyclage (`0,60`) sont deux paramètres distincts,
 pas une reprise du `0,70` d'incorporation unique de V1. Les scénarios IA de
 15 milliards de tokens, leurs facteurs d'énergie et les heures, pourcentages

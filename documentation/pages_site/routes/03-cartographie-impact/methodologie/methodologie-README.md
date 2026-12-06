@@ -395,7 +395,7 @@ millésimes et leurs frontières restent ceux du registre CMM lorsqu'aucune
 équivalence n'est démontrée; les régions inconnues et les composantes d'eau
 incomplètes restent `NA`.
 
-Le solveur de collecte **V2** est l'unique moteur actif, successeur de 0+08.
+Le solveur de collecte **V2.1** est l'unique moteur actif, successeur de 0+08.
 Son curseur explore 101 positions et conserve trois objectifs indépendants :
 bénéfice carbone comparatif lié à la matière BNR effectivement incorporée,
 eau nette ACV seulement si un facteur compatible est disponible, et quantité
@@ -407,12 +407,19 @@ explorées. Le bilan BNR est par kg de MPR incorporée. Le carbone papier-carton
 reste `NA`; le fossile négatif éventuel est distinct de l'électricité IA.
 
 La résolution des matières passe par le registre scientifique et l'adaptateur
-du catalogue terrain. Les catégories admissibles et `collectionAllowed` ne
-proviennent pas d'une valeur fournie librement par le navigateur; les matières
-et filières ne sont pas inférées d'un métal générique, et le verre cassé est
-exclu. La confirmation de sécurité du flux verre est requise dans le panneau.
-Les destinations sans crédit restent sans bénéfice attribué et les émissions
-de traitement inconnues restent `NA`.
+du catalogue terrain. Les 19 catégories terrain et neuf lignes de
+caractérisation massique restent celles des owners existants. Une composition
+massique est saisie séparément des catégories simplement observées; les parts
+totalisent au plus 100 %, et le reliquat est non caractérisé. Les destinations
+sont fractionnées par matériau avec fractions orientées, traitées et
+incorporées distinctes. Les catégories dangereuses refusent le calcul ordinaire
+selon le catalogue; le verre cassé reste exclu et une confirmation de sécurité
+est demandée pour le verre caractérisé. Un métal générique ne détermine pas sa
+composition: le choix acier/aluminium est déclaré par l'utilisateur. Les
+contributions ADEME connues sont distinguées du bilan complet et de sa
+couverture; une observation ne prouve ni collecte, ni composition, ni
+recyclabilité. Les destinations sans crédit restent sans bénéfice attribué et
+les émissions de traitement inconnues restent `NA`.
 
 Le même panneau est raccordé à `/reports?tab=empreinte-ia`. Dans cette page,
 une estimation courante ou un seul snapshot actif privé owner-scoped est choisi

@@ -35,7 +35,7 @@ describe("AiFootprintMethodologySection interactions", () => {
 
   it("requires safe glass handling before resolving the independent V2 goals", () => {
     render();
-    expect(host.querySelector('[role="status"]')?.textContent).toContain("Confirmez les conditions de collecte sûre du verre");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Une catégorie observée ne prouve ni collecte, ni composition, ni recyclabilité.");
     expect(host.textContent).toContain("aucun facteur ACV comparable n’est disponible");
     expect(host.textContent).toContain("n’est jamais une cible d’économie d’eau");
     expect(host.querySelector('input[type="range"]')).toBeTruthy();
@@ -45,8 +45,10 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect([...residualDestination!.options].map((option) => option.value)).toContain("INCINERATION_WITH_RECOVERY");
     changeValue(residualDestination!, "LANDFILL");
 
-    const checks = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    act(() => { checks[2]!.click(); });
+    const glassSafety = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Confirmer que le flux verre"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(glassSafety).toBeTruthy();
+    act(() => { glassSafety!.click(); });
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Scénario réalisable");
     expect(host.textContent).toContain("Position choisie");
     expect(host.textContent).toContain("CO₂e indépendant");

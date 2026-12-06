@@ -34,6 +34,13 @@ async function setCheckbox(labelText: string, checked: boolean) {
   });
 }
 
+async function setLabeledInput(labelText: string, value: string) {
+  const label = [...container.querySelectorAll("label")].find((candidate) => candidate.textContent?.includes(labelText));
+  const input = label?.querySelector<HTMLInputElement>("input");
+  if (!input) throw new Error(`Input not found: ${labelText}`);
+  await changeInput(input, value);
+}
+
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
@@ -75,5 +82,30 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
     expect(container.textContent).toContain("CO₂e indépendantDonnées insuffisantes");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
+  });
+
+  it("accepts editable characterized mass, steel selection and residual uncharacterized mass", async () => {
+    await mount();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledInput("Part de la masse (%)", "40");
+    const materialSelect = [...container.querySelectorAll("label")].find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
+    expect(materialSelect).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(materialSelect, "STEEL");
+      materialSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("STEEL · metal-recycling");
+    expect(container.textContent).toContain("uncharacterized-mass");
+    expect(container.textContent).toContain("Carbone connu :");
+    expect(container.textContent).toContain("Bilan carbone complet");
+    expect(container.textContent).toContain("NA");
+  });
+
+  it("rejects composition totals above 100 percent instead of renormalizing them", async () => {
+    await mount();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledInput("Part de la masse (%)", "101");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("totalisant au plus 100 %");
+    expect(container.textContent).not.toContain("Position choisie");
   });
 });

@@ -21,13 +21,18 @@ rafraîchit la liste depuis l'API owner-scoped.
 
 Les objectifs carbone comparatif, eau nette ACV et nombre entier de mégots
 restent indépendants. Une eau ACV sans facteur comparable vaut `NA`; 500
-L/mégot décrit seulement un risque hydrique conventionnel. La composition et
-les taux de collecte/récupération sont des hypothèses non calibrées. La
-résolution des catégories réutilise le catalogue et l'adaptateur de sécurité
-terrain, et le scénario exige une confirmation de collecte sûre du verre;
-aucune donnée saisie par le client ne peut autoriser un flux dangereux. Les
-résultats restent pédagogiques, ne créent aucune déclaration ni contribution
-de gamification et ne revendiquent aucune compensation.
+L/mégot décrit seulement un risque hydrique conventionnel. Le panneau permet
+de déclarer les parts de masse des neuf catégories canoniques, puis de régler
+par matériau les fractions orientées vers une destination, traitées et
+incorporées. Le reliquat de composition reste inconnu; les restitutions
+distinguent les masses collectées, orientées, traitées et réincorporées, ainsi
+que contributions connues, couverture caractérisée et bilan complet `NA` si
+incomplet. Les 19 catégories terrain restent reliées au catalogue existant.
+Une catégorie observée ne prouve ni collecte ni composition ni recyclabilité;
+les flux dangereux ne sont pas calculés par la filière ordinaire. Le verre
+caractérisé requiert une confirmation de collecte sûre. Les résultats restent
+pédagogiques, ne créent aucune déclaration ni contribution de gamification et
+ne revendiquent aucune compensation.
 - **Quotas des services :** `/reports?tab=quotas` utilise les projections publiques et la présentation existante. Sa consultation ne déclenche pas de capture fournisseur. Méthodologie conserve les sources, explications et l'ancre historique `#quota-services`, avec accès à la vue interactive.
 
 - `POST /api/reports/ai-export` sert les configurations `single_action` et
