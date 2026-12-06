@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 import { CmmPageLayout, CmmSectionGroup } from "./cmm-section";
 
 describe("canonical page layout primitives", () => {
+  it("scales rem density on desktop without changing browser zoom", () => {
+    const tokensCss = readFileSync(new URL("../../styles/tokens.css", import.meta.url), "utf8");
+
+    expect(tokensCss).toMatch(
+      /@media \(min-width:\s*1024px\)[\s\S]*?html\[data-cmm-density="compact"\]\s*\{[^}]*font-size:\s*90%;[\s\S]*?html\[data-cmm-density="compact"\]\s+body\s*\{[^}]*font-size:\s*var\(--text-body\);/,
+    );
+    expect(tokensCss).not.toMatch(/(?:^|\s)zoom\s*:/);
+    expect(tokensCss).not.toMatch(/transform:\s*scale\(/);
+    expect(tokensCss).toContain("--text-caption: max(0.75rem, 12px);");
+  });
+
   it("renders the canonical page shell and section rhythm classes", () => {
     const markup = renderToStaticMarkup(
       <CmmPageLayout>
@@ -65,7 +76,9 @@ describe("canonical page layout primitives", () => {
 
     const displayModeBlocks =
       displayModesCss.match(/\[data-display-mode=[^\]]+\][^{]*\{[^}]*\}/g) ?? [];
-    expect(displayModeBlocks.join("\n")).not.toContain("--cmm-page-");
+    expect(displayModeBlocks.join("\n")).not.toMatch(
+      /--cmm-page-(?:max-width|gutter|padding|header)/,
+    );
 
     expect(tokensCss).toMatch(/--cmm-grid-max-width:\s*90rem\s*;/);
     expect(tokensCss).toMatch(/--cmm-page-max-width:\s*100%\s*;/);

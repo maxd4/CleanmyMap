@@ -306,6 +306,24 @@
     --cmm-rubrique-card-padding: 1.5rem;
     --cmm-rubrique-card-icon-padding: 0.75rem;
   }
+
+  /*
+   * Réglage global de densité desktop. La racine compresse les dimensions
+   * exprimées en rem, y compris les utilitaires partagés entre les pages,
+   * tout en laissant au navigateur le contrôle réel du zoom utilisateur.
+   * La règle ne s'applique pas aux vues tablette et mobile.
+   */
+  html[data-cmm-density="compact"] {
+    font-size: 90%;
+  }
+
+  html[data-cmm-density="compact"] body {
+    font-size: var(--text-body);
+  }
+
+  html[data-cmm-density="compact"] {
+    --text-caption: max(0.75rem, 12px);
+  }
 }
 
 html[data-theme="dark"] {

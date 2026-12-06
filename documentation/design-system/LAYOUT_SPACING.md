@@ -76,10 +76,13 @@ restent à la composition spécialisée, sans recréer un système de largeur.
 Les mesures de lecture et les formulaires courts conservent leurs contraintes
 sémantiques.
 
-Le site n'applique aucun zoom CSS global et aucun fallback `font-size: 80%` sur
-`html`. Le layout répond directement à la largeur CSS disponible ; le zoom du
-navigateur reste entièrement géré par le navigateur et n'est ni détecté ni
-recalculé en JavaScript.
+Le site n'applique ni `zoom` CSS ni `transform: scale()` au document. À partir
+de `1024px` CSS, `tokens.css` fixe la taille de base de la racine à `90%` pour
+que les dimensions fondées sur `rem` (y compris les utilitaires partagés)
+approchent le rendu actuel à 90 % de zoom navigateur. Cette densité ne change
+pas le zoom navigateur : le reflow, les media queries et les `clamp()` suivent
+toujours la largeur CSS disponible et aucun zoom n'est lu ou compensé en
+JavaScript. La racine conserve sa taille normale sur mobile et tablette.
 
 `CmmSectionGroup` est l'unique primitive du rythme entre sections. Les deux
 primitives n'acceptent pas de variante de largeur, de padding ou d'espacement :
@@ -175,18 +178,29 @@ interne standard sans recréer une échelle locale.
 ## Densité UI
 
 La densité visuelle est indépendante de la largeur structurelle. Le site active
-la densité globale `compact` à `80 %` via `data-cmm-density` sur l'élément
-racine. Cette densité est portée par les tokens partagés et réduit le rythme,
-les surfaces, les rayons et les grands titres sur toutes les routes. Le corps
-de texte reste à `16px`, le petit texte à `14px` minimum et les captions à
-`12px`. Les boutons et champs conservent leurs hauteurs tactiles canoniques.
+le profil de tokens `compact` via `data-cmm-density` sur l'élément racine. Il
+réduit le rythme, les surfaces, les rayons et les grands titres sur toutes les
+routes, sans modifier la hiérarchie des couleurs ou les comportements métier.
+À partir de `1024px` CSS, une base typographique racine de `90%` réduit aussi
+d'environ 10 % les dimensions `rem` des textes, rubans, boutons, champs,
+cartes, panneaux, icônes dimensionnées en `rem`, modales, menus et overlays.
+Cette adaptation centralisée couvre également les utilitaires Tailwind et les
+composants qui ne consomment pas directement un token de composant. Les valeurs
+en pixels, pourcentages ou unités viewport conservent leur règle propre.
+Le corps suit son token `--text-body`; le token caption garde un plancher de
+`12px` pour préserver la lisibilité des petits textes.
+
+La base racine reste normale sous `1024px` CSS : tablette et mobile gardent les
+dimensions interactives tactiles actuelles. Sur desktop, les boutons et champs
+de `44px` deviennent `39,6px`, au-dessus de la cible minimale de `24px` ; le
+zoom navigateur, y compris à `200%`, reste libre et n'est pas désactivé.
 
 Une caption ne remplace **jamais** une instruction, un libellé de champ, une
 unité indispensable, un résultat ou un élément de navigation. Les microtextes
 locaux de 9–11 px utilisés comme information fonctionnelle sont des écarts à
 corriger ; leur contraste se vérifie selon `theme-visibility-rules.md`.
 
-À partir de `1024px`, la densité resserre également les grands espacements
+À partir de `1024px`, les tokens de densité resserrent également les grands espacements
 (`--cmm-page-padding-block`, `--cmm-page-header-content-gap`,
 `--cmm-section-gap`, `--cmm-content-group-gap`,
 `--cmm-rubrique-card-padding` et `--cmm-rubrique-card-icon-padding`). Le titre
@@ -202,7 +216,8 @@ locale ; les KPI restent à leur position de composition et les données affich�
 ne changent pas. Sur tablette et mobile, la hauteur reste bornée par les tokens
 correspondants.
 
-Cette densité ne doit jamais être reproduite avec `zoom`, `transform: scale`,
+Cette densité est portée par les tokens CSS et la base typographique racine
+desktop. Elle ne doit jamais être reproduite avec `zoom`, `transform: scale`,
 un wrapper global réduit ou une détection du zoom navigateur.
 
 ### Règle de choix du niveau de largeur
@@ -255,10 +270,11 @@ Pour préserver la lisibilité et la densité appréciée sur grand écran :
 
 - réduire d'abord les grands espacements via les tokens desktop partagés ;
 - plafonner les titres avec `clamp()` plutôt que réduire le body ;
-- conserver les hauteurs tactiles des boutons et champs ;
-- ne jamais appliquer une réduction uniforme de `20 %` aux textes de lecture ou
-  aux contrôles tactiles ; la densité `compact` ne réduit que les dimensions
-  visuelles non critiques définies par les tokens partagés.
+- conserver les hauteurs des boutons et champs tactiles sur mobile et tablette ;
+- garantir au moins `24px` de cible d'interaction et ne pas réduire les
+  dimensions tactiles mobiles ;
+- laisser le reflow du navigateur gérer l'agrandissement à fort zoom, sans
+  tenter de rétablir une grille desktop compacte.
 
 ## Grilles internes de composition
 
