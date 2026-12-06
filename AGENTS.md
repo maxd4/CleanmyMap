@@ -151,6 +151,16 @@ un commit historique ou un candidat obsolète. Préserver les hunks, fichiers et
 index staged étrangers. Si `HEAD` avance, reconstruire et revalider depuis la
 nouvelle base; résoudre les collisions sans perte. Les modifications reçues
 d'un candidat ancien doivent être réconciliées avec le contenu actuel.
+Pour tout index staged non attribué qui chevauche le candidat, y compris un
+index créé avant l'obligation d'intention préalable, le publisher conserve
+avant toute récupération une copie vérifiable de l'index brut, du patch staged
+`--binary --full-index` et des octets/modes worktree des chemins concernés.
+Cette preuve porte explicitement `UNKNOWN_PREEXISTING`; elle ne crée aucune
+attribution et ne présume pas que son writer est inactif. La réconciliation
+autonome n'est permise qu'après vérification des empreintes, si le patch exact
+peut être réappliqué sans conflit; sinon, préserver les deux états et isoler
+le seul candidat dépendant. Reprendre depuis le snapshot immuable, jamais par
+restauration aveugle, et reconstruire/revalider après toute évolution.
 Après une avancée de parent ou une modification concurrente, reconstruire le
 candidat depuis le dernier état réconcilié et relancer les seules preuves
 invalidées. Borner à trois reconstructions par candidat; ne pas répéter un

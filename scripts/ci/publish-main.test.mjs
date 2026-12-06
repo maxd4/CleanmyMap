@@ -11,6 +11,7 @@ import {
   publishMain as publishMainImpl,
   runCandidateCoverageGate,
   validatePushBypassAcknowledgement,
+  verifyCallerIndexRecoverySnapshot,
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
@@ -1398,6 +1399,91 @@ test("refuses an overlapping staged hunk before committing the attributed path",
   }
 });
 
+test("preserves unknown PAGE-SITE index hunks, deletions, and recreated helpers before an incompatible recovery", () => {
+  const root = fixtureRepository();
+  const screenRoot = path.join(root, "documentation", "pages_site", "screen");
+  const galleryRelative = "documentation/pages_site/screen/capture-gallery.mjs";
+  const provenanceRelative = "documentation/pages_site/screen/capture-provenance.mjs";
+  const runtimeRelative = "documentation/pages_site/screen/capture-runtime-proof.mjs";
+  const actionRelative = "apps/web/src/action.ts";
+  const galleryPath = path.join(root, ...galleryRelative.split("/"));
+  const provenancePath = path.join(root, ...provenanceRelative.split("/"));
+  const runtimePath = path.join(root, ...runtimeRelative.split("/"));
+  const actionPath = path.join(root, ...actionRelative.split("/"));
+  const policyLines = "export const captureChecks = ['confinement', 'webp', 'dimensions', 'viewport', 'attestation'];\n";
+  let candidate;
+  try {
+    fs.mkdirSync(screenRoot, { recursive: true });
+    const galleryBase = `${policyLines}export const galleryVersion = 'base';\n`;
+    fs.writeFileSync(galleryPath, galleryBase);
+    fs.writeFileSync(provenancePath, "export const runtimeAttestation = 'base';\n");
+    fs.writeFileSync(runtimePath, "export const runtimeProof = 'base';\n");
+    fs.writeFileSync(actionPath, "export const actionOwner = 'base';\n");
+    execFileSync("git", ["add", "--", "documentation", "apps/web/src/action.ts"], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "PAGE-SITE fixture baseline"], { cwd: root });
+
+    const stagedGallery = `${policyLines}export const galleryVersion = 'unknown-staged-writer';\n`;
+    fs.writeFileSync(galleryPath, stagedGallery);
+    execFileSync("git", ["add", "--", galleryRelative], { cwd: root });
+    fs.rmSync(provenancePath);
+    fs.rmSync(runtimePath);
+    execFileSync("git", ["add", "--update", "--", provenanceRelative, runtimeRelative], { cwd: root });
+    fs.writeFileSync(actionPath, "export const actionOwner = 'foreign-staged';\n");
+    execFileSync("git", ["add", "--", actionRelative], { cwd: root });
+
+    const candidateGallery = `${policyLines}export const galleryVersion = 'PAGE-SITE candidate';\n`;
+    fs.writeFileSync(galleryPath, candidateGallery);
+    fs.writeFileSync(provenancePath, "export const runtimeAttestation = 'recreated with safe-path checks';\n");
+    fs.writeFileSync(runtimePath, "export const runtimeProof = 'recreated with candidate attestation';\n");
+
+    candidate = captureCandidate({
+      repositoryRoot: root,
+      candidateFiles: [galleryRelative, provenanceRelative, runtimeRelative],
+    });
+    const indexPath = path.join(root, ".git", "index");
+    const originalIndex = fs.readFileSync(indexPath);
+    const originalStage = execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "HEAD", "--", galleryRelative, provenanceRelative, runtimeRelative], { cwd: root });
+    const originalActionStage = execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "HEAD", "--", actionRelative], { cwd: root });
+    const result = () => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+
+    assert.throws(result, (error) => {
+      assert.equal(error.code, "DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT");
+      assert.ok(error.conflictPaths.includes(galleryRelative));
+      assert.equal(error.preservedSharedIndex, true);
+      return true;
+    });
+
+    const recoveryRoot = path.join(root, ".git", "cleanmymap-commit-attribution", "caller-index-recoveries");
+    const recoveryId = fs.readdirSync(recoveryRoot).at(-1);
+    const recoveryDirectory = path.join(recoveryRoot, recoveryId);
+    const proof = verifyCallerIndexRecoverySnapshot(recoveryDirectory);
+    assert.equal(proof.manifest.ownerAttribution, "UNKNOWN_PREEXISTING");
+    assert.deepEqual(proof.manifest.stagedPaths, [galleryRelative, provenanceRelative, runtimeRelative].sort());
+    assert.deepEqual(fs.readFileSync(path.join(recoveryDirectory, "index.snapshot")), originalIndex);
+    assert.deepEqual(fs.readFileSync(path.join(recoveryDirectory, "staged.patch")), originalStage);
+    assert.deepEqual(
+      fs.readFileSync(path.join(recoveryDirectory, ...proof.manifest.worktreeSnapshots.find(({ path: file }) => file === provenanceRelative).snapshot.split("/"))),
+      Buffer.from("export const runtimeAttestation = 'recreated with safe-path checks';\n"),
+    );
+    assert.deepEqual(
+      fs.readFileSync(path.join(recoveryDirectory, ...proof.manifest.worktreeSnapshots.find(({ path: file }) => file === runtimeRelative).snapshot.split("/"))),
+      Buffer.from("export const runtimeProof = 'recreated with candidate attestation';\n"),
+    );
+    assert.match(fs.readFileSync(path.join(recoveryDirectory, ...proof.manifest.worktreeSnapshots.find(({ path: file }) => file === galleryRelative).snapshot.split("/")), "utf8"), /confinement.*webp.*dimensions.*viewport.*attestation/u);
+    assert.deepEqual(fs.readFileSync(indexPath), originalIndex, "rejected recovery must leave the live index byte-for-byte unchanged");
+    assert.deepEqual(execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "HEAD", "--", galleryRelative, provenanceRelative, runtimeRelative], { cwd: root }), originalStage);
+    assert.deepEqual(execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "HEAD", "--", actionRelative], { cwd: root }), originalActionStage);
+    assert.equal(execFileSync("git", ["show", `:${actionRelative}`], { cwd: root, encoding: "utf8" }), "export const actionOwner = 'foreign-staged';\n");
+    assert.deepEqual(candidate.candidateFiles.filter((file) => file.startsWith("apps/web/")), []);
+    assert.equal(fs.readFileSync(galleryPath, "utf8"), candidateGallery);
+    assert.equal(fs.readFileSync(provenancePath, "utf8"), "export const runtimeAttestation = 'recreated with safe-path checks';\n");
+    assert.equal(fs.readFileSync(runtimePath, "utf8"), "export const runtimeProof = 'recreated with candidate attestation';\n");
+  } finally {
+    candidate?.cleanup();
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("rebases a compatible staged hunk from an unknown writer without asking for ownership", () => {
   const root = fixtureRepository();
   const relative = "apps/web/src/page.tsx";
@@ -1429,6 +1515,18 @@ test("rebases a compatible staged hunk from an unknown writer without asking for
     assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate one\nkeep two\nkeep three\nkeep four\nforeign five\nkeep six\n");
     assert.match(execFileSync("git", ["diff", "--cached", "--", relative], { cwd: root, encoding: "utf8" }), /foreign five/);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--", relative], { cwd: root, encoding: "utf8" }).trim(), "M  apps/web/src/page.tsx");
+    const provenance = readPublicationQueue({ repositoryRoot: root }).find(({ commitSha }) => commitSha === committed.commitSha);
+    assert.ok(provenance, "the committed candidate has a publication attribution record");
+    const recoveryEvidence = provenance.evidence.filter(({ kind }) => kind === "shared-index-preservation-snapshot");
+    assert.ok(recoveryEvidence.length >= 1, "autonomous recovery records its preservation proof without assigning ownership");
+    assert.ok(recoveryEvidence.every(({ ownerAttribution }) => ownerAttribution === "UNKNOWN_PREEXISTING"));
+    for (const evidence of recoveryEvidence) {
+      const recoveryDirectory = path.join(root, ".git", "cleanmymap-commit-attribution", "caller-index-recoveries", evidence.recoveryId);
+      const snapshot = verifyCallerIndexRecoverySnapshot(recoveryDirectory);
+      assert.equal(snapshot.manifest.stagedPaths.includes(relative), true);
+      assert.equal(snapshot.manifest.ownerAttribution, "UNKNOWN_PREEXISTING");
+      assert.equal(snapshot.manifest.stagedPatch.sha256, evidence.stagedPatchSha256);
+    }
     candidate.cleanup();
   } finally { removePathWithRetry(root, { recursive: true }); }
 });

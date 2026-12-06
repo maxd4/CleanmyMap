@@ -116,6 +116,15 @@ précise les mécanismes propres aux scripts et hooks.
   ancien à l'aveugle. Une allowlist de chemins n'est pas une attribution; le
   candidat comprend uniquement des modifications réelles attestées. Ne pas
   prétendre contrôler les écritures d'éditeurs externes.
+- Avant toute récupération de hunks staged non attribués, y compris ceux créés
+  avant l’intention préalable, le publisher écrit et vérifie sous le registre
+  existant une copie immuable de l’index brut, du patch `--binary --full-index`
+  et des octets/modes worktree des chemins qui recouvrent le candidat. Une
+  évolution de l’index pendant la capture invalide l’opération. Le reçu porte
+  `UNKNOWN_PREEXISTING` et ne vaut jamais attribution ni preuve que le writer
+  est inactif. La reprise autonome utilise seulement ce reçu vérifié et une
+  réapplication sans conflit; sinon le candidat dépendant reste isolé, les
+  deux contributions sont conservées et les lots indépendants continuent.
 - Résoudre les obstacles de façon autonome : analyser un conflit ou un échec,
   essayer les options compatibles, corriger la cause et relancer la preuve
   ciblée. Un fichier dirty, un premier refus ou un problème local ne justifie

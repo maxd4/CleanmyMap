@@ -121,6 +121,180 @@ function resolveCallerIndexPath(repositoryRoot, candidate) {
     : path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "index"], { env: candidate.callerIndexEnv }));
 }
 
+function sha256(bytes) {
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+function assertPlainFile(filePath, label) {
+  const stat = fs.lstatSync(filePath);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_FILE_UNSAFE: " + label);
+  return stat;
+}
+
+function ensureDirectoryWithin(root, target) {
+  const relative = path.relative(root, target);
+  if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_PATH_ESCAPE");
+  }
+  let current = root;
+  for (const part of relative.split(path.sep)) {
+    current = path.join(current, part);
+    try {
+      const stat = fs.lstatSync(current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_DIRECTORY_UNSAFE: " + current);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+      try { fs.mkdirSync(current); }
+      catch (mkdirError) { if (mkdirError?.code !== "EEXIST") throw mkdirError; }
+      const stat = fs.lstatSync(current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_DIRECTORY_UNSAFE: " + current);
+    }
+  }
+  return target;
+}
+
+function writeImmutableFile(filePath, bytes) {
+  const fd = fs.openSync(filePath, "wx", 0o600);
+  try {
+    const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes), "utf8");
+    let offset = 0;
+    while (offset < buffer.length) offset += fs.writeSync(fd, buffer, offset, buffer.length - offset);
+    fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+}
+
+function readWorktreeRecoveryEntry(repositoryRoot, file) {
+  const normalized = normalizePath(file);
+  if (!normalized || path.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_PATH_INVALID: " + file);
+  }
+  const absolute = path.resolve(repositoryRoot, ...normalized.split("/"));
+  const relative = path.relative(repositoryRoot, absolute);
+  if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_PATH_INVALID: " + file);
+  }
+  let stat;
+  try { stat = fs.lstatSync(absolute); }
+  catch (error) {
+    if (error?.code === "ENOENT") return { entry: { path: normalized, state: "absent" }, bytes: null };
+    throw error;
+  }
+  if (stat.isSymbolicLink()) {
+    const bytes = Buffer.from(fs.readlinkSync(absolute), "utf8");
+    return { entry: { path: normalized, state: "symlink", mode: stat.mode & 0o7777, size: bytes.length, sha256: sha256(bytes) }, bytes };
+  }
+  if (!stat.isFile()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_FILE_UNSUPPORTED: " + normalized);
+  const bytes = fs.readFileSync(absolute);
+  const after = fs.lstatSync(absolute);
+  if (!after.isFile() || after.isSymbolicLink() || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ino !== stat.ino) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_WORKTREE_CHANGED: " + normalized);
+  }
+  return { entry: { path: normalized, state: "file", mode: stat.mode & 0o7777, size: bytes.length, sha256: sha256(bytes) }, bytes };
+}
+
+export function verifyCallerIndexRecoverySnapshot(snapshotDirectory) {
+  const directory = path.resolve(snapshotDirectory);
+  const directoryStat = fs.lstatSync(directory);
+  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_DIRECTORY_UNSAFE");
+  const manifestPath = path.join(directory, "manifest.json");
+  assertPlainFile(manifestPath, "manifest");
+  const manifestBytes = fs.readFileSync(manifestPath);
+  const manifest = JSON.parse(manifestBytes.toString("utf8"));
+  if (manifest.schemaVersion !== 1 || manifest.kind !== "shared-index-recovery-snapshot" || manifest.ownerAttribution !== "UNKNOWN_PREEXISTING") {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_MANIFEST_INVALID");
+  }
+  const payloads = [manifest.indexSnapshot, manifest.stagedPatch, ...manifest.worktreeSnapshots.filter((item) => item.snapshot)];
+  for (const payload of payloads) {
+    const relative = payload.snapshot;
+    if (typeof relative !== "string" || path.isAbsolute(relative) || relative === ".." || relative.startsWith("../")) {
+      throw new Error("DEPLOY_PUBLICATION_RECOVERY_PAYLOAD_PATH_INVALID");
+    }
+    const filePath = path.resolve(directory, ...relative.split("/"));
+    const resolvedRelative = path.relative(directory, filePath);
+    if (!resolvedRelative || resolvedRelative === ".." || resolvedRelative.startsWith(".." + path.sep) || path.isAbsolute(resolvedRelative)) {
+      throw new Error("DEPLOY_PUBLICATION_RECOVERY_PAYLOAD_PATH_INVALID");
+    }
+    const stat = assertPlainFile(filePath, relative);
+    const bytes = fs.readFileSync(filePath);
+    if (stat.size !== payload.size || sha256(bytes) !== payload.sha256) {
+      throw new Error("DEPLOY_PUBLICATION_RECOVERY_PAYLOAD_DIGEST_MISMATCH: " + relative);
+    }
+  }
+  return { valid: true, manifest, manifestSha256: sha256(manifestBytes) };
+}
+
+export function preserveCallerIndexBeforeRecovery({ repositoryRoot = process.cwd(), candidate, phase = "preflight" } = {}) {
+  if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_RECOVERY_CANDIDATE_REQUIRED");
+  const candidateFiles = sortedUnique(candidate.candidateFiles);
+  const callerEnv = candidate.callerIndexEnv ?? process.env;
+  const stagedPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--no-renames", "-z", candidate.baseSha, "--", ...candidateFiles], { env: callerEnv }).split("\0"));
+  if (stagedPaths.length === 0) return null;
+
+  const worktreeFingerprintBefore = candidateFingerprint(repositoryRoot, candidateFiles);
+  const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
+  const indexStatBefore = assertPlainFile(indexPath, "shared index");
+  const indexBytes = fs.readFileSync(indexPath);
+  const indexStatAfter = assertPlainFile(indexPath, "shared index");
+  if (indexStatBefore.size !== indexStatAfter.size || indexStatBefore.mtimeMs !== indexStatAfter.mtimeMs
+    || indexStatBefore.ino !== indexStatAfter.ino || indexBytes.length !== indexStatAfter.size) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_INDEX_CHANGED: shared index changed while taking its preservation snapshot.");
+  }
+  const stagedPatch = Buffer.from(runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", ...candidateFiles], { env: callerEnv }).stdout, "utf8");
+  const worktreeRecovery = candidateFiles.map((file) => readWorktreeRecoveryEntry(repositoryRoot, file));
+  const worktreeFingerprintAfter = candidateFingerprint(repositoryRoot, candidateFiles);
+  if (worktreeFingerprintBefore !== worktreeFingerprintAfter) throw new Error("DEPLOY_PUBLICATION_RECOVERY_WORKTREE_CHANGED");
+  const indexStatFinal = assertPlainFile(indexPath, "shared index");
+  const indexBytesFinal = fs.readFileSync(indexPath);
+  if (indexStatBefore.size !== indexStatFinal.size || indexStatBefore.mtimeMs !== indexStatFinal.mtimeMs
+    || indexStatBefore.ino !== indexStatFinal.ino || !indexBytes.equals(indexBytesFinal)) {
+    throw new Error("DEPLOY_PUBLICATION_RECOVERY_INDEX_CHANGED: shared index changed while taking its preservation snapshot.");
+  }
+
+  const commonDirectory = path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-common-dir"], { env: callerEnv }));
+  const registry = path.join(commonDirectory, "cleanmymap-commit-attribution");
+  const recoveryRoot = path.join(registry, "caller-index-recoveries");
+  ensureDirectoryWithin(commonDirectory, registry);
+  ensureDirectoryWithin(commonDirectory, recoveryRoot);
+  const recoveryId = crypto.randomUUID();
+  const snapshotDirectory = path.join(recoveryRoot, recoveryId);
+  fs.mkdirSync(snapshotDirectory);
+  const indexSnapshot = { snapshot: "index.snapshot", size: indexBytes.length, sha256: sha256(indexBytes) };
+  const stagedPatchSnapshot = { snapshot: "staged.patch", size: stagedPatch.length, sha256: sha256(stagedPatch) };
+  writeImmutableFile(path.join(snapshotDirectory, indexSnapshot.snapshot), indexBytes);
+  writeImmutableFile(path.join(snapshotDirectory, stagedPatchSnapshot.snapshot), stagedPatch);
+  const worktreeSnapshots = worktreeRecovery.map(({ entry, bytes }) => {
+    if (bytes === null) return entry;
+    const snapshot = "worktree/" + sha256(Buffer.from(entry.path, "utf8")) + ".blob";
+    const directory = path.join(snapshotDirectory, "worktree");
+    try { fs.mkdirSync(directory); }
+    catch (error) { if (error?.code !== "EEXIST") throw error; }
+    const directoryStat = fs.lstatSync(directory);
+    if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_DIRECTORY_UNSAFE");
+    writeImmutableFile(path.join(snapshotDirectory, ...snapshot.split("/")), bytes);
+    return { ...entry, snapshot };
+  });
+  const manifest = {
+    schemaVersion: 1,
+    kind: "shared-index-recovery-snapshot",
+    recoveryId,
+    phase,
+    createdAt: new Date().toISOString(),
+    ownerAttribution: "UNKNOWN_PREEXISTING",
+    baseSha: candidate.baseSha,
+    candidateTreeSha: candidate.candidateTreeSha,
+    candidateFiles,
+    stagedPaths,
+    indexSnapshot,
+    stagedPatch: stagedPatchSnapshot,
+    worktreeFingerprint: worktreeFingerprintAfter,
+    worktreeSnapshots,
+  };
+  const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  writeImmutableFile(path.join(snapshotDirectory, "manifest.json"), manifestBytes);
+  const verified = verifyCallerIndexRecoverySnapshot(snapshotDirectory);
+  return { ...verified, recoveryId, snapshotDirectory };
+}
+
 function acquireCallerIndexLock(repositoryRoot, candidate) {
   const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
   const lockPath = `${indexPath}.lock`;
@@ -340,6 +514,12 @@ export function commitCandidate({
   if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
   try {
     const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
+    const recoverySnapshots = [];
+    const preserveSharedIndexBeforeRecovery = (phase) => {
+      const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase });
+      if (snapshot) recoverySnapshots.push(snapshot);
+      return snapshot;
+    };
     const assertFinalizationCandidate = (phase) => {
       const headSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
       const mainSha = gitTextAt(repositoryRoot, ["rev-parse", "refs/heads/main"]);
@@ -361,6 +541,7 @@ export function commitCandidate({
       preflightCallerIndexSynchronization(repositoryRoot, candidate, phase);
     };
 
+    preserveSharedIndexBeforeRecovery("before initial candidate preflight");
     assertFinalizationCandidate("before pre-commit guard");
     if (runPreCommit) {
       const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
@@ -368,8 +549,18 @@ export function commitCandidate({
     }
     const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate);
     try {
+    preserveSharedIndexBeforeRecovery("under shared-index lock before final preflight");
     assertFinalizationCandidate("after pre-commit guard");
-    const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: candidate.evidence ?? [] });
+    const recoveryEvidence = recoverySnapshots.map((snapshot) => ({
+      kind: "shared-index-preservation-snapshot",
+      recoveryId: snapshot.recoveryId,
+      snapshotManifestSha256: snapshot.manifestSha256,
+      sharedIndexSha256: snapshot.manifest.indexSnapshot.sha256,
+      stagedPatchSha256: snapshot.manifest.stagedPatch.sha256,
+      ownerAttribution: snapshot.manifest.ownerAttribution,
+    }));
+    const commitEvidence = [...(candidate.evidence ?? []), ...recoveryEvidence];
+    const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: commitEvidence });
     verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
     const parentSha = candidate.baseSha;
     const message = `${commitMessage || "chore(deploy): publish validated candidate"}\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`;
@@ -384,7 +575,7 @@ export function commitCandidate({
     const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
-    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: candidate.evidence ?? [], intentId: intent.intentId });
+    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: commitEvidence, intentId: intent.intentId });
     synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
     } finally {

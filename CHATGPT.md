@@ -71,6 +71,13 @@ automatiquement dans un lot produit.
   les fichiers des deux côtés, isoler ce candidat et poursuivre les lots
   indépendants; rapporter les chemins et diagnostics plutôt que solliciter
   l'utilisateur ou répéter la même tentative.
+  Avant toute récupération d'un index staged non attribué, y compris un index
+  antérieur aux règles d'intention, conserver et vérifier sous le registre
+  d'attribution l'index brut, son patch binaire complet et les octets/modes
+  worktree concernés. Marquer l'owner `UNKNOWN_PREEXISTING` sans inventer
+  d'attribution ni inférer que le writer est inactif. Réappliquer uniquement
+  depuis cette preuve; si la réconciliation sûre échoue, garder les deux états
+  et isoler le seul candidat dépendant.
 
 ## Produit, sécurité et documentation
 
