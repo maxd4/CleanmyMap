@@ -338,6 +338,12 @@ N_carbone_si_p1_et_recyclé = ceil(0,12075/0,0035) = 35 mégots
 **Attention aux indicateurs de recyclage des mégots :** le rapport SMET 71 (2023) décrit 18 000 mégots, 5,1 kg d'isolant et 63 kg de CO₂ déclarés « non générés », sans documentation ACV nette indépendante correspondante. Les `9 000 m³ d'eau épargnée` du même document correspondent exactement à `18 000 × 500 L`, volume de pollution potentielle conventionnel et **non** à une économie mesurée d'eau consommée. Source : https://www.smet71.fr/media/Documents/RA_2023.pdf . Ne convertir aucun de ces volumes en économie nette d'eau de traitement ou en crédit de neutralisation.
 
 
+### Convergence EcoLogits (E2 reçu)
+
+Le runtime textuel qualifié délègue désormais son calcul au DAG officiel de `@ecologits/ecologits.js@3.0.0` (`MPL-2.0`, intégrité npm SHA-512). L'adaptateur conserve normalisation et validation des paramètres, la qualification `PER_REQUEST`, les facteurs régionaux historiques, les masques de données inconnues, les composantes d'eau, les mesures locales, les scénarios agrégés, les imports et le solveur de collecte. Le port historique a été supprimé du runtime; sa référence immuable demeure au commit `bff6212fa0a6d2f1d39658b20fe41b4040f48fe7`.
+
+Les tests ciblés couvrent cinq vecteurs fixes des sorties officielles et du nombre de GPU, les paramètres personnalisés (batch, quantification, mémoire) ainsi que les contrats conservés de l'adaptateur. Le build production de réception a réussi. Le total comparé des chunks clients était de 227 fichiers : baseline 13 539 725 octets bruts / 3 960 640 gzip, candidat 13 664 275 octets bruts / 3 974 552 gzip, soit +124 550 bruts (+0,92 %) et +13 912 gzip (+0,35 %). Le manifeste client de `/methodologie` référence sept chunks d'amorçage totalisant 720 861 octets bruts / 223 342 gzip, chunks partagés inclus ; la baseline n'ayant pas conservé ce manifeste, aucun delta propre à la route n'est affirmé. La mesure agrégée ne quantifie pas isolément la part EcoLogits; aucun poids de tarball n'est présenté comme poids navigateur.
+
 ## 10. UI, traçabilité et tests
 
 1. Résumé du nombre de tokens, énergie, CO₂e, eau **directe/indirecte/total lorsque complet**, statut et région de scénario.

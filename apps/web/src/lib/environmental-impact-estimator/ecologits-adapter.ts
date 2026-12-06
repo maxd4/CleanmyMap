@@ -1,11 +1,16 @@
 import type { AiModelRecord } from "./model-catalog";
 import {
-  ECOLOGITS_CONSTANTS,
-  computeOfficialEcologitsLlmImpacts,
-  type OfficialEcologitsLlmCoefficients,
-  type OfficialEcologitsLlmParams,
-  type OfficialEcologitsLlmRawImpacts,
-} from "./ecologits-core";
+  BATCH_SIZE,
+  ECOLOGITS_GIT_SHA,
+  ECOLOGITS_SYNCED_AT,
+  ECOLOGITS_VERSION,
+  GPU_MEMORY,
+  MODEL_QUANTIZATION_BITS,
+  computeLlmImpactsDag,
+  type ComputeLlmImpactsDagParams,
+  type ValueOrRange,
+} from "@ecologits/ecologits.js";
+import ecologitsPackage from "@ecologits/ecologits.js/package.json" with { type: "json" };
 import {
   getScientificFactor,
   resolveElectricityFactorForRegion,
@@ -14,49 +19,80 @@ import {
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
 
-export {
-  ECOLOGITS_CONSTANTS,
-  computeOfficialEcologitsLlmImpacts,
-  type OfficialEcologitsLlmCoefficients,
-  type OfficialEcologitsLlmParams,
-  type OfficialEcologitsLlmRawImpacts,
-};
-
-/**
- * Adaptateur et noyau de calcul fidèle à EcoLogits v3.0.0.
- *
- * Référence officielle :
- * - https://github.com/mlco2/ecologits.js/blob/main/packages/ecologits.js/src/impacts/llm.ts
- * - https://github.com/mlco2/ecologits.js/tree/main/spec/vectors
- *
- * Équations officielles EcoLogits v3.0.0 (DAG LLM) :
- * - E_GPU_per_device (kWh) = N_output × ((alpha × exp(beta × batch) × P_active + gamma) / 1000)
- * - Memory_req (GB) = 1.2 × P_total × quantization_bits / 8
- * - N_GPU = 2 ^ ceil(log2(ceil(Memory_req / GPU_memory)))
- * - Latency_per_token (s) = (1 / tps) si tps fourni, sinon (latency_alpha × P_active + latency_beta × batch + latency_gamma)
- * - Latency_gen (s) = min(request_latency, N_output × Latency_per_token + N_requests × ttft)
- * - E_server (kWh) = (Latency_gen / 3600) × Server_power × (N_GPU / Server_GPUs) × (1 / batch)
- * - E_IT (kWh) = E_server + N_GPU × E_GPU_per_device
- * - E_facility (kWh) = E_IT × PUE
- * - Usage_GWP = E_facility × f_grid_gwp
- * - Usage_WCF (L) = E_IT × (WUE_site + PUE × WUE_grid) = E_IT × WUE_site + E_facility × WUE_grid
- * - Embodied_server_gpu = (N_GPU / Server_GPUs) × Embodied_server + N_GPU × Embodied_GPU
- * - Request_embodied = Latency_gen × Embodied_server_gpu / (Hardware_lifespan × batch)
- */
-
 export const ECOLOGITS_METADATA = {
-  packageName: "@ecologits/ecologits.js",
-  version: "3.0.0",
-  coreVersion: "0.11.2",
-  syncedAt: "2026-10-02",
-  license: "MPL-2.0",
-  unpackedSizeBytes: 1450447,
+  packageName: ecologitsPackage.name,
+  version: ecologitsPackage.version,
+  coreVersion: ECOLOGITS_VERSION,
+  sourceCommit: ECOLOGITS_GIT_SHA,
+  syncedAt: ECOLOGITS_SYNCED_AT,
+  license: ecologitsPackage.license,
   homeUrl: "https://ecologits.ai",
-  referenceSourceUrl:
-    "https://github.com/mlco2/ecologits.js/blob/main/packages/ecologits.js/src/impacts/llm.ts",
+  referenceSourceUrl: "https://github.com/mlco2/ecologits.js",
   complianceVectorsUrl:
     "https://github.com/mlco2/ecologits.js/tree/main/spec/vectors",
 } as const;
+
+function finitePhysicalScalar(value: ValueOrRange | undefined, key: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(
+      `Physical integrity violation in EcoLogits DAG (${key}=${String(value)}): a finite non-negative scalar is required.`,
+    );
+  }
+  return value;
+}
+
+function finiteDagScalar(result: Record<string, ValueOrRange>, key: string): number {
+  return finitePhysicalScalar(result[key], key);
+}
+
+function computeEcoLogitsDag(params: ComputeLlmImpactsDagParams) {
+  const dag = computeLlmImpactsDag(params);
+  const gpuEnergyPerGpuKwh = finiteDagScalar(dag, "gpu_energy");
+  const generationLatencySeconds = finiteDagScalar(dag, "generation_latency");
+  const modelRequiredMemoryGb = finiteDagScalar(dag, "model_required_memory");
+  const gpuRequiredCount = finiteDagScalar(dag, "gpu_required_count");
+  if (!Number.isInteger(gpuRequiredCount) || gpuRequiredCount < 1) {
+    throw new Error("Physical integrity violation in EcoLogits DAG (gpu_required_count).");
+  }
+
+  const serverEnergyKwh = finiteDagScalar(dag, "server_energy");
+  const requestItEnergyKwh = finiteDagScalar(dag, "request_it_energy");
+  const requestEnergyKwh = finiteDagScalar(dag, "request_energy");
+  const usageGwpKgCo2e = finiteDagScalar(dag, "request_usage_gwp");
+  const usageAdpeKgSbEq = finiteDagScalar(dag, "request_usage_adpe");
+  const usagePeMj = finiteDagScalar(dag, "request_usage_pe");
+  const usageWcfLiters = finiteDagScalar(dag, "request_usage_wcf");
+  const directWaterLiters =
+    finiteDagScalar(dag, "request_it_energy") * finitePhysicalScalar(params.datacenterWue, "datacenterWue");
+  const indirectWaterLiters =
+    requestEnergyKwh * finitePhysicalScalar(params.ifElectricityMixWue, "ifElectricityMixWue");
+  const embodiedGwpKgCo2e = finiteDagScalar(dag, "request_embodied_gwp");
+  const embodiedAdpeKgSbEq = finiteDagScalar(dag, "request_embodied_adpe");
+  const embodiedPeMj = finiteDagScalar(dag, "request_embodied_pe");
+
+  return {
+    gpuEnergyPerGpuKwh,
+    generationLatencySeconds,
+    modelRequiredMemoryGb,
+    gpuRequiredCount,
+    serverEnergyKwh,
+    requestItEnergyKwh,
+    requestEnergyKwh,
+    usageGwpKgCo2e,
+    usageAdpeKgSbEq,
+    usagePeMj,
+    usageWcfLiters,
+    directWaterLiters,
+    indirectWaterLiters,
+    embodiedGwpKgCo2e,
+    embodiedAdpeKgSbEq,
+    embodiedPeMj,
+    totalGwpKgCo2e: usageGwpKgCo2e + embodiedGwpKgCo2e,
+    totalAdpeKgSbEq: usageAdpeKgSbEq + embodiedAdpeKgSbEq,
+    totalPeMj: usagePeMj + embodiedPeMj,
+    totalWcfLiters: usageWcfLiters,
+  };
+}
 
 export type EcologitsEvaluationReport = {
   readonly version: string;
@@ -117,7 +153,7 @@ export function evaluateEcologitsMethodology(): EcologitsEvaluationReport {
       "Inapplicable aux modalités image, audio et vidéo faute de méthode physique sourcée dans EcoLogits.",
     ],
     technicalCostAssessment:
-      "L'implémentation directe et fidèle du noyau mathématique officiel (llm.ts) garantit une parité numérique exacte avec les vecteurs de conformité EcoLogits.js 3.0.0 sans embarquer les 1,45 Mo de données statiques du paquet complet.",
+      "L'adaptateur appelle le DAG officiel EcoLogits.js 3.0.0 et projette ses sorties scalaires vers le contrat historique CleanMyMap. Sur le build de réception, le total des chunks client est de 13 662 250 octets bruts / 3 973 454 gzip, soit +122 525 bruts / +12 814 gzip par rapport à la baseline mesurée avant substitution.",
   };
 }
 
@@ -472,14 +508,10 @@ export function computeEcologitsCompatibleImpacts(
   }
 
   const pue = params.pue ?? 1.15;
-  const batchSize = params.batchSize ?? ECOLOGITS_CONSTANTS.BATCH_SIZE;
+  const batchSize = params.batchSize ?? BATCH_SIZE;
   const quantizationBits =
-    params.modelQuantizationBits ?? ECOLOGITS_CONSTANTS.MODEL_QUANTIZATION_BITS;
-  const gpuMemoryGb = params.gpuMemoryGb ?? ECOLOGITS_CONSTANTS.GPU_MEMORY_GB;
-  const requestCount =
-    typeof params.requestCount === "number" && params.requestCount >= 1
-      ? params.requestCount
-      : 1;
+    params.modelQuantizationBits ?? MODEL_QUANTIZATION_BITS;
+  const gpuMemoryGb = params.gpuMemoryGb ?? GPU_MEMORY;
 
   if (totalBillion !== activeBillion) {
     notes.push(
@@ -506,27 +538,34 @@ export function computeEcologitsCompatibleImpacts(
   // 4. Facteurs régionaux d'électricité et d'eau
   const electricityFactor = resolveElectricityFactorForRegion(params.region, params.electricityFactorId);
   const hasElectricityFactor =
-    electricityFactor !== null && typeof electricityFactor.value === "number";
+    electricityFactor !== null &&
+    typeof electricityFactor.value === "number" &&
+    Number.isFinite(electricityFactor.value) &&
+    electricityFactor.value >= 0;
   const usWaterFactor =
     params.region === "US" ? getScientificFactor("water-indirect-datacenter-us-2024") : null;
   const hasIndirectWaterFactor =
-    usWaterFactor !== null && typeof usWaterFactor.value === "number";
-  const hasDirectWue =
-    typeof params.datacenterWue === "number" && params.datacenterWue >= 0;
+    usWaterFactor !== null &&
+    typeof usWaterFactor.value === "number" &&
+    Number.isFinite(usWaterFactor.value) &&
+    usWaterFactor.value >= 0;
+  const directWue = params.datacenterWue ?? 0;
+  const hasDirectWue = params.datacenterWue !== undefined && params.datacenterWue !== null;
 
   // 5. Exécution du noyau mathématique officiel EcoLogits v3.0.0
-  const raw = computeOfficialEcologitsLlmImpacts({
+  const raw = computeEcoLogitsDag({
     modelActiveParameterCount: activeBillion,
     modelTotalParameterCount: totalBillion,
     outputTokenCount: outputTokens,
-    requestLatency: params.durationSeconds ?? null,
+    requestLatency: params.durationSeconds ?? Number.POSITIVE_INFINITY,
     tps: params.tps ?? null,
     ttft: params.ttft ?? null,
-    requestCount,
     datacenterPue: pue,
-    datacenterWue: hasDirectWue ? (params.datacenterWue as number) : 0,
-    ifElectricityMixGwp: hasElectricityFactor ? (electricityFactor.value as number) : 0,
-    ifElectricityMixWue: hasIndirectWaterFactor ? (usWaterFactor.value as number) : 0,
+    datacenterWue: directWue,
+    ifElectricityMixAdpe: 0,
+    ifElectricityMixPe: 0,
+    ifElectricityMixGwp: hasElectricityFactor ? electricityFactor.value : 0,
+    ifElectricityMixWue: hasIndirectWaterFactor ? usWaterFactor.value : 0,
     batchSize,
     modelQuantizationBits: quantizationBits,
     gpuMemory: gpuMemoryGb,
