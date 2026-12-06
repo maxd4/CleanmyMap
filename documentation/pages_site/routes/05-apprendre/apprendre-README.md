@@ -1,6 +1,6 @@
 # Apprendre
 
-Contenus pédagogiques, quiz, bonnes pratiques et mode École.
+Le bloc Apprendre associe des ressources numériques — Comprendre, Bonnes pratiques et S'entraîner — à des activités pédagogiques physiques. La page « École et ateliers pédagogiques » présente une vingtaine d'ateliers scolaires en cours de conception, prévus en complément des cleanwalks.
 
 ## Inventaire des pages
 
@@ -19,7 +19,7 @@ L’inventaire exhaustif des routes canoniques, alias et fiches est tenu dans
 |---|---|---|
 | Point de départ | intégré | orientation répartie dans les pages canoniques |
 | Ressources | intégré | ressources principalement intégrées à Bonnes pratiques |
-| Mode École | page canonique | kit d'atelier et porte d'entrée scolaire |
+| École et ateliers pédagogiques | page canonique | vitrine du volet scolaire en conception et accès au kit numérique collectif existant |
 
 ## Sitemap
 

@@ -26,6 +26,7 @@ const navigationPaths: NavigationPath[] = [
       { label: "Visualiser", href: "/actions/map" },
       { label: "Agir", href: "/actions/new" },
       { label: "Apprendre", href: "/learn/comprendre" },
+      { label: "École et ateliers", href: "/learn/ecole" },
       { label: "Groupes locaux", href: "/sections/messagerie" },
     ],
   },

@@ -1,10 +1,12 @@
-# Mode École
+# École et ateliers pédagogiques
 
 ```capture-plan
 {"sessionProfile":"anonymous","sessionRequirement":"anonymous public access","views":[{"id":"launch","kind":"tab","query":{},"anchor":"#choisir-niveau","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"choisir-niveau\"][aria-selected=\"true\"]","text":"Lancer une séance"}},{"id":"prepare","kind":"tab","query":{},"anchor":"#fiche-enseignant","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"fiche-enseignant\"][aria-selected=\"true\"]","text":"Préparer la séance"}},{"id":"student-sheet","kind":"tab","query":{},"anchor":"#fiche-eleve","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"fiche-eleve\"][aria-selected=\"true\"]","text":"Fiche élève"}},{"id":"question-bank","kind":"tab","query":{},"anchor":"#banque-questions","expectedRole":"anonymous","dom":{"selector":"[role=\"tab\"][id=\"banque-questions\"][aria-selected=\"true\"]","text":"Banque de questions"}}]}
 ```
 
-Page pédagogique publique pour préparer et lancer un atelier collectif CleanMyMap en classe.
+Vitrine publique du volet pédagogique CleanMyMap. Elle présente une vingtaine d'ateliers de sensibilisation en cours de conception pour les établissements scolaires, les enseignants et les élèves, ainsi que leur articulation avec les cleanwalks avant ou après l'action terrain. Les ateliers visent à permettre aux élèves de s'approprier les principes du développement durable. Le contact général existant `/contact` est la modalité d'échange pour les établissements intéressés ; la page ne propose pas de réservation.
+
+Le kit numérique collectif « Mode École » existant reste accessible sur cette page, sous la présentation des ateliers en conception. Ses fonctionnalités et son contrat restent distincts du programme d'ateliers physiques. Le nombre d'ateliers ne constitue pas un catalogue publié ; aucune date de finalisation ou disponibilité n'est annoncée.
 
 ## Route
 

@@ -39,6 +39,7 @@ describe("navigation dropdown item icons", () => {
 
   it("provides a directory icon for the public annuaire route", () => {
     expect(getNavigationDropdownItemIcon("annuaire")).toBeDefined();
+    expect(getNavigationDropdownItemIcon("learn-ecole")).toBeDefined();
   });
 
   it("preserves the canonical item accent contracts", () => {

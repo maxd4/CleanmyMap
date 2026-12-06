@@ -94,8 +94,11 @@ describe("HomeCommunityCredibility action hierarchy", () => {
 
     expect(markup.match(/data-credibility-combined-card/g)).toHaveLength(1);
     expect(markup.match(/data-credibility-ecosystem-step/g)).toHaveLength(4);
-    expect(markup).toContain("Des partenariats progressifs");
-    expect(markup).toContain("Le terrain nourrit la carte");
+    expect(markup).toContain("Une vingtaine d’ateliers de sensibilisation sont en cours de conception");
+    expect(markup).toContain("Les ressources numériques et les ateliers se complètent");
+    expect(markup).toContain("Sensibiliser");
+    expect(markup).toContain("Valoriser");
+    expect(markup).toContain('href="/learn/ecole"');
     expect(markup).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(markup).toContain('href="https://github.com/maxd4/CleanMyMap"');
     expect(markup).not.toContain("Étapes de construction de l'écosystème");
@@ -106,9 +109,9 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     const markup = renderToStaticMarkup(<HomeCommunityCredibility activity={EMPTY_ACTIVITY} />);
 
     expect(markup).toContain('data-disclosure-tone="emerald"');
-    expect(markup).toContain("Origine, preuves et partenaires");
+    expect(markup).toContain("Plateforme, pédagogie et terrain");
     expect(markup).not.toMatch(/<details open[^>]*data-disclosure-tone="emerald"/);
-    expect(markup).toContain("Né au sein du DU Engagement de Sorbonne Université");
+    expect(markup).toContain("CleanMyMap est un projet environnemental et pédagogique");
     expect(markup).toContain('href="/reports"');
   });
 

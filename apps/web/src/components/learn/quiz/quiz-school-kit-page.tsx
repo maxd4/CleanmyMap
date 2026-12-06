@@ -3,6 +3,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { BookOpen, ClipboardList, GraduationCap, Library, ShieldCheck, Users } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { CmmButton } from "@/components/ui/cmm-button";
 import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { LearnRubricShell } from "@/components/learn/learn-rubric-shell";
@@ -57,15 +58,39 @@ export function QuizSchoolKitPage() {
 
   return (
     <LearnRubricShell
-      title={{ fr: "Mode École", en: "School mode" }}
-      subtitle={{ fr: "Séance publique de la 6e à la 3e", en: "Public session for grades 6 to 9" }}
-      description={{ fr: "Préparer et animer un quiz collectif sur les déchets et l’environnement.", en: "Prepare and lead a collective quiz on waste and the environment." }}
+      title={{ fr: "École et ateliers pédagogiques", en: "Schools and educational workshops" }}
+      subtitle={{ fr: "Sensibiliser, apprendre et agir ensemble", en: "Learn about the environment and act together" }}
+      description={{ fr: "Des ressources numériques complétées par des ateliers scolaires en conception, en lien avec les cleanwalks.", en: "Digital learning resources complemented by school workshops in development and connected to cleanwalks." }}
       backHref="/learn/bonnes-pratiques"
       backLabel={{ fr: "Retour aux bonnes pratiques", en: "Back to good practices" }}
       accent="yellow"
       showVisualPanel={false}
     >
       <div className="space-y-4">
+        <section aria-labelledby="school-workshops-title" className="space-y-4">
+          <div>
+            <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700">{fr ? "Volet pédagogique" : "Educational strand"}</p>
+            <h2 id="school-workshops-title" className="mt-1 text-2xl font-black tracking-tight cmm-text-primary">{fr ? "Ateliers pédagogiques CleanMyMap" : "CleanMyMap educational workshops"}</h2>
+          </div>
+          <CmmCard tone="yellow" className="grid gap-4 p-5 md:grid-cols-2 md:p-6">
+            <div className="space-y-2">
+              <p className="font-bold cmm-text-primary">{fr ? "Une vingtaine d’ateliers en cours de conception" : "Around twenty workshops in development"}</p>
+              <p className="cmm-text-body">{fr ? "Pensés pour les établissements scolaires, les ateliers doivent permettre aux élèves de s’approprier les principes du développement durable." : "Being designed for schools, the workshops will help pupils explore the principles of sustainable development."}</p>
+              <p className="cmm-text-small cmm-text-secondary">{fr ? "Publics concernés : établissements scolaires, enseignants et élèves." : "For schools, teachers and pupils."}</p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold cmm-text-primary">{fr ? "En complément des ressources numériques" : "Alongside digital resources"}</h3>
+              <p className="cmm-text-body">{fr ? "La sensibilisation peut précéder une cleanwalk pour la préparer, ou la suivre pour revenir sur l’action et ses résultats." : "Awareness activities can come before a cleanwalk to prepare for it, or afterwards to reflect on the action and its results."}</p>
+              <CmmButton href="/contact" tone="primary" variant="pill" className="mt-2 min-h-11 px-4 font-bold">
+                {fr ? "Échanger sur le projet pédagogique" : "Discuss the educational project"}
+              </CmmButton>
+            </div>
+          </CmmCard>
+        </section>
+        <section aria-labelledby="school-digital-kit-title" className="space-y-3">
+          <h2 id="school-digital-kit-title" className="text-xl font-black tracking-tight cmm-text-primary">{fr ? "Ressources numériques : Mode École" : "Digital resources: School mode"}</h2>
+          <p className="cmm-text-small cmm-text-secondary">{fr ? "Le kit collectif en ligne existant reste accessible ci-dessous. Il complète le dispositif d’ateliers physiques en conception." : "The existing online group kit remains available below. It complements the educational workshops in development."}</p>
+        </section>
         <div role="tablist" aria-label={fr ? "Mode École" : "School mode"} className={tabStripClassName("family", "grid-cols-2 lg:grid-cols-4")}>
           {TABS.map((tab, index) => (
             <button key={tab.id} id={tab.anchor} type="button" role="tab"

@@ -138,7 +138,7 @@ const COMMON_PROFILE_SPACE_PAGES: Omit<
   impact: [],
   network: ["messagerie", "annuaire", "open-data", "funding"],
   connect: [],
-  learn: ["learn-comprendre", "learn-sentrainer", "learn-bonnes-pratiques"],
+  learn: ["learn-comprendre", "learn-bonnes-pratiques", "learn-sentrainer", "learn-ecole"],
 };
 
 // Feedback reste disponible dans le sommaire et le menu Feedback sans devenir
@@ -146,7 +146,6 @@ const COMMON_PROFILE_SPACE_PAGES: Omit<
 const CATEGORY_ONLY_ROUTE_IDS = new Set<NavigableRouteId>([
   "feedback",
   "leaderboard",
-  "learn-ecole",
   "trash-spotter",
 ]);
 
@@ -265,7 +264,6 @@ export function getNavigationSpacesForProfile(
 
 const SOMMAIRE_SECONDARY_ROUTE_SPACE: Readonly<Record<string, NavigationBlockId>> = {
   leaderboard: "visualize",
-  "learn-ecole": "learn",
   "trash-spotter": "act",
 };
 

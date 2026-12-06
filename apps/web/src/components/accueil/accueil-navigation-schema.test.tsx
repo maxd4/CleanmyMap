@@ -12,15 +12,16 @@ describe("HomeNavigationSchema", () => {
 
     expect(html).toContain('data-homepage-section="navigation"');
     expect(html).toContain("text-emerald-950");
-    expect(html).toContain("L&#x27;union fait la force");
+    expect(html).toContain("École et ateliers");
     expect(html).toContain("whitespace-nowrap");
-    expect(html).toContain("text-black");
+    expect(html).toContain("text-slate-900");
     expect(html).not.toContain("Cultivons l&#x27;entraide");
     expect(html).not.toContain("font-[cursive]");
     expect(html).not.toMatch(/>\s*[1-4]\s*<\/span>/);
 
     for (const href of [
       "/actions/map",
+      "/learn/ecole",
       "/actions/new?panel=itineraire",
       "/methodologie",
       "/sections/open-data",

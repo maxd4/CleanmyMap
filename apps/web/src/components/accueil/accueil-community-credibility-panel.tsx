@@ -18,12 +18,20 @@ import {
   COMMUNITY_CREDIBILITY_TITLE_STYLE,
 } from "./accueil-community-credibility-visuals";
 
-const ECOSYSTEM_STEPS = [
-  { title: "Terrain", text: "Observations et actions" },
-  { title: "Carte", text: "Données et visualisation" },
-  { title: "Méthode", text: "Cadre universitaire et outils" },
-  { title: "Territoire", text: "Partenaires et impact" },
-] as const;
+const ECOSYSTEM_STEPS = {
+  fr: [
+    { title: "Sensibiliser", text: "Ateliers scolaires en conception" },
+    { title: "Mobiliser", text: "Ressources et participation citoyenne" },
+    { title: "Agir", text: "Cleanwalks et actions de terrain" },
+    { title: "Valoriser", text: "Actions et résultats documentés" },
+  ],
+  en: [
+    { title: "Raise awareness", text: "School workshops in development" },
+    { title: "Mobilize", text: "Resources and citizen participation" },
+    { title: "Act", text: "Cleanwalks and field actions" },
+    { title: "Show results", text: "Documented actions and results" },
+  ],
+} as const;
 
 export function HomeCommunityCredibilityPanel() {
   const { displayMode, locale } = useSitePreferences();
@@ -55,15 +63,15 @@ export function HomeCommunityCredibilityPanel() {
           </div>
           <div className="min-w-0">
             <p className="cmm-text-caption font-black uppercase tracking-[0.25em] text-emerald-100/90">
-              L&apos;histoire du projet
+              {locale === "fr" ? "Le projet CleanMyMap" : "The CleanMyMap project"}
             </p>
             <h3 className="mt-2 text-[clamp(1.1rem,2.2vw,2.2rem)] font-black tracking-tight sm:whitespace-nowrap">
-              Une démarche d&apos;engagement concrète
+              {locale === "fr" ? "Deux volets complémentaires, une action concrète" : "Two complementary strands, practical action"}
             </h3>
           </div>
         </div>
         <CmmDisclosure
-          summary={locale === "fr" ? "Origine, preuves et partenaires" : "Origin, evidence and partners"}
+          summary={locale === "fr" ? "Plateforme, pédagogie et terrain" : "Platform, learning and field action"}
           defaultOpen={displayMode === "exhaustif"}
           tone="emerald"
           size="sm"
@@ -72,14 +80,24 @@ export function HomeCommunityCredibilityPanel() {
         <div className="space-y-5 text-[14px] leading-relaxed cmm-text-primary sm:text-[15px]">
         <div className="space-y-2.5">
           <p>
-            Né au sein du DU Engagement de Sorbonne Université,
-            CleanMyMap transforme l&apos;engagement citoyen en un outil de
-            pilotage concret pour le territoire.
+            {locale === "fr"
+              ? "CleanMyMap est un projet environnemental et pédagogique qui associe une plateforme numérique open source à des actions de sensibilisation et de terrain."
+              : "CleanMyMap is an environmental and educational project combining an open-source digital platform with awareness and field activities."}
           </p>
           <p>
-            Notre objectif : structurer, cartographier et valoriser les
-            actions de dépollution pour rendre leur impact local visible.
+            {locale === "fr"
+              ? "cleanmymap.fr facilite l’organisation, la participation et la valorisation des cleanwalks. Une vingtaine d’ateliers de sensibilisation sont en cours de conception pour les établissements scolaires."
+              : "cleanmymap.fr helps organize, join and highlight cleanwalks. Around twenty awareness workshops for schools are in development."}
           </p>
+          <p>
+            {locale === "fr"
+              ? "Les ressources numériques et les ateliers se complètent : sensibiliser, mobiliser, agir sur le terrain puis valoriser les résultats. Les ateliers sont prévus pour s’articuler avec une cleanwalk, avant ou après l’action."
+              : "Digital resources and workshops complement each other: raise awareness, mobilize, take action in the field, then highlight results. Workshops are being designed to connect with a cleanwalk, before or after the field action."}
+          </p>
+          <CmmButton href="/learn/ecole" tone="secondary" variant="pill" className="w-fit min-h-11 px-4 font-bold">
+            {locale === "fr" ? "Découvrir les ateliers scolaires" : "Discover the school workshops"}
+            <ArrowRight size={16} aria-hidden="true" />
+          </CmmButton>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
@@ -98,10 +116,10 @@ export function HomeCommunityCredibilityPanel() {
             </div>
             <div>
               <p className="cmm-text-caption font-black uppercase tracking-[0.22em] cmm-text-secondary">
-                Des partenariats au service du territoire
+                {locale === "fr" ? "Une démarche complémentaire" : "A complementary approach"}
               </p>
               <h3 className="mt-2 text-xl font-black tracking-tight cmm-text-primary sm:text-2xl">
-                Un écosystème en construction
+                {locale === "fr" ? "Du numérique au terrain" : "From digital resources to field action"}
               </h3>
             </div>
           </div>
@@ -109,17 +127,19 @@ export function HomeCommunityCredibilityPanel() {
 
         <div className="space-y-2.5">
           <p>
-            Des partenariats progressifs avec les associations locales, les
-            collectivités et les acteurs publics franciliens.
+            {locale === "fr"
+              ? "La plateforme soutient les bénévoles, associations, entreprises et étudiants qui organisent ou rejoignent des cleanwalks. Le volet pédagogique s’adresse aux établissements scolaires, aux enseignants et aux élèves."
+              : "The platform supports volunteers, associations, companies and students who organize or join cleanwalks. The educational strand is for schools, teachers and pupils."}
           </p>
           <p>
-            Le terrain nourrit la carte, le cadre universitaire renforce la
-            méthode et les partenaires amplifient l&apos;impact.
+            {locale === "fr"
+              ? "Les ateliers aident les élèves à s’approprier les principes du développement durable; les cleanwalks les relient à l’action collective et à ses résultats."
+              : "Workshops help pupils explore sustainable development; cleanwalks connect those ideas to collective action and its results."}
           </p>
         </div>
 
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4" role="list">
-          {ECOSYSTEM_STEPS.map((step) => (
+          {ECOSYSTEM_STEPS[locale].map((step) => (
             <div
               key={step.title}
               data-credibility-ecosystem-step

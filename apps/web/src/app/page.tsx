@@ -19,9 +19,9 @@ import { BRAND_ASSET_DIMENSIONS, BRAND_ASSET_PATHS } from "@/components/brand/br
 export const revalidate = 3600;
 
 export const metadata: Metadata = buildPageMetadata("/", {
-  title: "Carte de dépollution citoyenne & actions écologiques",
+  title: "CleanMyMap, projet environnemental et pédagogique",
   description:
-    "CleanMyMap est la carte citoyenne de dépollution urbaine en France. Signalez les pollutions, organisez des cleanwalks et déclarez vos actions de nettoyage. Développement durable, bénévolat, impact terrain, valorisation des déchets.",
+    "CleanMyMap associe cleanmymap.fr, une plateforme open source pour organiser et valoriser les cleanwalks, à des ateliers scolaires de sensibilisation en cours de conception.",
   keywords: [
     ...(appMetadata.keywords ?? []),
     "cleanmymap",
@@ -57,9 +57,9 @@ export const metadata: Metadata = buildPageMetadata("/", {
     "commune",
   ],
   openGraph: {
-    title: "CleanMyMap - Carte de dépollution citoyenne & actions écologiques",
+    title: "CleanMyMap - Projet environnemental et pédagogique",
     description:
-      "La carte citoyenne de dépollution urbaine partout en France. Signalez, nettoyez, agissez pour l'environnement. Bénévolat, écologie, impact terrain.",
+      "Un projet environnemental et pédagogique : plateforme numérique open source pour les cleanwalks et ateliers scolaires en cours de conception.",
     siteName: "CleanMyMap",
     locale: "fr_FR",
     type: "website",
@@ -74,9 +74,9 @@ export const metadata: Metadata = buildPageMetadata("/", {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CleanMyMap - Dépollution citoyenne & actions écologiques",
+    title: "CleanMyMap - Projet environnemental et pédagogique",
     description:
-      "La carte citoyenne de dépollution urbaine partout en France - Bénévolat, écologie, impact terrain",
+      "Plateforme open source pour organiser les cleanwalks et ateliers scolaires de sensibilisation en conception.",
     images: [BRAND_ASSET_PATHS.social],
   },
   robots: {

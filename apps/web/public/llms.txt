@@ -22,7 +22,7 @@ Le site relie les citoyens, bénévoles, organisateurs et autres acteurs de la p
 
 - [Comprendre](https://cleanmymap.fr/learn/comprendre): ressources de sensibilisation environnementale.
 - [Bonnes pratiques](https://cleanmymap.fr/learn/bonnes-pratiques): ressources pratiques pour agir.
-- [École](https://cleanmymap.fr/learn/ecole): ressources pédagogiques.
+- [École et ateliers pédagogiques](https://cleanmymap.fr/learn/ecole): kit numérique collectif et ateliers de sensibilisation scolaires en cours de conception.
 - [S'entraîner](https://cleanmymap.fr/learn/sentrainer): activités d'apprentissage et quiz accessibles selon les fonctions disponibles.
 - [SPOGOMI](https://cleanmymap.fr/spogomi): découverte des événements et du sport de collecte de déchets.
 - [Annuaire](https://cleanmymap.fr/sections/annuaire): découverte des acteurs et structures référencés.

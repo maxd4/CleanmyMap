@@ -352,7 +352,7 @@ Feedback, mais ne fait pas partie de ce bloc.
 | `/learn/bonnes-pratiques` | [Bonnes pratiques](./routes/05-apprendre/learn-bonnes-pratiques/learn-bonnes-pratiques-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/bonnes-pratiques/page.tsx` |
 | `/learn/comprendre` | [Ordres de grandeur](./routes/05-apprendre/learn-comprendre/learn-comprendre-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/comprendre/page.tsx` |
 | `/learn/sentrainer` | [S'entraîner](./routes/05-apprendre/learn-sentrainer/learn-sentrainer-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/sentrainer/page.tsx` |
-| `/learn/ecole` | [Mode École](./routes/05-apprendre/learn-ecole/learn-ecole-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/ecole/page.tsx` |
+| `/learn/ecole` | [École et ateliers pédagogiques](./routes/05-apprendre/learn-ecole/learn-ecole-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/ecole/page.tsx` |
 | `/learn/empreinte-ia` | [Mon empreinte IA](./routes/05-apprendre/learn-empreinte-ia/learn-empreinte-ia-README.md) | `permanent redirect` | Rapports | `apps/web/src/app/learn/empreinte-ia/page.tsx` |
 
 Note : aucune page canonique `/learn` n'est documentée dans l'état actuel. Le sitemap ne doit pas l'inventer.

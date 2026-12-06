@@ -1,4 +1,19 @@
-# Mode École — Présentation détaillée
+# École et ateliers pédagogiques — Présentation détaillée
+
+## Vitrine publique du volet pédagogique — CURRENT
+
+La page ouvre sur les ateliers de sensibilisation CleanMyMap : une vingtaine
+sont en cours de conception pour les établissements scolaires, les enseignants
+et les élèves. Ils visent l'appropriation des principes du développement
+durable et sont conçus pour s'articuler avec une cleanwalk avant ou après
+l'action terrain. Ils complètent les ressources numériques Apprendre. Les
+ateliers, leur finalisation et leur déploiement restent `PLAN` : aucun catalogue,
+calendrier, tarif, réservation ou disponibilité n'est annoncé. Les
+établissements intéressés peuvent utiliser le contact public existant `/contact`.
+
+Le kit numérique collectif « Mode École » demeure sous cette présentation ; ses
+fonctionnalités actuelles sont décrites ci-dessous et ne signifient pas que les
+ateliers physiques sont finalisés ou déployés.
 
 ## Objectif
 

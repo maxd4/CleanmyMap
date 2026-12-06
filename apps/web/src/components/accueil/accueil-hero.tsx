@@ -45,6 +45,7 @@ const HOME_BRAND_SLOGAN = "Agir · Cartographier · Impacter · Sensibiliser";
 const HOME_HERO_COPY: Record<Locale, {
   eyebrow: string;
   brandSlogan: string;
+  projectSummary: string;
   impactTitle: string;
   methodology: string;
   snapshotUnavailable: string;
@@ -57,6 +58,7 @@ const HOME_HERO_COPY: Record<Locale, {
   fr: {
     eyebrow: "Des territoires plus propres, ensemble",
     brandSlogan: HOME_BRAND_SLOGAN,
+    projectSummary: "Un projet environnemental et pédagogique : une plateforme open source et des ateliers scolaires en conception.",
     impactTitle: "Impact terrain 2026",
     methodology: "Méthodologie",
     snapshotUnavailable: "Données d’impact indisponibles.",
@@ -72,6 +74,7 @@ const HOME_HERO_COPY: Record<Locale, {
   en: {
     eyebrow: "Cleaner places, together",
     brandSlogan: HOME_BRAND_SLOGAN,
+    projectSummary: "An environmental and educational project: an open-source platform and school workshops in development.",
     impactTitle: "Field impact 2026",
     methodology: "Methodology",
     snapshotUnavailable: "Impact data is currently unavailable.",
@@ -140,13 +143,16 @@ export function HomeHero({
               </p>
 
               <div data-homepage-hero-title-row className="mt-6 flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-3">
-                <h1 className="cmm-home-hero-title max-w-full font-black leading-[0.88] tracking-[-0.085em] text-white drop-shadow-[0_12px_26px_rgba(0,37,27,0.18)] lg:whitespace-nowrap">
+                <h1 className="cmm-home-hero-title !text-[clamp(2.35rem,12vw,4.8rem)] max-w-full font-black leading-[0.88] tracking-[-0.085em] text-white drop-shadow-[0_12px_26px_rgba(0,37,27,0.18)] lg:!text-[clamp(3.5rem,5.8vw,4.8rem)] lg:whitespace-nowrap">
                   CleanMyMap
                 </h1>
                 <HomeHeroLocaleSwitcher locale={locale} setLocale={setLocale} />
               </div>
               <p className="mx-auto mt-7 max-w-[37rem] text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48] text-white">
                 {copy.brandSlogan}
+              </p>
+              <p className="mx-auto mt-2 max-w-[37rem] text-sm leading-relaxed text-emerald-50 sm:text-base">
+                {copy.projectSummary}
               </p>
 
               <CmmButtonGroup

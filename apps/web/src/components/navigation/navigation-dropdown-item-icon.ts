@@ -8,6 +8,7 @@ import {
   Dumbbell,
   Eye,
   FilePenLine,
+  GraduationCap,
   HandCoins,
   Heart,
   History,
@@ -58,6 +59,7 @@ const NAVIGATION_DROPDOWN_ITEM_ICONS: Record<string, LucideIcon> = {
   "learn-comprendre": BookOpen,
   "learn-sentrainer": Dumbbell,
   "learn-bonnes-pratiques": ShieldCheck,
+  "learn-ecole": GraduationCap,
 };
 
 export function getNavigationDropdownItemIcon(routeId: string): LucideIcon {

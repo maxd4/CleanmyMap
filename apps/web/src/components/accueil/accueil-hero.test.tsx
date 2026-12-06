@@ -47,6 +47,8 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(html).toContain(">CleanMyMap</h1>");
     expect(html).toContain("Agir · Cartographier · Impacter · Sensibiliser");
+    expect(html).toContain("Un projet environnemental et pédagogique");
+    expect(html).toContain("ateliers scolaires en conception");
     expect(html).not.toContain("Agir localement. Mesurer collectivement.");
     expect(html).not.toContain("Cultivons l’entraide pour");
     expect(html).not.toContain("Clean My Map");
@@ -79,6 +81,8 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain("mx-auto mt-7 max-w-[37rem]");
     expect(html).toContain("text-[clamp(1.05rem,1.4vw,1.24rem)] leading-[1.48]");
     expect(html).toContain("!grid-cols-2 mx-auto mt-8 w-full max-w-[38rem]");
+    expect(html).toContain("!text-[clamp(2.35rem,12vw,4.8rem)]");
+    expect(html).toContain("flex-col items-center justify-between");
   });
 
   it("keeps the onboarding entry point separate from the primary impact actions", () => {

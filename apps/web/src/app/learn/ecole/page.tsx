@@ -3,9 +3,9 @@ import { QuizSchoolKitPage } from "@/components/learn/quiz/quiz-school-kit-page"
 import { buildPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildPageMetadata("/learn/ecole", {
-  title: "Mode École - Kit d'atelier",
+  title: "École et ateliers pédagogiques CleanMyMap",
   description:
-    "Séance publique de 30 ou 60 minutes pour les classes de 6e à 3e, avec choix du niveau, du format et déroulé collectif.",
+    "Découvrez le projet pédagogique CleanMyMap : une vingtaine d’ateliers de sensibilisation en conception, en complément des ressources numériques et des cleanwalks scolaires.",
 });
 
 export default function LearnSchoolKitPage() {

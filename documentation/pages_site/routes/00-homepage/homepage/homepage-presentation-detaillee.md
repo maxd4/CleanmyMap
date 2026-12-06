@@ -4,12 +4,13 @@
 
 ## Composition et orientation
 
-La page accueille les visiteurs et présente la vocation de CleanMyMap. Elle ouvre l'accès aux rubriques du produit sans devenir elle-même un nouveau domaine métier ou un tableau de bord de données distinct.
+La page présente CleanMyMap comme un projet environnemental et pédagogique à deux volets complémentaires : cleanmymap.fr, plateforme numérique open source pour organiser, rejoindre et valoriser les cleanwalks, et des ateliers scolaires de sensibilisation en cours de conception. Les cleanwalks restent les actions de terrain ; la plateforme est un outil du projet global.
 
-- **Hero** : le slogan principal canonique de [`vision-et-objectifs.md`](../../../../product/vision-et-objectifs.md) sert d'accroche. La colonne textuelle est centrée et propose « Consulter la carte » et « Rejoindre une action » sur une rangée de boutons secondaires blancs de même largeur ; la connexion et la création d’action ne sont pas proposées dans ce hero. Les textes suivent la préférence `locale` partagée (`fr`/`en`). La pastille blanche FR/EN placée à droite de « CleanMyMap » utilise exclusivement `useSitePreferences().locale` et `setLocale()` ; elle reste accessible au clavier et se replie sans chevauchement aux largeurs compactes. Les destinations, libellés et états responsive sont gouvernés par les composants réellement utilisés, non par une maquette historique.
+- **Hero** : conserve le slogan officiel « Agir · Cartographier · Impacter · Sensibiliser » et lui adjoint une courte présentation des deux volets, localisée selon `locale` (`fr`/`en`). La colonne textuelle reste centrée et propose « Consulter la carte » et « Rejoindre une action » ; les autres contrôles et états restent gouvernés par le composant existant.
 - **Footer** : conserve le slogan secondaire canonique comme signature, selon la source produit.
 - **Preview cartographique** : aperçu public des Actions via `ActionsMapFeed`, avec politique d'actions `approved`, période `current_year` et références de pollution V6 de la carte canonique. Sur desktop, sa hauteur visuelle s'étend vers la rangée KPI sans déplacer cette rangée ; sur tablette et mobile, elle conserve une hauteur bornée. La homepage peut limiter la quantité, adapter le viewport et masquer des contrôles, mais ne calcule ni score ni règle de couleur autonome.
-- **Découverte et crédibilité** : contenus de présentation et signaux communautaires uniquement depuis des faits publiés ou correctement contextualisés. Une vignette ou un indicateur non renseigné n'est pas une preuve de résultat terrain.
+- **Origine, terrain et crédibilité** : présente la plateforme, la vingtaine d'ateliers scolaires en conception, leurs publics (établissements, enseignants et élèves) et la complémentarité sensibilisation → mobilisation → cleanwalk → valorisation des résultats. Le lien « Découvrir les ateliers scolaires » mène à `/learn/ecole`. Les preuves et actions restent celles de leurs sources canoniques ; aucune relation partenariale ni donnée de résultat n'est ajoutée.
+- **Apprendre** : le menu du bloc expose Comprendre, S'entraîner, Bonnes pratiques et École et ateliers pédagogiques. La page `/learn/ecole` présente les ressources numériques et le volet pédagogique en conception.
 - **KPI Impact terrain** : les six KPI, leurs équivalences et leurs bulles d'explication proviennent exclusivement du dernier snapshot mensuel public persisté par le cron Impact terrain. Le chemin KPI de la homepage ne lance aucun agrégat, scan d'actions ou recalcul lors d'une visite ; le flux d'activité communautaire indépendant reste borné à trois actions récentes. La date `generatedAt` et la mention de mise à jour mensuelle sont affichées lorsque le snapshot est disponible ; son absence produit « Données d’impact indisponibles » plutôt qu'un zéro.
 - **Navigation et approfondissement** : chaque carte ou CTA délègue les éventuels contrôles AuthN/AuthZ à la page, au handler et au domaine propriétaire.
 
@@ -49,8 +50,7 @@ Aucune mesure de conversion, vérification navigateur, capture ou résultat de t
 
 ## Concision progressive
 
-Le bloc « Origine, preuves et partenaires » conserve les éléments de contexte,
-les preuves et le rôle des partenaires dans un seul disclosure. Il est ouvert
+Le bloc « Origine, terrain et crédibilité » conserve les preuves dans un seul disclosure. Il est ouvert
 en mode exhaustif et replié en modes minimaliste et sobre ; les CTA et les
 actions vérifiées restent visibles. Le slogan redondant de la navigation et
 les phrases de remplissage sous la communauté ont été retirés. Les valeurs et

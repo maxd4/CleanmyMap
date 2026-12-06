@@ -48,7 +48,11 @@ describe("QuizSchoolKitPage", () => {
   it("renders four accessible panels, with launch first and no duplicate launch actions", () => {
     const markup = renderToStaticMarkup(React.createElement(SitePreferencesProvider, null, React.createElement(QuizSchoolKitPage)));
     expect(markup).toContain("Mode École");
-    expect(markup).toContain("Séance publique de la 6e à la 3e");
+    expect(markup).toContain("Sensibiliser, apprendre et agir ensemble");
+    expect(markup).toContain("Une vingtaine d’ateliers en cours de conception");
+    expect(markup).toContain("Ressources numériques : Mode École");
+    expect(markup).toContain('href="/contact"');
+    expect(markup).toContain("cleanwalk");
     expect(markup.match(/role="tab"/g)).toHaveLength(4);
     expect(markup.match(/role="tabpanel"/g)).toHaveLength(4);
     expect(markup.match(/aria-selected="true"/g)).toHaveLength(1);
@@ -83,6 +87,8 @@ describe("QuizSchoolKitPage", () => {
     );
 
     expect(markup).toContain("Launch a session");
+    expect(markup).toContain("Around twenty workshops in development");
+    expect(markup).toContain("Discuss the educational project");
     expect(markup).toContain("Prepare the session");
     expect(markup).toContain("Student sheet");
     expect(markup).toContain("Question bank");

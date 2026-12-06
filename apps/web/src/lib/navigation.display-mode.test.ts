@@ -98,8 +98,9 @@ describe("navigation display modes", () => {
     expect(spaces.find((space) => space.id === "network")?.items.map((item) => item.routeId)).toEqual(EXPECTED_NETWORK_ROUTE_IDS);
     expect(spaces.find((space) => space.id === "learn")?.items.map((item) => item.routeId)).toEqual([
       "learn-comprendre",
-      "learn-sentrainer",
       "learn-bonnes-pratiques",
+      "learn-sentrainer",
+      "learn-ecole",
     ]);
     const categories = getNavigationCategoriesForProfile("benevole", "exhaustif");
     expect(categories.flatMap((category) => category.items.map((item) => item.href))).toEqual(expect.arrayContaining([
@@ -202,8 +203,9 @@ describe("navigation display modes", () => {
 
     expect(learnSpace?.items.map((item) => item.routeId)).toEqual([
       "learn-comprendre",
-      "learn-sentrainer",
       "learn-bonnes-pratiques",
+      "learn-sentrainer",
+      "learn-ecole",
     ]);
   });
 
