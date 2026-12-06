@@ -295,3 +295,65 @@ Les numéros 01 à 13 sont des identifiants de navigation, pas des rangs de prio
 **Autorités transversales :** [vision produit](vision-et-objectifs.md), [roadmap](roadmap-priorisee.md), [gouvernance documentaire](../AGENTS.md), [politique documentaire](../development/DOCUMENTATION_POLICY.md), [protocole scientifique](SCIENTIFIC_PROTOCOL.md), [données](../architecture/data-governance.md) et [AuthN/AuthZ](../security/authz-authn-regles.md). Aucun document de cet index ne remplace les AGENTS scoped ni les tests et les contrats du checkout.
 
 **Maintenance et clôture.** Lorsqu'un chantier est ouvert ou reçu, relire son propriétaire, le code, les tests et ses consommateurs ; mettre à jour les contrats concernés, qualifier les preuves et retirer les plans/candidats consommés conformément à leur cycle de vie. Maintenir ici les liens et le périmètre de découverte sans recopier les seuils, schémas ni statuts runtime évolutifs. La condition d'arrêt de cet index est un routage exploitable des treize familles, sans nouveau contrat métier ni modification du produit. L'exhaustivité de tous les fichiers Markdown et l'absence runtime de chaque idée de backlog ne sont pas démontrées par cette revue.
+
+## Traçabilité des sources historiques retirées
+
+Cette table relie le programme de 23 prompts supprimé en `3584f186` et le classeur supprimé en `5ba74f684c74` à leurs propriétaires actuels. Elle ne rétablit pas leurs priorités anciennes : `CURRENT` désigne un contrat ou parcours actuellement documenté, `PLAN` une extension qui reste à décider/recevoir, et `remplacé/écarté` une proposition reprise par une source plus récente ou explicitement refusée. La présence d'une fiche ne prouve pas l'exécution ni la conservation runtime ; vérifier ses tests et sources d'exécution avant toute qualification comportementale.
+
+### Programme 23 prompts
+
+| Source | Correspondance ou décision actuelle |
+|---|---|
+| 01/23 M1 — moteur mégots v3 | **CURRENT** pour les conversions versionnées et leurs limites : [méthodologie des cartes et actions](methodologie-carte-actions.md), rubrique mégots ; le contrat historique v1/v2 et les mesures brutes restent distincts des évolutions PLAN. |
+| 02/23 M2 — formulaire et état global | **CURRENT** pour la saisie d'action : [fiche Créer une action](../pages_site/routes/02-agir/actions-new/actions-new-README.md) et [protocole scientifique](SCIENTIFIC_PROTOCOL.md) ; l'état historique reste en lecture seule. |
+| 03/23 Q1 — qualité des actions | **CURRENT** pour les diagnostics et leurs limites : [méthodologie des cartes et actions](methodologie-carte-actions.md), section qualité des données. |
+| 04/23 R1 — export Markdown IA | **CURRENT** : [contrat d'export Markdown IA](../features/reports/ai-markdown-export.md). Il décrit un export déterministe, pas une génération par modèle. |
+| 05/23 R2 — entrées UI de l'export | **CURRENT** : [fiche Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md) et [index des routes](../pages_site/INDEX.md), route `/reports`. |
+| 06/23 R3 — futur pipeline IA des rapports | **PLAN**, conservé dans la [roadmap priorisée](roadmap-priorisee.md) et les [décisions en attente](decisions-en-attente.md) ; l'export déterministe actuel reste l'owner du socle. |
+| 07/23 P1 — registre de présence | **CURRENT** : owner Actions/participation, relié depuis la [fiche Rejoindre une action](../pages_site/routes/02-agir/rejoindre-une-action/rejoindre-une-action-README.md) ; la source de données et les droits serveur priment sur l'ancien prompt. |
+| 08/23 P2 — préparation, Jour J et bilan | **CURRENT** pour le parcours d'action et ses états documentés : [Créer une action](../pages_site/routes/02-agir/actions-new/actions-new-README.md) et [Rejoindre une action](../pages_site/routes/02-agir/rejoindre-une-action/rejoindre-une-action-README.md). Toute feuille d'appel ou extension non livrée reste **PLAN** chez son owner Actions. |
+| 09/23 P3 — rattachement et visibilité publique | **CURRENT** : [contrat de participation](../pages_site/routes/02-agir/rejoindre-une-action/rejoindre-une-action-README.md) et ses limites de visibilité ; aucune projection publique supplémentaire ne découle du prompt. |
+| 10/23 C1 — attribution de contributions | **CURRENT** pour les règles d'attribution documentées par les owners Actions et gamification ; les [objectifs collectifs](../features/reports/impact-goals-and-progression.md) restent **PLAN** et ne sont pas déduits des quantités. |
+| 11/23 C2 — contrôle et correction des contributions | **CURRENT** pour les permissions et corrections définies dans les contrats Actions/participation ; toute correction non prévue par ces owners est à requalifier avant d'être planifiée. |
+| 12/23 S1 — identité et autorisations des structures | **CURRENT** : [contrat Organisations](../features/enterprise-organizations-CURRENT.md). |
+| 13/23 S2 — identité dans Actions et rapports | **CURRENT** pour les usages décrits par les owners [Organisations](../features/enterprise-organizations-CURRENT.md) et [Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md) ; les formats ou exports privés supplémentaires restent **PLAN** dans ces owners. |
+| 14/23 S3 — propositions privées IMU max | **remplacé** par les parcours et permissions actuels de [feedback](../pages_site/routes/04-reseau-discussions/feedback/feedback-README.md) et [onboarding partenaire](../pages_site/routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md) ; le canal et le rôle historiques ne créent pas un droit ou une boîte dédiée. |
+| 15/23 S4 — appartenances et responsabilités vérifiées | **CURRENT** pour adhésions/invitations et responsabilité organisationnelle selon le [contrat Organisations](../features/enterprise-organizations-CURRENT.md) ; toute extension de gouvernance reste conditionnelle à cet owner. |
+| 16/23 U1 — profil public opt-in | **CURRENT** : owners profil/consentement, routés depuis [INDEX.md](../pages_site/INDEX.md) ; seules les projections autorisées par le contrat actuel sont retenues. |
+| 17/23 U2 — page membre publique | **remplacé** par les surfaces profil et annuaire recensées dans [INDEX.md](../pages_site/INDEX.md) et [VUE_GLOBALE_IA.md](../pages_site/VUE_GLOBALE_IA.md) ; aucune nouvelle page ni donnée personnelle n'est autorisée par le prompt historique. |
+| 18/23 Q2 — traçabilité scientifique des rapports | **CURRENT** pour les limites et la méthode via [protocole scientifique](SCIENTIFIC_PROTOCOL.md) et la [fiche Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md) ; les comparaisons/provenances non livrées restent **PLAN** dans les [décisions en attente](decisions-en-attente.md). |
+| 19/23 Q3 — pédagogie liée aux diagnostics | **PLAN** dans les owners pédagogie/Actions de l'[index des chantiers](index-chantiers-fonctionnels.md) ; pas d'activation implicite par l'ancien prompt. |
+| 20/23 Q4 — contributions associatives démontrées | **PLAN** chez les owners [Annuaire](../pages_site/routes/04-reseau-discussions/annuaire/annuaire-README.md) et [Organisations](../features/enterprise-organizations-CURRENT.md), sous preuve et consentement ; la fiche annuaire actuelle décrit la surface livrée. |
+| 21/23 Q5 — comparaisons contextualisées | **PLAN** dans les [décisions en attente](decisions-en-attente.md) et le [protocole scientifique](SCIENTIFIC_PROTOCOL.md) ; aucune comparaison non défendable n'est réintroduite. |
+| 22/23 A1 — estimation photo de déchets | **PLAN uniquement**, comme le demandait déjà le prompt ; owner à requalifier dans les chantiers cartographiques/IA 04, 05 et 11 avant toute implémentation. |
+| 23/23 SONAR — scan final du programme | **remplacé** comme jalon produit par les gates qualité et procédures de validation actuels ; la demande historique de scan différé ne modifie ni les seuils, ni les conditions du publisher, ni le périmètre de cette indexation produit. |
+
+### Classeur historique `rubriques_cleanmymap.xlsx`
+
+Les lignes de la feuille **Rubriques** sont routées ci-dessous vers leur surface `CURRENT` dans [INDEX.md](../pages_site/INDEX.md), [VUE_GLOBALE_IA.md](../pages_site/VUE_GLOBALE_IA.md) et les fiches liées ; les précisions prospectives restent **PLAN** dans les owners indiqués. Une description historique ne prouve ni disponibilité actuelle de chaque sous-fonction ni équivalence de comportement.
+
+| Ligne / rubrique | Correspondance ou décision actuelle |
+|---|---|
+| 4 Mon espace ; 29 configuration du compte | **CURRENT** : dashboard, profil et réglages dans [INDEX.md](../pages_site/INDEX.md). |
+| 5 Sommaire | **remplacé** par l'index de routes et la navigation canonique documentés dans [INDEX.md](../pages_site/INDEX.md) et [VUE_GLOBALE_IA.md](../pages_site/VUE_GLOBALE_IA.md). |
+| 6 Pilotage ; 7 Administration | **CURRENT** : pilotage protégé et surfaces administratives recensées dans [INDEX.md](../pages_site/INDEX.md) ; accès et capacités restent définis par les owners AuthZ. |
+| 9 Créer un formulaire | **CURRENT** : `/actions/new` et sa fiche ; tracés, mesures et extensions d'export sont qualifiés dans les owners Actions/planner et ne sont pas tous impliqués par la route. |
+| 10 Rejoindre un formulaire | **CURRENT** : `/sections/rejoindre-une-action` et sa fiche ; attribution, participation et visibilité suivent le contrat Actions. |
+| 11 Organiser une action | **CURRENT** pour préparer/créer une action ; météo, matériel, documents et diffusions externes sont à vérifier individuellement, leurs extensions non livrées restant **PLAN** chez Actions/interopérabilité. |
+| 12 Où agir ? | **CURRENT** pour l'entrée planner documentée ; génération IA et calibration terrain restent **PLAN** dans les chantiers 04–05. |
+| 13 Signaler un déchet | **CURRENT** : `/signalement` et `/sections/trash-spotter` ; calques, partage et raccordement automatique au planner restent conditionnés par leurs owners et droits de publication. |
+| 15 Carte des actions | **CURRENT** : `/actions/map` ; embellissements et projections supplémentaires restent **PLAN** chez Cartographie/planner. |
+| 16 Rapports d'impact | **CURRENT** : `/reports` ; rapport annuel multi-acteurs, filtres et exports ne sont CURRENT que dans les limites documentées par le owner Rapports. |
+| 17 Méthodologie | **CURRENT** : `/methodologie` et [protocole scientifique](SCIENTIFIC_PROTOCOL.md) ; ajouts sur financement/conflits d'intérêts non repris sans décision propriétaire. |
+| 18 Progression et badges | **CURRENT** : `/sections/gamification` ; récompenses financières explicitement non réintroduites sans décision économique. |
+| 20 Communauté | **CURRENT** : annuaire `/sections/annuaire` et réseau `/sections/actors` ; agenda ouvert et catalogue général de partenaires restent **PLAN** ou hors périmètre faute d'owner/décision actuelle. |
+| 21 Groupes de discussion | **CURRENT** : `/sections/messagerie` ; salons par ville, relations privées et nouveaux canaux ne sont pas déduits de l'ancien classeur. |
+| 22 Idées et problèmes | **CURRENT** : `/sections/feedback` et sa fiche. |
+| 23 Données publiques | **CURRENT** : `/sections/open-data` ; la licence et les données exposées sont celles des owners open-data/juridique actuels, pas les options non arbitrées du classeur. |
+| 25 Vulgarisation | **CURRENT** : `/learn/comprendre` ; les propositions pédagogiques supplémentaires restent dans le backlog Apprendre. |
+| 26 Tri, compost, comportements | **CURRENT** : `/learn/bonnes-pratiques` ; partenariat externe non présumé. |
+| 27 S'entraîner | **CURRENT** : `/learn/sentrainer` ; répétition espacée et ajouts de thèmes restent à requalifier dans l'owner Apprendre. |
+| 30 Footer et contenus légaux | **CURRENT** : routes légales et contact recensés dans [INDEX.md](../pages_site/INDEX.md) ; cookies, mentions et politique suivent leurs owners spécialisés. |
+| 31 Homepage | **CURRENT** : `/` dans [INDEX.md](../pages_site/INDEX.md) et sa fiche page. |
+
+Dans la feuille **Synthèse**, lignes 4–8 (cinq blocs et leurs nombres/rôles) sont **remplacées** par les blocs/routes effectivement recensés dans [INDEX.md](../pages_site/INDEX.md) et la carte de surfaces de [VUE_GLOBALE_IA.md](../pages_site/VUE_GLOBALE_IA.md) ; les anciens compteurs ne sont pas conservés comme métrique mutable. La phrase de présentation ligne 12 est une formulation **HISTORY**, remplacée par la [vision produit](vision-et-objectifs.md) et ne constituant pas un contrat ou une promesse CURRENT.
