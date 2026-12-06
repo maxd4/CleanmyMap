@@ -166,6 +166,7 @@
     "precommit:guard": "node scripts/ci/run-powershell.mjs scripts/ci/pre_commit_guard.ps1",
     "prepush:guard": "node scripts/ci/run-powershell.mjs scripts/ci/pre_push_guard.ps1",
     "publish:main": "node scripts/ci/publish-main.mjs",
+    "recover:unpublished-chain": "node scripts/ci/recover-unpublished-chain.mjs",
     "hooks:install": "node scripts/ci/run-powershell.mjs scripts/ci/install_git_hooks.ps1",
     "checks:changed:quick": "node scripts/ci/run-powershell.mjs scripts/checks/check_changed_quick.ps1",
     "checks:staged:quick": "node scripts/ci/run-powershell.mjs scripts/checks/check_changed_quick.ps1 -StagedOnly",

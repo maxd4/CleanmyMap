@@ -106,6 +106,9 @@ précise les mécanismes propres aux scripts et hooks.
   liée aux parents, au périmètre, au patch, à l'arbre et aux preuves. Le
   publisher et le hook pre-push vérifient une attestation cohérente; les faits
   Git seuls et une provenance enregistrée après commit ne suffisent pas.
+  La seule exception de reconstruction locale non publiée est définie dans
+  `scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md`; elle n'autorise jamais la
+  réécriture de `origin/main` et repasse ensuite par `npm run publish:main`.
   L'historique déjà sur `origin/main` est la transition explicite; ne pas le
   réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
   commit non conforme, si cela ne requiert pas de réécriture.

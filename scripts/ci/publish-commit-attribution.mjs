@@ -76,7 +76,7 @@ function assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId, runGit
   }
 }
 
-export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(), parentSha, parentShas, treeSha, files, scope = "", evidence = [], runGitCommand } = {}) {
+export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(), parentSha, parentShas, treeSha, files, scope = "", evidence = [], runGitCommand, recoveryAuthorization = null } = {}) {
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(parentSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(treeSha ?? ""))) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: parent and tree are required.");
   const normalizedFiles = sortedUnique(files);
   if (!normalizedFiles.length) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: empty change set.");
@@ -91,6 +91,30 @@ export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(),
     const existingTree = git(["rev-parse", `${existingSha}^{tree}`]);
     if (existingTree.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect existing commit ${existingSha}.`);
     if (existingTree.stdout.trim().toLowerCase() === String(treeSha).toLowerCase()) {
+      if (recoveryAuthorization && existingSha === recoveryAuthorization.originalCommitSha) {
+        const common = attributionRegistry(repositoryRoot);
+        const expectedDirectory = path.join(common, "unpublished-chain-recoveries", recoveryAuthorization.backupId);
+        const providedDirectory = path.resolve(recoveryAuthorization.backupDirectory ?? "");
+        if (providedDirectory !== expectedDirectory) throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_BACKUP_INVALID: recovery backup is outside the canonical registry.");
+        const manifestFile = path.join(expectedDirectory, "manifest.json");
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+        if (manifest.schemaVersion !== 1 || manifest.kind !== "unpublished-chain-recovery" || manifest.backupId !== recoveryAuthorization.backupId
+          || manifest.originalRef !== `refs/cleanmymap/recovery/${recoveryAuthorization.backupId}`) throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_BACKUP_INVALID: manifest identity is invalid.");
+        const original = manifest.commits?.find((item) => item.sha === recoveryAuthorization.originalCommitSha);
+        if (!original || original.parent !== existingParents[0] || original.tree !== String(treeSha).toLowerCase()
+          || original.intentId !== recoveryAuthorization.originalIntentId || original.patchSha256 !== recoveryAuthorization.originalPatchSha256) {
+          throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_BACKUP_INVALID: original commit is not proven by this backup.");
+        }
+        const payload = manifest.payloads?.find((item) => item.path === original.patchPath);
+        const patchFile = path.join(expectedDirectory, original.patchPath);
+        const patchBytes = fs.readFileSync(patchFile);
+        if (!payload || payload.sha256 !== original.patchSha256 || createHash("sha256").update(patchBytes).digest("hex") !== payload.sha256) {
+          throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_BACKUP_INVALID: original patch digest does not match the protected backup.");
+        }
+        const backupRef = git(["rev-parse", "--verify", manifest.originalRef]);
+        if (backupRef.status !== 0 || backupRef.stdout.trim() !== manifest.expectedHead) throw new Error("PUBLISH_ATTRIBUTION_RECOVERY_BACKUP_INVALID: original chain ref is missing.");
+        continue;
+      }
       throw new Error(`PUBLISH_ATTRIBUTION_INTENT_LATE: matching commit ${existingSha} already exists; recovery requires its previously prepared intent.`);
     }
   }
