@@ -8,6 +8,7 @@ const writerAName = "action-organizer-writer-a";
 const writerBName = "action-organizer-writer-b";
 const run = (sql, timeoutMs = 15_000) => runLocalPsqlQuery(sql, { timeoutMs, rawError: true, tuplesOnly: true });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let proofPhase = "organizer_concurrency_fixture";
 
 async function waitForActivity(sql, marker, timeoutMs = 8_000) {
   const deadline = Date.now() + timeoutMs;
@@ -41,8 +42,9 @@ try {
     values ('${attendanceEntryId}'::uuid, '${actionId}'::uuid, 'Concurrent coorganizer', 'concurrent-coorganizer', 'organizer_link', 'action-organizer-creator', 'action-organizer-creator');
     commit;
   `);
-  console.log("PROOF_PHASE=organizer_concurrency_fixture READY");
+  console.log("ORG_CONCURRENCY_STEP=fixture_ready");
 
+  proofPhase = "organizer_independent_grants";
   const writerA = run(`
     begin;
     set local role service_role;
@@ -67,11 +69,12 @@ try {
   `);
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerBName}' and wait_event_type = 'Lock') then 'WRITER_B_WAITING' else 'WRITER_B_NOT_WAITING' end;`, "WRITER_B_WAITING");
   await Promise.all([writerA, writerB]);
-  console.log("PROOF_PHASE=organizer_concurrency_grants PASS");
+  console.log("ORG_CONCURRENCY_STEP=independent_grants_passed");
 
   const final = await run(`select count(*)::text || ':' || count(*) filter (where is_primary)::text || ':' || (select count(*)::text from public.action_organizer_mutation_audit where action_id = '${actionId}'::uuid) from public.action_organizers where action_id = '${actionId}'::uuid;`);
   assert.equal(final.stdout.trim(), "2:0:2", "both serialized independent grants must persist without an individual primary");
 
+  proofPhase = "attendance_coorganizer_writer_a";
   const coorganizerWriterA = run(`
     begin;
     set local role service_role;
@@ -79,12 +82,13 @@ try {
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${writerAName}-coorganizer', true);
     select public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
-      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1);
+      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1)->>'alreadyProcessed';
     select pg_sleep(1.5);
     commit;
   `);
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerAName}-coorganizer' and state = 'active' and wait_event = 'PgSleep') then 'COORGANIZER_A_LOCKED' else 'COORGANIZER_A_NOT_LOCKED' end;`, "COORGANIZER_A_LOCKED");
-  console.log("PROOF_PHASE=attendance_coorganizer_writer_a_locked PASS");
+  console.log("ORG_CONCURRENCY_STEP=coorganizer_writer_a_locked");
+  proofPhase = "attendance_coorganizer_writer_b";
   const coorganizerWriterB = run(`
     begin;
     set local role service_role;
@@ -92,22 +96,29 @@ try {
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${writerBName}-coorganizer', true);
     select public.mutate_action_attendance_entry_coorganizer('${actionId}'::uuid, 'action-organizer-creator', null,
-      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1);
+      '${attendanceRequestId}'::uuid, '${attendanceEntryId}'::uuid, true, 1)->>'alreadyProcessed';
     commit;
   `);
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerBName}-coorganizer' and wait_event_type = 'Lock') then 'COORGANIZER_B_WAITING' else 'COORGANIZER_B_NOT_WAITING' end;`, "COORGANIZER_B_WAITING");
-  console.log("PROOF_PHASE=attendance_coorganizer_writer_b_waiting PASS");
+  console.log("ORG_CONCURRENCY_STEP=coorganizer_writer_b_waiting");
   const [coorganizerResultA, coorganizerResultB] = await Promise.all([coorganizerWriterA, coorganizerWriterB]);
-  console.log(`PROOF_PHASE=attendance_coorganizer_results A=${JSON.stringify(coorganizerResultA.stdout.trim())} B=${JSON.stringify(coorganizerResultB.stdout.trim())}`);
-  assert.match(coorganizerResultA.stdout, /"alreadyProcessed"\s*:\s*false/u, "the first serialized mutation owns the audited request");
-  assert.match(coorganizerResultB.stdout, /"alreadyProcessed"\s*:\s*true/u, "the second session receives the exact idempotent result");
+  const lastResult = (stdout) => stdout.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean).at(-1);
+  assert.equal(lastResult(coorganizerResultA.stdout), "false", "the first serialized mutation owns the audited request");
+  assert.equal(lastResult(coorganizerResultB.stdout), "true", "the second session receives the exact idempotent result");
+  proofPhase = "attendance_coorganizer_persistence";
   const persistedCoorganizer = await run(`select e.revision::text || ':' || count(a.id)::text || ':' || (select count(*)::text from public.action_organizers where action_id = '${actionId}'::uuid and organizer_clerk_id = 'concurrent-coorganizer') from public.action_attendance_entries e left join public.action_attendance_entry_audit a on a.action_id = e.action_id and a.entry_id = e.id and a.request_id = '${attendanceRequestId}'::uuid where e.action_id = '${actionId}'::uuid and e.id = '${attendanceEntryId}'::uuid group by e.revision;`);
-  console.log(`PROOF_PHASE=attendance_coorganizer_persisted STATE=${persistedCoorganizer.stdout.trim()}`);
   assert.equal(persistedCoorganizer.stdout.trim(), "2:1:1", "concurrent exact retries persist one entry revision, one audit and one organizer relation");
   console.log("EXECUTED_DB_CONTRACT: Action organizer two-session grants preserve both relations and audit rows; attendance coorganizer exact retries serialize to one mutation.");
 } catch (error) {
-  const detail = error instanceof Error ? error.message.replace(/\s+/gu, " ").slice(0, 1200) : String(error).slice(0, 1200);
-  console.error(`PROOF_PHASE=organizer_concurrency SQLSTATE=PROCESS_FAILURE DETAIL=${detail}`);
+  const message = error instanceof Error ? error.message : String(error);
+  const sqlstate = message.match(/\bSQLSTATE\s*[:=]\s*([0-9A-Z]{5})\b/i)?.[1] ?? (error?.code === "ERR_ASSERTION" ? "ASSERT" : "PROCESS");
+  const constraint = /Timed out waiting/i.test(message) ? "activity_timeout"
+    : /first serialized mutation/i.test(message) ? "first_retry_result"
+      : /second session/i.test(message) ? "second_retry_result"
+        : /concurrent exact retries/i.test(message) ? "persisted_state"
+          : /psql exited/i.test(message) ? "psql_query_failed"
+            : "unexpected_failure";
+  console.error(`PROOF_PHASE=${proofPhase} SQLSTATE=${sqlstate} PROOF_CONSTRAINT=${constraint}`);
   throw error;
 } finally {
   await run(cleanup);
