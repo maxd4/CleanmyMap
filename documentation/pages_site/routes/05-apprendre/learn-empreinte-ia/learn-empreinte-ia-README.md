@@ -37,6 +37,7 @@
 - EcoLogits traite les requêtes qualifiées selon son DAG officiel. Les agrégats reconstruits gardent leur statut d'hypothèse; la déclaration accepte aussi un total seul sans inventer de ventilation entrée/sortie.
 - Les profils hypothétiques et l'effort natif sont des entrées de simulation; l'effort ne modifie jamais l'énergie et n'est pas persisté comme métrique mesurée. Les équivalences ne sont utilisées qu'avec validation et pondération justifiées; sans cela les résultats individuels sont conservés sans agrégat comparatif.
 - Le moteur fournit les valeurs, les sources et les limites; les inconnues restent `NA`. `methodology_version` identifie la méthode, tandis que `factor_version` conserve les IDs/versions du registre réellement appliqués ou les facteurs indisponibles explicitement.
+- Chaque résultat de simulation expose progressivement sa trace `ai-footprint-calculation-trace-v1` : méthode et preuve par indicateur, DAG EcoLogits installé ou coefficients distincts du repli CleanMyMap, profils de requêtes, paramètres d'infrastructure effectivement utilisés, facteurs versionnés et limites. La matrice conserve aussi `ai-footprint-scenario-matrix-trace-v1` avec les hypothèses basses, centrales et hautes et les résultats comparables individuels. Ces scénarios décrivent une sensibilité, pas un intervalle de confiance.
 
 ## Données et confidentialité
 
@@ -47,3 +48,5 @@ Les prompts, conversations, factures, identifiants bruts de compte fournisseur, 
 RLS limite les lectures et suppressions à `auth.jwt()->>'sub'`; les mutations de contenu passent par des RPC `service_role` qui reçoivent l'owner vérifié par la route, tandis que les tables n'accordent pas de DML direct à `authenticated` ou `service_role`. Les verrous d'écriture sont pris dans l'ordre owner puis ligne, pour les créations, éditions, réactivations et imports. Les réponses privées utilisent `Cache-Control: private, no-store`. Les données sont conservées jusqu'à leur suppression par la personne ou au traitement d'une demande de droits; aucune purge automatique n'est configurée.
 
 La fiche de méthode globale est [SCIENTIFIC_PROTOCOL.md](../../../../product/SCIENTIFIC_PROTOCOL.md). La déclaration et ses snapshots sont versionnés et ne créent pas d'historique avancé ou de budget du lot 3.
+
+Le panneau pédagogique de collecte V2 expose séparément `collection-solver-trace-v1`, incluant l'entrée exacte, l'allocation et le résultat sélectionnés, les hypothèses versionnées de productivité, la composition et les filières, les facteurs, sources et inconnues. Ces objectifs ne sont ni calculés ni validés par EcoLogits.

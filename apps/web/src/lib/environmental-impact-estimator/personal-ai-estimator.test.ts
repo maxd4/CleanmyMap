@@ -31,6 +31,22 @@ describe("personal-ai-estimator", () => {
     expect(result.dataQuality).toBe("PROXY_SCENARIO");
     expect(result.antiDoubleCountingCompliance.status).toBe("PARTIAL");
     expect(result.antiDoubleCountingCompliance.compliant).toBe(false);
+    expect(result.scientificTrace).toMatchObject({
+      schemaVersion: "ai-footprint-calculation-trace-v1",
+      chain: "AI_ENVIRONMENTAL_FOOTPRINT",
+      method: "GENERIC_FALLBACK",
+      physicalEngine: { id: "cleanmymap-historical-fallback" },
+      usage: { totalTokens: 10_000_000, energyScenario: "central" },
+    });
+    expect(result.scientificTrace.factors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "ai-inference-energy-scenario-central-v1", value: 0.3, role: "generic_fallback_it_energy_kwh_per_million_tokens" }),
+      expect.objectContaining({ id: "electricity-us-egrid-2024", role: "operational_grid_gwp_kgco2e_per_kwh" }),
+      expect.objectContaining({ id: "ai-partial-lca-overhead-v1", value: 0.3 }),
+    ]));
+    expect(result.scientificTrace.indicators.itEnergyKwh).toMatchObject({ value: 3, method: "GENERIC_FALLBACK", qualification: "PROXY" });
+    expect(result.scientificTrace.indicators.indirectWaterLiters.value).toBe(15.594);
+    expect(result.scientificTrace.indicators.partialLcaKgCo2e.factorIds).toEqual(expect.arrayContaining(["ai-partial-lca-overhead-v1", "electricity-us-egrid-2024"]));
+    expect(result.scientificTrace.indicators.totalWaterLiters.factorIds).toContain("water-indirect-datacenter-us-2024");
   });
 
   it("gère les scénarios de sensibilité bas et haut", () => {
@@ -324,6 +340,8 @@ describe("personal-ai-estimator", () => {
     expect(measuredLocal.physicalTotals.embodiedKgCo2e).toBeNull();
     expect(measuredLocal.dataQuality).toBe("NOT_CALCULABLE");
     expect(measuredLocal.methodologyTrace.formula).toContain("sans frontière énergétique qualifiée");
+    expect(measuredLocal.scientificTrace.method).toBe("UNAVAILABLE");
+    expect(measuredLocal.scientificTrace.infrastructure.measurementBoundary).toBeNull();
     expect(measuredLocal.methodologyNotes.some((note) => note.includes("ni à IT_FULL, ni à FACILITY, ni à LOCAL_WALL"))).toBe(true);
   });
 

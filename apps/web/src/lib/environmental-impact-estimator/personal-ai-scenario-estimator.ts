@@ -37,6 +37,17 @@ export type ScenarioHostingAssumption = {
 export type PersonalAiScenarioMatrix = {
   readonly modelId: string | null;
   readonly interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL";
+  readonly scientificTrace: {
+    readonly schemaVersion: "ai-footprint-scenario-matrix-trace-v1";
+    readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
+    readonly input: PersonalAiFootprintInput;
+    readonly nativeReasoningSetting?: PersonalAiScenarioMatrix["nativeReasoningSetting"];
+    readonly usageProfiles: readonly ScenarioUsageProfile[];
+    readonly hostingScenarios: readonly ScenarioHostingAssumption[];
+    readonly architectureScenarios: PersonalAiScenarioMatrix["cases"][number]["architectures"];
+    readonly comparableModelWeighting: "NONE_UNLESS_DOCUMENTED";
+    readonly outputCaseIds: readonly string[];
+  };
   readonly nativeReasoningSetting?: {
     readonly value: string;
     readonly provider: string;
@@ -306,12 +317,38 @@ function sumEstimates(
   const isAssumption = qualification === "ASSUMPTION" || architecture?.evidence === "ECOLOGITS_ESTIMATE" || architecture?.evidence === "CMM_HYPOTHESIS";
   const diagnostic = isAssumption && physicalTotals.itEnergyKwh !== null ? "PROXY_SCENARIO" : first.modalities.text.qualityDiagnostic;
   const totalTokens = requests.reduce((sum, request) => sum + request.count * (request.inputTokens + request.outputTokens), 0);
+  const inputTokens = requests.reduce((sum, request) => sum + request.count * request.inputTokens, 0);
+  const outputTokens = requests.reduce((sum, request) => sum + request.count * request.outputTokens, 0);
+  const cachedInputTokens = requests.every((request) => request.cachedTokens !== undefined)
+    ? requests.reduce((sum, request) => sum + request.count * (request.cachedTokens ?? 0), 0)
+    : null;
+  const reasoningTokensIncludedInOutput = requests.every((request) => request.reasoningTokensIncluded !== undefined)
+    ? requests.reduce((sum, request) => sum + request.count * (request.reasoningTokensIncluded ?? 0), 0)
+    : null;
   const methodologyNotes = [
     ...new Set(rows.flatMap(({ estimate }) => estimate.methodologyNotes)),
     `${requests.length} profils représentatifs ont été évalués séparément puis agrégés (${totalTokens} tokens conservés; ${qualification}).`,
     "La ventilation uniforme des agrégats est une reconstruction reproductible, pas une distribution individuelle observée.",
     ...(isAssumption ? ["Résultat qualifié de scénario de sensibilité/proxy; il ne constitue pas un intervalle de confiance statistique."] : []),
   ];
+  const distinctMethods = [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.method))];
+  const aggregateMethod = distinctMethods.length === 1 ? distinctMethods[0]! : "AGGREGATED_MIXED" as const;
+  const aggregateFactorMap = new Map(rows.flatMap(({ estimate }) => estimate.scientificTrace.factors).map((factor) => [`${factor.id}@${factor.version}@${factor.role}`, factor]));
+  const aggregateEquations = [...new Map(rows.flatMap(({ estimate }) => estimate.scientificTrace.equations).map((equation) => [equation.id, equation])).values()];
+  const indicatorKeys = Object.keys(first.scientificTrace.indicators);
+  const aggregateIndicators = Object.fromEntries(indicatorKeys.map((indicatorId) => {
+    const indicatorRows = rows.map(({ estimate }) => estimate.scientificTrace.indicators[indicatorId]);
+    const methods = [...new Set(indicatorRows.map((entry) => entry.method))];
+    const value = physicalTotals[indicatorId as keyof typeof physicalTotals] ?? null;
+    return [indicatorId, {
+      ...indicatorRows[0]!,
+      value,
+      method: value === null ? "UNAVAILABLE" : methods.length === 1 ? methods[0]! : "AGGREGATED_MIXED",
+      attemptedMethod: methods.length === 1 ? methods[0]! : "AGGREGATED_MIXED",
+      qualification: value === null ? "NA" : isAssumption ? "ASSUMPTION" : indicatorRows[0]!.qualification,
+      factorIds: [...new Set(indicatorRows.flatMap((entry) => entry.factorIds))],
+    }];
+  })) as PersonalAiFootprintEstimate["scientificTrace"]["indicators"];
   return {
     ...first,
     scenario: energyScenario,
@@ -320,6 +357,42 @@ function sumEstimates(
     pueApplied: physicalTotals.itEnergyKwh !== null && physicalTotals.facilityEnergyKwh !== null,
     dataQuality: diagnostic,
     physicalTotals,
+    scientificTrace: {
+      ...first.scientificTrace,
+      method: aggregateMethod,
+      qualification: isAssumption ? "ASSUMPTION" : first.scientificTrace.qualification,
+      physicalEngine: {
+        id: [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.physicalEngine.id))].length === 1
+          ? first.scientificTrace.physicalEngine.id : "mixed-per-request",
+        packageVersion: first.scientificTrace.physicalEngine.packageVersion,
+        coreVersion: first.scientificTrace.physicalEngine.coreVersion,
+        sourceCommit: first.scientificTrace.physicalEngine.sourceCommit,
+      },
+      factors: [...aggregateFactorMap.values()],
+      equations: aggregateEquations,
+      indicators: aggregateIndicators,
+      limits: [...new Set(rows.flatMap(({ estimate }) => estimate.scientificTrace.limits))],
+      usage: {
+        ...first.scientificTrace.usage,
+        totalTokens,
+        inputTokens,
+        outputTokens,
+        cachedInputTokens,
+        uncachedInputTokens: cachedInputTokens === null ? null : inputTokens - cachedInputTokens,
+        reasoningTokensIncludedInOutput,
+        granularity: "AGGREGATE",
+        requestCount: requests.reduce((sum, request) => sum + request.count, 0),
+        aggregation: {
+          qualification,
+          totalTokens,
+          inputTokens,
+          outputTokens,
+          cachedInputTokens,
+          reasoningTokensIncludedInOutput,
+          requestProfiles: structuredClone(requests),
+        },
+      },
+    },
     modalities: {
       ...first.modalities,
       text: {
@@ -414,6 +487,17 @@ export function estimatePersonalAiScenarioMatrix(params: {
     nativeReasoningSetting: params.nativeReasoningSetting
       ? { ...params.nativeReasoningSetting, physicalMultiplierApplied: false }
       : undefined,
+    scientificTrace: {
+      schemaVersion: "ai-footprint-scenario-matrix-trace-v1",
+      chain: "AI_ENVIRONMENTAL_FOOTPRINT",
+      input: structuredClone(input),
+      nativeReasoningSetting: params.nativeReasoningSetting ? { ...params.nativeReasoningSetting, physicalMultiplierApplied: false } : undefined,
+      usageProfiles: structuredClone(usageProfiles),
+      hostingScenarios: structuredClone(hostingScenarios),
+      architectureScenarios: structuredClone(architecture),
+      comparableModelWeighting: "NONE_UNLESS_DOCUMENTED",
+      outputCaseIds: cases.map((item) => `${item.usageProfile.id}:${item.hosting.id}`),
+    },
     cases,
     references: [...new Set([
       ...cases.flatMap((item) => [item.architectures.low?.source, item.architectures.high?.source].filter((source): source is string => Boolean(source))),

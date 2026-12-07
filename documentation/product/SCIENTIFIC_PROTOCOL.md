@@ -706,6 +706,35 @@ viennent du référentiel canonique; l'effort natif affiché en simulation est
 une métadonnée temporaire et n'est jamais un multiplicateur ni un budget de
 tokens.
 
+Chaque sortie de l'estimateur porte `scientificTrace` (`ai-footprint-calculation-trace-v1`).
+La trace est construite au moment du calcul et expose, par indicateur, sa méthode
+effective et sa qualification; l'identité/version du modèle, l'architecture
+utilisée et sa source; les tokens d'entrée, de sortie, cache et raisonnement,
+la granularité, les profils de requêtes; l'hébergement, la région, le PUE, les
+mesures et paramètres GPU réellement transmis; les facteurs résolus du registre
+(valeur, version, unité, source) et l'équation applicable. Pour EcoLogits, le
+traceur de l'adaptateur conserve aussi le DAG/version/commit installé, les
+paramètres de déploiement effectifs et ses sorties intermédiaires pertinentes.
+Pour le repli générique, il désigne séparément les coefficients CleanMyMap;
+ceux-ci ne sont jamais présentés comme des coefficients EcoLogits.
+Chaque indicateur NA porte `method: UNAVAILABLE`, garde sa méthode tentée et
+reste nul au sens informatique seulement (`null`), jamais zéro physique. Les
+scénarios agrégés incluent leurs profils et traces de requête exacts; une méthode
+mixte est déclarée si leurs chaînes diffèrent. La matrice de scénarios est
+versionnée (`ai-footprint-scenario-matrix-trace-v1`) et réfère toutes ses cases,
+profils, architectures, hypothèses d'hébergement et comparables individuels.
+
+Le solveur de collecte retourne une trace indépendante
+`collection-solver-trace-v1`. Elle photographie l'entrée réellement remise au
+solveur, la version de science et d'hypothèses, les objectifs, plafonds, taux,
+parts de composition, filières, fractions traitées, rendements, facteurs et
+leurs provenances, ainsi que l'allocation retenue et les équations/limites du
+mode cible ou budget. Les taux conservent l'origine historique « Hypothèses
+élaborées par GPT-6.2 Sol en raisonnement élevé | 2026-12-04 », sans calibration
+expérimentale. Cette origine décrit les hypothèses, pas les facteurs ADEME ou
+autres facteurs externes, dont la source, unité et version restent distinctes.
+EcoLogits ne calcule, ne valide ni ne compense les objectifs de collecte.
+
 Le solveur de collecte **V2.1** est le successeur unique du solveur 0+08. Il
 évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
 indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement

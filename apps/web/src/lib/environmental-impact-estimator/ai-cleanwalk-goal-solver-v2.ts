@@ -1,3 +1,5 @@
+import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, type ScenarioLevel } from "./collection-scenario-parameters";
+
 /** Pure successor of ai-cleanwalk-goal-solver.ts, with no UI or database dependency.
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
  * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
@@ -56,6 +58,8 @@ export type Input = {
     maxButts?: number | null;
     availableByMaterialKg?: Readonly<Record<string, number>>;
     riskLitersPerButt: Factor;
+    /** Provenance supplied by the scenario owner; never inferred from output values. */
+    scientificContext?: { readonly scenarioLevel: ScenarioLevel; readonly provenance: string };
 };
 export type Quantity = {
     knownContribution: number;
@@ -102,6 +106,52 @@ export type Position = {
     }[];
 };
 const metrics: readonly Metric[] = ['carbon', 'water', 'butts'];
+function buildScientificTrace(i: Input, operation: "TARGET_SOLVE" | "CARBON_BUDGET_SCAN", selection: { selectedPercent: number; optimalPercent: number | null; status: string; selectedResult: Position }) {
+    const level = i.scientificContext?.scenarioLevel;
+    const factors = [i.riskLitersPerButt, ...i.materials.flatMap(row => [row.carbonPerKgMpr, row.waterPerKgMpr, row.fossilEnergyPerKgMpr]), ...i.buttFlows.flatMap(row => [row.carbonPerTreatedButt, row.waterPerTreatedButt])]
+        .filter((factor): factor is Factor => factor != null);
+    const versionedRate = (key: "wasteRate" | "buttRate", usedValue: number) => {
+        const record = COLLECTION_ASSUMPTIONS[key];
+        const selectedScenarioValue = level ? record[level] : null;
+        return { id: record.id, version: i.rateVersion, value: usedValue, canonicalScenarioValue: selectedScenarioValue, unit: record.unit, solidity: record.solidity, provenance: i.scientificContext?.provenance ?? record.provenance, scope: record.scope, sources: record.sources, matchesVersionedScenario: i.rateVersion === COLLECTION_ASSUMPTIONS_VERSION && selectedScenarioValue === usedValue };
+    };
+    return {
+        schemaVersion: "collection-solver-trace-v1" as const,
+        chain: "COLLECTION_TARGETS" as const,
+        engine: { id: "ai-cleanwalk-goal-solver-v2", version: COLLECTION_SCIENCE_VERSION, operation },
+        qualification: "HYPOTHESIS_PROXY_UNCALIBRATED" as const,
+        provenance: i.scientificContext?.provenance ?? COLLECTION_ASSUMPTIONS.wasteRate.provenance,
+        scenarioLevel: level ?? null,
+        scenarioAssumptionsVersion: i.rateVersion,
+        inputs: structuredClone(i),
+        assumptions: {
+            wasteProductivity: versionedRate("wasteRate", i.wasteRate),
+            buttProductivity: versionedRate("buttRate", i.buttRate),
+            timeAllocationToButtsPercent: i.preferredPercent,
+            targets: structuredClone(i.targets),
+            limits: { maxPersonHours: i.maxPersonHours ?? null, maxWasteKg: i.maxWasteKg ?? null, maxButts: i.maxButts ?? null, availableByMaterialKg: structuredClone(i.availableByMaterialKg ?? null) },
+            materialCompositionAndRoutes: structuredClone(i.materials),
+            buttDestinations: structuredClone(i.buttFlows),
+            waterRiskProxy: structuredClone(i.riskLitersPerButt),
+        },
+        factors: [...new Map(factors.map(factor => [`${factor.id}@${factor.version}`, structuredClone(factor)])).values()],
+        equations: [
+            "Déchets collectés = masse projetée × parts massiques des flux.",
+            "Temps requis = temps affecté aux déchets + temps affecté aux mégots, selon wasteRate et buttRate versionnés.",
+            "Mégots entiers = discrétisation entière appliquée par le solveur V2; les flux/fractions de traitement s'appliquent ensuite aux quantités traitées.",
+            "Contributions carbone/eau/énergie fossile connues = quantités × facteurs de filière et rendements; toute part inconnue conserve le total à NA.",
+            operation === "TARGET_SOLVE" ? "Le solveur compare séparément les objectifs activés aux contributions compatibles à chaque allocation explorée." : "Le mode budget scanne les allocations sous le plafond, choisit le bénéfice carbone connu maximal et ne constitue pas un optimum global continu/discret.",
+        ],
+        resultSelection: selection,
+        selectedResult: structuredClone(selection.selectedResult),
+        limits: [
+            "Cette trace porte exclusivement sur les objectifs de collecte; EcoLogits ne calcule, ne valide ni ne compense ces résultats.",
+            "Les taux de productivité et autres hypothèses versionnées proviennent de GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026; ils ne sont pas calibrés expérimentalement.",
+            "Les facteurs environnementaux conservent leurs références externes indépendamment des hypothèses de productivité et de collecte.",
+            "Les masses, filières, traitements ou facteurs manquants demeurent inconnus; les totaux incomplets ne sont pas ramenés à zéro.",
+        ],
+    };
+}
 const TOL = 1e-10;
 function assertNumber(n: number, label: string, max = Number.MAX_SAFE_INTEGER) { if (!Number.isFinite(n) || n < 0 || n > max)
     throw new Error(`Invalid ${label}`); }
@@ -310,7 +360,9 @@ export function solveAiCleanwalkGoalsV2(i: Input) {
     const optimal = eligible.reduce<Position | null>((best, p) => best === null || p.requiredPersonHours! < best.requiredPersonHours! || (p.requiredPersonHours === best.requiredPersonHours && Math.abs(p.percent - i.preferredPercent) < Math.abs(best.percent - i.preferredPercent)) ? p : best, null);
     const independent = Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'ACTIVE' ? solvePosition({ ...i, targets: Object.fromEntries(metrics.map(k => [k, k === m ? i.targets[k] : { mode: 'DISABLED' }])) as Input['targets'] }, i.preferredPercent) : null])) as Record<Metric, Position | null>;
     const factorVersions = [i.rateVersion, ...new Set([i.riskLitersPerButt, ...i.materials.flatMap(r => [r.carbonPerKgMpr, r.waterPerKgMpr, r.fossilEnergyPerKgMpr]), ...i.buttFlows.flatMap(r => [r.carbonPerTreatedButt, r.waterPerTreatedButt])].filter((f): f is Factor => f != null).map(f => `${f.id}@${f.version}`))];
-    return { scienceVersion: COLLECTION_SCIENCE_VERSION, factorVersions, scenarioInput: structuredClone(i), positions, selected: positions[i.preferredPercent], eligiblePercents: eligible.map(p => p.percent), optimal, independent, overallStatus: eligible.length ? 'HAS_FEASIBLE_POSITION' : positions.some(p => p.status === 'UNKNOWN' || p.status === 'NOT_FOUND') ? 'UNRESOLVED' : 'NO_FEASIBLE_POSITION' };
+    const selected = positions[i.preferredPercent];
+    const overallStatus = eligible.length ? 'HAS_FEASIBLE_POSITION' : positions.some(p => p.status === 'UNKNOWN' || p.status === 'NOT_FOUND') ? 'UNRESOLVED' : 'NO_FEASIBLE_POSITION';
+    return { scienceVersion: COLLECTION_SCIENCE_VERSION, factorVersions, scenarioInput: structuredClone(i), scientificTrace: buildScientificTrace(i, "TARGET_SOLVE", { selectedPercent: selected.percent, optimalPercent: optimal?.percent ?? null, status: overallStatus, selectedResult: selected }), positions, selected, eligiblePercents: eligible.map(p => p.percent), optimal, independent, overallStatus };
 }
 /** Fixed-mix, fixed-share budget scan. Does not claim a global discrete optimum. */
 export function maximizeCarbonInBudgetV2(i: Input) {
@@ -325,5 +377,6 @@ export function maximizeCarbonInBudgetV2(i: Input) {
     });
     const zero = project(i, i.preferredPercent, 0, 0);
     const optimal = [...positions, zero].filter(p => p.status === 'FEASIBLE_SCENARIO' && p.carbon?.total != null).reduce<Position | null>((best, p) => best === null || p.carbon!.total! > best.carbon!.total! || (p.carbon!.total === best.carbon!.total && p.requiredPersonHours! < best.requiredPersonHours!) ? p : best, null);
-    return { positions, optimal, selected: positions[i.preferredPercent], hasUnknownCarbonCandidates: positions.some(p => p.carbon?.total == null) };
+    const selected = positions[i.preferredPercent];
+    return { positions, optimal, selected, hasUnknownCarbonCandidates: positions.some(p => p.carbon?.total == null), scientificTrace: buildScientificTrace(i, "CARBON_BUDGET_SCAN", { selectedPercent: selected.percent, optimalPercent: optimal?.percent ?? null, status: selected.status, selectedResult: selected }) };
 }

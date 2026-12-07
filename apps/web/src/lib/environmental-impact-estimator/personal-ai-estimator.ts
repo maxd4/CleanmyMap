@@ -10,9 +10,11 @@ import {
 } from "./model-catalog";
 import {
   computeEcologitsCompatibleImpacts,
+  ECOLOGITS_METADATA,
   evaluateEcologitsMethodology,
   isEcologitsRequestGranularityQualified,
   type EcologitsUsageGranularity,
+  type EcologitsImpactsResult,
 } from "./ecologits-adapter";
 import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import {
@@ -136,7 +138,26 @@ export type PersonalAiFootprintEstimate = {
     ruleEvaluations: Array<{ id: string; status: "ENFORCED" | "NOT_APPLICABLE" | "UNVERIFIABLE_EXTERNAL"; reason: string }>;
   };
   methodologyTrace: { formula: string; sources: readonly string[]; date: string; version: string; limitations: readonly string[] };
+  scientificTrace: AiFootprintScientificTrace;
   methodologyNotes: string[];
+};
+
+export type AiFootprintScientificTrace = {
+  readonly schemaVersion: "ai-footprint-calculation-trace-v1";
+  readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
+  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "CLEANMYMAP_EQUIVALENCE" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
+  readonly qualification: "OBSERVED" | "DECLARED" | "DERIVED" | "ASSUMPTION" | "PROXY" | "NA";
+  readonly estimator: { readonly id: "personal-ai-estimator"; readonly version: string };
+  readonly physicalEngine: { readonly id: "ecologits-official-dag" | "cleanmymap-historical-fallback" | "mixed-per-request" | "none"; readonly packageVersion: string | null; readonly coreVersion: string | null; readonly sourceCommit: string | null };
+  readonly model: { readonly id: string | null; readonly name: string | null; readonly publisher: string | null; readonly version: string | null };
+  readonly architecture: { readonly type: string | null; readonly isReasoningModel: boolean | null; readonly evidence: string | null; readonly activeParametersBillion: number | null; readonly totalParametersBillion: number | null; readonly source: string | null; readonly notes: readonly string[] };
+  readonly usage: { readonly totalTokens: number | null; readonly inputTokens: number | null; readonly outputTokens: number | null; readonly cachedInputTokens: number | null; readonly uncachedInputTokens: number | null; readonly reasoningTokensIncludedInOutput: number | null; readonly granularity: EcologitsUsageGranularity | null; readonly requestCount: number | null; readonly energyScenario: EnergyScenario; readonly aggregation: { readonly qualification: "OBSERVED" | "ASSUMPTION" | null; readonly totalTokens: number; readonly inputTokens: number; readonly outputTokens: number; readonly cachedInputTokens: number | null; readonly reasoningTokensIncludedInOutput: number | null; readonly requestProfiles: readonly { readonly count: number; readonly inputTokens: number; readonly outputTokens: number; readonly cachedTokens?: number; readonly reasoningTokensIncluded?: number }[] } | null };
+  readonly infrastructure: { readonly executionEnvironment: ExecutionEnvironment; readonly region: ScientificFactorRegion; readonly pue: number | null; readonly pueApplied: boolean; readonly datacenterWueLitersPerKwhIt: number | null; readonly measuredEnergyKwh: number | null; readonly measurementBoundary: string | null; readonly measurementEvidence: string | null; readonly localWatts: number | null; readonly localIdleWatts: number | null; readonly localDurationSeconds: number | null; readonly batchSize: number | null; readonly quantizationBits: number | null; readonly gpuMemoryGb: number | null; readonly tokensPerSecond: number | null; readonly timeToFirstTokenSeconds: number | null; readonly durationSeconds: number | null };
+  readonly factors: readonly { readonly id: string; readonly version: string; readonly value: number | null; readonly unit: string; readonly source: string; readonly sourceUrls: readonly string[]; readonly proofStatus: string; readonly role: string }[];
+  readonly equations: readonly { readonly id: string; readonly expression: string; readonly indicators: readonly string[] }[];
+  readonly indicators: Readonly<Record<string, { readonly value: number | null; readonly unit: string; readonly method: AiFootprintScientificTrace["method"] | "UNAVAILABLE"; readonly attemptedMethod: AiFootprintScientificTrace["method"]; readonly qualification: AiFootprintScientificTrace["qualification"]; readonly factorIds: readonly string[] }>>;
+  readonly scenario: { readonly id: EnergyScenario; readonly interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL"; readonly alternatives: readonly EnergyScenario[] };
+  readonly limits: readonly string[];
 };
 
 const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
@@ -234,6 +255,7 @@ interface TextImpactsResult {
   totals: PersonalAiFootprintEstimate["physicalTotals"];
   textDiagnostic: EnvironmentalDataQualityDiagnostic;
   usedOfficialEcologitsFormula: boolean;
+  ecologitsCalculationTrace?: EcologitsImpactsResult["calculationTrace"];
 }
 
 function buildTextImpactsResult(params: {
@@ -242,6 +264,7 @@ function buildTextImpactsResult(params: {
   textDiagnostic: EnvironmentalDataQualityDiagnostic;
   methodologyNote: string;
   usedOfficialEcologitsFormula?: boolean;
+  ecologitsCalculationTrace?: EcologitsImpactsResult["calculationTrace"];
 }): TextImpactsResult {
   const { activityCount, totals, textDiagnostic, methodologyNote } = params;
   return {
@@ -254,6 +277,7 @@ function buildTextImpactsResult(params: {
     totals,
     textDiagnostic,
     usedOfficialEcologitsFormula: params.usedOfficialEcologitsFormula ?? false,
+    ecologitsCalculationTrace: params.ecologitsCalculationTrace,
   };
 }
 
@@ -404,6 +428,7 @@ function computeEcologitsModelTextImpacts(
     textDiagnostic: ecologitsImpacts.diagnostic,
     methodologyNote: `Architecture ${architectureScenario?.evidence ?? "catalogue"} (${architectureScenario?.activeParametersBillion ?? modelRecord?.architecture.activeParametersBillion}B paramètres actifs / ${architectureScenario?.totalParametersBillion ?? modelRecord?.architecture.totalParametersBillion}B totaux; source ${architectureScenario?.source ?? "catalogue CleanMyMap"}), évaluée sur ${outputTokens} tokens générés selon le DAG officiel EcoLogits v3.0.0.`,
     usedOfficialEcologitsFormula: ecologitsImpacts.isEcologitsCompliant,
+    ecologitsCalculationTrace: ecologitsImpacts.calculationTrace,
   });
 }
 
@@ -753,7 +778,7 @@ export function estimatePersonalAiFootprint(
   ];
 
   const { modelRecord, modelDetails, architectureScenario } = resolveModelContext(input, notes);
-  const { textModality, totals, textDiagnostic, usedOfficialEcologitsFormula } =
+  const { textModality, totals, textDiagnostic, usedOfficialEcologitsFormula, ecologitsCalculationTrace } =
     computeTextImpacts(input, modelRecord, architectureScenario, pue, region, scenario, executionEnv, notes);
   const { imageModality, audioModality, videoModality } = buildNonTextModalities(input);
 
@@ -848,6 +873,138 @@ export function estimatePersonalAiFootprint(
     hasTextActivity: (textModality.activityCount ?? 0) > 0,
   });
 
+  const method: AiFootprintScientificTrace["method"] = textDiagnostic === "MEASURED" || textDiagnostic === "DECLARED"
+    ? "MEASURED"
+    : usedOfficialEcologitsFormula
+      ? architectureScenario?.evidence === "VALIDATED_EQUIVALENCE"
+        ? "CLEANMYMAP_EQUIVALENCE"
+        : architectureScenario?.evidence === "ECOLOGITS_ESTIMATE" || architectureScenario?.evidence === "CMM_HYPOTHESIS"
+          ? "ECOLOGITS_ESTIMATED_ARCHITECTURE"
+          : "ECOLOGITS_DOCUMENTED_ARCHITECTURE"
+      : totals.itEnergyKwh !== null || totals.localWallEnergyKwh != null
+        ? "GENERIC_FALLBACK"
+        : "UNAVAILABLE";
+  const qualification: AiFootprintScientificTrace["qualification"] = textDiagnostic === "MEASURED" ? "OBSERVED"
+    : textDiagnostic === "DECLARED" ? "DECLARED"
+      : textDiagnostic === "DOCUMENTED_MODEL" ? "DERIVED"
+        : textDiagnostic === "PROXY_SCENARIO" ? "PROXY" : "NA";
+  const architectureUsed = architectureScenario ?? (modelRecord &&
+    typeof modelRecord.architecture.activeParametersBillion === "number" &&
+    typeof modelRecord.architecture.totalParametersBillion === "number"
+    ? {
+      activeParametersBillion: modelRecord.architecture.activeParametersBillion,
+      totalParametersBillion: modelRecord.architecture.totalParametersBillion,
+      evidence: "EXTERNAL_DOCUMENTED" as const,
+      source: modelRecord.verifiableSources[0] ?? "catalogue historique CleanMyMap",
+      notes: [],
+    }
+    : undefined);
+  const factors: AiFootprintScientificTrace["factors"][number][] = [];
+  const addFactor = (id: string, role: string, fallbackValue?: number) => {
+    const record = getScientificFactor(id);
+    factors.push({
+      id: record.id, version: record.version, value: record.value ?? fallbackValue ?? null,
+      unit: record.unit, source: record.source, sourceUrls: record.sourceUrls,
+      proofStatus: record.value === null && fallbackValue !== undefined ? "ASSUMPTION" : record.proofStatus, role,
+    });
+  };
+  if (ecologitsCalculationTrace) {
+    for (const factor of ecologitsCalculationTrace.factors) {
+      factors.push({ ...factor, sourceUrls: [factor.source], proofStatus: factor.value === null ? "NA" : "DERIVED" });
+    }
+  } else {
+    if (method === "GENERIC_FALLBACK" && textModality.activityCount !== null) {
+      const genericFactorId = scenario === "low" ? "ai-inference-energy-scenario-low-v1" : scenario === "high" ? "ai-inference-energy-scenario-high-v1" : "ai-inference-energy-scenario-central-v1";
+      addFactor(genericFactorId, "generic_fallback_it_energy_kwh_per_million_tokens", 0.30);
+      addFactor("ai-partial-lca-overhead-v1", "partial_lca_overhead_fraction", 0.30);
+    }
+    const gridFactor = resolveElectricityFactorForRegion(region, input.electricityFactorId);
+    if (gridFactor) addFactor(gridFactor.id, "operational_grid_gwp_kgco2e_per_kwh");
+    if (region === "US") addFactor("water-indirect-datacenter-us-2024", "indirect_grid_water_l_per_kwh");
+    if (typeof input.datacenterWue === "number") factors.push({ id: "declared-datacenter-wue", version: "input-v1", value: input.datacenterWue, unit: "L/kWh_IT", source: "Entrée de simulation", sourceUrls: [], proofStatus: "DECLARED", role: "direct_site_water_l_per_kwh_it" });
+  }
+  const factorIds = (roles: string | readonly string[]) => {
+    const acceptedRoles = new Set(typeof roles === "string" ? [roles] : roles);
+    return factors.filter((factor) => acceptedRoles.has(factor.role)).map((factor) => factor.id);
+  };
+  const indicatorMap = {
+    itEnergyKwh: [totals.itEnergyKwh, "kWh", "electricity_energy"],
+    facilityEnergyKwh: [totals.facilityEnergyKwh, "kWh", "electricity_energy"],
+    localWallEnergyKwh: [totals.localWallEnergyKwh ?? null, "kWh", "electricity_energy"],
+    localIncrementalEnergyKwh: [totals.localIncrementalEnergyKwh ?? null, "kWh", "electricity_energy"],
+    operationalKgCo2e: [totals.operationalKgCo2e, "kgCO₂e", "operational_grid_gwp_kgco2e_per_kwh"],
+    embodiedKgCo2e: [totals.embodiedKgCo2e, "kgCO₂e", "embodied_gwp"],
+    partialLcaKgCo2e: [totals.partialLcaKgCo2e, "kgCO₂e", ["partial_lca_overhead_fraction", "operational_grid_gwp_kgco2e_per_kwh"]],
+    directWaterLiters: [totals.directWaterLiters, "L", "direct_site_water_l_per_kwh_it"],
+    indirectWaterLiters: [totals.indirectWaterLiters, "L", "indirect_grid_water_l_per_kwh"],
+    totalWaterLiters: [totals.totalWaterLiters, "L", ["direct_site_water_l_per_kwh_it", "indirect_grid_water_l_per_kwh"]],
+    primaryEnergyMj: [totals.primaryEnergyMj ?? null, "MJ", "embodied_primary_energy"],
+    abioticDepletionKgSbEq: [totals.abioticDepletionKgSbEq ?? null, "kgSb-eq", "embodied_abiotic_depletion"],
+  } as const;
+  const equations: AiFootprintScientificTrace["equations"][number][] = [];
+  if (method === "ECOLOGITS_DOCUMENTED_ARCHITECTURE" || method === "ECOLOGITS_ESTIMATED_ARCHITECTURE" || method === "CLEANMYMAP_EQUIVALENCE") {
+    equations.push({ id: "ecologits-official-dag-v3", expression: "EcoLogits computeLlmImpactsDag(parameters architecture, outputTokenCount, latency/TPS, PUE, WUE, grid factors, batch, quantization, GPU memory); modelled GPU + server energy; embodied server/GPU impacts amortized by the installed DAG.", indicators: Object.keys(indicatorMap) });
+  } else if (method === "GENERIC_FALLBACK") {
+    equations.push({ id: "cmm-generic-token-energy-v1", expression: "E_IT = total tokens / 1,000,000 × selected kWh/million-token factor; E_site = E_IT × PUE; operational GWP = E_site × regional grid factor; partial LCA = operational GWP × (1 + overhead).", indicators: ["itEnergyKwh", "facilityEnergyKwh", "operationalKgCo2e", "partialLcaKgCo2e"] });
+  } else if (method === "MEASURED") {
+    equations.push({ id: "qualified-energy-measurement-v1", expression: "Measured energy is retained at its declared boundary; cloud IT energy × PUE gives site energy only when boundary is IT; regional impacts use the applicable registry factor.", indicators: Object.keys(indicatorMap) });
+  }
+  const scientificTrace: AiFootprintScientificTrace = {
+    schemaVersion: "ai-footprint-calculation-trace-v1",
+    chain: "AI_ENVIRONMENTAL_FOOTPRINT",
+    method,
+    qualification,
+    estimator: { id: "personal-ai-estimator", version: "personal-ai-estimator-2026.11-v4" },
+    physicalEngine: { id: usedOfficialEcologitsFormula ? "ecologits-official-dag" : method === "GENERIC_FALLBACK" ? "cleanmymap-historical-fallback" : "none", packageVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.version : null, coreVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.coreVersion : null, sourceCommit: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.sourceCommit : null },
+    model: { id: input.modelId ?? null, name: modelRecord?.name ?? null, publisher: modelRecord?.publisher ?? null, version: modelRecord?.version ?? null },
+    architecture: { type: modelRecord?.architecture.type ?? null, isReasoningModel: modelRecord?.architecture.isReasoningModel ?? null, evidence: architectureUsed?.evidence ?? null, activeParametersBillion: architectureUsed?.activeParametersBillion ?? null, totalParametersBillion: architectureUsed?.totalParametersBillion ?? null, source: architectureUsed?.source ?? null, notes: architectureUsed?.notes ?? [] },
+    usage: {
+      totalTokens: input.textUsage?.totalTokens ?? textModality.activityCount,
+      inputTokens: input.textUsage?.inputTokens ?? null,
+      outputTokens: input.textUsage?.outputTokens ?? null,
+      cachedInputTokens: input.textUsage?.cachedTokens ?? null,
+      uncachedInputTokens: typeof input.textUsage?.inputTokens === "number" ? input.textUsage.inputTokens - (input.textUsage.cachedTokens ?? 0) : null,
+      reasoningTokensIncludedInOutput: input.textUsage?.reasoningTokensIncluded ?? null,
+      granularity: input.textUsage?.granularity ?? null,
+      requestCount: input.requestCount ?? null,
+      energyScenario: scenario,
+      aggregation: null,
+    },
+    infrastructure: {
+      executionEnvironment: executionEnv, region, pue: pue ?? null, pueApplied: executionEnv === "cloud_api" && totals.itEnergyKwh !== null && totals.facilityEnergyKwh !== null,
+      datacenterWueLitersPerKwhIt: input.datacenterWue ?? null,
+      measuredEnergyKwh: input.energyMeasurement?.kwh ?? input.measuredEnergyKwh ?? null,
+      measurementBoundary: input.energyMeasurement?.boundary ?? null,
+      measurementEvidence: input.energyMeasurement?.evidence ?? null,
+      localWatts: input.localPower?.watts ?? null, localIdleWatts: input.localPower?.idleWatts ?? null,
+      localDurationSeconds: input.localPower?.durationSeconds ?? null,
+      batchSize: ecologitsCalculationTrace?.deployment.batchSize ?? input.batchSize ?? null,
+      quantizationBits: ecologitsCalculationTrace?.deployment.quantizationBits ?? null,
+      gpuMemoryGb: ecologitsCalculationTrace?.deployment.gpuMemoryGb ?? null,
+      tokensPerSecond: input.tps ?? null, timeToFirstTokenSeconds: input.ttftSeconds ?? null,
+      durationSeconds: input.measuredDurationSeconds ?? null,
+    },
+    factors,
+    equations,
+    indicators: Object.fromEntries(Object.entries(indicatorMap).map(([id, [value, unit, role]]) => ({
+      id,
+      value,
+      unit,
+      method: value == null ? "UNAVAILABLE" : method,
+      attemptedMethod: method,
+      qualification: value == null ? "NA" : qualification,
+      factorIds: factorIds(role),
+    })).map(({ id, ...row }) => [id, row])),
+    scenario: { id: scenario, interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL", alternatives: ["low", "central", "high"] },
+    limits: [
+      "Cette trace décrit uniquement la chaîne d'empreinte environnementale IA; elle ne contient aucune hypothèse de collecte.",
+      "Les valeurs nulles sont indisponibles physiquement, jamais des zéros.",
+      ...(usedOfficialEcologitsFormula ? ["Le DAG officiel EcoLogits calcule les impacts physiques de l'inférence; les tokens d'entrée, cache et raisonnement sont consignés comme données de qualification et ne deviennent pas des multiplicateurs non documentés."] : []),
+      ...(method === "GENERIC_FALLBACK" ? ["Les facteurs génériques CleanMyMap ne sont pas des paramètres EcoLogits et ne décrivent pas une architecture de modèle."] : []),
+      ...(qualification === "PROXY" ? ["Cette sortie est une sensibilité hypothétique et non un intervalle de confiance statistique."] : []),
+    ],
+  };
+
   return {
     accountingScope: "PERSONAL_AI_USAGE",
     version: "personal-ai-estimator-2026.11-v4",
@@ -870,6 +1027,7 @@ export function estimatePersonalAiFootprint(
     modalityCoverage,
     antiDoubleCountingCompliance,
     methodologyTrace,
+    scientificTrace,
     methodologyNotes: notes,
   };
 }

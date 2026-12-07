@@ -14,6 +14,7 @@ import {
 } from "@/lib/environmental-impact-estimator/ai-cleanwalk-goal-solver-v2";
 import {
   collectionScenario,
+  COLLECTION_ASSUMPTIONS_PROVENANCE,
   COLLECTION_ASSUMPTIONS_VERSION,
   type ScenarioLevel,
 } from "@/lib/environmental-impact-estimator/collection-scenario-parameters";
@@ -183,6 +184,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       wasteRate: assumptions.wasteRate,
       buttRate: assumptions.buttRate,
       rateVersion: COLLECTION_ASSUMPTIONS_VERSION,
+      scientificContext: { scenarioLevel: level, provenance: COLLECTION_ASSUMPTIONS_PROVENANCE },
       preferredPercent,
       maxPersonHours: cap,
       riskLitersPerButt: factors.risk,
@@ -195,10 +197,10 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       const budgetInput: Input = { ...input, targets: { carbon: { mode: "DISABLED" }, water: { mode: "DISABLED" }, butts: { mode: "DISABLED" } } };
       const budget = maximizeCarbonInBudgetV2(budgetInput);
       const solved = solveAiCleanwalkGoalsV2(input);
-      return { selected: budget.selected, optimal: budget.optimal, independent: solved.independent, overallStatus: budget.selected.status };
+      return { selected: budget.selected, optimal: budget.optimal, independent: solved.independent, overallStatus: budget.selected.status, scientificTrace: budget.scientificTrace };
     }
     const solved = solveAiCleanwalkGoalsV2(input);
-    return { selected: solved.selected, optimal: solved.optimal, independent: solved.independent, overallStatus: solved.overallStatus };
+    return { selected: solved.selected, optimal: solved.optimal, independent: solved.independent, overallStatus: solved.overallStatus, scientificTrace: solved.scientificTrace };
   }, [input, optimizationMode]);
 
   const number = (value: number | null | undefined, digits = 2) => value == null ? "NA" : new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: digits }).format(value);
@@ -235,6 +237,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       {result.optimal ? <><h4 className="mt-4 font-bold text-slate-900">{words.optimal} · {result.optimal.percent} %</h4>{renderPosition(result.optimal)}</> : null}
       <dl className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-3"><div><dt className="font-semibold">CO₂e indépendant</dt><dd>{independentStatus("carbon", result.independent.carbon?.status)}</dd></div><div><dt className="font-semibold">Eau indépendante</dt><dd>{independentStatus("water", result.independent.water?.status)}</dd></div><div><dt className="font-semibold">Mégots indépendants</dt><dd>{independentStatus("butts", result.independent.butts?.status)}</dd></div></dl>
     </> : null}
+    {result ? <details className="mt-4 rounded-lg border border-slate-200 bg-white p-3"><summary className="cursor-pointer font-semibold text-slate-900">Trace scientifique reproductible · collecte V2</summary><p className="mt-2 text-xs text-slate-600">Chaîne de collecte indépendante; aucun impact ni validation EcoLogits n’est utilisé. Les taux historiques restent des hypothèses non calibrées.</p><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs text-slate-700">{JSON.stringify(result.scientificTrace, null, 2)}</pre></details> : null}
     <p className="mt-4 text-xs text-slate-600">{words.caveat}</p>
   </CmmCard>;
 }

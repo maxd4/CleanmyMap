@@ -261,6 +261,15 @@ export type EcologitsImpactsResult = {
   notes: string[];
   /** Avertissements méthodologiques */
   warnings: string[];
+  /** Exactes entrées et valeurs de déploiement remises au DAG officiel lors de cette exécution. */
+  calculationTrace?: {
+    readonly engine: typeof ECOLOGITS_METADATA;
+    readonly architecture: { readonly activeParametersBillion: number; readonly totalParametersBillion: number; readonly qualification: EcologitsComputationParams["architectureQualification"] | "ECOLOGITS_EXACT"; readonly source: string | null };
+    readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly cachedTokens: number; readonly reasoningTokensIncluded: number | null; readonly usageGranularity: EcologitsUsageGranularity | null; readonly requestCount: number | null };
+    readonly deployment: { readonly pue: number; readonly batchSize: number; readonly quantizationBits: number; readonly gpuMemoryGb: number; readonly datacenterWue: number | null; readonly region: ScientificFactorRegion | string | null; readonly durationSeconds: number | null; readonly tokensPerSecond: number | null; readonly timeToFirstTokenSeconds: number | null; readonly gpuCount: number; readonly modelRequiredMemoryGb: number; readonly generationLatencySeconds: number; readonly serverEnergyKwh: number };
+    readonly factors: readonly { readonly id: string; readonly version: string; readonly value: number | null; readonly unit: string; readonly source: string; readonly role: string }[];
+    readonly dagOutputs: { readonly itEnergyKwh: number; readonly facilityEnergyKwh: number; readonly operationalGwpKgCo2e: number | null; readonly embodiedGwpKgCo2e: number; readonly directWaterLiters: number | null; readonly indirectWaterLiters: number | null; readonly embodiedAdpeKgSbEq: number; readonly embodiedPeMj: number };
+  };
 };
 
 function buildNotCalculableResult(
@@ -625,6 +634,14 @@ export function computeEcologitsCompatibleImpacts(
       : "DOCUMENTED_MODEL"
     : "NOT_CALCULABLE";
 
+  const factorTrace = [
+    electricityFactor ? { id: electricityFactor.id, version: electricityFactor.version, value: electricityFactor.value, unit: electricityFactor.unit, source: electricityFactor.source, role: "operational_grid_gwp" } : null,
+    usWaterFactor ? { id: usWaterFactor.id, version: usWaterFactor.version, value: usWaterFactor.value, unit: usWaterFactor.unit, source: usWaterFactor.source, role: "indirect_grid_water" } : null,
+    hasDirectWue ? { id: "declared-datacenter-wue", version: "input-v1", value: params.datacenterWue!, unit: "L/kWh_IT", source: "Entrée de simulation", role: "direct_site_water" } : null,
+    { id: "ecologits-usage-adpe-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "kgSb-eq/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_adpe_zero_by_adapter_contract" },
+    { id: "ecologits-usage-primary-energy-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "MJ/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_primary_energy_zero_by_adapter_contract" },
+  ].filter((factor): factor is NonNullable<typeof factor> => factor !== null);
+
   return {
     isEcologitsCompliant: true,
     gpuRequiredCount: raw.gpuRequiredCount,
@@ -642,5 +659,45 @@ export function computeEcologitsCompatibleImpacts(
     diagnostic,
     notes,
     warnings,
+    calculationTrace: {
+      engine: ECOLOGITS_METADATA,
+      architecture: {
+        activeParametersBillion: activeBillion,
+        totalParametersBillion: totalBillion,
+        qualification: params.architectureQualification ?? (params.model?.ecologitsReference ? "ECOLOGITS_EXACT" : "EXTERNAL_DOCUMENTED"),
+        source: params.model?.verifiableSources[0] ?? params.model?.ecologitsReference?.name ?? null,
+      },
+      usage: {
+        inputTokens,
+        outputTokens,
+        cachedTokens,
+        reasoningTokensIncluded: params.reasoningTokensIncluded ?? null,
+        usageGranularity: params.usageGranularity ?? null,
+        requestCount: params.requestCount ?? null,
+      },
+      deployment: {
+        pue, batchSize, quantizationBits, gpuMemoryGb,
+        datacenterWue: hasDirectWue ? params.datacenterWue! : null,
+        region: params.region ?? null,
+        durationSeconds: params.durationSeconds ?? null,
+        tokensPerSecond: params.tps ?? null,
+        timeToFirstTokenSeconds: params.ttft ?? null,
+        gpuCount: raw.gpuRequiredCount,
+        modelRequiredMemoryGb: roundPhysicalOutput(raw.modelRequiredMemoryGb),
+        generationLatencySeconds: roundPhysicalOutput(raw.generationLatencySeconds),
+        serverEnergyKwh: roundPhysicalOutput(raw.serverEnergyKwh),
+      },
+      factors: factorTrace,
+      dagOutputs: {
+        itEnergyKwh: roundPhysicalOutput(raw.requestItEnergyKwh),
+        facilityEnergyKwh: roundPhysicalOutput(raw.requestEnergyKwh),
+        operationalGwpKgCo2e,
+        embodiedGwpKgCo2e,
+        directWaterLiters,
+        indirectWaterLiters,
+        embodiedAdpeKgSbEq: round12(raw.embodiedAdpeKgSbEq),
+        embodiedPeMj: roundPhysicalOutput(raw.embodiedPeMj),
+      },
+    },
   };
 }

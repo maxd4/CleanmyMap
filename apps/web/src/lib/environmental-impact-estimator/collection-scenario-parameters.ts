@@ -13,7 +13,8 @@ export type Assumption = Readonly<{
     scope: string;
     sources: readonly string[];
 }>;
-const provenance = 'Inventé par GPT 6.2 sol élevé | 2026-12-04 | HYPOTHESIS/PROXY | non calibré';
+export const COLLECTION_ASSUMPTIONS_PROVENANCE = 'Hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé | 2026-12-04 | HYPOTHESIS/PROXY | non calibré expérimentalement';
+const provenance = COLLECTION_ASSUMPTIONS_PROVENANCE;
 const base = { version: COLLECTION_ASSUMPTIONS_VERSION, provenance } as const;
 export const COLLECTION_ASSUMPTIONS = {
     wasteRate: { ...base, id: 'waste-rate', unit: 'kg/person-hour', low: 2, central: 5, high: 9.9, solidity: 2, scope: 'Déchets hors mégots, temps effectivement affecté; 9.9 est un proxy historique, pas un maximum.', sources: ['documentation/product/SCIENTIFIC_PROTOCOL.md', 'documentation/specs/empreinte-ia/SPECIFICATIONS_PLAN/19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md'] },

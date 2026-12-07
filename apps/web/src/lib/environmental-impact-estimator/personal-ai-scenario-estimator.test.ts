@@ -38,12 +38,18 @@ describe("personal-ai-scenario-estimator", () => {
       expect(results.low.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.high.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
+      expect(results.low.scientificTrace.chain).toBe("AI_ENVIRONMENTAL_FOOTPRINT");
+      expect(results.low.scientificTrace.usage.aggregation?.totalTokens).toBe(15_000_000_000);
+      expect(results.low.scientificTrace.usage.aggregation?.requestProfiles).toEqual(usageProfile.profiles);
+      expect(results.central.scientificTrace.architecture.source).toBe(architectures.central?.source ?? null);
+      expect(results.central.scientificTrace.scenario.id).toBe("central");
       if (hosting.region === "UNKNOWN") {
         expect(results.low.physicalTotals.operationalKgCo2e).toBeNull();
         expect(results.low.physicalTotals.indirectWaterLiters).toBeNull();
       }
     }
     expect(result.cases[0]?.results.central.methodologyNotes.join(" ")).toContain("scénario générique historique");
+    expect(result.scientificTrace).toMatchObject({ schemaVersion: "ai-footprint-scenario-matrix-trace-v1", chain: "AI_ENVIRONMENTAL_FOOTPRINT", comparableModelWeighting: "NONE_UNLESS_DOCUMENTED" });
   });
 
   it("uses documented external architecture ahead of the generic fallback", () => {
@@ -62,6 +68,10 @@ describe("personal-ai-scenario-estimator", () => {
       evidence: "EXTERNAL_DOCUMENTED",
     });
     expect(scenario.results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
+    expect(scenario.results.central.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
+    expect(scenario.results.central.scientificTrace.physicalEngine.id).toBe("ecologits-official-dag");
+    expect(scenario.results.central.scientificTrace.factors.length).toBeGreaterThan(0);
+    expect(scenario.results.central.scientificTrace.infrastructure.gpuMemoryGb).not.toBeNull();
     expect(scenario.results.central.physicalTotals.operationalKgCo2e).toBeNull();
   });
 
@@ -75,6 +85,10 @@ describe("personal-ai-scenario-estimator", () => {
     const exact = estimatePersonalAiScenarioMatrix({ input });
     expect(exact.cases[0]!.architectures.central).toMatchObject({ evidence: "ECOLOGITS_EXACT", activeParametersBillion: 5.1, totalParametersBillion: 117 });
     expect(exact.cases[0]!.results.low.physicalTotals.facilityEnergyKwh).toBe(exact.cases[0]!.results.high.physicalTotals.facilityEnergyKwh);
+    expect(exact.cases[0]!.results.central.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
+    expect(exact.cases[0]!.results.central.scientificTrace.physicalEngine).toMatchObject({ id: "ecologits-official-dag", packageVersion: "3.0.0" });
+    expect(exact.cases[0]!.results.central.scientificTrace.infrastructure).toMatchObject({ batchSize: 64, quantizationBits: 16, gpuMemoryGb: 80 });
+    expect(exact.cases[0]!.results.central.scientificTrace.factors.some((factor) => factor.role === "usage_adpe_zero_by_adapter_contract")).toBe(true);
 
     const highEffort = estimatePersonalAiScenarioMatrix({
       input: { ...input, modelId: "openai/gpt-6-luna" },
@@ -130,5 +144,19 @@ describe("personal-ai-scenario-estimator", () => {
     expect(result.cases[0]!.architectures.central).toBeNull();
     expect(result.cases[0]!.results.central.physicalTotals.facilityEnergyKwh).toBeCloseTo(0.345, 3);
     expect(result.limits.join(" ")).toContain("aucun chiffre n'est activé");
+  });
+
+  it("keeps per-request aggregation inputs and changes both the impact and trace when a profile changes", () => {
+    const input = { modelId: "gpt-oss-120b", executionEnvironment: "cloud_api" as const, region: "UNKNOWN" as const };
+    const hostingScenarios = [{ id: "unknown-host", region: "UNKNOWN" as const, pue: 1.15, qualification: "ASSUMPTION" as const, source: "fixture hosting" }];
+    const lowOutput = estimatePersonalAiScenarioMatrix({ input, hostingScenarios, requestProfiles: [{ count: 1, inputTokens: 1_000, outputTokens: 100, cachedTokens: 250, reasoningTokensIncluded: 20, qualification: "OBSERVED" }] });
+    const highOutput = estimatePersonalAiScenarioMatrix({ input, hostingScenarios, requestProfiles: [{ count: 1, inputTokens: 1_000, outputTokens: 200, cachedTokens: 250, reasoningTokensIncluded: 20, qualification: "OBSERVED" }] });
+    const lowCase = lowOutput.cases[0]!;
+    const highCase = highOutput.cases[0]!;
+    expect(highCase.results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(lowCase.results.central.physicalTotals.facilityEnergyKwh!);
+    expect(lowCase.results.central.scientificTrace.usage.aggregation?.requestProfiles[0]).toMatchObject({ count: 1, inputTokens: 1_000, outputTokens: 100, cachedTokens: 250, reasoningTokensIncluded: 20 });
+    expect(highCase.results.central.scientificTrace.usage.outputTokens).toBe(200);
+    expect(lowCase.results.central.scientificTrace.architecture.activeParametersBillion).toBe(5.1);
+    expect(lowCase.results.central.scientificTrace.scenario.id).toBe("central");
   });
 });
