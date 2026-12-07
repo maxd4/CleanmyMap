@@ -9,6 +9,11 @@ const openAiUsageFixture = {
 };
 
 test("authenticated user saves and manages a private chatbot scenario without token values", async ({ page }) => {
+  let quickSaveStatus: number | null = null;
+  page.on("response", (response) => {
+    const request = response.request();
+    if (new URL(response.url()).pathname === "/api/personal-ai/declarations" && request.method() === "POST") quickSaveStatus = response.status();
+  });
   await page.goto("/learn/empreinte-ia");
   await dismissRejectedCookieBanner(page);
   await page.getByLabel("Chatbot").selectOption("CHATGPT");
@@ -22,8 +27,13 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await expect(page.getByRole("button", { name: "Enregistrer mon scénario" })).toBeVisible();
   await page.getByRole("button", { name: "Enregistrer mon scénario" }).click();
   await expect(page.getByText("Scénario enregistré dans votre espace privé comme activité déclarée.", { exact: true })).toBeVisible();
+  expect(quickSaveStatus, "The quick scenario must be accepted by the authenticated declarations API.").toBe(201);
+  const declarationsResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/declarations" && response.request().method() === "GET");
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
+  const declarationsPayload = await (await declarationsResponse).json() as { items: Array<{ declaration?: { quickScenario?: { chatbot?: string } | null } }> };
+  const chatScenario = declarationsPayload.items.find((row) => row.declaration?.quickScenario?.chatbot === "CHATGPT");
+  expect(chatScenario, `The saved ChatGPT scenario must be returned by the declarations API (rows=${declarationsPayload.items.length}, saveStatus=${quickSaveStatus}).`).toBeDefined();
   let item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
   await expect(item).toContainText("Active");
 
@@ -50,8 +60,20 @@ test("authenticated user saves, edits, excludes, reactivates and deletes only pe
   await page.getByLabel("Tokens d’entrée déclarés").fill("42000");
   await page.getByLabel("Tokens de sortie visibles").fill("5000");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
+  let declarationSaveStatus: number | null = null;
+  page.on("response", (response) => {
+    const request = response.request();
+    if (new URL(response.url()).pathname === "/api/personal-ai/declarations" && request.method() === "POST") declarationSaveStatus = response.status();
+  });
   await page.getByRole("button", { name: "Enregistrer dans mon espace privé" }).click();
-  await expect(page.getByText("Déclaration enregistrée dans votre espace privé.", { exact: true })).toBeVisible();
+  const saveSuccess = page.getByText("Déclaration enregistrée dans votre espace privé.", { exact: true });
+  const saveFailure = page.getByRole("alert");
+  await expect.poll(async () => await saveSuccess.isVisible().catch(() => false) || await saveFailure.isVisible().catch(() => false)).toBe(true);
+  if (!await saveSuccess.isVisible()) {
+    const safeAlert = (await saveFailure.allTextContents()).join(" ").replace(/\s+/g, " ").trim().slice(0, 180);
+    throw new Error(`Personal AI declaration save failed (HTTP ${declarationSaveStatus ?? "no response"}; alert=${safeAlert || "none"}).`);
+  }
+  expect(declarationSaveStatus, "The manual declaration must be accepted by the authenticated declarations API.").toBe(201);
   const item = page.getByTestId("personal-ai-declaration-row").first();
   await expect(item).toBeVisible();
 
