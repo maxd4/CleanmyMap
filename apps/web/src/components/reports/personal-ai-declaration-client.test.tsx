@@ -44,7 +44,7 @@ describe("personal AI declaration client", () => {
     const accountAResponse = new Promise<Response>((resolve) => { resolveA = resolve; });
     const row = (id: string) => ({
       id, status: "ACTIVE", declaration: { provider: "OPENAI", source: "MANUAL", periodStartUtc: null, periodEndUtc: null },
-      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
+      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" }, scientificTrace: { method: "GENERIC_FALLBACK", model: { id: "historical-model" } } },
       created_at: "2026-11-22T00:00:00.000Z",
     });
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
@@ -59,6 +59,7 @@ describe("personal AI declaration client", () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-b" } });
     await act(async () => { root.render(<PersonalAiDeclarationClient />); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(container.querySelector('[data-declaration-id="account-b-private"]')).toBeTruthy();
+    expect(container.querySelector('[data-declaration-id="account-b-private"]')?.textContent).toContain("Repli générique CleanMyMap");
     resolveA(new Response(JSON.stringify({ items: [row("account-a-private")], hasMore: false }), { status: 200 }));
     await act(async () => { await accountAResponse; await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(container.querySelector('[data-declaration-id="account-a-private"]')).toBeNull();
@@ -104,9 +105,13 @@ describe("personal AI declaration client", () => {
     expect(personalAiDeclarationSchema.safeParse(createBody).success).toBe(true);
     expect(createBody).not.toHaveProperty("normalizationVersion");
     expect(createBody.tokens).not.toHaveProperty("logicalTotal");
+    expect(container.textContent).toContain("Trace structurée complète");
+    expect(container.textContent).toContain("Hypothèses et méthode de calcul");
 
     const row = container.querySelector('[data-declaration-id="declaration-1"]');
     expect(row).toBeTruthy();
+    expect(row!.textContent).toContain("Trace scientifique du snapshot enregistré");
+    expect(row!.textContent).toContain("Trace structurée complète");
     await click([...row!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
     const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification");
     expect(saveEdit).toBeTruthy();
@@ -205,6 +210,28 @@ describe("personal AI declaration client", () => {
     expect(container.textContent).toContain("Émissions opérationnelles");
     expect(container.textContent).toContain("Épuisement des ressources");
     expect((globalThis.fetch as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+  });
+
+  it("renders the saved snapshot trace after the temporary scenario matrix is cleared", async () => {
+    let stored: Record<string, unknown> | null = null;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const method = init.method ?? "GET";
+      if (String(input) === "/api/personal-ai/declarations?limit=50") return new Response(JSON.stringify({ items: stored ? [stored] : [], hasMore: false }), { status: 200 });
+      const declaration = parsePersonalAiDeclaration(JSON.parse(String(init.body)));
+      const snapshot = calculatePersonalAiDeclaration(declaration).snapshot;
+      stored = { id: "snapshot-trace", status: "ACTIVE", declaration, snapshot, created_at: "2026-12-07T00:00:00.000Z" };
+      return new Response(JSON.stringify({ item: stored }), { status: method === "POST" ? 201 : 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient locale="en" />);
+
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+    expect(container.textContent).toContain("Scientific trace of the saved snapshot");
+    const savedRow = container.querySelector('[data-declaration-id="snapshot-trace"]');
+    expect(savedRow?.textContent).toContain("Complete structured trace");
+    expect(savedRow?.textContent).toContain("Operational emissions");
+    expect(savedRow?.textContent).toContain("Unavailable (NA)");
   });
 
   it("round-trips the chosen 15-billion-token profile through server save and edit", async () => {

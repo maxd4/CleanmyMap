@@ -15,27 +15,32 @@ const rows = [
   ["Épuisement des ressources", "abioticDepletionKgSbEq", "kg Sb eq"],
 ] as const;
 
-function amount(value: number | null | undefined): string {
-  return value == null ? "Indisponible (NA)" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
+function amount(value: number | null | undefined, isFrench: boolean): string {
+  return value == null ? (isFrench ? "Indisponible (NA)" : "Unavailable (NA)") : new Intl.NumberFormat(isFrench ? "fr-FR" : "en-US", { maximumFractionDigits: 6 }).format(value);
 }
 
-function evidenceLabel(evidence: string | undefined, measured: boolean): string {
-  if (measured) return "Mesure énergétique qualifiée";
+function evidenceLabel(evidence: string | undefined, measured: boolean, isFrench: boolean): string {
+  if (measured) return isFrench ? "Mesure énergétique qualifiée" : "Qualified energy measurement";
   switch (evidence) {
-    case "ECOLOGITS_EXACT": return "Architecture exacte EcoLogits";
-    case "EXTERNAL_DOCUMENTED": return "Architecture documentée par source externe";
-    case "ECOLOGITS_ESTIMATE": return "Estimation d’architecture EcoLogits";
-    case "CMM_HYPOTHESIS": return "Hypothèse CleanMyMap";
-    case "VALIDATED_EQUIVALENCE": return "Équivalence CleanMyMap validée";
-    default: return "Scénario générique historique";
+    case "ECOLOGITS_EXACT": return isFrench ? "Architecture exacte EcoLogits" : "Exact EcoLogits architecture";
+    case "EXTERNAL_DOCUMENTED": return isFrench ? "Architecture documentée par source externe" : "Architecture documented by an external source";
+    case "ECOLOGITS_ESTIMATE": return isFrench ? "Estimation d’architecture EcoLogits" : "EcoLogits architecture estimate";
+    case "CMM_HYPOTHESIS": return isFrench ? "Hypothèse CleanMyMap" : "CleanMyMap hypothesis";
+    case "VALIDATED_EQUIVALENCE": return isFrench ? "Équivalence CleanMyMap validée" : "Validated CleanMyMap equivalence";
+    default: return isFrench ? "Scénario générique historique" : "Historical generic scenario";
   }
 }
 
-export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfileChange, hostingId }: {
+function isHttpUrl(value: string): boolean {
+  try { const url = new URL(value); return (url.protocol === "http:" || url.protocol === "https:") && !/\s/.test(value) && Boolean(url.hostname); } catch { return false; }
+}
+
+export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfileChange, hostingId, isFrench = true }: {
   matrix: PersonalAiScenarioMatrix;
   selectedProfileId: string;
   onProfileChange: (profileId: string) => void;
   hostingId?: string;
+  isFrench?: boolean;
 }) {
   const scenarios = matrix.cases.filter((item) => item.hosting.id === (hostingId ?? matrix.cases[0]?.hosting.id));
   const scenario = scenarios.find((item) => item.usageProfile.id === selectedProfileId) ?? scenarios[0];
@@ -54,31 +59,49 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
   ].filter((source): source is string => Boolean(source)))];
   const notes = [...new Set(entries.flatMap((key) => scenario.results[key].methodologyNotes))];
 
-  return <section aria-label="Empreinte environnementale de votre utilisation de l’IA" className="mt-5 space-y-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-4">
-    <h3 className="text-lg font-bold text-slate-950">Empreinte environnementale de votre utilisation de l’IA</h3>
-    {scenarios.length > 1 && <label className="grid max-w-xl gap-1 text-sm font-medium text-slate-800">Profil représentatif
+  const text = isFrench ? {
+    title: "Empreinte environnementale de votre utilisation de l’IA", profile: "Profil représentatif", observed: "Ventilation des données déclarées", hypothetical: "profil hypothétique qualifié",
+    method: "Méthode", sensitivity: "Les scénarios de sensibilité ne sont pas un intervalle de confiance statistique. Les valeurs indisponibles restent NA.",
+    indicator: "Indicateur", low: "Bas", central: "Central", high: "Haut", assumptions: "Hypothèses et méthode de calcul", unknownRegion: "La région d’hébergement est inconnue; aucun facteur américain n’est appliqué.",
+    simulatedRegion: "Région simulée", quality: "qualité", limits: "Limites", sources: "Sources scientifiques", comparisons: "Aucun modèle comparable n’est utilisé comme substitution : aucune pondération d’équivalence validée n’est définie pour ce scénario. Les comparaisons d’architecture restent accessibles dans le référentiel scientifique.",
+  } : {
+    title: "Environmental footprint of your AI use", profile: "Representative profile", observed: "Declared data breakdown", hypothetical: "qualified hypothetical profile",
+    method: "Method", sensitivity: "Sensitivity scenarios are not a statistical confidence interval. Unavailable values remain NA.",
+    indicator: "Indicator", low: "Low", central: "Central", high: "High", assumptions: "Assumptions and calculation method", unknownRegion: "The hosting region is unknown; no US factor is applied.",
+    simulatedRegion: "Simulated region", quality: "quality", limits: "Limitations", sources: "Scientific sources", comparisons: "No comparable model is used as a substitute: no validated equivalence weighting is defined for this scenario. Architecture comparisons remain available in the scientific reference.",
+  };
+  const methodNames: Record<string, [string, string]> = { MEASURED: ["Mesure", "Measurement"], MEASURED_QUALIFIED: ["Mesure qualifiée", "Qualified measurement"], ECOLOGITS_EXACT: ["Architecture exacte EcoLogits", "Exact EcoLogits architecture"], ECOLOGITS_DOCUMENTED_ARCHITECTURE: ["EcoLogits sur architecture documentée", "EcoLogits on documented architecture"], ECOLOGITS_ESTIMATED_ARCHITECTURE: ["EcoLogits sur architecture estimée", "EcoLogits on estimated architecture"], CLEANMYMAP_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], VALIDATED_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], AGGREGATED_MIXED: ["Agrégation de méthodes mixtes", "Mixed-method aggregation"], GENERIC_FALLBACK: ["Repli générique CleanMyMap", "CleanMyMap generic fallback"], UNAVAILABLE: ["Indisponible", "Unavailable"] };
+  const qualificationNames: Record<string, [string, string]> = { MEASURED: ["Mesuré", "Measured"], OBSERVED: ["Observé", "Observed"], DECLARED: ["Déclaré", "Declared"], DERIVED: ["Dérivé", "Derived"], ASSUMPTION: ["Hypothèse", "Assumption"], PROXY: ["Proxy", "Proxy"], MIXED: ["Mixte", "Mixed"], DOCUMENTED: ["Documenté", "Documented"], ESTIMATED: ["Estimé", "Estimated"], HYPOTHETICAL: ["Hypothétique", "Hypothetical"], HYPOTHESIS_PROXY_UNCALIBRATED: ["Proxy hypothétique non calibré", "Uncalibrated hypothesis proxy"], UNAVAILABLE: ["Indisponible", "Unavailable"], NA: ["Indisponible (NA)", "Unavailable (NA)"] };
+  const labelsEn: Record<string, string> = { "Électricité IT": "IT electricity", "Électricité totale/site": "Total/site electricity", "Électricité mesurée à la prise locale": "Local wall-metered electricity", "Émissions opérationnelles": "Operational emissions", "Émissions incorporées": "Embodied emissions", "ACV partielle": "Partial LCA", "Eau directe": "Direct water", "Eau indirecte": "Indirect water", "Eau totale": "Total water", "Énergie primaire": "Primary energy", "Épuisement des ressources": "Resource depletion" };
+  const method = scenario.results.central.scientificTrace.method;
+  const methodLabel = centralIsIndependentReference
+    ? (isFrench ? "Bas et haut : estimation EcoLogits; valeur centrale : référence générique CleanMyMap indépendante" : "Low and high: EcoLogits estimate; central value: independent CleanMyMap generic reference")
+    : methodNames[method]?.[isFrench ? 0 : 1] ?? evidenceLabel(evidence, measured, isFrench);
+  return <section aria-label={text.title} className="mt-5 space-y-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-4">
+    <h3 className="text-lg font-bold text-slate-950">{text.title}</h3>
+    {scenarios.length > 1 && <label className="grid max-w-xl gap-1 text-sm font-medium text-slate-800">{text.profile}
       <select value={scenario.usageProfile.id} onChange={(event) => onProfileChange(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-        {scenarios.map((item) => <option key={item.usageProfile.id} value={item.usageProfile.id}>{item.usageProfile.id === "OBSERVED_RECONSTRUCTION" ? "Ventilation des données déclarées" : `${item.usageProfile.id} · profil hypothétique qualifié`}</option>)}
+        {scenarios.map((item) => <option key={item.usageProfile.id} value={item.usageProfile.id}>{item.usageProfile.id === "OBSERVED_RECONSTRUCTION" ? text.observed : `${item.usageProfile.id} · ${text.hypothetical}`}</option>)}
       </select>
     </label>}
-    <p className="text-sm text-slate-700">Méthode : <strong>{centralIsIndependentReference ? "Bas et haut : estimation EcoLogits; valeur centrale : référence générique CleanMyMap indépendante" : evidenceLabel(evidence, measured)}</strong>. Les scénarios de sensibilité ne sont pas un intervalle de confiance statistique. Les valeurs indisponibles restent NA.</p>
+    <p className="text-sm text-slate-700">{text.method} : <strong>{methodLabel}</strong>. {text.sensitivity}</p>
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table className="w-full min-w-[42rem] text-left text-sm">
-        <thead className="bg-slate-50 text-slate-700"><tr><th className="p-3">Indicateur</th><th className="p-3">Bas</th><th className="p-3">{centralIsIndependentReference ? "Référence indépendante" : "Central"}</th><th className="p-3">Haut</th></tr></thead>
-        <tbody>{rows.map(([label, key, unit]) => <tr key={key} className="border-t border-slate-100"><th scope="row" className="p-3 font-medium text-slate-800">{label}</th>{entries.map((entry) => {
+        <thead className="bg-slate-50 text-slate-700"><tr><th className="p-3">{text.indicator}</th><th className="p-3">{text.low}</th><th className="p-3">{centralIsIndependentReference ? (isFrench ? "Référence indépendante" : "Independent reference") : text.central}</th><th className="p-3">{text.high}</th></tr></thead>
+        <tbody>{rows.map(([label, key, unit]) => <tr key={key} className="border-t border-slate-100"><th scope="row" className="p-3 font-medium text-slate-800">{isFrench ? label : labelsEn[label] ?? label}</th>{entries.map((entry) => {
           const value = scenario.results[entry].physicalTotals[key];
           const indicator = scenario.results[entry].scientificTrace.indicators[key];
-          return <td key={entry} className="p-3 tabular-nums text-slate-950">{amount(value)} {value == null ? "" : unit}<span className="mt-1 block whitespace-normal text-xs text-slate-600">{indicator?.method ?? "UNAVAILABLE"} · {indicator?.qualification ?? "NA"}</span></td>;
+          return <td key={entry} className="p-3 tabular-nums text-slate-950">{amount(value, isFrench)} {value == null ? "" : unit}<span className="mt-1 block whitespace-normal text-xs text-slate-600">{methodNames[indicator?.method ?? ""]?.[isFrench ? 0 : 1] ?? indicator?.method ?? (isFrench ? "Indisponible" : "Unavailable")} · {qualificationNames[indicator?.qualification ?? "NA"]?.[isFrench ? 0 : 1] ?? indicator?.qualification ?? "NA"}</span></td>;
         })}</tr>)}</tbody>
       </table>
     </div>
     <details className="rounded-xl border border-slate-200 p-4">
-      <summary className="cursor-pointer font-semibold text-slate-900">Hypothèses et méthode de calcul</summary>
-      <p className="mt-3 text-sm text-slate-700">Méthode {scenario.results.central.methodologyTrace.version}; qualité {scenario.results.central.dataQuality}; profil {selected.qualification}. {scenario.hosting.region === "UNKNOWN" ? "La région d’hébergement est inconnue; aucun facteur américain n’est appliqué." : `Région simulée : ${scenario.hosting.region}.`} PUE {scenario.hosting.pue} ({scenario.hosting.qualification ?? "ASSUMPTION"}). Les méthodes et coefficients peuvent différer par indicateur : consultez les traces détaillées de chaque scénario.</p>
+      <summary className="cursor-pointer font-semibold text-slate-900">{text.assumptions}</summary>
+      <p className="mt-3 text-sm text-slate-700">{text.method} {scenario.results.central.methodologyTrace.version}; {text.quality} {scenario.results.central.dataQuality}; {text.profile} {selected.qualification}. {scenario.hosting.region === "UNKNOWN" ? text.unknownRegion : `${text.simulatedRegion}: ${scenario.hosting.region}.`} PUE {scenario.hosting.pue} ({scenario.hosting.qualification ?? "ASSUMPTION"}).</p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">{[...scenario.limits, ...notes].map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
-      {sources.length > 0 && <ul aria-label="Sources scientifiques" className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}><a href={source} target="_blank" rel="noreferrer" className="break-all text-rose-800 underline">{source}</a></li>)}</ul>}
-      <p className="mt-3 text-sm text-slate-700">Aucun modèle comparable n’est utilisé comme substitution : aucune pondération d’équivalence validée n’est définie pour ce scénario. Les comparaisons d’architecture restent accessibles dans le référentiel scientifique.</p>
-      <ScientificTraceDetails isFrench trace={{ matrix: matrix.scientificTrace, profile: scenario.usageProfile, hosting: scenario.hosting, architectures: scenario.architectures, individualComparisons: scenario.individualComparisons.map(({ id, source, result }) => ({ id, source, trace: result.scientificTrace })), results: Object.fromEntries(entries.map((key) => [key, scenario.results[key].scientificTrace])), limits: scenario.limits }} />
+      {sources.length > 0 && <ul aria-label={text.sources} className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}>{isHttpUrl(source) ? <a href={source} target="_blank" rel="noreferrer" className="break-all text-rose-800 underline">{source}</a> : <span>{source}</span>}</li>)}</ul>}
+      <p className="mt-3 text-sm text-slate-700">{text.comparisons}</p>
+      <ScientificTraceDetails isFrench={isFrench} trace={{ matrix: matrix.scientificTrace, profile: scenario.usageProfile, hosting: scenario.hosting, architectures: scenario.architectures, individualComparisons: scenario.individualComparisons.map(({ id, source, result }) => ({ id, source, trace: result.scientificTrace })), results: Object.fromEntries(entries.map((key) => [key, scenario.results[key].scientificTrace])), limits: scenario.limits }} />
     </details>
   </section>;
 }

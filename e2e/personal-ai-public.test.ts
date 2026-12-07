@@ -41,13 +41,13 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
   await expect(page.getByRole("columnheader", { name: "Bas" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
-  await expect(page.getByText("ECOLOGITS_ESTIMATED_ARCHITECTURE").first()).toBeVisible();
+  await expect(page.getByText(/estimation EcoLogits/i).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
   const modelSelection = page.getByLabel("Modèle et version du référentiel canonique");
   await modelSelection.selectOption("qwen/qwen3.8-27b");
-  await expect(page.getByText("ECOLOGITS_DOCUMENTED_ARCHITECTURE").first()).toBeVisible();
+  await expect(page.getByText("EcoLogits sur architecture documentée").first()).toBeVisible();
   await modelSelection.selectOption("");
-  await expect(page.getByText("GENERIC_FALLBACK").first()).toBeVisible();
+  await expect(page.getByText("Repli générique CleanMyMap").first()).toBeVisible();
   await modelSelection.selectOption("openai/gpt-6-luna");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByLabel("Plastique (basic_ppe_ok)").check();

@@ -10,6 +10,7 @@ import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type Person
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
 import { PersonalAiScenarioResults } from "./personal-ai-scenario-results";
+import { ScientificTraceDetails } from "@/components/environmental-impact-estimator/scientific-trace-details";
 
 type FormState = {
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
@@ -103,14 +104,14 @@ function formFromDraft(draft: PersonalAiDeclarationDraft): FormState {
 
 const models = listAiModelSelections();
 
-export function PersonalAiDeclarationClient() {
+export function PersonalAiDeclarationClient({ locale = "fr" }: { locale?: "fr" | "en" }) {
   const { isSignedIn, isLoaded, user } = useUser();
   const userId = isSignedIn ? user?.id ?? null : null;
   const identityKey = isLoaded && userId ? `account:${userId}` : "anonymous";
-  return <PersonalAiDeclarationSession key={identityKey} isSignedIn={Boolean(isSignedIn)} isLoaded={isLoaded} userId={userId} />;
+  return <PersonalAiDeclarationSession key={identityKey} isSignedIn={Boolean(isSignedIn)} isLoaded={isLoaded} userId={userId} locale={locale} />;
 }
 
-function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null }) {
+function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null; locale: "fr" | "en" }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
   const [scenarioMatrix, setScenarioMatrix] = useState<PersonalAiScenarioMatrix | null>(null);
@@ -330,9 +331,9 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
     {estimate ? <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-results-title">
       <h2 id="personal-ai-results-title" className="text-xl font-black text-slate-950">Résultats qualifiés</h2>
       <p className="mt-2 text-sm text-slate-700">Qualité des données : <strong>{estimate.dataQuality}</strong>. Les valeurs NA sont indisponibles, jamais assimilées à zéro.</p>
-      {scenarioMatrix ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={setScenarioProfileId} /> : <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl>}
+      {scenarioMatrix ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={setScenarioProfileId} isFrench={locale === "fr"} /> : <><dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl><details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={estimate.scientificTrace} /></details></>}
       <p className="mt-4 text-sm text-slate-700">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>
-      <ul aria-label="Sources scientifiques" className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => <li key={source} className="break-all"><a className="text-rose-800 underline" href={source} target="_blank" rel="noreferrer">{source}</a></li>)}</ul>
+      <ul aria-label={locale === "fr" ? "Sources scientifiques" : "Scientific sources"} className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => { let url = false; try { const parsed = new URL(source); url = (parsed.protocol === "http:" || parsed.protocol === "https:") && !/\s/.test(source); } catch { /* Bibliographic citation, not a URL. */ } return <li key={source} className="break-words">{url ? <a className="text-rose-800 underline" href={source} target="_blank" rel="noreferrer">{source}</a> : <span>{source}</span>}</li>; })}</ul>
     </CmmCard> : null}
 
     {(estimate || visibleItems.some((item) => item.status === "ACTIVE")) ? <section className="grid gap-3" aria-labelledby="ai-collection-source-title">
@@ -365,6 +366,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
                 <p className="mt-1 text-sm text-slate-700">
                   CO₂e : {number(item.snapshot.physicalTotals.operationalKgCo2e)} kg · eau : {number(item.snapshot.physicalTotals.totalWaterLiters)} L · tokens : {number(item.declaration.tokens?.logicalTotal ?? null)}
                 </p>
+                <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Trace scientifique du snapshot enregistré" : "Scientific trace of the saved snapshot"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={item.snapshot.scientificTrace} /></details>
                 <div className="mt-3 flex flex-wrap gap-3 text-sm">
                   {item.source_identity_hash ? (
                     <span className="text-slate-700">Pour modifier ce relevé, réimportez la source.</span>
