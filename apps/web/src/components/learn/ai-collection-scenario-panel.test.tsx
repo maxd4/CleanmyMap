@@ -100,6 +100,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await setLabeledInput("Part de la masse (%)", "40");
     const materialSelect = [...container.querySelectorAll("label")].find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
     expect(materialSelect).toBeTruthy();
+    expect(materialSelect!.value).toBe("");
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(materialSelect, "STEEL");
       materialSelect!.dispatchEvent(new Event("change", { bubbles: true }));
@@ -109,6 +110,27 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Carbone connu :");
     expect(container.textContent).toContain("Bilan carbone complet");
     expect(container.textContent).toContain("NA");
+  });
+
+  it("keeps metallic factors and carbon unknown until steel or aluminium is explicitly selected", async () => {
+    await mount();
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+
+    const materialSelect = [...container.querySelectorAll("label")].find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
+    expect(materialSelect?.value).toBe("");
+    const traceElement = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("METAL_UNQUALIFIED"));
+    expect(traceElement).toBeTruthy();
+    const trace = JSON.parse(traceElement!.textContent!) as {
+      assumptions: { materialCompositionAndRoutes: Array<{ id: string; material: string; carbonPerKgMpr: unknown; fossilEnergyPerKgMpr: unknown }> };
+      factors: Array<{ id: string }>;
+      resultSelection: { selectedResult: { carbon: { total: number | null } } };
+    };
+    const metalFlows = trace.assumptions.materialCompositionAndRoutes.filter((flow) => flow.id.startsWith("metal-"));
+    expect(metalFlows.length).toBeGreaterThan(0);
+    expect(metalFlows.every((flow) => flow.material === "METAL_UNQUALIFIED" && flow.carbonPerKgMpr === null && flow.fossilEnergyPerKgMpr === null)).toBe(true);
+    expect(trace.factors.some((factor) => factor.id === "ademe-bnr-aluminium-incorporation-2021" || factor.id === "ademe-bnr-steel-incorporation-2021")).toBe(false);
+    expect(trace.resultSelection.selectedResult.carbon.total).toBeNull();
   });
 
   it("rejects composition totals above 100 percent instead of renormalizing them", async () => {

@@ -49,4 +49,4 @@ RLS limite les lectures et suppressions à `auth.jwt()->>'sub'`; les mutations d
 
 La fiche de méthode globale est [SCIENTIFIC_PROTOCOL.md](../../../../product/SCIENTIFIC_PROTOCOL.md). La déclaration et ses snapshots sont versionnés et ne créent pas d'historique avancé ou de budget du lot 3.
 
-Le panneau pédagogique de collecte V2 expose séparément `collection-solver-trace-v1`, incluant l'entrée exacte, l'allocation et le résultat sélectionnés, les hypothèses versionnées de productivité, la composition et les filières, les facteurs, sources et inconnues. Ces objectifs ne sont ni calculés ni validés par EcoLogits.
+Le panneau pédagogique de collecte V2 expose séparément `collection-solver-trace-v1`, incluant l'entrée exacte, l'allocation et le résultat sélectionnés, les hypothèses versionnées de productivité, la composition et les filières, les facteurs, sources et inconnues. Pour le flux métallique, acier/fonte ou aluminium doit être choisi explicitement avant application d'un facteur; sans choix, la contribution carbone et énergétique reste `NA`. Ces objectifs ne sont ni calculés ni validés par EcoLogits.

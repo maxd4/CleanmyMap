@@ -752,6 +752,12 @@ fossile peut être négatif et n'est pas l'énergie électrique IA. L'incinérat
 et le stockage n'obtiennent aucun crédit matière ; leurs émissions de
 traitement restent `NA`.
 
+Une masse caractérisée comme métal ne reçoit un facteur carbone ou énergie
+qu'après sélection explicite de l'identité acier/fonte ou aluminium. La
+sélection du panneau est vide au départ. Sans choix, la masse et la filière
+restent visibles sous `METAL_UNQUALIFIED`, mais ses facteurs sont `NA` et ne
+contribuent pas comme s'il s'agissait d'aluminium.
+
 Le dossier [`19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md`](../specs/empreinte-ia/SPECIFICATIONS_PLAN/19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md)
 est une référence `PLAN/HISTORY` des calculs IA et collecte V1, pas une fixture
 numérique du solveur V2. La seule reprise explicite des rendements terrain
@@ -784,7 +790,8 @@ courante ou un seul snapshot actif owner-scoped est sélectionné ; aucune
 addition, écriture d'historique ou persistance de scénario n'est ajoutée par le
 solveur. Les protections terrain restent canoniques : catégories et
 `collectionAllowed` viennent du catalogue/adaptateur de sécurité, le verre
-cassé est exclu et aucune filière ni matière n'est déduite d'un métal générique.
+cassé est exclu et aucune filière, matière ou facteur métallique n'est déduit
+d'une catégorie générique.
 Le résultat est comparatif et pédagogique, jamais une compensation.
 
 Une destination inconnue, un facteur absent, une cible inconnue ou une limite
