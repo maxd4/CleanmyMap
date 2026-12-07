@@ -390,7 +390,7 @@ test("capture output stays in the verified source repository after candidate cle
 test("resume requires a coherent SHA-256 image and provenance sidecar, then retries safely", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "pages-capture-resume-"));
   try {
-    const bytes = Buffer.from("verified image bytes");
+    const bytes = await sharp({ create: { width: 1440, height: 1100, channels: 4, background: "#23804c" } }).webp({ lossless: true }).toBuffer();
     const digest = createHash("sha256").update(bytes).digest("hex");
     const runtimeSha = "a".repeat(40);
     const runtimeAttestation = { runtimeAttested: true, checkoutSha: runtimeSha, runtimeSha,
@@ -405,7 +405,9 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
     const target = { captureKey: "ok", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
     const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest,
       ...createCaptureRuntimeSidecarEvidence(runManifest),
-      routePattern: sourceRoute.routePattern, activeView: "default", role: "anonymous", viewport: { name: "desktop" },
+      routePattern: sourceRoute.routePattern, activeView: "default", role: "anonymous",
+      viewport: { name: "desktop", width: 1440, height: 960, zoomPercent: 100, capturedPixelWidth: 1440, capturedPixelHeight: 1100 },
+      lossless: true, fullPage: true,
       captureTool: CAPTURE_TOOL_NAME, captureToolSha256: runnerSha, runtimeSource: sourceRoute.runtimeSource, runtimeSourceSha256: runtimeSourceSha };
     const provenanceBytes = Buffer.from(JSON.stringify(provenance));
     const provenanceSha = createHash("sha256").update(provenanceBytes).digest("hex");
@@ -440,6 +442,16 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
     await fs.writeFile(path.join(directory, "ok.provenance.json"), wrongSourceBytes);
     captures.ok.artifacts[0].provenanceSha256 = createHash("sha256").update(wrongSourceBytes).digest("hex");
     assert.equal(await verifyCaptureArtifact(directory, captures.ok.artifacts[0], target, runManifest, runtimeAttestation), false);
+
+    const textImageBytes = Buffer.from("synthetic-webp-evidence");
+    const textImageSha = createHash("sha256").update(textImageBytes).digest("hex");
+    const textProvenanceBytes = Buffer.from(JSON.stringify({ ...provenance, imageSha256: textImageSha }));
+    await fs.writeFile(path.join(directory, "ok.webp"), textImageBytes);
+    await fs.writeFile(path.join(directory, "ok.provenance.json"), textProvenanceBytes);
+    const textArtifact = { image: "ok.webp", provenance: "ok.provenance.json", sha256: textImageSha,
+      provenanceSha256: createHash("sha256").update(textProvenanceBytes).digest("hex") };
+    assert.equal(await verifyCaptureArtifact(directory, textArtifact, target, runManifest, runtimeAttestation), false);
+    assert.deepEqual(await planResumeTargets([target], { ok: { status: "success", artifacts: [textArtifact] } }, directory, runManifest, runtimeAttestation), [target]);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }

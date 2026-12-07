@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import sharp from "sharp";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 
 export const CAPTURE_TOOL_NAME = "capture-pages.mjs";
@@ -74,4 +75,25 @@ export function isRuntimeSourceEvidenceValid(provenance, expectedPath, expectedS
     && typeof expectedSha256 === "string"
     && /^[a-f0-9]{64}$/iu.test(expectedSha256)
     && provenance?.runtimeSourceSha256 === expectedSha256;
+}
+
+export async function inspectCaptureImageTechnicalEvidence(imageBytes, provenance, viewportName) {
+  try {
+    const metadata = await sharp(imageBytes, { failOn: "error" }).metadata();
+    const width = viewportName === "desktop" ? 1440 : viewportName === "mobile" ? 390 : 0;
+    const height = viewportName === "desktop" ? 960 : viewportName === "mobile" ? 844 : 0;
+    const checks = {
+      webp: metadata.format === "webp",
+      imageWidth: metadata.width === width,
+      imageHeight: metadata.height === provenance?.viewport?.capturedPixelHeight && metadata.height >= height,
+      viewport: provenance?.viewport?.name === viewportName && provenance.viewport.width === width
+        && provenance.viewport.height === height && provenance.viewport.zoomPercent === 100
+        && provenance.viewport.capturedPixelWidth === metadata.width
+        && provenance.viewport.capturedPixelHeight === metadata.height,
+      renderFlags: provenance?.lossless === true && provenance?.fullPage === true,
+    };
+    return { valid: Object.values(checks).every(Boolean), checks, metadata };
+  } catch {
+    return { valid: false, checks: { webp: false, imageWidth: false, imageHeight: false, viewport: false, renderFlags: false }, metadata: null };
+  }
 }

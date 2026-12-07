@@ -2,11 +2,10 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
 import { getCandidateTreeSha } from "../../../scripts/ci/validation-evidence.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
-import { hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -75,15 +74,11 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
     const provenance = JSON.parse(provenanceBytes.toString("utf8"));
     const imageSha = sha256(imageBytes);
     const provenanceSha = sha256(provenanceBytes);
-    const metadata = await sharp(imageBytes, { failOn: "error" }).metadata();
-    const width = target.viewport === "desktop" ? 1440 : 390;
-    const height = target.viewport === "desktop" ? 960 : 844;
+    const technicalEvidence = await inspectCaptureImageTechnicalEvidence(imageBytes, provenance, target.viewport);
     const capturedAt = Date.parse(provenance.capturedAt);
     const expectedLocale = "fr-FR";
     const checks = {
-      webp: metadata.format === "webp",
-      imageWidth: metadata.width === width,
-      imageHeight: metadata.height === provenance.viewport?.capturedPixelHeight && metadata.height >= height,
+      ...technicalEvidence.checks,
       imageSha: imageSha === artifact.sha256 && provenance.imageSha256 === imageSha,
       sidecarSha: provenanceSha === artifact.provenanceSha256,
       captureKey: provenance.captureKey === key && parseCaptureKey(key)?.routePattern === target.route.routePattern,
@@ -101,14 +96,10 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
       view: provenance.activeView === target.view.id && provenance.role === target.role,
       runSelection: run.selections?.some((selection) => selection.captureKey === key
         && selection.sessionProfile === target.role && selection.viewport === target.viewport) === true,
-      viewport: provenance.viewport?.name === target.viewport && provenance.viewport?.width === width
-        && provenance.viewport?.height === height && provenance.viewport?.zoomPercent === 100
-        && provenance.viewport?.capturedPixelWidth === metadata.width && provenance.viewport?.capturedPixelHeight === metadata.height,
       preferences: provenance.locale === expectedLocale && provenance.language === expectedLocale
         && provenance.mode === "exhaustif" && provenance.displayMode === "exhaustif" && provenance.theme === "mixed"
         && run.options?.locale === expectedLocale && run.options?.mode === "exhaustif"
         && run.options?.displayMode === "exhaustif" && run.options?.theme === "mixed",
-      renderFlags: provenance.lossless === true && provenance.fullPage === true,
       timestamp: Number.isFinite(capturedAt) && capturedAt <= Date.now() + 60_000,
     };
     const failures = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);

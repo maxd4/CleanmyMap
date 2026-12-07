@@ -13,7 +13,7 @@ import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { buildCaptureKey } from "./capture-key.mjs";
-import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -636,6 +636,8 @@ export async function verifyCaptureArtifact(runDir, artifact, target, runManifes
     ]);
     if (sha256(imageBytes) !== artifact.sha256 || sha256(provenanceBytes) !== artifact.provenanceSha256) return false;
     const provenance = JSON.parse(provenanceBytes.toString("utf8"));
+    const technicalEvidence = await inspectCaptureImageTechnicalEvidence(imageBytes, provenance, target.viewport);
+    if (!technicalEvidence.valid) return false;
     return provenance.schemaVersion === 1
       && provenance.captureKey === target.captureKey
       && provenance.image === artifact.image
