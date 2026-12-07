@@ -29,15 +29,15 @@ begin
   insert into form_editor_fixture values (v_action_id, v_other_action_id);
 end $$;
 
-select throws_ok(
-  format($sql$select public.mutate_action_form_editor(%L, 'form-editor-secondary', 'benevole', 'user_editor', %L, 'grant')$sql$,
+select lives_ok(
+  format($sql$select public.mutate_action_form_editor(%L, 'form-editor-secondary', 'benevole', 'user_secondary_editor', %L, 'grant')$sql$,
     (select action_id from form_editor_fixture), '44444444-4444-4444-8444-444444444401'),
-  '42501', null, 'a secondary organizer cannot grant form editing'
+  'a verified secondary organizer can grant form editing under the canonical organizer contract'
 );
 select throws_ok(
-  format($sql$select public.mutate_action_form_editor(%L, 'form-editor-secondary', null, 'user_editor', %L, 'grant')$sql$,
+  format($sql$select public.mutate_action_form_editor(%L, 'form-editor-outsider', null, 'user_editor', %L, 'grant')$sql$,
     (select action_id from form_editor_fixture), '44444444-4444-4444-8444-444444444402'),
-  '42501', null, 'a missing active role does not bypass the primary-organizer guard for an outsider'
+  '42501', null, 'a missing active role does not bypass the organizer guard for an outsider'
 );
 select is(
   public.mutate_action_form_editor((select action_id from form_editor_fixture), 'form-editor-primary', 'benevole', 'user_editor', '44444444-4444-4444-8444-444444444403', 'grant')->>'granted',
