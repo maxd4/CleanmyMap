@@ -21,6 +21,9 @@ import {
   supabaseNetworkArgs,
   pgtapCliPath,
   pgtapDiagnosticArgs,
+  pgtapDiagnosticArgsForSchema,
+  pgtapRuntimeSchemaQueryArgs,
+  parsePgtapRuntimeSchema,
   prioritizePaths,
   validateSqlContractMarkerPlacement,
 } from "./run-supabase-sql-proof.mjs";
@@ -284,6 +287,20 @@ test("SQL failure diagnostics retain SQLSTATE and numeric source location withou
   assert.doesNotMatch(excerpt, /confidential|private query parameters|SQL statement/);
   const missingFunction = sanitizeProofFailureExcerpt("psql:attendance.pgtap.sql:42: ERROR: 42883: function public.fixture_rpc(uuid, text) does not exist");
   assert.match(missingFunction, /SQLSTATE=42883 MISSING_FUNCTION=public\.fixture_rpc\(uuid, text\) SOURCE_LINE=42/);
+});
+
+test("SQL proof diagnostics preserve known primary details and fill unknowns from the psql replay", () => {
+  const primary = { category: "UNCAUGHT_SQL_ERROR", origin: "UNPROVEN", sqlstate: null, contextRoutine: "spogomi_enforce_team_capacity" };
+  const merged = mergeSqlProofDiagnosticFailure(primary, {
+    code: 3,
+    output: "ERROR: 23503: division missing\nLINE 2: insert into spogomi_teams;\nCONTEXT: PL/pgSQL function public.spogomi_enforce_team_capacity() line 24 at RAISE",
+  });
+  assert.equal(merged.category, "UNCAUGHT_SQL_ERROR");
+  assert.equal(merged.origin, "POSTGRESQL");
+  assert.equal(merged.sqlstate, "23503");
+  assert.equal(merged.contextRoutine, "spogomi_enforce_team_capacity");
+  assert.equal(merged.line, 2);
+  assert.equal(merged.functionLine, 24);
 });
 
 test("SQL proof diagnostics preserve the primary failure when psql replay cannot resolve pgTAP plan", () => {
@@ -869,10 +886,15 @@ test("pgTAP CLI paths resolve from the checkout root to the canonical test files
   );
 });
 
-test("verbose pgTAP replay sets the extension search path in the psql session", () => {
-  const args = pgtapDiagnosticArgs("apps/web/supabase/tests/example.pgtap.sql", "postgresql://localhost/test");
-  assert.deepEqual(args.slice(5, 7), ["-c", "SET search_path = pgtap, extensions, public"]);
+test("verbose pgTAP replay inspects the installed extension schema before setting search_path", () => {
+  const args = pgtapDiagnosticArgs("apps/web/supabase/tests/example.pgtap.sql", "postgresql://localhost/test", "extensions");
+  assert.deepEqual(args.slice(5, 7), ["-c", "SET search_path = extensions, extensions, public"]);
   assert.equal(args.at(-1), "postgresql://localhost/test");
+  assert.match(pgtapRuntimeSchemaQueryArgs("postgresql://localhost/test")[6], /pg_extension[\s\S]*extname = 'pgtap'[\s\S]*plan\(integer\)/);
+  assert.equal(parsePgtapRuntimeSchema("extensions\n", 0), "extensions");
+  assert.throws(() => parsePgtapRuntimeSchema("", 0), /PGTAP_EXTENSION_OR_PLAN_MISSING/);
+  assert.throws(() => parsePgtapRuntimeSchema("public\nextensions\n", 0), /PGTAP_RUNTIME_SCHEMA_AMBIGUOUS/);
+  assert.throws(() => pgtapDiagnosticArgsForSchema("example.sql", "postgresql://localhost/test", "extensions; DROP SCHEMA public"), /PGTAP_RUNTIME_SCHEMA_INVALID/);
 });
 
 test("changed pgTAP files can be executed first without changing the inventory", () => {

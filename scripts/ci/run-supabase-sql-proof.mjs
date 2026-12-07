@@ -267,13 +267,19 @@ function proofMissingFunction(value) {
 
 export function mergeSqlProofDiagnosticFailure(primaryFailure, diagnosticResult) {
   if (proofMissingFunction(diagnosticResult?.output).missingFunction === "plan(integer)") return primaryFailure;
-  return {
+  const diagnosticFailure = {
     ...classifyProofFailure(diagnosticResult),
     ...proofPhase(diagnosticResult?.output),
     ...proofMissingFunction(diagnosticResult?.output),
     ...proofLocation(diagnosticResult?.output),
-    ...primaryFailure,
   };
+  const merged = { ...diagnosticFailure, ...primaryFailure };
+  for (const [key, value] of Object.entries(diagnosticFailure)) {
+    if (merged[key] === null || merged[key] === undefined || merged[key] === "UNPROVEN" || merged[key] === "UNKNOWN") {
+      merged[key] = value;
+    }
+  }
+  return merged;
 }
 
 function pgTapFailureAssertions(value) {
@@ -594,16 +600,40 @@ export function pgtapCliPath(recordPath) {
   return String(recordPath).replaceAll("\\", "/");
 }
 
-export function pgtapDiagnosticArgs(recordPath, dbUrl) {
+export function pgtapDiagnosticArgs(recordPath, dbUrl, schema) {
+  return pgtapDiagnosticArgsForSchema(recordPath, dbUrl, schema);
+}
+
+export function pgtapDiagnosticArgsForSchema(recordPath, dbUrl, schema) {
+  if (!/^[a-z_][a-z0-9_]*$/iu.test(String(schema))) {
+    throw new Error("PGTAP_RUNTIME_SCHEMA_INVALID");
+  }
   return [
     "-X",
     "-v", "ON_ERROR_STOP=1",
     "-v", "VERBOSITY=verbose",
-    "-c", "SET search_path = pgtap, extensions, public",
+    "-c", `SET search_path = ${schema}, extensions, public`,
     "-A", "-t",
     "-f", resolve(repositoryRoot, recordPath),
     dbUrl,
   ];
+}
+
+export function pgtapRuntimeSchemaQueryArgs(dbUrl) {
+  return [
+    "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t",
+    "-c", "select n.nspname from pg_catalog.pg_extension e join pg_catalog.pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap' and pg_catalog.to_regprocedure(pg_catalog.format('%I.plan(integer)', n.nspname)) is not null",
+    dbUrl,
+  ];
+}
+
+export function parsePgtapRuntimeSchema(output, exitCode = 0) {
+  if (exitCode !== 0) throw new Error("PGTAP_RUNTIME_INSPECTION_FAILED");
+  const schemas = String(output ?? "").split(/\r?\n/u).map((value) => value.trim()).filter(Boolean);
+  if (schemas.length !== 1 || !/^[a-z_][a-z0-9_]*$/iu.test(schemas[0])) {
+    throw new Error(schemas.length === 0 ? "PGTAP_EXTENSION_OR_PLAN_MISSING" : "PGTAP_RUNTIME_SCHEMA_AMBIGUOUS");
+  }
+  return schemas[0];
 }
 
 export function prioritizePaths(paths, priorityPaths = []) {
@@ -877,16 +907,29 @@ async function runProof(record, command, args, validate, commandRunner = runComm
     if (record.category === "PGTAP" && result.code !== 0 && commandRunner === runCommand) {
       try {
         const diagnosticEnvironment = trustedCommandEnvironment(process.env, [psqlCommand()]);
-        const diagnostic = await commandRunner(psqlCommand(), [
-          ...pgtapDiagnosticArgs(record.path, resolveLocalDbUrl()),
-        ], { env: diagnosticEnvironment, logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
+        const dbUrl = resolveLocalDbUrl();
+        const runtimeSchema = await commandRunner(psqlCommand(), pgtapRuntimeSchemaQueryArgs(dbUrl), {
+          env: diagnosticEnvironment,
+          logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__pgtap_runtime`,
+        });
+        const pgtapSchema = parsePgtapRuntimeSchema(runtimeSchema.output, runtimeSchema.code);
+        const diagnostic = await commandRunner(psqlCommand(), pgtapDiagnosticArgsForSchema(record.path, dbUrl, pgtapSchema), {
+          env: diagnosticEnvironment,
+          logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic`,
+        });
+        record.failure = { ...record.failure, pgtapRuntimeSchema: pgtapSchema };
         if (diagnostic.code !== 0) {
           const safeDiagnostic = sanitizeProofFailureExcerpt(diagnostic.output);
           record.failure = mergeSqlProofDiagnosticFailure(record.failure, { ...diagnostic, diagnostic: safeDiagnostic });
           record.reason = `${record.reason}; diagnostic_replay=${safeDiagnostic}`;
         }
-      } catch {
+      } catch (diagnosticError) {
         // Keep the original pg_prove failure when a verbose psql replay cannot run.
+        const code = String(diagnosticError?.message ?? "");
+        if (["PGTAP_RUNTIME_INSPECTION_FAILED", "PGTAP_EXTENSION_OR_PLAN_MISSING", "PGTAP_RUNTIME_SCHEMA_AMBIGUOUS"].includes(code)) {
+          record.failure = { ...record.failure, diagnosticRuntime: code };
+          record.reason = `${record.reason}; diagnostic_runtime=${code}`;
+        }
       }
     }
     throw new Error(`${record.path}: ${error instanceof Error ? error.message : String(error)}`);
