@@ -252,10 +252,17 @@ L'unique exception de récupération d'une chaîne locale non publiable est
 s'applique qu'à des commits strictement non publiés, linéaires au-dessus d'un
 `origin/main` fraîchement vérifié, quand l'attribution originale est invalide,
 manquante ou liée à un parent historique qui diffère du parent Git réel. Elle
-requiert une autorisation explicite de l'utilisateur; une demande qui nomme
-expressément la récupération de cette chaîne vaut cette autorisation. Avant
-toute mutation, présenter le manifeste et le plan `--dry-run`, incluant la base,
-le `HEAD`, les commits et leur preuve d'attribution. Le mécanisme doit préserver
+est couverte par l'autorisation permanente du propriétaire : toute demande
+d'implémentation ou de publication autorise la récupération contrôlée nécessaire
+à sa réalisation. Aucune confirmation supplémentaire n'est demandée lorsque le
+manifeste stable et le `--dry-run` prouvent le rejeu exact. Avant toute mutation,
+établir et consigner le manifeste et le plan `--dry-run`, incluant la base, le
+`HEAD`, les commits et leur preuve d'attribution; cette présentation ne suspend
+pas le travail. Cette autorisation ne crée ni ne remplace la preuve d'attribution
+originale. En cas d'évolution concurrente ou d'échec transitoire, réobserver les
+refs, l'index et le worktree, reconstruire le candidat depuis l'état réconcilié,
+réexécuter le dry-run et poursuivre tant qu'une tentative sûre reste possible;
+ne pas clôturer partiellement sur le seul premier échec. Le mécanisme doit préserver
 les commits et objets originaux sous ref dédiée ainsi qu'un backup vérifié des
 intentions, attestations, patches binaires, index brut, staging et fichiers
 dirty/untracked. Il reconstruit uniquement les deltas démontrés, prépare une

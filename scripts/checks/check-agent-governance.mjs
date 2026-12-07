@@ -23,6 +23,11 @@ export function hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText
   return /demande explicite[^.]{0,80}(?:publier tout le worktree|publication globale)[\s\S]{0,220}autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt[\s\S]{0,120}(?:après inventaire et inspection|inventorier et inspecter)/i.test(normalized);
 }
 
+export function hasStandingControlledRecoveryAuthorization(rootPolicyText) {
+  const normalized = String(rootPolicyText).replace(/\s+/g, " ");
+  return /toute demande d'implémentation ou de publication autorise la récupération contrôlée nécessaire à sa réalisation[\s\S]{0,240}aucune confirmation supplémentaire n'est demandée lorsque le manifeste stable et le `--dry-run` prouvent le rejeu exact/i.test(normalized);
+}
+
 const forbiddenAgentFiles = new Set([
   "documentation/pages_site/AGENTS.md",
   "supabase/AGENTS.md",
@@ -152,7 +157,6 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ["lot closure verifies no omitted hunk", /à la clôture du lot, comparer son périmètre et ses hunks au commit produit et vérifier qu'aucun hunk appartenant à ce lot n'est resté hors commit/i],
     ["no abandonment by age alone", /son ancienneté seule ne prouve jamais son abandon/i],
     ["canonical non-publishable chain recovery", /unique exception de récupération d'une chaîne locale non publiable est[\s\S]{0,100}`npm run recover:unpublished-chain -- --manifest=<json>`/i],
-    ["explicit authorization for local ref reconstruction", /requiert une autorisation explicite de l'utilisateur[\s\S]{0,180}plan `--dry-run`/i],
     ["preserve original commits and shared dirty state", /préserver les commits et objets originaux sous ref dédiée[\s\S]{0,500}index brut, staging et fichiers dirty\/untracked/i],
     ["new authentic intent bound before each recovered commit", /nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit/i],
     ["never validate or reuse original attestations", /conserv(?:e|er) les attestations originales sans les valider ni les réutiliser/i],
@@ -170,6 +174,9 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   if (!hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText)) {
     findings.push("AGENTS.md: required universal contract is missing or weakened: explicit global worktree publication authorization.");
   }
+  if (!hasStandingControlledRecoveryAuthorization(rootPolicyText)) {
+    findings.push("AGENTS.md: required universal contract is missing or weakened: standing authorization for controlled local ref reconstruction.");
+  }
   for (const [label, pattern] of requiredUniversalContracts) {
     if (!pattern.test(rootPolicyText)) findings.push(`AGENTS.md: required universal contract is missing or weakened: ${label}.`);
   }
@@ -177,6 +184,16 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     const content = readIfPresent(view, relativePath) ?? "";
     if (content && !/AGENTS\.md.{0,100}(?:R01|règles universelles|autorité unique)/is.test(content)) {
       findings.push(`${relativePath}: scoped guidance must defer universal rules to root AGENTS.md.`);
+    }
+  }
+  const recoveryPolicies = [
+    ["scripts/AGENTS.md", /toute demande d'implémentation ou de publication porte l'autorisation permanente du propriétaire[\s\S]{0,260}rejeu exact/i],
+    ["scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md", /toute demande d'implémentation ou de publication constitue l'autorisation permanente du propriétaire[\s\S]{0,280}rejeu\s+exact/i],
+  ];
+  for (const [relativePath, pattern] of recoveryPolicies) {
+    const content = readIfPresent(view, relativePath) ?? "";
+    if (!pattern.test(content.replace(/\s+/g, " "))) {
+      findings.push(`${relativePath}: controlled chain recovery must inherit the standing implementation/publication authorization and require an exact dry-run.`);
     }
   }
   const forbiddenPhrases = [

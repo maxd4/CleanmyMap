@@ -89,6 +89,20 @@ automatiquement dans un lot produit.
   divergente. Ne pas fabriquer rétroactivement une intention depuis Git seul;
   l'historique déjà publié est la frontière de transition. Publier les préfixes
   conformes sans inclure un commit non conforme ni réécrire l'historique.
+- Toute demande d'implémentation ou de publication couvre l'autorisation
+  permanente du propriétaire pour la récupération contrôlée d'une chaîne locale
+  non publiable nécessaire au lot. Après vérification d'un manifeste stable et
+  d'un `--dry-run` prouvant le rejeu exact, poursuivre sans demander de
+  confirmation supplémentaire. Cette autorisation ne crée aucune attribution :
+  chaque delta doit rester démontré par l'intention originale. Conserver les
+  commits originaux et leurs attestations comme historique, sans les réutiliser;
+  vérifier les backups, les verrous, l'équivalence exacte des arbres et l'état
+  partagé, créer de nouvelles intentions et attestations authentiques, puis
+  déplacer `main` uniquement par CAS et publier en fast-forward via
+  `npm run publish:main`. Si l'état change ou qu'un échec est transitoire,
+  réobserver et reconstruire le candidat avant de poursuivre; un premier échec
+  ne justifie pas une clôture partielle. Ne jamais reconstruire un historique
+  distant ni récupérer un commit déjà contenu dans `origin/main`.
 - Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
   les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
   Réconcilier automatiquement les hunks compatibles dans l'index isolé,

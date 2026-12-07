@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { canonicalAgentFiles, hasExplicitGlobalWorktreePublicationAuthorization, validateAgentGovernance } from "./check-agent-governance.mjs";
+import { canonicalAgentFiles, hasExplicitGlobalWorktreePublicationAuthorization, hasStandingControlledRecoveryAuthorization, validateAgentGovernance } from "./check-agent-governance.mjs";
 import { createFilesystemRepositoryView } from "./repository-view.mjs";
 
 function createValidFixture() {
@@ -17,7 +17,7 @@ function createValidFixture() {
       "apps/web scripts documentation DEVELOPMENT sécurité intégrité FULL origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE publication Git dirty étrangers CURRENT PASS NOT_RUN chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement",
       rules.replace("R01 — RULE", "R01 — DÉVELOPPEMENT").replace("R06 — RULE", "R06 — CLÔTURE"),
       "L'objectif principal est de livrer des améliorations produit utiles. Chaque commit nouveau doit avoir une intention de lot préparée avant le commit. Le publisher et le hook pre-push vérifient l'attestation contre les objets Git. La réconciliation locale/distante est une obligation continue : l'exécuter à l'ouverture de chaque session, avant tout commit, dès qu'une désynchronisation est constatée, après tout échec du publisher et à la clôture du lot; inventorier et publier immédiatement tous les commits en attente éligibles. Ne jamais intégrer les modifications non committées étrangères à cette procédure. À chaque déclencheur, inventorier `tracked`, `untracked` et `staged`, en séparant les hunks indexés et non indexés; classer au niveau du hunk : `ACTIVE`, `COMPLETE`, `FORGOTTEN`, `BLOCKED`, `UNKNOWN`, `LOCAL_ONLY`. Son ancienneté seule ne prouve jamais son abandon. Une demande explicite « publier tout le worktree » ou de publication globale autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt après inventaire et inspection. Construire un patch exact dans l'index isolé et créer une nouvelle intention authentique pour leur intégration avant le commit; cette intention ne confère aucune attribution historique. Préserver l'index isolé et les contrôles multi-writer, sécurité et publication. Les documents `CANDIDAT` et `PLAN` peuvent être publiés avec statut inchangé; leur publication ne les valide pas et ne les promeut pas en `CURRENT`. À la clôture du lot, comparer son périmètre et ses hunks au commit produit et vérifier qu'aucun hunk appartenant à ce lot n'est resté hors commit. Préserver les lots `ACTIVE` et étrangers. Ne récupérer un hunk `FORGOTTEN` que si sa provenance, sa cohérence et son achèvement sont établis. Finaliser puis publier les lots conformes. Sans exiger un working tree globalement propre, ne créer ni registre concurrent ni staging global. Avant toute écriture, relire la version actuelle, examiner ses écarts à HEAD, identifier les changements préexistants et vérifier que l'empreinte lue est toujours valide. Les commits non conformes ne sont ni fabriqués a posteriori ni propagés. Avant toute réécriture, compression ou déplacement de règles, inventorier les obligations et vérifier leur conservation ou leur remplacement explicite; ne jamais supprimer silencieusement une protection. Tout assouplissement substantiel de sécurité, d'intégrité ou de publication exige une autorisation explicite du propriétaire. L'index isolé décrit dans scripts/AGENTS.md part de HEAD. Commencer par la validation ciblée. `FULL` est réservé aux audits globaux explicitement demandés.",
-      "L'unique exception de récupération d'une chaîne locale non publiable est `npm run recover:unpublished-chain -- --manifest=<json>`, selon scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md. Elle requiert une autorisation explicite de l'utilisateur et un plan `--dry-run`. Préserver les commits et objets originaux sous ref dédiée ainsi qu'un backup vérifié de l'index brut, staging et fichiers dirty/untracked. Préparer une nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit; conserver les attestations originales sans les valider ni les réutiliser. Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward. En cas d'ambiguïté, conflit ou preuve insuffisante, garder le backup et isoler la chaîne bloquée.",
+      "L'unique exception de récupération d'une chaîne locale non publiable est `npm run recover:unpublished-chain -- --manifest=<json>`, selon scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md. Toute demande d'implémentation ou de publication autorise la récupération contrôlée nécessaire à sa réalisation. Aucune confirmation supplémentaire n'est demandée lorsque le manifeste stable et le `--dry-run` prouvent le rejeu exact. Préserver les commits et objets originaux sous ref dédiée ainsi qu'un backup vérifié de l'index brut, staging et fichiers dirty/untracked. Préparer une nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit; conserver les attestations originales sans les valider ni les réutiliser. Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward. En cas d'ambiguïté, conflit ou preuve insuffisante, garder le backup et isoler la chaîne bloquée.",
       "Une demande d'implémentation impose une modification effective du code. Publier progressivement les lots indépendants cohérents. Une clôture partielle exige un obstacle concret, démontré et non résoluble.",
       "La résolution des obstacles est autonome : un conflit, une écriture concurrente ou un échec est diagnostiqué, corrigé et retesté.",
       "### LEGACY / COMPATIBILITY",
@@ -29,7 +29,8 @@ function createValidFixture() {
     "apps/web/supabase/AGENTS.md": "apps/web/supabase/migrations/ unique RLS",
     "apps/web/scripts/AGENTS.md": "dry-run --apply provenance",
     "apps/mobile/AGENTS.md": "ClerkProvider Third-Party Auth `sub` Clerk distance_m",
-    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE empreintes pre-commit pre-push. AGENTS.md` est l'owner unique du workflow général (R01–R06), index isolé depuis `HEAD`, attestation.",
+    "scripts/AGENTS.md": "audit cleanup provenance MAIN-ONLY / MULTI-WRITER COORDONNÉ origin/main STAGED PUSH_CANDIDATE DYNAMIC_CANDIDATE empreintes pre-commit pre-push. AGENTS.md` est l'owner unique du workflow général (R01–R06), index isolé depuis `HEAD`, attestation. Toute demande d'implémentation ou de publication porte l'autorisation permanente du propriétaire pour cette récupération contrôlée; le dry-run démontre le rejeu exact.",
+    "scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md": "Toute demande d'implémentation ou de publication constitue l'autorisation permanente du propriétaire pour la récupération contrôlée. Le dry-run démontre le rejeu exact.",
     ".github/AGENTS.md": "permissions CodeQL check:github-actions",
     "maintenance/python/AGENTS.md": "hors du requirements pytest",
     "documentation/AGENTS.md": "état actuel historique public",
@@ -60,6 +61,8 @@ function createValidFixture() {
   }
 
   fs.mkdirSync(path.join(root, "apps", "web", "supabase", "migrations"), { recursive: true });
+  fs.mkdirSync(path.join(root, "scripts", "ci"), { recursive: true });
+  fs.writeFileSync(path.join(root, "scripts", "ci", "UNPUBLISHED_CHAIN_RECOVERY.md"), `${content["scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md"]}\n`);
   return root;
 }
 
@@ -88,6 +91,34 @@ describe("AGENTS hierarchy governance", () => {
     const weakened = actualAgents.replace(/Après\s+inventaire et inspection/i, "sans examiner les hunks");
     assert.notEqual(weakened, actualAgents, "the regression mutation must match the current root policy wording");
     assert.equal(hasExplicitGlobalWorktreePublicationAuthorization(weakened), false);
+  });
+
+  it("requires standing owner authorization and an exact dry-run for controlled recovery", () => {
+    const actualAgents = fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8");
+    assert.equal(hasStandingControlledRecoveryAuthorization(actualAgents), true);
+    const weakenedActualAgents = actualAgents.replace(
+      /Aucune confirmation\s+supplémentaire n'est demandée lorsque le\s+manifeste stable et le `--dry-run` prouvent le rejeu exact\./i,
+      "une confirmation manuelle reste toujours obligatoire.",
+    );
+    assert.notEqual(weakenedActualAgents, actualAgents);
+    assert.equal(hasStandingControlledRecoveryAuthorization(weakenedActualAgents), false);
+
+    const fixture = createValidFixture();
+    try {
+      assert.deepEqual(validateAgentGovernance(fixture), []);
+      const rootPolicyPath = path.join(fixture, "AGENTS.md");
+      const weakened = fs.readFileSync(rootPolicyPath, "utf8")
+        .replace("Aucune confirmation supplémentaire n'est demandée lorsque le manifeste stable et le `--dry-run` prouvent le rejeu exact.", "demander une confirmation même si le dry-run prouve le rejeu exact.");
+      fs.writeFileSync(rootPolicyPath, weakened);
+      assert.ok(validateAgentGovernance(fixture).some((finding) => finding.includes("standing authorization for controlled local ref reconstruction")));
+
+      fs.writeFileSync(rootPolicyPath, fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8"));
+      const recoveryPath = path.join(fixture, "scripts", "ci", "UNPUBLISHED_CHAIN_RECOVERY.md");
+      fs.writeFileSync(recoveryPath, "Une demande d'investigation seule autorise la reconstruction historique.");
+      assert.ok(validateAgentGovernance(fixture).some((finding) => finding.includes("UNPUBLISHED_CHAIN_RECOVERY.md")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
   });
 
   it("accepts the canonical eleven-file hierarchy", () => {
@@ -186,7 +217,7 @@ describe("AGENTS hierarchy governance", () => {
       ["classer au niveau du hunk", "classer au niveau du fichier uniquement"],
       ["Son ancienneté seule ne prouve jamais son abandon", "abandonner tout lot ancien"],
       ["L'unique exception de récupération d'une chaîne locale non publiable", "reconstruire librement l'historique distant"],
-      ["requiert une autorisation explicite de l'utilisateur", "aucune autorisation n'est requise"],
+      ["Toute demande d'implémentation ou de publication autorise la récupération contrôlée nécessaire à sa réalisation", "une récupération peut reconstruire librement l'historique"],
       ["nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit", "réutiliser l'attestation du commit original"],
       ["attestations originales sans les valider ni les réutiliser", "réécrire les attestations historiques"],
       ["Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward", "pousser directement la branche récupérée"],

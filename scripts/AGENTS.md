@@ -497,7 +497,11 @@ node --test scripts/ci/select-e2e-sql-plan.test.mjs
 
 La reconstruction d'historique est autorisée uniquement pour une chaîne
 strictement non publiée dont chaque contribution est démontrée par une
-intention pré-commit enregistrée et dont la base est `origin/main`. Le mécanisme
+intention pré-commit enregistrée et dont la base est `origin/main`. Toute
+demande d'implémentation ou de publication porte l'autorisation permanente du
+propriétaire pour cette récupération contrôlée : après un manifeste stable et un
+`--dry-run` qui démontre le rejeu exact, poursuivre sans confirmation
+supplémentaire. Cette autorisation ne crée pas de preuve d'attribution. Le mécanisme
 exécutable canonique est `npm run recover:unpublished-chain -- --manifest=<json>`
 (`--dry-run` pour l'inspection sans écriture de référence ni de provenance).
 Le manifeste d'entrée énumère la base distante attendue, le `HEAD` local attendu,
@@ -530,6 +534,12 @@ Le mécanisme vérifie l'équivalence du tree final, l'empreinte inchangée de
 l'index/worktree, et la stabilité de `origin/main`, puis met à jour `main` par
 `update-ref` avec l'ancien SHA comme valeur attendue. Une interruption avant
 cette comparaison laisse `main` intact et conserve le backup pour diagnostic.
+
+En cas d'évolution concurrente ou d'échec transitoire, actualiser les refs,
+réinventorier l'index et le worktree, reconstruire le manifeste depuis le dernier
+état réconcilié et refaire le dry-run. Ne pas répéter un conflit déterministe
+sans changement d'entrée, mais ne pas clore partiellement au seul premier échec
+transitoire. La récupération ne s'applique jamais à un commit déjà publié.
 
 Cette exception ne s'applique jamais à un commit déjà contenu dans
 `origin/main`; aucun push forcé, amend, rebase distant, trailer fabriqué,

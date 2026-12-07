@@ -7,11 +7,15 @@ historique Git local non publiable à cause d'intentions invalides ou manquantes
 Elle vise uniquement une chaîne linéaire strictement au-dessus de `origin/main`.
 La référence distante, son historique et les objets publiés ne sont jamais
 réécrits. La publication éventuelle passe ensuite par `npm run publish:main`.
-Une récupération effective requiert l'autorisation explicite de l'utilisateur.
-Avant mutation, fournir le manifeste et le résultat `--dry-run` avec la base,
-le `HEAD`, les commits sources, leur classement d'attribution et les deltas qui
-seraient rejoués. Une demande explicite de récupérer cette chaîne constitue
-cette autorisation; ne pas lancer la phase mutante pour une simple investigation.
+Toute demande d'implémentation ou de publication constitue l'autorisation
+permanente du propriétaire pour la récupération contrôlée nécessaire au lot.
+Après validation d'un manifeste stable et d'un `--dry-run` qui démontre le rejeu
+exact, exécuter la récupération sans demander de confirmation supplémentaire.
+Consigner le manifeste et le plan `--dry-run` avec la base, le `HEAD`, les commits
+sources, leur classement d'attribution et les deltas qui seront rejoués; cette
+présentation n'est pas une pause d'approbation. L'autorisation ne crée ni ne
+remplace la preuve d'attribution originale. Une simple investigation sans demande
+d'implémentation ou de publication ne lance pas la phase mutante.
 
 La transaction refuse les merges, les commits déjà inclus dans `origin/main`,
 les intentions absentes ou ambiguës, les patches dont le contenu ou les chemins
@@ -100,6 +104,13 @@ leurs empreintes, le statut Git, `HEAD`, la branche et `origin/main`. Le dernier
 changement de référence est un `git update-ref refs/heads/main <nouveau>
 <ancien>` conditionnel. Une interruption avant le CAS laisse `main` intact et
 préserve la sauvegarde et le plan de récupération.
+
+Si une observation révèle une avancée concurrente ou si un échec transitoire
+empêche une étape, actualiser les refs, réinventorier l'index et le worktree,
+reconstruire le manifeste depuis le dernier état réconcilié et relancer un
+`--dry-run`. Ne pas répéter un conflit déterministe sans changement d'entrée;
+un premier échec transitoire seul ne justifie pas une clôture partielle. Ne jamais
+appliquer cette transaction à un commit déjà contenu dans `origin/main`.
 
 ## Validation et publication
 
