@@ -32,7 +32,9 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
         throw new Error(fr ? `${label}: valeur requise.` : `${label}: value is required.`);
       }
       const parsed = Number(value);
-      if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error(`${label}: saisissez un entier sûr non négatif.`);
+      if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error(fr
+        ? `${label}: saisissez un entier sûr non négatif.`
+        : `${label}: enter a non-negative safe integer.`);
       return parsed;
     };
     try {

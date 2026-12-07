@@ -97,6 +97,11 @@ describe("AiFootprintMethodologySection interactions", () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     act(() => { root = createRoot(host); root.render(<AiFootprintMethodologySection isFrench={false} />); });
+    const total = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+      .find((item) => item.closest("label")?.textContent?.includes("Total tokens"))!;
+    changeValue(total, "");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Total tokens: value is required.");
+    changeValue(total, "1000");
     const pue = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')]
       .find((item) => item.closest("label")?.textContent?.includes("PUE"))!;
     changeValue(pue, "0.5");
