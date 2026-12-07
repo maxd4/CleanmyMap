@@ -68,8 +68,22 @@ describe("PersonalAiImportClient", () => {
 
     expect(container.textContent).toContain("Aperçu · 1 ligne(s)");
     expect(container.textContent).toContain("L'aperçu reste anonyme");
+    expect(container.textContent).toContain("Compléter un relevé partiel");
+    expect(container.textContent).toContain("activité physique");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("project-fixture");
+  });
+
+  it("shows the distinct historical correction as an illustrative hypothesis", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+    vi.stubGlobal("fetch", vi.fn());
+    await mount();
+    await clickButton("Charger l’exemple historique CleanMyMap (isolé)");
+    expect(container.textContent).toContain("15 000 000 000");
+    expect(container.textContent).toContain("5 000 000 000");
+    expect(container.textContent).toContain("20 000 000 000");
+    expect(container.textContent).toContain("33,33 %");
+    expect(container.textContent).toContain("modèles et ventilation non établis");
   });
 
   it("rejects unsupported files without starting any import request", async () => {

@@ -6,6 +6,8 @@ import { CmmCard } from "@/components/ui/cmm-card";
 import { parseCodexRolloutJsonlStream, parsePersonalAiJson, parsePersonalAiTextualPdf, type PersonalAiImportResult, type PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
 import { parseExplicitlyMappedPersonalAiCsv, readPersonalAiCsvHeaders, type PersonalAiCsvMapping } from "@/lib/environmental-impact-estimator/ai-personal-csv";
 import { previewPersonalAiImport, type PersonalAiImportPreviewItem, type PersonalAiStoredImport } from "@/lib/environmental-impact-estimator/ai-personal-import-preview";
+import { PersonalAiUsageCoveragePanel } from "./personal-ai-usage-coverage-panel";
+import type { PersonalAiUsageSegment } from "@/lib/environmental-impact-estimator/personal-ai-usage-coverage";
 
 const STATUS_LABELS: Record<PersonalAiImportPreviewItem["status"], string> = {
   READY: "Prêt", PARTIAL: "Partiel", DUPLICATE: "Doublon exact", REVISION: "Révision fournisseur", CONFLICT: "Chevauchement à résoudre", IDENTITY_INCOMPLETE: "Identité source insuffisante", REJECTED: "Rejeté",
@@ -52,6 +54,19 @@ export function PersonalAiImportClient() {
     counts[item.status] = (counts[item.status] ?? 0) + 1;
     return counts;
   }, {}), [preview]);
+
+  const selectedUsageSegments = useMemo<PersonalAiUsageSegment[]>(() => preview.flatMap((item, index) => {
+    if (!selected.has(index) || item.status === "CONFLICT" || item.status === "DUPLICATE" || item.status === "REJECTED") return [];
+    const declaration = item.row.declaration;
+    return [{
+      id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : `${item.row.metadata.provider} API`,
+      model: declaration.modelCanonical ?? declaration.modelRaw, profile: "U2",
+      period: declaration.periodStartUtc && declaration.periodEndUtc ? `${declaration.periodStartUtc} – ${declaration.periodEndUtc}` : "Période inconnue/partielle",
+      volume: declaration.tokens.logicalTotal, status: "DOCUMENTED",
+      provenance: `Export fournisseur (${declaration.sourceVersion ?? "version de source inconnue"}; ${item.row.metadata.granularity}; ${item.row.metadata.completeness})`,
+      uncertainty: declaration.tokens.logicalTotal === null ? "Compteurs de tokens indisponibles" : "Compteur fournisseur; ne démontre pas la couverture de toute l'activité physique",
+    }];
+  }), [preview, selected]);
 
   function clearPreview() {
     setPreview([]); setSelected(new Set()); setWarnings([]); setRejectedCount(0); setError(""); setMessage(""); setSavedRows([]);
@@ -172,7 +187,7 @@ export function PersonalAiImportClient() {
     });
   }
 
-  return <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-import-title">
+  return <div className="grid gap-5"><CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-import-title">
     <h2 id="personal-ai-import-title" className="text-xl font-black text-slate-950">Importer un relevé</h2>
     <p className="mt-2 text-sm text-slate-700">Les fichiers sont analysés dans votre navigateur. Seules les lignes normalisées sont envoyées après confirmation. Aucun prompt, transcript, fichier brut ou identifiant fournisseur n&apos;est transmis.</p>
     <div className="mt-4 rounded-xl border-2 border-dashed border-slate-300 bg-white p-5 text-center" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void chooseFile(event.dataTransfer.files[0]); }}>
@@ -213,5 +228,5 @@ export function PersonalAiImportClient() {
       <ul className="mt-2 grid gap-1 font-normal">{savedRows.map((row) => <li key={row.id}>{row.status === "ACTIVE" ? "Active" : row.status} · {row.periodStartUtc ?? "période inconnue"} · {row.modelRaw ?? "modèle inconnu"} · entrée {formatToken(row.inputTotal)} · sortie {formatToken(row.outputTotal)}</li>)}</ul>
     </div> : null}
     {!isLoaded ? <p className="sr-only" aria-live="polite">Chargement de l&apos;état de connexion</p> : null}
-  </CmmCard>;
+  </CmmCard><PersonalAiUsageCoveragePanel documented={selectedUsageSegments} /></div>;
 }

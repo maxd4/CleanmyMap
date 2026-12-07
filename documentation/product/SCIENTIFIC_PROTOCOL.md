@@ -721,9 +721,56 @@ ceux-ci ne sont jamais présentés comme des coefficients EcoLogits.
 Chaque indicateur NA porte `method: UNAVAILABLE`, garde sa méthode tentée et
 reste nul au sens informatique seulement (`null`), jamais zéro physique. Les
 scénarios agrégés incluent leurs profils et traces de requête exacts; une méthode
-mixte est déclarée si leurs chaînes diffèrent. La matrice de scénarios est
+mixte est déclarée si leurs chaînes diffèrent. Les compteurs de la déclaration
+restent distincts des ventilations synthétiques qualifiées; les champs inconnus
+restent `null`. Les impacts dérivés et le `marketBasedDisclosure` sont recalculés
+depuis les totaux agrégés, et la couverture partielle multimodale est conservée.
+La matrice de scénarios est
 versionnée (`ai-footprint-scenario-matrix-trace-v1`) et réfère toutes ses cases,
 profils, architectures, hypothèses d'hébergement et comparables individuels.
+
+### Couverture des usages IA absents des compteurs
+
+Le protocole distingue l'activité physique (toute activité de calcul réellement
+exécutée, généralement non observable par l'utilisateur), l'usage comptabilisé
+par un compteur ou export fournisseur, le volume facturé (montant commercial,
+qui ne se convertit pas en tokens sans donnée fournisseur), les déclarations de
+l'utilisateur et les estimations. Une limite commerciale, un compteur de quota,
+un relevé de facturation ou un export partiel ne prouve jamais l'exhaustivité de
+l'activité physique.
+
+Pour OpenAI, l'unification progressive des allocations ChatGPT/Codex annoncée
+comme démarrant en décembre 2026 concerne l'usage de ces produits qui consomme
+l'allocation partagée; la documentation officielle indique explicitement que
+les chats Instant n'en consomment pas. L'unification des allocations n'est donc
+pas une couverture exhaustive de l'activité physique, même après son déploiement
+([OpenAI Help Center, Understanding ChatGPT and Codex usage limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)).
+La portée de la fonction et de la période d'observation doit rester associée à
+chaque relevé. La même limite de couverture s'applique par méthode aux chats,
+agents, tâches automatiques, activités gratuites ou dites illimitées, et
+opérations absentes des exports de tous les fournisseurs/plateformes.
+
+Une estimation de couverture peut ajouter au relevé des profils distincts,
+qualifiés par fournisseur/produit, modèle ou identité inconnue, profil
+d'utilisation, période, provenance et incertitude. Les données importées et
+leurs empreintes restent inchangées; les compléments sont séparés et ne sont
+pas persistés comme compteurs fournisseur. Un complément chevauchant un scope
+importé ne s'ajoute pas sans confirmation explicite d'un périmètre disjoint.
+Les coûts facturés ne servent pas à reconstituer des tokens. Chaque profil est
+envoyé séparément à l'estimateur existant; seuls les indicateurs calculables et
+compatibles peuvent ensuite être additionnés. Les champs inconnus restent NA.
+Le volume consolidé des profils connus ne constitue pas un plafond de l'usage
+physique. Le volume potentiellement manquant est donc affiché comme inconnu,
+jamais comme zéro.
+
+Cas historique illustratif propre à CleanMyMap : 15 milliards de tokens Codex
+déclarés, complétés par 5 milliards ChatGPT estimés sous l'hypothèse GPT-6.2
+Sol en raisonnement élevé du 4 décembre 2026, soit 20 milliards consolidés et
+une correction de 33,3 % par rapport aux 15 milliards initiaux. Les 5 milliards
+sont une hypothèse, non une mesure; le ratio n'est pas généralisable à d'autres
+personnes. Les modèles et périodes exacts de l'historique ne sont pas établis;
+aucun modèle unique n'est attribué à toute la période. Les profils Codex et
+ChatGPT sont simulés séparément avec le moteur existant.
 
 Le solveur de collecte retourne une trace indépendante
 `collection-solver-trace-v1`. Elle photographie l'entrée réellement remise au
