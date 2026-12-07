@@ -875,14 +875,15 @@ test("pgTAP uses the detailed local CLI path and records a safe first diagnostic
   let report;
   const calls = [];
   await assert.rejects(() => runSupabaseSqlProof({
-    commandRunner: async (command, args) => {
-      calls.push({ command, args });
+    commandRunner: async (command, args, options) => {
+      calls.push({ command, args, options });
       return { code: 1, signal: null, timedOut: false, output: "ERROR: permission denied SQLSTATE 42501\nLINE 2: SELECT plan(3);\nnot ok 1 - private fixture" };
     },
     writeReportImpl: (value) => { report = value; },
   }));
   assert.ok(calls[0].args.includes("--debug"));
   assert.ok(calls[0].args.includes("--local"));
+  assert.equal(calls[0].options.env.PGOPTIONS, "-c search_path=pgtap,extensions,public");
   assert.equal(report.firstFailure.stage, "PGTAP");
   assert.equal(report.firstFailure.origin, "POSTGRESQL");
   assert.equal(report.firstFailure.sqlstate, "42501");

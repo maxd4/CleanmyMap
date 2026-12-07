@@ -837,7 +837,14 @@ async function runProof(record, command, args, validate, commandRunner = runComm
   const startedAt = Date.now();
   let result;
   try {
-    result = await commandRunner(command, args, { logName: record.path.replaceAll("/", "__").replaceAll(".", "_") });
+    const commandOptions = { logName: record.path.replaceAll("/", "__").replaceAll(".", "_") };
+    if (record.category === "PGTAP") {
+      commandOptions.env = {
+        ...trustedCommandEnvironment(process.env, [command]),
+        PGOPTIONS: "-c search_path=pgtap,extensions,public",
+      };
+    }
+    result = await commandRunner(command, args, commandOptions);
   } catch (error) {
     record.durationMs = Date.now() - startedAt;
     record.status = "DB_SEMANTICS_NOT_EXECUTED";
