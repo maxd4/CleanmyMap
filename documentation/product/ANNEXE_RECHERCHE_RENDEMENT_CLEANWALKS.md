@@ -82,6 +82,28 @@ Avant toute utilisation runtime de nouvelles pondérations : définir une versio
 
 **Absences de preuves à conserver dans les revues futures :** minutes de supervision parentale perdues par enfant ; minutes de socialisation de groupes d'inconnus ; vitesse comparative de préhension des mégots avec pinces versus main gantée ; rendement par catégorie de participants et par type de déchet ; effets quantitatifs de saturation sur un même site nettoyé par familles versus groupes d'adultes.
 
+## Calibration future des rendements horaires
+
+Les valeurs de rendement du simulateur sont des hypothèses versionnées et
+personnalisables, pas des résultats dérivés de cette revue. Les snapshots
+mensuels applicatifs de collecte disponibles exposent des moyennes par unité
+opérationnelle effective, avec des comptes de sources, contexte et version de
+formule. Ils n'exposent pas les observations d'action individuelles ni les
+heures-personnes affectées séparément aux déchets et aux mégots. Ils permettent
+de décrire les quantités par unité et leur évolution à périmètre comparable,
+mais pas de calibrer kg/personne-heure ou mégots/personne-heure.
+
+Une moyenne par collecteur ne devient pas un rendement horaire parce que la
+durée moyenne d'une action est connue : il faut relier une quantité pesée ou
+comptée à la durée réellement consacrée à chaque tâche. La future collecte de
+preuves doit conserver action et période, masse et décompte séparés, personnes
+ayant réellement effectué chaque tâche, durée-personne par tâche, contexte,
+catégories de déchets, conditions du site, provenance, unité et couverture.
+Les quantités et durées manquantes doivent rester inconnues; aucune ligne ou
+distribution synthétique n'est créée pour compléter les observations. Les
+études citées ci-dessus renseignent les limites et la variabilité de contexte,
+pas les coefficients propres à CleanMyMap.
+
 ## 9. Trois références de rendement à distinguer
 
 Le tableau conserve les unités et les contextes séparés. Un rendement en

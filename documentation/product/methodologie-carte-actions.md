@@ -378,6 +378,17 @@ régression anonymisée et les preuves de parité se trouvent dans
 `action-collection-reference-averages.test.ts` et
 `apps/web/supabase/tests/action-collection-reference-averages.pgtap.sql`.
 
+Les snapshots mensuels contextualisés dérivés de cette référence conservent
+les moyennes par unité effective, les comptes de sources, le contexte, la
+version de formule et la date de capture; ils ne contiennent pas les
+observations individuelles. Ils permettent un suivi descriptif par unité à
+périmètre comparable. Ils ne mesurent ni une durée de tâche ni des
+heures-personnes affectées aux déchets ou aux mégots. Ni cette moyenne par
+collecteur ni la durée totale d'une action ne justifient un rendement horaire
+par tâche. Une calibration future nécessiterait de relier, pour chaque action,
+les masses/quantités mesurées aux personnes et durées réellement affectées à
+chaque tâche, avec contexte, provenance, unité et couverture explicites.
+
 ### Identité des projections et convergence
 
 Les références et agrégats dérivés portent l'identité de la méthode qui les a

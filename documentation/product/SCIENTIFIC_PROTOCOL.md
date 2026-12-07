@@ -972,3 +972,52 @@ une version historique. Pour un changement de formule, suivre les consommateurs
 et les migrations, ainsi que `scripts/checks/check-scientific-formula-version.mjs`
 et les tests de versionnement concernés. Un test nommé integration n'est pas
 à lui seul une preuve de PostgreSQL exécuté.
+
+### Scénarios de collecte, personnalisation et sensibilité
+
+Le simulateur de collecte V2 expose les scénarios bas, central et haut de
+`collection-scenario-parameters.ts` et accepte des paramètres personnalisés
+dans le parcours. Les valeurs, unités, notes, sources, version et provenance
+portées par ce registre restent la référence; un scénario choisi ou personnalisé
+ne constitue jamais une observation. L’analyse réutilise le solveur V2 intégré
+et ne change aucune équation ni aucun facteur physique. Les variations sont
+univariées autour de l'entrée courante et gardent sa composition, ses objectifs,
+ses destinations, ses facteurs et son contexte. Une variation de recyclage est
+marquée incompatible si aucune filière de recyclage n'est présente.
+
+Pour chaque indicateur, la solidité S/10 est la note documentaire de
+l'hypothèse; l'influence I/10 est `10 × min(1, déviation relative maximale)`
+entre bas/haut et central; la priorité P/10 est `(10 − S) × I / 10`. La
+solidité pondérée par indicateur pondère les notes S par ces déviations
+relatives. Les hypothèses dominantes sont celles de priorité la plus élevée
+pour chaque indicateur. Ces notes sont des heuristiques méthodologiques locales,
+non des probabilités, intervalles de confiance, classements de personnes ou
+scores de profil. Une valeur inconnue, un dénominateur central nul, une
+faisabilité qui change, ou une frontière scientifique incompatible reste
+`NA` avec sa raison; aucune note ne leur est imputée.
+
+### Remplacement progressif par les observations terrain
+
+Les snapshots mensuels existants de référence des collectes exposent des
+moyennes de masse et de mégots par unité opérationnelle effective, les nombres
+de sources/observations, le contexte, la version de formule et la date de
+capture. Ils peuvent servir à décrire des niveaux par unité et leur évolution
+si le périmètre et la formule restent comparables. Ils ne contiennent ni les
+lignes d'action individuelles ni les heures-personnes affectées séparément aux
+déchets et aux mégots. Une moyenne par collecteur, même accompagnée d'un nombre
+de sources, ne permet donc pas d'inférer un rendement horaire par tâche.
+
+Une calibration future devra s'appuyer progressivement sur observations
+terrain vérifiables qui relient, dans une même action et une période définie,
+la quantité collectée pesée/comptée, le nombre de personnes ayant réellement
+effectué la tâche, leur durée effective affectée à cette tâche, le type de
+déchet, le contexte et les conditions pertinentes, avec provenance, unité,
+contrôle qualité et couverture des valeurs manquantes. Les déchets et mégots
+nécessitent des durées de tâche séparées pour estimer des rendements distincts.
+Les agrégats actuels peuvent informer un niveau de référence par unité, mais ne
+remplacent pas ces observations. La durée totale d'une action ne suffit pas à
+attribuer des heures-personnes à une tâche. Tant que les mesures compatibles
+ne sont pas disponibles et validées, conserver les valeurs hypothétiques et
+leurs notes d'origine; remplacer ensuite les hypothèses une à une, versionner
+le paramètre et la formule, garder la provenance, comparer l'ancien et le
+nouveau résultat et documenter toute rupture de frontière ou de couverture.

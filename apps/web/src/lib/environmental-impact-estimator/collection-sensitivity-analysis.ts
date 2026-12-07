@@ -8,6 +8,7 @@ export type Variation = {
     solidity: number;
     low: Input;
     high: Input;
+    compatibilityIssue?: string;
 };
 function read(p: Position | null, m: OutputMetric) {
     const value = p === null ? null : m === 'hours' ? p.requiredPersonHours : m === 'mass' ? p.wasteKg : m === 'butts' ? p.buttsCount : p[m]?.total ?? null;
@@ -16,9 +17,13 @@ function read(p: Position | null, m: OutputMetric) {
 export function analyzeCollectionSensitivity(central: Input, variations: readonly Variation[], selection: 'PREFERRED' | 'OPTIMAL' = 'PREFERRED') {
     const select = (i: Input) => { const r = solveAiCleanwalkGoalsV2(i); return selection === 'PREFERRED' ? r.selected : r.optimal; };
     const c = select(central);
-    const comparisons = variations.map(v => ({ id: v.id, solidity: v.solidity, low: select(v.low), high: select(v.high) }));
+    const comparisons = variations.map(v => v.compatibilityIssue
+        ? { ...v, low: null, high: null }
+        : { ...v, low: select(v.low), high: select(v.high) });
     return Object.fromEntries(metrics.map(m => {
-        const assumptions = comparisons.map(v => evaluateSensitivity(v.id, v.solidity, read(c, m), read(v.low, m), read(v.high, m)));
+        const assumptions = comparisons.map(v => v.compatibilityIssue
+            ? { id: v.id, solidity: v.solidity, deviation: null, influence: null, priority: null, feasibilityChanged: false, reason: v.compatibilityIssue }
+            : evaluateSensitivity(v.id, v.solidity, read(c, m), read(v.low, m), read(v.high, m)));
         return [m, { central: read(c, m), assumptions, weightedSolidity: weightedSolidity(assumptions) }];
     })) as Record<OutputMetric, {
         central: ReturnType<typeof read>;

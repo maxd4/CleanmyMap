@@ -40,6 +40,48 @@ export function scenarioVariations(options: IllustrativeOptions): Variation[] {
         variations.push({ id: COLLECTION_ILLUSTRATIVE_MIX.id, solidity: COLLECTION_ILLUSTRATIVE_MIX.solidity, low: illustrativeInput({ ...options, mix: 'plasticHeavy' }), high: illustrativeInput({ ...options, mix: 'metalRich' }) });
     return variations;
 }
+
+/**
+ * Vary the canonical collection parameters around an already-built simulation
+ * input. This preserves its characterized materials, targets, destinations,
+ * factors and provenance; the illustrative mix is intentionally not substituted
+ * for the user's current composition.
+ */
+export function scenarioVariationsForInput(input: Input): Variation[] {
+    const recyclingUnavailable = input.materials.some((flow) => flow.id.endsWith('-no-credit'))
+        || !input.materials.some((flow) => flow.id.endsWith('-recycling'));
+    const buttTreatmentUnavailable = !input.buttFlows.some((flow) => flow.destination === 'SPECIALIZED');
+    return Object.entries(COLLECTION_ASSUMPTIONS).map(([key, assumption]) => {
+        const apply = (value: number): Input => {
+            if (key === 'wasteRate') return { ...input, wasteRate: value };
+            if (key === 'buttRate') return { ...input, buttRate: value };
+            if (key === 'recyclingFraction') {
+                if (recyclingUnavailable) return input;
+                const byCategory = new Map<string, number>();
+                for (const flow of input.materials) {
+                    const category = flow.id.replace(/-(?:recycling|residual)$/, '');
+                    byCategory.set(category, (byCategory.get(category) ?? 0) + flow.share);
+                }
+                const materials = input.materials.filter((flow) => !flow.id.endsWith('-recycling') && !flow.id.endsWith('-residual'));
+                for (const [category, total] of byCategory) {
+                    const recyclingFlow = input.materials.find((flow) => flow.id === `${category}-recycling`);
+                    const residualFlow = input.materials.find((flow) => flow.id === `${category}-residual`);
+                    if (!recyclingFlow) continue;
+                    materials.push({ ...recyclingFlow, share: total * value });
+                    materials.push(residualFlow
+                        ? { ...residualFlow, share: total * (1 - value) }
+                        : { id: `${category}-residual`, material: recyclingFlow.material, share: total * (1 - value), destination: 'UNKNOWN', collectionAllowed: recyclingFlow.collectionAllowed, treatedFraction: null, incorporationYield: null, carbonPerKgMpr: null, waterPerKgMpr: null, fossilEnergyPerKgMpr: null });
+                }
+                return { ...input, materials };
+            }
+            if (key === 'incorporationYield') return recyclingUnavailable ? input : { ...input, materials: input.materials.map((flow) => flow.destination === 'RECYCLING' ? { ...flow, incorporationYield: value } : flow) };
+            return { ...input, buttFlows: input.buttFlows.map((flow) => flow.destination === 'SPECIALIZED' ? { ...flow, treatedFraction: value } : flow) };
+        };
+        const incompatible = ((key === 'recyclingFraction' || key === 'incorporationYield') && recyclingUnavailable)
+            || (key === 'buttTreatmentFraction' && buttTreatmentUnavailable);
+        return { id: assumption.id, solidity: assumption.solidity, low: apply(assumption.low), high: apply(assumption.high), ...(incompatible ? { compatibilityIssue: 'SCIENTIFIC_BOUNDARY_INCOMPATIBLE' } : {}) };
+    });
+}
 export function targetFromEstimate(value: number | null, enabled: boolean): Target {
     return !enabled ? { mode: 'DISABLED' } : value === null ? { mode: 'UNKNOWN' } : { mode: 'ACTIVE', value };
 }

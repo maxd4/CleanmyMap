@@ -14,11 +14,14 @@ import {
   type Target,
 } from "@/lib/environmental-impact-estimator/ai-cleanwalk-goal-solver-v2";
 import {
+  COLLECTION_ASSUMPTIONS,
   collectionScenario,
   COLLECTION_ASSUMPTIONS_PROVENANCE,
   COLLECTION_ASSUMPTIONS_VERSION,
   type ScenarioLevel,
 } from "@/lib/environmental-impact-estimator/collection-scenario-parameters";
+import { scenarioVariationsForInput } from "@/lib/environmental-impact-estimator/collection-illustrative-model";
+import { analyzeCollectionSensitivity } from "@/lib/environmental-impact-estimator/collection-sensitivity-analysis";
 import {
   classifyLocalCollectionCandidates,
   COLLECTION_CHARACTERIZATION_CATEGORIES,
@@ -83,6 +86,7 @@ function makeFactor(value: number, id: string, version: string, unit: string, so
 
 export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isFrench }: Props) {
   const [level, setLevel] = useState<ScenarioLevel>("central");
+  const [customParameters, setCustomParameters] = useState({ wasteRate: "", buttRate: "", buttTreatmentFraction: "" });
   const [preferredPercent, setPreferredPercent] = useState(50);
   const [buttsGoalText, setButtsGoalText] = useState("100");
   const [hoursCapText, setHoursCapText] = useState("");
@@ -111,6 +115,21 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
   const buttsValid = parsedButts !== undefined && (parsedButts === null || Number.isSafeInteger(parsedButts));
   const parsedSpecializedButtShare = parseOptionalNonNegative(specializedButtShareText);
   const buttRouteSharesValid = parsedSpecializedButtShare !== undefined && parsedSpecializedButtShare !== null && parsedSpecializedButtShare <= 100;
+  const baseParameters = useMemo(() => collectionScenario(level), [level]);
+  const parsedCustomParameters = {
+    wasteRate: parseOptionalNonNegative(customParameters.wasteRate),
+    buttRate: parseOptionalNonNegative(customParameters.buttRate),
+    buttTreatmentFraction: parseOptionalNonNegative(customParameters.buttTreatmentFraction),
+  };
+  const parametersValid = parsedCustomParameters.wasteRate !== undefined && (parsedCustomParameters.wasteRate === null || parsedCustomParameters.wasteRate >= 0)
+    && parsedCustomParameters.buttRate !== undefined && (parsedCustomParameters.buttRate === null || parsedCustomParameters.buttRate >= 0)
+    && parsedCustomParameters.buttTreatmentFraction !== undefined && (parsedCustomParameters.buttTreatmentFraction === null || parsedCustomParameters.buttTreatmentFraction <= 100);
+  const scenarioParameters = useMemo(() => ({
+    ...baseParameters,
+    wasteRate: typeof parsedCustomParameters.wasteRate === "number" ? parsedCustomParameters.wasteRate : baseParameters.wasteRate,
+    buttRate: typeof parsedCustomParameters.buttRate === "number" ? parsedCustomParameters.buttRate : baseParameters.buttRate,
+    buttTreatmentFraction: typeof parsedCustomParameters.buttTreatmentFraction === "number" ? parsedCustomParameters.buttTreatmentFraction / 100 : baseParameters.buttTreatmentFraction,
+  }), [baseParameters, parsedCustomParameters.wasteRate, parsedCustomParameters.buttRate, parsedCustomParameters.buttTreatmentFraction]);
   const safeCategories = classifyLocalCollectionCandidates(observedCategories as typeof COLLECTION_TERRAIN_CATEGORIES[number][], observedCategories as typeof COLLECTION_TERRAIN_CATEGORIES[number][]);
   const compositionValues = useMemo(() => Object.fromEntries(COLLECTION_CHARACTERIZATION_CATEGORIES.map((slug) => { const parsed = parseOptionalNonNegative(composition[slug] ?? "0"); return [slug, parsed === null ? 0 : parsed]; })), [composition]);
   const compositionValid = Object.values(compositionValues).every((value) => value !== undefined && value !== null && value <= 100)
@@ -128,8 +147,8 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
   });
 
   const input = useMemo((): Input | null => {
-    if (!capValid || !buttsValid || !buttRouteSharesValid || !compositionValid || !destinationFractionsValid || !compositionSafe || (hasGlassMass && !safeHandlingConfirmed)) return null;
-    const assumptions = collectionScenario(level);
+    if (!capValid || !buttsValid || !buttRouteSharesValid || !parametersValid || !compositionValid || !destinationFractionsValid || !compositionSafe || (hasGlassMass && !safeHandlingConfirmed)) return null;
+    const assumptions = scenarioParameters;
     const factors = {
       risk: makeFactor(
         IMPACT_PROXY_CONFIG.factors.waterLitersPerCigaretteButt,
@@ -196,7 +215,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       maxPersonHours: cap,
       riskLitersPerButt: factors.risk,
     };
-  }, [capValid, buttsValid, buttRouteSharesValid, parsedSpecializedButtShare, compositionValid, destinationFractionsValid, compositionSafe, hasGlassMass, compositionValues, metalMaterial, recyclingFractions, treatmentFractions, incorporationYields, recyclingEnabled, residualDestination, safeHandlingConfirmed, level, buttResidualDestination, providerCarbonComparabilityAccepted, safeCategories.eligible, parsedCap, parsedButts, carbonTargetKgCo2e, carbonEnabled, preferredPercent]);
+  }, [capValid, buttsValid, buttRouteSharesValid, parametersValid, scenarioParameters, parsedSpecializedButtShare, compositionValid, destinationFractionsValid, compositionSafe, hasGlassMass, compositionValues, metalMaterial, recyclingFractions, treatmentFractions, incorporationYields, recyclingEnabled, residualDestination, safeHandlingConfirmed, level, buttResidualDestination, providerCarbonComparabilityAccepted, safeCategories.eligible, parsedCap, parsedButts, carbonTargetKgCo2e, carbonEnabled, preferredPercent]);
 
   const result = useMemo(() => {
     if (!input) return null;
@@ -210,8 +229,21 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     return { selected: solved.selected, optimal: solved.optimal, independent: solved.independent, overallStatus: solved.overallStatus, scientificTrace: solved.scientificTrace };
   }, [input, optimizationMode]);
 
+  const sensitivity = useMemo(() => input ? analyzeCollectionSensitivity(input, scenarioVariationsForInput(input), "PREFERRED") : null, [input]);
+
   const number = (value: number | null | undefined, digits = 2) => value == null ? "NA" : new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: digits }).format(value);
   const independentStatus = (metric: Metric, status: string | undefined) => statusLabel(status ?? (input?.targets[metric].mode === "DISABLED" ? "DISABLED" : "UNKNOWN"), fr);
+  const sensitivityLabels: Record<string, string> = fr
+    ? { hours: "Heures-personne", mass: "Masse collectée", butts: "Mégots", carbon: "Carbone comparatif", water: "Eau ACV", fossilEnergy: "Énergie fossile" }
+    : { hours: "Person-hours", mass: "Collected mass", butts: "Cigarette butts", carbon: "Comparative carbon", water: "LCA water", fossilEnergy: "Fossil energy" };
+  const sensitivityReasonLabel = (reason: string | null) => reason === "SCIENTIFIC_BOUNDARY_INCOMPATIBLE"
+    ? fr ? "Frontière scientifique incompatible" : "Incompatible scientific boundary"
+    : reason === "UNKNOWN_OR_NON_FINITE" ? fr ? "Valeur inconnue" : "Unknown value"
+      : reason === "ZERO_BASELINE" ? fr ? "Référence centrale nulle" : "Zero central baseline"
+        : reason === "STATUS_CHANGED" ? fr ? "Faisabilité modifiée" : "Feasibility changed"
+          : reason === "NO_VARIATION" ? fr ? "Aucune variation" : "No variation"
+            : reason === "INCOMPLETE_SENSITIVITY" ? fr ? "Sensibilité incomplète" : "Incomplete sensitivity"
+              : reason ?? "";
   const renderPosition = (position: Position | null | undefined) => position ? <><dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{[[words.hours, position.requiredPersonHours, "h"], [words.waste, position.wasteKg, "kg"], [words.count, position.buttsCount, ""], [words.carbonValue, position.carbon?.knownContribution ?? null, "kgCO₂e"], [fr ? "Énergie fossile connue" : "Known fossil energy", position.fossilEnergy?.knownContribution ?? null, "kWh fossiles"], [fr ? "Bilan fossile complet" : "Complete fossil total", position.fossilEnergy?.total ?? null, "kWh fossiles"], [fr ? "Couverture carbone caractérisée" : "Characterized carbon coverage", position.coverageByStream?.wasteCarbon == null ? null : position.coverageByStream.wasteCarbon * 100, "%"], [fr ? "Bilan carbone complet" : "Complete carbon total", position.carbon?.total ?? null, "kgCO₂e"], [words.waterLca, position.water?.total ?? null, "L"], [`${words.risk} · ${IMPACT_PROXY_CONFIG.effectiveVersion}`, position.waterRiskLiters, "L · proxy"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><caption className="mb-2 text-left font-semibold">{fr ? "Bilan matière par filière (kg)" : "Material balance by destination (kg)"}</caption><thead><tr><th>{fr ? "Flux" : "Flow"}</th><th>{fr ? "Collectée" : "Collected"}</th><th>{fr ? "Orientée" : "Routed"}</th><th>{fr ? "Traitée" : "Treated"}</th><th>{fr ? "Réincorporée" : "Reincorporated"}</th></tr></thead><tbody>{position.materials.map((row) => <tr key={row.id}><th>{row.material} · {row.id}</th><td>{number(row.collectedKg)}</td><td>{number(row.orientedKg)}</td><td>{number(row.treatedKg)}</td><td>{number(row.incorporatedKg)}</td></tr>)}</tbody></table></div><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><caption className="mb-2 text-left font-semibold">{fr ? "Répartition des mégots et traitement conditionnel" : "Cigarette-butt destinations and conditional treatment"}</caption><thead><tr><th>{fr ? "Filière" : "Route"}</th><th>{fr ? "Part allouée (mégots attendus)" : "Allocated share (expected butts)"}</th><th>{fr ? "Part traitée (attendue)" : "Expected treated share"}</th><th>{fr ? "Contribution carbone comparatif connue" : "Known comparative carbon contribution"}</th></tr></thead><tbody>{position.buttFlows.map((flow) => <tr key={flow.id}><th>{flow.destination}</th><td>{number(flow.expectedAllocatedCount)}</td><td>{number(flow.expectedTreatedCount)}</td><td>{number(flow.carbonKnownContributionKgCo2e)} kgCO₂e</td></tr>)}</tbody></table></div><p className="mt-2 text-xs text-slate-600">{fr ? `Carbone connu : ${number(position.carbon?.knownContribution)} kgCO₂e; couverture ${number(position.coverageByStream?.wasteCarbon == null ? null : position.coverageByStream.wasteCarbon * 100)} %; bilan total ${number(position.carbon?.total)} kgCO₂e. Eau ACV nette et pollution hydrique potentielle par proxy sont des indicateurs distincts. Les NA sont conservés.` : `Known carbon: ${number(position.carbon?.knownContribution)} kgCO₂e; coverage ${number(position.coverageByStream?.wasteCarbon == null ? null : position.coverageByStream.wasteCarbon * 100)}%; total ${number(position.carbon?.total)} kgCO₂e. Net LCA water and potential water pollution risk proxy are distinct indicators. NA values are preserved.`}</p></> : <p className="mt-2 text-sm text-slate-700">{fr ? "Aucune position résolue." : "No resolved position."}</p>;
 
   return <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="ai-collection-scenario-title">
@@ -221,6 +253,16 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     {carbonTargetKgCo2e === null ? <p className="mt-2 text-sm text-amber-800">{words.noTarget}</p> : null}
     <div className="mt-4 grid gap-4 sm:grid-cols-2">
       <label className="grid gap-1 text-sm text-slate-800">{words.level}<select value={level} onChange={(event) => setLevel(event.target.value as ScenarioLevel)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="low">{words.low}</option><option value="central">{words.central}</option><option value="high">{words.high}</option></select></label>
+      <fieldset className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:col-span-2"><legend className="px-1 font-semibold">{fr ? "Hypothèses de rendement et paramètres personnalisés" : "Productivity assumptions and custom parameters"}</legend>
+        <p className="text-xs text-slate-600">{fr ? `Valeurs non calibrées · ${COLLECTION_ASSUMPTIONS_PROVENANCE}. Les notes sont méthodologiques, ni probabilités ni scores de profil.` : `Uncalibrated values · ${COLLECTION_ASSUMPTIONS_PROVENANCE}. Scores are methodological, not probabilities or profile scores.`}</p>
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs"><caption className="sr-only">{fr ? "Valeurs bas, central et haut des hypothèses" : "Low, central and high assumption values"}</caption><thead><tr><th>{fr ? "Hypothèse" : "Assumption"}</th><th>{words.low}</th><th>{words.central}</th><th>{words.high}</th><th>{fr ? "Solidité S/10" : "Solidity S/10"}</th><th>{fr ? "Note et sources" : "Notes and sources"}</th></tr></thead><tbody>{Object.values(COLLECTION_ASSUMPTIONS).map((assumption) => <tr key={assumption.id}><th>{assumption.id} ({assumption.unit})</th><td>{assumption.low}</td><td>{assumption.central}</td><td>{assumption.high}</td><td>{assumption.solidity}/10</td><td>{assumption.scope}{assumption.sources.length > 0 ? <ul>{assumption.sources.map((source) => <li key={source}>{source}</li>)}</ul> : <span> · {fr ? "Aucune source associée dans le registre" : "No source linked in the registry"}</span>}</td></tr>)}</tbody></table></div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1 text-sm">{fr ? "Déchets personnalisés (kg/personne-heure)" : "Custom waste (kg/person-hour)"}<input aria-label={fr ? "Déchets personnalisés" : "Custom waste rate"} inputMode="decimal" value={customParameters.wasteRate} onChange={(event) => setCustomParameters((current) => ({ ...current, wasteRate: event.target.value }))} placeholder={String(baseParameters.wasteRate)} className="rounded border px-2 py-1" /></label>
+          <label className="grid gap-1 text-sm">{fr ? "Mégots personnalisés (mégots/personne-heure)" : "Custom cigarette butts (butts/person-hour)"}<input aria-label={fr ? "Mégots personnalisés" : "Custom butt rate"} inputMode="decimal" value={customParameters.buttRate} onChange={(event) => setCustomParameters((current) => ({ ...current, buttRate: event.target.value }))} placeholder={String(baseParameters.buttRate)} className="rounded border px-2 py-1" /></label>
+          <label className="grid gap-1 text-sm">{fr ? "Traitement spécialisé personnalisé (%)" : "Custom specialized treatment (%)"}<input aria-label={fr ? "Traitement spécialisé personnalisé" : "Custom specialized treatment"} inputMode="decimal" value={customParameters.buttTreatmentFraction} onChange={(event) => setCustomParameters((current) => ({ ...current, buttTreatmentFraction: event.target.value }))} placeholder={String(baseParameters.buttTreatmentFraction * 100)} className="rounded border px-2 py-1" /></label>
+        </div>
+        <button type="button" className="w-fit text-xs underline" onClick={() => setCustomParameters({ wasteRate: "", buttRate: "", buttTreatmentFraction: "" })}>{fr ? "Rétablir les valeurs du scénario" : "Reset scenario values"}</button>
+      </fieldset>
       <label className="grid gap-1 text-sm text-slate-800">{words.butts}<input inputMode="numeric" value={buttsGoalText} onChange={(event) => setButtsGoalText(event.target.value)} aria-invalid={!buttsValid} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
       <label className="grid gap-1 text-sm text-slate-800">{words.cap}<input inputMode="decimal" value={hoursCapText} onChange={(event) => setHoursCapText(event.target.value)} aria-invalid={!capValid} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
       <label className="grid gap-1 text-sm text-slate-800">{words.effort}: {preferredPercent} %<input type="range" min="0" max="100" step="1" value={preferredPercent} onChange={(event) => setPreferredPercent(Number(event.target.value))} className="w-full accent-rose-500" /></label>
@@ -234,11 +276,11 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       <label className="flex items-start gap-2"><input type="checkbox" checked={safeHandlingConfirmed} onChange={(event) => setSafeHandlingConfirmed(event.target.checked)} className="mt-1" />{words.safe}</label>
       <label className="grid max-w-xl gap-1 text-sm">{words.buttRouteShare}<input inputMode="decimal" value={specializedButtShareText} onChange={(event) => setSpecializedButtShareText(event.target.value)} aria-invalid={!buttRouteSharesValid} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
       <label className="grid max-w-xl gap-1 text-sm">{words.buttResidual}<select value={buttResidualDestination} onChange={(event) => setButtResidualDestination(event.target.value as ResidualButtDestination)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">{words.residualUnknown}</option><option value="NO_RECYCLING_CREDIT">{words.residualNoCredit}</option><option value="INCINERATION_WITH_RECOVERY">{words.residualRecovery}</option><option value="INCINERATION_NO_RECOVERY">{words.residualIncineration}</option><option value="LANDFILL">{words.residualLandfill}</option></select></label>
-      <p className="text-xs text-slate-600">{words.treatment} : {number(collectionScenario(level).buttTreatmentFraction * 100, 0)} % ({level === "low" ? words.low : level === "high" ? words.high : words.central}); ces scénarios sont exploratoires.</p>
+      <p className="text-xs text-slate-600">{words.treatment} : {number(scenarioParameters.buttTreatmentFraction * 100, 0)} % ({level === "low" ? words.low : level === "high" ? words.high : words.central}); ces scénarios sont exploratoires.</p>
       <label className="flex items-start gap-2"><input type="checkbox" checked={providerCarbonComparabilityAccepted} disabled={!buttRouteSharesValid || parsedSpecializedButtShare === null || parsedSpecializedButtShare <= 0} onChange={(event) => setProviderCarbonComparabilityAccepted(event.target.checked)} className="mt-1" />{words.provider}</label>
       {hoursCapText.trim() !== "" ? <label className="flex items-start gap-2"><input type="checkbox" checked={optimizationMode === "budget"} onChange={(event) => setOptimizationMode(event.target.checked ? "budget" : "targets")} className="mt-1" />{words.budgetMode}</label> : null}
     </div>
-    {!capValid || !buttsValid || !buttRouteSharesValid || !compositionValid || !destinationFractionsValid ? <p role="alert" className="mt-3 text-sm text-rose-800">{words.invalid}</p> : null}
+    {!capValid || !buttsValid || !buttRouteSharesValid || !parametersValid || !compositionValid || !destinationFractionsValid ? <p role="alert" className="mt-3 text-sm text-rose-800">{words.invalid}</p> : null}
     {!compositionSafe || (hasGlassMass && !safeHandlingConfirmed) ? <p role="status" className="mt-3 text-sm text-amber-800">{words.unsafe}</p> : null}
     <p className="mt-3 text-sm text-slate-700">{words.unknownWater}</p>
     {result ? <>
@@ -246,6 +288,11 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       <h4 className="mt-3 font-bold text-slate-900">{words.selected} · {preferredPercent} %</h4>{renderPosition(result.selected)}
       {result.optimal ? <><h4 className="mt-4 font-bold text-slate-900">{words.optimal} · {result.optimal.percent} %</h4>{renderPosition(result.optimal)}</> : null}
       <dl className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-3"><div><dt className="font-semibold">CO₂e indépendant</dt><dd>{independentStatus("carbon", result.independent.carbon?.status)}</dd></div><div><dt className="font-semibold">Eau indépendante</dt><dd>{independentStatus("water", result.independent.water?.status)}</dd></div><div><dt className="font-semibold">Mégots indépendants</dt><dd>{independentStatus("butts", result.independent.butts?.status)}</dd></div></dl>
+      {sensitivity ? <details className="mt-4 rounded-lg border border-slate-200 bg-white p-3"><summary className="cursor-pointer font-semibold text-slate-900">{fr ? "Sensibilités reproductibles et priorité de recherche" : "Reproducible sensitivities and research priority"}</summary>
+        <p className="mt-2 text-xs text-slate-600">{fr ? "Calculées par analyse univariée du même moteur V2, au pourcentage d’effort préféré. Les notes S/I/P sur 10 sont des indicateurs méthodologiques locaux, pas des probabilités ou des scores de profil." : "Computed by one-at-a-time analysis through the same V2 engine at the preferred effort share. S/I/P scores out of 10 are local methodological indicators, not probabilities or profile scores."}</p>
+        <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr><th>{fr ? "Indicateur" : "Output"}</th><th>{fr ? "Solidité pondérée" : "Weighted solidity"}</th><th>{fr ? "Hypothèse" : "Assumption"}</th><th>S/10</th><th>I/10</th><th>P/10</th><th>{fr ? "Variation de faisabilité" : "Feasibility change"}</th></tr></thead><tbody>{Object.entries(sensitivity).flatMap(([metric, analysis]) => analysis.assumptions.map((assumption) => <tr key={`${metric}-${assumption.id}`}><th>{sensitivityLabels[metric]}</th><td>{analysis.weightedSolidity.value === null ? `NA · ${sensitivityReasonLabel(analysis.weightedSolidity.reason)}` : `${number(analysis.weightedSolidity.value, 1)}/10`}</td><td>{assumption.id}</td><td>{assumption.solidity}/10</td><td>{assumption.influence === null ? `NA · ${sensitivityReasonLabel(assumption.reason)}` : `${number(assumption.influence, 1)}/10`}</td><td>{assumption.priority === null ? `NA · ${sensitivityReasonLabel(assumption.reason)}` : `${number(assumption.priority, 1)}/10`}</td><td>{assumption.feasibilityChanged ? (fr ? "Oui · frontière de faisabilité changée" : "Yes · feasibility boundary changed") : fr ? "Non" : "No"}</td></tr>))}</tbody></table></div>
+        <p className="mt-3 text-xs text-slate-700"><strong>{fr ? "Hypothèses dominantes" : "Dominant assumptions"} :</strong> {Object.entries(sensitivity).map(([metric, analysis]) => { const dominant = analysis.assumptions.filter((item) => item.priority !== null).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0]; return `${sensitivityLabels[metric]} : ${dominant ? `${dominant.id} (P ${number(dominant.priority, 1)}/10)` : fr ? "NA (frontière scientifique ou résultat inconnu)" : "NA (scientific boundary or unknown output)"}`; }).join(" · ")}</p>
+      </details> : null}
     </> : null}
     {result ? <><p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950">{result.scientificTrace.warning[fr ? "fr" : "en"]}</p><p className="mt-2 text-xs text-slate-600">{words.sensitivity}</p><details className="mt-4 rounded-lg border border-slate-200 bg-white p-3"><summary className="cursor-pointer font-semibold text-slate-900">{fr ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><p className="mt-2 text-xs text-slate-600">{fr ? "Les hypothèses générées par l’IA figurent dans les champs assumptions; les facteurs environnementaux sourcés sont séparés dans factors. Les entrées reflètent exactement ce calcul." : "AI-generated assumptions appear under assumptions; sourced environmental factors are separate under factors. Inputs match this exact calculation."}</p><ScientificTraceDetails isFrench={fr} trace={result.scientificTrace} /></details></> : null}
     <p className="mt-4 text-xs text-slate-600">{words.caveat}</p>

@@ -196,4 +196,27 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await setLabeledSelect("Scénario de rendement non calibré", "high");
     expect(container.textContent).toContain("90 % (Haut)");
   });
+
+  it("exposes editable assumptions and reproducible S/I/P sensitivity from the V2 engine", async () => {
+    await mount();
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setCheckbox("Comparer au carbone opérationnel", false);
+
+    expect(container.textContent).toContain("Valeurs non calibrées");
+    expect(container.textContent).toContain("waste-rate (kg/person-hour)259.9");
+    await setLabeledInput("Déchets personnalisés", "7");
+    const trace = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("wasteRate"));
+    expect(trace).toBeTruthy();
+    expect(JSON.parse(trace!.textContent!) as { inputs: { wasteRate: number } }).toMatchObject({ inputs: { wasteRate: 7 } });
+
+    const summary = [...container.querySelectorAll("summary")].find((item) => item.textContent?.includes("Sensibilités reproductibles"));
+    expect(summary).toBeTruthy();
+    await act(async () => summary!.click());
+    expect(container.textContent).toContain("Solidité pondérée");
+    expect(container.textContent).toContain("I/10");
+    expect(container.textContent).toContain("P/10");
+    expect(container.textContent).toContain("Hypothèses dominantes");
+    expect(container.textContent).toContain("pas des probabilités ou des scores de profil");
+  });
 });
