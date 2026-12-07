@@ -41,34 +41,6 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await expect(page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" })).toHaveCount(0);
 });
 
-test("authenticated snapshot history disappears on sign-out without private writes", async ({ page }) => {
-  await page.route("**/api/personal-ai/declarations?limit=50", async (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      hasMore: false,
-      items: [{
-        id: "browser-private-snapshot", status: "ACTIVE", source_identity_hash: "a".repeat(64),
-        declaration: { provider: "OPENAI", source: "MANUAL", periodStartUtc: null, periodEndUtc: null },
-        snapshot: { physicalTotals: { operationalKgCo2e: 0.42, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
-        created_at: "2026-11-22T00:00:00.000Z",
-      }],
-    }),
-  }));
-  await page.goto("/reports?tab=empreinte-ia");
-  await dismissRejectedCookieBanner(page);
-  await expect(page.getByTestId("personal-ai-declaration-row")).toHaveCount(1);
-  await expect(page.getByTestId("personal-ai-declaration-row").first()).toContainText("CO₂e : 0,42 kg");
-
-  await page.evaluate(async () => {
-    const clerk = (window as Window & { Clerk?: { signOut: () => Promise<void> } }).Clerk;
-    if (!clerk) throw new Error("Clerk client is unavailable in the authenticated browser context.");
-    await clerk.signOut();
-  });
-  await expect(page.getByTestId("personal-ai-declaration-row")).toHaveCount(0);
-  await expect(page.locator('option[value="browser-private-snapshot"]')).toHaveCount(0);
-});
-
 test("authenticated user saves, edits, excludes, reactivates and deletes only personal declarations", async ({ page }) => {
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
@@ -118,4 +90,34 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   expect(JSON.parse(postedBody).rows[0]).toHaveProperty("sourceScope");
   expect(postedBody).not.toContain("project-fixture");
   expect(postedBody).not.toContain("key-fixture");
+});
+
+// This test revokes the Clerk session stored in the shared Playwright state,
+// so it must run after every other authenticated scenario in this project.
+test("authenticated snapshot history disappears on sign-out without private writes", async ({ page }) => {
+  await page.route("**/api/personal-ai/declarations?limit=50", async (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      hasMore: false,
+      items: [{
+        id: "browser-private-snapshot", status: "ACTIVE", source_identity_hash: "a".repeat(64),
+        declaration: { provider: "OPENAI", source: "MANUAL", periodStartUtc: null, periodEndUtc: null },
+        snapshot: { physicalTotals: { operationalKgCo2e: 0.42, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
+        created_at: "2026-11-22T00:00:00.000Z",
+      }],
+    }),
+  }));
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
+  await expect(page.getByTestId("personal-ai-declaration-row")).toHaveCount(1);
+  await expect(page.getByTestId("personal-ai-declaration-row").first()).toContainText("CO₂e : 0,42 kg");
+
+  await page.evaluate(async () => {
+    const clerk = (window as Window & { Clerk?: { signOut: () => Promise<void> } }).Clerk;
+    if (!clerk) throw new Error("Clerk client is unavailable in the authenticated browser context.");
+    await clerk.signOut();
+  });
+  await expect(page.getByTestId("personal-ai-declaration-row")).toHaveCount(0);
+  await expect(page.locator('option[value="browser-private-snapshot"]')).toHaveCount(0);
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { projectPersonalAiRow } from "@/app/api/personal-ai/declarations/route.shared";
 import { parseOpenAiOrganizationUsage, parseGeminiGenerateContentUsage } from "./ai-personal-import";
 import type { PersonalAiImportRow } from "./ai-personal-import";
 import { previewPersonalAiImport } from "./ai-personal-import-preview";
@@ -9,6 +10,35 @@ const openAi = { object: "page", data: [{ object: "bucket", start_time: 17304192
 }] }], has_more: false, next_page: null };
 
 describe("personal AI import preview identity and conflicts", () => {
+  it("recognizes quick-scenario identity from the actual declarations API projection", async () => {
+    const incoming = (await parseOpenAiOrganizationUsage(openAi)).rows[0]!;
+    const projected = projectPersonalAiRow({
+      id: "quick-chatgpt",
+      owner_clerk_id: "private-owner",
+      quick_scenario: { chatbot: "CHATGPT" },
+      declaration: { provider: "OPENAI", source: "MANUAL", sourceVersion: null, periodStartUtc: "2024-11-01T00:00:00.000Z", periodEndUtc: "2024-11-02T00:00:00.000Z", modelRaw: "gpt-4.1", modelCanonical: "gpt-4.1" },
+    });
+
+    expect(projected).toHaveProperty("quick_scenario", { chatbot: "CHATGPT" });
+    expect(projected).not.toHaveProperty("owner_clerk_id");
+    expect(projected.declaration).toHaveProperty("quickScenario", { chatbot: "CHATGPT" });
+    const storedProjection = {
+      source_identity_hash: null,
+      normalized_content_hash: null,
+      import_metadata: null,
+      declaration: projected.declaration as { provider: string; sourceVersion: string | null; periodStartUtc: string; periodEndUtc: string; modelRaw: string; modelCanonical: string },
+      quick_scenario: projected.quick_scenario as { chatbot: string },
+      status: "ACTIVE",
+    } as const;
+    expect(previewPersonalAiImport([incoming], [storedProjection])[0]?.status).toBe("READY");
+    const codexAllocation = {
+      ...incoming,
+      sourceIdentityHash: "codex-allocation-hash",
+      declaration: { ...incoming.declaration, sourceVersion: "codex-rollout-jsonl-cumulative-reset" },
+    };
+    expect(previewPersonalAiImport([codexAllocation], [storedProjection])[0]?.status).toBe("CONFLICT");
+  });
+
   it("classifies exact repeats as duplicate and changed contents as revision", async () => {
     const first = (await parseOpenAiOrganizationUsage(openAi)).rows[0];
     const duplicate = previewPersonalAiImport([first], [{

@@ -59,7 +59,6 @@ export function projectPersonalAiRow(row: Record<string, unknown>) {
   delete personalRecord.owner_clerk_id;
   if (personalRecord.quick_scenario && typeof personalRecord.declaration === "object" && personalRecord.declaration !== null) {
     personalRecord.declaration = { ...(personalRecord.declaration as Record<string, unknown>), quickScenario: personalRecord.quick_scenario };
-    delete personalRecord.quick_scenario;
   }
   return personalRecord;
 }
