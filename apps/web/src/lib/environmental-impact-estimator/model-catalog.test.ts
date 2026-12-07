@@ -135,6 +135,31 @@ describe("model-catalog", () => {
     expect(resolveEcologitsModelReference(requireAiModel("google/gemini-1.5-pro")).status).toBe("UNAVAILABLE");
   });
 
+  it("préserve les intervalles et avertissements EcoLogits sans les convertir en architecture scalaire", () => {
+    const template = requireAiModel("openai/gpt-4o");
+    const candidate: AiModelRecord = {
+      ...template,
+      id: "openai/gpt-6-luna-reference-test",
+      name: "GPT-6 Luna (référence candidate)",
+      version: "candidate",
+      ecologitsReference: { provider: "openai", name: "gpt-6-luna", exactVersion: true },
+    };
+
+    const resolution = resolveEcologitsModelReference(candidate);
+    expect(resolution.status).toBe("RANGE_OR_WARNING");
+    if (resolution.status !== "RANGE_OR_WARNING") return;
+
+    expect(resolution.source).toContain("EcoLogits 0.11.2 via @ecologits/ecologits.js");
+    expect(resolution.architecture).toEqual({
+      type: "moe",
+      activeParametersBillion: { min: 3.8, max: 11 },
+      totalParametersBillion: 38,
+      qualification: "UPSTREAM_ESTIMATE",
+      warningCodes: ["model-arch-not-released", "model-arch-multimodal"],
+    });
+    expect(resolution.details.join(" ")).toContain("intervalle EcoLogits");
+  });
+
   it("gère les recherches flexibles via findAiModel et les erreurs via requireAiModel", () => {
     expect(findAiModel("gpt-4o")?.id).toBe("openai/gpt-4o");
     expect(findAiModel("GPT-4o")?.id).toBe("openai/gpt-4o");
