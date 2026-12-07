@@ -229,13 +229,19 @@ export function parseNavigationProfileSpaceMap(source) {
       !ts.isCallExpression(value) ||
       !ts.isIdentifier(value.expression) ||
       value.expression.text !== "buildProfileSpacePages" ||
-      value.arguments.length !== 1
+      value.arguments.length < 1 ||
+      value.arguments.length > 2 ||
+      (value.arguments[1] && value.arguments[1].kind !== ts.SyntaxKind.TrueKeyword && value.arguments[1].kind !== ts.SyntaxKind.FalseKeyword)
     ) {
       throw new Error("Navigation profile space map must use buildProfileSpacePages(home).");
     }
+    const includeActors = value.arguments[1]?.kind === ts.SyntaxKind.TrueKeyword;
     result[property.name.text] = {
       home: evaluateLiteralNode(value.arguments[0], {}),
       ...commonProfileSpacePages,
+      ...(includeActors
+        ? { network: [...commonProfileSpacePages.network, "actors"] }
+        : {}),
     };
   }
   return result;

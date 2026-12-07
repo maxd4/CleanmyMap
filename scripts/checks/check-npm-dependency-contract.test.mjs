@@ -37,11 +37,11 @@ test("keeps the three dependency surfaces on their selected compatible versions"
   assert.equal(rootLockPackage.devDependencies["@playwright/test"], packageJson.devDependencies["@playwright/test"]);
   assert.equal(lockfile.packages["node_modules/@clerk/testing"].version, "2.3.0");
   assert.equal(lockfile.packages["node_modules/@clerk/nextjs"].version, "7.10.0");
-  assert.equal(lockfile.packages["node_modules/@playwright/test"].version, "1.65.1");
-  assert.equal(lockfile.packages["node_modules/playwright"].version, "1.65.1");
+  assert.equal(lockfile.packages["node_modules/@playwright/test"].version, "1.65.2");
+  assert.equal(lockfile.packages["node_modules/playwright"].version, "1.65.2");
   assert.equal(lockfile.packages["node_modules/knip"].version, "6.45.1");
   assert.equal(lockfile.packages["node_modules/typescript-eslint"].version, "8.73.0");
   assert.equal(lockfile.packages["node_modules/@sentry/nextjs"].version, "11.13.0");
   assert.equal(lockfile.packages["node_modules/next"].version, "16.4.6");
-  assert.equal(lockfile.packages["node_modules/resend"].version, "6.39.0");
+  assert.equal(lockfile.packages["node_modules/resend"].version, "6.41.0");
 });

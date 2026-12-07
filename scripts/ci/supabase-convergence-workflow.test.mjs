@@ -56,12 +56,12 @@ function passingEvidence(overrides = {}) {
       path: "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
       status: "INTEGRATION_PROOF",
       outcome: "PASS",
-      contentSha256: "cde4d55d936c9bf7ae915ad8c9d2aed4670d7d55ce2b3d375e0edc6f15ffd6c8",
+      contentSha256: "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b",
     }, {
       path: "e2e/action-attendance-registry-concurrency.mjs",
       status: "INTEGRATION_PROOF",
       outcome: "PASS",
-      contentSha256: "a137e3d2c7304a642d879301dcda869620f9e68c6cdc9d5b7d0d61a3d0a2813f",
+      contentSha256: "2aa3dc0f509fe734209badd44cf1c57ac5cd95a9fc62e0a8db72d562d87f73a3",
     }],
     ...overrides,
   };
@@ -191,8 +191,8 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
   });
   const expectedDigests = {
     "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql": "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234",
-    "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "cde4d55d936c9bf7ae915ad8c9d2aed4670d7d55ce2b3d375e0edc6f15ffd6c8",
-    "e2e/action-attendance-registry-concurrency.mjs": "a137e3d2c7304a642d879301dcda869620f9e68c6cdc9d5b7d0d61a3d0a2813f",
+    "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b",
+    "e2e/action-attendance-registry-concurrency.mjs": "2aa3dc0f509fe734209badd44cf1c57ac5cd95a9fc62e0a8db72d562d87f73a3",
   };
   const verifyOk = () => ({ ok: true });
   const staleConcurrencyDigest = "0b76640cec8f646fe13692775eae136dd3529ff11ad854753b0ce030a56ef161";
@@ -414,7 +414,7 @@ test("approved concurrency proof digests match the normalized tracked file and a
   const approval = manifest.approvals.find(({ id }) => id === "20261122000014");
   const approvedProof = approval?.proofs.find(({ path: candidate }) => candidate === proofPath);
   assert.equal(approvedProof?.sha256, actualDigest);
-  assert.equal(actualDigest, "a137e3d2c7304a642d879301dcda869620f9e68c6cdc9d5b7d0d61a3d0a2813f");
+  assert.equal(actualDigest, "2aa3dc0f509fe734209badd44cf1c57ac5cd95a9fc62e0a8db72d562d87f73a3");
   assert.equal(passingEvidence().records.find(({ path: candidate }) => candidate === proofPath)?.contentSha256, actualDigest);
 });
 

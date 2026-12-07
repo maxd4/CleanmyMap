@@ -114,9 +114,9 @@ assert.match(persistentRunner, /path\.join\(root, "node_modules", "\.bin", "play
 assert.match(persistentRunner, /path\.join\(root, "node_modules", "\.bin", "supabase"\)/);
 assert.doesNotMatch(persistentRunner, /\bnpx\s+playwright\b/);
 assert.doesNotMatch(persistentRunner, /\bnpx\s+supabase\b/);
-assert.equal(packageLock.packages["node_modules/supabase"].version, "2.117.0");
-assert.equal(packageLock.packages["node_modules/playwright"].version, "1.65.1");
-assert.equal(packageLock.packages["node_modules/@playwright/test"].version, "1.65.1");
+assert.equal(packageLock.packages["node_modules/supabase"].version, "2.122.1");
+assert.equal(packageLock.packages["node_modules/playwright"].version, "1.65.2");
+assert.equal(packageLock.packages["node_modules/@playwright/test"].version, "1.65.2");
 
 const firstPartyCodeqlJob = codeqlWorkflow.match(/  analyze-first-party-javascript:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 const vendoredCodeqlJob = codeqlWorkflow.match(/  analyze-vendored-javascript:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
@@ -135,7 +135,7 @@ assert.doesNotMatch(vendoredCodeqlJob, /paths-ignore/);
 assert.match(vendoredCodeqlJob, /category:\s*"\/language:javascript-typescript\/vendor"/);
 assert.match(nonJavaScriptCodeqlJob, /language:\s*\["python",\s*"actions"\]/);
 assert.match(nonJavaScriptCodeqlJob, /queries:\s*security-extended,security-and-quality/);
-assert.equal((codeqlWorkflow.match(/^\s+paths-ignore:\s*$/gm) ?? []).length, 1);
+assert.equal((codeqlWorkflow.match(/^\s+paths-ignore:\s*$/gm) ?? []).length, 3);
 assert.equal((codeqlWorkflow.match(/^\s+paths:\s*$/gm) ?? []).length, 1);
 assert.doesNotMatch(codeqlWorkflow, /^paths-ignore:/m);
 assert.doesNotMatch(codeqlWorkflow, /^paths:/m);
@@ -148,12 +148,12 @@ assert.deepEqual(auditWorkflowContent(codeqlWorkflow, ".github/workflows/codeql.
 const codeqlActionRefs = [...codeqlWorkflow.matchAll(/uses:\s+github\/codeql-action\/(?:init|autobuild|analyze)@([0-9a-f]{40})/g)]
   .map((match) => match[1]);
 assert.equal(codeqlActionRefs.length, 8);
-assert.deepEqual(new Set(codeqlActionRefs), new Set(["33d7b85da1a04171e211befe2c739303b9a4c066"]));
+assert.deepEqual(new Set(codeqlActionRefs), new Set(["915412ff23e8b7659517e607487dbeae018f2934"]));
 assert.doesNotMatch(codeqlWorkflow, /24c54180a607b1449ed407dd24f251e4e9147c8d/);
 assert.doesNotMatch(codeqlWorkflow, /checkout_path:/);
-assert.match(scorecardWorkflow, /uses:\s+ossf\/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e/);
+assert.match(scorecardWorkflow, /uses:\s+ossf\/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5/);
 assert.doesNotMatch(scorecardWorkflow, /2d1146689b8cda280b9bc96326124645441f03bc/);
-assert.match(zizmorWorkflow, /uses:\s+zizmorcore\/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd/);
+assert.match(zizmorWorkflow, /uses:\s+zizmorcore\/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1/);
 assert.doesNotMatch(zizmorWorkflow, /cc914d7f3750a2d13d75c7f184a1060aa0e9d482/);
 for (const workflow of [codeqlWorkflow, scorecardWorkflow, zizmorWorkflow]) {
   assert.match(workflow, /^permissions:\s*\{\}/m);
@@ -170,7 +170,7 @@ assert.match(codeqlWorkflow, /category:\s*"\/language:javascript-typescript\/ven
 assert.match(ciWorkflow, /jobs:\n  scope:/);
 const ciConcurrency = ciWorkflow.match(/^concurrency:\n[\s\S]*?(?=^on:)/m)?.[0] ?? "";
 assert.match(ciConcurrency, /group:.*validation_mode == 'FULL'.*DEVELOPMENT/);
-assert.match(ciConcurrency, /cancel-in-progress:\s*false/);
+assert.match(ciConcurrency, /cancel-in-progress:\s*\$\{\{\s*!\(github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'\)\s*\}\}/);
 assert.doesNotMatch(ciConcurrency, /cancel-in-progress:\s*true/);
 assert.match(ciWorkflow, /dependency_audit_relevant:/);
 assert.match(ciWorkflow, /security_tooling_relevant:/);
@@ -202,14 +202,14 @@ assert.doesNotMatch(scopeScript, /git rev-list/);
 assert.equal((ciWorkflow.match(/npm run check:semgrep/g) ?? []).length, 2);
 assert.doesNotMatch(ciWorkflow.match(/  web-governance:[\s\S]*?\n\n  web-static:/)?.[0] ?? "", /security:secrets/);
 assert.doesNotMatch(ciWorkflow.match(/  mobile-validation:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "", /security:secrets/);
-// A Python-only maintenance change cannot skip this job because it has no scope dependency or condition.
+// Dependency audits follow the canonical scope selector and always run on schedule.
 assert.match(secretAuditJob, /--gates=secrets,documentation-governance/);
 assert.match(ciWorkflow, /web_code_relevant:/);
 assert.match(ciWorkflow, /mobile_code_relevant:/);
 assert.match(ciWorkflow, /web-governance:\n    needs: scope/);
 const dependencyAuditJob = ciWorkflow.match(/  dependency-audit:[\s\S]*?\n\n  dependency-review:/)?.[0] ?? "";
-assert.doesNotMatch(dependencyAuditJob, /^\s+needs:\s*scope/m);
-assert.doesNotMatch(dependencyAuditJob, /^    if:/m);
+assert.match(dependencyAuditJob, /^    needs: scope$/m);
+assert.match(dependencyAuditJob, /if: github\.event_name == 'schedule' \|\| needs\.scope\.outputs\.dependency_audit_relevant == 'true'/);
 assert.match(dependencyAuditJob, /node --test scripts\/security\/audit-dependencies\.test\.mjs/);
 assert.match(dependencyAuditJob, /npm run security:dependencies/);
 assert.match(dependencyAuditJob, /permissions:\n      contents: read/);
@@ -248,7 +248,6 @@ for (const job of [
   "web-static",
   "web-quality",
   "web-tests",
-  "web-vercel-audit",
   "web-build",
 ]) {
   assert.match(ciWorkflow, new RegExp(`${job}:\\n    needs: scope`));
@@ -260,6 +259,7 @@ assert.match(ciWorkflow, /TypeScript typecheck/);
 assert.match(ciWorkflow, /Web lint/);
 assert.match(ciWorkflow, /Web targeted security and regression tests/);
 assert.match(ciWorkflow, /Web production build/);
+assert.match(ciWorkflow.match(/  web-build:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "", /npm run audit:vercel:ci/);
 assert.match(ciWorkflow, /mobile-validation:\n    needs: scope/);
 const mobileValidationJob = ciWorkflow.match(/  mobile-validation:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 assert.match(mobileValidationJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'/);
@@ -279,9 +279,9 @@ for (const block of ciWorkflow.match(/- name: (?:Upload dependency scope|Upload 
 assert.match(ciWorkflow, /dependency-review:\n    needs: scope\n    if: github\.event_name == 'pull_request'/);
 const webTestsJob = ciWorkflow.match(/  web-tests:[\s\S]*?\n\n  web-coverage:/)?.[0] ?? "";
 assert.match(webTestsJob, /workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
-const webCoverageJob = ciWorkflow.match(/  web-coverage:[\s\S]*?\n\n  web-vercel-audit:/)?.[0] ?? "";
+const webCoverageJob = ciWorkflow.match(/  web-coverage:[\s\S]*?\n\n  web-build:/)?.[0] ?? "";
 assert.doesNotMatch(webCoverageJob, /needs\.scope\.outputs\.web_code_relevant/);
-assert.match(ciWorkflow, /uses: actions\/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294/);
+assert.match(ciWorkflow, /uses: actions\/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec/);
 assert.match(ciWorkflow, /fail-on-severity: high/);
 const dependencyReviewJob = ciWorkflow.match(/  dependency-review:[\s\S]*?\n\n  web-governance:/)?.[0] ?? "";
 assert.doesNotMatch(dependencyReviewJob, /secrets\./);
@@ -290,15 +290,16 @@ const checkoutSteps = [...ciWorkflow.matchAll(/uses:\s+actions\/checkout@[^\r\n]
   const nextStep = ciWorkflow.indexOf("\n      - name:", match.index + match[0].length);
   return ciWorkflow.slice(match.index, nextStep === -1 ? ciWorkflow.length : nextStep);
 });
-assert.equal(checkoutSteps.length, 14);
+assert.equal(checkoutSteps.length, 13);
 for (const checkoutStep of checkoutSteps) {
   assert.match(checkoutStep, /persist-credentials:\s*false/);
 }
 assert.equal((ciWorkflow.match(/persist-credentials: false/g) ?? []).length, checkoutSteps.length);
-assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 13);
-assert.equal((ciWorkflow.match(/check-node-version-contract\.mjs/g) ?? []).length, 8);
+assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 12);
+assert.equal((ciWorkflow.match(/check-node-version-contract\.mjs/g) ?? []).length, 7);
 assert.doesNotMatch(ciWorkflow, /check:agent-skills/);
-assert.match(ciWorkflow, /check:doc-governance/);
+assert.match(ciWorkflow, /scripts\/checks\/check-documentation-governance\.mjs/);
+assert.match(ciWorkflow, /scripts\/checks\/check-agent-governance\.mjs/);
 assert.match(ciWorkflow, /Mobile security tests/);
 assert.match(ciWorkflow, /Mobile Vitest tests/);
 assert.match(ciWorkflow, /Mobile Vitest coverage comparison/);

@@ -125,50 +125,6 @@ process.exit(failOn && args.includes(failOn) ? 1 : 0);
   return { binRoot, logPath: join(binRoot, "npm-args.json") };
 }
 
-function createBatchLoggingNpmStub() {
-  const binRoot = mkdtempSync(join(tmpdir(), "cleanmymap-guard-npm-batches-"));
-  const logPath = join(binRoot, "npm-batches.json");
-  writeFileSync(
-    join(binRoot, "npm-stub.cjs"),
-    `const fs = require("node:fs");
-const args = process.argv.slice(2);
-const logPath = process.env.CMM_GUARD_NPM_LOG;
-const entries = fs.existsSync(logPath) ? JSON.parse(fs.readFileSync(logPath, "utf8")) : [];
-entries.push(args);
-fs.writeFileSync(logPath, JSON.stringify(entries), "utf8");
-const failOn = process.env.CMM_GUARD_NPM_FAIL_ARG;
-process.exit(failOn && args.includes(failOn) ? 1 : 0);
-`,
-    "utf8",
-  );
-  if (process.platform === "win32") {
-    writeFileSync(
-      join(binRoot, "npm.cmd"),
-      "@echo off\r\nnode \"%~dp0npm-stub.cjs\" %*\r\nexit /b %errorlevel%\r\n",
-      "utf8",
-    );
-  } else {
-    const npmPath = join(binRoot, "npm");
-    writeFileSync(npmPath, "#!/bin/sh\nexec node \"$(dirname \"$0\")/npm-stub.cjs\" \"$@\"\n", "utf8");
-    chmodSync(npmPath, 0o755);
-  }
-  return { binRoot, logPath };
-}
-
-function readLoggedNpmArgs(logPath) {
-  return JSON.parse(readFileSync(logPath, "utf8"));
-}
-
-function readLoggedNpmBatchArgs(logPath) {
-  return JSON.parse(readFileSync(logPath, "utf8"));
-}
-
-function extractEslintFiles(args) {
-  const configIndex = args.indexOf("--config");
-  assert.notEqual(configIndex, -1, args.join(" "));
-  return args.slice(configIndex + 2);
-}
-
 function createStressFixture() {
   if (stressFixtureCreated) return;
   stressFixtureRoot = mkdtempSync(join(WEB_SOURCE, "..", ".next-codex-guard-stress-"));
@@ -241,7 +197,8 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
       assert.match(output, /changed total: 2/);
-      assert.match(output, /changed web test files: 1/);
+      assert.match(output, /changed web source files: 2/);
+      assert.match(output, /Skip ESLint\/Vitest/);
       assert.doesNotMatch(output, /\.next-codex-guard-stress/);
       assert.doesNotMatch(output, /too long|longueur de commande/i);
     } finally {
@@ -294,7 +251,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       assert.match(output, /scope: STAGED/);
       assert.match(output, /changed total: 1/);
       assert.match(output, /changed web source files: 1/);
-      assert.match(output, /changed web test files: 1/);
+      assert.match(output, /Skip ESLint\/Vitest/);
       assert.doesNotMatch(output, /dirty route/);
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
@@ -324,20 +281,8 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
       assert.match(output, /changed total: 1/);
-      const args = readLoggedNpmArgs(logPath);
-      assert.deepEqual(args, [
-        "exec",
-        "--",
-        "eslint",
-        "--max-warnings=0",
-        "--config",
-        "apps/web/eslint.config.mjs",
-        "apps/web/src/components/candidate.ts",
-      ]);
-      assert.equal(args.includes("run"), false);
-      assert.equal(args.includes("lint"), false);
-      assert.equal(args.includes("apps/web/src/components/foreign.ts"), false);
-      assert.doesNotMatch(output, /STAGED validation refused/);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false, "quick checks defer lint and Vitest to DEVELOPMENT or CI");
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(fixtureRoot, { recursive: true, force: true });
@@ -425,9 +370,8 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       );
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
-      const args = readLoggedNpmArgs(logPath);
-      assert.equal(args.includes("apps/web/src/components/candidate.ts"), true);
-      assert.equal(args.includes("apps/web/src/components/foreign.ts"), false);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false);
       assert.equal(readFileSync(foreign, "utf8"), "export const foreign = ;\n");
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
@@ -470,7 +414,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("uses a temporary candidate index instead of foreign staged files", () => {
+  it("uses a temporary candidate index and defers lint and Vitest", () => {
     const fixtureRoot = createQuickCheckFixture();
     const { binRoot, logPath } = createLoggingNpmStub();
     const indexRoot = mkdtempSync(join(tmpdir(), "cleanmymap-guard-candidate-index-"));
@@ -500,9 +444,8 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
       assert.match(output, /changed total: 1/);
-      const args = readLoggedNpmArgs(logPath);
-      assert.equal(args.includes("apps/web/src/components/candidate.ts"), true);
-      assert.equal(args.includes("apps/web/src/components/foreign.ts"), false);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false);
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(indexRoot, { recursive: true, force: true });
@@ -510,7 +453,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("fails when ESLint fails for a candidate and ignores a failing foreign file", () => {
+  it("keeps quick checks independent of deferred ESLint outcomes", () => {
     const fixtureRoot = createQuickCheckFixture();
     const { binRoot, logPath } = createLoggingNpmStub();
     const indexRoot = mkdtempSync(join(tmpdir(), "cleanmymap-guard-failure-index-"));
@@ -536,8 +479,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         candidateEnv,
         fixtureRoot,
       );
-      assert.notEqual(candidateResult.status, 0);
-      assert.match(`${candidateResult.stdout}\n${candidateResult.stderr}`, /eslint \(changed web files \d+-\d+\/\d+\) failed/);
+      assert.equal(candidateResult.status, 0, `${candidateResult.stdout}\n${candidateResult.stderr}`);
+      assert.match(`${candidateResult.stdout}\n${candidateResult.stderr}`, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false);
 
       const foreignEnv = {
         ...withoutCandidateGitEnvironment({
@@ -556,7 +500,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         fixtureRoot,
       );
       assert.equal(foreignResult.status, 0, `${foreignResult.stdout}\n${foreignResult.stderr}`);
-      assert.equal(readLoggedNpmArgs(logPath).includes("apps/web/src/components/foreign.ts"), false);
+      assert.match(`${foreignResult.stdout}\n${foreignResult.stderr}`, /Skip ESLint\/Vitest/);
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(indexRoot, { recursive: true, force: true });
@@ -564,9 +508,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("covers every staged web source exactly once across ESLint batches", () => {
+  it("reports large staged sets without launching deferred ESLint batches", () => {
     const fixtureRoot = createQuickCheckFixture();
-    const { binRoot, logPath } = createBatchLoggingNpmStub();
+    const { binRoot, logPath } = createLoggingNpmStub();
     const sourceFiles = Array.from({ length: 65 }, (_, index) => `apps/web/src/components/batch-${String(index + 1).padStart(2, "0")}.ts`);
     const foreignFile = "apps/web/src/components/foreign.ts";
     try {
@@ -588,25 +532,18 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       );
       const output = `${result.stdout}\n${result.stderr}`;
       assert.equal(result.status, 0, output);
-      const eslintCalls = readLoggedNpmBatchArgs(logPath).filter((args) => args.includes("eslint"));
-      assert.equal(eslintCalls.length, 3);
-      assert.deepEqual(eslintCalls.map(extractEslintFiles).map((files) => files.length), [32, 32, 1]);
-      const lintedFiles = eslintCalls.flatMap(extractEslintFiles);
-      assert.equal(new Set(lintedFiles).size, sourceFiles.length);
-      assert.deepEqual([...lintedFiles].sort(), [...sourceFiles].sort());
-      assert.equal(lintedFiles.includes(foreignFile), false);
-      assert.match(output, /eslint \(changed web files 1-32\/65\)/);
-      assert.match(output, /eslint \(changed web files 33-64\/65\)/);
-      assert.match(output, /eslint \(changed web files 65-65\/65\)/);
+      assert.match(output, /changed web source files: 65/);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false);
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });
 
-  it("keeps a failure in a later ESLint batch blocking the guard", () => {
+  it("does not consume ESLint failure stubs in the quick-check lane", () => {
     const fixtureRoot = createQuickCheckFixture();
-    const { binRoot, logPath } = createBatchLoggingNpmStub();
+    const { binRoot, logPath } = createLoggingNpmStub();
     const sourceFiles = Array.from({ length: 65 }, (_, index) => `apps/web/src/components/batch-failure-${String(index + 1).padStart(2, "0")}.ts`);
     const failingFile = sourceFiles[40];
     try {
@@ -628,12 +565,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         fixtureRoot,
       );
       const output = `${result.stdout}\n${result.stderr}`;
-      assert.notEqual(result.status, 0, output);
-      const eslintCalls = readLoggedNpmBatchArgs(logPath).filter((args) => args.includes("eslint"));
-      assert.equal(eslintCalls.length, 2);
-      assert.deepEqual(eslintCalls.map(extractEslintFiles).map((files) => files.length), [32, 32]);
-      assert.match(output, /eslint \(changed web files 33-64\/65\) failed/);
-      assert.doesNotMatch(output, /eslint \(changed web files 65-65\/65\)/);
+      assert.equal(result.status, 0, output);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.equal(existsSync(logPath), false);
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(fixtureRoot, { recursive: true, force: true });
@@ -661,8 +595,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
       assert.equal(result.status, 0, output);
       assert.match(output, /staged canonical workspace sentinels/);
       assert.match(output, /changed total: 2/);
-      assert.match(output, /changed web test files: 1/);
-      assert.match(output, /staged readable typography/);
+      assert.match(output, /changed web source files: 2/);
+      assert.match(output, /Skip ESLint\/Vitest/);
+      assert.match(output, /staged-surface quick checks/);
       assert.match(output, /staged secret audit/);
       assert.match(output, /staged Supabase migration history/);
       assert.match(output, /staged diff check/);

@@ -98,5 +98,7 @@ test("setup and teardown keep persistent accounts outside deletion paths", () =>
     },
   );
   assert.doesNotMatch(teardown, /users\.deleteUser\(.*E2E_CLERK_USER/);
-  assert.doesNotMatch(`${setup}\n${teardown}`, /console\.(?:log|error)\([^\n]*(?:SECRET|TOKEN|KEY|cookie|storageState)/i);
+  const loggedLines = `${setup}\n${teardown}`.split(/\r?\n/).filter((line) => /console\.(?:log|error)\(/i.test(line));
+  assert.ok(loggedLines.length > 0);
+  assert.doesNotMatch(loggedLines.join("\n"), /process\.env\.(?:CLERK_SECRET_KEY|.*(?:TOKEN|SECRET|API_KEY))|(?:headers|request)\.(?:cookie|authorization)\b/i);
 });

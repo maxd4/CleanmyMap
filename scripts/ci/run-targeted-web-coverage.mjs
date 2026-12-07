@@ -69,15 +69,17 @@ export function resolveVoluntaryZoneFiles({ requestedFiles, candidateSha, blobHa
 
 export function normalizeVitestTestReportPaths(report, { materializedRoot, canonicalRoot } = {}) {
   if (!Array.isArray(report?.testResults)) throw new Error("VITEST_REPORT_TEST_RESULTS_REQUIRED");
-  const sourceRoot = path.resolve(materializedRoot ?? process.cwd());
-  const targetRoot = path.resolve(canonicalRoot ?? sourceRoot);
+  const usesWindowsPaths = /^[A-Za-z]:[\\/]/u.test(String(materializedRoot ?? ""));
+  const pathApi = usesWindowsPaths ? path.win32 : path;
+  const sourceRoot = pathApi.resolve(materializedRoot ?? process.cwd());
+  const targetRoot = pathApi.resolve(canonicalRoot ?? sourceRoot);
   return {
     ...report,
     testResults: report.testResults.map((result) => {
-      const sourcePath = path.resolve(sourceRoot, String(result.name ?? ""));
-      const relativePath = path.relative(sourceRoot, sourcePath);
-      if (relativePath === ".." || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) return result;
-      return { ...result, name: path.resolve(targetRoot, relativePath).replaceAll("\\", "/") };
+      const sourcePath = pathApi.resolve(sourceRoot, String(result.name ?? ""));
+      const relativePath = pathApi.relative(sourceRoot, sourcePath);
+      if (relativePath === ".." || relativePath.startsWith(`..${pathApi.sep}`) || pathApi.isAbsolute(relativePath)) return result;
+      return { ...result, name: pathApi.resolve(targetRoot, relativePath).replaceAll("\\", "/") };
     }),
   };
 }

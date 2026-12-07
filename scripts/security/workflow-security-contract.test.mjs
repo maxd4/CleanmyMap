@@ -6,7 +6,7 @@ import test from "node:test";
 
 const scriptsDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptsDirectory, "../..");
-const expectedScorecardActionSha = "fa7117db83c52d787ae5a89f350999701505d78e";
+const expectedScorecardActionSha = "23f22cd43608bae7a1f1fa2603d7314dee9538a5";
 
 function readWorkflow(name) {
   const path = resolve(repositoryRoot, ".github/workflows", name);
@@ -47,7 +47,7 @@ assertCommonWorkflowSecurity(zizmor, "zizmor.yml");
 assert.match(zizmor, /push:[\s\S]*paths:\s*\n\s+- \.github\/workflows\/\*\*\n\s+pull_request:/);
 assert.match(zizmor, /pull_request:[\s\S]*paths:\s*\n\s+- \.github\/workflows\/\*\*/);
 assert.match(zizmor, /workflow_dispatch:/);
-assert.match(zizmor, /zizmorcore\/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd/);
+assert.match(zizmor, /zizmorcore\/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1/);
 assert.match(zizmor, /version: 1\.30\.1/);
 assert.match(zizmor, /online-audits: false/);
 assert.match(zizmor, /advanced-security: false/);

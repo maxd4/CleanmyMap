@@ -70,7 +70,9 @@ test("parses the current navigation source without executing its helper", () => 
   const map = parseNavigationProfileSpaceMap(source);
 
   assert.deepEqual(map.benevole.home, ["dashboard", "explorer"]);
-  assert.deepEqual(map.admin.home, ["dashboard", "explorer", "pilotage", "admin"]);
+  assert.deepEqual(map.admin.home, ["dashboard", "explorer", "admin"]);
+  assert.ok(map.coordinateur.network.includes("actors"));
+  assert.ok(map.entreprise.network.includes("actors"));
   assert.deepEqual(map.benevole.act, ["rejoindre-une-action", "new", "signalement"]);
 });
 
