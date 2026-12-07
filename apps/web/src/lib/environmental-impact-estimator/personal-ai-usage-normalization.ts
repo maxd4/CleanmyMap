@@ -18,6 +18,16 @@ export type PersonalAiQuickScenario = {
   audioUse: boolean | null;
 };
 
+export type PersonalAiScenarioSelection = {
+  version: "personal-ai-scenario-selection-v1";
+  usageProfileId: "OBSERVED_RECONSTRUCTION" | "U1" | "U2" | "U3";
+  usageProfileQualification: "OBSERVED" | "ASSUMPTION";
+  pue: number;
+  pueQualification: "DECLARED" | "ASSUMPTION";
+  nativeReasoningLevel: string | null;
+  nativeReasoningQualification: "DOCUMENTED" | "OBSERVED_NEEDS_API_CHECK" | "UNVERIFIED" | null;
+};
+
 export type PersonalAiDeclarationDraft = {
   provider: "MANUAL" | "OPENAI" | "ANTHROPIC" | "GOOGLE" | "MISTRAL" | "OTHER";
   source: "MANUAL" | "PROVIDER_EXPORT" | "PROVIDER_DASHBOARD" | "LOCAL_LOG";
@@ -59,6 +69,7 @@ export type PersonalAiDeclarationDraft = {
     idleWatts: number | null;
   };
   quickScenario?: PersonalAiQuickScenario;
+  scenarioSelection?: PersonalAiScenarioSelection;
 };
 
 export type PersonalAiNormalizedDeclaration = PersonalAiDeclarationDraft & {

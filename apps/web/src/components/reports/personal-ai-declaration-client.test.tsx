@@ -171,10 +171,55 @@ describe("personal AI declaration client", () => {
     expect(container.textContent).toContain("GPT-6 Luna");
     expect(container.textContent).toContain("U2 · profil hypothétique qualifié");
     expect(container.textContent).toContain("Aucun multiplicateur énergétique n’est appliqué");
-    expect(container.textContent).toContain("Estimation d’architecture EcoLogits");
+    expect(container.textContent).toContain("référence générique CleanMyMap indépendante");
     expect(container.textContent).toContain("Émissions opérationnelles");
     expect(container.textContent).toContain("Épuisement des ressources");
     expect((globalThis.fetch as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+  });
+
+  it("round-trips the chosen 15-billion-token profile through server save and edit", async () => {
+    let stored: Record<string, unknown> | null = null;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const method = init.method ?? "GET";
+      if (String(input) === "/api/personal-ai/declarations?limit=50") return new Response(JSON.stringify({ items: stored ? [stored] : [], hasMore: false }), { status: 200 });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      const raw = method === "PATCH" ? body.declaration as Record<string, unknown> : body;
+      const declaration = parsePersonalAiDeclaration(raw);
+      const calculated = calculatePersonalAiDeclaration(declaration);
+      stored = { id: "scenario-roundtrip", status: "ACTIVE", declaration, snapshot: calculated.snapshot, created_at: "2026-12-07T00:00:00.000Z" };
+      return new Response(JSON.stringify({ item: stored }), { status: method === "POST" ? 201 : 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+
+    const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna"); model.dispatchEvent(new Event("change", { bubbles: true })); });
+    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    await act(async () => { setInput.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
+    const advanced = container.querySelector("details")!;
+    await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
+    const region = [...container.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((item) => item.closest("label")?.textContent?.includes("Région physique"))!;
+    await act(async () => { setInput.call(region, "FR"); region.dispatchEvent(new Event("change", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    const profile = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "U3"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+    const savedDeclaration = (stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>);
+    expect(savedDeclaration.scenarioSelection).toMatchObject({ usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED", pue: 1.15, pueQualification: "ASSUMPTION" });
+    const savedSnapshot = stored!.snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"];
+    expect(savedSnapshot.physicalTotals).toEqual(calculatePersonalAiDeclaration(savedDeclaration).snapshot.physicalTotals);
+    const collectionTarget = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("Source de la cible"))?.textContent;
+    expect(collectionTarget).toContain(`CO₂e IA : ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(savedSnapshot.physicalTotals.operationalKgCo2e!)} kg`);
+
+    await act(async () => { await root.unmount(); container.remove(); });
+    await mount(<PersonalAiDeclarationClient />);
+    await click([...container.querySelector('[data-declaration-id="scenario-roundtrip"]')!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")!);
+    expect((stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toEqual(savedDeclaration.scenarioSelection);
+    expect((stored!.snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"]).physicalTotals).toEqual(calculatePersonalAiDeclaration(stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>).snapshot.physicalTotals);
   });
 
   it("offers reimport instead of generic editing for a stored import", async () => {

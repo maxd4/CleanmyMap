@@ -839,6 +839,19 @@ fournisseur n'est stocké. L'utilisateur peut modifier, exclure, réactiver et
 supprimer chaque déclaration; aucune compensation carbone ou hydrique n'est
 revendiquée.
 
+Lorsqu'une déclaration est simulée par la matrice, son contrat conserve
+`scenarioSelection` (version, profil U1/U2/U3 ou reconstruction observée,
+qualification du profil, PUE et qualification, niveau natif de raisonnement et
+qualification documentaire). Le serveur reconstruit la matrice depuis les
+compteurs de la déclaration et ces choix, vérifie les qualifications, puis
+produit le snapshot central du profil sélectionné; les impacts fournis par le
+client ne sont jamais une entrée de calcul. Le snapshot enregistré et la cible
+transmise au solveur V2 proviennent ainsi du même résultat serveur. Une
+déclaration historique sans sélection garde son snapshot et son chemin de
+recalcul historique. Les simulations interactives de `/methodologie` signalent
+explicitement les saisies intermédiaires invalides, les ventilations de tokens
+incohérentes et les PUE hors de `[1, 5]`, en français comme en anglais.
+
 Le parcours « Estimation rapide » est une déclaration qualitative d'usage de
 chatbot, pas une mesure de tokens. Les longueurs saisies sont des caractères;
 aucun ratio universel caractères→tokens n'est appliqué, car il dépend au moins

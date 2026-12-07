@@ -126,6 +126,15 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState("");
 
+  function resetSimulation() {
+    setEstimate(null);
+    setScenarioMatrix(null);
+    setScenarioProfileId("U2");
+    setNativeReasoningLevel("");
+    setScenarioPue("");
+    setSelectedScenarioSourceId("");
+  }
+
   useEffect(() => {
     if (!isLoaded || !userId) return;
     let active = true;
@@ -154,6 +163,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
     setForm((current) => ({ ...current, [field]: value }));
     setEstimate(null);
     setScenarioMatrix(null);
+    setSelectedScenarioSourceId("");
   }
 
   function calculate() {
@@ -187,7 +197,25 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
   async function save() {
     const requestUserId = userId;
     if (!normalized || !requestUserId) return;
-    const draft = toDraft(form);
+    const baseDraft = toDraft(form);
+    const selectedCase = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
+    const storedSelection = editingId ? items.find((item) => item.id === editingId)?.declaration.scenarioSelection : undefined;
+    if (scenarioMatrix && !selectedCase) {
+      setError("Le profil sélectionné n’est plus disponible. Recalculez la déclaration.");
+      return;
+    }
+    const draft: PersonalAiDeclarationDraft = {
+      ...baseDraft,
+      ...(scenarioMatrix && selectedCase ? { scenarioSelection: {
+        version: "personal-ai-scenario-selection-v1",
+        usageProfileId: selectedCase.usageProfile.id,
+        usageProfileQualification: selectedCase.usageProfile.qualification,
+        pue: Number(scenarioPue.trim() || 1.15),
+        pueQualification: scenarioPue.trim() ? "DECLARED" : "ASSUMPTION",
+        nativeReasoningLevel: scenarioMatrix.nativeReasoningSetting?.value ?? null,
+        nativeReasoningQualification: scenarioMatrix.nativeReasoningSetting?.qualification ?? null,
+      } } : storedSelection ? { scenarioSelection: storedSelection } : {}),
+    };
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch(editingId ? `/api/personal-ai/declarations/${editingId}` : "/api/personal-ai/declarations", {
@@ -199,7 +227,9 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
       if (userId !== requestUserId) return;
       if (editingId) setItems((current) => current.map((item) => item.id === editingId ? payload.item : item));
       else setItems((current) => [payload.item, ...current]);
-      setEditingId(null); setForm(emptyForm()); setEstimate(null); setMessage("Déclaration enregistrée dans votre espace privé.");
+      setEditingId(null); setForm(emptyForm()); resetSimulation();
+      setEstimate(payload.item.snapshot); setSelectedScenarioSourceId(payload.item.id);
+      setMessage("Déclaration enregistrée dans votre espace privé.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Enregistrement indisponible.");
     } finally { setBusy(false); }
@@ -223,7 +253,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
     if (!response.ok) { setError("Suppression indisponible."); return; }
     if (userId !== requestUserId) return;
     setItems((current) => current.filter((row) => row.id !== item.id));
-    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setEstimate(null); }
+    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); resetSimulation(); }
   }
 
   async function loadMore() {
@@ -276,14 +306,14 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
       </div>
       <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900">Données avancées, multimodalité et énergie</summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["PUE déclaré ou hypothétique (facultatif)", scenarioPue, (v) => { setScenarioPue(v); setEstimate(null); setScenarioMatrix(null); }], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
-          {(() => { const selected = findAiModelSelection(form.modelCanonical); const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === selected?.id); return control ? <label className="grid gap-1 text-sm text-slate-800">Effort natif du modèle (métadonnée uniquement)<select value={nativeReasoningLevel} onChange={(event) => { setNativeReasoningLevel(event.target.value); setEstimate(null); setScenarioMatrix(null); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Non renseigné</option>{control.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select><span className="text-xs text-slate-600">Niveaux documentés pour cette identité : <a className="underline" href={control.source} target="_blank" rel="noreferrer">source fournisseur</a>. Aucun multiplicateur énergétique n’est appliqué.</span></label> : null; })()}
+          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["PUE déclaré ou hypothétique (facultatif)", scenarioPue, (v) => { setScenarioPue(v); setEstimate(null); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
+          {(() => { const selected = findAiModelSelection(form.modelCanonical); const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === selected?.id); return control ? <label className="grid gap-1 text-sm text-slate-800">Effort natif du modèle (métadonnée uniquement)<select value={nativeReasoningLevel} onChange={(event) => { setNativeReasoningLevel(event.target.value); setEstimate(null); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Non renseigné</option>{control.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select><span className="text-xs text-slate-600">Niveaux documentés pour cette identité : <a className="underline" href={control.source} target="_blank" rel="noreferrer">source fournisseur</a>. Aucun multiplicateur énergétique n’est appliqué.</span></label> : null; })()}
           <label className="grid gap-1 text-sm text-slate-800">Frontière énergétique<select value={form.energyBoundary ?? ""} onChange={(e) => setField("energyBoundary", (e.target.value || null) as FormState["energyBoundary"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue / non mesurée</option><option value="IT_FULL">IT complète (IT_FULL)</option><option value="FACILITY">Site complet (FACILITY)</option><option value="LOCAL_WALL">Prise murale locale (LOCAL_WALL)</option></select></label>
           <label className="grid gap-1 text-sm text-slate-800">Preuve énergétique<select value={form.energyEvidence ?? ""} onChange={(e) => setField("energyEvidence", (e.target.value || null) as FormState["energyEvidence"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue</option><option value="MEASURED">Mesurée</option><option value="DECLARED">Déclarée</option><option value="ASSUMPTION">Hypothèse</option></select></label>
         </div>
       </details>
       <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate ? <button type="button" onClick={() => void save()} disabled={busy || !normalized} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setEstimate(null); setScenarioMatrix(null); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate ? <button type="button" onClick={() => void save()} disabled={busy || !normalized} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
@@ -334,7 +364,12 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
                       if (item.declaration.quickScenario) {
                         window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: item }));
                       } else {
+                        resetSimulation();
                         setForm(formFromDraft(item.declaration)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
+                        setScenarioProfileId(item.declaration.scenarioSelection?.usageProfileId ?? "U2");
+                        setScenarioPue(item.declaration.scenarioSelection ? String(item.declaration.scenarioSelection.pue) : "");
+                        setNativeReasoningLevel(item.declaration.scenarioSelection?.nativeReasoningLevel ?? "");
+                        setSelectedScenarioSourceId(item.id);
                       }
                     }}>Modifier</button>
                   )}

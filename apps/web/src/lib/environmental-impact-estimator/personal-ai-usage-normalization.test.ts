@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
-import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration } from "./personal-ai-declaration-http";
+import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration, personalAiDeclarationSchema } from "./personal-ai-declaration-http";
 import { getScientificFactor } from "./scientific-registry";
+import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
+import { AI_MODEL_REASONING_CONTROLS } from "./model-catalog";
 
 function declaration(overrides: Partial<PersonalAiDeclarationDraft> = {}): PersonalAiDeclarationDraft {
   return {
@@ -92,6 +94,38 @@ describe("personal AI declaration normalization", () => {
     const roundTrip = parsePersonalAiNormalizedDeclaration(saved);
     expect(roundTrip.tokens).toMatchObject({ inputTotal: null, outputTotal: null, logicalTotal: 15_000_000_000 });
     expect(() => normalizePersonalAiDeclaration(declaration({ tokens: { ...declaration().tokens, aggregateTotal: 10, inputTotal: 9 } }))).toThrow(/total agrégé non ventilé/);
+  });
+
+  it("recalculates the selected GPT-6 Luna 15-billion-token profile on the server", () => {
+    const declared = parsePersonalAiDeclaration(declaration({
+      provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", granularity: "AGGREGATE", requestCount: 1_000,
+      tokens: { ...declaration().tokens, aggregateTotal: 15_000_000_000 },
+      scenarioSelection: { version: "personal-ai-scenario-selection-v1", usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", pue: 1.18, pueQualification: "DECLARED", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" },
+    }));
+    const input = { ...toPersonalAiEstimatorInput(declared), pue: 1.18 };
+    const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "openai/gpt-6-luna")!;
+    const expected = estimatePersonalAiScenarioMatrix({
+      input,
+      hostingScenarios: [{ id: "DECLARATION_SELECTED_HOSTING", region: input.region, pue: 1.18, qualification: "DECLARED", source: "PUE déclaré par l'utilisateur" }],
+      nativeReasoningSetting: {
+        value: "high", provider: "OpenAI", modelId: "openai/gpt-6-luna",
+        source: control.source, qualification: "DOCUMENTED",
+      },
+    }).cases.find((item) => item.usageProfile.id === "U3")!.results.central;
+    const calculated = calculatePersonalAiDeclaration(declared).snapshot;
+    expect(calculated.physicalTotals).toEqual(expected.physicalTotals);
+    expect(calculated.methodologyTrace).toEqual(expected.methodologyTrace);
+    expect(declared.scenarioSelection).toMatchObject({ usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", pue: 1.18, pueQualification: "DECLARED", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" });
+  });
+
+  it("rejects out-of-range scenario PUE and unsupported native reasoning levels", () => {
+    const base = declaration({ modelCanonical: "openai/gpt-6-luna", provider: "OPENAI" });
+    const selection = { version: "personal-ai-scenario-selection-v1" as const, usageProfileId: "U2" as const, usageProfileQualification: "ASSUMPTION" as const, pueQualification: "ASSUMPTION" as const, nativeReasoningLevel: null, nativeReasoningQualification: null };
+    expect(() => parsePersonalAiDeclaration({ ...base, scenarioSelection: { ...selection, pue: 8 } })).toThrow();
+    expect(() => calculatePersonalAiDeclaration(parsePersonalAiDeclaration({ ...base, scenarioSelection: { ...selection, pue: 1.15, nativeReasoningLevel: "unsupported", nativeReasoningQualification: "DOCUMENTED" } }))).toThrow();
+    const active = { ...base, tokens: { ...base.tokens, aggregateTotal: 15_000 }, requestCount: 1 };
+    expect(() => calculatePersonalAiDeclaration(parsePersonalAiDeclaration({ ...active, scenarioSelection: { ...selection, pue: 1.15, usageProfileQualification: "OBSERVED" } }))).toThrow();
+    expect(personalAiDeclarationSchema.safeParse({ ...base, impacts: { operationalKgCo2e: 999 } }).success).toBe(false);
   });
 
   it("records an explicit unavailable electricity factor for unknown physical regions", () => {

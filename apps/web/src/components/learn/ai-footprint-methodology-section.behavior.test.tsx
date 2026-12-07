@@ -75,6 +75,34 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect(host.querySelector('a[href="/reports?tab=empreinte-ia"]')?.textContent).toContain("Déclarer et estimer");
   });
 
+  it("shows localized validation errors for invalid intermediate token and PUE values", () => {
+    render();
+    const total = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+      .find((item) => item.closest("label")?.textContent?.includes("Volume total de tokens"))!;
+    changeValue(total, "");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("valeur requise");
+    changeValue(total, "1000");
+    const tokenInputs = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+    changeValue(tokenInputs.find((item) => item.closest("label")?.textContent?.includes("Tokens d’entrée"))!, "400");
+    changeValue(tokenInputs.find((item) => item.closest("label")?.textContent?.includes("Tokens de sortie"))!, "500");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("doivent égaler le total déclaré");
+    changeValue(tokenInputs.find((item) => item.closest("label")?.textContent?.includes("Tokens de sortie"))!, "600");
+    const pue = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+      .find((item) => item.closest("label")?.textContent?.includes("PUE déclaré"))!;
+    changeValue(pue, "9");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("PUE doit être compris entre 1 et 5");
+  });
+
+  it("reports invalid PUE in English without breaking the interactive section", () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    act(() => { root = createRoot(host); root.render(<AiFootprintMethodologySection isFrench={false} />); });
+    const pue = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+      .find((item) => item.closest("label")?.textContent?.includes("PUE"))!;
+    changeValue(pue, "0.5");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("PUE must be between 1 and 5");
+  });
+
   it("recalculates the 15-billion GPT-6 Luna sensitivity and passes its central value to collection V2", () => {
     render();
     const model = [...host.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle et version"))!;
@@ -84,7 +112,7 @@ describe("AiFootprintMethodologySection interactions", () => {
     const effort = [...host.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau natif"))!;
     changeValue(effort, "high");
     expect(host.textContent).toContain("U2 · profil hypothétique qualifié");
-    expect(host.textContent).toContain("Estimation d’architecture EcoLogits");
+    expect(host.textContent).toContain("référence générique CleanMyMap indépendante");
     expect(host.textContent).toContain("aucun multiplicateur énergétique");
     expect(total.value).toBe("15000000000");
     expect(host.textContent).toContain("Scénario pédagogique de collecte");

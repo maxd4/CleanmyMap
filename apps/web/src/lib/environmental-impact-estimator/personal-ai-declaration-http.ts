@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
+import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
+import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection } from "./model-catalog";
 import {
   PERSONAL_AI_DECLARATION_VERSION,
   normalizePersonalAiDeclaration,
@@ -64,6 +66,15 @@ export const personalAiDeclarationSchema = z.object({
     imageUse: z.boolean().nullable(),
     audioUse: z.boolean().nullable(),
   }).strict().optional(),
+  scenarioSelection: z.object({
+    version: z.literal("personal-ai-scenario-selection-v1"),
+    usageProfileId: z.enum(["OBSERVED_RECONSTRUCTION", "U1", "U2", "U3"]),
+    usageProfileQualification: z.enum(["OBSERVED", "ASSUMPTION"]),
+    pue: z.number().finite().min(1).max(5),
+    pueQualification: z.enum(["DECLARED", "ASSUMPTION"]),
+    nativeReasoningLevel: z.string().max(40).nullable(),
+    nativeReasoningQualification: z.enum(["DOCUMENTED", "OBSERVED_NEEDS_API_CHECK", "UNVERIFIED"]).nullable(),
+  }).strict().optional(),
 }).strict();
 
 export type StoredPersonalAiDeclaration = ReturnType<typeof normalizePersonalAiDeclaration>;
@@ -101,7 +112,37 @@ export function parsePersonalAiNormalizedDeclaration(payload: unknown): StoredPe
 }
 
 export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclaration) {
-  const estimate = estimatePersonalAiFootprint(toPersonalAiEstimatorInput(payload));
+  const input = toPersonalAiEstimatorInput(payload);
+  const selection = payload.scenarioSelection;
+  let estimate: ReturnType<typeof estimatePersonalAiFootprint>;
+  if (selection) {
+    const model = findAiModelSelection(payload.modelCanonical);
+    const control = model && selection.nativeReasoningLevel
+      ? AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === model.id && item.levels.includes(selection.nativeReasoningLevel as never))
+      : undefined;
+    if (selection.nativeReasoningLevel && (!model || !control)) throw new PersonalAiDeclarationInputError();
+    const matrix = estimatePersonalAiScenarioMatrix({
+      input: { ...input, pue: selection.pue },
+      hostingScenarios: [{
+        id: "DECLARATION_SELECTED_HOSTING", region: input.region, pue: selection.pue,
+        qualification: selection.pueQualification,
+        source: selection.pueQualification === "DECLARED" ? "PUE déclaré par l'utilisateur" : "PUE hypothétique par défaut",
+      }],
+      ...(control && model && selection.nativeReasoningLevel ? { nativeReasoningSetting: {
+        value: selection.nativeReasoningLevel, provider: model.publisher, modelId: model.id,
+        source: control.source, qualification: "DOCUMENTED" as const,
+      } } : {}),
+    });
+    const selected = matrix.cases.find((item) => item.usageProfile.id === selection.usageProfileId);
+    if (!selected) throw new PersonalAiDeclarationInputError();
+    if (selection.usageProfileQualification !== selected.usageProfile.qualification
+      || selection.nativeReasoningQualification !== (matrix.nativeReasoningSetting?.qualification ?? null)) {
+      throw new PersonalAiDeclarationInputError();
+    }
+    estimate = selected.results.central;
+  } else {
+    estimate = estimatePersonalAiFootprint(input);
+  }
   const factorVersion = getAppliedFactorVersion(estimate, payload.inferenceRegion);
   return {
     methodologyVersion: estimate.version,
