@@ -108,33 +108,27 @@ export function buildTraceIndicators(
   factors: AiFootprintScientificTrace["factors"],
 ): AiFootprintScientificTrace["indicators"] {
   const rows = {
-    itEnergyKwh: [totals.itEnergyKwh, "kWh", "electricity_energy"],
-    facilityEnergyKwh: [totals.facilityEnergyKwh, "kWh", "electricity_energy"],
-    localWallEnergyKwh: [totals.localWallEnergyKwh ?? null, "kWh", "electricity_energy"],
-    localIncrementalEnergyKwh: [totals.localIncrementalEnergyKwh ?? null, "kWh", "electricity_energy"],
-    operationalKgCo2e: [totals.operationalKgCo2e, "kgCO₂e", "operational_grid_gwp_kgco2e_per_kwh"],
-    embodiedKgCo2e: [totals.embodiedKgCo2e, "kgCO₂e", "embodied_gwp"],
-    partialLcaKgCo2e: [totals.partialLcaKgCo2e, "kgCO₂e", ["partial_lca_overhead_fraction", "operational_grid_gwp_kgco2e_per_kwh"]],
-    directWaterLiters: [totals.directWaterLiters, "L", "direct_site_water_l_per_kwh_it"],
-    indirectWaterLiters: [totals.indirectWaterLiters, "L", "indirect_grid_water_l_per_kwh"],
-    totalWaterLiters: [totals.totalWaterLiters, "L", ["direct_site_water_l_per_kwh_it", "indirect_grid_water_l_per_kwh"]],
-    primaryEnergyMj: [totals.primaryEnergyMj ?? null, "MJ", "embodied_primary_energy"],
-    abioticDepletionKgSbEq: [totals.abioticDepletionKgSbEq ?? null, "kgSb-eq", "embodied_abiotic_depletion"],
+    itEnergyKwh: [totals.itEnergyKwh, "kWh"],
+    facilityEnergyKwh: [totals.facilityEnergyKwh, "kWh"],
+    localWallEnergyKwh: [totals.localWallEnergyKwh ?? null, "kWh"],
+    localIncrementalEnergyKwh: [totals.localIncrementalEnergyKwh ?? null, "kWh"],
+    operationalKgCo2e: [totals.operationalKgCo2e, "kgCO₂e"],
+    embodiedKgCo2e: [totals.embodiedKgCo2e, "kgCO₂e"],
+    partialLcaKgCo2e: [totals.partialLcaKgCo2e, "kgCO₂e"],
+    directWaterLiters: [totals.directWaterLiters, "L"],
+    indirectWaterLiters: [totals.indirectWaterLiters, "L"],
+    totalWaterLiters: [totals.totalWaterLiters, "L"],
+    primaryEnergyMj: [totals.primaryEnergyMj ?? null, "MJ"],
+    abioticDepletionKgSbEq: [totals.abioticDepletionKgSbEq ?? null, "kgSb-eq"],
   } as const;
-  const aliases: Record<string, readonly string[]> = {
-    operational_grid_gwp_kgco2e_per_kwh: ["operational_grid_gwp"],
-    direct_site_water_l_per_kwh_it: ["direct_site_water"],
-    indirect_grid_water_l_per_kwh: ["indirect_grid_water"],
-  };
-  return Object.fromEntries(Object.entries(rows).map(([id, [value, unit, roles]]) => {
-    const expected = new Set([...(typeof roles === "string" ? [roles] : roles), ...(typeof roles === "string" ? aliases[roles] ?? [] : [])]);
+  return Object.fromEntries(Object.entries(rows).map(([id, [value, unit]]) => {
     return [id, {
       value,
       unit,
       method: value == null ? "UNAVAILABLE" : method,
       attemptedMethod: method,
       qualification: value == null ? "NA" : qualification,
-      factorIds: factors.filter((factor) => expected.has(factor.role) && factor.appliedToIndicators.includes(id)).map((factor) => factor.id),
+      factorIds: factors.filter((factor) => factor.appliedToIndicators.includes(id)).map((factor) => factor.id),
     }];
   })) as AiFootprintScientificTrace["indicators"];
 }

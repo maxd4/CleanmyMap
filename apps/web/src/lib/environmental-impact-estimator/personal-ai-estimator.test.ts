@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 
+function expectTraceFactorIndicatorConsistency(trace: ReturnType<typeof estimatePersonalAiFootprint>["scientificTrace"]) {
+  for (const factor of trace.factors) {
+    for (const indicatorId of factor.appliedToIndicators) {
+      expect(trace.indicators[indicatorId], `${factor.id} references ${indicatorId}`).toBeDefined();
+      expect(trace.indicators[indicatorId]?.factorIds, `${factor.id} is missing from ${indicatorId}`).toContain(factor.id);
+    }
+  }
+  for (const [indicatorId, indicator] of Object.entries(trace.indicators)) {
+    for (const factorId of indicator.factorIds) {
+      expect(trace.factors.find((factor) => factor.id === factorId)?.appliedToIndicators, `${factorId} is not applied to ${indicatorId}`).toContain(indicatorId);
+    }
+  }
+}
+
 describe("personal-ai-estimator", () => {
   it("calcule l'empreinte texte selon le scénario central et la région US", () => {
     const result = estimatePersonalAiFootprint({
@@ -44,9 +58,12 @@ describe("personal-ai-estimator", () => {
       expect.objectContaining({ id: "ai-partial-lca-overhead-v1", value: 0.3 }),
     ]));
     expect(result.scientificTrace.indicators.itEnergyKwh).toMatchObject({ value: 3, method: "GENERIC_FALLBACK", qualification: "PROXY" });
+    expect(result.scientificTrace.indicators.itEnergyKwh.factorIds).toContain("ai-inference-energy-scenario-central-v1");
+    expect(result.scientificTrace.indicators.facilityEnergyKwh.factorIds).toContain("ai-inference-energy-scenario-central-v1");
     expect(result.scientificTrace.indicators.indirectWaterLiters.value).toBe(15.594);
     expect(result.scientificTrace.indicators.partialLcaKgCo2e.factorIds).toEqual(expect.arrayContaining(["ai-partial-lca-overhead-v1", "electricity-us-egrid-2024"]));
     expect(result.scientificTrace.indicators.indirectWaterLiters.factorIds).toContain("water-indirect-datacenter-us-2024");
+    expectTraceFactorIndicatorConsistency(result.scientificTrace);
   });
 
   it("gère les scénarios de sensibilité bas et haut", () => {
@@ -235,6 +252,13 @@ describe("personal-ai-estimator", () => {
     expect(result.physicalTotals.indirectWaterLiters).toBeGreaterThan(0);
     expect(result.physicalTotals.totalWaterLiters).toBeGreaterThan(0);
     expect(result.dataQuality).toBe("DOCUMENTED_MODEL");
+    expect(result.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
+    expect(result.scientificTrace.indicators.partialLcaKgCo2e.factorIds).toContain("electricity-us-egrid-2024");
+    expect(result.scientificTrace.indicators.totalWaterLiters.factorIds).toEqual(expect.arrayContaining([
+      "water-indirect-datacenter-us-2024",
+      "declared-datacenter-wue",
+    ]));
+    expectTraceFactorIndicatorConsistency(result.scientificTrace);
   });
 
   it("restitue les plages et avertissements EcoLogits sans les moyenner ni les traiter comme observés", () => {
