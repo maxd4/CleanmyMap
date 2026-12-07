@@ -10,7 +10,7 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("États-Unis (proxy 2024)");
     expect(markup).toContain("Mon empreinte IA : scénario de référence");
     expect(markup).toContain("Scénario pédagogique de collecte");
-    expect(markup).toContain("Cette simulation distincte porte sur un million de tokens hypothétiques");
+    expect(markup).toContain("Les valeurs sont des sensibilités, non un intervalle de confiance statistique");
     expect(markup).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau");
     expect(markup).toContain("Confirmer que le flux verre est identifié et manipulable en sécurité");
     expect(markup).toContain("ne constitue pas une compensation");

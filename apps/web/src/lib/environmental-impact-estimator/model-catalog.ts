@@ -617,6 +617,40 @@ export const AI_MODEL_ARCHITECTURE_REFERENCES: readonly AiModelArchitectureRefer
   { id: "openai/gpt-oss-120b", aliases: ["gpt-oss-120b"], name: "gpt-oss-120b", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "huggingface_hub", name: "openai/gpt-oss-120b", exactVersion: true } },
 ] as const;
 
+export type AiModelSelection = { readonly id: string; readonly name: string; readonly publisher: string; readonly version: string };
+
+/** One canonical selector joins persisted models and lot-2 reference identities without duplicating physics data. */
+export function listAiModelSelections(): readonly AiModelSelection[] {
+  const known = AI_MODEL_CATALOG.map((model) => ({ id: model.id, name: model.name, publisher: model.publisher, version: model.version }));
+  const references = AI_MODEL_ARCHITECTURE_REFERENCES.map((model) => ({
+    id: model.id,
+    name: model.name,
+    publisher: model.publisher,
+    version: model.id.split("/").at(-1) ?? model.id,
+  }));
+  return [...known, ...references.filter((reference) => !known.some((model) => model.id === reference.id))]
+    .sort((left, right) => left.publisher.localeCompare(right.publisher) || left.name.localeCompare(right.name));
+}
+
+export const AI_MODEL_REASONING_CONTROLS = [
+  { modelId: "openai/gpt-6-luna", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-luna" },
+  { modelId: "openai/gpt-6-astra", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-astra" },
+  { modelId: "openai/gpt-6-sol", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-sol" },
+  { modelId: "anthropic/claude-opus-5.5", levels: ["medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
+  { modelId: "anthropic/claude-sonnet-5.5", levels: ["medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
+  { modelId: "anthropic/claude-fable-5.1", levels: ["medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
+  { modelId: "anthropic/claude-opus-5", levels: ["medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
+  { modelId: "zai/glm-5.3-flash", levels: ["low", "high", "max"], source: "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md" },
+  { modelId: "moonshotai/kimi-k3.1-pro", levels: ["max"], source: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro" },
+] as const;
+
+export function findAiModelSelection(modelId: string | null | undefined): AiModelSelection | undefined {
+  if (!modelId) return undefined;
+  const normalized = modelId.trim().toLowerCase();
+  return listAiModelSelections().find((model) => model.id.toLowerCase() === normalized || model.name.toLowerCase() === normalized ||
+    AI_MODEL_ARCHITECTURE_REFERENCES.find((reference) => reference.id === model.id)?.aliases.some((alias) => alias.toLowerCase() === normalized));
+}
+
 export function findAiModelArchitectureReference(modelId: string | null | undefined): AiModelArchitectureReference | undefined {
   if (!modelId) return undefined;
   const normalized = modelId.trim().toLowerCase();

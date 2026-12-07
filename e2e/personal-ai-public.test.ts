@@ -33,8 +33,23 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await page.goto("/methodologie");
   await dismissRejectedCookieBanner(page);
   await page.getByRole("button", { name: "Cartographie & Impact" }).click();
-  await page.locator('[data-methodology-route-id="methodologie"] summary').click();
+  await page.locator('[data-methodology-route-id="methodologie"] summary').first().click();
   await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/reports?tab=empreinte-ia");
+  await page.getByLabel("Modèle et version du référentiel canonique").selectOption("openai/gpt-6-luna");
+  await page.getByLabel("Volume total de tokens").fill("15000000000");
+  await page.getByLabel("Niveau natif de raisonnement").selectOption("high");
+  await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
+  await expect(page.getByRole("columnheader", { name: "Bas" })).toBeVisible();
+  await expect(page.getByText("Estimation d’architecture EcoLogits")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Scénario pédagogique de collecte" })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel("Plastique (basic_ppe_ok)").check();
+  await page.getByLabel("Métal (basic_ppe_with_care)").check();
+  await page.getByLabel("Verre (basic_ppe_with_care)").check();
+  await page.getByLabel(/Confirmer que le flux verre/).check();
+  await expect(page.getByText(/Position choisie/)).toBeVisible();
+  await expect(page.getByText("Eau indépendante")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goto("/reports?tab=empreinte-ia");
   await expect(page.getByRole("heading", { name: "Mon empreinte IA" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("30000");
@@ -51,22 +66,26 @@ test("anonymous user calculates a qualified AI footprint without private writes"
 test("resolves an exact EcoLogits model and carries its estimate into the V2 collection goals", async ({ page }) => {
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
-  await page.getByLabel("Modèle du catalogue").selectOption("mistralai/mixtral-8x22b-instruct");
+  await page.getByLabel("Modèle canonique").selectOption("mistralai/mixtral-8x22b-instruct");
   await page.getByLabel("Granularité").selectOption("PER_REQUEST");
   await page.getByLabel("Tokens d’entrée déclarés").fill("10000");
   await page.getByLabel("Tokens de sortie visibles").fill("1000");
   await page.getByLabel("Nombre de requêtes déclaré").fill("1");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
-  await expect(page.getByText(/valeurs amont utilisées comme source numérique unique/)).toBeVisible();
+  await expect(page.getByText("Architecture exacte EcoLogits")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
 
   await page.locator('select:has(option[value="draft"])').selectOption("draft");
   await expect(page.getByRole("heading", { name: "Scénario pédagogique de collecte" })).toBeVisible();
   await expect(page.getByText(/eau ACV comparable : NA/)).toBeVisible();
+  await page.getByLabel("Plastique (basic_ppe_ok)").check();
+  await page.getByLabel("Métal (basic_ppe_with_care)").check();
+  await page.getByLabel("Verre (basic_ppe_with_care)").check();
   await page.getByLabel(/Confirmer que le flux verre/).check();
-  await page.getByRole("button", { name: "Calculer", exact: true }).last().click();
-  await expect(page.getByText(/Meilleure position parmi les 101 positions explorées/)).toBeVisible();
-  await expect(page.getByText(/Eau indépendante/)).toBeVisible();
+  await expect(page.getByText(/Position choisie/)).toBeVisible();
+  await expect(page.getByText("CO₂e indépendant")).toBeVisible();
+  await expect(page.getByText("Eau indépendante")).toBeVisible();
+  await expect(page.getByText("Mégots indépendants")).toBeVisible();
 });
 
 test("anonymous chatbot user gets a traceable quick scenario without tokens or private writes", async ({ page }) => {

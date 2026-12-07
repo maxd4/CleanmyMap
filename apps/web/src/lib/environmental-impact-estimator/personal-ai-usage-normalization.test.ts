@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
-import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "./personal-ai-declaration-http";
+import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration } from "./personal-ai-declaration-http";
 import { getScientificFactor } from "./scientific-registry";
 
 function declaration(overrides: Partial<PersonalAiDeclarationDraft> = {}): PersonalAiDeclarationDraft {
@@ -77,6 +77,21 @@ describe("personal AI declaration normalization", () => {
     expect(calculation.methodologyVersion).toBe(calculation.snapshot.version);
     expect(calculation.factorVersion).not.toBe(calculation.methodologyVersion);
     expect(calculation.factorVersion).not.toContain(calculation.methodologyVersion);
+  });
+
+  it("preserves a total-only token declaration without inventing input or output counts", () => {
+    const declared = declaration({
+      modelCanonical: "openai/gpt-6-luna", provider: "OPENAI", granularity: "AGGREGATE", requestCount: 1_000,
+      tokens: { ...declaration().tokens, aggregateTotal: 15_000_000_000 },
+    });
+    const normalized = normalizePersonalAiDeclaration(declared);
+    expect(normalized.tokens).toMatchObject({ inputTotal: null, outputTotal: null, logicalTotal: 15_000_000_000 });
+    expect(normalized.tokens).not.toHaveProperty("aggregateTotal");
+    expect(toPersonalAiEstimatorInput(normalized).textUsage).toMatchObject({ totalTokens: 15_000_000_000, inputTokens: null, outputTokens: null });
+    const saved = parsePersonalAiDeclaration(declared);
+    const roundTrip = parsePersonalAiNormalizedDeclaration(saved);
+    expect(roundTrip.tokens).toMatchObject({ inputTotal: null, outputTotal: null, logicalTotal: 15_000_000_000 });
+    expect(() => normalizePersonalAiDeclaration(declaration({ tokens: { ...declaration().tokens, aggregateTotal: 10, inputTotal: 9 } }))).toThrow(/total agrégé non ventilé/);
   });
 
   it("records an explicit unavailable electricity factor for unknown physical regions", () => {

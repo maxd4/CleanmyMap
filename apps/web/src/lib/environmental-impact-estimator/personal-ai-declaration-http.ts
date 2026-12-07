@@ -28,6 +28,7 @@ export const personalAiDeclarationSchema = z.object({
   access: z.enum(["API", "SUBSCRIPTION", "LOCAL_OWNED", "UNKNOWN"]),
   requestCount: nullableCount,
   tokens: z.object({
+    aggregateTotal: nullableCount.optional(),
     inputTotal: nullableCount,
     inputUncached: nullableCount,
     cacheRead: nullableCount,
@@ -91,6 +92,9 @@ export function parsePersonalAiNormalizedDeclaration(payload: unknown): StoredPe
   const declaration = { ...normalized };
   delete declaration.normalizationVersion;
   const tokens = { ...(normalized.tokens as Record<string, unknown>) };
+  if (tokens.inputTotal === null && tokens.outputTotal === null && typeof tokens.logicalTotal === "number") {
+    tokens.aggregateTotal = tokens.logicalTotal;
+  }
   delete tokens.logicalTotal;
   declaration.tokens = tokens;
   return parsePersonalAiDeclaration(declaration);

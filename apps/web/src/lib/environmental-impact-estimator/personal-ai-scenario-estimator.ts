@@ -344,9 +344,12 @@ export function estimatePersonalAiScenarioMatrix(params: {
 }): PersonalAiScenarioMatrix {
   const { input } = params;
   const architecture = architectureScenarios(input);
-  const usageProfiles: readonly ScenarioUsageProfile[] = params.requestProfiles
-    ? [{ id: "OBSERVED_RECONSTRUCTION", qualification: params.requestProfiles.every((profile) => profile.qualification === "OBSERVED") ? "OBSERVED" : "ASSUMPTION", profiles: params.requestProfiles }]
-    : targetUsageProfiles(input);
+  const measuredEnergy = Boolean(input.energyMeasurement || input.localPower || typeof input.measuredEnergyKwh === "number");
+  const usageProfiles: readonly ScenarioUsageProfile[] = measuredEnergy
+    ? [{ id: "OBSERVED_RECONSTRUCTION", qualification: "OBSERVED", profiles: [] }]
+    : params.requestProfiles
+      ? [{ id: "OBSERVED_RECONSTRUCTION", qualification: params.requestProfiles.every((profile) => profile.qualification === "OBSERVED") ? "OBSERVED" : "ASSUMPTION", profiles: params.requestProfiles }]
+      : (targetUsageProfiles(input).length ? targetUsageProfiles(input) : [{ id: "OBSERVED_RECONSTRUCTION" as const, qualification: "OBSERVED" as const, profiles: [] }]);
   const hostingScenarios = (params.hostingScenarios ?? [{
     id: "DECLARED_OR_UNKNOWN_HOSTING",
     region: input.region ?? "UNKNOWN",

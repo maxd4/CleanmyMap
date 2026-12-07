@@ -3,17 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { estimatePersonalAiFootprint, type PersonalAiFootprintEstimate } from "@/lib/environmental-impact-estimator/personal-ai-estimator";
-import { listAiModels } from "@/lib/environmental-impact-estimator/model-catalog";
+import type { PersonalAiFootprintEstimate } from "@/lib/environmental-impact-estimator/personal-ai-estimator";
+import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection, listAiModelSelections } from "@/lib/environmental-impact-estimator/model-catalog";
+import { estimatePersonalAiScenarioMatrix, type PersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
+import { PersonalAiScenarioResults } from "./personal-ai-scenario-results";
 
 type FormState = {
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
   source: PersonalAiDeclarationDraft["source"]; granularity: PersonalAiDeclarationDraft["granularity"];
   modelRaw: string; modelCanonical: string; operator: string; execution: PersonalAiDeclarationDraft["execution"];
-  inferenceRegion: string; access: PersonalAiDeclarationDraft["access"]; requestCount: string;
+  inferenceRegion: string; access: PersonalAiDeclarationDraft["access"]; requestCount: string; aggregateTotal: string;
   inputTotal: string; inputUncached: string; cacheRead: string; cacheWrite: string;
   outputVisible: string; outputReasoning: string; outputTotal: string;
   reasoningRelation: PersonalAiDeclarationDraft["tokens"]["reasoningRelation"];
@@ -37,7 +39,7 @@ function utcDay(offsetDays: number): string {
 function emptyForm(): FormState {
   return {
     periodStart: utcDay(0), periodEnd: utcDay(1), provider: "MANUAL", source: "MANUAL", granularity: "UNKNOWN",
-    modelRaw: "", modelCanonical: "", operator: "", execution: "CLOUD", inferenceRegion: "", access: "API", requestCount: "",
+    modelRaw: "", modelCanonical: "", operator: "", execution: "CLOUD", inferenceRegion: "", access: "API", requestCount: "", aggregateTotal: "",
     inputTotal: "", inputUncached: "", cacheRead: "", cacheWrite: "", outputVisible: "", outputReasoning: "", outputTotal: "", reasoningRelation: "UNKNOWN",
     images: "", audioMinutes: "", videoSeconds: "", energyKwh: "", energyBoundary: null, energyEvidence: null,
     averageWatts: "", durationSeconds: "", idleWatts: "",
@@ -69,6 +71,7 @@ function toDraft(form: FormState): PersonalAiDeclarationDraft {
     access: form.access,
     requestCount: nullableNumber(form.requestCount),
     tokens: {
+      aggregateTotal: nullableNumber(form.aggregateTotal),
       inputTotal: nullableNumber(form.inputTotal), inputUncached: nullableNumber(form.inputUncached),
       cacheRead: nullableNumber(form.cacheRead), cacheWrite: nullableNumber(form.cacheWrite),
       outputVisible: nullableNumber(form.outputVisible), outputReasoning: nullableNumber(form.outputReasoning),
@@ -92,12 +95,13 @@ function formFromDraft(draft: PersonalAiDeclarationDraft): FormState {
     inputTotal: value(draft.tokens.inputTotal), inputUncached: value(draft.tokens.inputUncached), cacheRead: value(draft.tokens.cacheRead), cacheWrite: value(draft.tokens.cacheWrite),
     outputVisible: value(draft.tokens.outputVisible), outputReasoning: value(draft.tokens.outputReasoning), outputTotal: value(draft.tokens.outputTotal), reasoningRelation: draft.tokens.reasoningRelation,
     images: value(draft.modality.images), audioMinutes: value(draft.modality.audioMinutes), videoSeconds: value(draft.modality.videoSeconds),
+    aggregateTotal: value(draft.tokens.aggregateTotal),
     energyKwh: value(draft.energy.kwh), energyBoundary: draft.energy.boundary, energyEvidence: draft.energy.evidence,
     averageWatts: value(draft.energy.averageWatts), durationSeconds: value(draft.energy.durationSeconds), idleWatts: value(draft.energy.idleWatts),
   };
 }
 
-const models = listAiModels();
+const models = listAiModelSelections();
 
 export function PersonalAiDeclarationClient() {
   const { isSignedIn, isLoaded, user } = useUser();
@@ -109,6 +113,10 @@ export function PersonalAiDeclarationClient() {
 function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
+  const [scenarioMatrix, setScenarioMatrix] = useState<PersonalAiScenarioMatrix | null>(null);
+  const [scenarioProfileId, setScenarioProfileId] = useState("U2");
+  const [nativeReasoningLevel, setNativeReasoningLevel] = useState("");
+  const [scenarioPue, setScenarioPue] = useState("");
   const [items, setItems] = useState<DeclarationRow[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [selectedScenarioSourceId, setSelectedScenarioSourceId] = useState("");
@@ -145,16 +153,33 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
   function setField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
     setEstimate(null);
+    setScenarioMatrix(null);
   }
 
   function calculate() {
     setError(""); setMessage("");
     try {
       const declaration = normalizePersonalAiDeclaration(toDraft(form));
-      setEstimate(estimatePersonalAiFootprint(toPersonalAiEstimatorInput(declaration)));
+      const estimatorInput = toPersonalAiEstimatorInput(declaration);
+      const selection = findAiModelSelection(declaration.modelCanonical);
+      const reasoning = selection && nativeReasoningLevel
+        ? AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === selection.id && control.levels.includes(nativeReasoningLevel as never))
+        : undefined;
+      const matrix = estimatePersonalAiScenarioMatrix({
+        input: { ...estimatorInput, ...(scenarioPue.trim() ? { pue: Number(scenarioPue) } : {}) },
+        nativeReasoningSetting: reasoning ? {
+          value: nativeReasoningLevel, provider: selection!.publisher, modelId: selection!.id, source: reasoning.source, qualification: "DOCUMENTED",
+        } : undefined,
+      });
+      const defaultProfile = matrix.cases.find((item) => item.usageProfile.id === "U2") ?? matrix.cases[0];
+      if (!defaultProfile) throw new Error("Aucun scénario calculable n’est disponible pour ces données.");
+      setScenarioProfileId(defaultProfile.usageProfile.id);
+      setScenarioMatrix(matrix);
+      setEstimate(defaultProfile.results.central);
       setSelectedScenarioSourceId("draft");
     } catch (cause) {
       setEstimate(null);
+      setScenarioMatrix(null);
       setError(cause instanceof Error ? cause.message : "Vérifiez les champs de la déclaration.");
     }
   }
@@ -219,7 +244,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
   const visibleItems = userId ? items : [];
   const number = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
   const selectedScenarioRow = visibleItems.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
-  const scenarioEstimate = selectedScenarioSourceId === "draft" ? estimate : selectedScenarioRow?.snapshot ?? null;
+  const selectedScenario = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
+  const scenarioEstimate = selectedScenarioSourceId === "draft" ? selectedScenario?.results.central ?? estimate : selectedScenarioRow?.snapshot ?? null;
   const scenarioSourceLabel = selectedScenarioSourceId === "draft"
     ? `Estimation courante non enregistrée · ${form.source} · ${form.periodStart}–${form.periodEnd} UTC`
     : selectedScenarioRow
@@ -236,35 +262,36 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
       <h2 className="text-xl font-black text-slate-950">Déclaration d’usage</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {fields([["Début de période (UTC)", form.periodStart, (v) => setField("periodStart", v), "date"], ["Fin exclusive (UTC)", form.periodEnd, (v) => setField("periodEnd", v), "date"]])}
-        <label className="grid gap-1 text-sm text-slate-800">Fournisseur<select value={form.provider} onChange={(e) => setField("provider", e.target.value as FormState["provider"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{["MANUAL", "OPENAI", "ANTHROPIC", "GOOGLE", "MISTRAL", "OTHER"].map((v) => <option key={v}>{v}</option>)}</select></label>
+      <label className="grid gap-1 text-sm text-slate-800">Fournisseur<select value={form.provider} disabled={Boolean(form.modelCanonical)} onChange={(e) => setField("provider", e.target.value as FormState["provider"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950 disabled:bg-slate-100">{["MANUAL", "OPENAI", "ANTHROPIC", "GOOGLE", "MISTRAL", "OTHER"].map((v) => <option key={v}>{v}</option>)}</select></label>
         <label className="grid gap-1 text-sm text-slate-800">Source déclarée<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", "Saisie manuelle"], ["PROVIDER_EXPORT", "Export fournisseur"], ["PROVIDER_DASHBOARD", "Tableau de bord fournisseur"], ["LOCAL_LOG", "Journal local"]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
         <label className="grid gap-1 text-sm text-slate-800">Granularité<select value={form.granularity} onChange={(e) => setField("granularity", e.target.value as FormState["granularity"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="AGGREGATE">Agrégat de période</option><option value="PER_REQUEST">Requête explicitement ventilée</option></select></label>
-        <label className="grid gap-1 text-sm text-slate-800">Modèle du catalogue<select value={form.modelCanonical} onChange={(e) => setField("modelCanonical", e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnu / autre</option>{models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm text-slate-800">Modèle canonique<select value={form.modelCanonical} onChange={(e) => { const selection = findAiModelSelection(e.target.value); setField("modelCanonical", e.target.value); if (selection) { const publisher = selection.publisher === "OpenAI" ? "OPENAI" : selection.publisher === "Anthropic" ? "ANTHROPIC" : selection.publisher === "Google" ? "GOOGLE" : selection.publisher === "Mistral AI" ? "MISTRAL" : "OTHER"; setField("provider", publisher); } setNativeReasoningLevel(""); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnu / autre</option>{models.map((model) => <option key={model.id} value={model.id}>{model.name} · {model.publisher} · {model.version}</option>)}</select></label>
         {fields([["Nom de modèle déclaré (facultatif)", form.modelRaw, (v) => setField("modelRaw", v), "text"], ["Opérateur d’inférence (facultatif)", form.operator, (v) => setField("operator", v), "text"]])}
         <label className="grid gap-1 text-sm text-slate-800">Environnement<select value={form.execution} onChange={(e) => { const execution = e.target.value as FormState["execution"]; setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "API"); if (execution === "CLOUD" && form.energyBoundary === "LOCAL_WALL") setField("energyBoundary", null); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="CLOUD">Cloud</option><option value="LOCAL">Appareil local possédé</option></select></label>
         <label className="grid gap-1 text-sm text-slate-800">Accès déclaré<select value={form.access} onChange={(e) => setField("access", e.target.value as FormState["access"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="API">API</option><option value="SUBSCRIPTION">Abonnement</option><option value="LOCAL_OWNED">Appareil possédé</option></select></label>
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        {fields([["Tokens d’entrée déclarés", form.inputTotal, (v) => setField("inputTotal", v)], ["Tokens d’entrée non cachés", form.inputUncached, (v) => setField("inputUncached", v)], ["Cache lu (tokens)", form.cacheRead, (v) => setField("cacheRead", v)], ["Cache écrit (tokens)", form.cacheWrite, (v) => setField("cacheWrite", v)], ["Tokens de sortie visibles", form.outputVisible, (v) => setField("outputVisible", v)], ["Tokens de raisonnement", form.outputReasoning, (v) => setField("outputReasoning", v)], ["Total sortie déclaré", form.outputTotal, (v) => setField("outputTotal", v)], ["Nombre de requêtes déclaré", form.requestCount, (v) => setField("requestCount", v)]])}
+        {fields([["Total de tokens période (si ventilation inconnue)", form.aggregateTotal, (v) => setField("aggregateTotal", v)], ["Tokens d’entrée déclarés", form.inputTotal, (v) => setField("inputTotal", v)], ["Tokens d’entrée non cachés", form.inputUncached, (v) => setField("inputUncached", v)], ["Cache lu (tokens)", form.cacheRead, (v) => setField("cacheRead", v)], ["Cache écrit (tokens)", form.cacheWrite, (v) => setField("cacheWrite", v)], ["Tokens de sortie visibles", form.outputVisible, (v) => setField("outputVisible", v)], ["Tokens de raisonnement", form.outputReasoning, (v) => setField("outputReasoning", v)], ["Total sortie déclaré", form.outputTotal, (v) => setField("outputTotal", v)], ["Nombre de requêtes déclaré", form.requestCount, (v) => setField("requestCount", v)]])}
         <label className="grid gap-1 text-sm text-slate-800">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label>
       </div>
       <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900">Données avancées, multimodalité et énergie</summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
+          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["PUE déclaré ou hypothétique (facultatif)", scenarioPue, (v) => { setScenarioPue(v); setEstimate(null); setScenarioMatrix(null); }], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
+          {(() => { const selected = findAiModelSelection(form.modelCanonical); const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === selected?.id); return control ? <label className="grid gap-1 text-sm text-slate-800">Effort natif du modèle (métadonnée uniquement)<select value={nativeReasoningLevel} onChange={(event) => { setNativeReasoningLevel(event.target.value); setEstimate(null); setScenarioMatrix(null); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Non renseigné</option>{control.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select><span className="text-xs text-slate-600">Niveaux documentés pour cette identité : <a className="underline" href={control.source} target="_blank" rel="noreferrer">source fournisseur</a>. Aucun multiplicateur énergétique n’est appliqué.</span></label> : null; })()}
           <label className="grid gap-1 text-sm text-slate-800">Frontière énergétique<select value={form.energyBoundary ?? ""} onChange={(e) => setField("energyBoundary", (e.target.value || null) as FormState["energyBoundary"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue / non mesurée</option><option value="IT_FULL">IT complète (IT_FULL)</option><option value="FACILITY">Site complet (FACILITY)</option><option value="LOCAL_WALL">Prise murale locale (LOCAL_WALL)</option></select></label>
           <label className="grid gap-1 text-sm text-slate-800">Preuve énergétique<select value={form.energyEvidence ?? ""} onChange={(e) => setField("energyEvidence", (e.target.value || null) as FormState["energyEvidence"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue</option><option value="MEASURED">Mesurée</option><option value="DECLARED">Déclarée</option><option value="ASSUMPTION">Hypothèse</option></select></label>
         </div>
       </details>
       <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate ? <button type="button" onClick={() => void save()} disabled={busy || !normalized} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setEstimate(null); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate ? <button type="button" onClick={() => void save()} disabled={busy || !normalized} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setEstimate(null); setScenarioMatrix(null); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
 
     {estimate ? <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-results-title">
       <h2 id="personal-ai-results-title" className="text-xl font-black text-slate-950">Résultats qualifiés</h2>
-      <p className="mt-2 text-sm text-slate-700">Qualité des données : <strong>{estimate.dataQuality}</strong>. Les valeurs NA représentent des facteurs inconnus ou une méthode non applicable.</p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl>
+      <p className="mt-2 text-sm text-slate-700">Qualité des données : <strong>{estimate.dataQuality}</strong>. Les valeurs NA sont indisponibles, jamais assimilées à zéro.</p>
+      {scenarioMatrix ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={setScenarioProfileId} /> : <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl>}
       <p className="mt-4 text-sm text-slate-700">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>
       <ul aria-label="Sources scientifiques" className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => <li key={source} className="break-all"><a className="text-rose-800 underline" href={source} target="_blank" rel="noreferrer">{source}</a></li>)}</ul>
     </CmmCard> : null}
@@ -307,7 +334,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId }: { isSign
                       if (item.declaration.quickScenario) {
                         window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: item }));
                       } else {
-                        setForm(formFromDraft(item.declaration)); setEditingId(item.id); setEstimate(item.snapshot);
+                        setForm(formFromDraft(item.declaration)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
                       }
                     }}>Modifier</button>
                   )}

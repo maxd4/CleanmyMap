@@ -74,4 +74,20 @@ describe("AiFootprintMethodologySection interactions", () => {
     render();
     expect(host.querySelector('a[href="/reports?tab=empreinte-ia"]')?.textContent).toContain("Déclarer et estimer");
   });
+
+  it("recalculates the 15-billion GPT-6 Luna sensitivity and passes its central value to collection V2", () => {
+    render();
+    const model = [...host.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle et version"))!;
+    changeValue(model, "openai/gpt-6-luna");
+    const total = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Volume total de tokens"))!;
+    changeValue(total, "15000000000");
+    const effort = [...host.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau natif"))!;
+    changeValue(effort, "high");
+    expect(host.textContent).toContain("U2 · profil hypothétique qualifié");
+    expect(host.textContent).toContain("Estimation d’architecture EcoLogits");
+    expect(host.textContent).toContain("aucun multiplicateur énergétique");
+    expect(total.value).toBe("15000000000");
+    expect(host.textContent).toContain("Scénario pédagogique de collecte");
+    expect(host.textContent).toContain("Objectif de mégots entiers");
+  });
 });

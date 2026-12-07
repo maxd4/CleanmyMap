@@ -137,6 +137,8 @@ describe("personal AI declaration client", () => {
       }
       for (const input of container.querySelectorAll<HTMLInputElement>('input[type="number"], input[type="text"]')) {
         const fieldName = input.closest("label")?.textContent ?? "";
+        if (fieldName.includes("Total de tokens période")) continue;
+        if (fieldName.includes("PUE déclaré")) { setValue.call(input, "1.15"); input.dispatchEvent(new Event("input", { bubbles: true })); continue; }
         if (fieldName.includes("Puissance moyenne") || fieldName.includes("Durée de mesure") || fieldName.includes("Puissance à vide")) continue;
         setValue.call(input, input.type === "number" ? "0" : fieldName.includes("Région physique") ? "FR" : "fixture");
         input.dispatchEvent(new Event(input.type === "number" ? "input" : "change", { bubbles: true }));
@@ -147,6 +149,32 @@ describe("personal AI declaration client", () => {
     expect(container.textContent).toContain("Résultats qualifiés");
     expect(container.textContent).toContain("Le calcul reste anonyme sur cette page");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("runs the canonical GPT-6 Luna 15-billion-token profile matrix with native high effort", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+    vi.stubGlobal("fetch", vi.fn());
+    await mount(<PersonalAiDeclarationClient />);
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna");
+      model.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    await act(async () => { setValue.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
+    const advanced = container.querySelector("details")!;
+    await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    expect(container.textContent).toContain("GPT-6 Luna");
+    expect(container.textContent).toContain("U2 · profil hypothétique qualifié");
+    expect(container.textContent).toContain("Aucun multiplicateur énergétique n’est appliqué");
+    expect(container.textContent).toContain("Estimation d’architecture EcoLogits");
+    expect(container.textContent).toContain("Émissions opérationnelles");
+    expect(container.textContent).toContain("Épuisement des ressources");
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
   });
 
   it("offers reimport instead of generic editing for a stored import", async () => {

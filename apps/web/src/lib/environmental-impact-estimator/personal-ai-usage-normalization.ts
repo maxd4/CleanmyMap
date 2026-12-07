@@ -1,4 +1,4 @@
-import { findAiModel } from "./model-catalog";
+import { findAiModel, findAiModelArchitectureReference, findAiModelSelection } from "./model-catalog";
 import type { PersonalAiFootprintInput } from "./personal-ai-estimator";
 import { isCountryCode } from "../user-location-preference";
 
@@ -34,6 +34,8 @@ export type PersonalAiDeclarationDraft = {
   access: "API" | "SUBSCRIPTION" | "LOCAL_OWNED" | "UNKNOWN";
   requestCount: number | null;
   tokens: {
+    /** Total de tokens connu sans ventilation entrée/sortie. */
+    aggregateTotal?: number | null;
     inputTotal: number | null;
     inputUncached: number | null;
     cacheRead: number | null;
@@ -164,7 +166,7 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   assertShortLabel(draft.modelRaw, "modelRaw");
   assertShortLabel(draft.operator, "operator");
   assertInferenceRegion(draft.inferenceRegion);
-  const canonicalModel = draft.modelCanonical === null ? null : findAiModel(draft.modelCanonical);
+  const canonicalModel = draft.modelCanonical === null ? null : findAiModelSelection(draft.modelCanonical);
   if (draft.modelCanonical !== null && (!ID_PATTERN.test(draft.modelCanonical) || !canonicalModel)) {
     throw new Error("modelCanonical doit référencer un modèle du catalogue scientifique");
   }
@@ -183,6 +185,10 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
 
   validateQuickScenario(draft);
 
+  const aggregateTotal = draft.tokens.aggregateTotal ?? null;
+  if (aggregateTotal !== null && [draft.tokens.inputTotal, draft.tokens.outputTotal, draft.tokens.inputUncached, draft.tokens.cacheRead, draft.tokens.cacheWrite, draft.tokens.outputVisible, draft.tokens.outputReasoning].some((value) => value !== null)) {
+    throw new Error("Un total agrégé non ventilé ne peut pas être combiné avec des compteurs directionnels");
+  }
   const cacheParts = sumIfComplete([draft.tokens.inputUncached, draft.tokens.cacheRead, draft.tokens.cacheWrite]);
   let inputTotal = draft.tokens.inputTotal;
   if (cacheParts !== null) {
@@ -207,7 +213,7 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   }
 
   const declaredActivity = [
-    inputTotal, outputTotal, draft.tokens.inputUncached, draft.tokens.cacheRead, draft.tokens.cacheWrite,
+    aggregateTotal, inputTotal, outputTotal, draft.tokens.inputUncached, draft.tokens.cacheRead, draft.tokens.cacheWrite,
     draft.tokens.outputVisible, draft.tokens.outputReasoning, draft.modality.images,
     draft.modality.audioMinutes, draft.modality.videoSeconds, draft.energy.kwh,
     draft.energy.averageWatts, draft.energy.durationSeconds,
@@ -237,22 +243,24 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   }
   if (draft.provenance === "DEVICE_MEASURED" && draft.execution !== "LOCAL") throw new Error("Une mesure d'appareil exige un environnement local");
 
-  const logicalTotal = sumIfComplete([inputTotal, outputTotal]);
+  const logicalTotal = sumIfComplete([inputTotal, outputTotal]) ?? aggregateTotal;
+  const { aggregateTotal: _aggregateTotal, ...tokenBreakdown } = draft.tokens;
   return {
     ...draft,
     modelCanonical: canonicalModel?.id ?? null,
     normalizationVersion: PERSONAL_AI_DECLARATION_VERSION,
-    tokens: { ...draft.tokens, inputTotal, outputTotal, logicalTotal },
+    tokens: { ...tokenBreakdown, inputTotal, outputTotal, logicalTotal },
   };
 }
 
 export function toPersonalAiEstimatorInput(declaration: PersonalAiNormalizedDeclaration): PersonalAiFootprintInput {
   const knownModel = declaration.modelCanonical ? findAiModel(declaration.modelCanonical) : null;
+  const referenceModel = declaration.modelCanonical ? findAiModelArchitectureReference(declaration.modelCanonical) : null;
   const region = declaration.inferenceRegion === "FR" || declaration.inferenceRegion === "US" ? declaration.inferenceRegion : "UNKNOWN";
   const perRequest = declaration.granularity === "PER_REQUEST" && (declaration.requestCount === null || declaration.requestCount === 1);
   const hasMeasuredEnergy = declaration.energy.kwh !== null && declaration.energy.boundary !== null && declaration.energy.evidence !== null;
   return {
-    ...(knownModel ? { modelId: knownModel.id } : {}),
+    ...(knownModel ? { modelId: knownModel.id } : referenceModel ? { modelId: referenceModel.id } : {}),
     executionEnvironment: declaration.execution === "LOCAL" ? "local_device" : "cloud_api",
     hosterOperator: declaration.operator,
     region,
