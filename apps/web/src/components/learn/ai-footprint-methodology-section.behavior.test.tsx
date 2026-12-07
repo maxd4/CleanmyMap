@@ -38,6 +38,9 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Une catégorie observée ne prouve ni collecte, ni composition, ni recyclabilité.");
     expect(host.textContent).toContain("aucun facteur ACV comparable n’est disponible");
     expect(host.textContent).toContain("ne constitue jamais une cible d’économie d’eau");
+    const planningMode = host.querySelector<HTMLSelectElement>('select[aria-label="Mode de planification"]');
+    expect(planningMode).toBeTruthy();
+    changeValue(planningMode!, "custom");
     expect(host.querySelector('input[type="range"]')).toBeTruthy();
     const residualDestination = [...host.querySelectorAll("label")]
       .find((label) => label.textContent?.includes("Destination hypothétique du résidu"))?.querySelector("select");
