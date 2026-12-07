@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
 import { AiFootprintMethodologySection } from "./ai-footprint-methodology-section";
 
 describe("AiFootprintMethodologySection", () => {
@@ -11,7 +12,9 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("Mon empreinte IA : scénario de référence");
     expect(markup).toContain("Objectifs illustratifs de collecte de déchets et de mégots");
     expect(markup).toContain("Les valeurs sont des sensibilités, non un intervalle de confiance statistique");
-    expect(markup).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau");
+    expect(markup).toContain("Eau nette consommée selon ACV");
+    expect(markup).toContain("ne mesure pas un volume réellement dépollué");
+    expect(markup).toContain("ne constitue jamais une cible d’économie d’eau");
     expect(markup).toContain("Confirmer que le flux verre est identifié et manipulable en sécurité");
     expect(markup).toContain("ne constitue pas une compensation");
     expect(markup).toContain("role=\"status\"");
@@ -22,6 +25,14 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("My AI footprint: reference scenario");
     expect(markup).toContain("Illustrative waste and cigarette-butt collection goals");
     expect(markup).toContain("Unknown region");
-    expect(markup).toContain("The 500 L/butt risk proxy is never a water-savings target");
+    expect(markup).toContain("Net water consumed under LCA");
+    expect(markup).toContain("not a measured volume remediated");
+    expect(markup).toContain("never a water-savings target");
+  });
+
+  it("keeps the displayed risk-proxy factor and version tied to the canonical configuration", () => {
+    expect(IMPACT_PROXY_CONFIG.factors.waterLitersPerCigaretteButt).toBe(500);
+    expect(IMPACT_PROXY_CONFIG.effectiveVersion).toMatch(/^impact-proxy-.*\+factors-[a-f0-9]{8}$/);
+    expect(IMPACT_PROXY_CONFIG.sources.water).toContain("proxy");
   });
 });
