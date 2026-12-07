@@ -215,6 +215,8 @@ Il n'existe actuellement aucune page canonique `/learn`. Les pages
 |---|---|---|---|---|
 | `/` | [Homepage](./routes/00-homepage/homepage/homepage-README.md) | `public-visible` | Homepage | `apps/web/src/app/page.tsx` |
 
+La section « L'union fait la force » mène à la plateforme `/actions/map` et aux ateliers `/learn/ecole`. Les autres destinations visibles de la homepage et leurs rubans d'accès sont détaillés dans la [fiche canonique de présentation](./routes/00-homepage/homepage/homepage-presentation-detaillee.md).
+
 ## Accueil & Pilotage
 
 | Route | Fiche | Accès | Palette runtime | Source |

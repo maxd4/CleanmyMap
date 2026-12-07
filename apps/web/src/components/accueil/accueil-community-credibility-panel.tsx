@@ -78,18 +78,6 @@ export function HomeCommunityCredibilityPanel() {
                 : "Created within Sorbonne Université’s DU Engagement, CleanMyMap documents field actions through published methods and open-source code."}
             </p>
 
-            <CmmButton
-              href="/learn/ecole"
-              tone="secondary"
-              variant="pill"
-              className="min-h-11 w-fit px-4 font-bold"
-            >
-              {locale === "fr"
-                ? "Découvrir les ateliers scolaires"
-                : "Discover the school workshops"}
-              <ArrowRight size={16} aria-hidden="true" />
-            </CmmButton>
-
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {CREDIBILITY_PROOF_CARDS.map(
                 ({ icon: Icon, title, text, href, external }) => {

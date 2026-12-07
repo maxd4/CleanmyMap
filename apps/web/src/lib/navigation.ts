@@ -151,16 +151,23 @@ const CATEGORY_ONLY_ROUTE_IDS = new Set<NavigableRouteId>([
 
 function buildProfileSpacePages(
   home: NavigableRouteId[],
+  includeFederation: boolean = false,
 ): Record<NavigationBlockId, NavigableRouteId[]> {
-  return { home, ...COMMON_PROFILE_SPACE_PAGES };
+  return {
+    home,
+    ...COMMON_PROFILE_SPACE_PAGES,
+    network: includeFederation
+      ? [...COMMON_PROFILE_SPACE_PAGES.network, "actors"]
+      : COMMON_PROFILE_SPACE_PAGES.network,
+  };
 }
 
 // Source de vérité navigation: profil -> espaces -> pages.
 const PARCOURS_SPACE_PAGE_MAP: ProfileSpacePageMap = {
   benevole: buildProfileSpacePages(["dashboard", "explorer"]),
-  coordinateur: buildProfileSpacePages(["dashboard", "explorer", "pilotage"]),
+  coordinateur: buildProfileSpacePages(["dashboard", "explorer", "pilotage"], true),
   scientifique: buildProfileSpacePages(["dashboard", "explorer"]),
-  entreprise: buildProfileSpacePages(["dashboard", "explorer", "sponsor"]),
+  entreprise: buildProfileSpacePages(["dashboard", "explorer", "sponsor"], true),
   elu: buildProfileSpacePages(["dashboard", "explorer", "sponsor", "elus"]),
   admin: buildProfileSpacePages(["dashboard", "explorer", "admin"]),
   max: buildProfileSpacePages(["dashboard", "explorer", "sponsor", "elus", "admin"]),

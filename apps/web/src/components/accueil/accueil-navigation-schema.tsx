@@ -1,273 +1,86 @@
-import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
-import { ArrowRight, Database, Leaf, UsersRound } from "lucide-react";
+import { ArrowRight, BookOpen, Leaf, MapPinned } from "lucide-react";
+import { CmmButton } from "@/components/ui/cmm-button";
 
-type NavigationLink = {
-  label: string;
-  href: string;
-  external?: boolean;
-};
-
-type NavigationPath = {
-  audience: string;
-  title: string;
-  icon: LucideIcon;
-  tone: "green" | "violet" | "blue";
-  links: NavigationLink[];
-};
-
-const navigationPaths: NavigationPath[] = [
+const pillars = [
   {
-    audience: "Éco-citoyen",
-    title: "Repérer, Agir, Discuter",
-    icon: Leaf,
-    tone: "green",
-    links: [
-      { label: "Visualiser", href: "/actions/map" },
-      { label: "Agir", href: "/actions/new" },
-      { label: "Apprendre", href: "/learn/comprendre" },
-      { label: "École et ateliers", href: "/learn/ecole" },
-      { label: "Groupes locaux", href: "/sections/messagerie" },
+    id: "numerique",
+    eyebrow: "Volet numérique",
+    title: "Agir sur le terrain",
+    description:
+      "Une plateforme open source pour organiser, rejoindre et valoriser les cleanwalks.",
+    points: [
+      "Cartographier les actions",
+      "Mobiliser les communautés",
+      "Mesurer et partager les résultats",
     ],
+    href: "/actions/map",
+    cta: "Découvrir la plateforme",
+    icon: MapPinned,
+    visual: "map",
   },
   {
-    audience: "Coordinateur / Entreprise",
-    title: "Préparer, Mobiliser, Impacter",
-    icon: UsersRound,
-    tone: "violet",
-    links: [
-      { label: "Itinéraire", href: "/actions/new?panel=itineraire" },
-      {
-        label: "Rejoindre une action",
-        href: "/sections/rejoindre-une-action",
-      },
-      { label: "Partager l'action", href: "/sections/rejoindre-une-action" },
-      { label: "Fédérer", href: "/sections/actors" },
+    id: "pedagogique",
+    eyebrow: "Volet pédagogique",
+    title: "Comprendre pour agir",
+    description:
+      "Des ateliers de sensibilisation destinés aux établissements scolaires, en complément des cleanwalks.",
+    points: [
+      "Sensibiliser les élèves",
+      "Comprendre le développement durable",
+      "Relier apprentissage et action",
     ],
+    href: "/learn/ecole",
+    cta: "Découvrir les ateliers",
+    icon: BookOpen,
+    visual: "learn",
   },
-  {
-    audience: "Scientifique / Développeur",
-    title: "Sciences Participatives",
-    icon: Database,
-    tone: "blue",
-    links: [
-      { label: "Méthodologie", href: "/methodologie" },
-      { label: "Open Data", href: "/sections/open-data" },
-      { label: "Feedback", href: "/sections/feedback" },
-      {
-        label: "Github",
-        href: "https://github.com/maxd4/CleanMyMap",
-        external: true,
-      },
-    ],
-  },
-];
-
-const toneClasses = {
-  green: {
-    card: "border-emerald-100/90 bg-white shadow-[0_30px_70px_-38px_rgba(16,185,129,0.42)]",
-    icon: "bg-emerald-50 text-emerald-600",
-    pill: "bg-emerald-50/75 hover:bg-emerald-100/90 focus-visible:ring-emerald-500",
-    arrow: "text-emerald-600",
-    audience: "border-emerald-200/75 bg-emerald-50/45 text-emerald-700",
-    scene: "emerald",
-  },
-  violet: {
-    card: "border-violet-100/90 bg-white shadow-[0_30px_70px_-38px_rgba(124,58,237,0.38)]",
-    icon: "bg-violet-50 text-violet-700",
-    pill: "bg-violet-50/75 hover:bg-violet-100/90 focus-visible:ring-violet-500",
-    arrow: "text-violet-700",
-    audience: "border-violet-200/75 bg-violet-50/45 text-violet-700",
-    scene: "violet",
-  },
-  blue: {
-    card: "border-blue-100/90 bg-white shadow-[0_30px_70px_-38px_rgba(37,99,235,0.38)]",
-    icon: "bg-blue-50 text-blue-700",
-    pill: "bg-blue-50/75 hover:bg-blue-100/90 focus-visible:ring-blue-500",
-    arrow: "text-blue-700",
-    audience: "border-blue-200/75 bg-blue-50/45 text-blue-700",
-    scene: "blue",
-  },
-} as const;
+] as const;
 
 function NavigationLandscape() {
   return (
     <svg
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-0 h-full w-full"
-      viewBox="0 0 1440 1085"
+      viewBox="0 0 1440 680"
       preserveAspectRatio="none"
     >
-      <path
-        d="M0 302c150-70 270-57 410-10 132 44 235 14 352-50 128-70 230-51 350 30 110 74 199 75 328 20v365H0Z"
-        fill="#c6f2dc"
-        opacity="0.34"
-      />
-      <path
-        d="M0 390c137-38 247-20 355 28 122 54 215 51 334-19 125-73 231-64 360 12 122 72 244 71 391-24v698H0Z"
-        fill="#d9f4e7"
-        opacity="0.3"
-      />
-      <path
-        d="M0 0h1440v180c-142 32-236 91-335 134-128 56-218 55-338-5-135-68-254-64-378 8-124 72-229 67-389-6Z"
-        fill="#f7fffb"
-        opacity="0.28"
-      />
-      <path d="M0 960c182-34 332-10 485 30 164 44 308 54 473 13 173-43 309-45 482-5v87H0Z" fill="#c8f1dc" opacity="0.46" />
-      <path d="M0 1004c170-12 319 29 465 55 176 31 326 18 492-20 183-42 317-31 483 14v32H0Z" fill="#e3f7ec" opacity="0.44" />
-      <path d="M60 252c21-74 43-118 74-157 31 39 48 78 56 143-43-15-82-8-130 14Zm1280 733c21-67 43-108 73-145 27 36 43 72 50 128-43-10-79-3-123 17Z" fill="#b5ead1" opacity="0.45" />
-      <path d="M45 676c18-53 31-82 52-111 21 29 32 59 38 108-31-7-59-5-90 3Zm1320-165c17-45 30-71 49-96 20 26 30 52 35 94-30-7-55-5-84 2Z" fill="#8cdbba" opacity="0.36" />
+      <path d="M0 130c150-70 270-57 410-10 132 44 235 14 352-50 128-70 230-51 350 30 110 74 199 75 328 20v365H0Z" fill="#c6f2dc" opacity=".34" />
+      <path d="M0 220c137-38 247-20 355 28 122 54 215 51 334-19 125-73 231-64 360 12 122 72 244 71 391-24v463H0Z" fill="#d9f4e7" opacity=".3" />
+      <path d="M0 0h1440v70c-142 32-236 91-335 134-128 56-218 55-338-5-135-68-254-64-378 8C265 279 160 274 0 201Z" fill="#f7fffb" opacity=".28" />
+      <path d="M0 607c182-34 332-10 485 30 164 44 308 54 473 13 173-43 309-45 482-5v35H0Z" fill="#c8f1dc" opacity=".46" />
+      <path d="M52 204c21-54 43-88 74-119 31 32 48 59 56 105-43-11-82-5-130 14Zm1248 379c21-54 43-88 74-119 27 30 43 57 50 103-43-10-79-3-123 16Z" fill="#b5ead1" opacity=".45" />
     </svg>
   );
 }
 
-function NavigationScene({ tone }: { tone: (typeof toneClasses)[NavigationPath["tone"]]["scene"] }) {
-  const palette = {
-    emerald: { sky: "#e3faed", hill: "#b9efd5", deep: "#56c998", accent: "#0ba76a" },
-    violet: { sky: "#eeebff", hill: "#c9c0f5", deep: "#9d90e8", accent: "#6d28d9" },
-    blue: { sky: "#e9f4ff", hill: "#bdd9f8", deep: "#79aeea", accent: "#1671db" },
-  }[tone];
+function PillarIllustration({ type }: { type: "map" | "learn" }) {
+  const isMap = type === "map";
+  const accent = isMap ? "#047857" : "#a64b08";
+  const pale = isMap ? "#d1fae5" : "#ffe5b6";
 
   return (
-    <svg
-      aria-hidden="true"
-      className="absolute inset-0 h-full w-full rounded-[1.55rem]"
-      viewBox="0 0 460 220"
-      preserveAspectRatio="none"
-    >
-      <rect width="460" height="220" fill={palette.sky} />
-      <path d="M0 122c57-43 97-39 151-3 50 34 86 32 137-8 58-45 99-42 172 5v104H0Z" fill={palette.hill} opacity="0.82" />
-      <path d="M0 159c58-32 98-30 151-4 57 27 95 24 143-10 61-43 104-39 166 7v68H0Z" fill={palette.deep} opacity="0.52" />
-      <circle cx="86" cy="57" r="18" fill="#ffffff" opacity="0.65" />
-      <circle cx="108" cy="57" r="25" fill="#ffffff" opacity="0.65" />
-      <circle cx="137" cy="60" r="16" fill="#ffffff" opacity="0.65" />
-      {tone === "emerald" ? (
+    <svg aria-hidden="true" viewBox="0 0 460 180" preserveAspectRatio="none" className="h-full w-full rounded-[1.4rem]">
+      <rect width="460" height="180" fill={isMap ? "#ecfdf5" : "#fff9d6"} />
+      <path d="M0 112c58-33 104-31 157-3 58 30 100 24 153-12 57-39 97-35 150 3v80H0Z" fill={pale} />
+      <path d="M0 142c64-23 108-19 159 3 58 26 106 18 153-11 60-37 100-31 148-5v51H0Z" fill={accent} opacity=".18" />
+      {isMap ? (
         <>
-          <path d="M64 182c0-20 5-34 14-48 9 14 14 28 14 48Zm-10 9h48v8H54Z" fill={palette.accent} opacity="0.82" />
-          <path d="M310 146h63v48h-63Z M302 146l39-30 40 30Z" fill="#ffffff" opacity="0.78" />
-          <path d="M327 160h12v34h-12Zm21 8h12v26h-12Z" fill={palette.accent} opacity="0.7" />
-          <path d="M181 196c10-25 20-42 36-57 15 20 25 39 31 57Z" fill={palette.accent} opacity="0.75" />
-          <path d="M205 170c-18-18-34-17-45-13 13 17 27 24 45 25Zm15-16c16-20 31-24 44-23-11 21-26 31-44 35Z" fill={palette.accent} opacity="0.72" />
+          <path d="M75 132c46-37 85-28 123-6 44 25 74 18 117-18 25-21 49-27 79-24" fill="none" stroke={accent} strokeDasharray="7 9" strokeWidth="4" />
+          <circle cx="76" cy="132" r="9" fill={accent} /><circle cx="198" cy="126" r="9" fill={accent} /><circle cx="315" cy="108" r="9" fill={accent} />
+          <path d="M340 77c0-15 12-27 27-27s27 12 27 27c0 20-27 48-27 48s-27-28-27-48Z" fill={accent} />
+          <circle cx="367" cy="77" r="8" fill="white" />
         </>
-      ) : null}
-      {tone === "violet" ? (
+      ) : (
         <>
-          <path d="M0 150 83 105l74 36 72-59 80 48 78-72 73 91v71H0Z" fill={palette.deep} opacity="0.74" />
-          <path d="M109 220c35-42 71-65 116-77 68-19 121-13 196 22-67 8-126 28-177 55Z" fill="#ffffff" opacity="0.72" />
-          <path d="M298 98h18v68h-18Zm30-31h20v99h-20Zm33 49h18v50h-18Zm29-19h16v69h-16Z" fill={palette.accent} opacity="0.72" />
-          <circle cx="67" cy="160" r="12" fill={palette.accent} opacity="0.68" />
-          <circle cx="95" cy="174" r="9" fill={palette.accent} opacity="0.62" />
-          <circle cx="127" cy="181" r="7" fill={palette.accent} opacity="0.58" />
+          <path d="M112 68c25-20 57-20 82 0v67c-25-20-57-20-82 0Zm82 0c25-20 57-20 82 0v67c-25-20-57-20-82 0Z" fill="white" stroke={accent} strokeWidth="5" strokeLinejoin="round" />
+          <path d="M127 85h48m-48 15h48m33-15h48m-48 15h48" stroke={accent} strokeWidth="4" strokeLinecap="round" opacity=".65" />
+          <path d="M332 131c0-22 8-39 23-55 15 16 23 33 23 55Zm-14 8h74v8h-74Z" fill={accent} opacity=".8" />
         </>
-      ) : null}
-      {tone === "blue" ? (
-        <>
-          <path d="M0 172c55-26 89-27 137-7 64 26 95 18 149-18 55-37 105-34 174 3v70H0Z" fill="#ffffff" opacity="0.54" />
-          <path d="M282 190h15v-42h15v42h17v-67h15v67h18v-87h16v87h18v-112h15v112h17v-135h16v135h20v30H282Z" fill={palette.accent} opacity="0.72" />
-          <path d="M54 190c42-18 72-38 103-31 30 7 52 24 83 5 31-19 57-46 91-53 35-7 60-4 91 10" fill="none" stroke={palette.accent} strokeDasharray="7 9" strokeWidth="4" opacity="0.72" />
-          <circle cx="54" cy="190" r="7" fill={palette.accent} /><circle cx="157" cy="159" r="7" fill={palette.accent} /><circle cx="240" cy="164" r="7" fill={palette.accent} /><circle cx="331" cy="111" r="7" fill={palette.accent} /><circle cx="423" cy="121" r="7" fill={palette.accent} />
-        </>
-      ) : null}
+      )}
+      <circle cx="72" cy="46" r="18" fill="white" opacity=".75" />
+      <circle cx="97" cy="45" r="24" fill="white" opacity=".75" />
+      <circle cx="125" cy="48" r="16" fill="white" opacity=".75" />
     </svg>
-  );
-}
-
-function NavigationAudiences() {
-  return (
-    <div className="cmm-page-width relative mt-7 hidden h-[4.75rem] lg:block">
-      <div className="grid h-full grid-cols-[1fr_1.1fr_1fr] gap-5">
-        {navigationPaths.map((path) => {
-          const tone = toneClasses[path.tone];
-          const Icon = path.icon;
-          return (
-            <div
-              key={path.audience}
-              className={`flex items-center justify-center gap-4 rounded-full border px-6 text-[clamp(1rem,1.35vw,1.65rem)] font-bold tracking-[-0.04em] shadow-[0_14px_32px_-24px_rgba(15,23,42,0.35)] ${tone.audience}`}
-            >
-              <Icon aria-hidden="true" className="size-11 shrink-0" strokeWidth={2.1} />
-              <span className="whitespace-nowrap">{path.audience}</span>
-            </div>
-          );
-        })}
-      </div>
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[5.6rem] h-[13rem] w-full" viewBox="0 0 1440 208" preserveAspectRatio="none">
-        <path d="M240 0v31c0 32-49 31-73 53-19 17-23 43-23 78" fill="none" stroke="#0ba76a" strokeWidth="2" />
-        <circle cx="144" cy="162" r="7" fill="#0ba76a" />
-        <path d="M720 0v162" fill="none" stroke="#6d28d9" strokeWidth="2" />
-        <circle cx="720" cy="162" r="7" fill="#6d28d9" />
-        <path d="M1200 0v31c0 32 49 31 73 53 19 17 23 43 23 78" fill="none" stroke="#1671db" strokeWidth="2" />
-        <circle cx="1296" cy="162" r="7" fill="#1671db" />
-      </svg>
-    </div>
-  );
-}
-
-function NavigationCard({ path }: { path: NavigationPath }) {
-  const tone = toneClasses[path.tone];
-  const Icon = path.icon;
-
-  return (
-    <article
-      className={`group relative flex min-h-[31rem] min-w-0 flex-col overflow-visible rounded-[1.75rem] border-2 p-3 transition-transform duration-200 hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none sm:min-h-[34rem] sm:p-4 lg:min-h-[38rem] lg:p-5 ${tone.card}`}
-    >
-      <div className="relative h-[10rem] shrink-0 overflow-visible rounded-[1.4rem] sm:h-[11.5rem] lg:h-[12rem]">
-        <NavigationScene tone={tone.scene} />
-        <span className={`absolute -bottom-10 left-1/2 grid size-20 -translate-x-1/2 place-items-center rounded-full border-[0.55rem] border-white ${tone.icon}`}>
-          <Icon aria-hidden="true" className="size-9" strokeWidth={2.1} />
-        </span>
-      </div>
-
-      <div className="relative flex flex-1 flex-col px-1 pb-3 pt-12 sm:px-2 sm:pb-4 lg:px-3 lg:pb-2 lg:pt-10">
-        <p className="mb-3 text-center text-xs font-semibold tracking-tight text-slate-900 lg:hidden">
-          {path.audience}
-        </p>
-        <h3 className="min-w-0 text-balance text-center text-[clamp(1.35rem,2.2vw,2.7rem)] font-black leading-[1.06] tracking-[-0.03em] text-slate-950">
-          {path.title}
-        </h3>
-
-        <nav aria-label={`Parcours ${path.audience}`} className="relative mt-5 lg:mt-5">
-          <ol className="space-y-2.5">
-          {path.links.map((item) => {
-            const content = (
-              <>
-                <span className="min-w-0 flex-1 whitespace-nowrap text-left text-[1.05rem] font-medium tracking-[-0.03em] text-slate-900 sm:text-[1.25rem]">
-                  {item.label}
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className={`size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none ${tone.arrow}`}
-                  strokeWidth={1.8}
-                />
-              </>
-            );
-
-            return item.external ? (
-              <li key={item.label}>
-                <a
-                  href={item.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`group flex min-h-[3.5rem] items-center gap-3 rounded-full px-3 py-2 outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-offset-2 ${tone.pill}`}
-                >
-                  {content}
-                </a>
-              </li>
-            ) : (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  prefetch={false}
-                  className={`group flex min-h-[3.5rem] items-center gap-3 rounded-full px-3 py-2 outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-offset-2 ${tone.pill}`}
-                >
-                  {content}
-                </Link>
-              </li>
-            );
-          })}
-          </ol>
-        </nav>
-      </div>
-    </article>
   );
 }
 
@@ -276,27 +89,77 @@ export function HomeNavigationSchema() {
     <section
       data-homepage-section="navigation"
       aria-labelledby="home-navigation-title"
-      className="relative isolate mx-auto min-h-[90rem] w-[calc(100%_-_4px)] max-w-none overflow-hidden py-10 sm:py-12 lg:min-h-[76rem] lg:pb-[3.5rem] lg:pt-[5rem]"
+      className="relative isolate mx-auto w-[calc(100%_-_4px)] max-w-none py-9 sm:py-11"
     >
       <NavigationLandscape />
       <div className="cmm-page-width relative z-10 px-4 sm:px-8 lg:px-0">
         <header className="mx-auto text-center">
-          <h2
-            id="home-navigation-title"
-            className="whitespace-nowrap text-emerald-950 text-[clamp(2rem,4.4vw,5rem)] font-black leading-none tracking-[-0.03em]"
-          >
-            Nos parcours
+          <h2 id="home-navigation-title" className="text-balance text-emerald-950 text-[clamp(2rem,4.4vw,4.5rem)] font-black leading-none tracking-[-0.03em]">
+            L&apos;union fait la force
           </h2>
+          <p className="mx-auto mt-3 max-w-3xl text-balance text-base font-semibold leading-snug text-slate-700 sm:text-lg">
+            Sensibiliser, mobiliser et agir ensemble en faveur de l&apos;environnement.
+          </p>
         </header>
 
-        <NavigationAudiences />
-
-        <div className="relative mt-8 grid gap-4 sm:gap-6 lg:mt-[6.5rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-5">
-          {navigationPaths.map((path) => (
-            <NavigationCard key={path.audience} path={path} />
-          ))}
+        <div className="mt-7 grid items-stretch gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-6">
+          {pillars.map((pillar) => {
+            const Icon = pillar.icon;
+            const isLearning = pillar.id === "pedagogique";
+            return (
+              <article
+                key={pillar.id}
+                className={`flex min-w-0 flex-col rounded-[1.75rem] border-2 p-3 shadow-[0_24px_54px_-38px_rgba(15,23,42,0.3)] sm:p-4 ${isLearning ? "border-amber-200 bg-white" : "border-emerald-200 bg-white"}`}
+              >
+                <div className="relative h-32 shrink-0 rounded-[1.4rem] sm:h-36 lg:h-40">
+                  <PillarIllustration type={pillar.visual} />
+                  <span className={`absolute -bottom-5 left-5 grid size-14 place-items-center rounded-full border-4 border-white shadow-sm sm:left-6 ${isLearning ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                    <Icon aria-hidden="true" className="size-7" />
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col px-2 pb-2 pt-8 sm:px-3">
+                  <p className={`text-xs font-black uppercase tracking-[0.12em] ${isLearning ? "text-amber-800" : "text-emerald-800"}`}>
+                    {pillar.eyebrow}
+                  </p>
+                  <h3 className="mt-1 text-balance text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-3xl">
+                    {pillar.title}
+                  </h3>
+                  <p className="mt-2 max-w-prose text-sm leading-snug text-slate-700 sm:text-base">
+                    {pillar.description}
+                  </p>
+                  <ul className="mt-3 grid gap-1.5 text-sm font-medium leading-snug text-slate-800 sm:text-base">
+                    {pillar.points.map((point) => (
+                      <li key={point} className="flex min-w-0 items-start gap-2">
+                        <Leaf aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${isLearning ? "text-amber-700" : "text-emerald-700"}`} />
+                        <span className="min-w-0">{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {isLearning ? (
+                    <p className="mt-3 text-sm font-bold text-amber-900">
+                      Une vingtaine d&apos;ateliers en cours de conception
+                    </p>
+                  ) : null}
+                  <div className="mt-auto pt-4">
+                    <CmmButton
+                      href={pillar.href}
+                      tone={isLearning ? "secondary" : "primary"}
+                      variant="pill"
+                      className="min-h-11 w-full justify-center gap-2 px-4 text-sm font-black sm:w-fit"
+                    >
+                      {pillar.cta}
+                      <ArrowRight aria-hidden="true" size={16} />
+                    </CmmButton>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
 
+        <p className="mt-4 text-center text-xs font-semibold tracking-wide text-slate-700 sm:mt-5 sm:text-sm">
+          Engagement citoyen <span aria-hidden="true">·</span> Sciences participatives <span aria-hidden="true">·</span> Open source
+        </p>
       </div>
     </section>
   );

@@ -98,7 +98,8 @@ describe("HomeCommunityCredibility action hierarchy", () => {
     expect(markup).toContain("méthodologie publiée et d’un code open source");
     expect(markup).not.toContain("Les ressources numériques et les ateliers se complètent");
     expect(markup).not.toContain("Sensibiliser");
-    expect(markup).toContain('href="/learn/ecole"');
+    expect(markup).not.toContain('href="/learn/ecole"');
+    expect(markup).not.toContain("Découvrir les ateliers scolaires");
     expect(markup).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(markup).toContain('href="https://github.com/maxd4/CleanMyMap"');
     expect(markup).toContain("Origine, méthode et transparence");

@@ -7,33 +7,34 @@ import { HomeNavigationSchema } from "./accueil-navigation-schema";
 const source = readFileSync(new URL("./accueil-navigation-schema.tsx", import.meta.url), "utf8");
 
 describe("HomeNavigationSchema", () => {
-  it("keeps the compact navigation section readable without numbered controls", () => {
+  it("presents the two complementary project pillars with their main actions", () => {
     const html = renderToStaticMarkup(<HomeNavigationSchema />);
 
     expect(html).toContain('data-homepage-section="navigation"');
-    expect(html).toContain("text-emerald-950");
-    expect(html).toContain("École et ateliers");
-    expect(html).toContain("whitespace-nowrap");
+    expect(html).toContain("L&#x27;union fait la force");
+    expect(html).toContain("Sensibiliser, mobiliser et agir ensemble en faveur de l&#x27;environnement.");
+    expect(html).toContain("Volet numérique");
+    expect(html).toContain("Agir sur le terrain");
+    expect(html).toContain("Volet pédagogique");
+    expect(html).toContain("Comprendre pour agir");
+    expect(html).toContain("Une vingtaine d&#x27;ateliers en cours de conception");
     expect(html).toContain("text-balance");
-    expect(html).not.toContain("lg:whitespace-nowrap");
-    expect(html).toContain("text-slate-900");
-    expect(html).not.toContain("Cultivons l&#x27;entraide");
-    expect(html).not.toContain("font-[cursive]");
-    expect(html).not.toMatch(/>\s*[1-4]\s*<\/span>/);
+    expect(html).toContain("Engagement citoyen");
+    expect(html).toContain("Sciences participatives");
+    expect(html).toContain("Open source");
 
-    for (const href of [
-      "/actions/map",
-      "/learn/ecole",
-      "/actions/new?panel=itineraire",
-      "/methodologie",
-      "/sections/open-data",
-      "https://github.com/maxd4/CleanMyMap",
-    ]) {
-      expect(html).toContain(`href="${href}"`);
-    }
+    expect(html.match(/<article\b/g)).toHaveLength(2);
+    expect(html.match(/Découvrir la plateforme/g)).toHaveLength(1);
+    expect(html.match(/Découvrir les ateliers/g)).toHaveLength(1);
+    expect(html).toContain('href="/actions/map"');
+    expect(html).toContain('href="/learn/ecole"');
+    expect(html).not.toContain("Préparer, Mobiliser, Impacter");
+    expect(html).not.toContain("Sciences Participatives</h3>");
+    expect(html).not.toContain("aria-label=\"Parcours");
   });
 
-  it("does not prefetch homepage destinations that can invoke dynamic or protected routes", () => {
-    expect(source).toContain("prefetch={false}");
+  it("keeps the platform and school routes as direct, real destinations", () => {
+    const destinations = [...source.matchAll(/href: "([^\"]+)"/g)].map(([, href]) => href);
+    expect(destinations).toEqual(["/actions/map", "/learn/ecole"]);
   });
 });

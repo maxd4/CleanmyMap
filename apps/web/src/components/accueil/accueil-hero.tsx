@@ -58,7 +58,7 @@ const HOME_HERO_COPY: Record<Locale, {
   fr: {
     eyebrow: "Des territoires plus propres, ensemble",
     brandSlogan: HOME_BRAND_SLOGAN,
-    projectSummary: "Un projet environnemental et pédagogique : une plateforme open source et des ateliers scolaires en conception.",
+    projectSummary: "Faire grandir l'engagement citoyen pour des territoires plus propres et un avenir durable.",
     impactTitle: "Impact terrain 2026",
     methodology: "Méthodologie",
     snapshotUnavailable: "Données d’impact indisponibles.",
@@ -74,7 +74,7 @@ const HOME_HERO_COPY: Record<Locale, {
   en: {
     eyebrow: "Cleaner places, together",
     brandSlogan: HOME_BRAND_SLOGAN,
-    projectSummary: "An environmental and educational project: an open-source platform and school workshops in development.",
+    projectSummary: "Growing civic engagement for cleaner communities and a more sustainable future.",
     impactTitle: "Field impact 2026",
     methodology: "Methodology",
     snapshotUnavailable: "Impact data is currently unavailable.",

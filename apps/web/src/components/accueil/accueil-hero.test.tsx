@@ -47,8 +47,9 @@ describe("HomeHero orientation and impact links", () => {
     expect(html).toContain('href="/methodologie#indicateurs-impact-terrain"');
     expect(html).toContain(">CleanMyMap</h1>");
     expect(html).toContain("Agir · Cartographier · Impacter · Sensibiliser");
-    expect(html).toContain("Un projet environnemental et pédagogique");
-    expect(html).toContain("ateliers scolaires en conception");
+    expect(html).toContain("Faire grandir l&#x27;engagement citoyen pour des territoires plus propres et un avenir durable.");
+    expect(html).not.toContain("une plateforme open source");
+    expect(html).not.toContain("ateliers scolaires en conception");
     expect(html).not.toContain("Agir localement. Mesurer collectivement.");
     expect(html).not.toContain("Cultivons l’entraide pour");
     expect(html).not.toContain("Clean My Map");
@@ -151,6 +152,9 @@ describe("HomeHero orientation and impact links", () => {
     );
 
     expect(html).toContain("Cleaner places, together");
+    expect(html).toContain("Growing civic engagement for cleaner communities and a more sustainable future.");
+    expect(html).not.toContain("open-source platform");
+    expect(html).not.toContain("school workshops in development");
     expect(html).toContain("Agir · Cartographier · Impacter · Sensibiliser");
     expect(html).toContain("New to CleanMyMap?");
     expect(html).toContain("Ribbon tutorial");

@@ -6,6 +6,8 @@
 
 Vitrine publique du volet pédagogique CleanMyMap. Elle présente une vingtaine d'ateliers de sensibilisation en cours de conception pour les établissements scolaires, les enseignants et les élèves, ainsi que leur articulation avec les cleanwalks avant ou après l'action terrain. Les ateliers visent à permettre aux élèves de s'approprier les principes du développement durable. Le contact général existant `/contact` est la modalité d'échange pour les établissements intéressés ; la page ne propose pas de réservation.
 
+Les visiteurs accèdent à cette page depuis la carte « Volet pédagogique » de la section homepage « L'union fait la force » et depuis le bloc « Apprendre » du ruban de navigation. Ces liens pointent vers la page publique sans modifier ses modalités de contact ni le fonctionnement du kit numérique collectif existant.
+
 Le kit numérique collectif « Mode École » existant reste accessible sur cette page, sous la présentation des ateliers en conception. Ses fonctionnalités et son contrat restent distincts du programme d'ateliers physiques. Le nombre d'ateliers ne constitue pas un catalogue publié ; aucune date de finalisation ou disponibilité n'est annoncée.
 
 ## Route
