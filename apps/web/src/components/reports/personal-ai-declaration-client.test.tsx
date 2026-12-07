@@ -94,6 +94,11 @@ describe("personal AI declaration client", () => {
     await mount(<PersonalAiDeclarationClient />);
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer");
     expect(calculate).toBeTruthy();
+    const aggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(aggregateTotal, "15000000000");
+      aggregateTotal.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await click(calculate!);
     const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé");
     expect(save).toBeTruthy();
@@ -112,7 +117,20 @@ describe("personal AI declaration client", () => {
     expect(row).toBeTruthy();
     expect(row!.textContent).toContain("Trace scientifique du snapshot enregistré");
     expect(row!.textContent).toContain("Trace structurée complète");
+
+    const scenarioSource = [...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes("Source unique pour le scénario de collecte"))!;
+    expect(scenarioSource.value).toBe("declaration-1");
+    expect([...scenarioSource.options].some((option) => option.value === "draft")).toBe(false);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(scenarioSource, "draft");
+      scenarioSource.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")).toBe(false);
+    expect(requests).toHaveLength(1);
+
     await click([...row!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
+    const restoredAggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    expect(restoredAggregateTotal.value).toBe("15000000000");
     const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification");
     expect(saveEdit).toBeTruthy();
     await click(saveEdit!);
@@ -123,6 +141,7 @@ describe("personal AI declaration client", () => {
     expect(personalAiDeclarationSchema.safeParse(updateBody.declaration).success).toBe(true);
     expect(updateBody.declaration).not.toHaveProperty("normalizationVersion");
     expect(updateBody.declaration.tokens).not.toHaveProperty("logicalTotal");
+    expect(updateBody.declaration.tokens).toMatchObject({ aggregateTotal: 15_000_000_000, inputTotal: null, outputTotal: null });
   });
 
   it("keeps a newly selectable reasoning model identical from form selection through estimator snapshot", async () => {

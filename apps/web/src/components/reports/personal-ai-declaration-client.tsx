@@ -86,7 +86,7 @@ function toDraft(form: FormState): PersonalAiDeclarationDraft {
   };
 }
 
-function formFromDraft(draft: PersonalAiDeclarationDraft): FormState {
+function formFromDraft(draft: PersonalAiNormalizedDeclaration): FormState {
   const value = (input: number | null | undefined) => input == null ? "" : String(input);
   return {
     ...emptyForm(), periodStart: draft.periodStartUtc?.slice(0, 10) ?? "", periodEnd: draft.periodEndUtc?.slice(0, 10) ?? "",
@@ -96,7 +96,11 @@ function formFromDraft(draft: PersonalAiDeclarationDraft): FormState {
     inputTotal: value(draft.tokens.inputTotal), inputUncached: value(draft.tokens.inputUncached), cacheRead: value(draft.tokens.cacheRead), cacheWrite: value(draft.tokens.cacheWrite),
     outputVisible: value(draft.tokens.outputVisible), outputReasoning: value(draft.tokens.outputReasoning), outputTotal: value(draft.tokens.outputTotal), reasoningRelation: draft.tokens.reasoningRelation,
     images: value(draft.modality.images), audioMinutes: value(draft.modality.audioMinutes), videoSeconds: value(draft.modality.videoSeconds),
-    aggregateTotal: value(draft.tokens.aggregateTotal),
+    aggregateTotal: value(draft.tokens.aggregateTotal ?? (
+      draft.tokens.inputTotal === null && draft.tokens.outputTotal === null
+        ? draft.tokens.logicalTotal
+        : null
+    )),
     energyKwh: value(draft.energy.kwh), energyBoundary: draft.energy.boundary, energyEvidence: draft.energy.evidence,
     averageWatts: value(draft.energy.averageWatts), durationSeconds: value(draft.energy.durationSeconds), idleWatts: value(draft.energy.idleWatts),
   };
@@ -114,6 +118,7 @@ export function PersonalAiDeclarationClient({ locale = "fr" }: { locale?: "fr" |
 function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null; locale: "fr" | "en" }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
+  const [hasDraftEstimate, setHasDraftEstimate] = useState(false);
   const [scenarioMatrix, setScenarioMatrix] = useState<PersonalAiScenarioMatrix | null>(null);
   const [scenarioProfileId, setScenarioProfileId] = useState("U2");
   const [nativeReasoningLevel, setNativeReasoningLevel] = useState("");
@@ -130,6 +135,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
 
   function resetSimulation() {
     setEstimate(null);
+    setHasDraftEstimate(false);
     setScenarioMatrix(null);
     setScenarioProfileId("U2");
     setNativeReasoningLevel("");
@@ -165,6 +171,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   function setField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
     setEstimate(null);
+    setHasDraftEstimate(false);
     setScenarioMatrix(null);
     setSelectedScenarioSourceId("");
   }
@@ -196,9 +203,11 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
       setScenarioProfileId(defaultProfile.usageProfile.id);
       setScenarioMatrix(matrix);
       setEstimate(defaultProfile.results.central);
+      setHasDraftEstimate(true);
       setSelectedScenarioSourceId("draft");
     } catch (cause) {
       setEstimate(null);
+      setHasDraftEstimate(false);
       setScenarioMatrix(null);
       setError(cause instanceof Error ? cause.message : "Vérifiez les champs de la déclaration.");
     }
@@ -206,7 +215,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
 
   async function save() {
     const requestUserId = userId;
-    if (!normalized || !requestUserId || (!editingId && selectedScenarioSourceId !== "draft")) return;
+    if (!normalized || !requestUserId || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))) return;
     const baseDraft = toDraft(form);
     const selectedCase = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
     const storedSelection = editingId ? items.find((item) => item.id === editingId)?.declaration.scenarioSelection : undefined;
@@ -285,8 +294,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   const number = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
   const selectedScenarioRow = visibleItems.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
   const selectedScenario = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
-  const scenarioEstimate = selectedScenarioSourceId === "draft" ? selectedScenario?.results.central ?? estimate : selectedScenarioRow?.snapshot ?? null;
-  const scenarioSourceLabel = selectedScenarioSourceId === "draft"
+  const scenarioEstimate = selectedScenarioSourceId === "draft" && hasDraftEstimate ? selectedScenario?.results.central ?? estimate : selectedScenarioRow?.snapshot ?? null;
+  const scenarioSourceLabel = selectedScenarioSourceId === "draft" && hasDraftEstimate
     ? `Estimation courante non enregistrée · ${form.source} · ${form.periodStart}–${form.periodEnd} UTC`
     : selectedScenarioRow
       ? `${selectedScenarioRow.declaration.source} · ${selectedScenarioRow.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"}–${selectedScenarioRow.declaration.periodEndUtc?.slice(0, 10) ?? "période inconnue"} UTC · méthode ${selectedScenarioRow.snapshot.methodologyTrace.version}`
@@ -316,14 +325,14 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
       </div>
       <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900">Données avancées, multimodalité et énergie</summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["PUE déclaré ou hypothétique (facultatif)", scenarioPue, (v) => { setScenarioPue(v); setScenarioPueQualification(v.trim() ? "DECLARED" : "ASSUMPTION"); setEstimate(null); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
-          {(() => { const selected = findAiModelSelection(form.modelCanonical); const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === selected?.id); return control ? <label className="grid gap-1 text-sm text-slate-800">Effort natif du modèle (métadonnée uniquement)<select value={nativeReasoningLevel} onChange={(event) => { setNativeReasoningLevel(event.target.value); setEstimate(null); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Non renseigné</option>{control.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select><span className="text-xs text-slate-600">Niveaux documentés pour cette identité : <a className="underline" href={control.source} target="_blank" rel="noreferrer">source fournisseur</a>. Aucun multiplicateur énergétique n’est appliqué.</span></label> : null; })()}
+          {fields([["Région physique connue (code ISO alpha-2 ou UNKNOWN)", form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], ["PUE déclaré ou hypothétique (facultatif)", scenarioPue, (v) => { setScenarioPue(v); setScenarioPueQualification(v.trim() ? "DECLARED" : "ASSUMPTION"); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }], ["Images (compte déclaré)", form.images, (v) => setField("images", v)], ["Audio (minutes)", form.audioMinutes, (v) => setField("audioMinutes", v)], ["Vidéo (secondes)", form.videoSeconds, (v) => setField("videoSeconds", v)], ["Énergie mesurée/déclarée (kWh)", form.energyKwh, (v) => setField("energyKwh", v)], ["Puissance moyenne locale (W)", form.averageWatts, (v) => setField("averageWatts", v)], ["Durée de mesure locale (s)", form.durationSeconds, (v) => setField("durationSeconds", v)], ["Puissance à vide locale (W)", form.idleWatts, (v) => setField("idleWatts", v)]])}
+          {(() => { const selected = findAiModelSelection(form.modelCanonical); const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === selected?.id); return control ? <label className="grid gap-1 text-sm text-slate-800">Effort natif du modèle (métadonnée uniquement)<select value={nativeReasoningLevel} onChange={(event) => { setNativeReasoningLevel(event.target.value); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Non renseigné</option>{control.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select><span className="text-xs text-slate-600">Niveaux documentés pour cette identité : <a className="underline" href={control.source} target="_blank" rel="noreferrer">source fournisseur</a>. Aucun multiplicateur énergétique n’est appliqué.</span></label> : null; })()}
           <label className="grid gap-1 text-sm text-slate-800">Frontière énergétique<select value={form.energyBoundary ?? ""} onChange={(e) => setField("energyBoundary", (e.target.value || null) as FormState["energyBoundary"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue / non mesurée</option><option value="IT_FULL">IT complète (IT_FULL)</option><option value="FACILITY">Site complet (FACILITY)</option><option value="LOCAL_WALL">Prise murale locale (LOCAL_WALL)</option></select></label>
           <label className="grid gap-1 text-sm text-slate-800">Preuve énergétique<select value={form.energyEvidence ?? ""} onChange={(e) => setField("energyEvidence", (e.target.value || null) as FormState["energyEvidence"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue</option><option value="MEASURED">Mesurée</option><option value="DECLARED">Déclarée</option><option value="ASSUMPTION">Hypothèse</option></select></label>
         </div>
       </details>
       <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate && (selectedScenarioSourceId === "draft" || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && selectedScenarioSourceId !== "draft")} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
@@ -340,7 +349,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
       <label id="ai-collection-source-title" className="grid gap-1 text-sm font-semibold text-slate-800">Source unique pour le scénario de collecte
         <select value={selectedScenarioSourceId} onChange={(event) => setSelectedScenarioSourceId(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
           <option value="">Choisir une estimation sans les cumuler</option>
-          {estimate ? <option value="draft">Estimation courante (non enregistrée)</option> : null}
+          {hasDraftEstimate ? <option value="draft">Estimation courante (non enregistrée)</option> : null}
           {visibleItems.filter((item) => item.status === "ACTIVE").map((item) => <option key={item.id} value={item.id}>{item.declaration.source} · {item.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"} · {item.id.slice(0, 8)}</option>)}
         </select>
       </label>
