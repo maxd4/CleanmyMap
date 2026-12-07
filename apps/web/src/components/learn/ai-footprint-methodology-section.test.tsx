@@ -11,6 +11,10 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("États-Unis (proxy 2024)");
     expect(markup).toContain("Mon empreinte IA : scénario de référence");
     expect(markup).toContain("Objectifs illustratifs de collecte de déchets et de mégots");
+    expect(markup).toContain("Minimiser l’effort nécessaire");
+    expect(markup).toContain("Maximiser le bénéfice carbone sous plafond horaire");
+    expect(markup).toContain("Prioriser les catégories écologiques locales admissibles");
+    expect(markup).toContain("Répartir selon mes préférences mégots / autres déchets");
     expect(markup).toContain("Les valeurs sont des sensibilités, non un intervalle de confiance statistique");
     expect(markup).toContain("Eau nette consommée selon ACV");
     expect(markup).toContain("ne mesure pas un volume réellement dépollué");

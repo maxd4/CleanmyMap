@@ -234,7 +234,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 |---|---|
 | Extension du lot 2 | Adaptateurs locaux ChatGPT/Claude particuliers après fixtures représentatives ; analyse de métadonnées utiles, pas persistance du texte brut |
 | [Lot 3 : suivi et budgets](../specs/empreinte-ia/SPECIFICATIONS_PLAN/06_LOT_3_SUIVI_BUDGET.md) | Historique privé filtrable, agrégats mensuels UTC, conflits, sources prioritaires, corrections et versions ; budgets facultatifs de tokens, monnaie distincte et scénarios énergétiques séparés selon arbitrages 24 |
-| Lots 4 + 09 | Objectifs terrain volontaires, analogies pédagogiques et articulation avec les scénarios existants, sans compensation ni dette carbone |
+| Lots 4 + 09 | Panneau V2 reçu sur `/methodologie` et `/reports?tab=empreinte-ia` avec quatre modes fondés sur le moteur canonique; positions explorées, jamais optimum global. Aucun suivi persistant ou XP n'est créé ici. |
 | Lots 10 / 11 / 12 / 18 | Pédagogie, parts personnelles et gamification sous preuve indépendante, entraînement distinct de l'inférence, bénéfices environnementaux/humains/territoriaux non sommables |
 | Lots 14 / 15 / 16 | Attestation choisie et partage maîtrisé, pilotes RSE, rapports et financement conditionnels ; aucune visibilité employeur automatique |
 | Lot 21 | Comparateur modèles, hébergeurs, régions et abonnements sur tâche réussie ; coût/qualité/Wh/gCO2e séparés, Pareto, pas de classement d'offres concrètes sans preuves comparables |

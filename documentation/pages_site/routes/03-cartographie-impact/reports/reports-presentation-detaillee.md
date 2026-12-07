@@ -139,3 +139,7 @@
   volontaire de période, de nombre de lignes ou de longueur. Le quota est une
   protection serveur atomique ; il ne repose jamais sur `localStorage` ou sur
   l'état visuel du bouton.
+
+### Scénarios de collecte V2 — modes produits
+
+L'estimation EcoLogits personnelle peut alimenter le panneau depuis l'estimation courante ou un unique snapshot actif owner-scoped. Les imports, factures, historiques, API, périodes, provenances et déduplication restent ceux de leurs owners; le scénario ne les agrège ni ne les modifie et n'ajoute aucune persistance. Le panneau propose minimisation d'effort, bénéfice carbone sous plafond horaire, priorité locale selon catégories et sécurité, et répartition personnalisée mégots/autres déchets. Les quantités, contraintes, temps, hypothèses et sensibilités sont des projections; toute meilleure position est limitée aux 101 positions explorées. Les bénéfices de recyclage sont conditionnels aux filières et traitements déclarés. Ils restent séparés de l'empreinte IA, des objectifs théoriques et des collectes réalisées. L'ordre local n'utilise aucun score de toxicité. Les impacts humains, sociaux, géopolitiques et territoriaux non commensurables sont accessibles dans `/learn/comprendre`, sans conversion en indicateur carbone.

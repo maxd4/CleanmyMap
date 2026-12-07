@@ -119,3 +119,19 @@ Les limites des proxys, les données manquantes et les couvertures restent
 visibles avec les indicateurs. Le référentiel KPI est consultable dans un
 disclosure natif : ouvert par défaut en mode exhaustif, replié en minimaliste
 et sobre.
+
+## Scénarios de collecte théoriques
+
+L'estimation EcoLogits personnelle peut alimenter le solveur V2 depuis une
+estimation courante ou un seul snapshot actif owner-scoped. Les imports,
+factures, historiques, API, périodes, provenances et règles de déduplication
+gardent leurs owners et restent inchangés. Quatre modes réutilisent les moteurs
+intégrés : minimiser l'effort, maximiser le bénéfice carbone sous plafond
+horaire, prioriser les catégories locales selon les règles de sécurité, ou
+personnaliser la répartition mégots/autres déchets. Aucun score de toxicité ni
+persistance n'est ajouté; une meilleure position signifie le meilleur résultat
+parmi les 101 positions explorées, jamais un optimum global démontré. Les
+objectifs théoriques, bénéfices de recyclage conditionnels et collectes
+réalisées restent distincts de l'empreinte IA. Les impacts humains, sociaux,
+géopolitiques et territoriaux non commensurables sont accessibles dans
+`/learn/comprendre`.

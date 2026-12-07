@@ -70,6 +70,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await setCheckbox("Comparer au carbone opérationnel", false);
 
     expect(container.textContent).toContain("Statut : Scénario réalisable");
+    expect(container.textContent).toContain("Disponibilité localeAucune quantité mesurée fournie");
     expect(container.textContent).toContain("Position choisie · 50 %");
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
@@ -84,12 +85,34 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await setCheckbox("Confirmer que le flux verre", true);
     await setCheckbox("Comparer au carbone opérationnel", false);
     await changeInput([...container.querySelectorAll<HTMLInputElement>("input")].find((input) => input.closest("label")?.textContent?.includes("Plafond de temps volontaire"))!, "2");
-    await setCheckbox("Maximiser le bénéfice carbone connu", true);
+    await setLabeledSelect("Mode de planification", "budget");
 
     expect(container.textContent).toContain("Statut : Scénario réalisable");
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées");
     expect(container.textContent).toContain("Mégots indépendantsScénario réalisable");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
+  });
+
+  it("exposes all four planning modes and routes local priorities through the canonical safety classifier", async () => {
+    await mount();
+    const mode = [...container.querySelectorAll("select")].find((item) => item.getAttribute("aria-label") === "Mode de planification");
+    expect(mode).toBeTruthy();
+    expect([...mode!.options].map((option) => option.value)).toEqual(["effort", "budget", "local", "custom"]);
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledSelect("Mode de planification", "local");
+    await setCheckbox("Pile et batterie (trained_only)", true);
+    expect(container.textContent).toContain("Priorité locale déclarée, sans score de toxicité");
+    expect(container.textContent).toContain("Plastique");
+    expect(container.textContent).toContain("À signaler ou confier à une filière spécialisée: Pile et batterie");
+    await setLabeledSelect("Mode de planification", "custom");
+    expect([...container.querySelectorAll("input[type=range]")]).toHaveLength(1);
+  });
+
+  it("requires a time cap for the carbon-budget mode", async () => {
+    await mount();
+    await setLabeledSelect("Mode de planification", "budget");
+    expect(container.textContent).toContain("Saisissez un plafond horaire pour calculer ce mode.");
   });
 
   it("distinguishes an explicitly enabled unknown target from disabled objectives", async () => {

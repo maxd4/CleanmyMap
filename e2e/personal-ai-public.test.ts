@@ -39,7 +39,7 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await page.getByLabel("Volume total de tokens").fill("15000000000");
   await page.getByLabel("Niveau natif de raisonnement").selectOption("high");
   await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
-  await expect(page.getByRole("columnheader", { name: "Bas" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Empreinte environnementale de votre utilisation de l’IA" }).getByRole("columnheader", { name: "Bas" }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
   await expect(page.getByText(/estimation EcoLogits/i).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
@@ -54,6 +54,16 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await page.getByLabel("Métal (basic_ppe_with_care)").check();
   await page.getByLabel("Verre (basic_ppe_with_care)").check();
   await page.getByLabel(/Confirmer que le flux verre/).check();
+  const planningMode = page.getByLabel("Mode de planification");
+  await expect(planningMode.locator("option")).toHaveCount(4);
+  await planningMode.selectOption("local");
+  await expect(page.getByText("Priorité locale déclarée, sans score de toxicité")).toBeVisible();
+  await planningMode.selectOption("custom");
+  await expect(page.getByRole("slider")).toBeVisible();
+  await planningMode.selectOption("effort");
+  await planningMode.selectOption("budget");
+  await expect(page.getByText("Saisissez un plafond horaire pour calculer ce mode.")).toBeVisible();
+  await planningMode.selectOption("effort");
   await expect(page.getByText(/Position choisie/)).toBeVisible();
   await expect(page.locator("p").filter({ hasText: "Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol" }).first()).toBeVisible();
   await page.getByText("Hypothèses et méthode de calcul", { exact: true }).last().click();
@@ -93,6 +103,7 @@ test("resolves an exact EcoLogits model and carries its estimate into the V2 col
 
   await page.locator('select:has(option[value="draft"])').selectOption("draft");
   await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
+  await expect(page.getByLabel("Mode de planification")).toBeVisible();
   await expect(page.getByText(/eau ACV comparable : NA/)).toBeVisible();
   await page.getByLabel("Plastique (basic_ppe_ok)").check();
   await page.getByLabel("Métal (basic_ppe_with_care)").check();

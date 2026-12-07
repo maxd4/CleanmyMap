@@ -434,6 +434,17 @@ couverture; une observation ne prouve ni collecte, ni composition, ni
 recyclabilité. Les destinations sans crédit restent sans bénéfice attribué et
 les émissions de traitement inconnues restent `NA`.
 
+Le panneau propose quatre modes fondés sur les moteurs intégrés : minimiser
+l'effort nécessaire pour les objectifs actifs; maximiser le bénéfice carbone
+comparatif connu sous plafond horaire; préparer une priorité écologique locale
+selon les catégories observées, leur ordre déclaré et les règles de sécurité;
+ou personnaliser la répartition mégots/autres déchets. La priorité locale ne
+crée aucun score de toxicité et ne modifie pas les équations. Sans plafond saisi,
+le mode carbone ne calcule pas. La meilleure position affichée est limitée aux
+101 positions explorées, jamais un optimum global démontré. Les impacts humains,
+sociaux, géopolitiques et territoriaux non commensurables sont accessibles dans
+les ressources pédagogiques `/learn/comprendre`, sans les agréger aux résultats.
+
 Le même panneau est raccordé à `/reports?tab=empreinte-ia`. Dans cette page,
 une estimation courante ou un seul snapshot actif privé owner-scoped est choisi
 à la fois; ils ne sont ni cumulés ni mélangés au scénario du million de tokens.
