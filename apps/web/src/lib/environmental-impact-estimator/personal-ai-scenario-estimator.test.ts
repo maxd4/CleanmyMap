@@ -75,6 +75,27 @@ describe("personal-ai-scenario-estimator", () => {
     expect(scenario.results.central.physicalTotals.operationalKgCo2e).toBeNull();
   });
 
+  it("keeps estimation available for an unknown proprietary model with an explicit generic scenario", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: {
+        modelId: "anthropic/claude-fable-5.2",
+        textUsage: { totalTokens: 2_000_000, inputTokens: 1_200_000, outputTokens: 800_000 },
+        executionEnvironment: "cloud_api",
+        region: "UNKNOWN",
+      },
+    });
+    const scenario = result.cases[0]!;
+    expect(scenario.architectures).toMatchObject({ low: null, central: null, high: null });
+    expect(scenario.results.low.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(scenario.results.central.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(scenario.results.high.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(scenario.results.low.physicalTotals.itEnergyKwh).toBeGreaterThan(0);
+    expect(scenario.results.high.physicalTotals.itEnergyKwh).toBeGreaterThan(scenario.results.low.physicalTotals.itEnergyKwh!);
+    expect(scenario.results.central.scientificTrace.model.id).toBe("anthropic/claude-fable-5.2");
+    expect(scenario.results.central.scientificTrace.architecture).toMatchObject({ evidence: null });
+    expect(scenario.results.central.scientificTrace.limits.join(" ")).toMatch(/générique|architecture/i);
+  });
+
   it("uses an exact EcoLogits scalar and keeps reasoning labels out of the physical equation", () => {
     const input = {
       modelId: "gpt-oss-120b",

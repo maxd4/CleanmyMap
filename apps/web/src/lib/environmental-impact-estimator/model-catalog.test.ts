@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_MODEL_CATALOG,
+  AI_MODEL_REASONING_CONTROLS,
   findAiModel,
   listAiModels,
   requireAiModel,
@@ -11,6 +12,20 @@ import {
 import { resolveEcologitsModelReference } from "./ecologits-model-reference";
 
 describe("model-catalog", () => {
+  it("keeps native reasoning controls source-backed and model-specific", () => {
+    const modelIds = new Set<string>();
+    for (const control of AI_MODEL_REASONING_CONTROLS) {
+      expect(modelIds.has(control.modelId)).toBe(false);
+      modelIds.add(control.modelId);
+      expect(control.source).toMatch(/^https:\/\//);
+      expect(control.levels.length).toBeGreaterThan(0);
+      expect(new Set(control.levels).size).toBe(control.levels.length);
+    }
+    expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "anthropic/claude-opus-5.5")?.levels).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "openai/gpt-6-astra")?.levels).not.toContain("none");
+    expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "zai/glm-5.3-flash")?.levels).toEqual(["high", "max"]);
+  });
+
   it("contient un catalogue de modèles variés avec identifiants uniques", () => {
     expect(AI_MODEL_CATALOG.length).toBeGreaterThanOrEqual(15);
     expect(STANDARD_HOSTERS.OPENAI_DIRECT.id).toBe("openai");
