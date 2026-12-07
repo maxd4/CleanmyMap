@@ -4,7 +4,7 @@ import { calculatePersonalAiUsageCoverage, historicalCleanMyMapCoverage, MAX_COV
 function segment(overrides: Partial<PersonalAiUsageSegment> & Pick<PersonalAiUsageSegment, "id" | "status" | "volume">): PersonalAiUsageSegment {
   return {
     id: overrides.id, status: overrides.status, volume: overrides.volume,
-    platform: overrides.platform ?? "OpenAI API", productIdentity: overrides.productIdentity ?? "openai:api",
+    platform: overrides.platform ?? "OpenAI API", productIdentity: overrides.productIdentity === undefined ? "openai:api" : overrides.productIdentity,
     model: overrides.model ?? null, profile: "ALL_SCENARIOS",
     periodStartUtc: overrides.periodStartUtc === undefined ? "2026-01-01T00:00:00.000Z" : overrides.periodStartUtc,
     periodEndUtc: overrides.periodEndUtc === undefined ? "2026-01-02T00:00:00.000Z" : overrides.periodEndUtc,
@@ -38,6 +38,15 @@ describe("personal AI usage coverage", () => {
     expect(result.declaredTokens).toBeNull();
     expect(result.estimatedTokens).toBeNull();
     expect(result.consolidatedTokens).toBeNull();
+  });
+
+  it("retains an unknown imported product identity without relabeling it as an API", () => {
+    const result = calculatePersonalAiUsageCoverage([
+      segment({ id: "unknown-provider-product", status: "DOCUMENTED", volume: 25, productIdentity: null, platform: "Fournisseur non identifié" }),
+      segment({ id: "openai-api", status: "DOCUMENTED", volume: 40, productIdentity: "openai:api" }),
+    ]);
+    expect(result.segments[0]?.segment.productIdentity).toBeNull();
+    expect(result.consolidatedTokens).toBe(65);
   });
 
   it("revalidates persisted supplements against selected imports using stable product identity and UTC bounds", () => {

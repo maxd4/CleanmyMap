@@ -5,7 +5,7 @@ import type { PersonalAiProductIdentity } from "./personal-ai-product-identity";
 export type PersonalAiUsageSegment = {
   id: string;
   platform: string;
-  productIdentity: PersonalAiProductIdentity;
+  productIdentity: PersonalAiProductIdentity | null;
   model: string | null;
   profile: "ALL_SCENARIOS";
   periodStartUtc: string | null;

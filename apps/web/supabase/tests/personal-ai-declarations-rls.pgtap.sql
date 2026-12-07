@@ -1,6 +1,6 @@
 begin;
 
-select plan(101);
+select plan(103);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
@@ -233,9 +233,9 @@ select throws_ok($$
     'personal-ai-v1', '{}'
   )
 $$, '23514', null, 'quick scenario requires each measured token value to remain unknown');
-select throws_ok($$
+select lives_ok($$
   select * from pg_temp.personal_ai_confirm_test(jsonb_build_array(jsonb_build_object(
-    'declaration', jsonb_set(jsonb_set((select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{provider}', '"OPENAI"'::jsonb), '{access}', '"UNKNOWN"'::jsonb) || jsonb_build_object('periodStartUtc', '2026-03-01T00:00:00.000Z', 'periodEndUtc', '2026-04-01T00:00:00.000Z'),
+    'declaration', jsonb_set(jsonb_set((select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{provider}', '"OPENAI"'::jsonb), '{access}', '"UNKNOWN"'::jsonb) || jsonb_build_object('sourceVersion', 'organization-usage-completions', 'periodStartUtc', '2026-03-01T00:00:00.000Z', 'periodEndUtc', '2026-04-01T00:00:00.000Z'),
     'snapshot', '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb,
     'methodology_version', 'personal-ai-v1', 'factor_version', '{}',
     'source_identity_hash', repeat('2', 64), 'source_scope', jsonb_build_object('project_id', repeat('1', 64)),
@@ -243,8 +243,20 @@ select throws_ok($$
     'import_metadata', '{"provider":"OPENAI","granularity":"AGGREGATE","completeness":"COMPLETE"}'::jsonb,
     'cost_amount', null, 'cost_currency', null
   )))
-$$, '23P01', null, 'overlapping import cannot be added beside active chatbot activity');
-select is((select count(*)::integer from public.personal_ai_declarations where owner_clerk_id = 'user-a' and source_identity_hash = repeat('2', 64)), 0, 'overlap conflict rolls back the import row');
+$$, 'OpenAI API import is independent of the active ChatGPT chatbot scenario');
+select is((select count(*)::integer from public.personal_ai_declarations where owner_clerk_id = 'user-a' and source_identity_hash = repeat('2', 64)), 1, 'API row is persisted beside the active ChatGPT scenario');
+select throws_ok($$
+  select * from pg_temp.personal_ai_confirm_test(jsonb_build_array(jsonb_build_object(
+    'declaration', jsonb_set(jsonb_set((select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{provider}', '"OTHER"'::jsonb), '{access}', '"UNKNOWN"'::jsonb) || jsonb_build_object('sourceVersion', 'codex-rollout-jsonl-v1', 'periodStartUtc', '2026-03-01T00:00:00.000Z', 'periodEndUtc', '2026-04-01T00:00:00.000Z'),
+    'snapshot', '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb,
+    'methodology_version', 'personal-ai-v1', 'factor_version', '{}',
+    'source_identity_hash', repeat('4', 64), 'source_scope', jsonb_build_object('project_id', repeat('1', 64)),
+    'normalized_content_hash', repeat('5', 64),
+    'import_metadata', '{"provider":"OTHER","granularity":"AGGREGATE","completeness":"COMPLETE"}'::jsonb,
+    'cost_amount', null, 'cost_currency', null
+  )))
+$$, '23P01', null, 'Codex allocation import is rejected beside the active ChatGPT scenario');
+select is((select count(*)::integer from public.personal_ai_declarations where owner_clerk_id = 'user-a' and source_identity_hash = repeat('4', 64)), 0, 'overlapping Codex import is rolled back');
 select lives_ok($$select * from pg_temp.personal_ai_status_test(
   (select id from public.personal_ai_declarations where owner_clerk_id = 'user-a' and quick_scenario ->> 'chatbot' = 'CHATGPT'), 'EXCLUDED'
 )$$, 'owner can exclude a quick scenario before reconciling an import');
@@ -303,7 +315,7 @@ select ok(pg_temp.personal_ai_expect_sqlstate($statement$
 $statement$, '23514'), 'a quick scenario still requires a complete period');
 select lives_ok($$
   select * from pg_temp.personal_ai_confirm_test(jsonb_build_array(jsonb_build_object(
-    'declaration', jsonb_set(jsonb_set((select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{provider}', '"OPENAI"'::jsonb), '{access}', '"UNKNOWN"'::jsonb) || jsonb_build_object('periodStartUtc', '2026-03-01T00:00:00.000Z', 'periodEndUtc', '2026-04-01T00:00:00.000Z'),
+    'declaration', jsonb_set(jsonb_set((select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{provider}', '"OPENAI"'::jsonb), '{access}', '"UNKNOWN"'::jsonb) || jsonb_build_object('sourceVersion', 'organization-usage-completions', 'periodStartUtc', '2026-03-01T00:00:00.000Z', 'periodEndUtc', '2026-04-01T00:00:00.000Z'),
     'snapshot', '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb,
     'methodology_version', 'personal-ai-v1', 'factor_version', '{}',
     'source_identity_hash', repeat('2', 64), 'source_scope', jsonb_build_object('project_id', repeat('1', 64)),
@@ -312,9 +324,9 @@ select lives_ok($$
     'cost_amount', null, 'cost_currency', null
   )))
 $$, 'owner can import after excluding the overlapping scenario');
-select throws_ok($$select * from pg_temp.personal_ai_status_test(
+select lives_ok($$select * from pg_temp.personal_ai_status_test(
   (select id from public.personal_ai_declarations where owner_clerk_id = 'user-a' and quick_scenario ->> 'chatbot' = 'CHATGPT'), 'ACTIVE'
-)$$, '23P01', null, 'reactivation is rejected while a covering import is active');
+)$$, 'ChatGPT can be reactivated beside a distinct OpenAI API source');
 select lives_ok($$
   select * from pg_temp.personal_ai_confirm_test(jsonb_build_array(jsonb_build_object(
     'declaration', (select declaration from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'),

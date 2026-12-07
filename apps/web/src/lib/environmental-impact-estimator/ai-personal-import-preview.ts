@@ -7,6 +7,7 @@ export type PersonalAiStoredImport = {
   source_scope?: Readonly<Record<string, string>> | null;
   import_metadata: { provider?: string; granularity?: string; completeness?: string } | null;
   declaration: { provider?: string; sourceVersion?: string | null; periodStartUtc?: string | null; periodEndUtc?: string | null; modelRaw?: string | null; modelCanonical?: string | null };
+  quick_scenario?: { chatbot?: string | null } | null;
   status: "ACTIVE" | "EXCLUDED";
 };
 
@@ -18,9 +19,14 @@ export type PersonalAiImportPreviewItem = {
 };
 
 function productsMayOverlap(left: PersonalAiStoredImport, right: PersonalAiImportRow): boolean {
-  const leftIdentity = importedPersonalAiProductIdentity(left.import_metadata?.provider ?? left.declaration.provider ?? "OTHER", left.declaration.sourceVersion ?? null);
+  const leftIdentity = importedPersonalAiProductIdentity(left.import_metadata?.provider ?? left.declaration.provider ?? "OTHER", left.declaration.sourceVersion ?? null, left.quick_scenario);
   const rightIdentity = importedPersonalAiProductIdentity(right.declaration.provider, right.declaration.sourceVersion);
   return leftIdentity === rightIdentity;
+}
+
+const UNKNOWN_PRODUCT_IDENTITY = "__unknown_product_identity__";
+function productIndexKey(identity: ReturnType<typeof importedPersonalAiProductIdentity>): string {
+  return identity ?? UNKNOWN_PRODUCT_IDENTITY;
 }
 
 type IntervalNode = { rowIndex: number; start: number; end: number; priority: number; maxEnd: number; left: IntervalNode | null; right: IntervalNode | null };
@@ -166,10 +172,11 @@ export function previewPersonalAiImport(
       indices.push(index);
       identityIndex.set(row.source_identity_hash, indices);
     }
-    const identity = importedPersonalAiProductIdentity(row.import_metadata?.provider ?? row.declaration.provider ?? "OTHER", row.declaration.sourceVersion ?? null);
-    const productIndex = productIndexes.get(identity) ?? emptyProductIndex();
+    const identity = importedPersonalAiProductIdentity(row.import_metadata?.provider ?? row.declaration.provider ?? "OTHER", row.declaration.sourceVersion ?? null, row.quick_scenario);
+    const key = productIndexKey(identity);
+    const productIndex = productIndexes.get(key) ?? emptyProductIndex();
     addToProductIndex(productIndex, index, row, row.source_scope ?? {});
-    productIndexes.set(identity, productIndex);
+    productIndexes.set(key, productIndex);
   };
   existing.forEach((row, index) => insertPrior(index, row));
 
@@ -188,8 +195,10 @@ export function previewPersonalAiImport(
       candidate.conflictsWith.push(previousIdentityIndex);
     } else {
       const productIdentity = importedPersonalAiProductIdentity(candidate.row.declaration.provider, candidate.row.declaration.sourceVersion);
-      const productIndex = productIndexes.get(productIdentity);
-      if (productIndex) {
+      const matchingIndexes = productIdentity === null
+        ? [...productIndexes.values()]
+        : [productIndexes.get(productIndexKey(productIdentity)), productIndexes.get(UNKNOWN_PRODUCT_IDENTITY)].filter((value): value is ProductIntervalIndex => value !== undefined);
+      for (const productIndex of matchingIndexes) {
         const [start, end] = rowBounds({ declaration: candidate.row.declaration });
         const candidateScope = candidate.row.sourceScope ?? {};
         let conflictIndex: number | null = null;
@@ -206,6 +215,7 @@ export function previewPersonalAiImport(
           candidate.status = "CONFLICT";
           candidate.conflictsWith.push(conflictIndex);
           if (conflictIndex >= existing.length) accepted[conflictIndex - existing.length]!.status = "CONFLICT";
+          break;
         }
       }
     }
@@ -217,9 +227,10 @@ export function previewPersonalAiImport(
       identityIndex.set(priorIncoming.source_identity_hash, indices);
     }
     const productIdentity = importedPersonalAiProductIdentity(candidate.row.declaration.provider, candidate.row.declaration.sourceVersion);
-    const productIndex = productIndexes.get(productIdentity) ?? emptyProductIndex();
+    const productKey = productIndexKey(productIdentity);
+    const productIndex = productIndexes.get(productKey) ?? emptyProductIndex();
     addToProductIndex(productIndex, sourceRowIndex, priorIncoming, candidate.row.sourceScope ?? {});
-    productIndexes.set(productIdentity, productIndex);
+    productIndexes.set(productKey, productIndex);
   });
   return accepted;
 }

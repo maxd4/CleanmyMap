@@ -17,4 +17,11 @@ describe("personal AI product identities", () => {
     expect(importedPersonalAiProductIdentity("MANUAL", null)).toBe("unidentified:manual");
     expect(importedPersonalAiProductIdentity("OTHER", null)).toBe("other:provider");
   });
+
+  it("uses the separate quick-scenario chatbot identity and leaves historical provider-only rows unknown", () => {
+    expect(importedPersonalAiProductIdentity("OPENAI", null, { chatbot: "CHATGPT" })).toBe("openai:assistant-allocation");
+    expect(importedPersonalAiProductIdentity("OPENAI", "organization-usage-completions")).toBe("openai:api");
+    expect(importedPersonalAiProductIdentity("OPENAI", "codex-rollout-jsonl-cumulative-reset")).toBe("openai:assistant-allocation");
+    expect(importedPersonalAiProductIdentity("OPENAI", null)).toBeNull();
+  });
 });

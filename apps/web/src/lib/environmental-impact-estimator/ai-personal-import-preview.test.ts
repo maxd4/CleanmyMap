@@ -75,6 +75,30 @@ describe("personal AI import preview identity and conflicts", () => {
     }])[0].status).toBe("READY");
   });
 
+  it("distinguishes ChatGPT scenarios from API imports, Codex allocations and historical unknown declarations", async () => {
+    const api = (await parseOpenAiOrganizationUsage(openAi)).rows[0]!;
+    const quickChat = {
+      source_identity_hash: null, normalized_content_hash: null, source_scope: {},
+      import_metadata: null,
+      declaration: { ...api.declaration, provider: "OPENAI", sourceVersion: null },
+      quick_scenario: { chatbot: "CHATGPT" }, status: "ACTIVE" as const,
+    };
+    expect(previewPersonalAiImport([api], [quickChat])[0].status).toBe("READY");
+
+    const codexAllocation = {
+      ...api,
+      sourceIdentityHash: "codex-allocation-hash",
+      declaration: { ...api.declaration, sourceVersion: "codex-rollout-jsonl-cumulative-reset" },
+    };
+    expect(previewPersonalAiImport([codexAllocation], [quickChat])[0].status).toBe("CONFLICT");
+
+    const historicalProviderOnly = {
+      ...quickChat,
+      quick_scenario: null,
+    };
+    expect(previewPersonalAiImport([api], [historicalProviderOnly])[0].status).toBe("READY");
+  });
+
   it("allows disjoint OpenAI API-key scopes and blocks aggregate-to-subset overlap", async () => {
     const first = (await parseOpenAiOrganizationUsage(openAi)).rows[0];
     const store = [{ source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,

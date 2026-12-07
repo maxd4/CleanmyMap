@@ -35,10 +35,20 @@ export function normalizePersonalAiProductIdentity(value: string): PersonalAiPro
   return ALIASES[normalizedLabel(value)] ?? null;
 }
 
-export function importedPersonalAiProductIdentity(provider: string, sourceVersion: string | null): PersonalAiProductIdentity {
+export function importedPersonalAiProductIdentity(
+  provider: string,
+  sourceVersion: string | null,
+  quickScenario?: { chatbot?: string | null } | null,
+): PersonalAiProductIdentity | null {
   const providerKey = normalizedLabel(provider);
   const versionKey = normalizedLabel(sourceVersion ?? "");
+  if (quickScenario?.chatbot === "CHATGPT") return "openai:assistant-allocation";
   if (versionKey.includes("codex")) return "openai:assistant-allocation";
+  if (sourceVersion === null || sourceVersion.trim() === "") {
+    if (providerKey === "manual") return "unidentified:manual";
+    if (providerKey === "other") return "other:provider";
+    return null;
+  }
   if (providerKey === "openai") return "openai:api";
   if (providerKey === "anthropic") return "anthropic:api";
   if (providerKey === "google") return "google:api";

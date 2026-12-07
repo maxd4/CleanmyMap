@@ -223,7 +223,10 @@ export default defineConfig({
       name: "personal AI authenticated",
       testMatch: /personal-ai-authenticated\.test\.ts/,
       dependencies: ["global setup"],
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: clerkArtifacts.authState,
+      },
     },
     {
       name: "global teardown",

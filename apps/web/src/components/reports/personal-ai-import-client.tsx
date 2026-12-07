@@ -67,7 +67,7 @@ export function PersonalAiImportClient() {
     const declaration = item.row.declaration;
     const productIdentity = importedPersonalAiProductIdentity(declaration.provider, declaration.sourceVersion);
     return [{
-      id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : personalAiProductLabel(productIdentity),
+      id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : productIdentity === null ? "Fournisseur non identifié" : personalAiProductLabel(productIdentity),
       productIdentity,
       model: declaration.modelCanonical ?? declaration.modelRaw, profile: "ALL_SCENARIOS",
       periodStartUtc: declaration.periodStartUtc, periodEndUtc: declaration.periodEndUtc,
