@@ -265,7 +265,7 @@ export type EcologitsImpactsResult = {
   calculationTrace?: {
     readonly engine: typeof ECOLOGITS_METADATA;
     readonly architecture: { readonly activeParametersBillion: number; readonly totalParametersBillion: number; readonly qualification: EcologitsComputationParams["architectureQualification"] | "ECOLOGITS_EXACT"; readonly source: string | null };
-    readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly cachedTokens: number; readonly reasoningTokensIncluded: number | null; readonly usageGranularity: EcologitsUsageGranularity | null; readonly requestCount: number | null };
+    readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly cachedTokens: number | null; readonly reasoningTokensIncluded: number | null; readonly usageGranularity: EcologitsUsageGranularity | null; readonly requestCount: number | null };
     readonly deployment: { readonly pue: number; readonly batchSize: number; readonly quantizationBits: number; readonly gpuMemoryGb: number; readonly datacenterWue: number | null; readonly region: ScientificFactorRegion | string | null; readonly durationSeconds: number | null; readonly tokensPerSecond: number | null; readonly timeToFirstTokenSeconds: number | null; readonly gpuCount: number; readonly modelRequiredMemoryGb: number; readonly generationLatencySeconds: number; readonly serverEnergyKwh: number };
     readonly factors: readonly { readonly id: string; readonly version: string; readonly value: number | null; readonly unit: string; readonly source: string; readonly role: string }[];
     readonly dagOutputs: { readonly itEnergyKwh: number; readonly facilityEnergyKwh: number; readonly operationalGwpKgCo2e: number | null; readonly embodiedGwpKgCo2e: number; readonly directWaterLiters: number | null; readonly indirectWaterLiters: number | null; readonly embodiedAdpeKgSbEq: number; readonly embodiedPeMj: number };
@@ -459,6 +459,59 @@ function resolveValidatedArchitecture(
   return { activeBillion, totalBillion };
 }
 
+function resolveCalculableRequest(params: EcologitsComputationParams, warnings: string[]) {
+  if ((params.executionEnvironment ?? "cloud_api") === "local_device") {
+    warnings.push("Exécution locale (local_device) : les équations serveur cloud H100 (8× GPU 80 Go, 1,2 kW) d'EcoLogits v3.0.0 ne sont pas applicables à un équipement personnel. Impacts physiques et ACV retournés à NA (null).");
+    return null;
+  }
+  const architecture = resolveValidatedArchitecture(params, warnings);
+  if (!architecture) return null;
+  if (params.outputTokens === null || params.outputTokens === undefined) {
+    warnings.push("Volume de génération (outputTokens) absent : EcoLogits v3.0.0 est paramétré sur les tokens générés (output_token_count) et refuse de traiter des tokens d'entrée ou un total non ventilé comme des tokens de sortie.");
+    return null;
+  }
+  const inputTokens = params.inputTokens ?? 0;
+  if (params.outputTokens === 0 && inputTokens > 0) {
+    warnings.push("Requête sans génération (outputTokens = 0 avec inputTokens > 0) : l'équation officielle EcoLogits v3.0.0 ne modélise pas l'énergie de préfill isolée sans génération.");
+    return null;
+  }
+  if (!isEcologitsRequestGranularityQualified(params)) {
+    warnings.push("EcoLogits v3.0.0 exige des tokens explicitement qualifiés PER_REQUEST pour une seule requête. Les agrégats non ventilés ne sont pas assimilés à une requête conforme.");
+    return null;
+  }
+  return { ...architecture, inputTokens, outputTokens: params.outputTokens };
+}
+
+function appendRequestMethodologyNotes(params: EcologitsComputationParams, activeBillion: number, totalBillion: number, inputTokens: number, outputTokens: number, cachedTokens: number | null, notes: string[]) {
+  if (totalBillion !== activeBillion) notes.push(`Architecture MoE : ${activeBillion} Md paramètres actifs sur ${totalBillion} Md paramètres totaux.`);
+  if (params.architectureQualification) notes.push(`Architecture utilisée sous la qualification ${params.architectureQualification}; les résultats restent des scénarios EcoLogits, pas des mesures du fournisseur.`);
+  if (typeof params.reasoningTokensIncluded === "number" && params.reasoningTokensIncluded > 0) {
+    notes.push(`${params.reasoningTokensIncluded} tokens de raisonnement inclus dans les ${outputTokens} tokens de sortie (aucun surcoût multiplicateur arbitraire appliqué).`);
+  }
+  if (inputTokens > 0) {
+    const cacheNote = cachedTokens === null
+      ? "la ventilation du cache KV est inconnue"
+      : `dont ${cachedTokens} servis depuis le KV-cache et ${inputTokens - cachedTokens} non cachés`;
+    notes.push(`Tokens d'entrée déclarés : ${inputTokens} (${cacheNote}). Conformément à EcoLogits v3.0.0, seuls les ${outputTokens} tokens générés (outputTokens) pilotent l'équation d'énergie active GPU.`);
+  }
+}
+
+function buildEcologitsFactorTrace(params: {
+  electricityFactor: ReturnType<typeof resolveElectricityFactorForRegion>;
+  usWaterFactor: ReturnType<typeof getScientificFactor> | null;
+  hasDirectWue: boolean;
+  datacenterWue: number | null | undefined;
+}): NonNullable<EcologitsImpactsResult["calculationTrace"]>["factors"] {
+  const { electricityFactor, usWaterFactor, hasDirectWue, datacenterWue } = params;
+  return [
+    electricityFactor ? { id: electricityFactor.id, version: electricityFactor.version, value: electricityFactor.value, unit: electricityFactor.unit, source: electricityFactor.source, role: "operational_grid_gwp" } : null,
+    usWaterFactor ? { id: usWaterFactor.id, version: usWaterFactor.version, value: usWaterFactor.value, unit: usWaterFactor.unit, source: usWaterFactor.source, role: "indirect_grid_water" } : null,
+    hasDirectWue ? { id: "declared-datacenter-wue", version: "input-v1", value: datacenterWue!, unit: "L/kWh_IT", source: "Entrée de simulation", role: "direct_site_water" } : null,
+    { id: "ecologits-usage-adpe-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "kgSb-eq/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_adpe_zero_by_adapter_contract" },
+    { id: "ecologits-usage-primary-energy-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "MJ/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_primary_energy_zero_by_adapter_contract" },
+  ].filter((factor): factor is NonNullable<typeof factor> => factor !== null);
+}
+
 /**
  * Adaptateur de calcul d'impacts fidèle à EcoLogits v3.0.0 pour CleanMyMap.
  *
@@ -474,81 +527,16 @@ export function computeEcologitsCompatibleImpacts(
 
   const warnings: string[] = [];
   const notes: string[] = [];
-  const executionEnv = params.executionEnvironment ?? "cloud_api";
-
-  // 1. Refus d'extrapoler le profil serveur cloud H100 sur une machine locale
-  if (executionEnv === "local_device") {
-    warnings.push(
-      "Exécution locale (local_device) : les équations serveur cloud H100 (8× GPU 80 Go, 1,2 kW) d'EcoLogits v3.0.0 ne sont pas applicables à un équipement personnel. Impacts physiques et ACV retournés à NA (null).",
-    );
-    return buildNotCalculableResult(notes, warnings);
-  }
-
-  // 2. Vérification stricte de l'architecture (aucune substitution d'architecture hypothétique)
-  const architecture = resolveValidatedArchitecture(params, warnings);
-  if (!architecture) {
-    return buildNotCalculableResult(notes, warnings);
-  }
-  const { activeBillion, totalBillion } = architecture;
-
-  // 3. Vérification stricte de outputTokens (aucun token d'entrée n'est traité comme token de sortie)
-  if (params.outputTokens === null || params.outputTokens === undefined) {
-    warnings.push(
-      "Volume de génération (outputTokens) absent : EcoLogits v3.0.0 est paramétré sur les tokens générés (output_token_count) et refuse de traiter des tokens d'entrée ou un total non ventilé comme des tokens de sortie.",
-    );
-    return buildNotCalculableResult(notes, warnings);
-  }
-
-  const outputTokens = params.outputTokens;
-  const inputTokens = params.inputTokens ?? 0;
-  const cachedTokens = params.cachedTokens ?? 0;
-
-  // Si outputTokens === 0 mais inputTokens > 0 (requête de prompt seul sans génération), EcoLogits v3.0.0 ne modélise pas le préfill isolé
-  if (outputTokens === 0 && inputTokens > 0) {
-    warnings.push(
-      "Requête sans génération (outputTokens = 0 avec inputTokens > 0) : l'équation officielle EcoLogits v3.0.0 ne modélise pas l'énergie de préfill isolée sans génération.",
-    );
-    return buildNotCalculableResult(notes, warnings);
-  }
-
-  if (!isEcologitsRequestGranularityQualified(params)) {
-    warnings.push(
-      "EcoLogits v3.0.0 exige des tokens explicitement qualifiés PER_REQUEST pour une seule requête. Les agrégats non ventilés ne sont pas assimilés à une requête conforme.",
-    );
-    return buildNotCalculableResult(notes, warnings);
-  }
-
+  const calculableRequest = resolveCalculableRequest(params, warnings);
+  if (!calculableRequest) return buildNotCalculableResult(notes, warnings);
+  const { activeBillion, totalBillion, inputTokens, outputTokens } = calculableRequest;
   const pue = params.pue ?? 1.15;
   const batchSize = params.batchSize ?? BATCH_SIZE;
   const quantizationBits =
     params.modelQuantizationBits ?? MODEL_QUANTIZATION_BITS;
   const gpuMemoryGb = params.gpuMemoryGb ?? GPU_MEMORY;
 
-  if (totalBillion !== activeBillion) {
-    notes.push(
-      `Architecture MoE : ${activeBillion} Md paramètres actifs sur ${totalBillion} Md paramètres totaux.`,
-    );
-  }
-
-  if (params.architectureQualification) {
-    notes.push(`Architecture utilisée sous la qualification ${params.architectureQualification}; les résultats restent des scénarios EcoLogits, pas des mesures du fournisseur.`);
-  }
-
-  if (
-    typeof params.reasoningTokensIncluded === "number" &&
-    params.reasoningTokensIncluded > 0
-  ) {
-    notes.push(
-      `${params.reasoningTokensIncluded} tokens de raisonnement inclus dans les ${outputTokens} tokens de sortie (aucun surcoût multiplicateur arbitraire appliqué).`,
-    );
-  }
-
-  if (inputTokens > 0) {
-    const uncachedInputTokens = inputTokens - cachedTokens;
-    notes.push(
-      `Tokens d'entrée déclarés : ${inputTokens} (dont ${cachedTokens} servis depuis le KV-cache et ${uncachedInputTokens} non cachés). Conformément à EcoLogits v3.0.0, seuls les ${outputTokens} tokens générés (outputTokens) pilotent l'équation d'énergie active GPU.`,
-    );
-  }
+  appendRequestMethodologyNotes(params, activeBillion, totalBillion, inputTokens, outputTokens, params.cachedTokens ?? null, notes);
 
   // 4. Facteurs régionaux d'électricité et d'eau
   const electricityFactor = resolveElectricityFactorForRegion(params.region, params.electricityFactorId);
@@ -628,19 +616,9 @@ export function computeEcologitsCompatibleImpacts(
       ? roundPhysicalOutput(raw.usageWcfLiters)
       : null;
 
-  const diagnostic: EnvironmentalDataQualityDiagnostic = hasElectricityFactor
-    ? params.architectureQualification && params.architectureQualification !== "EXTERNAL_DOCUMENTED"
-      ? "PROXY_SCENARIO"
-      : "DOCUMENTED_MODEL"
-    : "NOT_CALCULABLE";
-
-  const factorTrace = [
-    electricityFactor ? { id: electricityFactor.id, version: electricityFactor.version, value: electricityFactor.value, unit: electricityFactor.unit, source: electricityFactor.source, role: "operational_grid_gwp" } : null,
-    usWaterFactor ? { id: usWaterFactor.id, version: usWaterFactor.version, value: usWaterFactor.value, unit: usWaterFactor.unit, source: usWaterFactor.source, role: "indirect_grid_water" } : null,
-    hasDirectWue ? { id: "declared-datacenter-wue", version: "input-v1", value: params.datacenterWue!, unit: "L/kWh_IT", source: "Entrée de simulation", role: "direct_site_water" } : null,
-    { id: "ecologits-usage-adpe-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "kgSb-eq/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_adpe_zero_by_adapter_contract" },
-    { id: "ecologits-usage-primary-energy-disabled", version: ECOLOGITS_METADATA.version, value: 0, unit: "MJ/kWh", source: ECOLOGITS_METADATA.referenceSourceUrl, role: "usage_primary_energy_zero_by_adapter_contract" },
-  ].filter((factor): factor is NonNullable<typeof factor> => factor !== null);
+  const diagnostic: EnvironmentalDataQualityDiagnostic = !hasElectricityFactor ? "NOT_CALCULABLE"
+    : params.architectureQualification && params.architectureQualification !== "EXTERNAL_DOCUMENTED" ? "PROXY_SCENARIO" : "DOCUMENTED_MODEL";
+  const factorTrace = buildEcologitsFactorTrace({ electricityFactor, usWaterFactor, hasDirectWue, datacenterWue: params.datacenterWue });
 
   return {
     isEcologitsCompliant: true,
@@ -670,7 +648,7 @@ export function computeEcologitsCompatibleImpacts(
       usage: {
         inputTokens,
         outputTokens,
-        cachedTokens,
+        cachedTokens: params.cachedTokens ?? null,
         reasoningTokensIncluded: params.reasoningTokensIncluded ?? null,
         usageGranularity: params.usageGranularity ?? null,
         requestCount: params.requestCount ?? null,

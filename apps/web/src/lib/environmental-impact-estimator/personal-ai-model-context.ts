@@ -6,13 +6,25 @@ interface ResolvedModelContext {
   modelRecord?: AiModelRecord;
   modelDetails?: PersonalAiFootprintEstimate["modelDetails"];
   architectureScenario?: AiModelArchitectureScenario;
+  availableArchitectureScenario?: AiModelArchitectureScenario;
 }
 
 export function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): ResolvedModelContext {
   if (input.architectureResolutionMode === "GENERIC_FALLBACK") {
     const modelRecord = findAiModel(input.modelId);
     notes.push("Aucune architecture centrale qualifiée n'est disponible; recours au scénario générique historique.");
-    return modelRecord ? { modelRecord } : {};
+    if (!modelRecord) return {};
+    const reference = resolveEcologitsModelReference(modelRecord);
+    const availableArchitectureScenario = reference.status === "EXACT_SCALAR"
+      ? {
+          activeParametersBillion: reference.architecture.activeParametersBillion!,
+          totalParametersBillion: reference.architecture.totalParametersBillion!,
+          evidence: "ECOLOGITS_EXACT" as const,
+          source: reference.source,
+          notes: [],
+        }
+      : undefined;
+    return { modelRecord, availableArchitectureScenario };
   }
   if (input.architectureScenario) return { architectureScenario: input.architectureScenario };
   if (!input.modelId) return {};

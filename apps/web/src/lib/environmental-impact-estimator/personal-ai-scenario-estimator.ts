@@ -355,7 +355,17 @@ function sumEstimates(
   const antiDoubleCountingCompliance = evaluateAntiDoubleCountingCompliance({ input, totals: physicalTotals, hasTextActivity: totalTokens > 0 });
   const distinctMethods = [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.method))];
   const aggregateMethod = distinctMethods.length === 1 ? distinctMethods[0]! : "AGGREGATED_MIXED" as const;
-  const aggregateFactorMap = new Map(rows.flatMap(({ estimate }) => estimate.scientificTrace.factors).map((factor) => [`${factor.id}@${factor.version}@${factor.role}`, factor]));
+  const aggregateFactorMap = new Map<string, PersonalAiFootprintEstimate["scientificTrace"]["factors"][number]>();
+  for (const { estimate } of rows) {
+    for (const factor of estimate.scientificTrace.factors) {
+      const key = `${factor.id}@${factor.version}@${factor.role}`;
+      const existing = aggregateFactorMap.get(key);
+      aggregateFactorMap.set(key, existing ? {
+        ...existing,
+        appliedToIndicators: [...new Set([...existing.appliedToIndicators, ...factor.appliedToIndicators])],
+      } : factor);
+    }
+  }
   const aggregateEquations = [...new Map(rows.flatMap(({ estimate }) => estimate.scientificTrace.equations).map((equation) => [equation.id, equation])).values()];
   const indicatorKeys = Object.keys(first.scientificTrace.indicators);
   const aggregateIndicators = Object.fromEntries(indicatorKeys.map((indicatorId) => {
@@ -367,10 +377,54 @@ function sumEstimates(
       value,
       method: value === null ? "UNAVAILABLE" : methods.length === 1 ? methods[0]! : "AGGREGATED_MIXED",
       attemptedMethod: methods.length === 1 ? methods[0]! : "AGGREGATED_MIXED",
-      qualification: value === null ? "NA" : isAssumption ? "ASSUMPTION" : indicatorRows[0]!.qualification,
+      qualification: value === null ? "NA" : isAssumption ? "ASSUMPTION" : [...new Set(indicatorRows.map((entry) => entry.qualification))].length === 1 ? indicatorRows[0]!.qualification : "MIXED",
       factorIds: [...new Set(indicatorRows.flatMap((entry) => entry.factorIds))],
     }];
   })) as PersonalAiFootprintEstimate["scientificTrace"]["indicators"];
+  const profileCalculations = rows.map(({ count, estimate }) => ({
+    count,
+    method: estimate.scientificTrace.method,
+    qualification: estimate.scientificTrace.qualification,
+    physicalEngine: estimate.scientificTrace.physicalEngine,
+    architecture: estimate.scientificTrace.architecture,
+    availableArchitecture: estimate.scientificTrace.availableArchitecture,
+    infrastructure: estimate.scientificTrace.infrastructure,
+    factors: estimate.scientificTrace.factors,
+    indicators: estimate.scientificTrace.indicators,
+  }));
+  const uniqueValue = <T,>(values: readonly T[]): T | null => values.every((value) => JSON.stringify(value) === JSON.stringify(values[0])) ? values[0] ?? null : null;
+  const usedArchitecture = rows.map(({ estimate }) => estimate.scientificTrace.architecture);
+  const availableArchitectures = rows.map(({ estimate }) => estimate.scientificTrace.availableArchitecture);
+  const aggregateArchitecture = uniqueValue(usedArchitecture) ?? {
+    ...first.scientificTrace.architecture,
+    evidence: "MIXED",
+    activeParametersBillion: null,
+    totalParametersBillion: null,
+    source: null,
+    notes: ["Les architectures utilisées diffèrent entre profils; voir profileCalculations."],
+  };
+  const aggregateAvailableArchitecture = uniqueValue(availableArchitectures);
+  const aggregateQualifications = [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.qualification))];
+  const traceInfrastructure = rows.map(({ estimate }) => estimate.scientificTrace.infrastructure);
+  const aggregateInfrastructure: PersonalAiFootprintEstimate["scientificTrace"]["infrastructure"] = {
+    executionEnvironment: uniqueValue(traceInfrastructure.map(({ executionEnvironment }) => executionEnvironment)) ?? "MIXED",
+    region: hosting.region ?? "UNKNOWN",
+    pue: hosting.pue,
+    pueApplied: traceInfrastructure.every(({ pueApplied }) => pueApplied),
+    datacenterWueLitersPerKwhIt: hosting.datacenterWue ?? uniqueValue(traceInfrastructure.map(({ datacenterWueLitersPerKwhIt }) => datacenterWueLitersPerKwhIt)),
+    measuredEnergyKwh: uniqueValue(traceInfrastructure.map(({ measuredEnergyKwh }) => measuredEnergyKwh)),
+    measurementBoundary: uniqueValue(traceInfrastructure.map(({ measurementBoundary }) => measurementBoundary)),
+    measurementEvidence: uniqueValue(traceInfrastructure.map(({ measurementEvidence }) => measurementEvidence)),
+    localWatts: uniqueValue(traceInfrastructure.map(({ localWatts }) => localWatts)),
+    localIdleWatts: uniqueValue(traceInfrastructure.map(({ localIdleWatts }) => localIdleWatts)),
+    localDurationSeconds: uniqueValue(traceInfrastructure.map(({ localDurationSeconds }) => localDurationSeconds)),
+    batchSize: uniqueValue(traceInfrastructure.map(({ batchSize }) => batchSize)),
+    quantizationBits: uniqueValue(traceInfrastructure.map(({ quantizationBits }) => quantizationBits)),
+    gpuMemoryGb: uniqueValue(traceInfrastructure.map(({ gpuMemoryGb }) => gpuMemoryGb)),
+    tokensPerSecond: uniqueValue(traceInfrastructure.map(({ tokensPerSecond }) => tokensPerSecond)),
+    timeToFirstTokenSeconds: uniqueValue(traceInfrastructure.map(({ timeToFirstTokenSeconds }) => timeToFirstTokenSeconds)),
+    durationSeconds: uniqueValue(traceInfrastructure.map(({ durationSeconds }) => durationSeconds)),
+  };
   return {
     ...first,
     scenario: energyScenario,
@@ -385,18 +439,22 @@ function sumEstimates(
     scientificTrace: {
       ...first.scientificTrace,
       method: aggregateMethod,
-      qualification: isAssumption ? "ASSUMPTION" : first.scientificTrace.qualification,
+      qualification: isAssumption ? "ASSUMPTION" : aggregateQualifications.length === 1 ? aggregateQualifications[0]! : "MIXED",
       physicalEngine: {
         id: [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.physicalEngine.id))].length === 1
           ? first.scientificTrace.physicalEngine.id : "mixed-per-request",
-        packageVersion: first.scientificTrace.physicalEngine.packageVersion,
-        coreVersion: first.scientificTrace.physicalEngine.coreVersion,
-        sourceCommit: first.scientificTrace.physicalEngine.sourceCommit,
+        packageVersion: uniqueValue(rows.map(({ estimate }) => estimate.scientificTrace.physicalEngine.packageVersion)),
+        coreVersion: uniqueValue(rows.map(({ estimate }) => estimate.scientificTrace.physicalEngine.coreVersion)),
+        sourceCommit: uniqueValue(rows.map(({ estimate }) => estimate.scientificTrace.physicalEngine.sourceCommit)),
       },
+      architecture: aggregateArchitecture,
+      availableArchitecture: aggregateAvailableArchitecture,
+      infrastructure: aggregateInfrastructure,
       factors: [...aggregateFactorMap.values()],
       equations: aggregateEquations,
       indicators: aggregateIndicators,
       limits: [...new Set(rows.flatMap(({ estimate }) => estimate.scientificTrace.limits))],
+      profileCalculations,
       usage: {
         ...first.scientificTrace.usage,
         totalTokens: declaredTotalTokens,

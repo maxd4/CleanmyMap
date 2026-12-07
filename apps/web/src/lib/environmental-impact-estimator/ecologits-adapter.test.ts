@@ -48,7 +48,7 @@ describe("ecologits-adapter", () => {
     expect(resultWithBothWaters.calculationTrace).toMatchObject({
       engine: { packageName: "@ecologits/ecologits.js", version: "3.0.0", coreVersion: "0.11.2" },
       architecture: { activeParametersBillion: llama70b.architecture.activeParametersBillion },
-      usage: { inputTokens: 10_000, outputTokens: 2_000, cachedTokens: 0, usageGranularity: "PER_REQUEST" },
+      usage: { inputTokens: 10_000, outputTokens: 2_000, cachedTokens: null, usageGranularity: "PER_REQUEST" },
       deployment: { pue: 1.15, datacenterWue: 0.5, region: "US" },
       dagOutputs: { itEnergyKwh: resultWithBothWaters.itEnergyKwh, facilityEnergyKwh: resultWithBothWaters.facilityEnergyKwh },
     });

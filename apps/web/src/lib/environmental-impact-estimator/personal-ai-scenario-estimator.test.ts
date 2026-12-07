@@ -76,7 +76,7 @@ describe("personal-ai-scenario-estimator", () => {
     expect(scenario.results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
     expect(scenario.results.central.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
     expect(scenario.results.central.scientificTrace.physicalEngine.id).toBe("ecologits-official-dag");
-    expect(scenario.results.central.scientificTrace.factors.length).toBeGreaterThan(0);
+    expect(scenario.results.central.scientificTrace.factors).toHaveLength(0);
     expect(scenario.results.central.scientificTrace.infrastructure.gpuMemoryGb).not.toBeNull();
     expect(scenario.results.central.physicalTotals.operationalKgCo2e).toBeNull();
   });
@@ -115,7 +115,7 @@ describe("personal-ai-scenario-estimator", () => {
     expect(exact.cases[0]!.results.central.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
     expect(exact.cases[0]!.results.central.scientificTrace.physicalEngine).toMatchObject({ id: "ecologits-official-dag", packageVersion: "3.0.0" });
     expect(exact.cases[0]!.results.central.scientificTrace.infrastructure).toMatchObject({ batchSize: 64, quantizationBits: 16, gpuMemoryGb: 80 });
-    expect(exact.cases[0]!.results.central.scientificTrace.factors.some((factor) => factor.role === "usage_adpe_zero_by_adapter_contract")).toBe(true);
+    expect(exact.cases[0]!.results.central.scientificTrace.factors.some((factor) => factor.role === "usage_adpe_zero_by_adapter_contract")).toBe(false);
 
     const highEffort = estimatePersonalAiScenarioMatrix({
       input: { ...input, modelId: "openai/gpt-6-luna" },
@@ -139,6 +139,7 @@ describe("personal-ai-scenario-estimator", () => {
     });
     expect(result.scientificTrace.method).toBe("GENERIC_FALLBACK");
     expect(result.scientificTrace.architecture).toMatchObject({ evidence: null, activeParametersBillion: null, totalParametersBillion: null });
+    expect(result.scientificTrace.availableArchitecture).toBeNull();
   });
 
   it("gives a qualified energy measurement precedence over architecture scenarios", () => {
@@ -246,5 +247,22 @@ describe("personal-ai-scenario-estimator", () => {
     expect(highCase.results.central.scientificTrace.usage.outputTokens).toBe(200);
     expect(lowCase.results.central.scientificTrace.architecture.activeParametersBillion).toBe(5.1);
     expect(lowCase.results.central.scientificTrace.scenario.id).toBe("central");
+  });
+
+  it("retains each profile method and applied factors in a mixed aggregate trace", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: { modelId: "gpt-oss-120b", region: "US" },
+      hostingScenarios: [{ id: "known-us", region: "US", pue: 1.15, qualification: "ASSUMPTION", source: "fixture" }],
+      requestProfiles: [
+        { count: 1, inputTokens: 1_000, outputTokens: 0, qualification: "OBSERVED" },
+        { count: 1, inputTokens: 1_000, outputTokens: 100, qualification: "OBSERVED" },
+      ],
+    });
+    const trace = result.cases[0]!.results.central.scientificTrace;
+    expect(trace.method).toBe("AGGREGATED_MIXED");
+    expect(trace.profileCalculations?.map((profile) => profile.method)).toContain("GENERIC_FALLBACK");
+    expect(trace.profileCalculations?.map((profile) => profile.method)).toContain("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
+    expect(trace.profileCalculations?.[0]?.factors.some((factor) => factor.id === "electricity-us-egrid-2024")).toBe(true);
+    expect(trace.profileCalculations?.[1]?.indicators.operationalKgCo2e?.factorIds).toContain("electricity-us-egrid-2024");
   });
 });

@@ -46,7 +46,7 @@ describe("personal-ai-estimator", () => {
     expect(result.scientificTrace.indicators.itEnergyKwh).toMatchObject({ value: 3, method: "GENERIC_FALLBACK", qualification: "PROXY" });
     expect(result.scientificTrace.indicators.indirectWaterLiters.value).toBe(15.594);
     expect(result.scientificTrace.indicators.partialLcaKgCo2e.factorIds).toEqual(expect.arrayContaining(["ai-partial-lca-overhead-v1", "electricity-us-egrid-2024"]));
-    expect(result.scientificTrace.indicators.totalWaterLiters.factorIds).toContain("water-indirect-datacenter-us-2024");
+    expect(result.scientificTrace.indicators.indirectWaterLiters.factorIds).toContain("water-indirect-datacenter-us-2024");
   });
 
   it("gère les scénarios de sensibilité bas et haut", () => {
@@ -341,8 +341,39 @@ describe("personal-ai-estimator", () => {
     expect(measuredLocal.dataQuality).toBe("NOT_CALCULABLE");
     expect(measuredLocal.methodologyTrace.formula).toContain("sans frontière énergétique qualifiée");
     expect(measuredLocal.scientificTrace.method).toBe("UNAVAILABLE");
+    expect(measuredLocal.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    expect(measuredLocal.scientificTrace.availableArchitecture?.activeParametersBillion).toBeGreaterThan(0);
     expect(measuredLocal.scientificTrace.infrastructure.measurementBoundary).toBeNull();
     expect(measuredLocal.methodologyNotes.some((note) => note.includes("ni à IT_FULL, ni à FACILITY, ni à LOCAL_WALL"))).toBe(true);
+  });
+
+});
+
+describe("personal-ai-estimator trace fidelity", () => {
+  it("conserve un cache inconnu comme NA, sans le convertir en zéro", () => {
+    const result = estimatePersonalAiFootprint({
+      modelId: "meta-llama/llama-3.1-8b-instruct",
+      textUsage: { inputTokens: 1_000, outputTokens: 200, totalTokens: 1_200, granularity: "PER_REQUEST" },
+      requestCount: 1,
+      region: "US",
+    });
+    expect(result.scientificTrace.usage.cachedInputTokens).toBeNull();
+    expect(result.scientificTrace.usage.uncachedInputTokens).toBeNull();
+    expect(result.scientificTrace.factors.some((factor) => factor.id === "electricity-us-egrid-2024")).toBe(true);
+    expect(result.scientificTrace.indicators.operationalKgCo2e?.factorIds).toContain("electricity-us-egrid-2024");
+    expect(result.scientificTrace.indicators.embodiedKgCo2e?.factorIds).not.toContain("electricity-us-egrid-2024");
+  });
+
+  it("sépare l'architecture connue des paramètres effectivement utilisés par le repli générique", () => {
+    const result = estimatePersonalAiFootprint({
+      modelId: "meta-llama/llama-3.1-8b-instruct",
+      architectureResolutionMode: "GENERIC_FALLBACK",
+      textUsage: { totalTokens: 1_000_000 },
+      region: "UNKNOWN",
+    });
+    expect(result.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(result.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    expect(result.scientificTrace.availableArchitecture).toMatchObject({ activeParametersBillion: 8.03, totalParametersBillion: 8.03 });
   });
 
   it("garde un agrégat multi-requêtes en PROXY_SCENARIO sans inventer une requête EcoLogits", () => {

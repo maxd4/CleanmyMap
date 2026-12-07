@@ -711,11 +711,16 @@ tokens.
 
 Chaque sortie de l'estimateur porte `scientificTrace` (`ai-footprint-calculation-trace-v1`).
 La trace est construite au moment du calcul et expose, par indicateur, sa méthode
-effective et sa qualification; l'identité/version du modèle, l'architecture
-utilisée et sa source; les tokens d'entrée, de sortie, cache et raisonnement,
+effective et sa qualification; l'identité/version du modèle, les paramètres
+d'architecture disponibles séparément de ceux effectivement utilisés et leurs
+sources; les tokens d'entrée, de sortie, cache et raisonnement,
 la granularité, les profils de requêtes; l'hébergement, la région, le PUE, les
 mesures et paramètres GPU réellement transmis; les facteurs résolus du registre
-(valeur, version, unité, source) et l'équation applicable. Pour EcoLogits, le
+(valeur, version, unité, source) et l'équation applicable. Seuls les facteurs
+effectivement appliqués à un résultat sont liés à cet indicateur; une référence
+disponible mais inutilisée n'est pas une contribution. Une ventilation de cache
+inconnue reste `null`, tout comme la quantité non cachée qui en dépend; elle ne
+devient pas implicitement zéro ou l'intégralité des entrées. Pour EcoLogits, le
 traceur de l'adaptateur conserve aussi le DAG/version/commit installé, les
 paramètres de déploiement effectifs et ses sorties intermédiaires pertinentes.
 Pour le repli générique, il désigne séparément les coefficients CleanMyMap;
@@ -723,7 +728,11 @@ ceux-ci ne sont jamais présentés comme des coefficients EcoLogits.
 Chaque indicateur NA porte `method: UNAVAILABLE`, garde sa méthode tentée et
 reste nul au sens informatique seulement (`null`), jamais zéro physique. Les
 scénarios agrégés incluent leurs profils et traces de requête exacts; une méthode
-mixte est déclarée si leurs chaînes diffèrent. Les compteurs de la déclaration
+mixte est déclarée si leurs chaînes diffèrent. Les métadonnées propres à chaque
+profil (méthode, qualification, architecture disponible/utilisée, infrastructure,
+facteurs appliqués et indicateurs) restent attachées au profil; les champs du
+résumé ne reprennent pas silencieusement le premier profil lorsqu'ils divergent.
+Les compteurs de la déclaration
 restent distincts des ventilations synthétiques qualifiées; les champs inconnus
 restent `null`. Les impacts dérivés et le `marketBasedDisclosure` sont recalculés
 depuis les totaux agrégés, et la couverture partielle multimodale est conservée.
