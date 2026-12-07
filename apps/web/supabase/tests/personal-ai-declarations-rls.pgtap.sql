@@ -1,11 +1,28 @@
 begin;
 
-select plan(96);
+select plan(100);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
 select ok(not has_function_privilege('authenticated', 'public.save_personal_ai_chat_scenario(uuid,jsonb,jsonb,jsonb,text,text)', 'EXECUTE'), 'authenticated cannot call the internal scenario RPC');
 select ok(not has_function_privilege('authenticated', 'public.confirm_personal_ai_import(jsonb)', 'EXECUTE'), 'authenticated cannot call the internal import RPC');
+select ok(not has_function_privilege('authenticated', 'public.personal_ai_product_identity(text,text)', 'EXECUTE'), 'normalized product identity resolver is private');
+select ok(public.personal_ai_declarations_may_overlap(
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z',
+  '{"sourceVersion":"organization-usage-completions","modelRaw":"gpt-a"}'::jsonb, '{"project_id":"same"}'::jsonb,
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z',
+  '{"sourceVersion":"organization-usage-completions","modelRaw":"gpt-b"}'::jsonb, '{"project_id":"same"}'::jsonb
+), 'same normalized API product overlaps regardless of raw model label');
+select ok(not public.personal_ai_declarations_may_overlap(
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z',
+  '{"sourceVersion":"organization-usage-completions"}'::jsonb, '{}'::jsonb,
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z',
+  '{"sourceVersion":"codex-rollout-jsonl-v1"}'::jsonb, '{}'::jsonb
+), 'established OpenAI API and Codex allocation identities remain distinct');
+select ok(not public.personal_ai_declarations_may_overlap(
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb,
+  'ANTHROPIC', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb
+), 'different normalized provider identities do not overlap');
 select ok(has_function_privilege('service_role', 'public.save_personal_ai_declaration_for_owner(text,uuid,jsonb,jsonb,jsonb,text,text,text)', 'EXECUTE'), 'service_role can call the owner-explicit server declaration RPC');
 select ok(has_function_privilege('service_role', 'public.confirm_personal_ai_import_for_owner(text,jsonb)', 'EXECUTE'), 'service_role can call the owner-explicit server import RPC');
 select ok(has_function_privilege('service_role', 'public.set_personal_ai_declaration_status_for_owner(text,uuid,text)', 'EXECUTE'), 'service_role can call the owner-explicit status RPC');

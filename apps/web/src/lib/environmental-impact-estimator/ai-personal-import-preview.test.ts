@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenAiOrganizationUsage, parseGeminiGenerateContentUsage } from "./ai-personal-import";
+import type { PersonalAiImportRow } from "./ai-personal-import";
 import { previewPersonalAiImport } from "./ai-personal-import-preview";
 
 const openAi = { object: "page", data: [{ object: "bucket", start_time: 1730419200, end_time: 1730505600, results: [{
@@ -77,6 +78,25 @@ describe("personal AI import preview identity and conflicts", () => {
       source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,
       source_scope: first.sourceScope, import_metadata: first.metadata, declaration: codexSource, status: "ACTIVE",
     }])[0].status).toBe("READY");
+  });
+
+  it("backfills missing scope dimensions and detects the same overlap in every row order", async () => {
+    const base = (await parseOpenAiOrganizationUsage(openAi)).rows[0]!;
+    const rows: PersonalAiImportRow[] = [
+      { ...base, sourceIdentityHash: "A", sourceScope: { project_id: "P" }, declaration: { ...base.declaration, modelRaw: "gpt-4.1" } },
+      { ...base, sourceIdentityHash: "B", sourceScope: { project_id: "Q", api_key_id: "B" }, declaration: { ...base.declaration, modelRaw: "gpt-4.1" } },
+      { ...base, sourceIdentityHash: "C", sourceScope: { project_id: "P", api_key_id: "A" }, declaration: { ...base.declaration, modelRaw: "gpt-4.1" } },
+    ];
+    const permutations = [
+      [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
+    ];
+    for (const order of permutations) {
+      const preview = previewPersonalAiImport(order.map((index) => rows[index]!));
+      const byId = new Map(order.map((sourceIndex, position) => [rows[sourceIndex]!.sourceIdentityHash, preview[position]!]));
+      expect(byId.get("A")?.status).toBe("CONFLICT");
+      expect(byId.get("C")?.status).toBe("CONFLICT");
+      expect(byId.get("B")?.status).toBe("READY");
+    }
   });
 
   it("keeps one exact duplicate in a file and blocks conflicting incoming revisions", async () => {

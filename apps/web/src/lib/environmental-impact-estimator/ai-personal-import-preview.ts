@@ -18,7 +18,7 @@ export type PersonalAiImportPreviewItem = {
 };
 
 function productsMayOverlap(left: PersonalAiStoredImport, right: PersonalAiImportRow): boolean {
-  const leftIdentity = importedPersonalAiProductIdentity(left.declaration.provider ?? left.import_metadata?.provider ?? "OTHER", left.declaration.sourceVersion ?? null);
+  const leftIdentity = importedPersonalAiProductIdentity(left.import_metadata?.provider ?? left.declaration.provider ?? "OTHER", left.declaration.sourceVersion ?? null);
   const rightIdentity = importedPersonalAiProductIdentity(right.declaration.provider, right.declaration.sourceVersion);
   return leftIdentity === rightIdentity;
 }
@@ -29,6 +29,7 @@ const MISSING_SCOPE = Symbol("missing-scope");
 type ScopeValue = string | typeof MISSING_SCOPE;
 type ProductIntervalIndex = {
   all: IntervalTree;
+  size: number;
   byDimension: Map<string, Map<ScopeValue, IntervalTree>>;
   counts: Map<string, Map<ScopeValue, number>>;
 };
@@ -82,14 +83,36 @@ function rowBounds(row: { declaration: Pick<PersonalAiStoredImport["declaration"
 }
 
 function emptyProductIndex(): ProductIntervalIndex {
-  return { all: null, byDimension: new Map(), counts: new Map() };
+  return { all: null, size: 0, byDimension: new Map(), counts: new Map() };
+}
+
+function cloneIntervalTree(tree: IntervalTree): IntervalTree {
+  if (!tree) return null;
+  return {
+    ...tree,
+    left: cloneIntervalTree(tree.left),
+    right: cloneIntervalTree(tree.right),
+  };
 }
 
 function addToProductIndex(index: ProductIntervalIndex, rowIndex: number, row: PersonalAiStoredImport, scope: Readonly<Record<string, string>>): void {
   const [start, end] = rowBounds(row);
+  const priorAll = index.all;
+  const priorSize = index.size;
+  const discovered = Object.keys(scope).filter((key) => !index.byDimension.has(key));
+  for (const key of discovered) {
+    const values = new Map<ScopeValue, IntervalTree>();
+    const counts = new Map<ScopeValue, number>();
+    if (priorSize > 0) {
+      values.set(MISSING_SCOPE, cloneIntervalTree(priorAll));
+      counts.set(MISSING_SCOPE, priorSize);
+    }
+    index.byDimension.set(key, values);
+    index.counts.set(key, counts);
+  }
   index.all = insertInterval(index.all, node(rowIndex, start, end));
-  const dimensions = new Set([...index.byDimension.keys(), ...Object.keys(scope)]);
-  for (const key of dimensions) {
+  index.size += 1;
+  for (const key of index.byDimension.keys()) {
     const value: ScopeValue = Object.hasOwn(scope, key) ? scope[key]! : MISSING_SCOPE;
     const values = index.byDimension.get(key) ?? new Map<ScopeValue, IntervalTree>();
     const counts = index.counts.get(key) ?? new Map<ScopeValue, number>();
