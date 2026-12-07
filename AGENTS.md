@@ -173,8 +173,8 @@ registre concurrent ni staging global (`git add -A`).
 
 Une demande explicite de l'utilisateur de « publier tout le worktree » ou de
 publication globale autorise l'agent à prendre en charge les modifications
-préexistantes destinées au dépôt, sans autorisation supplémentaire. Inventorier
-et inspecter tous leurs hunks staged, unstaged et untracked, y compris les deux
+préexistantes destinées au dépôt, sans autorisation supplémentaire. Après
+inventaire et inspection, inventorier tous leurs hunks staged, unstaged et untracked, y compris les deux
 couches d'un fichier modifié des deux façons; exclure les contenus locaux,
 secrets et artefacts privés, ainsi que tout hunk concrètement bloqué. Cette
 autorisation ne confère aucune attribution historique : construire le patch
