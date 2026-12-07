@@ -3,7 +3,7 @@
  */
 import { getScientificFactor, type ScientificFactorRecord } from './scientific-registry';
 import { ACTION_WASTE_CHARACTERIZATION_SLUGS, WASTE_CATEGORY_SLUGS, getWasteCategory, type ActionWasteCharacterizationSlug, type WasteCategorySlug } from '../waste';
-import type { Factor } from './ai-cleanwalk-goal-solver-v2';
+import type { ButtFlow, Destination, Factor } from './ai-cleanwalk-goal-solver-v2';
 export type QualifiedMaterial = 'PLASTIC' | 'ALUMINIUM' | 'STEEL' | 'GLASS' | 'TEXTILE' | 'PAPER_CARDBOARD' | 'OTHER';
 const ids: Partial<Record<QualifiedMaterial, {
     carbon: string | null;
@@ -52,6 +52,25 @@ export function resolveButtProviderFactor(accepted: boolean): Factor | null {
         return null;
     // Historical registry unit remains unchanged; source explicitly claims CO2, not verified CO2e.
     return toFactor(getScientificFactor('tchaomegot-smet71-provider-carbon-claim-2023', '2023.1'), 'kgCO2/butt', 3);
+}
+
+/** A provider factor applies only to an explicitly routed specialty share and an explicit CO₂/CO₂e acceptance. */
+export function buildButtDestinationFlows(params: {
+    specializedSharePercent: number;
+    residualDestination: 'UNKNOWN' | 'NO_RECYCLING_CREDIT' | 'INCINERATION_WITH_RECOVERY' | 'INCINERATION_NO_RECOVERY' | 'LANDFILL';
+    treatedFraction: number;
+    acceptProviderCarbonComparability: boolean;
+}): readonly ButtFlow[] {
+    const { specializedSharePercent, residualDestination, treatedFraction, acceptProviderCarbonComparability } = params;
+    if (!Number.isFinite(specializedSharePercent) || specializedSharePercent < 0 || specializedSharePercent > 100
+        || !Number.isFinite(treatedFraction) || treatedFraction < 0 || treatedFraction > 1) throw new Error('Invalid cigarette-butt route share or treatment fraction');
+    const specializedShare = specializedSharePercent / 100;
+    const providerFactor = resolveButtProviderFactor(acceptProviderCarbonComparability && specializedShare > 0);
+    const flows: ButtFlow[] = [
+        { id: 'specialized-treatment', share: specializedShare, destination: 'SPECIALIZED', treatedFraction, acceptsComparability: providerFactor !== null, carbonPerTreatedButt: providerFactor, waterPerTreatedButt: null },
+        { id: 'residual-route', share: 1 - specializedShare, destination: residualDestination as Destination, treatedFraction: null, acceptsComparability: false, carbonPerTreatedButt: null, waterPerTreatedButt: null },
+    ];
+    return flows;
 }
 
 /** Local priorities are explicitly chosen, never inferred from a fabricated ecological score. */

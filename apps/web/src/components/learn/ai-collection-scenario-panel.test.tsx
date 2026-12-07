@@ -47,6 +47,16 @@ async function setLabeledInput(labelText: string, value: string) {
   await changeInput(input, value);
 }
 
+async function setLabeledSelect(labelText: string, value: string) {
+  const label = [...container.querySelectorAll("label")].find((candidate) => candidate.textContent?.includes(labelText));
+  const select = label?.querySelector<HTMLSelectElement>("select");
+  if (!select) throw new Error(`Select not found: ${labelText}`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
@@ -63,7 +73,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Position choisie · 50 %");
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
-    expect(container.textContent).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau.");
+    expect(container.textContent).toContain("Le proxy de risque hydrique ne mesure pas un volume réellement dépollué");
     expect(container.textContent).toContain("Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026.");
     expect(container.textContent).toContain("EcoLogits ne calcule ni ne valide ces objectifs.");
   });
@@ -149,5 +159,41 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Une catégorie observée ne prouve ni collecte, ni composition, ni recyclabilité.");
     await setCheckbox("Confirmer que le flux verre", true);
     expect(container.textContent).not.toContain("Position choisie");
+  });
+
+  it("routes only the selected share to the specialty route and keeps the provider claim off until accepted", async () => {
+    await mount();
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledInput("Part orientée vers la filière spécialisée acceptant les mégots (%)", "70");
+    await setCheckbox("Comparer au carbone opérationnel", false);
+
+    const traceElement = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("specialized-treatment"));
+    expect(traceElement).toBeTruthy();
+    let trace = JSON.parse(traceElement!.textContent!) as { assumptions: { buttDestinations: Array<{ destination: string; share: number; carbonPerTreatedButt: { value: number } | null; acceptsComparability: boolean }> } };
+    expect(trace.assumptions.buttDestinations.map((flow) => flow.share)[0]).toBe(0.7);
+    expect(trace.assumptions.buttDestinations.map((flow) => flow.share)[1]).toBeCloseTo(0.3);
+    expect(trace.assumptions.buttDestinations[0]?.carbonPerTreatedButt).toBeNull();
+
+    await setCheckbox("J’accepte explicitement de comparer l’allégation fournisseur", true);
+    trace = JSON.parse(traceElement!.textContent!) as typeof trace;
+    expect(trace.assumptions.buttDestinations[0]?.carbonPerTreatedButt?.value).toBe(0.0035);
+    expect(trace.assumptions.buttDestinations[0]?.acceptsComparability).toBe(true);
+    expect(trace.assumptions.buttDestinations[1]?.carbonPerTreatedButt).toBeNull();
+  });
+
+  it("updates the treated fraction with the existing low, central and high scenarios", async () => {
+    await mount();
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledInput("Part orientée vers la filière spécialisée acceptant les mégots (%)", "100");
+    await setCheckbox("Comparer au carbone opérationnel", false);
+    expect(container.textContent).toContain("60 % (Central)");
+    await setLabeledSelect("Scénario de rendement non calibré", "low");
+    expect(container.textContent).toContain("30 % (Bas)");
+    await setLabeledSelect("Scénario de rendement non calibré", "central");
+    expect(container.textContent).toContain("60 % (Central)");
+    await setLabeledSelect("Scénario de rendement non calibré", "high");
+    expect(container.textContent).toContain("90 % (Haut)");
   });
 });

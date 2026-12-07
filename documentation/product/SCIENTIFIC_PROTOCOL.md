@@ -787,8 +787,10 @@ Le solveur de collecte **V2.1** est le successeur unique du solveur 0+08. Il
 évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
 indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement
 si un facteur compatible existe, et nombre entier de mégots. Le risque
-conventionnel de 500 L/mégot reste un indicateur séparé, jamais une cible
-d'économie d'eau. Les hypothèses de rendement, composition, récupération et
+proxy historique de risque hydrique est lu depuis `IMPACT_PROXY_CONFIG` et sa
+version effective est tracée; ce volume potentiellement exposé n'est ni une
+quantité d'eau consommée ACV, ni une eau réellement dépolluée. Il ne constitue
+pas une cible d'économie d'eau. Les hypothèses de rendement, composition, récupération et
 incorporation sont versionnées mais non calibrées (« Inventé par GPT 6.2 sol
 élevé ») ; l'optimum est limité aux positions explorées. Le bilan comparatif
 BNR 2021 est porté par kg de matière secondaire effectivement incorporée, pas
@@ -827,7 +829,19 @@ pas une reprise du `0,70` d'incorporation unique de V1. Les scénarios IA de
 et résultats V1 ne paramètrent pas V2. Les facteurs ADEME V2 proviennent du
 registre avec leurs unités par kg MPR; le facteur fournisseur mégot
 `0,0035 kgCO2/butt` garde la qualification de déclaration fournisseur, distincte
-de `kgCO2e`, et n'est pris en compte qu'après acceptation explicite. Les tests
+de `kgCO2e`, et n'est pris en compte qu'après sélection explicite d'une part
+orientée vers la filière spécialisée compatible et acceptation explicite de la
+comparabilité CO₂/CO₂e. La répartition des destinations et le traitement
+conditionnel sont affichés séparément; les fractions exploratoires 30 %, 60 %
+et 90 % proviennent des hypothèses versionnées `collection-assumptions-v2.0`.
+Le nombre collecté, le traitement conditionnel, le bénéfice comparatif éventuel,
+le risque de pollution potentielle et l'eau nette ACV (NA en l'absence de
+facteur compatible) restent des restitutions distinctes. Les connaissances
+toxicologiques citées pour nicotine, métaux, écotoxicité, transfert au sol et
+microplastiques décrivent des études délimitées; elles ne définissent aucun
+coefficient universel de toxicité ou d'eau dépolluée, ni un effet général
+quantifié sur la biodiversité. Ces facteurs ne s'appliquent pas aux sachets de
+nicotine. Les tests
 de référence V2 vérifient ces provenances, unités et bilans de matière sans
 attendre les sorties numériques des tableaux V1.
 

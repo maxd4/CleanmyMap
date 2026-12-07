@@ -28,6 +28,18 @@ La page ne présente pas de comparaison cartographique expérimentale, de foncti
 de développement ni de promesse de fonctionnalité future. Les textes affichés décrivent uniquement
 les calculs, les sources, les limites et l’infrastructure effectivement suivis.
 
+Le panneau de collecte V2 sépare le nombre entier de mégots collectés, leur
+répartition hypothétique entre filières, le traitement conditionnel selon les
+scénarios exploratoires 30/60/90 %, l'éventuel bénéfice carbone fournisseur,
+le proxy de pollution hydrique potentielle et l'eau ACV. Le proxy et sa version
+proviennent de `IMPACT_PROXY_CONFIG`; il ne représente ni eau consommée ni eau
+dépolluée. Le facteur fournisseur de 0,0035 kg CO₂/mégot est visible seulement
+après sélection explicite d'une filière spécialisée compatible et acceptation
+de la comparaison CO₂/CO₂e. Les études toxicologiques pédagogiques sont
+qualifiées par leur périmètre et ne produisent aucun score universel, ni
+coefficient d'eau dépolluée; les valeurs ne s'appliquent pas aux sachets de
+nicotine.
+
 ## Structure runtime par navigation
 
 La page rend un onglet par bloc effectivement retourné par

@@ -7,6 +7,7 @@
 - `apps/web/src/app/learn/comprendre/page.tsx`
 - `apps/web/src/app/learn/comprendre/client.tsx`
 - `apps/web/src/components/learn/environmental-policy-explorer.tsx`
+- `apps/web/src/components/learn/learn-comprendre-ssr-content.tsx`
 - `apps/web/src/components/learn/presidential-environmental-archive.tsx`
 - `apps/web/src/lib/learning/policies/environmental-policy-filtering.ts`
 - `apps/web/src/lib/learning/policies/environmental-policy-registry.ts`
@@ -27,6 +28,7 @@
 - **Incohérences de couleurs** : Aucune incohérence de couleur détectée avec la règle actuelle.
 - **Risque de conflit avec les couleurs existantes** : faible à moyen : le jaune doit rester lisible sans devenir pâle sur fond clair.
 - **Organisation pédagogique** : schéma observation/calcul/interprétation ; chiffres dérivés des sources existantes, sans progression fictive ; distinction pollution potentielle / eau consommée ; rapports AR6 datés et sourcés ; neuf limites planétaires selon Planetary Health Check 2026 avec statuts catégoriels, non amplitudes physiques ; 17 ODD avec cibles et indicateurs ; galerie artistique avec sources. Les espaces de chargement ne conservent pas de hauteur minimale après chargement. Aucune nouvelle donnée métier, nouvelle règle de progression ou publication éditoriale automatique.
+- La carte dépliable sur les mégots qualifie les études sur la toxicité aquatique, la nicotine dans les sols et les microplastiques de filtres. Elle expose leurs limites, sans coefficient général de toxicité ou de biodiversité, sans estimation d'eau réellement dépolluée et sans transfert de facteur aux sachets de nicotine. Le proxy hydrique demeure distinct de la consommation d'eau ACV.
 - **Textes à conserver** :
 - Titre de module
 - résumés
