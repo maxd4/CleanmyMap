@@ -160,6 +160,25 @@ SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
   "public.mutate_action_attendance_team_composition",
   "public.sync_action_attendance_planned_slot_group",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-organizer-atomic-mutations.pgtap.sql", [
+  "public.action_organizer_mutation_audit",
+  "public.mutate_action_organizer",
+  "public.set_action_attendance_entry_forecast_coorganizer",
+  "public.action_form_editors",
+  "public.action_attendance_entry_audit",
+  "public.action_attendance_entries",
+  "public.action_field_role_assignments",
+  "public.action_organizers",
+  "public.mutate_action_attendance_entry_coorganizer",
+  "public.link_action_attendance_entry_and_reconcile_coorganizer",
+]);
+SQL_PROOF_OBJECTS.set("e2e/action-organizer-mutation-concurrency.mjs", [
+  "public.action_organizer_mutation_audit",
+  "public.mutate_action_organizer",
+  "public.action_attendance_entry_audit",
+  "public.action_attendance_entries",
+  "public.mutate_action_attendance_entry_coorganizer",
+]);
 
 function normalizePath(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -1044,23 +1063,3 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
     process.exitCode = reportMainRejection(error);
   });
 }
-
-SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-organizer-atomic-mutations.pgtap.sql", [
-  "public.action_organizer_mutation_audit",
-  "public.mutate_action_organizer",
-  "public.set_action_attendance_entry_forecast_coorganizer",
-  "public.action_form_editors",
-  "public.action_attendance_entry_audit",
-  "public.action_attendance_entries",
-  "public.action_field_role_assignments",
-  "public.action_organizers",
-  "public.mutate_action_attendance_entry_coorganizer",
-  "public.link_action_attendance_entry_and_reconcile_coorganizer",
-]);
-SQL_PROOF_OBJECTS.set("e2e/action-organizer-mutation-concurrency.mjs", [
-  "public.action_organizer_mutation_audit",
-  "public.mutate_action_organizer",
-  "public.action_attendance_entry_audit",
-  "public.action_attendance_entries",
-  "public.mutate_action_attendance_entry_coorganizer",
-]);

@@ -132,10 +132,10 @@ précise les mécanismes propres aux scripts et hooks.
   candidat comprend uniquement des modifications réelles attestées. Ne pas
   prétendre contrôler les écritures d'éditeurs externes.
 - Avant toute récupération de hunks staged non attribués, y compris ceux créés
-  avant l’intention préalable, le publisher écrit et vérifie sous le registre
-  existant une copie immuable de l’index brut, du patch `--binary --full-index`
+  avant l'intention préalable, le publisher écrit et vérifie sous le registre
+  existant une copie immuable de l'index brut, du patch `--binary --full-index`
   et des octets/modes worktree des chemins qui recouvrent le candidat. Une
-  évolution de l’index pendant la capture invalide l’opération. Le reçu porte
+  évolution de l'index pendant la capture invalide l'opération. Le reçu porte
   `UNKNOWN_PREEXISTING` et ne vaut jamais attribution ni preuve que le writer
   est inactif. La reprise autonome utilise seulement ce reçu vérifié et une
   réapplication sans conflit; sinon le candidat dépendant reste isolé, les
@@ -481,3 +481,48 @@ hook, le publisher canonique ou la CI.
 ```bash
 node --test scripts/ci/select-e2e-sql-plan.test.mjs
 ```
+
+## Récupération exceptionnelle d'une chaîne locale non publiable
+
+La reconstruction d'historique est autorisée uniquement pour une chaîne
+strictement non publiée dont chaque contribution est démontrée par une
+intention pré-commit enregistrée et dont la base est `origin/main`. Le mécanisme
+exécutable canonique est `npm run recover:unpublished-chain -- --manifest=<json>`
+(`--dry-run` pour l'inspection sans écriture de référence ni de provenance).
+Le manifeste d'entrée énumère la base distante attendue, le `HEAD` local attendu,
+et les SHA/intention d'origine des commits dans leur ordre parent-enfant.
+
+Avant toute reconstruction, le mécanisme prend le verrou de finalisation et le
+verrou exclusif de l'index. Il refuse une branche autre que `main`, une chaîne
+non linéaire, un `HEAD` ou `origin/main` mouvant, une intention absente ou
+ambiguë, un patch dont les chemins diffèrent de l'intention, ou un conflit au
+replay. Il écrit sous `.git/cleanmymap-commit-attribution/unpublished-chain-recoveries/`
+un backup vérifiable comprenant les commits d'origine par ref dédiée, les
+intentions, attestations, patches binaires, l'index brut, patches staged et
+worktree, ainsi que les octets et modes des entrées locales affectées. Le
+manifeste et les empreintes des payloads sont vérifiés avant poursuite; ce
+répertoire Git commun est hors de la rétention des artefacts de validation.
+
+Chaque commit reconstruit reçoit une nouvelle intention avant sa création et
+un trailer valide avant attestation. Une intention historique exactement
+enregistrée peut prouver un patch préparé sur un ancêtre plus ancien seulement
+si cet ancêtre est vérifié, les chemins correspondent au commit d'origine et
+le patch s'applique sans conflit sur le parent réel et produit exactement le
+tree du commit d'origine. Si le tree de l'intention correspond au commit mais
+que son patch depuis l'ancêtre contient des changements déjà hérités, seule la
+delta parent/tree réellement portée par le commit peut être rejouée, et
+uniquement si ses chemins sont exactement ceux de l'intention; les deux patches
+sont sauvegardés et qualifiés séparément. Les attestations anciennes
+divergentes sont préservées comme données historiques mais ne sont pas acceptées
+comme preuve.
+Le mécanisme vérifie l'équivalence du tree final, l'empreinte inchangée de
+l'index/worktree, et la stabilité de `origin/main`, puis met à jour `main` par
+`update-ref` avec l'ancien SHA comme valeur attendue. Une interruption avant
+cette comparaison laisse `main` intact et conserve le backup pour diagnostic.
+
+Cette exception ne s'applique jamais à un commit déjà contenu dans
+`origin/main`; aucun push forcé, amend, rebase distant, trailer fabriqué,
+attestation rétroactive ou contournement du publisher n'est permis. Après
+récupération, les validations applicables sont réexécutées et la publication
+reste exclusivement `npm run publish:main`, qui revalide les attestations et
+le fast-forward.

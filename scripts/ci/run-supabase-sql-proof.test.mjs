@@ -240,15 +240,15 @@ test("action attendance teams pgTAP plan matches its assertion count", () => {
   assertPgTapPlanMatchesAssertions(sql, "action attendance teams");
 });
 
-test("attendance ordinal and demographic regression pgTAP plan matches its assertions", () => {
-  const path = new URL("../../apps/web/supabase/tests/action-attendance-ordinal-composition-regression.pgtap.sql", import.meta.url);
-  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "attendance ordinal composition regression");
-});
-
 test("action attendance team composition pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "action attendance team composition");
+});
+
+test("attendance ordinal and demographic regression pgTAP plan matches its assertions", () => {
+  const path = new URL("../../apps/web/supabase/tests/action-attendance-ordinal-composition-regression.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "attendance ordinal composition regression");
 });
 
 test("attendance and organizer introspection assertions use pgTAP assertion functions directly", () => {
