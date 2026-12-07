@@ -21,7 +21,9 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await page.getByRole("button", { name: "Calculer sans compte" }).click();
   await expect(page.getByRole("button", { name: "Enregistrer mon scénario" })).toBeVisible();
   await page.getByRole("button", { name: "Enregistrer mon scénario" }).click();
-  await expect(page.getByRole("status")).toContainText("Scénario enregistré");
+  await expect(page.getByText("Scénario enregistré dans votre espace privé comme activité déclarée.", { exact: true })).toBeVisible();
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
   let item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
   await expect(item).toContainText("Active");
 
@@ -49,7 +51,7 @@ test("authenticated user saves, edits, excludes, reactivates and deletes only pe
   await page.getByLabel("Tokens de sortie visibles").fill("5000");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer dans mon espace privé" }).click();
-  await expect(page.getByRole("status")).toContainText("Déclaration enregistrée");
+  await expect(page.getByText("Déclaration enregistrée dans votre espace privé.", { exact: true })).toBeVisible();
   const item = page.getByTestId("personal-ai-declaration-row").first();
   await expect(item).toBeVisible();
 
@@ -57,7 +59,7 @@ test("authenticated user saves, edits, excludes, reactivates and deletes only pe
   await page.getByLabel("Tokens d’entrée déclarés").fill("43000");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await page.getByRole("button", { name: "Enregistrer la modification" }).click();
-  await expect(page.getByRole("status")).toContainText("Déclaration enregistrée");
+  await expect(page.getByText("Déclaration enregistrée dans votre espace privé.", { exact: true })).toBeVisible();
 
   const updatedItem = page.getByTestId("personal-ai-declaration-row").first();
   await updatedItem.getByRole("button", { name: "Exclure" }).click();
