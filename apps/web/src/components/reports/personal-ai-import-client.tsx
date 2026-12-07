@@ -60,7 +60,7 @@ export function PersonalAiImportClient() {
     const declaration = item.row.declaration;
     return [{
       id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : `${item.row.metadata.provider} API`,
-      model: declaration.modelCanonical ?? declaration.modelRaw, profile: "U2",
+      model: declaration.modelCanonical ?? declaration.modelRaw, profile: "ALL_SCENARIOS",
       period: declaration.periodStartUtc && declaration.periodEndUtc ? `${declaration.periodStartUtc} – ${declaration.periodEndUtc}` : "Période inconnue/partielle",
       volume: declaration.tokens.logicalTotal, status: "DOCUMENTED",
       provenance: `Export fournisseur (${declaration.sourceVersion ?? "version de source inconnue"}; ${item.row.metadata.granularity}; ${item.row.metadata.completeness})`,

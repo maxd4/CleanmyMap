@@ -5,7 +5,7 @@ export type PersonalAiUsageSegment = {
   id: string;
   platform: string;
   model: string | null;
-  profile: "U1" | "U2" | "U3";
+  profile: "ALL_SCENARIOS";
   period: string;
   volume: number | null;
   status: "DOCUMENTED" | "DECLARED" | "ESTIMATED";
@@ -26,8 +26,8 @@ export type PersonalAiUsageCoverage = {
 };
 
 export const HISTORICAL_CLEANMYMAP_USAGE: readonly PersonalAiUsageSegment[] = [
-  { id: "codex-declared", platform: "Codex", model: null, profile: "U2", period: "Historique; période exacte inconnue", volume: 15_000_000_000, status: "DECLARED", provenance: "Déclaration historique CleanMyMap", uncertainty: "Déclaré, non vérifié par compteur exhaustif" },
-  { id: "chatgpt-estimated", platform: "ChatGPT", model: null, profile: "U2", period: "Historique; période exacte inconnue", volume: 5_000_000_000, status: "ESTIMATED", provenance: "Hypothèse GPT-6.2 Sol, raisonnement élevé, 2026-12-04", uncertainty: "Hypothèse illustrative; modèles et ventilation non établis" },
+  { id: "codex-declared", platform: "Codex", model: null, profile: "ALL_SCENARIOS", period: "Historique; période exacte inconnue", volume: 15_000_000_000, status: "DECLARED", provenance: "Déclaration historique CleanMyMap", uncertainty: "Déclaré, non vérifié par compteur exhaustif" },
+  { id: "chatgpt-estimated", platform: "ChatGPT", model: null, profile: "ALL_SCENARIOS", period: "Historique; période exacte inconnue", volume: 5_000_000_000, status: "ESTIMATED", provenance: "Hypothèse GPT-6.2 Sol, raisonnement élevé, 2026-12-04", uncertainty: "Hypothèse illustrative; modèles et ventilation non établis" },
 ];
 
 function sumKnown(values: readonly (number | null)[]): number | null {

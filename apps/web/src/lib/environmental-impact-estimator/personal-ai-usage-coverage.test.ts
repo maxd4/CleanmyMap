@@ -4,9 +4,9 @@ import { calculatePersonalAiUsageCoverage, historicalCleanMyMapCoverage } from "
 describe("personal AI usage coverage", () => {
   it("keeps provider-recorded, declared and estimated volumes distinct and unknown physical gaps explicit", () => {
     const result = calculatePersonalAiUsageCoverage([
-      { id: "record", platform: "OpenAI API", model: null, profile: "U2", period: "2026-01", volume: 100, status: "DOCUMENTED", provenance: "export", uncertainty: "scope partiel" },
-      { id: "decl", platform: "Codex", model: null, profile: "U2", period: "2026-01", volume: 20, status: "DECLARED", provenance: "user", uncertainty: "non mesuré" },
-      { id: "est", platform: "ChatGPT", model: null, profile: "U2", period: "2026-01", volume: 10, status: "ESTIMATED", provenance: "hypothesis", uncertainty: "high" },
+      { id: "record", platform: "OpenAI API", model: null, profile: "ALL_SCENARIOS", period: "2026-01", volume: 100, status: "DOCUMENTED", provenance: "export", uncertainty: "scope partiel" },
+      { id: "decl", platform: "Codex", model: null, profile: "ALL_SCENARIOS", period: "2026-01", volume: 20, status: "DECLARED", provenance: "user", uncertainty: "non mesuré" },
+      { id: "est", platform: "ChatGPT", model: null, profile: "ALL_SCENARIOS", period: "2026-01", volume: 10, status: "ESTIMATED", provenance: "hypothesis", uncertainty: "high" },
     ]);
     expect(result.documentedTokens).toBe(100);
     expect(result.declaredTokens).toBe(20);
