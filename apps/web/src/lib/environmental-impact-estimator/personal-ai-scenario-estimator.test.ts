@@ -191,6 +191,43 @@ describe("personal-ai-scenario-estimator", () => {
     }
   });
 
+  it("keeps unknown per-request input unknown while qualifying a reconstructed profile as hypothetical", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: {
+        modelId: "mistralai/mixtral-8x22b-instruct",
+        textUsage: { outputTokens: 1_000, granularity: "PER_REQUEST" },
+        requestCount: 1,
+        region: "FR",
+      },
+    });
+
+    expect(result.cases).toHaveLength(3);
+    for (const scenario of result.cases) {
+      expect(scenario.usageProfile.qualification).toBe("ASSUMPTION");
+      expect(scenario.usageProfile.profiles).toHaveLength(1);
+      expect(scenario.usageProfile.profiles[0]).toMatchObject({ count: 1, outputTokens: 1_000 });
+      expect(scenario.usageProfile.profiles[0]!.inputTokens).toBeGreaterThan(0);
+      expect(scenario.results.central.scientificTrace.usage).toMatchObject({
+        totalTokens: null,
+        inputTokens: null,
+        outputTokens: 1_000,
+        aggregation: { qualification: "ASSUMPTION", outputTokens: 1_000 },
+      });
+      expect(scenario.results.central.scientificTrace.usage.aggregation?.inputTokens).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not infer an absent counter as zero from an observed zero in the other counter", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: { modelId: "openai/gpt-6-luna", textUsage: { inputTokens: 0 }, region: "UNKNOWN" },
+    });
+    const usage = result.cases[0]!.results.central.scientificTrace.usage;
+    expect(usage.inputTokens).toBe(0);
+    expect(usage.outputTokens).toBeNull();
+    expect(usage.totalTokens).toBeNull();
+    expect(result.cases[0]!.usageProfile.profiles).toEqual([]);
+  });
+
   it("recomputes market-based disclosure from aggregate site energy and preserves multimodal coverage", () => {
     const result = estimatePersonalAiScenarioMatrix({
       input: {

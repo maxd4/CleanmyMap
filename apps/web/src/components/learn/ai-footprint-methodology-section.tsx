@@ -97,7 +97,7 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
       </div>
       <p className="mt-3 text-xs text-slate-600">{labels.source} {matrix?.nativeReasoningSetting ? (fr ? "L’effort natif est documenté et n’applique aucun multiplicateur énergétique." : "Native effort is documented and applies no energy multiplier.") : ""}</p>
       {matrixResult.error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{matrixResult.error}</p> : null}
-      {matrix && selectedScenario && <PersonalAiScenarioResults matrix={matrix} selectedProfileId={profileId} onProfileChange={setProfileId} />}
+      {matrix && selectedScenario && <PersonalAiScenarioResults matrix={matrix} selectedProfileId={profileId} onProfileChange={setProfileId} isFrench={fr} />}
       <ul aria-label={fr ? "Sources du scénario" : "Scenario sources"} className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-rose-700">
         <li><a href="https://analysesetdonnees.rte-france.com/bilan-electrique-2025/emissions" target="_blank" rel="noreferrer" className="underline underline-offset-4">RTE 2025</a></li>
         <li><a href="https://www.epa.gov/egrid" target="_blank" rel="noreferrer" className="underline underline-offset-4">EPA eGRID</a></li>

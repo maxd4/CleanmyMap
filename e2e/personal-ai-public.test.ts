@@ -81,10 +81,15 @@ test("resolves an exact EcoLogits model and carries its estimate into the V2 col
   await page.getByLabel("Granularité").selectOption("PER_REQUEST");
   await page.getByLabel("Tokens d’entrée déclarés").fill("10000");
   await page.getByLabel("Tokens de sortie visibles").fill("1000");
+  await page.getByLabel("Total sortie déclaré").fill("1000");
+  await page.getByLabel("Relation du raisonnement").selectOption("INCLUDED");
   await page.getByLabel("Nombre de requêtes déclaré").fill("1");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
-  await expect(page.getByText("Architecture exacte EcoLogits")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
+  await page.getByText("Hypothèses et méthode de calcul", { exact: true }).first().click();
+  await page.getByText("Trace structurée complète", { exact: true }).first().click();
+  await expect(page.locator("pre").filter({ hasText: '"method": "ECOLOGITS_DOCUMENTED_ARCHITECTURE"' }).first()).toBeVisible();
+  await expect(page.locator("pre").filter({ hasText: '"id": "ecologits-official-dag"' }).first()).toBeVisible();
 
   await page.locator('select:has(option[value="draft"])').selectOption("draft");
   await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();

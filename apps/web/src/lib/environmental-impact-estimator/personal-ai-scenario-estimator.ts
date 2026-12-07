@@ -139,55 +139,73 @@ function cohortProfiles(
 function targetUsageProfiles(input: PersonalAiFootprintInput): readonly ScenarioUsageProfile[] {
   const usage = input.textUsage;
   if (!usage) return [];
-  const inputTotal = usage.inputTokens ?? undefined;
-  const outputTotal = usage.outputTokens ?? undefined;
-  const total = usage.totalTokens ?? ((inputTotal ?? 0) + (outputTotal ?? 0));
-  if (!total) return [{ id: "OBSERVED_RECONSTRUCTION", qualification: "OBSERVED", profiles: [{ count: 1, inputTokens: 0, outputTokens: 0 }] }];
+  const inputTotal = typeof usage.inputTokens === "number" ? usage.inputTokens : undefined;
+  const outputTotal = typeof usage.outputTokens === "number" ? usage.outputTokens : undefined;
+  const declaredTotal = typeof usage.totalTokens === "number" ? usage.totalTokens : undefined;
+  const hasDirectionalCounters = inputTotal !== undefined && outputTotal !== undefined;
+  const total = declaredTotal ?? (hasDirectionalCounters ? inputTotal + outputTotal : undefined);
+  if (total === undefined && inputTotal === undefined && outputTotal === undefined) return [];
+  if (total !== undefined && hasDirectionalCounters && inputTotal + outputTotal !== total) {
+    throw new Error("Les tokens d'entrée et de sortie ne reconstituent pas le total déclaré.");
+  }
+  if (total === undefined && ((inputTotal === 0 && outputTotal === undefined) || (outputTotal === 0 && inputTotal === undefined))) {
+    return [];
+  }
 
-  const isPerRequest = usage.granularity === "PER_REQUEST" && (input.requestCount ?? 1) === 1 && outputTotal !== undefined;
-  if (isPerRequest) {
+  const cachedTotal = typeof usage.cachedTokens === "number" ? usage.cachedTokens : undefined;
+  const reasoningTotal = typeof usage.reasoningTokensIncluded === "number" ? usage.reasoningTokensIncluded : undefined;
+  const requestCount = typeof input.requestCount === "number" ? input.requestCount : undefined;
+  const isPerRequest = usage.granularity === "PER_REQUEST" && (requestCount ?? 1) === 1 && hasDirectionalCounters;
+  if (isPerRequest && cachedTotal !== undefined && reasoningTotal !== undefined) {
     return [{
       id: "OBSERVED_RECONSTRUCTION",
       qualification: "OBSERVED",
       profiles: [{
         count: 1,
-        inputTokens: inputTotal ?? 0,
+        inputTokens: inputTotal!,
         outputTokens: outputTotal!,
-        ...(usage.cachedTokens === undefined ? {} : { cachedTokens: usage.cachedTokens ?? 0 }),
-        ...(usage.reasoningTokensIncluded === undefined ? {} : { reasoningTokensIncluded: usage.reasoningTokensIncluded ?? 0 }),
+        cachedTokens: cachedTotal,
+        reasoningTokensIncluded: reasoningTotal,
       }],
     }];
   }
 
-  if (input.requestCount && inputTotal !== undefined && outputTotal !== undefined) {
+  if (requestCount && hasDirectionalCounters && cachedTotal !== undefined && reasoningTotal !== undefined) {
     return [{
       id: "OBSERVED_RECONSTRUCTION",
       qualification: "ASSUMPTION",
-      profiles: cohortProfiles(input.requestCount, inputTotal, outputTotal, usage.cachedTokens ?? undefined, usage.reasoningTokensIncluded ?? undefined),
+      profiles: cohortProfiles(requestCount, inputTotal!, outputTotal!, cachedTotal, reasoningTotal),
     }];
   }
 
   return DEFAULT_USAGE_PROFILES.map((profile) => {
-    const requestCount = input.requestCount ?? Math.max(1, Math.round(total / (profile.input + profile.output)));
-    let targetInput = inputTotal;
-    let targetOutput = outputTotal;
-    if (targetInput === undefined && targetOutput === undefined) {
-      targetInput = Math.floor(total * profile.input / (profile.input + profile.output));
-      targetOutput = total - targetInput;
-    } else if (targetInput === undefined) targetInput = total - (targetOutput ?? 0);
-    else if (targetOutput === undefined) targetOutput = total - targetInput;
-    if (targetInput! + targetOutput! !== total) {
+    let profileInput = inputTotal;
+    let profileOutput = outputTotal;
+    if (total !== undefined) {
+      if (profileInput === undefined && profileOutput === undefined) {
+        profileInput = Math.floor(total * profile.input / (profile.input + profile.output));
+        profileOutput = total - profileInput;
+      } else if (profileInput === undefined) profileInput = total - profileOutput!;
+      else if (profileOutput === undefined) profileOutput = total - profileInput;
+    } else if (profileInput === undefined) {
+      profileInput = Math.round(profileOutput! * profile.input / profile.output);
+    } else if (profileOutput === undefined) {
+      profileOutput = Math.round(profileInput * profile.output / profile.input);
+    }
+    const profileTotal = profileInput! + profileOutput!;
+    const count = requestCount ?? (isPerRequest ? 1 : Math.max(1, Math.round(profileTotal / (profile.input + profile.output))));
+    if (total !== undefined && profileTotal !== total) {
       throw new Error("Les tokens d'entrée et de sortie ne reconstituent pas le total déclaré.");
     }
     return {
       id: profile.id,
       qualification: "ASSUMPTION" as const,
       profiles: cohortProfiles(
-        requestCount,
-        targetInput!,
-        targetOutput!,
-        usage.cachedTokens === undefined ? Math.min(targetInput!, Math.floor(requestCount * profile.cached)) : usage.cachedTokens ?? 0,
-        usage.reasoningTokensIncluded === undefined ? Math.min(targetOutput!, Math.floor(requestCount * profile.reasoning)) : usage.reasoningTokensIncluded ?? 0,
+        count,
+        profileInput!,
+        profileOutput!,
+        cachedTotal ?? Math.min(profileInput!, Math.floor(count * profile.cached)),
+        reasoningTotal ?? Math.min(profileOutput!, Math.floor(count * profile.reasoning)),
       ),
     };
   });

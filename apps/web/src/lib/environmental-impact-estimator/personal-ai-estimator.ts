@@ -296,8 +296,8 @@ function resolveTextActivityTokens(input: PersonalAiFootprintInput, notes: strin
   const textInput = input.textUsage;
   const textTokens = typeof textInput?.totalTokens === "number"
     ? textInput.totalTokens
-    : typeof textInput?.inputTokens === "number" || typeof textInput?.outputTokens === "number"
-      ? (textInput.inputTokens ?? 0) + (textInput.outputTokens ?? 0)
+    : typeof textInput?.inputTokens === "number" && typeof textInput?.outputTokens === "number"
+      ? textInput.inputTokens + textInput.outputTokens
       : null;
   if (typeof textInput?.reasoningTokensIncluded === "number" && textInput.reasoningTokensIncluded > 0) {
     notes.push(`${textInput.reasoningTokensIncluded} tokens de raisonnement inclus dans le volume de génération (aucun surcoût multiplicateur arbitraire).`);

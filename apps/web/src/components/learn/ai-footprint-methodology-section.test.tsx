@@ -25,6 +25,9 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("My AI footprint: reference scenario");
     expect(markup).toContain("Illustrative waste and cigarette-butt collection goals");
     expect(markup).toContain("Unknown region");
+    expect(markup).toContain("Environmental footprint of your AI use");
+    expect(markup).toContain("Operational emissions");
+    expect(markup).toContain("CleanMyMap generic fallback");
     expect(markup).toContain("Net water consumed under LCA");
     expect(markup).toContain("not a measured volume remediated");
     expect(markup).toContain("never a water-savings target");
