@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { canonicalAgentFiles, validateAgentGovernance } from "./check-agent-governance.mjs";
+import { canonicalAgentFiles, hasExplicitGlobalWorktreePublicationAuthorization, validateAgentGovernance } from "./check-agent-governance.mjs";
 import { createFilesystemRepositoryView } from "./repository-view.mjs";
 
 function createValidFixture() {
@@ -72,6 +72,24 @@ function runCheck(script, cwd) {
 }
 
 describe("AGENTS hierarchy governance", () => {
+  it("recognizes the global publication rule in the actual AGENTS.md across equivalent inventory wording", () => {
+    const actualAgents = fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8");
+    assert.equal(hasExplicitGlobalWorktreePublicationAuthorization(actualAgents), true);
+    const alternateWording = actualAgents.replace(/Après\s+inventaire et inspection/i, "Inventorier   et\ninspecter");
+    assert.notEqual(alternateWording, actualAgents, "the alternative wording must replace the actual policy phrase");
+    assert.equal(
+      hasExplicitGlobalWorktreePublicationAuthorization(alternateWording),
+      true,
+    );
+  });
+
+  it("rejects the actual AGENTS.md when the global publication inventory safeguard is removed", () => {
+    const actualAgents = fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8");
+    const weakened = actualAgents.replace(/Après\s+inventaire et inspection/i, "sans examiner les hunks");
+    assert.notEqual(weakened, actualAgents, "the regression mutation must match the current root policy wording");
+    assert.equal(hasExplicitGlobalWorktreePublicationAuthorization(weakened), false);
+  });
+
   it("accepts the canonical eleven-file hierarchy", () => {
     const fixture = createValidFixture();
     try {

@@ -18,6 +18,11 @@ export const canonicalAgentFiles = Object.freeze([
   "e2e/AGENTS.md",
 ]);
 
+export function hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText) {
+  const normalized = String(rootPolicyText).replace(/\s+/g, " ");
+  return /demande explicite[^.]{0,80}(?:publier tout le worktree|publication globale)[\s\S]{0,220}autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt[\s\S]{0,120}(?:après inventaire et inspection|inventorier et inspecter)/i.test(normalized);
+}
+
 const forbiddenAgentFiles = new Set([
   "documentation/pages_site/AGENTS.md",
   "supabase/AGENTS.md",
@@ -138,7 +143,6 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ["all reconciliation triggers", /à l'ouverture de chaque session,[\s\S]{0,180}avant tout commit,[\s\S]{0,220}après tout échec du publisher et à la clôture du lot/i],
     ["publish every eligible queued commit", /publier immédiatement tous les commits en attente éligibles/i],
     ["no foreign uncommitted integration during reconciliation", /ne jamais intégrer les modifications non committées étrangères à cette procédure/i],
-    ["explicit global worktree publication authorization", /demande explicite[^.]{0,80}(?:publier tout le worktree|publication globale)[\s\S]{0,220}autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt[\s\S]{0,120}après inventaire et inspection/i],
     ["fresh authentic pre-commit intent for manual changes", /nouvelle intention authentique[^.]{0,400}avant le commit[\s\S]{0,300}ne confère aucune attribution historique|ne confère aucune attribution historique[\s\S]{0,400}nouvelle intention authentique[^.]{0,400}avant le commit/i],
     ["candidate documents retain non-current status on publication", /documents `CANDIDAT` et `PLAN`[^.]{0,180}ne les valide pas et ne les promeut pas en `CURRENT`/i],
     ["isolated index and multi-writer controls preserved for global publication", /index isolé[\s\S]{0,400}contrôles multi-writer, sécurité et publication/i],
@@ -163,6 +167,9 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ["progressive independent lots", /publier progressivement les lots indépendants cohérents/i],
     ["concrete obstacle for partial closure", /clôture partielle exige un obstacle concret,[\s\S]{0,100}démontré et non résoluble/i],
   ];
+  if (!hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText)) {
+    findings.push("AGENTS.md: required universal contract is missing or weakened: explicit global worktree publication authorization.");
+  }
   for (const [label, pattern] of requiredUniversalContracts) {
     if (!pattern.test(rootPolicyText)) findings.push(`AGENTS.md: required universal contract is missing or weakened: ${label}.`);
   }
