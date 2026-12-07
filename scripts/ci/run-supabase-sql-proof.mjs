@@ -265,6 +265,17 @@ function proofMissingFunction(value) {
   return name ? { missingFunction: name.replace(/\s+/g, " ").trim().toLowerCase() } : {};
 }
 
+export function mergeSqlProofDiagnosticFailure(primaryFailure, diagnosticResult) {
+  if (proofMissingFunction(diagnosticResult?.output).missingFunction === "plan(integer)") return primaryFailure;
+  return {
+    ...classifyProofFailure(diagnosticResult),
+    ...proofPhase(diagnosticResult?.output),
+    ...proofMissingFunction(diagnosticResult?.output),
+    ...proofLocation(diagnosticResult?.output),
+    ...primaryFailure,
+  };
+}
+
 function pgTapFailureAssertions(value) {
   const numbers = [...String(value ?? "").matchAll(/^\s*not ok\s+(\d+)\b/gim)]
     .map((match) => Number(match[1]))
@@ -799,11 +810,12 @@ export function attestProofResult(record, result, validate) {
     record.status = "INTEGRATION_PROOF";
     record.outcome = "FAIL";
     const failure = classifyProofFailure({ ...result, diagnostic: sanitizeProofFailureExcerpt(result.output) });
-    record.failure = { ...failure, ...proofPhase(result.output), ...proofLocation(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
+    record.failure = { ...failure, ...proofPhase(result.output), ...proofLocation(result.output), ...proofConstraint(result.output), ...proofErrorCode(result.output), ...proofRoutine(result.output), ...proofMissingFunction(result.output), ...proofExpectedErrorAssertion(result.output), ...(record.category === "PGTAP" ? { ...pgTapFailureAssertions(result.output), ...proofComparisonValues(result.output) } : {}) };
     if (record.category === "PGTAP") record.counts = pgTapCounts(result.output, record.expectedAssertions ?? null);
     const phase = proofPhase(result.output).phase;
     const location = proofLocation(result.output);
-    record.reason = `step=${record.category ?? "SQL_PROOF"}; command exited with ${result.code}${result.signal ? ` (${result.signal})` : ""}${result.timedOut ? "; timeout=true" : ""}${result.outputTruncated ? "; output_truncated=true" : ""}; category=${failure.category}; origin=${failure.origin}${failure.sqlstate ? `; sqlstate=${failure.sqlstate}` : ""}${phase ? `; phase=${phase}` : ""}${location.position ? `; position=${location.position}` : ""}${location.internalPosition ? `; internal_position=${location.internalPosition}` : ""}${location.line ? `; line=${location.line}` : ""}${location.functionLine ? `; function_line=${location.functionLine}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(result.output)}`;
+    const missingFunction = proofMissingFunction(result.output).missingFunction;
+    record.reason = `step=${record.category ?? "SQL_PROOF"}; command exited with ${result.code}${result.signal ? ` (${result.signal})` : ""}${result.timedOut ? "; timeout=true" : ""}${result.outputTruncated ? "; output_truncated=true" : ""}; category=${failure.category}; origin=${failure.origin}${failure.sqlstate ? `; sqlstate=${failure.sqlstate}` : ""}${phase ? `; phase=${phase}` : ""}${location.position ? `; position=${location.position}` : ""}${location.internalPosition ? `; internal_position=${location.internalPosition}` : ""}${location.line ? `; line=${location.line}` : ""}${location.functionLine ? `; function_line=${location.functionLine}` : ""}${missingFunction ? `; missing_function=${missingFunction}` : ""}; diagnostic=${sanitizeProofFailureExcerpt(result.output)}`;
     throw new Error(record.reason);
   }
   try {
@@ -870,13 +882,7 @@ async function runProof(record, command, args, validate, commandRunner = runComm
         ], { env: diagnosticEnvironment, logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
         if (diagnostic.code !== 0) {
           const safeDiagnostic = sanitizeProofFailureExcerpt(diagnostic.output);
-          record.failure = {
-            ...record.failure,
-            ...classifyProofFailure({ ...diagnostic, diagnostic: safeDiagnostic }),
-            ...proofPhase(diagnostic.output),
-            ...proofMissingFunction(diagnostic.output),
-            ...proofLocation(diagnostic.output),
-          };
+          record.failure = mergeSqlProofDiagnosticFailure(record.failure, { ...diagnostic, diagnostic: safeDiagnostic });
           record.reason = `${record.reason}; diagnostic_replay=${safeDiagnostic}`;
         }
       } catch {

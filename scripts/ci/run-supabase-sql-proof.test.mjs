@@ -10,6 +10,7 @@ import {
   main,
   parsePgTapOutput,
   reportMainRejection,
+  mergeSqlProofDiagnosticFailure,
   runSupabaseSqlProof,
   runCommand,
   assertEphemeralSupabaseTestEnvironment,
@@ -283,6 +284,25 @@ test("SQL failure diagnostics retain SQLSTATE and numeric source location withou
   assert.doesNotMatch(excerpt, /confidential|private query parameters|SQL statement/);
   const missingFunction = sanitizeProofFailureExcerpt("psql:attendance.pgtap.sql:42: ERROR: 42883: function public.fixture_rpc(uuid, text) does not exist");
   assert.match(missingFunction, /SQLSTATE=42883 MISSING_FUNCTION=public\.fixture_rpc\(uuid, text\) SOURCE_LINE=42/);
+});
+
+test("SQL proof diagnostics preserve the primary failure when psql replay cannot resolve pgTAP plan", () => {
+  const primary = { category: "UNCAUGHT_SQL_ERROR", origin: "POSTGRESQL", sqlstate: "23503", contextRoutine: "spogomi_enforce_team_capacity" };
+  const merged = mergeSqlProofDiagnosticFailure(primary, {
+    code: 3,
+    output: "ERROR: 42883: function plan(integer) does not exist\\nLINE 2: select plan(25);",
+  });
+  assert.equal(merged, primary);
+});
+
+test("primary pg_prove errors retain safely parsed missing-function metadata", () => {
+  const record = { category: "PGTAP", path: "example.pgtap.sql", expectedAssertions: 1 };
+  assert.throws(() => attestProofResult(record, {
+    code: 1,
+    output: "ERROR: 42883: function public.fixture_rpc(uuid) does not exist\\nLINE 8: select public.fixture_rpc(null);",
+  }, () => null));
+  assert.equal(record.failure.missingFunction, "public.fixture_rpc(uuid)");
+  assert.doesNotMatch(JSON.stringify(record.failure), /fixture_rpc\(null\)/);
 });
 
 test("action organizer types pgTAP plan matches its assertion count", () => {
