@@ -86,7 +86,11 @@ update attendance_retention_fixture as fixture set team_id =
   ((public.mutate_action_attendance_team(fixture.expired_action_id, 'organizer-a', '44444444-4444-4444-8444-444444449004', 'team_create', null, null, null, '[]'::jsonb, '{"name":"Équipe privée"}'::jsonb)->'teams'->0->'team'->>'id')::uuid);
 select public.mutate_action_attendance_team(expired_action_id, 'organizer-a', '44444444-4444-4444-8444-444444449005', 'member_assign', null, (select free_entry_id from attendance_retention_fixture), (select team_id from attendance_retention_fixture), jsonb_build_array(jsonb_build_object('teamId', (select team_id from attendance_retention_fixture), 'revision', 1)), '{}'::jsonb)
 from attendance_retention_fixture;
-select public.mutate_action_attendance_team(expired_action_id, 'organizer-a', '44444444-4444-4444-8444-444444449006', 'leader_set', (select team_id from attendance_retention_fixture), null, null, jsonb_build_array(jsonb_build_object('teamId', (select team_id from attendance_retention_fixture), 'revision', 2)), jsonb_build_object('leaderEntryId', (select free_entry_id from attendance_retention_fixture)::text))
+select public.set_action_attendance_team_member_leader(
+  expired_action_id, 'organizer-a', '44444444-4444-4444-8444-444444449006',
+  (select team_id from attendance_retention_fixture),
+  (select free_entry_id from attendance_retention_fixture), true, 2
+)
 from attendance_retention_fixture;
 
 select is((select expires_at from public.purge_expired_action_attendance_data((select expired_deadline from attendance_retention_fixture), true, 100, null) where action_id = (select expired_action_id from attendance_retention_fixture)), (select expired_deadline from attendance_retention_fixture), 'canonical event expiry is exactly 90 days after the event end');

@@ -10,6 +10,7 @@ do $$
 declare
   v_action_id uuid := gen_random_uuid();
   v_event_id uuid := gen_random_uuid();
+  v_division_id uuid;
   v_team_id uuid := gen_random_uuid();
   v_participant_id uuid := gen_random_uuid();
   v_category_id uuid := gen_random_uuid();
@@ -32,8 +33,9 @@ begin
     '{"casual":{"minMembers":1,"maxMembers":4}}'::jsonb
   );
   perform public.spogomi_ensure_parent_divisions(v_event_id, 'casual');
-  insert into public.spogomi_teams (id, event_id, team_number, public_name)
-  values (v_team_id, v_event_id, 1, 'Synthetic team');
+  select id into v_division_id from public.spogomi_divisions where event_id = v_event_id;
+  insert into public.spogomi_teams (id, event_id, division_id, team_number, public_name)
+  values (v_team_id, v_event_id, v_division_id, 1, 'Synthetic team');
   insert into public.spogomi_participants (
     id, event_id, team_id, external_reference, registration_status, attendance_status
   ) values (
@@ -219,6 +221,7 @@ do $$
 declare
   v_action_id uuid := gen_random_uuid();
   v_event_id uuid := gen_random_uuid();
+  v_division_id uuid;
   v_team_id uuid := gen_random_uuid();
   v_participant_id uuid := gen_random_uuid();
   v_category_id uuid := gen_random_uuid();
@@ -247,8 +250,9 @@ begin
     '{"rounding":{"decimals":0,"mode":"half_up"},"penalties":[],"eligibility":{"minimumPresentParticipants":1,"requiresAllCategories":false},"tiebreakers":["sporting_score"]}'::jsonb
   );
   perform public.spogomi_ensure_parent_divisions(v_event_id, 'casual');
-  insert into public.spogomi_teams (id, event_id, team_number, public_name, composition_state)
-  values (v_team_id, v_event_id, 1, 'Synthetic consolidation team', 'draft');
+  select id into v_division_id from public.spogomi_divisions where event_id = v_event_id;
+  insert into public.spogomi_teams (id, event_id, division_id, team_number, public_name, composition_state)
+  values (v_team_id, v_event_id, v_division_id, 1, 'Synthetic consolidation team', 'draft');
   insert into public.spogomi_participants (
     id, event_id, team_id, external_reference, registration_status, attendance_status
   ) values (

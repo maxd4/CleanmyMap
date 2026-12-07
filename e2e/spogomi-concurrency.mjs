@@ -99,7 +99,11 @@ async function createEvent(client, actionId, mode = "world_cup", regulation = {}
     await client.from("spogomi_events").update({ creation_state: "ready" }).eq("id", row.id),
     "mark synthetic event ready",
   );
-  return row;
+  const division = await must(
+    await client.from("spogomi_divisions").select("id").eq("event_id", row.id).single(),
+    "read synthetic event division",
+  );
+  return { ...row, divisionId: division.id };
 }
 
 async function configureCompleteDivisionRegulation(client, event, divisionId, regulation) {
@@ -244,7 +248,7 @@ async function teamPublicNameUniqueness() {
   const actionId = await createAction(sessionA);
   const event = await createEvent(sessionA, actionId);
   const initialTeam = await must(await sessionA.from("spogomi_teams").insert({
-    event_id: event.id, team_number: 1, public_name: `${marker} seed`, composition_state: "draft",
+    event_id: event.id, division_id: event.divisionId, team_number: 1, public_name: `${marker} seed`, composition_state: "draft",
   }).select("id, public_name").single(), "create public-name collision team");
   const rename = await sessionA.rpc("spogomi_rename_team_public_name", {
     p_event_id: event.id,
@@ -291,10 +295,10 @@ async function teamPublicNameUniqueness() {
   const normalizationActionId = await createAction(sessionA);
   const normalizationEvent = await createEvent(sessionA, normalizationActionId, "casual");
   const normalizationTeams = await must(await sessionA.from("spogomi_teams").insert([
-    { event_id: normalizationEvent.id, team_number: 1, public_name: "Équipe Cible", composition_state: "draft" },
-    { event_id: normalizationEvent.id, team_number: 2, public_name: "Autre", composition_state: "draft" },
-    { event_id: normalizationEvent.id, team_number: 3, public_name: "Café", composition_state: "draft" },
-    { event_id: normalizationEvent.id, team_number: 4, public_name: "Quatre", composition_state: "draft" },
+    { event_id: normalizationEvent.id, division_id: normalizationEvent.divisionId, team_number: 1, public_name: "Équipe Cible", composition_state: "draft" },
+    { event_id: normalizationEvent.id, division_id: normalizationEvent.divisionId, team_number: 2, public_name: "Autre", composition_state: "draft" },
+    { event_id: normalizationEvent.id, division_id: normalizationEvent.divisionId, team_number: 3, public_name: "Café", composition_state: "draft" },
+    { event_id: normalizationEvent.id, division_id: normalizationEvent.divisionId, team_number: 4, public_name: "Quatre", composition_state: "draft" },
   ]).select("id, team_number, public_name"), "create normalization teams");
   const spacingCaseCollision = await sessionA.rpc("spogomi_rename_team_public_name", {
     p_event_id: normalizationEvent.id,
@@ -319,8 +323,8 @@ async function teamPublicNameUniqueness() {
   const firstSharedEvent = await createEvent(sessionA, await createAction(sessionA), "casual");
   const secondSharedEvent = await createEvent(sessionA, await createAction(sessionA), "casual");
   const sharedTeams = await must(await sessionA.from("spogomi_teams").insert([
-    { event_id: firstSharedEvent.id, team_number: 1, public_name: sharedName, composition_state: "draft" },
-    { event_id: secondSharedEvent.id, team_number: 1, public_name: sharedName, composition_state: "draft" },
+    { event_id: firstSharedEvent.id, division_id: firstSharedEvent.divisionId, team_number: 1, public_name: sharedName, composition_state: "draft" },
+    { event_id: secondSharedEvent.id, division_id: secondSharedEvent.divisionId, team_number: 1, public_name: sharedName, composition_state: "draft" },
   ]).select("id, event_id, public_name"), "allow same public name across events");
   assert.equal(sharedTeams.length, 2, "the uniqueness scope must be one event");
 
@@ -351,7 +355,7 @@ async function concurrentMoveAndLock() {
   const actionId = await createAction(sessionA);
   const event = await createEvent(sessionA, actionId);
   const team = await must(await sessionA.from("spogomi_teams").insert({
-    event_id: event.id, team_number: 1, public_name: `${marker} team`, composition_state: "draft",
+    event_id: event.id, division_id: event.divisionId, team_number: 1, public_name: `${marker} team`, composition_state: "draft",
   }).select("id").single(), "create synthetic team");
   const rows = await participants(sessionA, event.id, 3, team.id);
   const expectedRevision = await currentRevision(sessionA, event.id);
