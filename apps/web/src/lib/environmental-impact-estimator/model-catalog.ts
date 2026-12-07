@@ -573,6 +573,16 @@ export type AiModelArchitectureReference =
       readonly evidence: "CONFLICTING_SOURCES";
       readonly source: string;
       readonly limitations: readonly string[];
+    }
+  | {
+      /** Selectable identity only; no architecture or EcoLogits match is asserted. */
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "SELECTION_ONLY";
+      readonly source: string;
+      readonly limitations: readonly string[];
     };
 
 export type AiModelArchitectureScenario = {
@@ -615,6 +625,10 @@ export const AI_MODEL_ARCHITECTURE_REFERENCES: readonly AiModelArchitectureRefer
   { id: "mistralai/mistral-small-4", aliases: ["Mistral Small 4"], name: "Mistral Small 4", publisher: "Mistral AI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "mistralai", name: "mistral-small-2603" } },
   { id: "google/gemma-4-26b-a4b", aliases: ["Gemma 4 26B A4B"], name: "Gemma 4 26B A4B", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemma-4-26b-a4b-it" } },
   { id: "openai/gpt-oss-120b", aliases: ["gpt-oss-120b"], name: "gpt-oss-120b", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "huggingface_hub", name: "openai/gpt-oss-120b", exactVersion: true } },
+  { id: "anthropic/claude-fable-5.2", aliases: ["Claude Fable 5.2"], name: "Claude Fable 5.2", publisher: "Anthropic", evidence: "SELECTION_ONLY", source: "https://platform.claude.com/docs/en/build-with-claude/effort", limitations: ["Niveaux natifs de raisonnement documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
+  { id: "anthropic/claude-haiku-5.5", aliases: ["Claude Haiku 5.5"], name: "Claude Haiku 5.5", publisher: "Anthropic", evidence: "SELECTION_ONLY", source: "https://platform.claude.com/docs/en/build-with-claude/effort", limitations: ["Niveaux natifs de raisonnement documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
+  { id: "deepseek/deepseek-v4-pro-0813", aliases: ["DeepSeek V4 Pro 0813", "deepseek-ai/DeepSeek-V4-Pro-0813"], name: "DeepSeek V4 Pro 0813", publisher: "DeepSeek", evidence: "SELECTION_ONLY", source: "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813", limitations: ["Identité et niveaux natifs référencés; aucune architecture ni correspondance EcoLogits n'est activée par cette entrée."] },
+  { id: "openai/gpt-6.1-terra", aliases: ["GPT-6.1 Terra"], name: "GPT-6.1 Terra", publisher: "OpenAI", evidence: "SELECTION_ONLY", source: "https://developers.openai.com/api/docs/models/gpt-6.1-terra", limitations: ["Identité et niveaux natifs documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
 ] as const;
 
 export type AiModelSelection = { readonly id: string; readonly name: string; readonly publisher: string; readonly version: string };

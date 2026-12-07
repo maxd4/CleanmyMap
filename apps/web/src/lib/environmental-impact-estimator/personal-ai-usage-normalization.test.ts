@@ -81,6 +81,24 @@ describe("personal AI declaration normalization", () => {
     expect(calculation.factorVersion).not.toContain(calculation.methodologyVersion);
   });
 
+  it("preserves a raw unknown model identity through normalization, estimation and snapshot", () => {
+    const rawModelId = "vendor/private-model-x2";
+    const declared = declaration({
+      modelRaw: rawModelId,
+      tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 200 },
+    });
+    const normalized = normalizePersonalAiDeclaration(declared);
+    expect(normalized.modelRaw).toBe(rawModelId);
+    expect(normalized.modelCanonical).toBeNull();
+    expect(toPersonalAiEstimatorInput(normalized).modelId).toBe(rawModelId);
+
+    const estimate = estimatePersonalAiFootprint(toPersonalAiEstimatorInput(normalized));
+    const snapshot = calculatePersonalAiDeclaration(parsePersonalAiDeclaration(declared)).snapshot;
+    expect(estimate.scientificTrace.model.id).toBe(rawModelId);
+    expect(snapshot.scientificTrace.model.id).toBe(rawModelId);
+    expect(snapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+  });
+
   it("preserves a total-only token declaration without inventing input or output counts", () => {
     const declared = declaration({
       modelCanonical: "openai/gpt-6-luna", provider: "OPENAI", granularity: "AGGREGATE", requestCount: 1_000,

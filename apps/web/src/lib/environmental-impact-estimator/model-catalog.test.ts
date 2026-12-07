@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_MODEL_CATALOG,
+  AI_MODEL_ARCHITECTURE_REFERENCES,
   AI_MODEL_REASONING_CONTROLS,
   findAiModel,
+  listAiModelSelections,
   listAiModels,
   requireAiModel,
   resolveHosterForModel,
@@ -10,20 +12,37 @@ import {
   type AiModelRecord,
 } from "./model-catalog";
 import { resolveEcologitsModelReference } from "./ecologits-model-reference";
+import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 
 describe("model-catalog", () => {
   it("keeps native reasoning controls source-backed and model-specific", () => {
     const modelIds = new Set<string>();
+    const selectableModelIds = new Set(listAiModelSelections().map(({ id }) => id));
     for (const control of AI_MODEL_REASONING_CONTROLS) {
       expect(modelIds.has(control.modelId)).toBe(false);
       modelIds.add(control.modelId);
       expect(control.source).toMatch(/^https:\/\//);
       expect(control.levels.length).toBeGreaterThan(0);
       expect(new Set(control.levels).size).toBe(control.levels.length);
+      expect(selectableModelIds.has(control.modelId), `${control.modelId} must be selectable`).toBe(true);
     }
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "anthropic/claude-opus-5.5")?.levels).toEqual(["low", "medium", "high", "xhigh", "max"]);
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "openai/gpt-6-astra")?.levels).not.toContain("none");
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "zai/glm-5.3-flash")?.levels).toEqual(["high", "max"]);
+  });
+
+  it("keeps reasoning-only selectable identities on the generic fallback without asserting an architecture", () => {
+    const ids = ["anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-pro-0813", "openai/gpt-6.1-terra"];
+    for (const id of ids) {
+      const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+      expect(reference?.evidence).toBe("SELECTION_ONLY");
+      expect(reference).not.toHaveProperty("ecologitsReference");
+      expect(reference).not.toHaveProperty("architecture");
+      const result = estimatePersonalAiFootprint({ modelId: id, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" });
+      expect(result.scientificTrace.method).toBe("GENERIC_FALLBACK");
+      expect(result.scientificTrace.model.id).toBe(id);
+      expect(result.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    }
   });
 
   it("contient un catalogue de modèles variés avec identifiants uniques", () => {

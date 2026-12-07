@@ -280,7 +280,7 @@ export function toPersonalAiEstimatorInput(declaration: PersonalAiNormalizedDecl
   const perRequest = declaration.granularity === "PER_REQUEST" && (declaration.requestCount === null || declaration.requestCount === 1);
   const hasMeasuredEnergy = declaration.energy.kwh !== null && declaration.energy.boundary !== null && declaration.energy.evidence !== null;
   return {
-    ...(knownModel ? { modelId: knownModel.id } : referenceModel ? { modelId: referenceModel.id } : {}),
+    ...(knownModel ? { modelId: knownModel.id } : referenceModel ? { modelId: referenceModel.id } : declaration.modelRaw ? { modelId: declaration.modelRaw } : {}),
     executionEnvironment: declaration.execution === "LOCAL" ? "local_device" : "cloud_api",
     hosterOperator: declaration.operator,
     region,

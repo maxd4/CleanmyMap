@@ -120,6 +120,35 @@ describe("personal AI declaration client", () => {
     expect(updateBody.declaration.tokens).not.toHaveProperty("logicalTotal");
   });
 
+  it("keeps a newly selectable reasoning model identical from form selection through estimator snapshot", async () => {
+    const stored: { current: { declaration: ReturnType<typeof parsePersonalAiDeclaration>; snapshot: ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"] } | null } = { current: null };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url === "/api/personal-ai/declarations?limit=50") return new Response(JSON.stringify({ items: stored.current ? [stored.current] : [], hasMore: false }), { status: 200 });
+      const declaration = parsePersonalAiDeclaration(JSON.parse(String(init.body)));
+      const snapshot = calculatePersonalAiDeclaration(declaration).snapshot;
+      stored.current = { declaration, snapshot };
+      return new Response(JSON.stringify({ item: { id: "model-identity", status: "ACTIVE", ...stored.current, created_at: "2026-12-07T00:00:00.000Z" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "anthropic/claude-fable-5.2"); model.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([...model.options].some((option) => option.value === "anthropic/claude-fable-5.2")).toBe(true);
+    const advanced = container.querySelector("details")!;
+    await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+
+    expect(stored.current?.declaration.modelCanonical).toBe("anthropic/claude-fable-5.2");
+    expect(stored.current?.declaration.scenarioSelection).toMatchObject({ nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" });
+    expect(stored.current?.snapshot.scientificTrace.model.id).toBe("anthropic/claude-fable-5.2");
+    expect(stored.current?.snapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+  });
+
   it("exercises the editable declaration fields and keeps the anonymous calculation local", async () => {
     clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
     const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
