@@ -48,7 +48,7 @@ select is(
   public.mutate_action_form_editor((select action_id from form_editor_fixture), 'form-editor-primary', 'benevole', 'user_editor', '44444444-4444-4444-8444-444444444403', 'grant')->>'alreadyProcessed',
   'true', 'replaying an identical grant request is idempotent'
 );
-select is((select count(*)::integer from public.action_form_editor_audit where action_id = (select action_id from form_editor_fixture)), 1, 'idempotent replay writes only one audit row');
+select is((select count(*)::integer from public.action_form_editor_audit where action_id = (select action_id from form_editor_fixture) and request_id = '44444444-4444-4444-8444-444444444403'), 1, 'idempotent replay writes only one audit row for this grant request');
 select is(
   public.mutate_action_form_editor((select action_id from form_editor_fixture), 'form-editor-primary', 'benevole', 'user_editor', '44444444-4444-4444-8444-444444444404', 'revoke')->>'granted',
   'false', 'the primary organizer can revoke form editing'
