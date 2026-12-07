@@ -18,7 +18,7 @@ test("CI isolates manual FULL runs and preserves active DEVELOPMENT validation",
   assert.match(parsed.concurrency.group, /inputs\.validation_mode == 'FULL'/);
   assert.match(parsed.concurrency.group, /'FULL'/);
   assert.match(parsed.concurrency.group, /'DEVELOPMENT'/);
-  assert.equal(parsed.concurrency["cancel-in-progress"], false);
+  assert.match(parsed.concurrency["cancel-in-progress"], /!\(github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'\)/);
 });
 
 test("Vitest keeps JSON summaries and emits LCOV for both workspaces", () => {
@@ -37,8 +37,8 @@ test("Node and Python generators use the locked coverage tools", () => {
   assert.equal(packageJson.devDependencies.c8, "12.0.0");
   const pythonRequirements = read("maintenance/python/requirements-dev.txt");
   const pythonLock = read("maintenance/python/requirements-lock.txt");
-  assert.match(pythonRequirements, /^coverage>=7\.17\.2,<8$/m);
-  assert.match(pythonLock, /^coverage==7\.17\.2$/m);
+  assert.match(pythonRequirements, /^coverage>=7\.17\.5,<8$/m);
+  assert.match(pythonLock, /^coverage==7\.18\.0$/m);
 });
 
 test("SonarQube receives Web, mobile and Node LCOV plus Python coverage", () => {

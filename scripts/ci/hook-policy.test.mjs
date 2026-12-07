@@ -459,11 +459,13 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
   assert.match(rootAgents, /lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
-  assert.match(rootAgents, /commits locaux en\s+attente quel\s+qu'en soit l'auteur/);
+  assert.match(rootAgents, /inventorier les commits locaux en attente/);
+  assert.match(rootAgents, /publier immédiatement tous les commits en attente éligibles/);
+  assert.match(rootAgents, /même s'ils\s+sont indépendants du chantier courant/);
   assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
   assert.match(rootAgents, /`FULL` est réservé aux audits globaux explicitement demandés/);
   assert.match(rootAgents, /`RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
-  assert.match(scriptsAgents, /reprend tous les commits locaux en attente/);
+  assert.match(scriptsAgents, /un préfixe conforme indépendant peut être poussé/i);
   assert.match(chatgpt, /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/is);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.equal(releaseSkill, releaseSkillMirror);
