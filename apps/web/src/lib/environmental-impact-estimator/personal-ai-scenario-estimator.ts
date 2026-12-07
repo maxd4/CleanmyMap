@@ -4,6 +4,7 @@ import {
   type AiModelArchitectureScenario,
 } from "./model-catalog";
 import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
+import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure } from "./personal-ai-estimator-derived";
 import {
   estimatePersonalAiFootprint,
   type PersonalAiFootprintEstimate,
@@ -69,6 +70,7 @@ export type PersonalAiScenarioMatrix = {
       readonly central: PersonalAiFootprintEstimate;
       readonly high: PersonalAiFootprintEstimate;
     };
+    readonly centralIsIndependentReference: boolean;
     readonly individualComparisons: readonly {
       readonly id: string;
       readonly source: string;
@@ -314,6 +316,16 @@ function sumEstimates(
       ? values.reduce<number>((sum, value, index) => sum + value! * rows[index]!.count, 0)
       : values.some((value) => value !== null && value !== undefined) ? null : null];
   })) as PersonalAiFootprintEstimate["physicalTotals"];
+  const declaredModalities = [...new Set(rows.flatMap(({ estimate }) => estimate.modalityCoverage.nonCalculableDeclaredModalities))];
+  const calculableModalities = [...new Set(rows.flatMap(({ estimate }) => estimate.modalityCoverage.calculableModalities))];
+  const modalityCoverage: PersonalAiFootprintEstimate["modalityCoverage"] = {
+    status: declaredModalities.length > 0
+      ? calculableModalities.length > 0 ? "PARTIAL_MULTIMODAL" : "NONE"
+      : calculableModalities.length > 0 ? "TEXT_ONLY" : "NONE",
+    calculableModalities,
+    nonCalculableDeclaredModalities: declaredModalities,
+    coversAllDeclaredActivity: rows.every(({ estimate }) => estimate.modalityCoverage.coversAllDeclaredActivity),
+  };
   const isAssumption = qualification === "ASSUMPTION" || architecture?.evidence === "ECOLOGITS_ESTIMATE" || architecture?.evidence === "CMM_HYPOTHESIS";
   const diagnostic = isAssumption && physicalTotals.itEnergyKwh !== null ? "PROXY_SCENARIO" : first.modalities.text.qualityDiagnostic;
   const totalTokens = requests.reduce((sum, request) => sum + request.count * (request.inputTokens + request.outputTokens), 0);
@@ -325,12 +337,22 @@ function sumEstimates(
   const reasoningTokensIncludedInOutput = requests.every((request) => request.reasoningTokensIncluded !== undefined)
     ? requests.reduce((sum, request) => sum + request.count * (request.reasoningTokensIncluded ?? 0), 0)
     : null;
+  const isObservedProfile = qualification === "OBSERVED";
+  const declaredInputTokens = input.textUsage?.inputTokens ?? (isObservedProfile ? inputTokens : null);
+  const declaredOutputTokens = input.textUsage?.outputTokens ?? (isObservedProfile ? outputTokens : null);
+  const declaredTotalTokens = input.textUsage?.totalTokens ?? (declaredInputTokens !== null && declaredOutputTokens !== null
+    ? declaredInputTokens + declaredOutputTokens
+    : isObservedProfile ? totalTokens : null);
+  const declaredCachedTokens = input.textUsage?.cachedTokens ?? (isObservedProfile ? cachedInputTokens : null);
+  const declaredReasoningTokens = input.textUsage?.reasoningTokensIncluded ?? (isObservedProfile ? reasoningTokensIncludedInOutput : null);
   const methodologyNotes = [
     ...new Set(rows.flatMap(({ estimate }) => estimate.methodologyNotes)),
     `${requests.length} profils représentatifs ont été évalués séparément puis agrégés (${totalTokens} tokens conservés; ${qualification}).`,
     "La ventilation uniforme des agrégats est une reconstruction reproductible, pas une distribution individuelle observée.",
     ...(isAssumption ? ["Résultat qualifié de scénario de sensibilité/proxy; il ne constitue pas un intervalle de confiance statistique."] : []),
   ];
+  const marketBasedDisclosure = resolveMarketBasedDisclosure(input, physicalTotals.facilityEnergyKwh, methodologyNotes);
+  const antiDoubleCountingCompliance = evaluateAntiDoubleCountingCompliance({ input, totals: physicalTotals, hasTextActivity: totalTokens > 0 });
   const distinctMethods = [...new Set(rows.map(({ estimate }) => estimate.scientificTrace.method))];
   const aggregateMethod = distinctMethods.length === 1 ? distinctMethods[0]! : "AGGREGATED_MIXED" as const;
   const aggregateFactorMap = new Map(rows.flatMap(({ estimate }) => estimate.scientificTrace.factors).map((factor) => [`${factor.id}@${factor.version}@${factor.role}`, factor]));
@@ -355,8 +377,11 @@ function sumEstimates(
     region: hosting.region ?? "UNKNOWN",
     pue: hosting.pue,
     pueApplied: physicalTotals.itEnergyKwh !== null && physicalTotals.facilityEnergyKwh !== null,
-    dataQuality: diagnostic,
+      dataQuality: rows.some(({ estimate }) => estimate.dataQuality === "NOT_CALCULABLE") ? "NOT_CALCULABLE" : diagnostic,
     physicalTotals,
+      marketBasedDisclosure,
+      modalityCoverage,
+      antiDoubleCountingCompliance,
     scientificTrace: {
       ...first.scientificTrace,
       method: aggregateMethod,
@@ -374,14 +399,14 @@ function sumEstimates(
       limits: [...new Set(rows.flatMap(({ estimate }) => estimate.scientificTrace.limits))],
       usage: {
         ...first.scientificTrace.usage,
-        totalTokens,
-        inputTokens,
-        outputTokens,
-        cachedInputTokens,
-        uncachedInputTokens: cachedInputTokens === null ? null : inputTokens - cachedInputTokens,
-        reasoningTokensIncludedInOutput,
+        totalTokens: declaredTotalTokens,
+        inputTokens: declaredInputTokens,
+        outputTokens: declaredOutputTokens,
+        cachedInputTokens: declaredCachedTokens,
+        uncachedInputTokens: declaredInputTokens !== null && declaredCachedTokens !== null ? declaredInputTokens - declaredCachedTokens : null,
+        reasoningTokensIncludedInOutput: declaredReasoningTokens,
         granularity: "AGGREGATE",
-        requestCount: requests.reduce((sum, request) => sum + request.count, 0),
+        requestCount: input.requestCount ?? (isObservedProfile ? requests.reduce((sum, request) => sum + request.count, 0) : null),
         aggregation: {
           qualification,
           totalTokens,
@@ -466,6 +491,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
           central: run("central", architecture.central),
           high: run("high", architecture.high),
         },
+        centralIsIndependentReference: architecture.range && !measuredEnergy,
         individualComparisons: architecture.comparisons.map((comparison) => ({
           id: comparison.id,
           source: comparison.source,
@@ -473,7 +499,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
         })),
         limits: [
           "Aucune pondération de modèles comparables n'est appliquée sans pondérations documentées.",
-          ...(architecture.range ? ["La plage EcoLogits fournit les scénarios bas et haut; aucun centre des bornes n'est inféré. Le central conserve le proxy générique historique faute de valeur centrale qualifiée."] : []),
+          ...(architecture.range ? ["La plage EcoLogits fournit les scénarios bas et haut; aucun centre des bornes n'est inféré. La valeur centrale est une référence générique CleanMyMap indépendante, non un point central de cette plage."] : []),
           ...(usageProfile.qualification === "ASSUMPTION" ? ["Le profil d'usage et/ou la reconstruction des requêtes est une hypothèse synthétique."] : []),
           ...(hosting.region === "UNKNOWN" ? ["Région inconnue : les facteurs carbone et eau indirecte dépendants de la région restent NA."] : []),
           ...(hosting.qualification === "ASSUMPTION" ? [`PUE ${hosting.pue} classé ASSUMPTION; source : ${hosting.source ?? "non renseignée"}.`] : []),

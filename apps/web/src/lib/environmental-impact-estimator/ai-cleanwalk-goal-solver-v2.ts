@@ -144,6 +144,10 @@ function buildScientificTrace(i: Input, operation: "TARGET_SOLVE" | "CARBON_BUDG
         ],
         resultSelection: selection,
         selectedResult: structuredClone(selection.selectedResult),
+        warning: {
+            fr: "Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026. Ces hypothèses ne sont pas calibrées expérimentalement. EcoLogits ne calcule ni ne valide ces objectifs. Ils ne constituent pas une preuve de compensation environnementale.",
+            en: "Collection goals rely on assumptions developed by GPT-6.2 Sol in high reasoning mode on December 4, 2026. These assumptions have not been experimentally calibrated. EcoLogits neither calculates nor validates these goals. They are not evidence of environmental compensation.",
+        },
         limits: [
             "Cette trace porte exclusivement sur les objectifs de collecte; EcoLogits ne calcule, ne valide ni ne compense ces résultats.",
             "Les taux de productivité et autres hypothèses versionnées proviennent de GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026; ils ne sont pas calibrés expérimentalement.",

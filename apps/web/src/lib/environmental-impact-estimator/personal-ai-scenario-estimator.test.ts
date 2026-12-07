@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
+import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 
 describe("personal-ai-scenario-estimator", () => {
   it("reconstructs 15 billion GPT-6 Luna tokens across qualified profiles and explicit hosting scenarios", () => {
@@ -35,6 +36,11 @@ describe("personal-ai-scenario-estimator", () => {
       expect(usageProfile.profiles.reduce((sum, item) => sum + item.count * (item.inputTokens + item.outputTokens), 0)).toBe(15_000_000_000);
       expect(architectures.low?.evidence).toBe("ECOLOGITS_ESTIMATE");
       expect(architectures.high?.activeParametersBillion).toBeGreaterThan(architectures.low!.activeParametersBillion);
+      expect(scenario.centralIsIndependentReference).toBe(true);
+      const centralEnergy = results.central.physicalTotals.facilityEnergyKwh!;
+      const lowEnergy = results.low.physicalTotals.facilityEnergyKwh!;
+      const highEnergy = results.high.physicalTotals.facilityEnergyKwh!;
+      expect(centralEnergy < lowEnergy || centralEnergy > highEnergy).toBe(true);
       expect(results.low.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.high.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
@@ -124,6 +130,17 @@ describe("personal-ai-scenario-estimator", () => {
     expect(highEffort.cases[0]!.results.low.physicalTotals.facilityEnergyKwh).toBe(unsupported.cases[0]!.results.low.physicalTotals.facilityEnergyKwh);
   });
 
+  it("does not recover a catalogue architecture when the generic fallback is explicitly selected", () => {
+    const result = estimatePersonalAiFootprint({
+      modelId: "gpt-oss-120b",
+      textUsage: { totalTokens: 2_000, inputTokens: 1_000, outputTokens: 1_000, granularity: "AGGREGATE" },
+      architectureResolutionMode: "GENERIC_FALLBACK",
+      region: "UNKNOWN",
+    });
+    expect(result.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(result.scientificTrace.architecture).toMatchObject({ evidence: null, activeParametersBillion: null, totalParametersBillion: null });
+  });
+
   it("gives a qualified energy measurement precedence over architecture scenarios", () => {
     const result = estimatePersonalAiScenarioMatrix({
       input: {
@@ -156,6 +173,56 @@ describe("personal-ai-scenario-estimator", () => {
     expect(profile.reduce((sum, item) => sum + item.count * (item.cachedTokens ?? 0), 0)).toBe(200);
     expect(profile.reduce((sum, item) => sum + item.count * (item.reasoningTokensIncluded ?? 0), 0)).toBe(500);
     expect(result.cases[0]!.results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
+  });
+
+  it("preserves declared counters and keeps synthetic ventilation in its qualified profile trace", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: { modelId: "openai/gpt-6-luna", textUsage: { totalTokens: 15_000_000_000 }, region: "UNKNOWN" },
+    });
+    for (const scenario of result.cases) {
+      const { usage } = scenario.results.central.scientificTrace;
+      expect(usage.totalTokens).toBe(15_000_000_000);
+      expect(usage.inputTokens).toBeNull();
+      expect(usage.outputTokens).toBeNull();
+      expect(usage.requestCount).toBeNull();
+      expect(usage.aggregation?.qualification).toBe("ASSUMPTION");
+      expect(usage.aggregation?.requestProfiles.reduce((sum, profile) => sum + profile.count * (profile.inputTokens + profile.outputTokens), 0)).toBe(15_000_000_000);
+    }
+  });
+
+  it("recomputes market-based disclosure from aggregate site energy and preserves multimodal coverage", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: {
+        modelId: "gpt-oss-120b",
+        textUsage: { inputTokens: 2_000, outputTokens: 2_000, totalTokens: 4_000, granularity: "AGGREGATE" },
+        requestCount: 2,
+        imageUsage: { imageCount: 1 },
+        marketBasedDeclaration: { claimedKgCo2ePerKwh: 0.1, providerCertificateNote: "Déclaration test" },
+        region: "FR",
+      },
+    });
+    const resultCase = result.cases[0]!.results.central;
+    expect(resultCase.modalityCoverage).toMatchObject({ status: "PARTIAL_MULTIMODAL", nonCalculableDeclaredModalities: ["image"], coversAllDeclaredActivity: false });
+    expect(resultCase.dataQuality).toBe("NOT_CALCULABLE");
+    expect(resultCase.marketBasedDisclosure?.claimedKgCo2e).toBeCloseTo(resultCase.physicalTotals.facilityEnergyKwh! * 0.1);
+    expect(resultCase.marketBasedDisclosure?.note).toBe("Déclaration test");
+  });
+
+  it("keeps an unqualified local measurement boundary unavailable and its declared token counts intact", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: {
+        modelId: "openai/gpt-6-luna",
+        textUsage: { totalTokens: 15_000_000_000 },
+        measuredEnergyKwh: 3,
+        executionEnvironment: "local_device",
+        region: "UNKNOWN",
+      },
+    });
+    const estimate = result.cases[0]!.results.central;
+    expect(estimate.scientificTrace.usage.totalTokens).toBe(15_000_000_000);
+    expect(estimate.scientificTrace.usage.inputTokens).toBeNull();
+    expect(estimate.physicalTotals.itEnergyKwh).toBeNull();
+    expect(estimate.physicalTotals.localWallEnergyKwh).toBeNull();
   });
 
   it("keeps conflicted architectures on the generic fallback", () => {

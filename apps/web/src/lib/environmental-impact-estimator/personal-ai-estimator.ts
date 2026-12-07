@@ -1,254 +1,32 @@
-import {
-  findAiModel,
-  findAiModelArchitectureReference,
-  resolveHosterForModel,
-  type AiModelPublisher,
-  type AiModelArchitectureScenario,
-  type AiModelRecord,
-  type ExecutionEnvironment,
-  type WeightsAvailability,
-} from "./model-catalog";
+import type { AiModelArchitectureScenario, AiModelRecord, ExecutionEnvironment } from "./model-catalog";
 import {
   computeEcologitsCompatibleImpacts,
   ECOLOGITS_METADATA,
   evaluateEcologitsMethodology,
   isEcologitsRequestGranularityQualified,
-  type EcologitsUsageGranularity,
   type EcologitsImpactsResult,
 } from "./ecologits-adapter";
-import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import {
-  ANTI_DOUBLE_COUNTING_RULES,
   evaluateDataQualityDiagnostic,
   getScientificFactor,
   resolveElectricityFactorForRegion,
-  type AccountingScopeType,
   type EnvironmentalDataQualityDiagnostic,
   type MultimodalCategory,
-  type ScientificFactorRegion,
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
+import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure } from "./personal-ai-estimator-derived";
+import { resolveModelContext } from "./personal-ai-model-context";
 import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
-import { type AiEnergyBoundary, type AiEnergyEvidence } from "./ai-cleanwalk-science";
+import type { AiEnergyEvidence } from "./ai-cleanwalk-science";
 import { calculateQualifiedEnergyImpacts } from "./ai-qualified-energy-impacts";
 
-export type EnergyScenario = "low" | "central" | "high";
-export type AccountingRegion = ScientificFactorRegion;
-
-export type PersonalAiFootprintInput = {
-  periodLabel?: string;
-  modelId?: string | null;
-  executionEnvironment?: ExecutionEnvironment;
-  hosterOperator?: string | null;
-  textUsage?: {
-    totalTokens?: number | null;
-    inputTokens?: number | null;
-    outputTokens?: number | null;
-    cachedTokens?: number | null;
-    reasoningTokensIncluded?: number | null;
-    /** Granularité de la donnée : seuls les tokens d'une requête identifiée peuvent alimenter EcoLogits. */
-    granularity?: EcologitsUsageGranularity;
-  };
-  imageUsage?: { imageCount?: number | null };
-  audioUsage?: { durationMinutes?: number | null; requestCount?: number | null };
-  videoUsage?: { durationSeconds?: number | null; generationCount?: number | null };
-  requestCount?: number | null;
-  measuredDurationSeconds?: number | null;
-  tps?: number | null;
-  ttftSeconds?: number | null;
-  batchSize?: number | null;
-  measuredEnergyKwh?: number | null;
-  energyMeasurement?: { kwh: number; boundary: AiEnergyBoundary; evidence: AiEnergyEvidence };
-  localPower?: { watts: number; durationSeconds: number; idleWatts?: number };
-  datacenterWue?: number | null;
-  marketBasedDeclaration?: { claimedKgCo2ePerKwh?: number | null; providerCertificateNote?: string };
-  energyScenario?: "low" | "central" | "high";
-  region?: ScientificFactorRegion;
-  /** Opt-in factor version. Omitting it preserves the historical regional default. */
-  electricityFactorId?: string;
-  pue?: number;
-  /** Source-qualified internal scenario; never populated from an untrusted declaration. */
-  architectureScenario?: AiModelArchitectureScenario;
-  /** Prevent automatic reference selection for a central value with no qualified architecture. */
-  architectureResolutionMode?: "AUTO" | "GENERIC_FALLBACK";
-};
-
-export type ModalityEstimate = {
-  category: MultimodalCategory;
-  hasSourcedPhysicalMethod: boolean;
-  activityCount: number | null;
-  activityUnit: string;
-  energyKwh: number | null;
-  operationalKgCo2e: number | null;
-  indirectWaterLiters: number | null;
-  partialLcaKgCo2e: number | null;
-  qualityDiagnostic: EnvironmentalDataQualityDiagnostic;
-  methodologyNote: string;
-};
-
-export type PersonalAiFootprintEstimate = {
-  accountingScope: AccountingScopeType;
-  version: string;
-  generatedAt: string;
-  scenario: "low" | "central" | "high";
-  region: ScientificFactorRegion;
-  pue: number;
-  pueApplied: boolean;
-  dataQuality: EnvironmentalDataQualityDiagnostic;
-  executionEnvironment: ExecutionEnvironment;
-  modelDetails?: {
-    id: string;
-    name: string;
-    publisher: AiModelPublisher;
-    hoster: string;
-    weightsAvailability: WeightsAvailability;
-    architectureType: string;
-    totalParametersBillion: number | null;
-    activeParametersBillion: number | null;
-    isReasoningModel: boolean;
-  };
-  modalities: { text: ModalityEstimate; image: ModalityEstimate; audio: ModalityEstimate; video: ModalityEstimate };
-  physicalTotals: {
-    itEnergyKwh: number | null;
-    facilityEnergyKwh: number | null;
-    localWallEnergyKwh?: number | null;
-    localIncrementalEnergyKwh?: number | null;
-    operationalKgCo2e: number | null;
-    directWaterLiters: number | null;
-    indirectWaterLiters: number | null;
-    totalWaterLiters: number | null;
-    embodiedKgCo2e: number | null;
-    partialLcaKgCo2e: number | null;
-    primaryEnergyMj?: number | null;
-    abioticDepletionKgSbEq?: number | null;
-  };
-  marketBasedDisclosure?: { isReported: boolean; claimedKgCo2e: number | null; note: string };
-  modalityCoverage: {
-    status: "NONE" | "TEXT_ONLY" | "PARTIAL_MULTIMODAL";
-    calculableModalities: MultimodalCategory[];
-    nonCalculableDeclaredModalities: MultimodalCategory[];
-    coversAllDeclaredActivity: boolean;
-  };
-  antiDoubleCountingCompliance: {
-    status: "VERIFIED" | "PARTIAL" | "UNPROVEN";
-    compliant: boolean;
-    verifiedRules: string[];
-    notApplicableRules: string[];
-    unverifiableLimits: string[];
-    ruleEvaluations: Array<{ id: string; status: "ENFORCED" | "NOT_APPLICABLE" | "UNVERIFIABLE_EXTERNAL"; reason: string }>;
-  };
-  methodologyTrace: { formula: string; sources: readonly string[]; date: string; version: string; limitations: readonly string[] };
-  scientificTrace: AiFootprintScientificTrace;
-  methodologyNotes: string[];
-};
-
-export type AiFootprintScientificTrace = {
-  readonly schemaVersion: "ai-footprint-calculation-trace-v1";
-  readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
-  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "CLEANMYMAP_EQUIVALENCE" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
-  readonly qualification: "OBSERVED" | "DECLARED" | "DERIVED" | "ASSUMPTION" | "PROXY" | "NA";
-  readonly estimator: { readonly id: "personal-ai-estimator"; readonly version: string };
-  readonly physicalEngine: { readonly id: "ecologits-official-dag" | "cleanmymap-historical-fallback" | "mixed-per-request" | "none"; readonly packageVersion: string | null; readonly coreVersion: string | null; readonly sourceCommit: string | null };
-  readonly model: { readonly id: string | null; readonly name: string | null; readonly publisher: string | null; readonly version: string | null };
-  readonly architecture: { readonly type: string | null; readonly isReasoningModel: boolean | null; readonly evidence: string | null; readonly activeParametersBillion: number | null; readonly totalParametersBillion: number | null; readonly source: string | null; readonly notes: readonly string[] };
-  readonly usage: { readonly totalTokens: number | null; readonly inputTokens: number | null; readonly outputTokens: number | null; readonly cachedInputTokens: number | null; readonly uncachedInputTokens: number | null; readonly reasoningTokensIncludedInOutput: number | null; readonly granularity: EcologitsUsageGranularity | null; readonly requestCount: number | null; readonly energyScenario: EnergyScenario; readonly aggregation: { readonly qualification: "OBSERVED" | "ASSUMPTION" | null; readonly totalTokens: number; readonly inputTokens: number; readonly outputTokens: number; readonly cachedInputTokens: number | null; readonly reasoningTokensIncludedInOutput: number | null; readonly requestProfiles: readonly { readonly count: number; readonly inputTokens: number; readonly outputTokens: number; readonly cachedTokens?: number; readonly reasoningTokensIncluded?: number }[] } | null };
-  readonly infrastructure: { readonly executionEnvironment: ExecutionEnvironment; readonly region: ScientificFactorRegion; readonly pue: number | null; readonly pueApplied: boolean; readonly datacenterWueLitersPerKwhIt: number | null; readonly measuredEnergyKwh: number | null; readonly measurementBoundary: string | null; readonly measurementEvidence: string | null; readonly localWatts: number | null; readonly localIdleWatts: number | null; readonly localDurationSeconds: number | null; readonly batchSize: number | null; readonly quantizationBits: number | null; readonly gpuMemoryGb: number | null; readonly tokensPerSecond: number | null; readonly timeToFirstTokenSeconds: number | null; readonly durationSeconds: number | null };
-  readonly factors: readonly { readonly id: string; readonly version: string; readonly value: number | null; readonly unit: string; readonly source: string; readonly sourceUrls: readonly string[]; readonly proofStatus: string; readonly role: string }[];
-  readonly equations: readonly { readonly id: string; readonly expression: string; readonly indicators: readonly string[] }[];
-  readonly indicators: Readonly<Record<string, { readonly value: number | null; readonly unit: string; readonly method: AiFootprintScientificTrace["method"] | "UNAVAILABLE"; readonly attemptedMethod: AiFootprintScientificTrace["method"]; readonly qualification: AiFootprintScientificTrace["qualification"]; readonly factorIds: readonly string[] }>>;
-  readonly scenario: { readonly id: EnergyScenario; readonly interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL"; readonly alternatives: readonly EnergyScenario[] };
-  readonly limits: readonly string[];
-};
+export { type EnergyScenario, type AccountingRegion, type PersonalAiFootprintInput, type ModalityEstimate, type PersonalAiFootprintEstimate, type AiFootprintScientificTrace } from "./personal-ai-estimator.types";
+import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate } from "./personal-ai-estimator.types";
 
 const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
   itEnergyKwh: null, facilityEnergyKwh: null, localWallEnergyKwh: null, operationalKgCo2e: null, directWaterLiters: null, indirectWaterLiters: null,
   totalWaterLiters: null, embodiedKgCo2e: null, partialLcaKgCo2e: null, primaryEnergyMj: null, abioticDepletionKgSbEq: null,
 };
-
-interface ResolvedModelContext {
-  modelRecord?: AiModelRecord;
-  modelDetails?: PersonalAiFootprintEstimate["modelDetails"];
-  architectureScenario?: AiModelArchitectureScenario;
-}
-
-function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): ResolvedModelContext {
-  if (input.architectureResolutionMode === "GENERIC_FALLBACK") {
-    const modelRecord = findAiModel(input.modelId);
-    notes.push("Aucune architecture centrale qualifiée n'est disponible; recours au scénario générique historique.");
-    return modelRecord ? { modelRecord } : {};
-  }
-  if (input.architectureScenario) return { architectureScenario: input.architectureScenario };
-  if (!input.modelId) return {};
-  const modelRecord = findAiModel(input.modelId);
-  const hoster = resolveHosterForModel(modelRecord, input.hosterOperator);
-
-  if (modelRecord) {
-    const reference = resolveEcologitsModelReference(modelRecord);
-    const resolvedModelRecord = reference.status === "EXACT_SCALAR"
-      ? { ...modelRecord, architecture: reference.architecture }
-      : modelRecord;
-    if (reference.status === "EXACT_SCALAR") {
-      notes.push(`Architecture résolue depuis ${reference.source}; valeurs amont utilisées comme source numérique unique.`);
-    } else if (reference.status === "RANGE_OR_WARNING") {
-      notes.push(`Référence EcoLogits non substituée pour ${modelRecord.name} (${reference.source}) : ${reference.details.join(" ")} Les intervalles ne sont pas moyennés et ne deviennent pas des paramètres observés.`);
-    }
-    notes.push(`Modèle identifié : ${modelRecord.name} (Éditeur: ${modelRecord.publisher}, Opérateur/Hébergeur: ${hoster.name}, Licence: ${modelRecord.license}).`);
-    return {
-      modelRecord: resolvedModelRecord,
-      architectureScenario: reference.status === "EXACT_SCALAR"
-        ? {
-            activeParametersBillion: reference.architecture.activeParametersBillion!,
-            totalParametersBillion: reference.architecture.totalParametersBillion!,
-            evidence: "ECOLOGITS_EXACT",
-            source: reference.source,
-            notes: [],
-          }
-        : undefined,
-      modelDetails: {
-        id: resolvedModelRecord.id, name: resolvedModelRecord.name, publisher: resolvedModelRecord.publisher, hoster: hoster.name,
-        weightsAvailability: resolvedModelRecord.weightsAvailability, architectureType: resolvedModelRecord.architecture.type,
-        totalParametersBillion: resolvedModelRecord.architecture.totalParametersBillion,
-        activeParametersBillion: resolvedModelRecord.architecture.activeParametersBillion,
-        isReasoningModel: resolvedModelRecord.architecture.isReasoningModel,
-      },
-    };
-  }
-
-  const referenceRecord = findAiModelArchitectureReference(input.modelId);
-  if (referenceRecord?.evidence === "ECOLOGITS_REFERENCE") {
-    const resolution = resolveEcologitsReferenceIdentity(referenceRecord.ecologitsReference);
-    if (resolution.status === "EXACT_SCALAR") {
-      return { architectureScenario: {
-        activeParametersBillion: resolution.architecture.activeParametersBillion!,
-        totalParametersBillion: resolution.architecture.totalParametersBillion!,
-        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
-      } };
-    }
-    if (resolution.status === "RANGE_OR_WARNING" &&
-      typeof resolution.architecture.activeParametersBillion === "object" &&
-      resolution.architecture.activeParametersBillion !== null &&
-      typeof resolution.architecture.totalParametersBillion === "number") {
-      return { architectureScenario: {
-        activeParametersBillion: resolution.architecture.activeParametersBillion.min,
-        totalParametersBillion: resolution.architecture.totalParametersBillion,
-        evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
-      } };
-    }
-  }
-  if (referenceRecord?.evidence === "EXTERNAL_DOCUMENTED") {
-    return { architectureScenario: {
-      activeParametersBillion: referenceRecord.architecture.active,
-      totalParametersBillion: referenceRecord.architecture.total,
-      evidence: "EXTERNAL_DOCUMENTED", source: referenceRecord.source, notes: referenceRecord.limitations,
-    } };
-  }
-  if (referenceRecord?.evidence === "CONFLICTING_SOURCES") {
-    notes.push(`Sources d'architecture divergentes pour ${referenceRecord.name}; aucun scalaire n'est activé. ${referenceRecord.limitations.join(" ")}`);
-  }
-
-  notes.push(`Modèle "${input.modelId}" non répertorié dans le catalogue de calcul standard : scénario générique conservé en dernier recours.`);
-  return {};
-}
 
 interface TextImpactsResult {
   textModality: ModalityEstimate;
@@ -584,7 +362,7 @@ function computeTextImpacts(
     return buildUnmeasuredTextImpacts(null, "Aucune donnée de consommation de texte ni mesure électrique fournie.");
   }
 
-  const resolvedArchitecture = architectureScenario ?? (modelRecord &&
+  const resolvedArchitecture = architectureScenario ?? (input.architectureResolutionMode !== "GENERIC_FALLBACK" && modelRecord &&
     typeof modelRecord.architecture.activeParametersBillion === "number" &&
     modelRecord.architecture.activeParametersBillion > 0 &&
     typeof modelRecord.architecture.totalParametersBillion === "number" &&
@@ -677,85 +455,6 @@ function buildNonTextModalities(input: PersonalAiFootprintInput): {
       `${videoSeconds} seconde(s) vidéo déclarée(s). Facteur physique non calculable (NA).`,
       "Aucune activité vidéo déclarée (NA).",
     ),
-  };
-}
-
-function resolveMarketBasedDisclosure(
-  input: PersonalAiFootprintInput,
-  facilityEnergyKwh: number | null,
-  notes: string[],
-): PersonalAiFootprintEstimate["marketBasedDisclosure"] {
-  if (!input.marketBasedDeclaration) return undefined;
-  const claimedFactor = input.marketBasedDeclaration.claimedKgCo2ePerKwh;
-  const claimedKgCo2e =
-    facilityEnergyKwh !== null && typeof claimedFactor === "number"
-      ? roundPhysicalOutput(facilityEnergyKwh * claimedFactor)
-      : null;
-  notes.push("Divulgation contractuelle (market-based) enregistrée séparément de la réalité physique du réseau électrique local (location-based).");
-  return {
-    isReported: true,
-    claimedKgCo2e,
-    note: input.marketBasedDeclaration.providerCertificateNote ?? "Déclaration contractuelle fournie par l'opérateur.",
-  };
-}
-
-function evaluateAntiDoubleCountingCompliance(params: {
-  input: PersonalAiFootprintInput;
-  totals: TextImpactsResult["totals"];
-  hasTextActivity: boolean;
-}): PersonalAiFootprintEstimate["antiDoubleCountingCompliance"] {
-  const { input, totals, hasTextActivity } = params;
-  const hasEnergy = totals.facilityEnergyKwh !== null;
-  const hasOperationalCo2e = totals.operationalKgCo2e !== null;
-  const hasDirectWater = totals.directWaterLiters !== null;
-  const hasIndirectWater = totals.indirectWaterLiters !== null;
-  const hasLcaOrEmbodied = totals.embodiedKgCo2e !== null || totals.partialLcaKgCo2e !== null;
-  const hasDuration = typeof input.measuredDurationSeconds === "number" && input.measuredDurationSeconds > 0;
-  const check = (id: string, status: "ENFORCED" | "NOT_APPLICABLE" | "UNVERIFIABLE_EXTERNAL", reason: string) => ({ id, status, reason });
-
-  const ruleEvaluations = ANTI_DOUBLE_COUNTING_RULES.map((rule) => {
-    switch (rule.id) {
-      case "NO_IT_FACILITY_DOUBLE_COUNT":
-        return hasEnergy
-          ? check(rule.id, "ENFORCED", "PUE appliqué à l'énergie IT sans additionner E_IT et E_facility.")
-          : check(rule.id, "NOT_APPLICABLE", "Aucune énergie physique calculée pour cette requête.");
-      case "NO_WATER_DOUBLE_COUNT":
-        if (!hasDirectWater && !hasIndirectWater) return check(rule.id, "NOT_APPLICABLE", "Aucun poste d'eau physique calculé pour cette requête.");
-        if (hasDirectWater && hasIndirectWater) {
-          return check(rule.id, "UNVERIFIABLE_EXTERNAL", "Eau directe (WUE opérateur) et eau indirecte (proxy réseau US) affichées séparément, mais l'absence de recoupement dans le WUE déclaré par l'opérateur n'est pas vérifiable localement.");
-        }
-        return check(rule.id, "ENFORCED", "Un seul poste hydrique calculé sans double imputation directe/indirecte.");
-      case "NO_ACV_EMBODIED_DOUBLE_COUNT":
-        return hasLcaOrEmbodied
-          ? check(rule.id, "ENFORCED", "Une seule branche d'impact incorporé/ACV appliquée (EcoLogits ou majoration partielle +30 %, jamais cumulées).")
-          : check(rule.id, "NOT_APPLICABLE", "Aucun poste ACV/incorporé calculé pour cette requête.");
-      case "NO_CROSS_SCOPE_DOUBLE_COUNT":
-        return check(rule.id, "UNVERIFIABLE_EXTERNAL", "Le calcul est cloisonné dans PERSONAL_AI_USAGE, mais l'absence de comptage parallèle dans des bilans externes CleanMyMap ne peut pas être vérifiée dans ce module.");
-      case "NO_TOKEN_TIME_DOUBLE_COUNT":
-        return hasTextActivity || hasDuration
-          ? check(rule.id, "ENFORCED", "Aucune addition d'une énergie par tokens et d'une énergie par durée sur une même charge.")
-          : check(rule.id, "NOT_APPLICABLE", "Aucune charge texte ou durée mesurée déclarée.");
-      case "NO_REVERSE_CO2_TO_KWH":
-        return hasOperationalCo2e
-          ? check(rule.id, "ENFORCED", "Conversion unidirectionnelle stricte kWh -> kgCO2e uniquement.")
-          : check(rule.id, "NOT_APPLICABLE", "Aucune émission opérationnelle calculée.");
-    }
-  });
-
-  const verifiedRules = ruleEvaluations.filter((item) => item.status === "ENFORCED").map((item) => item.id);
-  const notApplicableRules = ruleEvaluations.filter((item) => item.status === "NOT_APPLICABLE").map((item) => item.id);
-  const unverifiableLimits = ruleEvaluations.filter((item) => item.status === "UNVERIFIABLE_EXTERNAL").map((item) => item.id);
-  const status = unverifiableLimits.length > 0
-    ? verifiedRules.length > 0 ? "PARTIAL" as const : "UNPROVEN" as const
-    : "VERIFIED" as const;
-
-  return {
-    status,
-    compliant: status === "VERIFIED",
-    verifiedRules,
-    notApplicableRules,
-    unverifiableLimits,
-    ruleEvaluations,
   };
 }
 
@@ -888,7 +587,7 @@ export function estimatePersonalAiFootprint(
     : textDiagnostic === "DECLARED" ? "DECLARED"
       : textDiagnostic === "DOCUMENTED_MODEL" ? "DERIVED"
         : textDiagnostic === "PROXY_SCENARIO" ? "PROXY" : "NA";
-  const architectureUsed = architectureScenario ?? (modelRecord &&
+  const architectureUsed = architectureScenario ?? (input.architectureResolutionMode !== "GENERIC_FALLBACK" && modelRecord &&
     typeof modelRecord.architecture.activeParametersBillion === "number" &&
     typeof modelRecord.architecture.totalParametersBillion === "number"
     ? {

@@ -40,14 +40,24 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await page.getByLabel("Niveau natif de raisonnement").selectOption("high");
   await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
   await expect(page.getByRole("columnheader", { name: "Bas" })).toBeVisible();
-  await expect(page.getByText("Estimation d’architecture EcoLogits")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Scénario pédagogique de collecte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
+  await expect(page.getByText("ECOLOGITS_ESTIMATED_ARCHITECTURE").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
+  const modelSelection = page.getByLabel("Modèle et version du référentiel canonique");
+  await modelSelection.selectOption("qwen/qwen3.8-27b");
+  await expect(page.getByText("ECOLOGITS_DOCUMENTED_ARCHITECTURE").first()).toBeVisible();
+  await modelSelection.selectOption("");
+  await expect(page.getByText("GENERIC_FALLBACK").first()).toBeVisible();
+  await modelSelection.selectOption("openai/gpt-6-luna");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByLabel("Plastique (basic_ppe_ok)").check();
   await page.getByLabel("Métal (basic_ppe_with_care)").check();
   await page.getByLabel("Verre (basic_ppe_with_care)").check();
   await page.getByLabel(/Confirmer que le flux verre/).check();
   await expect(page.getByText(/Position choisie/)).toBeVisible();
+  await expect(page.locator("p").filter({ hasText: "Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol" }).first()).toBeVisible();
+  await page.getByText("Hypothèses et méthode de calcul", { exact: true }).last().click();
+  await expect(page.getByText("Time allocation to butts percent")).toBeVisible();
   await expect(page.getByText("Eau indépendante")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goto("/reports?tab=empreinte-ia");
@@ -76,7 +86,7 @@ test("resolves an exact EcoLogits model and carries its estimate into the V2 col
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
 
   await page.locator('select:has(option[value="draft"])').selectOption("draft");
-  await expect(page.getByRole("heading", { name: "Scénario pédagogique de collecte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
   await expect(page.getByText(/eau ACV comparable : NA/)).toBeVisible();
   await page.getByLabel("Plastique (basic_ppe_ok)").check();
   await page.getByLabel("Métal (basic_ppe_with_care)").check();

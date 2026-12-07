@@ -29,6 +29,7 @@ it('records exact versioned productivity assumptions and follows a changed hypot
     assert.equal(centralRate.scientificTrace.provenance, provenance);
     assert.equal(lowRate.scientificTrace.qualification, 'HYPOTHESIS_PROXY_UNCALIBRATED');
     assert.equal(lowRate.scientificTrace.chain, 'COLLECTION_TARGETS');
+    assert.equal(lowRate.scientificTrace.warning.fr, 'Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026. Ces hypothèses ne sont pas calibrées expérimentalement. EcoLogits ne calcule ni ne valide ces objectifs. Ils ne constituent pas une preuve de compensation environnementale.');
     assert.equal(lowRate.scientificTrace.selectedResult.requiredPersonHours, lowRate.selected.requiredPersonHours);
     assert.deepEqual(lowRate.scientificTrace.selectedResult.materials, lowRate.selected.materials);
     assert.ok(lowRate.scientificTrace.factors.some(f => f.id === 'fixture' && f.value === 2.702));

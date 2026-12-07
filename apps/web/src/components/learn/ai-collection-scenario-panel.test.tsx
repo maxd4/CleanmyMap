@@ -64,6 +64,8 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
     expect(container.textContent).toContain("Le proxy de risque 500 L/mégot n’est jamais une cible d’économie d’eau.");
+    expect(container.textContent).toContain("Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026.");
+    expect(container.textContent).toContain("EcoLogits ne calcule ni ne valide ces objectifs.");
   });
 
   it("keeps budget-mode status tied to the budget result while retaining real independent target status", async () => {

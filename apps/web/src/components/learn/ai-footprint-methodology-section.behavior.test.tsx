@@ -120,7 +120,7 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect(host.textContent).toContain("référence générique CleanMyMap indépendante");
     expect(host.textContent).toContain("aucun multiplicateur énergétique");
     expect(total.value).toBe("15000000000");
-    expect(host.textContent).toContain("Scénario pédagogique de collecte");
+    expect(host.textContent).toContain("Objectifs illustratifs de collecte de déchets et de mégots");
     expect(host.textContent).toContain("Objectif de mégots entiers");
   });
 });
