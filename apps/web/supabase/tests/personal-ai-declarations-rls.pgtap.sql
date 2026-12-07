@@ -258,7 +258,7 @@ select lives_ok($$
       'snapshot', '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb,
       'methodology_version', 'personal-ai-v1', 'factor_version', '{}',
       'source_identity_hash', repeat(providers.hash_char, 64),
-      'source_scope', jsonb_build_object('response_id', repeat(providers.hash_char, 64)),
+      'source_scope', jsonb_build_object('project_id', repeat(providers.hash_char, 64)),
       'normalized_content_hash', repeat('1', 64),
       'import_metadata', jsonb_build_object('provider', providers.provider, 'granularity', 'UNKNOWN', 'completeness', 'PARTIAL'),
       'cost_amount', null, 'cost_currency', null
