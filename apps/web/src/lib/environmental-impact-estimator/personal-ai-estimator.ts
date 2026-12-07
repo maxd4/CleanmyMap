@@ -1,7 +1,9 @@
 import {
   findAiModel,
+  findAiModelArchitectureReference,
   resolveHosterForModel,
   type AiModelPublisher,
+  type AiModelArchitectureScenario,
   type AiModelRecord,
   type ExecutionEnvironment,
   type WeightsAvailability,
@@ -12,7 +14,7 @@ import {
   isEcologitsRequestGranularityQualified,
   type EcologitsUsageGranularity,
 } from "./ecologits-adapter";
-import { resolveEcologitsModelReference } from "./ecologits-model-reference";
+import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import {
   ANTI_DOUBLE_COUNTING_RULES,
   evaluateDataQualityDiagnostic,
@@ -63,6 +65,10 @@ export type PersonalAiFootprintInput = {
   /** Opt-in factor version. Omitting it preserves the historical regional default. */
   electricityFactorId?: string;
   pue?: number;
+  /** Source-qualified internal scenario; never populated from an untrusted declaration. */
+  architectureScenario?: AiModelArchitectureScenario;
+  /** Prevent automatic reference selection for a central value with no qualified architecture. */
+  architectureResolutionMode?: "AUTO" | "GENERIC_FALLBACK";
 };
 
 export type ModalityEstimate = {
@@ -141,9 +147,16 @@ const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
 interface ResolvedModelContext {
   modelRecord?: AiModelRecord;
   modelDetails?: PersonalAiFootprintEstimate["modelDetails"];
+  architectureScenario?: AiModelArchitectureScenario;
 }
 
 function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): ResolvedModelContext {
+  if (input.architectureResolutionMode === "GENERIC_FALLBACK") {
+    const modelRecord = findAiModel(input.modelId);
+    notes.push("Aucune architecture centrale qualifiée n'est disponible; recours au scénario générique historique.");
+    return modelRecord ? { modelRecord } : {};
+  }
+  if (input.architectureScenario) return { architectureScenario: input.architectureScenario };
   if (!input.modelId) return {};
   const modelRecord = findAiModel(input.modelId);
   const hoster = resolveHosterForModel(modelRecord, input.hosterOperator);
@@ -161,6 +174,15 @@ function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): 
     notes.push(`Modèle identifié : ${modelRecord.name} (Éditeur: ${modelRecord.publisher}, Opérateur/Hébergeur: ${hoster.name}, Licence: ${modelRecord.license}).`);
     return {
       modelRecord: resolvedModelRecord,
+      architectureScenario: reference.status === "EXACT_SCALAR"
+        ? {
+            activeParametersBillion: reference.architecture.activeParametersBillion!,
+            totalParametersBillion: reference.architecture.totalParametersBillion!,
+            evidence: "ECOLOGITS_EXACT",
+            source: reference.source,
+            notes: [],
+          }
+        : undefined,
       modelDetails: {
         id: resolvedModelRecord.id, name: resolvedModelRecord.name, publisher: resolvedModelRecord.publisher, hoster: hoster.name,
         weightsAvailability: resolvedModelRecord.weightsAvailability, architectureType: resolvedModelRecord.architecture.type,
@@ -171,7 +193,39 @@ function resolveModelContext(input: PersonalAiFootprintInput, notes: string[]): 
     };
   }
 
-  notes.push(`Modèle "${input.modelId}" non répertorié dans le catalogue standard : calcul basé sur scénario générique.`);
+  const referenceRecord = findAiModelArchitectureReference(input.modelId);
+  if (referenceRecord?.evidence === "ECOLOGITS_REFERENCE") {
+    const resolution = resolveEcologitsReferenceIdentity(referenceRecord.ecologitsReference);
+    if (resolution.status === "EXACT_SCALAR") {
+      return { architectureScenario: {
+        activeParametersBillion: resolution.architecture.activeParametersBillion!,
+        totalParametersBillion: resolution.architecture.totalParametersBillion!,
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+      } };
+    }
+    if (resolution.status === "RANGE_OR_WARNING" &&
+      typeof resolution.architecture.activeParametersBillion === "object" &&
+      resolution.architecture.activeParametersBillion !== null &&
+      typeof resolution.architecture.totalParametersBillion === "number") {
+      return { architectureScenario: {
+        activeParametersBillion: resolution.architecture.activeParametersBillion.min,
+        totalParametersBillion: resolution.architecture.totalParametersBillion,
+        evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+      } };
+    }
+  }
+  if (referenceRecord?.evidence === "EXTERNAL_DOCUMENTED") {
+    return { architectureScenario: {
+      activeParametersBillion: referenceRecord.architecture.active,
+      totalParametersBillion: referenceRecord.architecture.total,
+      evidence: "EXTERNAL_DOCUMENTED", source: referenceRecord.source, notes: referenceRecord.limitations,
+    } };
+  }
+  if (referenceRecord?.evidence === "CONFLICTING_SOURCES") {
+    notes.push(`Sources d'architecture divergentes pour ${referenceRecord.name}; aucun scalaire n'est activé. ${referenceRecord.limitations.join(" ")}`);
+  }
+
+  notes.push(`Modèle "${input.modelId}" non répertorié dans le catalogue de calcul standard : scénario générique conservé en dernier recours.`);
   return {};
 }
 
@@ -297,7 +351,8 @@ function computeDirectMeasuredTextImpacts(
 
 function computeEcologitsModelTextImpacts(
   input: PersonalAiFootprintInput,
-  modelRecord: AiModelRecord,
+  modelRecord: AiModelRecord | undefined,
+  architectureScenario: AiModelArchitectureScenario | undefined,
   pue: number,
   region: AccountingRegion,
   scenario: EnergyScenario,
@@ -309,6 +364,9 @@ function computeEcologitsModelTextImpacts(
   const textInput = input.textUsage;
   const ecologitsImpacts = computeEcologitsCompatibleImpacts({
     model: modelRecord,
+    customActiveParametersBillion: architectureScenario?.activeParametersBillion,
+    customTotalParametersBillion: architectureScenario?.totalParametersBillion,
+    architectureQualification: architectureScenario?.evidence === "ECOLOGITS_EXACT" ? undefined : architectureScenario?.evidence,
     inputTokens: textInput?.inputTokens ?? 0,
     outputTokens,
     cachedTokens: textInput?.cachedTokens ?? 0,
@@ -344,7 +402,7 @@ function computeEcologitsModelTextImpacts(
       abioticDepletionKgSbEq: ecologitsImpacts.embodiedAdpeKgSbEq,
     },
     textDiagnostic: ecologitsImpacts.diagnostic,
-    methodologyNote: `Modèle documenté ${modelRecord.name} (${modelRecord.architecture.activeParametersBillion}B params actifs / ${modelRecord.architecture.totalParametersBillion}B totaux, N_GPU=${ecologitsImpacts.gpuRequiredCount ?? "NA"}) évalué sur ${outputTokens} tokens générés selon les équations officielles EcoLogits v3.0.0.`,
+    methodologyNote: `Architecture ${architectureScenario?.evidence ?? "catalogue"} (${architectureScenario?.activeParametersBillion ?? modelRecord?.architecture.activeParametersBillion}B paramètres actifs / ${architectureScenario?.totalParametersBillion ?? modelRecord?.architecture.totalParametersBillion}B totaux; source ${architectureScenario?.source ?? "catalogue CleanMyMap"}), évaluée sur ${outputTokens} tokens générés selon le DAG officiel EcoLogits v3.0.0.`,
     usedOfficialEcologitsFormula: ecologitsImpacts.isEcologitsCompliant,
   });
 }
@@ -433,6 +491,7 @@ function computeZeroTokenTextImpacts(
 function computeTextImpacts(
   input: PersonalAiFootprintInput,
   modelRecord: AiModelRecord | undefined,
+  architectureScenario: AiModelArchitectureScenario | undefined,
   pue: number,
   region: AccountingRegion,
   scenario: EnergyScenario,
@@ -500,19 +559,30 @@ function computeTextImpacts(
     return buildUnmeasuredTextImpacts(null, "Aucune donnée de consommation de texte ni mesure électrique fournie.");
   }
 
+  const resolvedArchitecture = architectureScenario ?? (modelRecord &&
+    typeof modelRecord.architecture.activeParametersBillion === "number" &&
+    modelRecord.architecture.activeParametersBillion > 0 &&
+    typeof modelRecord.architecture.totalParametersBillion === "number" &&
+    modelRecord.architecture.totalParametersBillion > 0 ? {
+      activeParametersBillion: modelRecord.architecture.activeParametersBillion,
+      totalParametersBillion: modelRecord.architecture.totalParametersBillion,
+      evidence: "EXTERNAL_DOCUMENTED" as const,
+      source: modelRecord.verifiableSources[0] ?? "catalogue historique CleanMyMap",
+      notes: [],
+    } : undefined);
   const hasDocumentedModel = Boolean(
-    modelRecord &&
-      typeof modelRecord.architecture.activeParametersBillion === "number" &&
-      modelRecord.architecture.activeParametersBillion > 0 &&
-      typeof modelRecord.architecture.totalParametersBillion === "number" &&
-      modelRecord.architecture.totalParametersBillion > 0,
+    resolvedArchitecture &&
+      Number.isFinite(resolvedArchitecture.activeParametersBillion) &&
+      resolvedArchitecture.activeParametersBillion > 0 &&
+      Number.isFinite(resolvedArchitecture.totalParametersBillion) &&
+      resolvedArchitecture.totalParametersBillion > 0,
   );
 
   if (textTokens === 0) {
     return computeZeroTokenTextImpacts(region, hasDocumentedModel, input.datacenterWue ?? null, notes);
   }
 
-  if (modelRecord && hasDocumentedModel) {
+  if ((modelRecord && hasDocumentedModel) || resolvedArchitecture) {
     if (
       typeof resolvedOutputTokens === "number" &&
       resolvedOutputTokens > 0 &&
@@ -522,12 +592,12 @@ function computeTextImpacts(
       })
     ) {
       const resolvedInput = { ...input, textUsage: { ...textInput, inputTokens: resolvedInputTokens, outputTokens: resolvedOutputTokens } };
-      return computeEcologitsModelTextImpacts(resolvedInput, modelRecord, pue, region, scenario, executionEnv, textTokens, resolvedOutputTokens, notes);
+      return computeEcologitsModelTextImpacts(resolvedInput, modelRecord, resolvedArchitecture, pue, region, scenario, executionEnv, textTokens, resolvedOutputTokens, notes);
     }
     if (typeof resolvedOutputTokens === "number" && resolvedOutputTokens > 0) {
       notes.push(`EcoLogits par requête non appliqué : seuls les ${resolvedOutputTokens} tokens générés sont pris comme volume de sortie, mais ils ne sont pas explicitement qualifiés PER_REQUEST pour une seule requête. L'agrégat non ventilé reste un scénario générique hypothétique (PROXY_SCENARIO).`);
     } else {
-      notes.push(`Modèle ${modelRecord.name} sélectionné sans nombre de tokens générés explicite (outputTokens absent ou nul) : les tokens d'entrée ou totaux (${textTokens} tokens) ne sont jamais assimilés à des tokens de sortie dans EcoLogits v3.0.0. Bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
+      notes.push(`Modèle ${modelRecord?.name ?? input.modelId ?? "inconnu"} sélectionné sans nombre de tokens générés explicite (outputTokens absent ou nul) : les tokens d'entrée ou totaux (${textTokens} tokens) ne sont jamais assimilés à des tokens de sortie dans EcoLogits v3.0.0. Bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
     }
   } else if (modelRecord && !hasDocumentedModel) {
     notes.push(`L'architecture du modèle ${modelRecord.name} n'est pas publiée par son éditeur : aucune conformité EcoLogits v3.0.0 n'est revendiquée ; bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
@@ -682,9 +752,9 @@ export function estimatePersonalAiFootprint(
     "Périmètre comptable : utilisation personnelle déclarée d'IA (PERSONAL_AI_USAGE). Strictement isolé des métriques du site CleanMyMap.",
   ];
 
-  const { modelRecord, modelDetails } = resolveModelContext(input, notes);
+  const { modelRecord, modelDetails, architectureScenario } = resolveModelContext(input, notes);
   const { textModality, totals, textDiagnostic, usedOfficialEcologitsFormula } =
-    computeTextImpacts(input, modelRecord, pue, region, scenario, executionEnv, notes);
+    computeTextImpacts(input, modelRecord, architectureScenario, pue, region, scenario, executionEnv, notes);
   const { imageModality, audioModality, videoModality } = buildNonTextModalities(input);
 
   const nonCalculableDeclaredModalities: MultimodalCategory[] = [];

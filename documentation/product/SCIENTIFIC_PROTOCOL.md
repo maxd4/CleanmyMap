@@ -682,6 +682,21 @@ L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
 une qualification `PER_REQUEST` explicite et `requestCount` absent ou égal à
 1; les agrégats non ventilés restent des scénarios proxy ou `NA`.
 
+La matrice de scénarios de l'estimateur reconstruit les agrégats en profils de
+requêtes représentatifs, en conservant les compteurs disponibles et en
+qualifiant explicitement les répartitions non observées. La résolution suit
+l'ordre mesure énergétique qualifiée, architecture EcoLogits exacte,
+architecture externe documentée, plage EcoLogits, hypothèse CleanMyMap ou
+équivalence validée, puis scénario générique historique. Le DAG officiel
+EcoLogits reste l'unique moteur physique. Les bornes basse et haute d'une plage
+sont calculées séparément; en l'absence de valeur centrale documentée ou de
+pondération de comparables justifiée, le centre conserve le scénario générique
+historique. Les résultats des comparables restent individuels. Ces bornes sont
+des sensibilités, jamais des intervalles de confiance statistiques. Le niveau
+natif de raisonnement reste une métadonnée sans multiplicateur énergétique.
+L'hébergement se teste séparément; une région inconnue ne reçoit aucun facteur
+américain par défaut.
+
 Le solveur de collecte **V2.1** est le successeur unique du solveur 0+08. Il
 évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
 indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement

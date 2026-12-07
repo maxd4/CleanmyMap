@@ -1,0 +1,427 @@
+import {
+  findAiModel,
+  findAiModelArchitectureReference,
+  type AiModelArchitectureScenario,
+} from "./model-catalog";
+import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
+import {
+  estimatePersonalAiFootprint,
+  type PersonalAiFootprintEstimate,
+  type PersonalAiFootprintInput,
+} from "./personal-ai-estimator";
+
+export type RepresentativeRequestProfile = {
+  readonly count: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedTokens?: number;
+  readonly reasoningTokensIncluded?: number;
+  readonly qualification?: "OBSERVED" | "ASSUMPTION";
+};
+
+export type ScenarioUsageProfile = {
+  readonly id: "OBSERVED_RECONSTRUCTION" | "U1" | "U2" | "U3";
+  readonly qualification: "OBSERVED" | "ASSUMPTION";
+  readonly profiles: readonly RepresentativeRequestProfile[];
+};
+
+export type ScenarioHostingAssumption = {
+  readonly id: string;
+  readonly region: PersonalAiFootprintInput["region"];
+  readonly pue: number;
+  readonly datacenterWue?: number | null;
+  readonly qualification?: "DECLARED" | "ASSUMPTION";
+  readonly source?: string;
+};
+
+export type PersonalAiScenarioMatrix = {
+  readonly modelId: string | null;
+  readonly interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL";
+  readonly nativeReasoningSetting?: {
+    readonly value: string;
+    readonly provider: string;
+    readonly modelId: string;
+    readonly source: string;
+    readonly qualification: "DOCUMENTED" | "OBSERVED_NEEDS_API_CHECK" | "UNVERIFIED";
+    readonly physicalMultiplierApplied: false;
+  };
+  readonly cases: readonly {
+    readonly usageProfile: ScenarioUsageProfile;
+    readonly hosting: ScenarioHostingAssumption;
+    readonly architectures: {
+      readonly low: AiModelArchitectureScenario | null;
+      readonly central: AiModelArchitectureScenario | null;
+      readonly high: AiModelArchitectureScenario | null;
+    };
+    readonly results: {
+      readonly low: PersonalAiFootprintEstimate;
+      readonly central: PersonalAiFootprintEstimate;
+      readonly high: PersonalAiFootprintEstimate;
+    };
+    readonly individualComparisons: readonly {
+      readonly id: string;
+      readonly source: string;
+      readonly result: PersonalAiFootprintEstimate;
+    }[];
+    readonly limits: readonly string[];
+  }[];
+  readonly references: readonly string[];
+  readonly limits: readonly string[];
+};
+
+const DEFAULT_USAGE_PROFILES = [
+  { id: "U1" as const, input: 5_000, output: 500, cached: 0, reasoning: 0 },
+  { id: "U2" as const, input: 5_000, output: 2_000, cached: 2_500, reasoning: 1_000 },
+  { id: "U3" as const, input: 5_000, output: 8_000, cached: 4_500, reasoning: 6_000 },
+];
+
+function numericBounds(value: number | { readonly min: number; readonly max: number } | null): { low: number; high: number } | null {
+  if (typeof value === "number") return { low: value, high: value };
+  if (value && Number.isFinite(value.min) && Number.isFinite(value.max)) return { low: value.min, high: value.max };
+  return null;
+}
+
+function evenlyDistribute(total: number, count: number): { count: number; value: number }[] {
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(count) || count < 1) {
+    throw new Error("Une ventilation agrégée exige des tokens entiers et un nombre de requêtes positif.");
+  }
+  const base = Math.floor(total / count);
+  const remainder = total % count;
+  const result = [{ count: remainder, value: base + 1 }, { count: count - remainder, value: base }];
+  return result.filter((item) => item.count > 0);
+}
+
+function cohortProfiles(
+  count: number,
+  input: number,
+  output: number,
+  cached?: number,
+  reasoning?: number,
+): readonly RepresentativeRequestProfile[] {
+  const dimensions = [evenlyDistribute(input, count), evenlyDistribute(output, count)];
+  if (cached !== undefined) dimensions.push(evenlyDistribute(cached, count));
+  if (reasoning !== undefined) dimensions.push(evenlyDistribute(reasoning, count));
+  const cuts = new Set([0, count]);
+  for (const dimension of dimensions) cuts.add(dimension[0]?.count ?? 0);
+  const boundaries = [...cuts].sort((a, b) => a - b);
+  const valueAt = (dimension: readonly { count: number; value: number }[], index: number) =>
+    dimension[0] && index < dimension[0].count ? dimension[0].value : dimension.at(-1)!.value;
+  const cohorts: RepresentativeRequestProfile[] = [];
+  for (let i = 0; i < boundaries.length - 1; i += 1) {
+    const start = boundaries[i]!;
+    const cohortCount = boundaries[i + 1]! - start;
+    if (!cohortCount) continue;
+    const profile: RepresentativeRequestProfile = {
+      count: cohortCount,
+      inputTokens: valueAt(dimensions[0]!, start),
+      outputTokens: valueAt(dimensions[1]!, start),
+      ...(cached === undefined ? {} : { cachedTokens: valueAt(dimensions[2]!, start) }),
+      ...(reasoning === undefined ? {} : { reasoningTokensIncluded: valueAt(dimensions[cached === undefined ? 2 : 3]!, start) }),
+    };
+    cohorts.push(profile);
+  }
+  return cohorts;
+}
+
+function targetUsageProfiles(input: PersonalAiFootprintInput): readonly ScenarioUsageProfile[] {
+  const usage = input.textUsage;
+  if (!usage) return [];
+  const inputTotal = usage.inputTokens ?? undefined;
+  const outputTotal = usage.outputTokens ?? undefined;
+  const total = usage.totalTokens ?? ((inputTotal ?? 0) + (outputTotal ?? 0));
+  if (!total) return [{ id: "OBSERVED_RECONSTRUCTION", qualification: "OBSERVED", profiles: [{ count: 1, inputTokens: 0, outputTokens: 0 }] }];
+
+  const isPerRequest = usage.granularity === "PER_REQUEST" && (input.requestCount ?? 1) === 1 && outputTotal !== undefined;
+  if (isPerRequest) {
+    return [{
+      id: "OBSERVED_RECONSTRUCTION",
+      qualification: "OBSERVED",
+      profiles: [{
+        count: 1,
+        inputTokens: inputTotal ?? 0,
+        outputTokens: outputTotal!,
+        ...(usage.cachedTokens === undefined ? {} : { cachedTokens: usage.cachedTokens ?? 0 }),
+        ...(usage.reasoningTokensIncluded === undefined ? {} : { reasoningTokensIncluded: usage.reasoningTokensIncluded ?? 0 }),
+      }],
+    }];
+  }
+
+  if (input.requestCount && inputTotal !== undefined && outputTotal !== undefined) {
+    return [{
+      id: "OBSERVED_RECONSTRUCTION",
+      qualification: "ASSUMPTION",
+      profiles: cohortProfiles(input.requestCount, inputTotal, outputTotal, usage.cachedTokens ?? undefined, usage.reasoningTokensIncluded ?? undefined),
+    }];
+  }
+
+  return DEFAULT_USAGE_PROFILES.map((profile) => {
+    const requestCount = input.requestCount ?? Math.max(1, Math.round(total / (profile.input + profile.output)));
+    let targetInput = inputTotal;
+    let targetOutput = outputTotal;
+    if (targetInput === undefined && targetOutput === undefined) {
+      targetInput = Math.floor(total * profile.input / (profile.input + profile.output));
+      targetOutput = total - targetInput;
+    } else if (targetInput === undefined) targetInput = total - (targetOutput ?? 0);
+    else if (targetOutput === undefined) targetOutput = total - targetInput;
+    if (targetInput! + targetOutput! !== total) {
+      throw new Error("Les tokens d'entrée et de sortie ne reconstituent pas le total déclaré.");
+    }
+    return {
+      id: profile.id,
+      qualification: "ASSUMPTION" as const,
+      profiles: cohortProfiles(
+        requestCount,
+        targetInput!,
+        targetOutput!,
+        usage.cachedTokens === undefined ? Math.min(targetInput!, Math.floor(requestCount * profile.cached)) : usage.cachedTokens ?? 0,
+        usage.reasoningTokensIncluded === undefined ? Math.min(targetOutput!, Math.floor(requestCount * profile.reasoning)) : usage.reasoningTokensIncluded ?? 0,
+      ),
+    };
+  });
+}
+
+function architectureScenarios(input: PersonalAiFootprintInput): {
+  low: AiModelArchitectureScenario | null;
+  central: AiModelArchitectureScenario | null;
+  high: AiModelArchitectureScenario | null;
+  comparisons: readonly { id: string; source: string; architecture: AiModelArchitectureScenario }[];
+  range: boolean;
+} {
+  const record = findAiModel(input.modelId);
+  if (record) {
+    const resolution = resolveEcologitsModelReference(record);
+    if (resolution.status === "EXACT_SCALAR") {
+      const exact: AiModelArchitectureScenario = {
+        activeParametersBillion: resolution.architecture.activeParametersBillion!,
+        totalParametersBillion: resolution.architecture.totalParametersBillion!,
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+      };
+      return { low: exact, central: exact, high: exact, comparisons: [{ id: record.id, source: resolution.source, architecture: exact }], range: false };
+    }
+    if (record.architecture.type !== "unreleased_proprietary" &&
+      typeof record.architecture.activeParametersBillion === "number" && typeof record.architecture.totalParametersBillion === "number") {
+      const documented: AiModelArchitectureScenario = {
+        activeParametersBillion: record.architecture.activeParametersBillion,
+        totalParametersBillion: record.architecture.totalParametersBillion,
+        evidence: "EXTERNAL_DOCUMENTED", source: record.verifiableSources[0] ?? "Catalogue historique CleanMyMap", notes: [],
+      };
+      return { low: documented, central: documented, high: documented, comparisons: [{ id: record.id, source: documented.source, architecture: documented }], range: false };
+    }
+    if (resolution.status === "RANGE_OR_WARNING") {
+      const active = numericBounds(resolution.architecture.activeParametersBillion);
+      const total = numericBounds(resolution.architecture.totalParametersBillion);
+      if (!active || !total || (active.low === active.high && total.low === total.high)) return { low: null, central: null, high: null, comparisons: [], range: false };
+      const low: AiModelArchitectureScenario = {
+        activeParametersBillion: active.low,
+        totalParametersBillion: total.low,
+        evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+      };
+      const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
+      return { low, central: null, high, comparisons: [{ id: record.id, source: resolution.source, architecture: low }, { id: `${record.id}:high`, source: resolution.source, architecture: high }], range: true };
+    }
+  }
+
+  const reference = findAiModelArchitectureReference(input.modelId);
+  if (reference?.evidence === "ECOLOGITS_REFERENCE") {
+    const resolution = resolveEcologitsReferenceIdentity(reference.ecologitsReference);
+    if (resolution.status === "EXACT_SCALAR") {
+      const exact: AiModelArchitectureScenario = {
+        activeParametersBillion: resolution.architecture.activeParametersBillion!,
+        totalParametersBillion: resolution.architecture.totalParametersBillion!,
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+      };
+      return { low: exact, central: exact, high: exact, comparisons: [{ id: reference.id, source: resolution.source, architecture: exact }], range: false };
+    }
+    if (resolution.status === "RANGE_OR_WARNING") {
+      const active = numericBounds(resolution.architecture.activeParametersBillion);
+      const total = numericBounds(resolution.architecture.totalParametersBillion);
+      if (!active || !total || (active.low === active.high && total.low === total.high)) return { low: null, central: null, high: null, comparisons: [], range: false };
+      const low: AiModelArchitectureScenario = {
+        activeParametersBillion: active.low,
+        totalParametersBillion: total.low,
+        evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+      };
+      const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
+      return { low, central: null, high, comparisons: [{ id: reference.id, source: resolution.source, architecture: low }, { id: `${reference.id}:high`, source: resolution.source, architecture: high }], range: true };
+    }
+  }
+  if (reference?.evidence === "EXTERNAL_DOCUMENTED") {
+    const documented: AiModelArchitectureScenario = {
+      activeParametersBillion: reference.architecture.active,
+      totalParametersBillion: reference.architecture.total,
+      evidence: "EXTERNAL_DOCUMENTED", source: reference.source, notes: reference.limitations,
+    };
+    return { low: documented, central: documented, high: documented, comparisons: [{ id: reference.id, source: reference.source, architecture: documented }], range: false };
+  }
+  return { low: null, central: null, high: null, comparisons: [], range: false };
+}
+
+function sumEstimates(
+  input: PersonalAiFootprintInput,
+  requests: readonly RepresentativeRequestProfile[],
+  qualification: ScenarioUsageProfile["qualification"],
+  architecture: AiModelArchitectureScenario | null,
+  hosting: ScenarioHostingAssumption,
+  energyScenario: "low" | "central" | "high",
+): PersonalAiFootprintEstimate {
+  if (input.energyMeasurement || input.localPower || typeof input.measuredEnergyKwh === "number") {
+    return estimatePersonalAiFootprint({
+      ...input,
+      region: hosting.region ?? "UNKNOWN",
+      pue: hosting.pue,
+      datacenterWue: hosting.datacenterWue,
+      energyScenario,
+    });
+  }
+  if (!requests.length) return estimatePersonalAiFootprint(input);
+  const rows = requests.map((request) => ({
+    count: request.count,
+    estimate: estimatePersonalAiFootprint({
+      ...input,
+      architectureScenario: architecture ?? undefined,
+      architectureResolutionMode: architecture ? "AUTO" : "GENERIC_FALLBACK",
+      requestCount: 1,
+      region: hosting.region ?? "UNKNOWN",
+      pue: hosting.pue,
+      datacenterWue: hosting.datacenterWue,
+      energyScenario,
+      textUsage: {
+        inputTokens: request.inputTokens,
+        outputTokens: request.outputTokens,
+        totalTokens: request.inputTokens + request.outputTokens,
+        ...(request.cachedTokens === undefined ? {} : { cachedTokens: request.cachedTokens }),
+        ...(request.reasoningTokensIncluded === undefined ? {} : { reasoningTokensIncluded: request.reasoningTokensIncluded }),
+        granularity: "PER_REQUEST",
+      },
+    }),
+  }));
+  const first = rows[0]!.estimate;
+  const keys = Object.keys(first.physicalTotals) as (keyof PersonalAiFootprintEstimate["physicalTotals"])[];
+  const physicalTotals = Object.fromEntries(keys.map((key) => {
+    const values = rows.map(({ estimate }) => estimate.physicalTotals[key]);
+    return [key, values.every((value) => typeof value === "number")
+      ? values.reduce<number>((sum, value, index) => sum + value! * rows[index]!.count, 0)
+      : values.some((value) => value !== null && value !== undefined) ? null : null];
+  })) as PersonalAiFootprintEstimate["physicalTotals"];
+  const isAssumption = qualification === "ASSUMPTION" || architecture?.evidence === "ECOLOGITS_ESTIMATE" || architecture?.evidence === "CMM_HYPOTHESIS";
+  const diagnostic = isAssumption && physicalTotals.itEnergyKwh !== null ? "PROXY_SCENARIO" : first.modalities.text.qualityDiagnostic;
+  const totalTokens = requests.reduce((sum, request) => sum + request.count * (request.inputTokens + request.outputTokens), 0);
+  const methodologyNotes = [
+    ...new Set(rows.flatMap(({ estimate }) => estimate.methodologyNotes)),
+    `${requests.length} profils représentatifs ont été évalués séparément puis agrégés (${totalTokens} tokens conservés; ${qualification}).`,
+    "La ventilation uniforme des agrégats est une reconstruction reproductible, pas une distribution individuelle observée.",
+    ...(isAssumption ? ["Résultat qualifié de scénario de sensibilité/proxy; il ne constitue pas un intervalle de confiance statistique."] : []),
+  ];
+  return {
+    ...first,
+    scenario: energyScenario,
+    region: hosting.region ?? "UNKNOWN",
+    pue: hosting.pue,
+    pueApplied: physicalTotals.itEnergyKwh !== null && physicalTotals.facilityEnergyKwh !== null,
+    dataQuality: diagnostic,
+    physicalTotals,
+    modalities: {
+      ...first.modalities,
+      text: {
+        ...first.modalities.text,
+        activityCount: totalTokens,
+        energyKwh: physicalTotals.facilityEnergyKwh ?? physicalTotals.itEnergyKwh,
+        operationalKgCo2e: physicalTotals.operationalKgCo2e,
+        indirectWaterLiters: physicalTotals.indirectWaterLiters,
+        partialLcaKgCo2e: physicalTotals.partialLcaKgCo2e,
+        qualityDiagnostic: diagnostic,
+      },
+    },
+    methodologyNotes,
+  };
+}
+
+export function estimatePersonalAiScenarioMatrix(params: {
+  readonly input: PersonalAiFootprintInput;
+  readonly hostingScenarios?: readonly ScenarioHostingAssumption[];
+  readonly requestProfiles?: readonly RepresentativeRequestProfile[];
+  readonly nativeReasoningSetting?: Omit<NonNullable<PersonalAiScenarioMatrix["nativeReasoningSetting"]>, "physicalMultiplierApplied">;
+}): PersonalAiScenarioMatrix {
+  const { input } = params;
+  const architecture = architectureScenarios(input);
+  const usageProfiles: readonly ScenarioUsageProfile[] = params.requestProfiles
+    ? [{ id: "OBSERVED_RECONSTRUCTION", qualification: params.requestProfiles.every((profile) => profile.qualification === "OBSERVED") ? "OBSERVED" : "ASSUMPTION", profiles: params.requestProfiles }]
+    : targetUsageProfiles(input);
+  const hostingScenarios = (params.hostingScenarios ?? [{
+    id: "DECLARED_OR_UNKNOWN_HOSTING",
+    region: input.region ?? "UNKNOWN",
+    pue: input.pue ?? (input.executionEnvironment === "local_device" ? 1 : 1.15),
+    datacenterWue: input.datacenterWue,
+    qualification: input.pue === undefined ? "ASSUMPTION" as const : "DECLARED" as const,
+    source: input.pue === undefined ? "Default PUE générique historique EcoLogits/CleanMyMap" : "Déclaration de l'entrée",
+  }]).map((scenario) => ({
+    ...scenario,
+    qualification: scenario.qualification ?? "ASSUMPTION" as const,
+    source: scenario.source ?? "Hypothèse d'hébergement fournie sans référence",
+  }));
+  const unresolvedArchitectureReference = findAiModelArchitectureReference(input.modelId);
+  for (const host of hostingScenarios) {
+    if (!Number.isFinite(host.pue) || host.pue < 1 || host.pue > 5) throw new Error("Chaque hypothèse d'hébergement requiert un PUE dans [1, 5].");
+  }
+  if (params.nativeReasoningSetting && params.nativeReasoningSetting.modelId.toLowerCase() !== (input.modelId ?? "").toLowerCase()) {
+    throw new Error("Le niveau de raisonnement doit référencer le même modèle que la simulation.");
+  }
+  for (const profile of params.requestProfiles ?? []) {
+    if (!Number.isSafeInteger(profile.count) || profile.count < 1) throw new Error("Chaque profil de requêtes requiert un compte entier positif.");
+    for (const [name, value] of Object.entries(profile)) {
+      if (name === "qualification") continue;
+      if (name !== "count" && (!Number.isSafeInteger(value) || (value as number) < 0)) throw new Error(`Valeur de profil de requêtes invalide (${name}).`);
+    }
+    if ((profile.cachedTokens ?? 0) > profile.inputTokens || (profile.reasoningTokensIncluded ?? 0) > profile.outputTokens) {
+      throw new Error("Les tokens en cache et de raisonnement doivent rester des sous-ensembles de l'entrée et de la sortie.");
+    }
+  }
+  const cases: Array<PersonalAiScenarioMatrix["cases"][number]> = [];
+  for (const usageProfile of usageProfiles) {
+    for (const hosting of hostingScenarios) {
+      const run = (scenario: "low" | "central" | "high", arch: AiModelArchitectureScenario | null) =>
+        sumEstimates(input, usageProfile.profiles, usageProfile.qualification, arch, hosting, scenario);
+      cases.push({
+        usageProfile,
+        hosting,
+        architectures: architecture,
+        results: {
+          low: run("low", architecture.low),
+          central: run("central", architecture.central),
+          high: run("high", architecture.high),
+        },
+        individualComparisons: architecture.comparisons.map((comparison) => ({
+          id: comparison.id,
+          source: comparison.source,
+          result: run("central", comparison.architecture),
+        })),
+        limits: [
+          "Aucune pondération de modèles comparables n'est appliquée sans pondérations documentées.",
+          ...(architecture.range ? ["La plage EcoLogits fournit les scénarios bas et haut; aucun centre des bornes n'est inféré. Le central conserve le proxy générique historique faute de valeur centrale qualifiée."] : []),
+          ...(usageProfile.qualification === "ASSUMPTION" ? ["Le profil d'usage et/ou la reconstruction des requêtes est une hypothèse synthétique."] : []),
+          ...(hosting.region === "UNKNOWN" ? ["Région inconnue : les facteurs carbone et eau indirecte dépendants de la région restent NA."] : []),
+          ...(hosting.qualification === "ASSUMPTION" ? [`PUE ${hosting.pue} classé ASSUMPTION; source : ${hosting.source ?? "non renseignée"}.`] : []),
+        ],
+      });
+    }
+  }
+  return {
+    modelId: input.modelId ?? null,
+    interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL",
+    nativeReasoningSetting: params.nativeReasoningSetting
+      ? { ...params.nativeReasoningSetting, physicalMultiplierApplied: false }
+      : undefined,
+    cases,
+    references: [...new Set([
+      ...cases.flatMap((item) => [item.architectures.low?.source, item.architectures.high?.source].filter((source): source is string => Boolean(source))),
+      ...hostingScenarios.map((scenario) => scenario.source).filter((source): source is string => Boolean(source)),
+      ...(params.nativeReasoningSetting ? [params.nativeReasoningSetting.source] : []),
+    ])],
+    limits: [
+      "Le DAG officiel EcoLogits est le seul calcul physique des cas architecture/référence; le scénario générique historique reste le recours final.",
+      "Les valeurs low/central/high sont des scénarios de sensibilité, jamais des intervalles de confiance statistique.",
+      "Les facteurs régionaux et capacités hydriques manquants restent NA; aucune région américaine n'est ajoutée par défaut.",
+      ...(unresolvedArchitectureReference?.evidence === "CONFLICTING_SOURCES" ? unresolvedArchitectureReference.limitations : []),
+    ],
+  };
+}

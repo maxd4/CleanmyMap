@@ -546,6 +546,86 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
   },
 ] as const;
 
+export type AiModelArchitectureReference =
+  | {
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "ECOLOGITS_REFERENCE";
+      readonly ecologitsReference: { readonly provider: string; readonly name: string; readonly exactVersion?: true };
+    }
+  | {
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "EXTERNAL_DOCUMENTED";
+      readonly architecture: { readonly type: "dense" | "moe"; readonly active: number; readonly total: number };
+      readonly source: string;
+      readonly limitations: readonly string[];
+    }
+  | {
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "CONFLICTING_SOURCES";
+      readonly source: string;
+      readonly limitations: readonly string[];
+    };
+
+export type AiModelArchitectureScenario = {
+  readonly activeParametersBillion: number;
+  readonly totalParametersBillion: number;
+  readonly evidence: "ECOLOGITS_EXACT" | "EXTERNAL_DOCUMENTED" | "ECOLOGITS_ESTIMATE" | "CMM_HYPOTHESIS" | "VALIDATED_EQUIVALENCE";
+  readonly source: string;
+  readonly notes: readonly string[];
+};
+
+/** Reference-only records stay out of listAiModels and the declaration selector. */
+export const AI_MODEL_ARCHITECTURE_REFERENCES: readonly AiModelArchitectureReference[] = [
+  { id: "anthropic/claude-opus-5.5", aliases: ["Claude Opus 5.5", "anthropic/claude-opus-5-5"], name: "Claude Opus 5.5", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-opus-5-5" } },
+  { id: "openai/gpt-6-astra", aliases: ["GPT-6 Astra"], name: "GPT-6 Astra", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-6-astra" } },
+  { id: "anthropic/claude-sonnet-5.5", aliases: ["Claude Sonnet 5.5", "anthropic/claude-sonnet-5-5"], name: "Claude Sonnet 5.5", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-sonnet-5-5" } },
+  { id: "openai/gpt-6.1-sol", aliases: ["GPT-6.1 Sol", "openai/gpt-6.1-sol"], name: "GPT-6.1 Sol", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-6.1-sol" } },
+  { id: "anthropic/claude-fable-5.1", aliases: ["Claude Fable 5.1", "anthropic/claude-fable-5-1"], name: "Claude Fable 5.1", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-fable-5-1" } },
+  { id: "anthropic/claude-opus-5", aliases: ["Claude Opus 5", "anthropic/claude-opus-5"], name: "Claude Opus 5", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-opus-5" } },
+  { id: "openai/gpt-6-sol", aliases: ["GPT-6 Sol"], name: "GPT-6 Sol", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-6-sol" } },
+  { id: "openai/gpt-5.6-terra", aliases: ["GPT-5.6 Terra"], name: "GPT-5.6 Terra", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-5.6-terra" } },
+  { id: "google/gemini-3.8-flash", aliases: ["Gemini 3.8 Flash", "google_genai/gemini-3.8-flash"], name: "Gemini 3.8 Flash", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemini-3.8-flash" } },
+  { id: "openai/gpt-6-luna", aliases: ["GPT-6 Luna"], name: "GPT-6 Luna", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-6-luna" } },
+  { id: "openai/gpt-5.6-luna", aliases: ["GPT-5.6 Luna"], name: "GPT-5.6 Luna", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-5.6-luna" } },
+  { id: "google/gemini-3.5-flash-lite", aliases: ["Gemini 3.5 Flash-Lite"], name: "Gemini 3.5 Flash-Lite", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemini-3.5-flash-lite" } },
+  { id: "anthropic/claude-haiku-4.5", aliases: ["Claude Haiku 4.5", "anthropic/claude-haiku-4-5-20251001"], name: "Claude Haiku 4.5", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-haiku-4-5-20251001" } },
+  { id: "google/gemini-3.1-flash-lite", aliases: ["Gemini 3.1 Flash-Lite"], name: "Gemini 3.1 Flash-Lite", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemini-3.1-flash-lite" } },
+  { id: "mistralai/glm-5.3", aliases: ["GLM-5.3", "mistralai/zai-glm-5-3"], name: "GLM-5.3", publisher: "Z.ai", evidence: "CONFLICTING_SOURCES", source: "https://docs.api.nvidia.com/nim/reference/z-ai-glm-5-3", limitations: ["EcoLogits 0.11.2 référence 744 B / 40 B depuis des sources amont distinctes; NVIDIA documente 753 B / environ 40 B pour son endpoint. Le domaine de comptage n'est pas réconcilié; aucun chiffre n'est activé."] },
+  { id: "openai/gpt-4o-2024-08-06", aliases: ["GPT-4o 2024-08-06"], name: "GPT-4o", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-4o-2024-08-06" } },
+  { id: "openai/gpt-4o-mini-2024-07-18", aliases: ["GPT-4o mini 2024-07-18"], name: "GPT-4o mini", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "gpt-4o-mini-2024-07-18" } },
+  { id: "openai/o1-2024-12-17", aliases: ["o1 2024-12-17"], name: "o1", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "o1-2024-12-17" } },
+  { id: "openai/o3-mini-2025-01-31", aliases: ["o3-mini 2025-01-31"], name: "o3-mini", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "openai", name: "o3-mini-2025-01-31" } },
+  { id: "moonshotai/kimi-k3.1-pro", aliases: ["Kimi K3.1 Pro"], name: "Kimi K3.1 Pro", publisher: "Other", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 104, total: 2800 }, source: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro", limitations: ["Encodeur vision séparé; la quantification/deployment réelle demeure propre à l'hébergeur."] },
+  { id: "moonshotai/kimi-k3", aliases: ["Kimi K3"], name: "Kimi K3", publisher: "Other", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 104, total: 2800 }, source: "https://huggingface.co/moonshotai/Kimi-K3", limitations: ["Encodeur vision séparé de 0,401 B; quantification MXFP4/MXFP8 documentée, mais déploiement réel indépendant."] },
+  { id: "mistralai/mistral-large-4", aliases: ["Mistral Large 4"], name: "Mistral Large 4", publisher: "Mistral AI", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 52, total: 1050 }, source: "https://docs.mistral.ai/models/mistral-large-4-0", limitations: ["La fiche distingue 49 B hors embeddings/sortie, 52 B avec, et un encodeur vision de 1,6 B."] },
+  { id: "qwen/qwen3.8-27b", aliases: ["Qwen 3.8 27B", "Qwen3.8-27B"], name: "Qwen3.8-27B", publisher: "Alibaba", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "dense", active: 27, total: 27 }, source: "https://huggingface.co/Qwen/Qwen3.8-27B", limitations: ["27 B concerne le langage; l'encodeur vision est distinct."] },
+  { id: "zai/glm-5.3-flash", aliases: ["GLM-5.3-Flash"], name: "GLM-5.3-Flash", publisher: "Z.ai", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 18, total: 320 }, source: "https://huggingface.co/zai-org/GLM-5.3-Flash", limitations: ["Architecture de GLM-5.3-Flash uniquement; ne pas transférer au GLM-5.3 standard."] },
+  { id: "cohere/command-a-plus", aliases: ["Command A+"], name: "Command A+", publisher: "Other", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "cohere", name: "command-a-plus-05-2026" } },
+  { id: "mistralai/mistral-medium-3.5", aliases: ["Mistral Medium 3.5"], name: "Mistral Medium 3.5", publisher: "Mistral AI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "mistralai", name: "mistral-medium-3.5" } },
+  { id: "google/gemma-4-31b-it", aliases: ["Gemma 4 31B IT"], name: "Gemma 4 31B IT", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemma-4-31b-it" } },
+  { id: "mistralai/mistral-small-4", aliases: ["Mistral Small 4"], name: "Mistral Small 4", publisher: "Mistral AI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "mistralai", name: "mistral-small-2603" } },
+  { id: "google/gemma-4-26b-a4b", aliases: ["Gemma 4 26B A4B"], name: "Gemma 4 26B A4B", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemma-4-26b-a4b-it" } },
+  { id: "openai/gpt-oss-120b", aliases: ["gpt-oss-120b"], name: "gpt-oss-120b", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "huggingface_hub", name: "openai/gpt-oss-120b", exactVersion: true } },
+] as const;
+
+export function findAiModelArchitectureReference(modelId: string | null | undefined): AiModelArchitectureReference | undefined {
+  if (!modelId) return undefined;
+  const normalized = modelId.trim().toLowerCase();
+  return AI_MODEL_ARCHITECTURE_REFERENCES.find((reference) =>
+    reference.id.toLowerCase() === normalized || reference.name.toLowerCase() === normalized ||
+    reference.aliases.some((alias) => alias.toLowerCase() === normalized),
+  );
+}
+
 /**
  * Recherche un modèle par son identifiant exact ou un alias normalisé.
  */

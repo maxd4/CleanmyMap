@@ -53,6 +53,13 @@ export type {
   PersonalAiFootprintEstimate,
   ModalityEstimate,
 } from "./personal-ai-estimator";
+export { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
+export type {
+  PersonalAiScenarioMatrix,
+  RepresentativeRequestProfile,
+  ScenarioHostingAssumption,
+  ScenarioUsageProfile,
+} from "./personal-ai-scenario-estimator";
 export {
   PERSONAL_AI_DECLARATION_VERSION,
   normalizePersonalAiDeclaration,

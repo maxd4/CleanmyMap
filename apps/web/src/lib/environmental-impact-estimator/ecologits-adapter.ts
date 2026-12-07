@@ -175,6 +175,8 @@ function round12(val: number): number {
 export type EcologitsComputationParams = {
   /** Modèle du catalogue ou null */
   model?: AiModelRecord | null;
+  /** Source-qualified architecture scenario. The official EcoLogits DAG remains the only physical engine. */
+  architectureQualification?: "EXTERNAL_DOCUMENTED" | "ECOLOGITS_ESTIMATE" | "CMM_HYPOTHESIS" | "VALIDATED_EQUIVALENCE";
   /** Paramètres actifs du modèle (en milliards) si personnalisés */
   customActiveParametersBillion?: number | null;
   /** Paramètres totaux du modèle (en milliards) si personnalisés */
@@ -519,6 +521,10 @@ export function computeEcologitsCompatibleImpacts(
     );
   }
 
+  if (params.architectureQualification) {
+    notes.push(`Architecture utilisée sous la qualification ${params.architectureQualification}; les résultats restent des scénarios EcoLogits, pas des mesures du fournisseur.`);
+  }
+
   if (
     typeof params.reasoningTokensIncluded === "number" &&
     params.reasoningTokensIncluded > 0
@@ -614,7 +620,9 @@ export function computeEcologitsCompatibleImpacts(
       : null;
 
   const diagnostic: EnvironmentalDataQualityDiagnostic = hasElectricityFactor
-    ? "DOCUMENTED_MODEL"
+    ? params.architectureQualification && params.architectureQualification !== "EXTERNAL_DOCUMENTED"
+      ? "PROXY_SCENARIO"
+      : "DOCUMENTED_MODEL"
     : "NOT_CALCULABLE";
 
   return {

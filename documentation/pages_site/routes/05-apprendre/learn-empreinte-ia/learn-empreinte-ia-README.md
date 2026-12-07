@@ -35,6 +35,7 @@
 - Une entrée vide reste inconnue (`null`); zéro est un choix explicite.
 - Les frontières énergétiques IT, site et mur local restent distinctes; sans frontière ou preuve, le moteur ne revendique pas une mesure correspondante.
 - EcoLogits ne traite que les données qualifiées par requête. Les agrégats restent proxy ou `NA`.
+- La bibliothèque scientifique expose une matrice de scénarios pour les agrégats : profils de requêtes représentatifs, architectures résolues par niveau de preuve, résultats bas/central/haut et hypothèses d'hébergement séparées. Cette capacité ne modifie pas les parcours de saisie, d'import ou de sauvegarde existants; elle n'affirme pas une localisation fournisseur inconnue.
 - Le moteur fournit les valeurs, les sources et les limites; les inconnues restent `NA`. `methodology_version` identifie la méthode, tandis que `factor_version` conserve les IDs/versions du registre réellement appliqués ou les facteurs indisponibles explicitement.
 
 ## Données et confidentialité

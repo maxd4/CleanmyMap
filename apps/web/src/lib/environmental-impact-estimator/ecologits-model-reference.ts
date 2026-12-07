@@ -56,6 +56,12 @@ export type EcologitsModelReferenceResolution =
     }
   | { readonly status: "UNAVAILABLE" };
 
+export type EcologitsReferenceIdentity = {
+  readonly provider: string;
+  readonly name: string;
+  readonly exactVersion?: boolean;
+};
+
 function valueDescription(value: number | { min: number; max: number }): string {
   return typeof value === "number" ? `${value}B` : `${value.min}–${value.max}B`;
 }
@@ -64,7 +70,14 @@ function valueDescription(value: number | { min: number; max: number }): string 
 export function resolveEcologitsModelReference(
   record: AiModelRecord,
 ): EcologitsModelReferenceResolution {
-  const identity = record.ecologitsReference;
+  return resolveEcologitsReferenceIdentity(record.ecologitsReference, record.architecture.isReasoningModel, record.architecture);
+}
+
+export function resolveEcologitsReferenceIdentity(
+  identity?: EcologitsReferenceIdentity,
+  isReasoningModel = false,
+  cmmArchitecture?: AiModelArchitecture,
+): EcologitsModelReferenceResolution {
   if (!identity) return { status: "UNAVAILABLE" };
 
   const upstream = models.findModel(identity.provider, identity.name);
@@ -95,13 +108,14 @@ export function resolveEcologitsModelReference(
 
   const activeScalar = typeof values.active === "number" ? values.active : null;
   const totalScalar = typeof values.total === "number" ? values.total : null;
-  const roundedMatch = activeScalar !== null && totalScalar !== null &&
-    architecture.type === record.architecture.type &&
-    Math.abs(activeScalar - (record.architecture.activeParametersBillion ?? Number.NaN)) < 0.01 &&
-    Math.abs(totalScalar - (record.architecture.totalParametersBillion ?? Number.NaN)) < 0.01;
-  if (!identity.exactVersion || activeScalar === null || totalScalar === null || details.length > 0 || !roundedMatch) {
+  const roundedMatch = activeScalar !== null && totalScalar !== null && cmmArchitecture !== undefined &&
+    values.type === cmmArchitecture.type &&
+    Math.abs(activeScalar - (cmmArchitecture.activeParametersBillion ?? Number.NaN)) < 0.01 &&
+    Math.abs(totalScalar - (cmmArchitecture.totalParametersBillion ?? Number.NaN)) < 0.01;
+  const exactUpstreamIdentity = identity.exactVersion === true;
+  if (!exactUpstreamIdentity || activeScalar === null || totalScalar === null || details.length > 0 || (cmmArchitecture && !roundedMatch)) {
     if (activeScalar !== null && totalScalar !== null && !roundedMatch) details.push("Les valeurs amont ne correspondent pas aux valeurs CMM à la précision publiée; aucune substitution automatique.");
-    if (!identity.exactVersion) details.push("Correspondance de famille seulement : version amont non identique à la version CMM.");
+    if (!exactUpstreamIdentity) details.push("Correspondance de famille seulement : version amont non identique à la version CMM.");
     return { status: "RANGE_OR_WARNING", details, source, architecture: evidenceArchitecture };
   }
 
@@ -112,7 +126,7 @@ export function resolveEcologitsModelReference(
       type: values.type,
       activeParametersBillion: activeScalar,
       totalParametersBillion: totalScalar,
-      isReasoningModel: record.architecture.isReasoningModel,
+      isReasoningModel,
     },
   };
 }
