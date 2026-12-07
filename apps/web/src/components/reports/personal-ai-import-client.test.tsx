@@ -84,6 +84,7 @@ describe("PersonalAiImportClient", () => {
     expect(container.textContent).toContain("20 000 000 000");
     expect(container.textContent).toContain("33,33 %");
     expect(container.textContent).toContain("modèles et ventilation non établis");
+    expect(container.textContent).toContain("Trace et hypothèses");
   });
 
   it("rejects unsupported files without starting any import request", async () => {
