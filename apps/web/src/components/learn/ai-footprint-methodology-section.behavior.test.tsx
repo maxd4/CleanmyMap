@@ -37,7 +37,7 @@ describe("AiFootprintMethodologySection interactions", () => {
     render();
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Une catégorie observée ne prouve ni collecte, ni composition, ni recyclabilité.");
     expect(host.textContent).toContain("aucun facteur ACV comparable n’est disponible");
-    expect(host.textContent).toContain("n’est jamais une cible d’économie d’eau");
+    expect(host.textContent).toContain("ne constitue jamais une cible d’économie d’eau");
     expect(host.querySelector('input[type="range"]')).toBeTruthy();
     const residualDestination = [...host.querySelectorAll("label")]
       .find((label) => label.textContent?.includes("Destination hypothétique du résidu"))?.querySelector("select");
@@ -51,10 +51,19 @@ describe("AiFootprintMethodologySection interactions", () => {
       expect(observed).toBeTruthy();
       act(() => { observed!.click(); });
     }
+    const metalMaterial = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
+    expect(metalMaterial).toBeTruthy();
+    expect(metalMaterial!.value).toBe("");
+    changeValue(metalMaterial!, "STEEL");
     const glassSafety = [...host.querySelectorAll("label")]
       .find((label) => label.textContent?.includes("Confirmer que le flux verre"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(glassSafety).toBeTruthy();
     act(() => { glassSafety!.click(); });
+    const carbonComparison = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Comparer au carbone opérationnel"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(carbonComparison).toBeTruthy();
+    act(() => { if (carbonComparison!.checked) carbonComparison!.click(); });
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Scénario réalisable");
     expect(host.textContent).toContain("Position choisie");
     expect(host.textContent).toContain("CO₂e indépendant");
@@ -68,6 +77,36 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("entier positif ou nul");
     changeValue(buttGoal!, "100");
     expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps metallic contributions unavailable until steel or aluminium is selected", () => {
+    render();
+    for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) {
+      const observed = [...host.querySelectorAll("label")]
+        .find((label) => label.textContent?.includes(policyLabel))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+      expect(observed).toBeTruthy();
+      act(() => { observed!.click(); });
+    }
+    const glassSafety = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Confirmer que le flux verre"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(glassSafety).toBeTruthy();
+    act(() => { glassSafety!.click(); });
+
+    const materialSelect = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Matière déclarée"))?.querySelector<HTMLSelectElement>("select");
+    expect(materialSelect?.value).toBe("");
+    const traceElement = [...host.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("METAL_UNQUALIFIED"));
+    expect(traceElement).toBeTruthy();
+    const trace = JSON.parse(traceElement!.textContent!) as {
+      assumptions: { materialCompositionAndRoutes: Array<{ id: string; material: string; carbonPerKgMpr: unknown; fossilEnergyPerKgMpr: unknown }> };
+      factors: Array<{ id: string }>;
+      resultSelection: { selectedResult: { carbon: { total: number | null } } };
+    };
+    const metalFlows = trace.assumptions.materialCompositionAndRoutes.filter((flow) => flow.id.startsWith("metal-"));
+    expect(metalFlows.length).toBeGreaterThan(0);
+    expect(metalFlows.every((flow) => flow.material === "METAL_UNQUALIFIED" && flow.carbonPerKgMpr === null && flow.fossilEnergyPerKgMpr === null)).toBe(true);
+    expect(trace.factors.some((factor) => factor.id === "ademe-bnr-aluminium-incorporation-2021" || factor.id === "ademe-bnr-steel-incorporation-2021")).toBe(false);
+    expect(trace.resultSelection.selectedResult.carbon.total).toBeNull();
   });
 
   it("offers the secondary link to the personal declaration page", () => {
