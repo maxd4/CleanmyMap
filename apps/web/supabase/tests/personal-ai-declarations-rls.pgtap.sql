@@ -20,8 +20,8 @@ select ok(not public.personal_ai_declarations_may_overlap(
   '{"sourceVersion":"codex-rollout-jsonl-v1"}'::jsonb, '{}'::jsonb
 ), 'established OpenAI API and Codex allocation identities remain distinct');
 select ok(not public.personal_ai_declarations_may_overlap(
-  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb,
-  'ANTHROPIC', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb
+  'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{"sourceVersion":"organization-usage-completions"}'::jsonb, '{}'::jsonb,
+  'ANTHROPIC', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{"sourceVersion":"anthropic-usage-export"}'::jsonb, '{}'::jsonb
 ), 'different normalized provider identities do not overlap');
 select ok(not public.personal_ai_declarations_may_overlap(
   'MANUAL', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb,
@@ -460,7 +460,8 @@ select throws_ok($$
           '{provider}', '"OPENAI"'::jsonb
         ) || jsonb_build_object(
           'periodStartUtc', '2026-03-01T00:00:00.000Z',
-          'periodEndUtc', '2026-04-01T00:00:00.000Z'
+          'periodEndUtc', '2026-04-01T00:00:00.000Z',
+          'sourceVersion', 'organization-usage-completions'
         ),
         '{access}', '"UNKNOWN"'::jsonb
       ),
