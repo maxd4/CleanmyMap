@@ -1,6 +1,6 @@
 begin;
 
-select plan(100);
+select plan(101);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
@@ -23,6 +23,10 @@ select ok(not public.personal_ai_declarations_may_overlap(
   'OPENAI', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb,
   'ANTHROPIC', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb
 ), 'different normalized provider identities do not overlap');
+select ok(not public.personal_ai_declarations_may_overlap(
+  'MANUAL', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb,
+  'OTHER', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', '{}'::jsonb, '{}'::jsonb
+), 'unidentified manual products are not promoted to the generic OTHER identity');
 select ok(has_function_privilege('service_role', 'public.save_personal_ai_declaration_for_owner(text,uuid,jsonb,jsonb,jsonb,text,text,text)', 'EXECUTE'), 'service_role can call the owner-explicit server declaration RPC');
 select ok(has_function_privilege('service_role', 'public.confirm_personal_ai_import_for_owner(text,jsonb)', 'EXECUTE'), 'service_role can call the owner-explicit server import RPC');
 select ok(has_function_privilege('service_role', 'public.set_personal_ai_declaration_status_for_owner(text,uuid,text)', 'EXECUTE'), 'service_role can call the owner-explicit status RPC');

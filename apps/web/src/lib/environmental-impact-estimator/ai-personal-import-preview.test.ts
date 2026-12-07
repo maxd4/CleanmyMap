@@ -64,6 +64,17 @@ describe("personal AI import preview identity and conflicts", () => {
     }])[0].status).toBe("IDENTITY_INCOMPLETE");
   });
 
+  it("keeps an unidentified manual product separate from the explicit OTHER provider", async () => {
+    const incoming = (await parseOpenAiOrganizationUsage(openAi)).rows[0]!;
+    const manualDeclaration = { ...incoming.declaration, provider: "MANUAL" as const, sourceVersion: null };
+    const otherDeclaration = { ...incoming.declaration, provider: "OTHER" as const };
+    expect(previewPersonalAiImport([{ ...incoming, declaration: otherDeclaration }], [{
+      source_identity_hash: "manual-history", normalized_content_hash: "manual-content",
+      source_scope: incoming.sourceScope, import_metadata: null,
+      declaration: manualDeclaration, status: "ACTIVE",
+    }])[0].status).toBe("READY");
+  });
+
   it("allows disjoint OpenAI API-key scopes and blocks aggregate-to-subset overlap", async () => {
     const first = (await parseOpenAiOrganizationUsage(openAi)).rows[0];
     const store = [{ source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,

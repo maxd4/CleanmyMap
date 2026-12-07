@@ -14,5 +14,7 @@ describe("personal AI product identities", () => {
     expect(importedPersonalAiProductIdentity("OPENAI", "organization-usage-completions")).toBe("openai:api");
     expect(importedPersonalAiProductIdentity("OTHER", "codex-rollout-jsonl-cumulative-reset")).toBe("openai:assistant-allocation");
     expect(importedPersonalAiProductIdentity("GOOGLE", "usageMetadata")).toBe("google:api");
+    expect(importedPersonalAiProductIdentity("MANUAL", null)).toBe("unidentified:manual");
+    expect(importedPersonalAiProductIdentity("OTHER", null)).toBe("other:provider");
   });
 });

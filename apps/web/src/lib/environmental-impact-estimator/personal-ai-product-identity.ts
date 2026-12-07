@@ -4,7 +4,8 @@ export type PersonalAiProductIdentity =
   | "anthropic:api"
   | "google:api"
   | "mistral:api"
-  | "other:provider";
+  | "other:provider"
+  | "unidentified:manual";
 
 const ALIASES: Readonly<Record<string, PersonalAiProductIdentity>> = {
   chatgpt: "openai:assistant-allocation",
@@ -42,6 +43,7 @@ export function importedPersonalAiProductIdentity(provider: string, sourceVersio
   if (providerKey === "anthropic") return "anthropic:api";
   if (providerKey === "google") return "google:api";
   if (providerKey === "mistral") return "mistral:api";
+  if (providerKey === "manual") return "unidentified:manual";
   return "other:provider";
 }
 
@@ -53,5 +55,6 @@ export function personalAiProductLabel(identity: PersonalAiProductIdentity): str
     case "google:api": return "Google API";
     case "mistral:api": return "Mistral API";
     case "other:provider": return "Autre fournisseur";
+    case "unidentified:manual": return "Fournisseur non identifié (saisie manuelle)";
   }
 }
