@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { importedPersonalAiProductIdentity, normalizePersonalAiProductIdentity } from "./personal-ai-product-identity";
+
+describe("personal AI product identities", () => {
+  it("normalizes provider product aliases to stable identities", () => {
+    expect(normalizePersonalAiProductIdentity("Chat GPT")).toBe("openai:assistant-allocation");
+    expect(normalizePersonalAiProductIdentity("Codex")).toBe("openai:assistant-allocation");
+    expect(normalizePersonalAiProductIdentity("OPENAI API")).toBe("openai:api");
+    expect(normalizePersonalAiProductIdentity("OpenAI ChatGPT")).toBe("openai:assistant-allocation");
+    expect(normalizePersonalAiProductIdentity("any arbitrary product alias")).toBeNull();
+  });
+
+  it("maps imported API and Codex sources to canonical product identities", () => {
+    expect(importedPersonalAiProductIdentity("OPENAI", "organization-usage-completions")).toBe("openai:api");
+    expect(importedPersonalAiProductIdentity("OTHER", "codex-rollout-jsonl-cumulative-reset")).toBe("openai:assistant-allocation");
+    expect(importedPersonalAiProductIdentity("GOOGLE", "usageMetadata")).toBe("google:api");
+  });
+});

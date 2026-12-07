@@ -34,9 +34,9 @@ async function clickButton(label: string) {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
 }
 
-function openAiUsageFixture() {
+function openAiUsageFixture(offsetSeconds = 0) {
   return {
-    object: "page", data: [{ object: "bucket", start_time: 1730419200, end_time: 1730505600, results: [{
+    object: "page", data: [{ object: "bucket", start_time: 1730419200 + offsetSeconds, end_time: 1730505600 + offsetSeconds, results: [{
       input_tokens: 1000, input_cached_tokens: 400, input_cache_write_tokens: 100, input_uncached_tokens: 500,
       output_tokens: 500, num_model_requests: 5, model: null, project_id: "project-fixture", api_key_id: "key-fixture",
     }] }], has_more: false, next_page: null,
@@ -48,9 +48,37 @@ beforeEach(() => {
   Object.defineProperty(File.prototype, "text", { configurable: true, value: function (this: File) {
     return Promise.resolve(this.name.endsWith(".csv")
       ? "start,end,model,input,output,row_id\n2024-11-01T00:00:00Z,2024-11-02T00:00:00Z,gpt-fixture,10,5,row-fixture"
-      : JSON.stringify(openAiUsageFixture()));
+      : JSON.stringify(openAiUsageFixture(this.name.includes("later") ? 86_400 : 0)));
   } });
 });
+
+async function setField(label: string, value: string) {
+  const control = [...container.querySelectorAll("label")].find((item) => item.textContent?.includes(label))?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
+  if (!control) throw new Error(`Input not found: ${label}`);
+  await act(async () => {
+    if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+      const prototype = control instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(control, value);
+      control.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      control.value = value;
+    }
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+async function addLocalSupplement(volume: string) {
+  await setField("Fournisseur / produit", "openai:api");
+  await setField("Tokens", volume);
+  await setField("Début inclus", "2024-11-01");
+  await setField("Fin incluse", "2024-11-01");
+  await setField("Provenance", "Relevé manuel qualifié");
+  await setField("Incertitude / limites", "Volume partiel");
+  const scope = [...container.querySelectorAll("label")].find((item) => item.textContent?.includes("hors du périmètre fournisseur"))?.querySelector<HTMLInputElement>("input[type=checkbox]");
+  if (!scope) throw new Error("Supplement scope confirmation is missing");
+  await act(async () => scope.click());
+  await clickButton("Ajouter au calcul local");
+}
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
@@ -85,6 +113,36 @@ describe("PersonalAiImportClient", () => {
     expect(container.textContent).toContain("33,33 %");
     expect(container.textContent).toContain("modèles et ventilation non établis");
     expect(container.textContent).toContain("Trace et hypothèses");
+  });
+
+  it("keeps a local supplement but revalidates it when the selected import and file change", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+    vi.stubGlobal("fetch", vi.fn());
+    await mount();
+    await addLocalSupplement("20");
+    await upload(new File(["first"], "usage.json", { type: "application/json" }));
+    expect(container.textContent).toContain("Chevauchement possible");
+    expect(container.textContent).toContain("complément exclu des agrégats");
+
+    const rowCheckbox = container.querySelector<HTMLInputElement>("li input[type=checkbox]");
+    if (!rowCheckbox) throw new Error("Imported row selection is missing");
+    await act(async () => rowCheckbox.click());
+    expect(container.textContent).not.toContain("complément exclu des agrégats");
+    expect(container.textContent).toContain("estimé : 20");
+
+    await upload(new File(["later"], "usage-later.json", { type: "application/json" }));
+    expect(container.textContent).not.toContain("complément exclu des agrégats");
+    expect(container.textContent).toContain("estimé : 20");
+  });
+
+  it("preserves a blank local token volume as unknown, never as zero", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+    vi.stubGlobal("fetch", vi.fn());
+    await mount();
+    await addLocalSupplement("");
+    expect(container.textContent).toContain("estimé : Inconnu / NA");
+    expect(container.textContent).toContain("Total consolidé connu : Inconnu / NA");
+    expect(container.textContent).not.toContain("estimé : 0");
   });
 
   it("rejects unsupported files without starting any import request", async () => {

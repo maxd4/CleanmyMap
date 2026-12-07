@@ -155,6 +155,57 @@ test("anonymous user previews a local provider export without sending the file",
   expect(privateRequests).toEqual([]);
 });
 
+test("import selection revalidates local supplements and keeps aggregates separate when a replacement file changes period", async ({ page }) => {
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
+  const supplementLabel = page.getByLabel("Fournisseur / produit");
+  await supplementLabel.selectOption("openai:api");
+  await page.getByLabel("Statut du volume").selectOption("ESTIMATED");
+  await page.getByLabel("Tokens", { exact: true }).fill("20");
+  await page.getByLabel("Début inclus", { exact: true }).fill("2024-11-01");
+  await page.getByLabel("Fin incluse", { exact: true }).fill("2024-11-01");
+  await page.getByLabel("Provenance", { exact: true }).fill("Relevé manuel qualifié");
+  await page.getByLabel("Incertitude / limites", { exact: true }).fill("Volume partiel");
+  await page.getByLabel(/Je confirme que cette ligne décrit/).check();
+  await page.getByRole("button", { name: "Ajouter au calcul local" }).click();
+
+  const upload = page.getByLabel("Sélectionner un relevé IA");
+  await upload.setInputFiles({ name: "usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)) });
+  const supplementRow = page.locator("li").filter({ hasText: "Relevé manuel qualifié" });
+  await expect(supplementRow).toContainText("complément exclu des agrégats");
+  await page.locator("li").filter({ hasText: "organization-usage-completions" }).getByRole("checkbox").uncheck();
+  await expect(supplementRow).not.toContainText("complément exclu des agrégats");
+  await expect(page.getByText(/estimé : 20/)).toBeVisible();
+
+  const later = { ...openAiUsageFixture, data: openAiUsageFixture.data.map((bucket) => ({
+    ...bucket, start_time: bucket.start_time + 86_400, end_time: bucket.end_time + 86_400,
+  })) };
+  await upload.setInputFiles({ name: "usage-later.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(later)) });
+  await expect(page.getByText(/Aperçu · 1 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Total consolidé connu : 1 520/)).toBeVisible();
+  await expect(supplementRow).not.toContainText("complément exclu des agrégats");
+});
+
+test("large imported previews stay paged and skip scenario traces above the browser budget", async ({ page }) => {
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
+  const buckets = Array.from({ length: 101 }, (_, index) => ({
+    ...openAiUsageFixture.data[0]!,
+    start_time: openAiUsageFixture.data[0]!.start_time + index * 86_400,
+    end_time: openAiUsageFixture.data[0]!.end_time + index * 86_400,
+  }));
+  await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
+    name: "usage-many-buckets.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...openAiUsageFixture, data: buckets })),
+  });
+  await expect(page.getByRole("heading", { name: "Aperçu · 101 ligne(s)" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pages de l’aperçu importé" })).toContainText("Page 1 sur 2");
+  await expect(page.getByRole("status").filter({ hasText: /les traces et agrégats d'impact sont suspendus/ })).toBeVisible();
+  await expect(page.getByText(/Volume documenté dans les relevés sélectionnés : 151 500/)).toBeVisible();
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await expect(page.getByRole("navigation", { name: "Pages de l’aperçu importé" })).toContainText("Page 2 sur 2");
+  await expect(page.locator("ul").first().locator("li")).toHaveCount(1);
+});
+
 test("anonymous user extracts a textual invoice cost locally without inventing tokens", async ({ page }) => {
   let privateRequests = 0;
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/")) privateRequests += 1; });

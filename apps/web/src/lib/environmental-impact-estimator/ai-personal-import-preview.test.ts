@@ -44,6 +44,11 @@ describe("personal AI import preview identity and conflicts", () => {
       source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,
       import_metadata: first.metadata, declaration: first.declaration, status: "ACTIVE",
     }])[0].status).toBe("CONFLICT");
+    const aliasedModel = { ...first.declaration, modelRaw: "GPT 4.1", modelCanonical: null };
+    expect(previewPersonalAiImport(overlap.rows, [{
+      source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,
+      source_scope: first.sourceScope, import_metadata: first.metadata, declaration: aliasedModel, status: "ACTIVE",
+    }])[0].status).toBe("CONFLICT");
     const unknownPeriodExisting = { ...first.declaration, periodStartUtc: null, periodEndUtc: null };
     expect(previewPersonalAiImport(overlap.rows, [{
       source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,
@@ -67,6 +72,11 @@ describe("personal AI import preview identity and conflicts", () => {
     expect(previewPersonalAiImport(differentKey.rows, store)[0].status).toBe("READY");
     const global = await parseOpenAiOrganizationUsage({ ...openAi, data: [{ ...bucket, results: [{ ...bucket.results[0], api_key_id: null }] }] });
     expect(previewPersonalAiImport(global.rows, store)[0].status).toBe("CONFLICT");
+    const codexSource = { ...first.declaration, sourceVersion: "codex-rollout-jsonl-v1" };
+    expect(previewPersonalAiImport(global.rows, [{
+      source_identity_hash: first.sourceIdentityHash, normalized_content_hash: first.normalizedContentHash,
+      source_scope: first.sourceScope, import_metadata: first.metadata, declaration: codexSource, status: "ACTIVE",
+    }])[0].status).toBe("READY");
   });
 
   it("keeps one exact duplicate in a file and blocks conflicting incoming revisions", async () => {
@@ -74,5 +84,23 @@ describe("personal AI import preview identity and conflicts", () => {
     expect(previewPersonalAiImport([first, first]).map((item) => item.status)).toEqual(["READY", "DUPLICATE"]);
     const different = (await parseOpenAiOrganizationUsage({ ...openAi, data: [{ ...openAi.data[0], results: [{ ...openAi.data[0].results[0], input_tokens: 120, input_uncached_tokens: 100 }] }] })).rows[0];
     expect(previewPersonalAiImport([first, different]).map((item) => item.status)).toEqual(["CONFLICT", "CONFLICT"]);
+  });
+
+  it("indexes temporal buckets for a large preview without comparing every prior row", async () => {
+    const first = (await parseOpenAiOrganizationUsage(openAi)).rows[0]!;
+    const origin = Date.parse("2026-01-01T00:00:00.000Z");
+    const rows = Array.from({ length: 5_000 }, (_, index) => {
+      const start = new Date(origin + index * 86_400_000).toISOString();
+      const end = new Date(origin + (index + 1) * 86_400_000).toISOString();
+      return {
+        ...first,
+        sourceIdentityHash: `identity-${index}`,
+        normalizedContentHash: `content-${index}`,
+        declaration: { ...first.declaration, periodStartUtc: start, periodEndUtc: end },
+      };
+    });
+    const preview = previewPersonalAiImport(rows);
+    expect(preview).toHaveLength(5_000);
+    expect(preview.every((item) => item.status === "READY")).toBe(true);
   });
 });

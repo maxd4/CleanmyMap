@@ -8,6 +8,8 @@ import { parseExplicitlyMappedPersonalAiCsv, readPersonalAiCsvHeaders, type Pers
 import { previewPersonalAiImport, type PersonalAiImportPreviewItem, type PersonalAiStoredImport } from "@/lib/environmental-impact-estimator/ai-personal-import-preview";
 import { PersonalAiUsageCoveragePanel } from "./personal-ai-usage-coverage-panel";
 import type { PersonalAiUsageSegment } from "@/lib/environmental-impact-estimator/personal-ai-usage-coverage";
+import { importedPersonalAiProductIdentity, personalAiProductLabel } from "@/lib/environmental-impact-estimator/personal-ai-product-identity";
+import { toPersonalAiEstimatorInput } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 
 const STATUS_LABELS: Record<PersonalAiImportPreviewItem["status"], string> = {
   READY: "Prêt", PARTIAL: "Partiel", DUPLICATE: "Doublon exact", REVISION: "Révision fournisseur", CONFLICT: "Chevauchement à résoudre", IDENTITY_INCOMPLETE: "Identité source insuffisante", REJECTED: "Rejeté",
@@ -18,6 +20,7 @@ const TOKEN_FIELDS = [
   ["inputColumn", "Entrée (tokens)"], ["outputColumn", "Sortie (tokens)"], ["cacheReadColumn", "Cache lu"],
   ["cacheWriteColumn", "Cache écrit"], ["costColumn", "Coût"], ["currencyColumn", "Devise"],
 ] as const;
+const PREVIEW_PAGE_SIZE = 100;
 
 type PersonalAiImportReadback = {
   id: string;
@@ -42,6 +45,7 @@ export function PersonalAiImportClient() {
   const [mapping, setMapping] = useState<Partial<Record<typeof TOKEN_FIELDS[number][0], string>>>({});
   const [identityColumns, setIdentityColumns] = useState<ReadonlySet<string>>(new Set());
   const [preview, setPreview] = useState<readonly PersonalAiImportPreviewItem[]>([]);
+  const [previewPage, setPreviewPage] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [warnings, setWarnings] = useState<readonly string[]>([]);
   const [rejectedCount, setRejectedCount] = useState(0);
@@ -54,17 +58,24 @@ export function PersonalAiImportClient() {
     counts[item.status] = (counts[item.status] ?? 0) + 1;
     return counts;
   }, {}), [preview]);
+  const visiblePreview = preview.slice(previewPage * PREVIEW_PAGE_SIZE, (previewPage + 1) * PREVIEW_PAGE_SIZE)
+    .map((item, offset) => ({ item, index: previewPage * PREVIEW_PAGE_SIZE + offset }));
+  const previewPageCount = Math.ceil(preview.length / PREVIEW_PAGE_SIZE);
 
   const selectedUsageSegments = useMemo<PersonalAiUsageSegment[]>(() => preview.flatMap((item, index) => {
     if (!selected.has(index) || item.status === "CONFLICT" || item.status === "DUPLICATE" || item.status === "REJECTED") return [];
     const declaration = item.row.declaration;
+    const productIdentity = importedPersonalAiProductIdentity(declaration.provider, declaration.sourceVersion);
     return [{
-      id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : `${item.row.metadata.provider} API`,
+      id: `import-${index}-${item.row.normalizedContentHash}`, platform: declaration.sourceVersion?.toLowerCase().includes("codex") ? "Codex" : personalAiProductLabel(productIdentity),
+      productIdentity,
       model: declaration.modelCanonical ?? declaration.modelRaw, profile: "ALL_SCENARIOS",
-      period: declaration.periodStartUtc && declaration.periodEndUtc ? `${declaration.periodStartUtc} – ${declaration.periodEndUtc}` : "Période inconnue/partielle",
+      periodStartUtc: declaration.periodStartUtc, periodEndUtc: declaration.periodEndUtc,
       volume: declaration.tokens.logicalTotal, status: "DOCUMENTED",
       provenance: `Export fournisseur (${declaration.sourceVersion ?? "version de source inconnue"}; ${item.row.metadata.granularity}; ${item.row.metadata.completeness})`,
       uncertainty: declaration.tokens.logicalTotal === null ? "Compteurs de tokens indisponibles" : "Compteur fournisseur; ne démontre pas la couverture de toute l'activité physique",
+      estimatorInput: toPersonalAiEstimatorInput(declaration),
+      sourceRegion: declaration.inferenceRegion,
     }];
   }), [preview, selected]);
 
@@ -117,7 +128,7 @@ export function PersonalAiImportClient() {
       current = loaded;
     }
     const resultPreview = previewPersonalAiImport(result.rows, current);
-    setPreview(resultPreview);
+    setPreview(resultPreview); setPreviewPage(0);
     setSelected(new Set(resultPreview.flatMap((item, index) => item.status === "READY" || item.status === "PARTIAL" || item.status === "REVISION" ? [index] : [])));
   }
 
@@ -212,7 +223,8 @@ export function PersonalAiImportClient() {
       <h3 className="font-bold text-slate-900">Aperçu · {preview.length} ligne(s)</h3>
       <p className="mt-1 text-sm text-slate-700">{preview.length} ligne(s) analysée(s), {rejectedCount} rejetée(s).</p>
       <p className="mt-1 text-sm text-slate-700">{Object.entries(summary).map(([key, value]) => `${STATUS_LABELS[key as keyof typeof STATUS_LABELS]} : ${value}`).join(" · ")}</p>
-      <ul className="mt-3 grid max-h-96 gap-2 overflow-auto">{preview.map((item, index) => <li key={`${item.row.sourceIdentityHash}-${index}`} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+      {previewPageCount > 1 ? <nav className="mt-3 flex items-center justify-between" aria-label="Pages de l’aperçu importé"><button type="button" className="rounded border px-3 py-1 disabled:opacity-50" disabled={previewPage === 0} onClick={() => setPreviewPage((page) => page - 1)}>Page précédente</button><span>Page {previewPage + 1} sur {previewPageCount} · {PREVIEW_PAGE_SIZE} lignes au maximum par page</span><button type="button" className="rounded border px-3 py-1 disabled:opacity-50" disabled={previewPage + 1 >= previewPageCount} onClick={() => setPreviewPage((page) => page + 1)}>Page suivante</button></nav> : null}
+      <ul className="mt-3 grid max-h-96 gap-2 overflow-auto">{visiblePreview.map(({ item, index }) => <li key={`${item.row.sourceIdentityHash}-${index}`} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
         <label className="flex items-start gap-2"><input type="checkbox" checked={selected.has(index)} disabled={item.status === "DUPLICATE" || item.status === "CONFLICT" || item.status === "IDENTITY_INCOMPLETE" || item.status === "REJECTED"} onChange={() => toggle(index)} />
           <span><strong>{STATUS_LABELS[item.status]}</strong> · {item.row.metadata.provider} · {item.row.declaration.sourceVersion ?? "Version de source inconnue"} · {item.row.declaration.modelRaw ?? "Modèle inconnu"}<br />Période : {item.row.declaration.periodStartUtc ?? "inconnue"}{item.row.declaration.periodEndUtc ? ` – ${item.row.declaration.periodEndUtc}` : ""} · région : {item.row.declaration.inferenceRegion ?? "inconnue"} · fraîcheur : {item.row.metadata.freshnessUtc ?? "inconnue"} · requêtes : {item.row.declaration.requestCount ?? "NA"}<br />Entrée {formatToken(item.row.declaration.tokens.inputTotal)} · sortie {formatToken(item.row.declaration.tokens.outputTotal)} · coût {item.row.costAmount ?? "NA"} {item.row.costCurrency ?? ""}</span>
         </label>
