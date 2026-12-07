@@ -23,6 +23,7 @@ import {
   pgtapDiagnosticArgs,
   pgtapDiagnosticArgsForSchema,
   pgtapRuntimeSchemaQueryArgs,
+  pgtapInstallArgs,
   parsePgtapRuntimeSchema,
   prioritizePaths,
   validateSqlContractMarkerPlacement,
@@ -895,6 +896,13 @@ test("verbose pgTAP replay inspects the installed extension schema before settin
   assert.throws(() => parsePgtapRuntimeSchema("", 0), /PGTAP_EXTENSION_OR_PLAN_MISSING/);
   assert.throws(() => parsePgtapRuntimeSchema("public\nextensions\n", 0), /PGTAP_RUNTIME_SCHEMA_AMBIGUOUS/);
   assert.throws(() => pgtapDiagnosticArgsForSchema("example.sql", "postgresql://localhost/test", "extensions; DROP SCHEMA public"), /PGTAP_RUNTIME_SCHEMA_INVALID/);
+});
+
+test("ephemeral pgTAP setup installs and verifies the extension only on a local database", () => {
+  const args = pgtapInstallArgs("postgresql://localhost/test");
+  assert.ok(args.includes("create extension if not exists pgtap with schema extensions"));
+  assert.equal(args.at(-1), "postgresql://localhost/test");
+  assert.throws(() => pgtapInstallArgs("postgresql://remote.example/test"), /Refusing non-local DB_URL/);
 });
 
 test("changed pgTAP files can be executed first without changing the inventory", () => {

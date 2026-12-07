@@ -573,6 +573,14 @@ function psqlCommand() {
   return process.platform === "win32" ? "psql" : "/usr/bin/psql";
 }
 
+function assertLocalDbUrl(dbUrl) {
+  const parsed = new URL(dbUrl);
+  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
+    throw new Error("Refusing non-local DB_URL for SQL contract proof.");
+  }
+  return dbUrl;
+}
+
 function resolveLocalDbUrl() {
   const raw = execFileSync(commandName(), ["status", "--workdir", "apps/web", "--output", "json"], {
     cwd: repositoryRoot,
@@ -584,11 +592,7 @@ function resolveLocalDbUrl() {
   const status = JSON.parse(raw.slice(start));
   const dbUrl = String(status.DB_URL ?? "").trim();
   if (!dbUrl) throw new Error("Supabase status did not include DB_URL for apps/web.");
-  const parsed = new URL(dbUrl);
-  if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
-    throw new Error("Refusing non-local DB_URL for SQL contract proof.");
-  }
-  return dbUrl;
+  return assertLocalDbUrl(dbUrl);
 }
 
 export function supabaseNetworkArgs(env = process.env) {
@@ -623,6 +627,15 @@ export function pgtapRuntimeSchemaQueryArgs(dbUrl) {
   return [
     "-X", "-v", "ON_ERROR_STOP=1", "-A", "-t",
     "-c", "select n.nspname from pg_catalog.pg_extension e join pg_catalog.pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgtap' and pg_catalog.to_regprocedure(pg_catalog.format('%I.plan(integer)', n.nspname)) is not null",
+    dbUrl,
+  ];
+}
+
+export function pgtapInstallArgs(dbUrl) {
+  assertLocalDbUrl(dbUrl);
+  return [
+    "-X", "-v", "ON_ERROR_STOP=1",
+    "-c", "create extension if not exists pgtap with schema extensions",
     dbUrl,
   ];
 }
@@ -908,6 +921,11 @@ async function runProof(record, command, args, validate, commandRunner = runComm
       try {
         const diagnosticEnvironment = trustedCommandEnvironment(process.env, [psqlCommand()]);
         const dbUrl = resolveLocalDbUrl();
+        const install = await commandRunner(psqlCommand(), pgtapInstallArgs(dbUrl), {
+          env: diagnosticEnvironment,
+          logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__pgtap_diagnostic_install`,
+        });
+        if (install.code !== 0) throw new Error("PGTAP_DIAGNOSTIC_EXTENSION_INSTALL_FAILED");
         const runtimeSchema = await commandRunner(psqlCommand(), pgtapRuntimeSchemaQueryArgs(dbUrl), {
           env: diagnosticEnvironment,
           logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__pgtap_runtime`,
@@ -988,9 +1006,25 @@ export async function runSupabaseSqlProof({ sha, run = true, commandRunner = run
   const failures = [];
   const networkArgs = supabaseNetworkArgs();
   let localDbUrl = null;
+  let pgtapRuntimeSchema = null;
+  if (commandRunner === runCommand && records.some((record) => record.category === "PGTAP")) {
+    localDbUrl = resolveLocalDbUrl();
+    const environment = trustedCommandEnvironment(process.env, [psqlCommand()]);
+    const install = await commandRunner(psqlCommand(), pgtapInstallArgs(localDbUrl), {
+      env: environment,
+      logName: "pgtap_runtime_install",
+    });
+    if (install.code !== 0) throw new Error("PGTAP_RUNTIME_INSTALL_FAILED");
+    const runtimeSchema = await commandRunner(psqlCommand(), pgtapRuntimeSchemaQueryArgs(localDbUrl), {
+      env: environment,
+      logName: "pgtap_runtime_schema",
+    });
+    pgtapRuntimeSchema = parsePgtapRuntimeSchema(runtimeSchema.output, runtimeSchema.code);
+  }
   for (const record of records) {
     try {
       if (record.category === "PGTAP") {
+        if (pgtapRuntimeSchema) record.pgtapRuntimeSchema = pgtapRuntimeSchema;
         const sql = readFileSync(resolve(repositoryRoot, record.path), "utf8");
         const expectedPlan = extractPlan(sql);
         record.expectedAssertions = expectedPlan;
