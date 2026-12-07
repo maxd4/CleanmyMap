@@ -583,6 +583,18 @@ export function pgtapCliPath(recordPath) {
   return String(recordPath).replaceAll("\\", "/");
 }
 
+export function pgtapDiagnosticArgs(recordPath, dbUrl) {
+  return [
+    "-X",
+    "-v", "ON_ERROR_STOP=1",
+    "-v", "VERBOSITY=verbose",
+    "-c", "SET search_path = pgtap, extensions, public",
+    "-A", "-t",
+    "-f", resolve(repositoryRoot, recordPath),
+    dbUrl,
+  ];
+}
+
 export function prioritizePaths(paths, priorityPaths = []) {
   const priority = new Set(priorityPaths.map((path) => normalizePath(path)).filter(Boolean));
   return [...paths].sort((left, right) => {
@@ -837,14 +849,7 @@ async function runProof(record, command, args, validate, commandRunner = runComm
   const startedAt = Date.now();
   let result;
   try {
-    const commandOptions = { logName: record.path.replaceAll("/", "__").replaceAll(".", "_") };
-    if (record.category === "PGTAP") {
-      commandOptions.env = {
-        ...trustedCommandEnvironment(process.env, [command]),
-        PGOPTIONS: "-c search_path=pgtap,extensions,public",
-      };
-    }
-    result = await commandRunner(command, args, commandOptions);
+    result = await commandRunner(command, args, { logName: record.path.replaceAll("/", "__").replaceAll(".", "_") });
   } catch (error) {
     record.durationMs = Date.now() - startedAt;
     record.status = "DB_SEMANTICS_NOT_EXECUTED";
@@ -860,14 +865,8 @@ async function runProof(record, command, args, validate, commandRunner = runComm
     if (record.category === "PGTAP" && result.code !== 0 && commandRunner === runCommand) {
       try {
         const diagnosticEnvironment = trustedCommandEnvironment(process.env, [psqlCommand()]);
-        diagnosticEnvironment.PGOPTIONS = "-c search_path=pgtap,extensions,public";
         const diagnostic = await commandRunner(psqlCommand(), [
-          "-X",
-          "-v", "ON_ERROR_STOP=1",
-          "-v", "VERBOSITY=verbose",
-          "-A", "-t",
-          "-f", resolve(repositoryRoot, record.path),
-          resolveLocalDbUrl(),
+          ...pgtapDiagnosticArgs(record.path, resolveLocalDbUrl()),
         ], { env: diagnosticEnvironment, logName: `${record.path.replaceAll("/", "__").replaceAll(".", "_")}__diagnostic` });
         if (diagnostic.code !== 0) {
           const safeDiagnostic = sanitizeProofFailureExcerpt(diagnostic.output);

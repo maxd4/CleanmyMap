@@ -19,6 +19,7 @@ import {
   sanitizePublicEvidenceText,
   supabaseNetworkArgs,
   pgtapCliPath,
+  pgtapDiagnosticArgs,
   prioritizePaths,
   validateSqlContractMarkerPlacement,
 } from "./run-supabase-sql-proof.mjs";
@@ -848,6 +849,12 @@ test("pgTAP CLI paths resolve from the checkout root to the canonical test files
   );
 });
 
+test("verbose pgTAP replay sets the extension search path in the psql session", () => {
+  const args = pgtapDiagnosticArgs("apps/web/supabase/tests/example.pgtap.sql", "postgresql://localhost/test");
+  assert.deepEqual(args.slice(5, 7), ["-c", "SET search_path = pgtap, extensions, public"]);
+  assert.equal(args.at(-1), "postgresql://localhost/test");
+});
+
 test("changed pgTAP files can be executed first without changing the inventory", () => {
   const paths = ["a.pgtap.sql", "changed.pgtap.sql", "z.pgtap.sql"];
   assert.deepEqual(prioritizePaths(paths, ["changed.pgtap.sql"]), ["changed.pgtap.sql", "a.pgtap.sql", "z.pgtap.sql"]);
@@ -875,15 +882,14 @@ test("pgTAP uses the detailed local CLI path and records a safe first diagnostic
   let report;
   const calls = [];
   await assert.rejects(() => runSupabaseSqlProof({
-    commandRunner: async (command, args, options) => {
-      calls.push({ command, args, options });
+    commandRunner: async (command, args) => {
+      calls.push({ command, args });
       return { code: 1, signal: null, timedOut: false, output: "ERROR: permission denied SQLSTATE 42501\nLINE 2: SELECT plan(3);\nnot ok 1 - private fixture" };
     },
     writeReportImpl: (value) => { report = value; },
   }));
   assert.ok(calls[0].args.includes("--debug"));
   assert.ok(calls[0].args.includes("--local"));
-  assert.equal(calls[0].options.env.PGOPTIONS, "-c search_path=pgtap,extensions,public");
   assert.equal(report.firstFailure.stage, "PGTAP");
   assert.equal(report.firstFailure.origin, "POSTGRESQL");
   assert.equal(report.firstFailure.sqlstate, "42501");
