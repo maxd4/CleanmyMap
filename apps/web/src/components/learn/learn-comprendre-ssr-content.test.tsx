@@ -12,6 +12,7 @@ describe("learn comprendre SSR content", () => {
     expect(markup).toContain("Ce que l’on sait des mégots abandonnés");
     expect(markup).toContain("https://pubmed.ncbi.nlm.nih.gov/29454497/");
     expect(markup).toContain("https://pubmed.ncbi.nlm.nih.gov/40185183/");
+    expect(markup).toContain("https://www.ineris.fr/fr/etude-filieres-recyclage-megots-cigarettes");
     expect(markup).toContain("Les valeurs d’un mégot de cigarette ne s’appliquent pas aux sachets de nicotine.");
     expect(markup).not.toContain("Chargement de l'approfondissement");
   });
