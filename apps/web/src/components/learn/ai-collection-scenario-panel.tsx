@@ -157,7 +157,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
         "L_risk/butt",
         IMPACT_PROXY_CONFIG.sources.water,
         "pedagogical_equivalence",
-        3,
+        1,
       ),
     };
     const materialRows: MaterialFlow[] = COLLECTION_CHARACTERIZATION_CATEGORIES.flatMap<MaterialFlow>((category) => {

@@ -77,6 +77,10 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Le proxy de risque hydrique ne mesure pas un volume réellement dépollué");
     expect(container.textContent).toContain("Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026.");
     expect(container.textContent).toContain("EcoLogits ne calcule ni ne valide ces objectifs.");
+    const traceElement = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("waterRiskProxy"));
+    expect(traceElement).toBeTruthy();
+    const trace = JSON.parse(traceElement!.textContent!) as { assumptions: { waterRiskProxy: { value: number; solidity: number } } };
+    expect(trace.assumptions.waterRiskProxy).toMatchObject({ value: 500, solidity: 1 });
   });
 
   it("keeps budget-mode status tied to the budget result while retaining real independent target status", async () => {

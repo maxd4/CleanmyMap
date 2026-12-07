@@ -1,0 +1,497 @@
+{
+  "input": {
+    "targets": {
+      "carbon": {
+        "mode": "ACTIVE",
+        "value": 10
+      },
+      "water": {
+        "mode": "DISABLED"
+      },
+      "butts": {
+        "mode": "ACTIVE",
+        "value": 100
+      }
+    },
+    "preferredPercent": 50,
+    "maxPersonHours": null,
+    "useRecyclingScenario": true,
+    "useQualifiedButtScenario": false,
+    "residualDestination": "NO_RECYCLING_CREDIT",
+    "unqualifiedButtDestination": "NO_RECYCLING_CREDIT",
+    "factors": {
+      "plastic": {
+        "value": 2.702,
+        "unit": "kgCO2e/kg_MPR",
+        "id": "plastic",
+        "version": "2021.1",
+        "source": "ADEME BNR 2021",
+        "scope": "collection_recycling",
+        "solidity": 8
+      },
+      "aluminium": {
+        "value": 6.407,
+        "unit": "kgCO2e/kg_MPR",
+        "id": "aluminium",
+        "version": "2021.1",
+        "source": "ADEME BNR 2021",
+        "scope": "collection_recycling",
+        "solidity": 8
+      },
+      "glass": {
+        "value": 1.948,
+        "unit": "kgCO2e/kg_MPR",
+        "id": "glass",
+        "version": "2021.1",
+        "source": "ADEME BNR 2021",
+        "scope": "collection_recycling",
+        "solidity": 8
+      },
+      "risk": {
+        "value": 500,
+        "unit": "L_risk/butt",
+        "id": "risk",
+        "version": "historical",
+        "source": "CleanMyMap proxy",
+        "scope": "pedagogical",
+        "solidity": 1
+      },
+      "providerButt": null,
+      "fossilEnergy": {
+        "PLASTIC": {
+          "value": 9.383,
+          "unit": "kWh_fossil/kg_MPR",
+          "id": "plastic-energy",
+          "version": "2021.1",
+          "source": "ADEME BNR 2021",
+          "scope": "collection_recycling",
+          "solidity": 8
+        },
+        "ALUMINIUM": {
+          "value": 26.71,
+          "unit": "kWh_fossil/kg_MPR",
+          "id": "aluminium-energy",
+          "version": "2021.1",
+          "source": "ADEME BNR 2021",
+          "scope": "collection_recycling",
+          "solidity": 8
+        },
+        "GLASS": {
+          "value": 2.109,
+          "unit": "kWh_fossil/kg_MPR",
+          "id": "glass-energy",
+          "version": "2021.1",
+          "source": "ADEME BNR 2021",
+          "scope": "collection_recycling",
+          "solidity": 8
+        }
+      }
+    }
+  },
+  "scenarios": {
+    "low": {
+      "percent": 50,
+      "actualButtPercent": 50.00737141308514,
+      "status": "FEASIBLE_SCENARIO",
+      "h": 24.063119082849134,
+      "wasteKg": 24.059571499031602,
+      "butts": 722,
+      "carbon": 10,
+      "water": null,
+      "risk": 361000,
+      "fossilEnergy": 29.61528745173048
+    },
+    "central": {
+      "percent": 50,
+      "actualButtPercent": 50.024678438478595,
+      "status": "FEASIBLE_SCENARIO",
+      "h": 3.2095269888243294,
+      "wasteKg": 8.019857166343868,
+      "butts": 289,
+      "carbon": 10,
+      "water": null,
+      "risk": 144500,
+      "fossilEnergy": 29.615287451730484
+    },
+    "high": {
+      "percent": 50,
+      "actualButtPercent": 50.14310046174814,
+      "status": "FEASIBLE_SCENARIO",
+      "h": 0.9026796803134665,
+      "wasteKg": 4.455476203524371,
+      "butts": 172,
+      "carbon": 10,
+      "water": null,
+      "risk": 86000,
+      "fossilEnergy": 29.615287451730484
+    }
+  },
+  "selected": {
+    "percent": 50,
+    "actualButtPercent": 50.024678438478595,
+    "status": "FEASIBLE_SCENARIO",
+    "h": 3.2095269888243294,
+    "wasteKg": 8.019857166343868,
+    "butts": 289,
+    "carbon": 10,
+    "water": null,
+    "risk": 144500,
+    "fossilEnergy": 29.615287451730484
+  },
+  "optimal": {
+    "percent": 26,
+    "actualButtPercent": 26.105994669655917,
+    "status": "FEASIBLE_SCENARIO",
+    "h": 2.1706380999354407,
+    "wasteKg": 8.019857166343868,
+    "butts": 102,
+    "carbon": 10,
+    "water": null,
+    "risk": 51000,
+    "fossilEnergy": 29.615287451730484
+  },
+  "sensitivity": {
+    "hours": {
+      "central": {
+        "value": 3.2095269888243294,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 1.4991345211342821,
+          "influence": 10,
+          "priority": 8,
+          "reason": null
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0.03857463886114731,
+          "influence": 0.3857463886114731,
+          "priority": 0.30859711088917846,
+          "reason": null
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 1,
+          "influence": 10,
+          "priority": 9,
+          "reason": null
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.5008654788657175,
+          "influence": 5.008654788657175,
+          "priority": 4.507789309791457,
+          "reason": null
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.21103479901180208,
+          "influence": 2.110347990118021,
+          "priority": 1.8993131911062189,
+          "reason": null
+        }
+      ],
+      "weightedSolidity": {
+        "value": 1.4731981456214465,
+        "reason": null
+      }
+    },
+    "mass": {
+      "central": {
+        "value": 8.019857166343868,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0.039087499999999935,
+          "influence": 0.39087499999999936,
+          "priority": 0.3126999999999995,
+          "reason": null
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 1,
+          "influence": 10,
+          "priority": 9,
+          "reason": null
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.5,
+          "influence": 5,
+          "priority": 4.5,
+          "reason": null
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.21099689626697796,
+          "influence": 2.1099689626697797,
+          "priority": 1.8989720664028016,
+          "reason": null
+        }
+      ],
+      "weightedSolidity": {
+        "value": 1.0223346371657136,
+        "reason": null
+      }
+    },
+    "butts": {
+      "central": {
+        "value": 289,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 1.4982698961937717,
+          "influence": 10,
+          "priority": 8,
+          "reason": null
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 1.1107266435986158,
+          "influence": 10,
+          "priority": 8,
+          "reason": null
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 1,
+          "influence": 10,
+          "priority": 9,
+          "reason": null
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.5017301038062284,
+          "influence": 5.017301038062284,
+          "priority": 4.515570934256056,
+          "reason": null
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.21107266435986158,
+          "influence": 2.110726643598616,
+          "priority": 1.8996539792387543,
+          "reason": null
+        }
+      ],
+      "weightedSolidity": {
+        "value": 1.6036829463570854,
+        "reason": null
+      }
+    },
+    "carbon": {
+      "central": {
+        "value": 10,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0.03908750000000012,
+          "influence": 0.3908750000000012,
+          "priority": 0.312700000000001,
+          "reason": null
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 1.7763568394002506e-16,
+          "influence": 1.7763568394002505e-15,
+          "priority": 1.5987211554602255e-15,
+          "reason": null
+        }
+      ],
+      "weightedSolidity": {
+        "value": 1.9999999999999956,
+        "reason": null
+      }
+    },
+    "water": {
+      "central": {
+        "value": null,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": null,
+          "influence": null,
+          "priority": null,
+          "reason": "UNKNOWN_OR_NON_FINITE"
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": null,
+          "influence": null,
+          "priority": null,
+          "reason": "UNKNOWN_OR_NON_FINITE"
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": null,
+          "influence": null,
+          "priority": null,
+          "reason": "UNKNOWN_OR_NON_FINITE"
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": null,
+          "influence": null,
+          "priority": null,
+          "reason": "UNKNOWN_OR_NON_FINITE"
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": null,
+          "influence": null,
+          "priority": null,
+          "reason": "UNKNOWN_OR_NON_FINITE"
+        }
+      ],
+      "weightedSolidity": {
+        "value": null,
+        "reason": "INCOMPLETE_SENSITIVITY"
+      }
+    },
+    "fossilEnergy": {
+      "central": {
+        "value": 29.615287451730484,
+        "status": "FEASIBLE_SCENARIO"
+      },
+      "assumptions": [
+        {
+          "id": "waste-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "butt-rate",
+          "solidity": 2,
+          "feasibilityChanged": false,
+          "deviation": 0.03908749999999986,
+          "influence": 0.3908749999999986,
+          "priority": 0.31269999999999887,
+          "reason": null
+        },
+        {
+          "id": "recycling-fraction",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 1.1996215416078658e-16,
+          "influence": 1.1996215416078658e-15,
+          "priority": 1.0796593874470793e-15,
+          "reason": null
+        },
+        {
+          "id": "incorporation-yield",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0,
+          "influence": 0,
+          "priority": 0,
+          "reason": null
+        },
+        {
+          "id": "illustrative-composition",
+          "solidity": 1,
+          "feasibilityChanged": false,
+          "deviation": 0.12219565021386146,
+          "influence": 1.2219565021386145,
+          "priority": 1.099760851924753,
+          "reason": null
+        }
+      ],
+      "weightedSolidity": {
+        "value": 1.242353277128887,
+        "reason": null
+      }
+    }
+  }
+}

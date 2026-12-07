@@ -996,6 +996,91 @@ scores de profil. Une valeur inconnue, un dénominateur central nul, une
 faisabilité qui change, ou une frontière scientifique incompatible reste
 `NA` avec sa raison; aucune note ne leur est imputée.
 
+#### Justifications et provenances retrouvées
+
+Les sources retrouvées avec le candidat V2 sont conservées à l'identique comme
+instantanés historiques dans `documentation/product/solveur-collecte-v2-history/`;
+leur empreinte et leur provenance sont décrites dans `RESTORATION.md`. Le
+document d'hypothèses reste explicitement **PLAN / CANDIDATE**. Ces originaux
+n'ajoutent aucune source runtime et ne transforment aucune composition
+illustrative en observation.
+
+Les rendements exploratoires de 2/5/9,9 kg de déchets hors mégots par
+personne-heure et de 60/180/380 mégots par personne-heure portent la provenance
+« Inventé par GPT 6.2 sol élevé », datée du 4 décembre 2026; ils restent
+`HYPOTHESIS/PROXY`, non calibrés et non probabilistes. Le scénario haut de
+9,9 kg/h est rapproché du calcul écossais de 1,5 sac de 6,6 kg/h, contexte
+britannique, tandis que 175 mégots/h à Anchorage et environ 378 mégots/h sur un
+campus fortement pollué à San Diego sont des observations de contexte, pas des
+rendements transférables à une cleanwalk quelconque:
+[Gouvernement écossais, coûts et ampleur des déchets](https://www.gov.scot/publications/scale-and-cost-litter-flytipping-scotland/pages/5/),
+[University of Alaska Anchorage, étude de mégots](https://www.uaa.alaska.edu/about/initiative/tobacco-free/cigarette-butts-study.cshtml),
+[Sawdey et al. (2011)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3088459/).
+
+Les fractions d'orientation vers recyclage et d'incorporation (0,30/0,60/0,90
+et 0,50/0,75/0,90), ainsi que la fraction traitée dans une filière mégots
+sélectionnée (0,30/0,60/0,90), sont des choix exploratoires, S=1/10; aucune
+n'est un taux national ou une mesure industrielle. Le mix central historique
+50 % plastique / 10 % aluminium / 40 % verre et ses variantes 70/5/25 et
+30/30/40 sont des compositions fictives S=1/10 pour analyse de sensibilité,
+jamais des mélanges observés.
+
+Les facteurs ADEME du Bilan national du recyclage 2012–2021 sont exprimés par kg
+de matière recyclée incorporée (MPR) : plastique 2,702 kgCO₂e et 9,383 kWh
+fossiles/kg; aluminium 6,407 et 26,710; verre 1,948 et 2,109. Leur S=8/10
+qualifie la source dans ce périmètre, pas la probabilité de recyclage d'une
+collecte inconnue. Sources primaires :
+[ADEME, plastique](https://economie-circulaire.ademe.fr/bnr/plastiques),
+[aluminium](https://economie-circulaire.ademe.fr/bnr/aluminium),
+[verre](https://economie-circulaire.ademe.fr/bnr/verre) et
+[rapport BNR 2012–2021](https://presse.ademe.fr/wp-content/uploads/2024/03/Bilan-national-du-recyclage-2012-2021.pdf).
+Le bénéfice n'est attribuable qu'à la matière comparable effectivement
+incorporée; aucun poste ne doit être compté deux fois.
+
+Le proxy historique `500 L_risk/mégot` conserve S=1/10, et non 3/10. L'ADEME
+relaie « peut polluer jusqu'à 500 litres » et renvoie au Centre d'Information
+sur l'Eau; c'est un repère de risque, pas une mesure d'eau consommée, prélevée,
+traitée ou réellement dépolluée ([ADEME, consigne mégots](https://quefairedemesdechets.ademe.fr/dechet/megot-de-cigarette/),
+[source citée par l'ADEME, C.I.EAU](https://www.cieau.com/connaitre-leau/la-pollution-de-leau/impact-megots-cigarette-ressources-eau/).
+La référence et les études toxicologiques de périmètre limité sont conservées
+dans l'original historique; elles ne justifient aucune conversion causale
+universelle. En particulier, les études de lixiviat et de milieux marins ne
+définissent pas un volume générique d'eau douce restaurée. Le facteur ne pilote
+jamais l'objectif d'eau ACV.
+
+Les sources retrouvées précisent ce contexte sans mesurer un volume universel :
+[Slaughter et al. (2011)](https://pubmed.ncbi.nlm.nih.gov/21504921/) rapporte
+des LC50 d'environ un mégot par litre pour deux espèces de poissons dans les
+conditions expérimentales étudiées; [l'étude 2024 sur des invertébrés
+néotropicaux et les lixiviats en milieu marin](https://doi.org/10.1002/etc.5785)
+propose une estimation exploratoire de 67 L d'eau de mer par mégot;
+[l'expérience 2024 sur des communautés benthiques d'estuaire](https://pubmed.ncbi.nlm.nih.gov/39489055/)
+observe une réponse à des concentrations et conditions définies; la
+[revue 2024 des polluants relargués](https://www.sciencedirect.com/science/article/pii/S0048969724024707)
+décrit leur variabilité selon les filtres, les milieux et l'exposition. Ces
+résultats ne sont ni un facteur de dépollution, ni une mesure d'eau douce
+consommée ou restaurée.
+
+La note S suit les critères documentés : 0 sans justification; 1–2 exploratoire
+non calibré; 3–4 preuve indirecte ou fournisseur fragile; 5–6 étude pertinente
+avec limites; 7–8 source robuste au périmètre compatible; 9 convergence
+validée; 10 mesure directement applicable, traçable et avec incertitude
+documentée. Pour chaque variation isolée, `D=max(|(Y_bas−Y_c)/Y_c|,
+|(Y_haut−Y_c)/Y_c|)`, `I=10×min(1,D)` et `P=(10−S)×I/10`. La solidité
+pondérée est `sum(S×D)/sum(D)` pour les seules sensibilités renseignées et
+comparables; elle n'utilise pas l'influence plafonnée I comme poids. Zéro
+central, faisabilité modifiée, donnée absente, dénominateur nul ou frontière
+incompatible rend l'indicateur et l'agrégat `NA`, avec la raison conservée.
+
+Le snapshot numérique d'origine reproduit avec le moteur V2 les heures
+24,063119 (bas), 3,209527 (central) et 0,902680 (haut), puis sélectionne 50 %
+et retient l'optimum discret à 26 % parmi 101 positions. Sa solidité pondérée
+du temps est 1,4731981456214465/10. L'ensemble des sensibilités originales
+(temps, masse, mégots, carbone, eau et énergie fossile) est vérifié sans
+arrondi par un test qui charge le JSON historique. Ces valeurs sont une
+référence de régression du scénario fictif, pas des observations terrain ni un
+optimum global démontré.
+
 ### Remplacement progressif par les observations terrain
 
 Les snapshots mensuels existants de référence des collectes exposent des
