@@ -163,39 +163,11 @@ function sumIfComplete(values: Array<number | null>): number | null {
   return result;
 }
 
-export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration {
-  const hasStart = draft.periodStartUtc !== null;
-  const hasEnd = draft.periodEndUtc !== null;
-  if (hasStart !== hasEnd) throw new Error("Les bornes de période doivent être présentes ensemble");
-  if (hasStart && hasEnd) {
-    const start = parseUtc(draft.periodStartUtc!, "periodStartUtc");
-    const end = parseUtc(draft.periodEndUtc!, "periodEndUtc");
-    if (start >= end) throw new Error("La période UTC doit respecter [début, fin[");
-  }
-
-  assertText(draft.sourceVersion, "sourceVersion", 80);
-  assertShortLabel(draft.modelRaw, "modelRaw");
-  assertShortLabel(draft.operator, "operator");
-  assertInferenceRegion(draft.inferenceRegion);
-  const canonicalModel = draft.modelCanonical === null ? null : findAiModelSelection(draft.modelCanonical);
-  if (draft.modelCanonical !== null && (!ID_PATTERN.test(draft.modelCanonical) || !canonicalModel)) {
-    throw new Error("modelCanonical doit référencer un modèle du catalogue scientifique");
-  }
-
+function normalizeTokenCounters(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration["tokens"] {
   for (const [field, value] of Object.entries(draft.tokens)) {
     if (field !== "reasoningRelation") assertCount(value as number | null, `tokens.${field}`);
   }
   assertCount(draft.requestCount, "requestCount");
-  assertCount(draft.modality.images, "modality.images");
-  assertMeasure(draft.modality.audioMinutes, "modality.audioMinutes");
-  assertMeasure(draft.modality.videoSeconds, "modality.videoSeconds");
-  assertMeasure(draft.energy.kwh, "energy.kwh");
-  assertMeasure(draft.energy.averageWatts, "energy.averageWatts");
-  assertMeasure(draft.energy.durationSeconds, "energy.durationSeconds");
-  assertMeasure(draft.energy.idleWatts, "energy.idleWatts");
-
-  validateQuickScenario(draft);
-
   const aggregateTotal = draft.tokens.aggregateTotal ?? null;
   if (aggregateTotal !== null && [draft.tokens.inputTotal, draft.tokens.outputTotal, draft.tokens.inputUncached, draft.tokens.cacheRead, draft.tokens.cacheWrite, draft.tokens.outputVisible, draft.tokens.outputReasoning].some((value) => value !== null)) {
     throw new Error("Un total agrégé non ventilé ne peut pas être combiné avec des compteurs directionnels");
@@ -232,6 +204,45 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   if (draft.requestCount === 0 && declaredActivity.some((value) => value !== null && value > 0)) {
     throw new Error("Une activité positive ne peut pas avoir zéro requête");
   }
+
+  const logicalTotal = sumIfComplete([inputTotal, outputTotal]) ?? aggregateTotal;
+  const tokens: PersonalAiDeclarationDraft["tokens"] & { inputTotal: number | null; outputTotal: number | null; logicalTotal: number | null } = {
+    ...draft.tokens, inputTotal, outputTotal, logicalTotal,
+  };
+  delete tokens.aggregateTotal;
+  return tokens;
+}
+
+export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration {
+  const hasStart = draft.periodStartUtc !== null;
+  const hasEnd = draft.periodEndUtc !== null;
+  if (hasStart !== hasEnd) throw new Error("Les bornes de période doivent être présentes ensemble");
+  if (hasStart && hasEnd) {
+    const start = parseUtc(draft.periodStartUtc!, "periodStartUtc");
+    const end = parseUtc(draft.periodEndUtc!, "periodEndUtc");
+    if (start >= end) throw new Error("La période UTC doit respecter [début, fin[");
+  }
+
+  assertText(draft.sourceVersion, "sourceVersion", 80);
+  assertShortLabel(draft.modelRaw, "modelRaw");
+  assertShortLabel(draft.operator, "operator");
+  assertInferenceRegion(draft.inferenceRegion);
+  const canonicalModel = draft.modelCanonical === null ? null : findAiModelSelection(draft.modelCanonical);
+  if (draft.modelCanonical !== null && (!ID_PATTERN.test(draft.modelCanonical) || !canonicalModel)) {
+    throw new Error("modelCanonical doit référencer un modèle du catalogue scientifique");
+  }
+
+  const tokens = normalizeTokenCounters(draft);
+  assertCount(draft.modality.images, "modality.images");
+  assertMeasure(draft.modality.audioMinutes, "modality.audioMinutes");
+  assertMeasure(draft.modality.videoSeconds, "modality.videoSeconds");
+  assertMeasure(draft.energy.kwh, "energy.kwh");
+  assertMeasure(draft.energy.averageWatts, "energy.averageWatts");
+  assertMeasure(draft.energy.durationSeconds, "energy.durationSeconds");
+  assertMeasure(draft.energy.idleWatts, "energy.idleWatts");
+
+  validateQuickScenario(draft);
+
   const energyFields = [draft.energy.kwh, draft.energy.boundary, draft.energy.evidence];
   if (energyFields.some((value) => value !== null) && energyFields.some((value) => value === null)) {
     throw new Error("La mesure énergétique exige kWh, frontière et preuve qualifiés ensemble");
@@ -254,13 +265,11 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   }
   if (draft.provenance === "DEVICE_MEASURED" && draft.execution !== "LOCAL") throw new Error("Une mesure d'appareil exige un environnement local");
 
-  const logicalTotal = sumIfComplete([inputTotal, outputTotal]) ?? aggregateTotal;
-  const { aggregateTotal: _aggregateTotal, ...tokenBreakdown } = draft.tokens;
   return {
     ...draft,
     modelCanonical: canonicalModel?.id ?? null,
     normalizationVersion: PERSONAL_AI_DECLARATION_VERSION,
-    tokens: { ...tokenBreakdown, inputTotal, outputTotal, logicalTotal },
+    tokens,
   };
 }
 

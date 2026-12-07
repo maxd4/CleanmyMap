@@ -97,6 +97,7 @@ describe("personal AI declaration client", () => {
     const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé");
     expect(save).toBeTruthy();
     await click(save!);
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")).toBe(false);
 
     expect(requests).toHaveLength(1);
     const createBody = JSON.parse(String(requests[0]!.init.body)) as Record<string, unknown>;
@@ -206,6 +207,11 @@ describe("personal AI declaration client", () => {
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
     const profile = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "U3"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
+    const requestCount = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Nombre de requêtes déclaré"))!;
+    await act(async () => { setInput.call(requestCount, "12"); requestCount.dispatchEvent(new Event("input", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    const recalculatedProfile = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif"))!;
+    expect(recalculatedProfile.value).toBe("U3");
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
     const savedDeclaration = (stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>);
     expect(savedDeclaration.scenarioSelection).toMatchObject({ usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED", pue: 1.15, pueQualification: "ASSUMPTION" });
@@ -222,10 +228,40 @@ describe("personal AI declaration client", () => {
     expect((stored!.snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"]).physicalTotals).toEqual(calculatePersonalAiDeclaration(stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>).snapshot.physicalTotals);
   });
 
+  it("preserves the local default PUE and its assumption qualification through edit and recalculation", async () => {
+    let stored: Record<string, unknown> | null = null;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      if (url === "/api/personal-ai/declarations?limit=50") return new Response(JSON.stringify({ items: stored ? [stored] : [], hasMore: false }), { status: 200 });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      const draft = init.method === "PATCH" ? body.declaration as Record<string, unknown> : body;
+      const declaration = parsePersonalAiDeclaration(draft);
+      stored = { id: "local-pue", status: "ACTIVE", declaration, snapshot: calculatePersonalAiDeclaration(declaration).snapshot, created_at: "2026-12-07T00:00:00.000Z" };
+      return new Response(JSON.stringify({ item: stored }), { status: init.method === "POST" ? 201 : 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+
+    const environment = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Environnement"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(environment, "LOCAL"); environment.dispatchEvent(new Event("change", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+    const saved = stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>;
+    expect(saved.scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
+
+    await click([...container.querySelector('[data-declaration-id="local-pue"]')!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
+    const requests = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+    const count = requests.find((item) => item.closest("label")?.textContent?.includes("Nombre de requêtes déclaré"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(count, "2"); count.dispatchEvent(new Event("input", { bubbles: true })); });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")!);
+    expect((stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
+  });
+
   it("offers reimport instead of generic editing for a stored import", async () => {
     const imported = {
       id: "imported-declaration-1", source_identity_hash: "a".repeat(64), status: "ACTIVE",
-      declaration: { provider: "OPENAI", source: "PROVIDER_EXPORT", periodStartUtc: null, periodEndUtc: null },
+      declaration: { provider: "OPENAI", source: "PROVIDER_EXPORT", periodStartUtc: null, periodEndUtc: null, tokens: { logicalTotal: 15_000_000_000 } },
       snapshot: { physicalTotals: { operationalKgCo2e: 0.42, totalWaterLiters: null }, methodologyTrace: { version: "fixture-v1" } },
       created_at: "2026-11-22T00:00:00.000Z",
     };
@@ -235,6 +271,7 @@ describe("personal AI declaration client", () => {
 
     const row = container.querySelector('[data-declaration-id="imported-declaration-1"]');
     expect(row?.textContent).toContain("réimportez la source");
+    expect(row?.textContent).toContain("tokens : 15 000 000 000");
     expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Modifier")).toBe(false);
     expect([...row!.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Exclure")).toBe(true);
 
