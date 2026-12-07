@@ -1,0 +1,148 @@
+﻿Modèle;Effort / mode;Statut;Source;Usage
+Claude Fable 5.2;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.2;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.2;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.2;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.2;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+GPT-6.2 Astra;medium;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Astra;high;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Astra;max;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Astra;xhigh;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Astra;autres contrôles;low/medium/high/xhigh/max;https://developers.openai.com/api/docs/guides/deployment-checklist;Conserver la nomenclature native.
+Gemini 4 Neon;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Gemini 4 Carbon;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Claude Opus 5.5;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5.5;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5.5;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5.5;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5.5;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+GPT-6.2 Sol;medium;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Sol;high;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Sol;max;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Sol;xhigh;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.2 Sol;autres contrôles;low/medium/high/xhigh/max;https://developers.openai.com/api/docs/guides/deployment-checklist;Conserver la nomenclature native.
+GPT-6 Astra;medium;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-astra;Aucun budget fixe déduit.
+GPT-6 Astra;high;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-astra;Aucun budget fixe déduit.
+GPT-6 Astra;max;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-astra;Aucun budget fixe déduit.
+GPT-6 Astra;xhigh;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-astra;Aucun budget fixe déduit.
+GPT-6 Astra;autres contrôles;low/medium/high/xhigh/max;https://developers.openai.com/api/docs/models/gpt-6-astra;Conserver la nomenclature native.
+Claude Sonnet 5.5;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Sonnet 5.5;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Sonnet 5.5;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Sonnet 5.5;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Sonnet 5.5;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+GPT-6.1 Sol;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Gemini 4 Hydrogen;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+GPT-6.1 Terra;medium;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.1 Terra;high;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.1 Terra;max;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.1 Terra;xhigh;Confirmé;https://developers.openai.com/api/docs/guides/deployment-checklist;Aucun budget fixe déduit.
+GPT-6.1 Terra;autres contrôles;low/medium/high/xhigh/max;https://developers.openai.com/api/docs/guides/deployment-checklist;Conserver la nomenclature native.
+Gemini 4 Argon;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Claude Fable 5.1;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.1;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.1;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.1;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Fable 5.1;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+Muse Wonder Full;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Kimi K3.1 Pro;max;Confirmé;https://huggingface.co/moonshotai/Kimi-K3.1-Pro;Aucun budget fixe déduit.
+Kimi K3.1 Pro;autres contrôles;"max attesté; autres niveaux à vérifier";https://huggingface.co/moonshotai/Kimi-K3.1-Pro;Conserver la nomenclature native.
+Claude Opus 5;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Opus 5;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+GPT-6 Sol;medium;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-sol;Aucun budget fixe déduit.
+GPT-6 Sol;high;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-sol;Aucun budget fixe déduit.
+GPT-6 Sol;max;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-sol;Aucun budget fixe déduit.
+GPT-6 Sol;xhigh;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-sol;Aucun budget fixe déduit.
+GPT-6 Sol;autres contrôles;none/low/medium/high/xhigh/max;https://developers.openai.com/api/docs/models/gpt-6-sol;Conserver la nomenclature native.
+Muse Wonder;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Qwen4-Max;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Muse Spark 1.3;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Claude Haiku 5.5;medium;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Haiku 5.5;high;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Haiku 5.5;max;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Haiku 5.5;xhigh;Confirmé;https://platform.claude.com/docs/en/build-with-claude/effort;Aucun budget fixe déduit.
+Claude Haiku 5.5;autres contrôles;low/medium/high/xhigh/max;https://platform.claude.com/docs/en/build-with-claude/effort;Conserver la nomenclature native.
+Muse Ember;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Grok 4.7;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Tencent Hy4;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Qwen3.8 Max (0902);non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+DeepSeek V4.1 Flash 1017;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+GPT-5.6 Terra;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+GLM-5.3;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Grok 4.6;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Gemini 3.8 Flash;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Inkling 2 Small;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+MiMo-V2.6 Pro;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+MiniMax-M3.1-Flash;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Qwen3.8-Flash-Next;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Step 5 Preview;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+GPT-6 Luna;medium;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-luna;Aucun budget fixe déduit.
+GPT-6 Luna;high;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-luna;Aucun budget fixe déduit.
+GPT-6 Luna;max;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-luna;Aucun budget fixe déduit.
+GPT-6 Luna;xhigh;Confirmé;https://developers.openai.com/api/docs/models/gpt-6-luna;Aucun budget fixe déduit.
+GPT-6 Luna;autres contrôles;none/low/medium/high/xhigh/max;https://developers.openai.com/api/docs/models/gpt-6-luna;Conserver la nomenclature native.
+GLM-5.3-Flash;medium;Non proposé (low/high/max);https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;Ne pas proposer ce niveau sous ce nom.
+GLM-5.3-Flash;high;Confirmé;https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;Aucun budget fixe déduit.
+GLM-5.3-Flash;max;Confirmé;https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;Aucun budget fixe déduit.
+GLM-5.3-Flash;xhigh;Non proposé (low/high/max);https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;Ne pas proposer ce niveau sous ce nom.
+GLM-5.3-Flash;autres contrôles;low/high/max;https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;Conserver la nomenclature native.
+MiMo-V2.6 Flash;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mistral Large 4;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Mistral Large 4 Preview;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Muse Spark Open;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+GPT-5.6 Luna;max;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+DeepSeek V4 Pro 0813;medium;Non proposé (low/high/max);https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813;Ne pas proposer ce niveau sous ce nom.
+DeepSeek V4 Pro 0813;high;Confirmé;https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813;Aucun budget fixe déduit.
+DeepSeek V4 Pro 0813;max;Confirmé;https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813;Aucun budget fixe déduit.
+DeepSeek V4 Pro 0813;xhigh;Non proposé (low/high/max);https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813;Ne pas proposer ce niveau sous ce nom.
+DeepSeek V4 Pro 0813;autres contrôles;low/high/max;https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813;Conserver la nomenclature native.
+Qwen 3.8 27B;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Qwen 3.8 27B;autres contrôles;"thinking on/off; reasoning_effort existe; valeurs exactes à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Conserver la nomenclature native.
+Inkling 2 Mini;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+MiniMax-M3;medium;Non proposé (modes thinking);https://huggingface.co/MiniMaxAI/MiniMax-M3;Ne pas proposer ce niveau sous ce nom.
+MiniMax-M3;high;Non proposé (modes thinking);https://huggingface.co/MiniMaxAI/MiniMax-M3;Ne pas proposer ce niveau sous ce nom.
+MiniMax-M3;max;Non proposé (modes thinking);https://huggingface.co/MiniMaxAI/MiniMax-M3;Ne pas proposer ce niveau sous ce nom.
+MiniMax-M3;xhigh;Non proposé (modes thinking);https://huggingface.co/MiniMaxAI/MiniMax-M3;Ne pas proposer ce niveau sous ce nom.
+MiniMax-M3;autres contrôles;enabled/adaptive/disabled;https://huggingface.co/MiniMaxAI/MiniMax-M3;Conserver la nomenclature native.
+Beam 1.0;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Kimi K3;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Solar Pro 4;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Nemotron 3.5 Super VL;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Inkling-Small;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Inkling;xhigh;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Gemini 3.5 Flash-Lite;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+K-EXAONE 2.0;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Claude Haiku 4.5;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Muse Glimmer;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+Gemini 3.1 Flash-Lite;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Command A+;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+LFM3-1.7B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Nemotron 3.5 Lightning 30B-A3B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Gemma 4 E4B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mistral Medium 3.5;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Gemma 4 31B IT;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mistral Small 4;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Gemma 4 26B A4B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+gpt-oss-120b;high;"Test observé; API à vérifier";https://www.benchmarkalmanac.com/benchmarks/artificial-analysis-intelligence-index/;Aucun budget fixe déduit.
+North Mini Code 1.0;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Nemotron 3 Nano 4B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+GPT-4o;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+GPT-4o mini;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+o1;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+o3-mini;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Claude 3.5 Sonnet;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Claude 3.5 Haiku;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mistral Large 2;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mixtral 8x22B;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Mistral Small 2409;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Llama 3.1 8B Instruct;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Llama 3.1 70B Instruct;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Llama 3.1 405B Instruct;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+DeepSeek-V3;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+DeepSeek-R1;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Gemini 1.5 Pro;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Gemini 1.5 Flash;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.
+Qwen 2.5 72B Instruct;non vérifié;À documenter;;Ne pas extrapoler les niveaux d'un autre modèle.

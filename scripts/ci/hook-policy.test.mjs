@@ -77,6 +77,21 @@ test("each publication lot commits and pushes when complementary proof is unavai
     assert.match(document, /sécurité|intégrité|risque/i);
   }
   assert.match(root, /fichiers et hunks dirty étrangers/);
+  assert.match(root, /publier tout le worktree/i);
+  assert.match(root, /publication globale\s+autorise l'agent à prendre en charge les modifications/i);
+  assert.match(root, /modifications\s+préexistantes destinées au dépôt/i);
+  assert.match(root, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
+  assert.match(root, /documents `CANDIDAT` et `PLAN`[\s\S]{0,180}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
+  assert.match(scripts, /demande explicite « publie tout le worktree »[\s\S]{0,600}nouvelle intention authentique préparée\s+avant le\s+commit/i);
+  assert.match(scripts, /snapshots `UNKNOWN_PREEXISTING`[\s\S]{0,400}protections multi-writer, hooks, contrôles de sécurité et le publisher\s+canonique/i);
+  assert.match(chatgpt, /demande explicite « publie tout le worktree »[\s\S]{0,300}nouvelle intention authentique/i);
+  assert.match(chatgpt, /documents `CANDIDAT` et `PLAN`[\s\S]{0,180}ne les valide ni ne les promeut en `CURRENT`/i);
+  const documentationRules = await readRepoFile("documentation/AGENTS.md");
+  assert.match(documentationRules, /publie tout le worktree/i);
+  assert.ok(documentationRules.includes("un `CANDIDAT` ou `PLAN` reste tel quel"));
+  assert.match(documentationRules, /n'est ni validé/);
+  assert.match(documentationRules, /ni promu en/);
+  assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
   assert.match(root, /Chaque\nlot fonctionnel terminé et conforme est commité et poussé immédiatement/);
   assert.match(root, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);

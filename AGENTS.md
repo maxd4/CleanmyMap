@@ -171,6 +171,20 @@ la preuve ou condition manquante. Réutiliser les intentions, manifestes,
 attestations, index isolés et mécanismes de sauvegarde existants; ne créer ni
 registre concurrent ni staging global (`git add -A`).
 
+Une demande explicite de l'utilisateur de « publier tout le worktree » ou de
+publication globale autorise l'agent à prendre en charge les modifications
+préexistantes destinées au dépôt, sans autorisation supplémentaire. Inventorier
+et inspecter tous leurs hunks staged, unstaged et untracked, y compris les deux
+couches d'un fichier modifié des deux façons; exclure les contenus locaux,
+secrets et artefacts privés, ainsi que tout hunk concrètement bloqué. Cette
+autorisation ne confère aucune attribution historique : construire le patch
+exact des contributions retenues dans l'index isolé et créer pour leur
+intégration une nouvelle intention authentique liée au parent, à l'arbre, aux
+chemins et aux preuves, avant le commit. Préserver les snapshots et contrôles
+multi-writer, sécurité et publication. Les documents `CANDIDAT` et `PLAN`
+peuvent être publiés avec leur statut inchangé; leur publication ne les valide
+pas et ne les promeut pas en `CURRENT`.
+
 À la clôture du lot, comparer son périmètre et ses hunks au commit produit et
 vérifier qu'aucun hunk appartenant à ce lot n'est resté hors commit. Pour chaque
 résidu, indiquer son état (`ACTIVE`, `BLOCKED`, `UNKNOWN` ou `LOCAL_ONLY`) et la

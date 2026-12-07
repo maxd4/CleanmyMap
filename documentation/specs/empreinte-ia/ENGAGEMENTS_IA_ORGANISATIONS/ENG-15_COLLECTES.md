@@ -1,0 +1,25 @@
+# ENG-15 : Affectation des contributions de collecte
+
+**PLAN.** Objectif : créditer les objectifs volontaires de collecte du bénéficiaire choisi à partir de la part réelle ou estimée admissible du participant, y compris les Actions externes à son organisation. Dépend de ENG-14.
+
+## Source unique et éligibilité
+
+Réutiliser `allocateActionParticipantImpact`, `individual-impact.ts`, `group-participation-impact-read.ts`, les participations finales et les mécanismes de revendication/validation existants. L'identité logique de la part est Action + participant + métrique, sa valeur effective dépend de la révision canonique ; conserver la provenance mesurée/estimée, version et référence. Ne pas persister de nouvelle valeur éditable de collecte. Les mesures de mégots et déchets hors mégots ne sont pas interchangeables ; une mesure inconnue reste NA. Ne pas présumer que le poids total exclut les mégots si le contrat source ne le garantit pas.
+
+Seules les Actions réelles, finalisées et admissibles selon les contrats Actions, avec présence/participation et collecte effectives confirmées et part valide, peuvent alimenter la progression réalisée. Exclure les brouillons, actions refusées/annulées, demandes en attente et participants non collecteurs. Les Actions internes et sur invitation sont admissibles si leur visibilité et leurs droits l'autorisent ; ne pas rendre ces Actions publiques. Une inscription ou un rôle organisateur n'est pas une preuve de collecte. Une lecture tronquée, indisponible ou incohérente ne devient pas zéro ni un crédit.
+
+## Rattachement et attribution
+
+- Le participant choisit son bilan personnel ou une organisation active autorisée (site si nécessaire). Pas de crédit automatique lors de l'inscription, d'une invitation ou du rattachement d'une Action au workspace. Préselection personnelle possible, confirmation explicite requise ; les parts non affectées restent disponibles. La réclamation rétroactive d'une participation respecte les workflows de confirmation existants.
+- Une part effective est affectée entièrement à un seul bénéficiaire à la fois (v1), sans fractionnement arbitraire entre organisations. Référence canonique unique, contrainte transactionnelle et requêtes idempotentes. Une affectation à un plan ou des objectifs compatibles ne peut jamais dépasser cette part ; pas de double emploi d'une même métrique entre plusieurs plans.
+- Distinguer organisateur principal, coorganisateurs, participant, bénéficiaire, audience. Le total opérationnel de l'Action et ses observations restent inchangés, y compris le bilan privé de l'organisateur. Les bénéficiaires d'engagement ne reçoivent que les parts affectées, jamais le total événementiel en supplément. Un partage de preuve ne constitue pas un transfert. Aucun impact sur XP, badges, historique individuel, responsabilité ou droits de gestion des Actions.
+- Gérer corrections de révision, retrait de confirmation, annulation et changement de bénéficiaire en transaction : réconcilier la valeur effective et tous les agrégats, conserver la trace des décisions, invalidation immédiate d'un crédit devenu inéligible. Un changement de révision ne crée pas une deuxième part. Les adhésions révoquées suivent ENG-14. Ne pas déplacer automatiquement les contributions historiques à l'occasion d'un changement d'employeur.
+- Cas collectifs sans part personnelle démontrée : afficher l'événement comme mobilisation/total opérationnel séparé ; ne pas attribuer artificiellement sa totalité au plan IA. Les reliquats non attribués restent distincts.
+
+## Qualification scientifique
+
+La collecte réalisée réduit un objectif de collecte (kg et mégots) et, si documenté, de temps effectivement consacré. La substitution carbone BNR nécessite matière qualifiée et incorporation/filière documentées, non seulement poids ramassé. Les 500 L/mégot sont un proxy de risque, jamais des litres consommés évités. Aucun crédit CO2e automatique par mégot ; scénario prestataire CO2 conditionnel seulement. Aucune conversion kWh fossile en kWh électriques compensés. Réutiliser le lot 13 et le registre scientifique. Un objectif de plan hypothétique reste distinct d'une mesure réalisée.
+
+## STOP CONDITION
+
+Un membre peut affecter sa part confirmée à un bilan personnel ou à son organisation, y compris après participation à une Action d'un organisateur externe ; aucune duplication, fuite privée, modification de mesure ni régression d'XP. Exécuter les cas ENG-15 dans [RECETTE](RECETTE.md), mettre à jour les owners CURRENT et publier conformément à AGENTS.md.

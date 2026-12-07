@@ -1,0 +1,125 @@
+﻿Modèle;Cas;Nature;Type architecture;Actifs B;Totaux B;Référence / ancre;Source;Utilisation autorisée dans le candidat
+Claude Fable 5.2;ancre basse;ANCRE_NON_VALIDEE;MoE;134;1340;Claude Fable 5.1;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Claude Fable 5.2;ancre haute;ANCRE_NON_VALIDEE;MoE;400;1340;Claude Fable 5.1;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Claude Fable 5.2;repli;AUCUN_COUPLE_QUALIFIE;;;;Claude Fable 5.1;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-6.2 Astra;ancre basse;ANCRE_NON_VALIDEE;MoE;150;1500;GPT-6 Astra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.2 Astra;ancre haute;ANCRE_NON_VALIDEE;MoE;500;1500;GPT-6 Astra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.2 Astra;repli;AUCUN_COUPLE_QUALIFIE;;;;GPT-6 Astra;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 4 Neon;ancre basse;ANCRE_NON_VALIDEE;MoE;75;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Neon;ancre haute;ANCRE_NON_VALIDEE;MoE;200;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Neon;repli;AUCUN_COUPLE_QUALIFIE;;;;Gemini 3.8 Flash;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 4 Carbon;ancre basse;ANCRE_NON_VALIDEE;MoE;75;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Carbon;ancre haute;ANCRE_NON_VALIDEE;MoE;200;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Carbon;repli;AUCUN_COUPLE_QUALIFIE;;;;Gemini 3.8 Flash;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Claude Opus 5.5;borne basse;PLAGE_AMONT;MoE;70;670;claude-opus-5-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Opus 5.5;borne haute;PLAGE_AMONT;MoE;200;670;claude-opus-5-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6.2 Sol;ancre basse;ANCRE_NON_VALIDEE;MoE;38;375;GPT-6.1 Sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.2 Sol;ancre haute;ANCRE_NON_VALIDEE;MoE;112;375;GPT-6.1 Sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.2 Sol;repli;AUCUN_COUPLE_QUALIFIE;;;;GPT-6.1 Sol;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-6 Astra;borne basse;PLAGE_AMONT;MoE;150;1500;gpt-6-astra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6 Astra;borne haute;PLAGE_AMONT;MoE;500;1500;gpt-6-astra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Sonnet 5.5;borne basse;PLAGE_AMONT;MoE;29;293;claude-sonnet-5-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Sonnet 5.5;borne haute;PLAGE_AMONT;MoE;88;293;claude-sonnet-5-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6.1 Sol;borne basse;PLAGE_AMONT;MoE;38;375;gpt-6.1-sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6.1 Sol;borne haute;PLAGE_AMONT;MoE;112;375;gpt-6.1-sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Gemini 4 Hydrogen;ancre basse;ANCRE_NON_VALIDEE;MoE;75;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Hydrogen;ancre haute;ANCRE_NON_VALIDEE;MoE;200;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Hydrogen;repli;AUCUN_COUPLE_QUALIFIE;;;;Gemini 3.8 Flash;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-6.1 Terra;ancre basse;ANCRE_NON_VALIDEE;MoE;45;450;GPT-5.6 Terra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.1 Terra;ancre haute;ANCRE_NON_VALIDEE;MoE;150;450;GPT-5.6 Terra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+GPT-6.1 Terra;repli;AUCUN_COUPLE_QUALIFIE;;;;GPT-5.6 Terra;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 4 Argon;ancre basse;ANCRE_NON_VALIDEE;MoE;75;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Argon;ancre haute;ANCRE_NON_VALIDEE;MoE;200;750;Gemini 3.8 Flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemini 4 Argon;repli;AUCUN_COUPLE_QUALIFIE;;;;Gemini 3.8 Flash;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Claude Fable 5.1;borne basse;PLAGE_AMONT;MoE;134;1340;claude-fable-5-1;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Fable 5.1;borne haute;PLAGE_AMONT;MoE;400;1340;claude-fable-5-1;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Muse Wonder Full;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Kimi K3.1 Pro;scalaire externe;SCALAIRE_SOURCE_EXTERNE;MoE;104;2800;;https://huggingface.co/moonshotai/Kimi-K3.1-Pro;"Candidat à qualifier; aucune adoption automatique."
+Claude Opus 5;borne basse;PLAGE_AMONT;MoE;67;670;claude-opus-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Opus 5;borne haute;PLAGE_AMONT;MoE;200;670;claude-opus-5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6 Sol;borne basse;PLAGE_AMONT;MoE;38;375;gpt-6-sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6 Sol;borne haute;PLAGE_AMONT;MoE;112;375;gpt-6-sol;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Muse Wonder;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Qwen4-Max;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Muse Spark 1.3;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Claude Haiku 5.5;ancre basse;ANCRE_NON_VALIDEE;dense;10;10;Claude Haiku 4.5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Claude Haiku 5.5;ancre haute;ANCRE_NON_VALIDEE;dense;35;35;Claude Haiku 4.5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Claude Haiku 5.5;repli;AUCUN_COUPLE_QUALIFIE;;;;Claude Haiku 4.5;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Muse Ember;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Grok 4.7;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Tencent Hy4;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Qwen3.8 Max (0902);repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+DeepSeek V4.1 Flash 1017;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-5.6 Terra;borne basse;PLAGE_AMONT;MoE;45;450;gpt-5.6-terra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-5.6 Terra;borne haute;PLAGE_AMONT;MoE;150;450;gpt-5.6-terra;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GLM-5.3;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;MoE;40;744;zai-glm-5-3;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+GLM-5.3;scalaire externe;SCALAIRE_SOURCE_EXTERNE;MoE;40;753;;https://docs.api.nvidia.com/nim/reference/z-ai-glm-5-3;"Candidat à qualifier; aucune adoption automatique."
+Grok 4.6;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 3.8 Flash;borne basse;PLAGE_AMONT;MoE;75;750;gemini-3.8-flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Gemini 3.8 Flash;borne haute;PLAGE_AMONT;MoE;200;750;gemini-3.8-flash;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Inkling 2 Small;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+MiMo-V2.6 Pro;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+MiniMax-M3.1-Flash;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Qwen3.8-Flash-Next;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Step 5 Preview;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-6 Luna;borne basse;PLAGE_AMONT;MoE;3.8;38;gpt-6-luna;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-6 Luna;borne haute;PLAGE_AMONT;MoE;11;38;gpt-6-luna;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GLM-5.3-Flash;scalaire externe;SCALAIRE_SOURCE_EXTERNE;MoE;18;320;;https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md;"Candidat à qualifier; aucune adoption automatique."
+MiMo-V2.6 Flash;repli;AUCUN_COUPLE_QUALIFIE;;;;MiMo-V2.6-Flash-MOPD;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Mistral Large 4;scalaire externe;SCALAIRE_SOURCE_EXTERNE;MoE;52;1050;;https://docs.mistral.ai/models/mistral-large-4-0;"Candidat à qualifier; aucune adoption automatique."
+Mistral Large 4 Preview;ancre externe;ANCRE_NON_VALIDEE;MoE;52;1050;Mistral Large 4;https://docs.mistral.ai/models/mistral-large-4-0;"Test de l'ancre seulement; équivalence non prouvée."
+Mistral Large 4 Preview;repli;AUCUN_COUPLE_QUALIFIE;;;;Mistral Large 4;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Muse Spark Open;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-5.6 Luna;borne basse;PLAGE_AMONT;MoE;18;180;gpt-5.6-luna;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-5.6 Luna;borne haute;PLAGE_AMONT;MoE;60;180;gpt-5.6-luna;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+DeepSeek V4 Pro 0813;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Qwen 3.8 27B;scalaire externe;SCALAIRE_SOURCE_EXTERNE;dense;27;27;;https://huggingface.co/Qwen/Qwen3.8-27B;"Candidat à qualifier; aucune adoption automatique."
+Inkling 2 Mini;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+MiniMax-M3;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Beam 1.0;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Kimi K3;scalaire externe;SCALAIRE_SOURCE_EXTERNE;MoE;104;2800;;https://huggingface.co/moonshotai/Kimi-K3/blob/7706dcd4d21ec70cc43132202fd95c7ac628c14a/README.md;"Candidat à qualifier; aucune adoption automatique."
+Solar Pro 4;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Nemotron 3.5 Super VL;repli;AUCUN_COUPLE_QUALIFIE;;;;Nemotron 3.5 Super VL 120B-A12B NVFP4;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Inkling-Small;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Inkling;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 3.5 Flash-Lite;borne basse;PLAGE_AMONT;dense;30;30;gemini-3.5-flash-lite;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Gemini 3.5 Flash-Lite;borne haute;PLAGE_AMONT;dense;105;105;gemini-3.5-flash-lite;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+K-EXAONE 2.0;repli;AUCUN_COUPLE_QUALIFIE;;;;K-EXAONE-2.0-750B-A37B;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Claude Haiku 4.5;borne basse;PLAGE_AMONT;dense;10;10;claude-haiku-4-5-20251001;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude Haiku 4.5;borne haute;PLAGE_AMONT;dense;35;35;claude-haiku-4-5-20251001;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Muse Glimmer;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 3.1 Flash-Lite;borne basse;PLAGE_AMONT;dense;30;30;gemini-3.1-flash-lite;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Gemini 3.1 Flash-Lite;borne haute;PLAGE_AMONT;dense;105;105;gemini-3.1-flash-lite;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Command A+;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;MoE;25;218;command-a-plus-05-2026;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+LFM3-1.7B;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Nemotron 3.5 Lightning 30B-A3B;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemma 4 E4B;ancre basse;ANCRE_NON_VALIDEE;MoE;4;26;Gemma 4 26B A4B;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Test de sensibilité de l'ancre seulement. NON utilisable comme architecture du modèle cible.
+Gemma 4 E4B;repli;AUCUN_COUPLE_QUALIFIE;;;;Gemma 4 26B A4B;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Mistral Medium 3.5;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;dense;128;128;mistral-medium-3.5;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+Gemma 4 31B IT;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;dense;31;31;gemma-4-31b-it;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+Mistral Small 4;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;MoE;8;119;mistral-small-2603;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+Gemma 4 26B A4B;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;MoE;4;26;gemma-4-26b-a4b-it;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+gpt-oss-120b;scalaire amont;SCALAIRE_AMONT_A_QUALIFIER;MoE;5.1;117;openai/gpt-oss-120b;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;Vérifier identité, avertissements, conventions et version npm avant intégration.
+North Mini Code 1.0;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Nemotron 3 Nano 4B;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+GPT-4o;borne basse;PLAGE_AMONT;MoE;44;440;gpt-4o-2024-08-06;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-4o;borne haute;PLAGE_AMONT;MoE;132;440;gpt-4o-2024-08-06;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-4o mini;borne basse;PLAGE_AMONT;dense;8;8;gpt-4o-mini-2024-07-18;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+GPT-4o mini;borne haute;PLAGE_AMONT;dense;28;28;gpt-4o-mini-2024-07-18;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+o1;borne basse;PLAGE_AMONT;MoE;44;440;o1-2024-12-17;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+o1;borne haute;PLAGE_AMONT;MoE;132;440;o1-2024-12-17;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+o3-mini;borne basse;PLAGE_AMONT;dense;8;8;o3-mini-2025-01-31;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+o3-mini;borne haute;PLAGE_AMONT;dense;28;28;o3-mini-2025-01-31;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;"Sensibilité PROXY, pas architecture observée; confirmer identité/version et warnings."
+Claude 3.5 Sonnet;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Claude 3.5 Haiku;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Mistral Large 2;scalaire amont;SCALAIRE_CMM_ET_AMONT;dense;122.61;122.61;mistralai/Mistral-Large-Instruct-2407;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;DAG actuel sous conditions
+Mixtral 8x22B;scalaire amont;SCALAIRE_CMM_ET_AMONT;MoE;39.1;140.6;mistralai/Mixtral-8x22B-Instruct-v0.1;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;DAG actuel sous conditions
+Mistral Small 2409;scalaire externe;SCALAIRE_CMM_EXISTANT;dense;22;22;;https://github.com/maxd4/CleanmyMap/blob/494e85287c37065c0ba03eb09d277e5427a19a23/apps/web/src/lib/environmental-impact-estimator/model-catalog.ts;DAG actuel sous conditions
+Llama 3.1 8B Instruct;scalaire amont;SCALAIRE_CMM_ET_AMONT;dense;8.03;8.03;meta-llama/Meta-Llama-3.1-8B-Instruct;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;DAG actuel sous conditions
+Llama 3.1 70B Instruct;scalaire amont;SCALAIRE_CMM_ET_AMONT;dense;70.55;70.55;meta-llama/Meta-Llama-3.1-70B-Instruct;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;DAG actuel sous conditions
+Llama 3.1 405B Instruct;scalaire amont;SCALAIRE_CMM_ET_AMONT;dense;405.85;405.85;meta-llama/Meta-Llama-3.1-405B-Instruct;https://github.com/mlco2/ecologits.js/blob/main/spec/data/models.json;DAG actuel sous conditions
+DeepSeek-V3;scalaire externe;SCALAIRE_CMM_EXISTANT;MoE;37;671;;https://github.com/maxd4/CleanmyMap/blob/494e85287c37065c0ba03eb09d277e5427a19a23/apps/web/src/lib/environmental-impact-estimator/model-catalog.ts;DAG actuel sous conditions
+DeepSeek-R1;scalaire externe;SCALAIRE_CMM_EXISTANT;MoE;37;671;;https://github.com/maxd4/CleanmyMap/blob/494e85287c37065c0ba03eb09d277e5427a19a23/apps/web/src/lib/environmental-impact-estimator/model-catalog.ts;DAG actuel sous conditions
+Gemini 1.5 Pro;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Gemini 1.5 Flash;repli;AUCUN_COUPLE_QUALIFIE;;;;;;"Scénarios génériques CMM 0,06 / 0,30 / 0,60 kWh IT par M tokens; pas de DAG spécifique."
+Qwen 2.5 72B Instruct;scalaire externe;SCALAIRE_CMM_EXISTANT;dense;72;72;;https://github.com/maxd4/CleanmyMap/blob/494e85287c37065c0ba03eb09d277e5427a19a23/apps/web/src/lib/environmental-impact-estimator/model-catalog.ts;DAG actuel sous conditions

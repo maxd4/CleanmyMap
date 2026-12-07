@@ -150,6 +150,11 @@ périmètre et sa date de mesure, ou être générée et contrôlée automatique
 Un document explicitement fourni ou téléchargé par l'utilisateur est une entrée intentionnelle.
 Ne pas le supprimer, le restaurer depuis Git, le remplacer par une ancienne version ou le traiter comme un artefact disposable uniquement parce qu'il est untracked ou différent de `HEAD`.
 Sa seule présence dans le checkout n'impose pas son intégration ni son commit.
+Une demande explicite « publie tout le worktree » autorise toutefois la prise
+en charge des documents préexistants destinés au dépôt, après inventaire et
+inspection de leur contenu. Leur publication respecte le statut porté par le
+document : un `CANDIDAT` ou `PLAN` reste tel quel et n'est ni validé ni promu en
+`CURRENT` par le seul fait d'être commité.
 S'il appartient explicitement au lot demandé, l'intégrer dans le domaine documentaire canonique approprié en appliquant la règle racine « Protection des entrées utilisateur et des changements préexistants ».
 Si l'utilisateur fournit un document pour remplacer ou mettre à jour un fichier existant, le document fourni constitue la candidate autoritative de ce chemin pour le lot courant.
 

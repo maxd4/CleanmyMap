@@ -53,11 +53,20 @@ automatiquement dans un lot produit.
   clôture, expliquer chaque hunk du lot resté hors commit. Ne pas exiger un
   working tree globalement propre ni utiliser de staging global ou de registre
   parallèle.
+- Une demande explicite « publie tout le worktree » autorise la prise en charge
+  de toutes les modifications préexistantes destinées au dépôt, après
+  inventaire et inspection des hunks staged, unstaged et untracked. Créer une
+  nouvelle intention authentique pour leur intégration, liée au candidat exact
+  avant commit, sans reconstituer ni inventer d'attribution historique. Exclure
+  seulement les contenus locaux/non destinés au dépôt et les blocages concrets;
+  préserver les index isolés, snapshots multi-writer et contrôles de sécurité.
+  Les documents `CANDIDAT` et `PLAN` peuvent être publiés sans changer leur
+  statut; cela ne les valide ni ne les promeut en `CURRENT`.
 - Au début du lot, rafraîchir `origin/main` et relever `HEAD`, la branche,
   l'arbre d'index, ainsi que les changements staged, unstaged et untracked.
-  Traiter les modifications préexistantes comme étrangères jusqu'à attribution
-  explicite de leurs hunks; modifier un fichier dirty ne transfère pas ses
-  autres changements.
+  Hors demande explicite de publication globale, traiter les modifications
+  préexistantes comme étrangères jusqu'à attribution explicite de leurs hunks;
+  modifier un fichier dirty ne transfère pas ses autres changements.
 - Conserver les changements dirty étrangers et leur staging. Travailler sur les
   seuls chemins attribués et rester sur `main`. La publication et la
   réconciliation suivent les déclencheurs systématiques de `AGENTS.md` R05.

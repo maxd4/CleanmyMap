@@ -79,6 +79,17 @@ par le gate ciblé canonique de `AGENTS.md`.
 `AGENTS.md` est l'owner unique du workflow général (R01–R06). Ce fichier
 précise les mécanismes propres aux scripts et hooks.
 
+Une demande explicite « publie tout le worktree » autorise l'intégration des
+modifications manuelles préexistantes destinées au dépôt après inventaire et
+inspection de leurs hunks staged, unstaged et untracked. Cette exception au
+traitement usuel des changements non committés étrangers exige un patch exact
+dans l'index isolé et une nouvelle intention authentique préparée avant le
+commit; elle ne crée aucune attribution historique. Les snapshots `UNKNOWN_PREEXISTING`,
+les protections multi-writer, hooks, contrôles de sécurité et le publisher
+canonique restent obligatoires. Les documents `CANDIDAT`/`PLAN` restent à leur
+statut documentaire et leur publication ne vaut ni validation ni promotion en
+`CURRENT`.
+
 - Les scopes `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`,
   `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE` identifient des contenus distincts;
   une preuve n'est réutilisable que si les entrées pertinentes correspondent.
