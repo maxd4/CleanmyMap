@@ -690,11 +690,13 @@ l'ordre mesure énergétique qualifiée, architecture EcoLogits exacte,
 architecture externe documentée, plage EcoLogits, hypothèse CleanMyMap ou
 équivalence validée, puis scénario générique historique. Le DAG officiel
 EcoLogits reste l'unique moteur physique. Les bornes basse et haute d'une plage
-sont calculées séparément; en l'absence de valeur centrale documentée ou de
-pondération de comparables justifiée, le centre conserve le scénario générique
-historique. Les résultats des comparables restent individuels. Ces bornes sont
-des sensibilités, jamais des intervalles de confiance statistiques. Le niveau
-natif de raisonnement reste une métadonnée sans multiplicateur énergétique.
+sont calculées séparément; si la plage EcoLogits n'a pas de valeur centrale
+documentée, le scénario générique central est une référence indépendante, pas
+un centre de plage ni une valeur à ordonner entre les bornes. L'interface
+l'étiquette distinctement. Aucun centre de plage ni pondération de comparables
+n'est inféré; les résultats des comparables restent individuels. Ces bornes
+sont des sensibilités, jamais des intervalles de confiance statistiques. Le
+niveau natif de raisonnement reste une métadonnée sans multiplicateur énergétique.
 L'hébergement se teste séparément; une région inconnue ne reçoit aucun facteur
 américain par défaut.
 Le formulaire peut conserver un total agrégé sans fabriquer de comptes d'entrée
