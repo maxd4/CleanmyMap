@@ -89,11 +89,6 @@ vi.mock("@/components/ui/family-rubrique-card", () => ({
     React.createElement("section", null, children),
 }));
 
-vi.mock("@/components/ui/identity-profile-banner", () => ({
-  IdentityProfileBanner: ({ profile }: { profile: string }) =>
-    React.createElement("div", { "data-testid": "profile-banner", "data-profile": profile }),
-}));
-
 vi.mock("@/components/navigation/role-primary-actions", () => ({
   RolePrimaryActions: () =>
     React.createElement(

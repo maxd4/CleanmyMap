@@ -38,7 +38,7 @@ export function buildObservationCacheFailureRequest(eventIds, error, workerId, l
   };
 }
 
-export async function refreshPedestrianObservationCache() {
+async function refreshPedestrianObservationCache() {
   const client = serviceClient();
   const rebuildReason = option("--enqueue-rebuild", null);
   if (rebuildReason) {

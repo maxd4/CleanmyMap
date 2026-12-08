@@ -1,6 +1,6 @@
 export type SpogomiJourneyStatus = "todo" | "pending" | "validated" | "later" | "access_required" | "indeterminate";
 
-export type SpogomiJourneyStepKey =
+type SpogomiJourneyStepKey =
   | "quiz"
   | "registration"
   | "admission"

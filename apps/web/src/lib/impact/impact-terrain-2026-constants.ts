@@ -23,7 +23,7 @@ export const FRENCH_PERSON_ANNUAL_RESIDENTIAL_ELECTRICITY_KWH_2025 =
   residentialElectricityKwhPerPerson(FRENCH_RESIDENTIAL_ELECTRICITY_TWH_2025, FRENCH_POPULATION_2025);
 
 export type FrenchAnnualReferenceId = "water" | "consumptionCarbon" | "residentialElectricity";
-export type LocalizedReferenceText = Readonly<{ fr: string; en: string }>;
+type LocalizedReferenceText = Readonly<{ fr: string; en: string }>;
 export type FrenchAnnualReference = Readonly<{
   id: FrenchAnnualReferenceId;
   name: LocalizedReferenceText;

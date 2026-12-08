@@ -23,7 +23,7 @@ export type ResolvedRouteTargetDistance = {
   policyVersion?: string;
 };
 
-export function resolveDurationMinutesForCalculation(
+function resolveDurationMinutesForCalculation(
   durationMinutes: number | string | null | undefined,
   durationMinutesDeclared?: boolean,
 ): number | string | null | undefined {

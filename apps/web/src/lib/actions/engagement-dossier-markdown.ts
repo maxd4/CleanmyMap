@@ -44,11 +44,11 @@ function resolveTemplatePath(): string {
   return found;
 }
 
-export function loadEngagementDossierTemplate(): string {
+function loadEngagementDossierTemplate(): string {
   return readFileSync(resolveTemplatePath(), "utf8");
 }
 
-export function escapeMarkdownInline(value: string): string {
+function escapeMarkdownInline(value: string): string {
   return value
     .replace(/\r\n|\r|\n/g, " ")
     .replace(/\s+/g, " ")
@@ -56,7 +56,7 @@ export function escapeMarkdownInline(value: string): string {
     .replace(/([\\`*_{}[\]()#+!|<>])/g, "\\$1");
 }
 
-export function escapeMarkdownTableCell(value: string): string {
+function escapeMarkdownTableCell(value: string): string {
   return escapeMarkdownInline(value);
 }
 

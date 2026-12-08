@@ -9,7 +9,7 @@ export const ROUTE_RISK_HEATMAP_SCHEMA_VERSION =
 
 export type RouteRiskHeatmapCategory = "waste" | "cigaretteButts" | "mixed";
 
-export type RouteRiskHeatmapSegment = Pick<
+type RouteRiskHeatmapSegment = Pick<
   PedestrianRiskProjectionSegment,
   | "projectionSegmentId"
   | "coordinates"

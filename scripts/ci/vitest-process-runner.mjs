@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import os from "node:os";
 
-export const DEFAULT_VITEST_TIMEOUT_MS = 30 * 60 * 1000;
+const DEFAULT_VITEST_TIMEOUT_MS = 30 * 60 * 1000;
 const PROCESS_SAMPLE_INTERVAL_MS = 2_000;
 
 export function resolveMaxWorkers(argv = []) {

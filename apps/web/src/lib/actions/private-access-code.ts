@@ -1,7 +1,5 @@
 import { createHmac } from "node:crypto";
 
-export const PRIVATE_ACCESS_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const PRIVATE_ACCESS_CODE_LENGTH = 8;
 const PRIVATE_ACCESS_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
 
 export function isPrivateAccessCodeFormat(code: string): boolean {

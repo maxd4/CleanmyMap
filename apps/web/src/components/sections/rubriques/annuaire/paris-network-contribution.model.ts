@@ -3,9 +3,9 @@ import { isSafeHttpUrl } from "@/lib/partners/paris-cleanwalk-network.channels";
 export const PARIS_NETWORK_CONTRIBUTION_PREFIX = "Réseau cleanwalks Paris";
 export const PARIS_NETWORK_CONTRIBUTION_PAGE_PATH =
   "/sections/annuaire#reseau-cleanwalks";
-export const CONTRIBUTION_DESCRIPTION_MIN_LENGTH = 10;
-export const CONTRIBUTION_PAYLOAD_MAX_LENGTH = 3000;
-export const CONTRIBUTION_TITLE_MAX_LENGTH = 160;
+const CONTRIBUTION_DESCRIPTION_MIN_LENGTH = 10;
+const CONTRIBUTION_PAYLOAD_MAX_LENGTH = 3000;
+const CONTRIBUTION_TITLE_MAX_LENGTH = 160;
 
 export type ContributionInfoType =
   | ""

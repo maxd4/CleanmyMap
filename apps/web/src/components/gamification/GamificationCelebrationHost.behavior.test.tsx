@@ -2,15 +2,13 @@ import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { confettiMock, preferences } = vi.hoisted(() => ({
-  confettiMock: vi.fn(() => Promise.resolve()),
+const { preferences } = vi.hoisted(() => ({
   preferences: { displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre", hasResolvedClientPreferences: true, reduced: false },
 }));
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => preferences,
 }));
 
-vi.mock("canvas-confetti", () => ({ default: confettiMock }));
 vi.mock("framer-motion", () => ({
   useReducedMotion: () => preferences.reduced,
   AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
@@ -55,7 +53,6 @@ describe("GamificationCelebrationHost behavior", () => {
   });
 
   beforeEach(() => {
-    confettiMock.mockClear();
     preferences.displayMode = "exhaustif";
     preferences.hasResolvedClientPreferences = true;
     preferences.reduced = false;
@@ -78,7 +75,6 @@ describe("GamificationCelebrationHost behavior", () => {
     expect(renderer.root.findByProps({ "data-motion-role": "transient" })).toBeTruthy();
     expect(rendererText(renderer)).toContain("Première contribution confirmée");
     await act(async () => { await vi.dynamicImportSettled(); });
-    expect(confettiMock).not.toHaveBeenCalled();
 
     act(() => {
       dispatchGamificationCelebration({
@@ -115,13 +111,12 @@ describe("GamificationCelebrationHost behavior", () => {
     });
     await act(async () => { await vi.dynamicImportSettled(); });
     expect(rendererText(renderer)).toContain("Action confirmée");
-    expect(confettiMock).not.toHaveBeenCalled();
     preferences.displayMode = "exhaustif";
     preferences.hasResolvedClientPreferences = true;
     preferences.reduced = false;
     act(() => { renderer.update(<GamificationCelebrationHost />); });
     await act(async () => { await vi.dynamicImportSettled(); });
-    expect(confettiMock).not.toHaveBeenCalled();
+    expect(rendererText(renderer)).toContain("Action confirmée");
     act(() => { renderer.unmount(); });
   });
 

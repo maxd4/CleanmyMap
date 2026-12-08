@@ -12,7 +12,7 @@ export type GlobalPlannedTeamDistribution = {
 
 export const INDEPENDENT_ORIGIN_COLOR_CLASS = "border-slate-400 bg-slate-100 text-slate-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
 
-export const STRUCTURE_ORIGIN_COLOR_CLASSES = [
+const STRUCTURE_ORIGIN_COLOR_CLASSES = [
   "border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100",
   "border-violet-300 bg-violet-50 text-violet-950 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-100",
   "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100",

@@ -11,11 +11,11 @@ type ReportGenerationRequestOptions = {
   theme?: "impact" | "scientific";
 };
 
-export type SingleActionReportGenerationRequest = ReportGenerationRequestOptions & {
+type SingleActionReportGenerationRequest = ReportGenerationRequestOptions & {
   input: { type: "single_action"; actionId: string };
 };
 
-export type MultiActionReportGenerationRequest = ReportGenerationRequestOptions & {
+type MultiActionReportGenerationRequest = ReportGenerationRequestOptions & {
   input: {
     type: "multi_action";
     period: ReportGenerationPeriodSelection;
@@ -36,7 +36,7 @@ export const organizationReportGenerationRequestSchema = z.object({
   theme: z.enum(["impact", "scientific"]).optional(),
 }).strict();
 
-export type OrganizationReportGenerationRequest = z.infer<typeof organizationReportGenerationRequestSchema>;
+type OrganizationReportGenerationRequest = z.infer<typeof organizationReportGenerationRequestSchema>;
 
 export type ReportGenerationRequest =
   | SingleActionReportGenerationRequest

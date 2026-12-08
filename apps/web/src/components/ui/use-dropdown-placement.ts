@@ -19,7 +19,7 @@ type UseDropdownPlacementOptions = {
 };
 
 export const DEFAULT_DROPDOWN_VERTICAL_GAP_PX = 12;
-export const DEFAULT_DROPDOWN_PANEL_HEIGHT_PX = 260;
+const DEFAULT_DROPDOWN_PANEL_HEIGHT_PX = 260;
 
 export function resolveDropdownOpenUp(
   rect: Pick<DOMRect, "top" | "bottom">,

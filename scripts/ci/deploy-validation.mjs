@@ -517,7 +517,7 @@ function listCandidateWebFiles(repositoryRoot, candidateSha) {
     .sort((left, right) => left.localeCompare(right, "en"));
 }
 
-export async function verifyPublicationReference({
+async function verifyPublicationReference({
   repositoryRoot,
   candidateSha,
   baseRef,
@@ -791,23 +791,4 @@ export async function resolveDeployCandidate({
   result.valid = true;
   result.reason = "DEPLOY_SCOPE_VERIFIED";
   return result;
-}
-
-export function printDeployCandidateResult(result, { log = console.log, error = console.error } = {}) {
-  log(`DEPLOY_CANDIDATE_SHA: ${result.candidateSha || "MISSING"}`);
-  log(`DEPLOY_BASE_REF: ${result.baseRef || "MISSING"}`);
-  log(`DEPLOY_BASE_SHA: ${result.baseSha || "MISSING"}`);
-  log(`DEPLOY_PRODUCTION_BASE_SHA: ${result.productionBaseSha || result.baseSha || "MISSING"}`);
-  log(`DEPLOY_PUBLICATION_BASE_SHA: ${result.publicationBaseSha || "MISSING"}`);
-  log(`DEPLOY_CHANGED_FILES: ${result.changedFiles.length}`);
-  log(`DEPLOY_WEB_CHANGED_FILES: ${result.webChangedFiles.length}`);
-  log(`DEPLOY_PUBLICATION_REFERENCE: ${result.publicationReference?.sha || "MISSING"}`);
-  log(`DEPLOY_WORKTREE_CLEAN: ${result.worktreeClean ? "yes" : "no"}`);
-  log(`DEPLOY_SCOPE_STATUS: ${result.reason}`);
-  if (!result.valid) {
-    error(`CONTROL_STATUS: BLOCKED_DECISION`);
-    error(`DEPLOY_SCOPE_ERROR: ${result.reason}`);
-    if (result.unsupportedFiles.length > 0) error(`DEPLOY_UNSUPPORTED_FILES: ${result.unsupportedFiles.join(", ")}`);
-  }
-  return result.valid;
 }

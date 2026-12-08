@@ -67,7 +67,6 @@ export {
   fallbackRoutePrefixWithinBudgetMock,
   buildPredictedRouteCandidatesMock,
   buildRoutePlannerCandidatePoolMock,
-  loadActivePedestrianRiskProjectionMock,
 };
 
 vi.mock("@/lib/auth/safe-session", () => ({

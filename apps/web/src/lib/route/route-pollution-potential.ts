@@ -17,7 +17,6 @@ import type {
   RoutePollutionPotentialCategory,
   RoutePollutionPotentialCategoryResult,
   RoutePollutionPotentialConfidence,
-  RoutePollutionPotentialGroup,
   RoutePollutionPotentialGroupInput,
   RoutePollutionPotentialIndex,
   RoutePollutionPotentialRouteInput,
@@ -29,25 +28,17 @@ import type {
   RouteTheoreticalPollutionReferenceInput,
 } from "./route-pollution-potential-types";
 
-export {
-  ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION,
-  ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION,
-};
 export type {
   RouteHistoricalPollutionReferenceInput,
   RoutePollutionPotential,
-  RoutePollutionPotentialCategory,
   RoutePollutionPotentialCategoryResult,
   RoutePollutionPotentialConfidence,
-  RoutePollutionPotentialGroup,
-  RoutePollutionPotentialGroupInput,
   RoutePollutionPotentialIndex,
   RoutePollutionPotentialRouteInput,
   RoutePollutionPotentialStatus,
   RoutePollutionReference,
   RoutePollutionReferenceCatalog,
   RoutePollutionReferenceComparison,
-  RoutePollutionReferenceKind,
   RouteTheoreticalPollutionReferenceInput,
 };
 export const ROUTE_POLLUTION_REFERENCE_COMPARISON_METHOD_VERSION =

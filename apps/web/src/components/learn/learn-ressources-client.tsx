@@ -1,4 +1,1 @@
-export {
-  LearnArtworkAccordion,
-  LearnRessourcesOverview,
-} from "@/app/learn/ressources/learn-ressources-client";
+export { LearnArtworkAccordion } from "@/app/learn/ressources/learn-ressources-client";

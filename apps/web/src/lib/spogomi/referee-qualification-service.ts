@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-export type SpogomiRefereeApplicationStatus =
+type SpogomiRefereeApplicationStatus =
   | "candidate"
   | "theory_qualified"
   | "practical_pending"
@@ -23,7 +23,7 @@ export type SpogomiRefereeApplication = {
   qualificationCurrent: boolean;
 };
 
-export type SpogomiRefereeQuizQuestion = {
+type SpogomiRefereeQuizQuestion = {
   id: string;
   prompt: string;
   critical: boolean;

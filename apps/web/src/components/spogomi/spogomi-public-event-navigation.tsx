@@ -165,5 +165,3 @@ export function SpogomiPublicEventNavigation({
     </>
   );
 }
-
-export { TAB_ANCHORS };

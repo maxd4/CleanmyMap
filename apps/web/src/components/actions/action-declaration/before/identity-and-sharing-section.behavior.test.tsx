@@ -11,7 +11,6 @@ vi.mock("@/components/ui/cmm-disclosure", () => ({ CmmDisclosure: ({ summary, ch
 vi.mock("../action-form-disclosure-summary", () => ({ ActionFormDisclosureSummary: ({ label }: { label: string }) => createElement("h3", null, label) }));
 vi.mock("./private-action-access-section", () => ({ PrivateActionAccessSection: ({ organizationScoped, onChange }: { organizationScoped?: boolean; onChange: (mode: string) => void }) => createElement("button", { "data-testid": "private-access", "data-scoped": String(Boolean(organizationScoped)), onClick: () => onChange("internal") }, "Access mode") }));
 vi.mock("./ui", () => ({
-  FieldShell: ({ label, children }: { label: string; children: unknown }) => createElement("label", null, label, children as never),
   GroupJoinPublishCard: ({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) => createElement("button", { "data-testid": "publish-group", onClick: () => onChange(!checked) }, String(checked)),
   SectionLabel: ({ title }: { title: string }) => createElement("h2", null, title),
 }));

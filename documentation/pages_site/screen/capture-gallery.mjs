@@ -319,7 +319,7 @@ for(const element of document.querySelectorAll('.filters input,.filters select')
 </script></html>`;
 }
 
-export async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html"), expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null } = {}) {
+async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html"), expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null } = {}) {
   const manifest = await readJson(manifestFile);
   const data = await buildGalleryData(manifest, artifactRoot, { expectedRuntimeSha, manifestFile });
   await fs.mkdir(path.dirname(outputFile), { recursive: true });

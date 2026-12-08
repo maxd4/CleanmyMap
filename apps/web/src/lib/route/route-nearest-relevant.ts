@@ -14,15 +14,15 @@ import { pointInParisPressureGeometry } from "@/lib/geo/paris-pressure-geometry-
 import type { ParisPressureGeometry } from "@/lib/geo/paris-pressure-spatial-types";
 import { createRouteRoutingOperationBudget, type RouteRoutingOperationBudget } from "./route-routing-operation-budget";
 
-export const ROUTE_NEAREST_RELEVANT_POLICY_VERSION =
+const ROUTE_NEAREST_RELEVANT_POLICY_VERSION =
   "route-nearest-relevant-v1" as const;
 
 export const ROUTE_NEAREST_RELEVANT_RADII_KM = [0.5, 1, 2, 3, 5] as const;
-export const ROUTE_NEAREST_RELEVANT_MAX_CANDIDATES_PER_RADIUS = 8;
-export const ROUTE_NEAREST_RELEVANT_MAX_PLAN_EVALUATIONS = 40;
+const ROUTE_NEAREST_RELEVANT_MAX_CANDIDATES_PER_RADIUS = 8;
+const ROUTE_NEAREST_RELEVANT_MAX_PLAN_EVALUATIONS = 40;
 export const ROUTE_NEAREST_RELEVANT_MAX_PROVIDER_CALLS = 4;
-export const ROUTE_NEAREST_RELEVANT_PLAN_TIMEOUT_MS = 3_000;
-export const ROUTE_NEAREST_RELEVANT_SEARCH_TIMEOUT_MS = 12_000;
+const ROUTE_NEAREST_RELEVANT_PLAN_TIMEOUT_MS = 3_000;
+const ROUTE_NEAREST_RELEVANT_SEARCH_TIMEOUT_MS = 12_000;
 
 const PARIS_INTRA_MUROS_BOUNDS = {
   south: 48.8156,
@@ -40,7 +40,7 @@ export type RouteNearestRelevantReference = {
   bounds?: { south: number; west: number; north: number; east: number };
 };
 
-export type RouteNearestRelevantBestAttempt = {
+type RouteNearestRelevantBestAttempt = {
   score: number | null;
   confidenceScore: number | null;
   sufficient: false;

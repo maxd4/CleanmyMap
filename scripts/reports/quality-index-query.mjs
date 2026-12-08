@@ -82,7 +82,7 @@ function categoriesForOptions({ audit = null, category = null } = {}) {
   return [...FILE_FINDING_CATEGORIES];
 }
 
-export function classifyFindingOrigin(item, category = null) {
+function classifyFindingOrigin(item, category = null) {
   if (item?.isNew === true || item?.origin === "new" || item?.classification === "NEW" || item?.delta === "NEW" || item?.type === "failures" || item?.type === "NEW_FINDING" || item?.status === "NEW" || item?.provenance === "NEW") {
     return "new";
   }

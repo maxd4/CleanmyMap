@@ -9,7 +9,7 @@ export type QuizThemeSummary = {
   accuracy: number;
 };
 
-export type QuizErrorTypeSummary = {
+type QuizErrorTypeSummary = {
   label: string;
   count: number;
 };

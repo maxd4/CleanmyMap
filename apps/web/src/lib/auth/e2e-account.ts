@@ -1,9 +1,9 @@
-export const E2E_CLERK_LIFECYCLE = {
+const E2E_CLERK_LIFECYCLE = {
   TEMPORARY: "TEMPORARY",
   PERSISTENT_DEVELOPMENT: "PERSISTENT_DEVELOPMENT",
 } as const;
 
-export const E2E_CLERK_OWNER = "cleanmymap-playwright";
+const E2E_CLERK_OWNER = "cleanmymap-playwright";
 
 const E2E_EMAIL_PATTERN = /^cmm-e2e-[0-9a-z-]+\+clerk_test@/i;
 

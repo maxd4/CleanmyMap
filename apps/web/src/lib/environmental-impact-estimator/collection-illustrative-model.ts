@@ -1,5 +1,5 @@
 /** Scenario factory using canonical factors; no assertion of observed collection. */
-import type { Factor, Input, Target, MaterialFlow, ButtFlow } from './ai-cleanwalk-goal-solver-v2';
+import type { Factor, Input, MaterialFlow, ButtFlow } from './ai-cleanwalk-goal-solver-v2';
 import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_ILLUSTRATIVE_MIX, collectionScenario, type ScenarioLevel } from './collection-scenario-parameters';
 import type { Variation } from './collection-sensitivity-analysis';
 export type IllustrativeOptions = {
@@ -81,7 +81,4 @@ export function scenarioVariationsForInput(input: Input): Variation[] {
             || (key === 'buttTreatmentFraction' && buttTreatmentUnavailable);
         return { id: assumption.id, solidity: assumption.solidity, low: apply(assumption.low), high: apply(assumption.high), ...(incompatible ? { compatibilityIssue: 'SCIENTIFIC_BOUNDARY_INCOMPATIBLE' } : {}) };
     });
-}
-export function targetFromEstimate(value: number | null, enabled: boolean): Target {
-    return !enabled ? { mode: 'DISABLED' } : value === null ? { mode: 'UNKNOWN' } : { mode: 'ACTIVE', value };
 }

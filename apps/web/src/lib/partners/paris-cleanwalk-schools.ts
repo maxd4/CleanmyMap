@@ -1,15 +1,15 @@
-export type ParisSchoolCleanwalkStatus =
+type ParisSchoolCleanwalkStatus =
   | "realisee_attestee"
   | "annoncee_non_confirmee"
   | "participation_attestee";
 
-export type ParisSchoolExternalSupportRole =
+type ParisSchoolExternalSupportRole =
   | "appui_pedagogique_et_materiel"
   | "source_relais_information"
   | "plateforme_publication"
   | "coordinateur_dispositif";
 
-export interface ParisSchoolExternalLink {
+interface ParisSchoolExternalLink {
   readonly actorId?: string;
   readonly label: string;
   readonly role: ParisSchoolExternalSupportRole;
@@ -186,7 +186,7 @@ export function getRealizedParisSchoolOperations(): readonly ParisSchoolOperatio
   );
 }
 
-export interface ParisInterschoolParticipant {
+interface ParisInterschoolParticipant {
   readonly schoolId: string;
   readonly schoolName: string;
   readonly establishmentType: "lycee" | "college" | "etablissement";

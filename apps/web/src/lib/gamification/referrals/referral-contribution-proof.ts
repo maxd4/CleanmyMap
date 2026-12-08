@@ -16,7 +16,7 @@ type CurrentReferralContribution = {
 };
 
 /** First CURRENT confirmed contribution, with stable civil-date and ID ordering. */
-export function selectReferralContribution(
+function selectReferralContribution(
   actions: readonly ActionRow[],
   validatedActionIds: ReadonlySet<string>,
   referredAt?: string | null,

@@ -29,18 +29,18 @@ import type {
   PedestrianNetworkImportResult,
 } from "../route/pedestrian-network";
 
-export const PEDESTRIAN_RISK_PROJECTION_SCHEMA_VERSION =
+const PEDESTRIAN_RISK_PROJECTION_SCHEMA_VERSION =
   "paris-pedestrian-risk-projection-v1" as const;
-export const PEDESTRIAN_RISK_PROJECTION_POLICY_VERSION =
+const PEDESTRIAN_RISK_PROJECTION_POLICY_VERSION =
   "segment-zonal-neutral-v1" as const;
 export const PEDESTRIAN_RISK_PROJECTION_KEY =
   "paris-pantheon-jardin-des-plantes" as const;
-export const PEDESTRIAN_RISK_MODEL_VERSION =
+const PEDESTRIAN_RISK_MODEL_VERSION =
   "paris-pressure-risk-v3-urban-morphology" as const;
 const PARIS_PRESSURE_SNAPSHOT_SCHEMA_VERSION = "paris-pressure-v1" as const;
 
-export type PedestrianRiskProjectionResolution = "iris" | "unknown";
-export type PedestrianRiskProjectionStatus = "predicted" | "unavailable";
+type PedestrianRiskProjectionResolution = "iris" | "unknown";
+type PedestrianRiskProjectionStatus = "predicted" | "unavailable";
 
 export type PedestrianRiskProjectionSourceVersions = {
   networkKey: string;

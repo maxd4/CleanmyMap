@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { BadgeCheck, PartyPopper, Play } from "lucide-react";
+import { PartyPopper, Play } from "lucide-react";
 import { announceGamificationGain } from "@/lib/gamification/reconciliation/announcements";
 import type { GamificationSummary } from "@/lib/gamification/progression/gamification-summary";
 import { buildLightCelebrationPreview } from "./light-celebrations-panel";
-import { GamificationPanelLoading, SectionLabel } from "./gamification-shell";
+import { SectionLabel } from "./gamification-shell";
 
 export function acquiredGamificationSummary(summary: GamificationSummary | undefined) {
   const tiers = (summary?.progressions ?? []).reduce(
@@ -14,55 +14,6 @@ export function acquiredGamificationSummary(summary: GamificationSummary | undef
   );
   const milestones = (summary?.milestones ?? []).filter((item) => item.state === "completed").length;
   return { tiers, milestones, xp: summary?.xpTotal ?? 0 };
-}
-
-export function CollectionsPanel(props: {
-  summary: GamificationSummary | undefined;
-  loading: boolean;
-  error: unknown;
-  locale: string;
-}) {
-  const { summary, loading, error, locale } = props;
-  const fr = locale === "fr";
-  if (loading) {
-    return <GamificationPanelLoading ariaLabel={fr ? "Chargement des collections" : "Loading collections"} headingWidth="w-64" cardHeight="h-28" />;
-  }
-
-  if (error || !summary) {
-    return (
-      <section className="rounded-[2.25rem] border border-[#ead8d2] bg-white p-6 shadow-[0_18px_60px_rgba(126,31,20,0.08)] lg:p-7">
-        <SectionLabel icon={BadgeCheck} title={fr ? "Résumé des acquis" : "Acquired summary"} subtitle={fr ? "Les compteurs restent synchronisés avec l’inventaire CURRENT." : "Counters stay synchronized with the CURRENT inventory."} />
-        <p role="alert" className="mt-6 rounded-[1.35rem] border border-[#f1c1b7] bg-[#fff5f2] p-5 text-sm leading-6 text-[#8c3f38]">
-          {fr ? "Le résumé des acquis n’est pas disponible pour le moment." : "The acquired summary is not available right now."}
-        </p>
-      </section>
-    );
-  }
-
-  const acquired = acquiredGamificationSummary(summary);
-  return (
-    <section aria-label={fr ? "Résumé des acquis" : "Acquired summary"} className="rounded-[2.25rem] border border-[#ead8d2] bg-white p-6 shadow-[0_18px_60px_rgba(126,31,20,0.08)] lg:p-7">
-      <SectionLabel
-        icon={BadgeCheck}
-        title={fr ? "Résumé des acquis" : "Acquired summary"}
-        subtitle={fr ? "Un aperçu compact ; le détail exhaustif est présenté dans Progressions & paliers et Jalons." : "A compact overview; the full detail is shown in Progressions & tiers and Milestones."}
-      />
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-[1.35rem] border border-[#f1dfd8] bg-[#fffaf8] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#a48d86]">{fr ? "Paliers obtenus" : "Tiers reached"}</p>
-          <p className="mt-2 text-2xl font-black text-[#c51f1f]">{acquired.tiers}</p>
-        </div>
-        <div className="rounded-[1.35rem] border border-[#f1dfd8] bg-[#fffaf8] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#a48d86]">{fr ? "Jalons terminés" : "Milestones completed"}</p>
-          <p className="mt-2 text-2xl font-black text-[#c51f1f]">{acquired.milestones}</p>
-        </div>
-        <div className="rounded-[1.35rem] border border-[#f1dfd8] bg-[#fffaf8] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#a48d86]">XP</p>
-          <p className="mt-2 text-2xl font-black text-[#c51f1f]">{acquired.xp}</p>
-        </div>
-      </div>
-    </section>
-  );
 }
 
 export function CelebrationsPanel({ locale }: { locale: string }) {

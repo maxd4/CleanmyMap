@@ -1,7 +1,6 @@
 import type {
   OifMembershipStatus,
   TerritoryAdminLevel,
-  TerritoryCatalogGroup,
   TerritoryEntry,
 } from "./territory-network-catalog";
 
@@ -252,11 +251,4 @@ export const TERRITORY_NETWORK_CATALOG: readonly TerritoryEntry[] = [
   ...FRENCH_COG_REGIONS,
   ...FRENCH_OVERSEAS_COLLECTIVITIES,
   ...OIF_AND_FRANCOPHONE_SUBDIVISIONS,
-];
-
-export const TERRITORY_GROUP_ORDER: readonly TerritoryCatalogGroup[] = [
-  "metropole",
-  "drom",
-  "outre_mer",
-  "francophonie",
 ];

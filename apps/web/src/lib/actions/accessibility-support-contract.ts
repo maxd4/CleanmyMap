@@ -11,7 +11,7 @@ export const ACTION_ACCESSIBILITY_NEEDS = [
 ] as const;
 
 export type ActionAccessibilityNeed = (typeof ACTION_ACCESSIBILITY_NEEDS)[number];
-export type ActionAccessibilityCheckIn = "completed" | "not_applicable";
+type ActionAccessibilityCheckIn = "completed" | "not_applicable";
 export type ActionAccessibilityCheckInUpdate = ActionAccessibilityCheckIn | null;
 
 export type ActionAccessibilitySupportRequest = {

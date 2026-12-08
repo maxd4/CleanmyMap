@@ -13,11 +13,11 @@ function isNotFound(error) {
   return error?.status === 404 || error?.statusCode === 404;
 }
 
-export function isManagedUserCleanupConfirmed(result) {
+function isManagedUserCleanupConfirmed(result) {
   return result?.status === CLERK_CLEANUP_STATUS.DELETE_CONFIRMED || result?.status === CLERK_CLEANUP_STATUS.ALREADY_ABSENT;
 }
 
-export function shouldRemoveManagedUserMarker(result) {
+function shouldRemoveManagedUserMarker(result) {
   return isManagedUserCleanupConfirmed(result);
 }
 

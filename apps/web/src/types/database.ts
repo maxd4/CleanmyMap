@@ -104,15 +104,6 @@ export type ActionAttendanceEntryRow = {
   deleted_by: string | null;
 };
 
-export type ActionParticipantVisibilityConsentRow = {
-  action_id: string;
-  user_id: string;
-  consented_at: string | null;
-  revoked_at: string | null;
-  age_eligible: boolean;
-  updated_at: string;
-};
-
 export type ActionAttendanceTeamRow = {
   id: string;
   action_id: string;
@@ -121,18 +112,6 @@ export type ActionAttendanceTeamRow = {
   planning_structure_key?: string | null;
   planning_team_ordinal?: number | null;
   leader_entry_id: string | null;
-  revision: number;
-  created_by: string;
-  created_at: string;
-  updated_by: string;
-  updated_at: string;
-};
-
-export type ActionAttendanceTeamMembershipRow = {
-  action_id: string;
-  entry_id: string;
-  team_id: string;
-  is_leader: boolean;
   revision: number;
   created_by: string;
   created_at: string;

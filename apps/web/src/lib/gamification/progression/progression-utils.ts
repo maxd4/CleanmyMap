@@ -9,11 +9,7 @@ import type { ActionRow, ActionTimelineRow } from "./progression-types";
 export {
   CURRENT_MILESTONES,
   CURRENT_INFINITE_PROGRESSIONS,
-  NON_GAMIFIED_SIGNALS,
-  CURRENT_TERRITORIAL_LEGEND_MECHANICS,
   GAMIFICATION_REGISTRY,
-  currentInfiniteProgressions,
-  currentMilestones,
   gamificationEventRegistry,
   eventFamilyMap,
 } from "./gamification-registry";

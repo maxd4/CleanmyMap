@@ -8,7 +8,7 @@ type BaseTeam = (typeof baseScenario.teams)[number];
 type ClosureTeam = (typeof closureExtension.teams)[number];
 type Measurement = (typeof baseScenario.measurements)[number] | (typeof closureExtension.additional_measurements)[number];
 
-export type CachanSyntheticRankEntry = {
+type CachanSyntheticRankEntry = {
   rank: number;
   teamRef: string;
   score: number;
@@ -17,7 +17,7 @@ export type CachanSyntheticRankEntry = {
   value: number;
 };
 
-export type CachanSyntheticTeamResult = {
+type CachanSyntheticTeamResult = {
   teamRef: string;
   divisionRef: string;
   divisionType: "casual" | "world_cup";

@@ -82,7 +82,7 @@ function readPatchAt(root, relativePath, options) {
   }
 }
 
-export function main(argv = process.argv.slice(2)) {
+function main(argv = process.argv.slice(2)) {
   const options = parseArguments(argv);
   const errors = checkPatchWhitespace(options);
   for (const error of errors) console.error(`PATCH_WHITESPACE: FAIL ${error}`);

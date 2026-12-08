@@ -60,7 +60,7 @@ export function decodePublicGeometry(value: unknown): PreviewGeometry | null {
   throw new Error('Type de géométrie publique non pris en charge.')
 }
 
-export function previewCoordinates(geometry: PreviewGeometry): MapCoordinate[] {
+function previewCoordinates(geometry: PreviewGeometry): MapCoordinate[] {
   return geometry.kind === 'point' ? [geometry.point]
     : geometry.kind === 'line' ? geometry.lines.flat() : geometry.rings.flat()
 }

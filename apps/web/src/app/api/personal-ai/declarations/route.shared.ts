@@ -9,7 +9,7 @@ import { requireSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 // Justification Vercel: private owner-scoped usage declarations must never enter a shared or stale cache.
-export const PERSONAL_AI_NO_STORE = { "Cache-Control": "private, no-store" };
+const PERSONAL_AI_NO_STORE = { "Cache-Control": "private, no-store" };
 const MAX_BODY_BYTES = 32 * 1024;
 
 export class PersonalAiActivityOverlapError extends Error {

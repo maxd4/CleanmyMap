@@ -161,10 +161,10 @@ export const VERIFIED_PRINCIPAL_LOCATIONS: Record<string, VerifiedPrincipalLocat
   },
 };
 
-export type GeoLocationGroup = "in_paris" | "outside_paris" | "unknown_location";
-export type PublicAddressStatus = "verified" | "contradictory" | "not_applicable" | "unknown";
+type GeoLocationGroup = "in_paris" | "outside_paris" | "unknown_location";
+type PublicAddressStatus = "verified" | "contradictory" | "not_applicable" | "unknown";
 
-export interface GeoNetworkFactualIndicators {
+interface GeoNetworkFactualIndicators {
   /** Nombre de voisins distincts dans les relations prouvées (hors auto-liens, programmé et similarités). */
   documentedNeighborsCount: number;
   /** Nombre de collaborations programmées (non comptées comme activité actuelle). */

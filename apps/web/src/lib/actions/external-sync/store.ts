@@ -43,7 +43,7 @@ export type StoredReferenceResult = {
   suppressed: boolean;
 };
 
-export type SyncedActionSummary = {
+type SyncedActionSummary = {
   actionId: string;
   actionDate: string;
   actionTitle: string;
@@ -53,12 +53,12 @@ export type SyncedActionSummary = {
   suppressed: boolean;
 };
 
-export type CandidateActionListResult = {
+type CandidateActionListResult = {
   candidates: CandidateActionRow[];
   truncated: boolean;
 };
 
-export type MandateVerificationResult =
+type MandateVerificationResult =
   | { ok: true; subscription: ExternalActionSubscription }
   | { ok: false; reason: "mandate_revoked" | "consent_missing" | "owner_profile_unverified" };
 

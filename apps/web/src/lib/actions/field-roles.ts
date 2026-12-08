@@ -46,7 +46,7 @@ export const ACTION_FIELD_ROLE_OPTIONS = [
 ] as const;
 
 export type ActionFieldRoleCode = (typeof ACTION_FIELD_ROLE_OPTIONS)[number]["code"];
-export const ACTION_TEAM_RESPONSIBILITY_CODES = [
+const ACTION_TEAM_RESPONSIBILITY_CODES = [
   "group_lead",
   "coorganizer",
   "household_waste_bag_lead",

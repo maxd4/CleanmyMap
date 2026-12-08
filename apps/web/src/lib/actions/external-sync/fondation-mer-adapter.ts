@@ -2,7 +2,7 @@ import { normalizeExternalActionEvent } from "./normalization";
 import { assertSafeExternalSyncUrl } from "./url-guard";
 import type { ExternalActionConnectorResult, ExternalActionEvent } from "./types";
 
-export const FONDATION_MER_SOURCE_ID = "fondation_de_la_mer" as const;
+const FONDATION_MER_SOURCE_ID = "fondation_de_la_mer" as const;
 
 export type FondationMerEventRecord = {
   reference: unknown;

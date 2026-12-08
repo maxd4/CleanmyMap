@@ -472,7 +472,7 @@ function buildRouteProofTrace(
   });
 }
 
-export function buildPlannerPollutionPotential(
+function buildPlannerPollutionPotential(
   input: RouteRecommendationResponseInput,
 ): RoutePollutionPotential {
   const { planning } = input;

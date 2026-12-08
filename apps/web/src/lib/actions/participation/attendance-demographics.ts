@@ -1,6 +1,6 @@
 import type { ActionAttendanceEntryRow } from "@/types/database";
 
-export const ATTENDANCE_DEMOGRAPHIC_CATEGORIES = ["child", "adult", "retired"] as const;
+const ATTENDANCE_DEMOGRAPHIC_CATEGORIES = ["child", "adult", "retired"] as const;
 export type AttendanceDemographicCategory = (typeof ATTENDANCE_DEMOGRAPHIC_CATEGORIES)[number];
 
 export type AttendanceDemographicCounts = {

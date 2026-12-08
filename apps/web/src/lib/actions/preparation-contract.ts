@@ -11,7 +11,7 @@ export const ACTION_ACCESSIBILITY_STATUSES = [
 
 export type ActionAccessibilityStatus = (typeof ACTION_ACCESSIBILITY_STATUSES)[number];
 
-export type ActionAccessibilityEvidenceKind = "organizer_observation" | "participant_feedback";
+type ActionAccessibilityEvidenceKind = "organizer_observation" | "participant_feedback";
 export type ActionAccessibilityObservedMeasure = {
   key: string;
   definitionHash: string;
@@ -311,7 +311,7 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
   }
   return next as T;
 }
-export type ActionOrganizationalInitiator =
+type ActionOrganizationalInitiator =
   | { kind: "organizer" }
   | { kind: "external_structure"; organizerType: Exclude<OrganizerType, "spontaneous">; name: string; structureKey?: string };
 export type ActionOrganizationalPartner = {
@@ -320,14 +320,14 @@ export type ActionOrganizationalPartner = {
   role: "material" | "logistics" | "funding" | "participants" | "other";
   structureKey?: string;
 };
-export type ActionCoorganizingStructure = {
+type ActionCoorganizingStructure = {
   structureKey: string;
   organizerType: Exclude<OrganizerType, "spontaneous">;
   organizerId: string | null;
   name: string;
   expectedParticipants: number;
 };
-export type ActionParticipantOrigin = { category: string };
+type ActionParticipantOrigin = { category: string };
 export type ActionOrganizationalRelations = {
   initiator?: ActionOrganizationalInitiator;
   partners?: ActionOrganizationalPartner[];

@@ -1,7 +1,7 @@
 export const TERRITORIAL_LEGEND_PAGE_SIZE = 500;
-export const TERRITORIAL_LEGEND_MAX_PAGES = 200;
+const TERRITORIAL_LEGEND_MAX_PAGES = 200;
 
-export class TerritorialLegendFactsIncompleteError extends Error {
+class TerritorialLegendFactsIncompleteError extends Error {
   readonly code = "TERRITORIAL_LEGEND_FACTS_INCOMPLETE";
 
   constructor(resource: string, reason: string) {

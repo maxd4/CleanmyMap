@@ -107,7 +107,7 @@ export function ScheduleFields({
   );
 }
 
-export function ActionDurationFields({
+function ActionDurationFields({
   id,
   value,
   onChange,
@@ -328,7 +328,7 @@ function snapDurationToStep(value: number): number {
   );
 }
 
-export function resolveActionDurationSliderMax(value: number | undefined): number {
+function resolveActionDurationSliderMax(value: number | undefined): number {
   if (value === undefined || !Number.isFinite(value) || value < 0) {
     return ACTION_DURATION_INITIAL_MAX_MINUTES;
   }
@@ -338,7 +338,7 @@ export function resolveActionDurationSliderMax(value: number | undefined): numbe
   );
 }
 
-export function extendActionDurationSliderMax(currentMax: number, selectedMinutes: number): number {
+function extendActionDurationSliderMax(currentMax: number, selectedMinutes: number): number {
   if (selectedMinutes < currentMax || currentMax >= ACTION_DURATION_MAX_MINUTES) return currentMax;
   return Math.min(ACTION_DURATION_MAX_MINUTES, currentMax + ACTION_DURATION_EXTENSION_MINUTES);
 }

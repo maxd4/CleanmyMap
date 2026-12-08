@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
-import { refreshProgressionProfile } from "../src/lib/gamification/progression-tracking.ts";
+import { refreshProgressionProfile } from "../src/lib/gamification/reconciliation/progression-tracking.ts";
 import { syncUserActionProgression } from "../src/lib/gamification/progression-data.ts";
 
 // LEGACY/COMPATIBILITY backfill only. CURRENT XP attribution writes

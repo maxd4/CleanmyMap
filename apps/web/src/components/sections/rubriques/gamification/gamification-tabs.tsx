@@ -6,7 +6,7 @@ import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-str
 import type { GamificationSummary } from "@/lib/gamification/progression/gamification-summary";
 import { focusGamificationTarget } from "./gamification-focus";
 
-export const GAMIFICATION_TABS = [
+const GAMIFICATION_TABS = [
   { id: "acquired", fr: "Mes acquis", en: "Achievements", icon: Trophy },
   { id: "active", fr: "En cours", en: "In progress", icon: Target },
   { id: "discover", fr: "À débloquer", en: "To unlock", icon: Compass },

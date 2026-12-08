@@ -5,7 +5,7 @@ import { buildOrganizerPayloadFields, resolveOrganizerPayload } from "./organize
 import type { CreateActionPayloadParams, CreateActionPayloadParts } from "./payload-contract";
 import { SPONTANEOUS_PENDING_ORGANIZER_LABEL } from "@/lib/actions/organizer-type";
 
-export const MAX_ORGANIZER_ACCOUNTS = 20;
+const MAX_ORGANIZER_ACCOUNTS = 20;
 
 export function parseOrganizerAccounts(input: string): string[] {
   return [...new Set(

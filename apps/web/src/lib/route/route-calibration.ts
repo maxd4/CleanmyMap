@@ -42,7 +42,6 @@ export {
   isRouteCalibrationContext,
   isServerVerifiedPlannerSnapshotContext,
 } from "./route-calibration-validation";
-export { hasVerifiedPlannerOperationalRoute } from "./route-provenance";
 export {
   buildRouteCalibrationContext,
   buildRoutePlannerSnapshot,

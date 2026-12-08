@@ -1,5 +1,5 @@
 export type SpogomiTeamReadinessFilter = "all" | "validated" | "awaiting" | "incomplete" | "without_referee";
-export type SpogomiTeamReadinessLabel = "validated" | "awaiting" | "incomplete" | "needs_review" | "unavailable" | "informational" | "draft";
+type SpogomiTeamReadinessLabel = "validated" | "awaiting" | "incomplete" | "needs_review" | "unavailable" | "informational" | "draft";
 
 export type SpogomiTeamReadinessItem = {
   teamId: string;

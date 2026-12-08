@@ -62,7 +62,7 @@ export type UserLocationPreferences = {
 
 export type GreaterParisLocationPreference = TerritoryLocationPreference;
 
-export const TERRITORY_PREFERENCES_METADATA_KEY = "territoryPreferences";
+const TERRITORY_PREFERENCES_METADATA_KEY = "territoryPreferences";
 
 const LEGACY_TERRITORY_METADATA_KEYS = [
   "territoryCountry",

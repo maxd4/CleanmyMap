@@ -23,7 +23,7 @@ import {
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { buildOrganizationReportGenerationInput } from "@/lib/reports/organization-report-generation";
 
-export const MAX_REPORT_GENERATION_REQUEST_BYTES = 2 * 1024 * 1024;
+const MAX_REPORT_GENERATION_REQUEST_BYTES = 2 * 1024 * 1024;
 const detailLevelSchema = z.enum(["concis", "default", "exhaustif"]);
 const reportThemeSchema = z.enum(["impact", "scientific"]);
 const scopeKindSchema = z.enum(["global", "account", "association", "arrondissement"]);

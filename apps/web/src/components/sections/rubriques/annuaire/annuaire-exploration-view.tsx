@@ -37,7 +37,7 @@ const AnnuaireMapCanvas = dynamic(
 
 const AnnuaireMap3DCanvas = dynamic(() => import("./annuaire-map-3d-canvas").then(module => module.AnnuaireMap3DCanvas), { ssr: false });
 
-export type AnnuaireExplorationMode = "map";
+type AnnuaireExplorationMode = "map";
 
 type AnnuaireExplorationViewProps = {
   logic: AnnuaireLogic;

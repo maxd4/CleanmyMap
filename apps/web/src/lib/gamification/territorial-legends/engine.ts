@@ -4,9 +4,8 @@ import { buildTerritorialLegendPage, territoryPartForLevel, type BuildLeaderboar
 import { loadTerritorialLegendFacts } from "./territorial-facts-loader";
 
 export { TERRITORIAL_LEGEND_WINDOW_DAYS } from "./territorial-window";
-export { TERRITORIAL_LEGEND_COG_YEAR } from "./attribution";
 export { buildTerritorialLegendPage, buildTerritorialLegendWinnerSnapshots, type BuildLeaderboardParams } from "./territorial-ranking";
-export { loadTerritorialLegendFacts, type TerritorialLegendLoadedFacts } from "./territorial-facts-loader";
+export { loadTerritorialLegendFacts } from "./territorial-facts-loader";
 
 export async function loadTerritorialLegendPage(
   supabase: SupabaseClient,

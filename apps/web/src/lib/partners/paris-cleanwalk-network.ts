@@ -56,7 +56,7 @@ export type PublicChannelType =
   | "groupe_discord"
   | "autre_public";
 
-export interface ParisActorEquipment {
+interface ParisActorEquipment {
   status: EquipmentStatus;
   summary: string;
   items?: string[];
@@ -64,14 +64,14 @@ export interface ParisActorEquipment {
   certainty: VerificationCertainty;
 }
 
-export interface ParisActorPublicContact {
+interface ParisActorPublicContact {
   label: string;
   url?: string;
   email?: string;
   certainty: VerificationCertainty;
 }
 
-export interface ParisActorPublicLeader {
+interface ParisActorPublicLeader {
   name: string;
   roleTitle: string;
   sourceUrl: string;
@@ -90,14 +90,14 @@ export interface ParisActorPublicChannel {
   };
 }
 
-export interface ParisActorProvenance {
+interface ParisActorProvenance {
   sourceLabel: string;
   sourceUrl: string;
   secondarySourceUrl?: string;
   certainty: VerificationCertainty;
 }
 
-export interface ParisActorFundingSource {
+interface ParisActorFundingSource {
   label: string;
   /** Pourcentage publié (0..100). Toujours null/undefined si inconnu — ne jamais assimiler à 0. */
   sharePercent?: number | null;
@@ -105,7 +105,7 @@ export interface ParisActorFundingSource {
   amountEur?: number | null;
 }
 
-export interface ParisActorFunding {
+interface ParisActorFunding {
   sources: ParisActorFundingSource[];
   sharesPublished: boolean;
   period?: string;
@@ -152,7 +152,7 @@ export interface ParisCleanwalkActor {
   isCleanMyMapMember: false;
 }
 
-export interface ProvenJointOperation {
+interface ProvenJointOperation {
   id: string;
   /** ISO date YYYY-MM-DD */
   date: string;
@@ -333,21 +333,6 @@ export const PARIS_ECOSYSTEM_ROLE_LABELS: Record<ParisEcosystemRole, string> = {
   coordinateur_reseau: "Coordinateur de réseau",
   plateforme_publication: "Plateforme de publication",
   sensibilisation_prevention: "Sensibilisation & prévention",
-};
-
-export const PUBLIC_CHANNEL_TYPE_LABELS: Record<PublicChannelType, string> = {
-  site_officiel: "Site officiel",
-  inscription_evenement: "Inscription événement",
-  plateforme_jagis: "J'agis pour la nature",
-  plateforme_jeveuxaider: "JeVeuxAider.gouv.fr",
-  plateforme_cleanwalk: "Cleanwalk.org",
-  plateforme_helloasso: "HelloAsso",
-  reseau_facebook: "Facebook",
-  reseau_instagram: "Instagram",
-  reseau_linkedin: "LinkedIn",
-  groupe_whatsapp: "Groupe WhatsApp public",
-  groupe_discord: "Serveur Discord public",
-  autre_public: "Canal public",
 };
 
 export const PARIS_RELATION_TYPE_META: Record<

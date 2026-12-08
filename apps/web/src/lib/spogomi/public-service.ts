@@ -26,7 +26,7 @@ import type { SpogomiTeamRefereeStatus } from "./team-referees";
 import { loadSpogomiPublicTeamRefereeStatuses } from "./team-referee-service";
 
 export type SpogomiPublicLifecycle = SpogomiCalendarStatus;
-export type SpogomiPublicDataProvenance = "published_event";
+type SpogomiPublicDataProvenance = "published_event";
 
 type SpogomiPublicTeam = {
   id: string;

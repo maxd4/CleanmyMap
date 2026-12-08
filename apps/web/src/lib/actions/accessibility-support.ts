@@ -8,14 +8,14 @@ import {
   type ActionAccessibilitySupportRequest,
 } from "./accessibility-support-contract";
 
-export class AccessibilitySupportConflictError extends Error {
+class AccessibilitySupportConflictError extends Error {
   constructor(message = "Accessibility support conflict.") {
     super(message);
     this.name = "AccessibilitySupportConflictError";
   }
 }
 
-export class AccessibilitySupportForbiddenError extends Error {
+class AccessibilitySupportForbiddenError extends Error {
   constructor(message = "Accessibility support access forbidden.") {
     super(message);
     this.name = "AccessibilitySupportForbiddenError";

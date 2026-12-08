@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Info, type LucideIcon } from "lucide-react";
 
 export function SectionHeading({ id, title }: { id: string; title: string }) {
@@ -24,24 +23,6 @@ export function SectionLabel({
         {subtitle ? <p className="cmm-text-body cmm-text-primary mt-1 max-w-3xl">{subtitle}</p> : null}
       </div>
     </div>
-  );
-}
-
-export function FieldShell({
-  label,
-  children,
-  hint,
-}: {
-  label: ReactNode;
-  children: ReactNode;
-  hint?: string;
-}) {
-  return (
-    <label className="space-y-1.5 text-sm font-semibold text-emerald-950">
-      <span className="flex items-center gap-2">{label}</span>
-      {children}
-      {hint ? <span className="block text-xs font-normal leading-5 text-emerald-950">{hint}</span> : null}
-    </label>
   );
 }
 

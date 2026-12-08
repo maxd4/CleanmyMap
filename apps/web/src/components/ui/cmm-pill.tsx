@@ -52,17 +52,3 @@ export function CmmPill({
  </span>
  );
 }
-
-// Groupe de pills
-export interface CmmPillGroupProps {
- children: ReactNode;
- className?: string;
-}
-
-export function CmmPillGroup({ children, className }: CmmPillGroupProps) {
- return (
- <div className={cn("flex flex-wrap items-center gap-2", className)}>
- {children}
- </div>
- );
-}

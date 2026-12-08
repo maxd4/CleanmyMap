@@ -115,6 +115,6 @@ export function loadLocalCaptureFixtures({ env = process.env, cwd = repositoryRo
   return parsed;
 }
 
-export const DEFAULT_LOCAL_FIXTURE_FILE = "artifacts/validation/pages-site-capture-fixtures.local.json";
+const DEFAULT_LOCAL_FIXTURE_FILE = "artifacts/validation/pages-site-capture-fixtures.local.json";
 
 export const screenCaptureRoutes = resolveCaptureRoutes(captureManifest, loadLocalCaptureFixtures());

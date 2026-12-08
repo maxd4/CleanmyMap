@@ -1,9 +1,9 @@
 export const EFFECTIVE_VOLUNTEER_UNITS_FORMULA_VERSION =
   "effective-volunteer-units-v1" as const;
 
-export type VolunteerDerivedProvenance = "derived" | "historical_unknown" | null;
+type VolunteerDerivedProvenance = "derived" | "historical_unknown" | null;
 export type CollectorsCountProvenance = "participant_total_default" | "user_confirmed" | "user_unknown" | "historical_default_accepted" | "historical_unknown" | null;
-export type VolunteerRecalculationStatus =
+type VolunteerRecalculationStatus =
   | "recalculable"
   | "not_recalculable"
   | "not_applicable";
@@ -46,7 +46,7 @@ export type FinalVolunteerCompositionFormInput = Pick<VolunteerParticipationForm
   volunteersCount: string;
 };
 
-export function parseVolunteerCategoryInput(rawValue: string): number | null {
+function parseVolunteerCategoryInput(rawValue: string): number | null {
   if (rawValue.trim() === "") return null;
   const value = Number(rawValue);
   return Number.isInteger(value) && value >= 0 && value <= 500 ? value : null;
@@ -66,7 +66,7 @@ export function deriveVolunteerCountFromForm(
   return total >= 1 && total <= 500 ? total : null;
 }
 
-export function buildVolunteerParticipationFromForm(
+function buildVolunteerParticipationFromForm(
   input: VolunteerParticipationFormInput,
 ): VolunteerParticipationInput {
   return {

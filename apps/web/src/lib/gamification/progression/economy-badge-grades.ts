@@ -1,7 +1,7 @@
 import { economyTiers, type EconomyFamily } from "./economy-calibration";
 import { badgeGradeLabel, getBadgeVisualIdentity } from "./badge-visual-identity";
 
-export type VisualGrade = Readonly<{ id: string; label: string; threshold: number; rank: number }>;
+type VisualGrade = Readonly<{ id: string; label: string; threshold: number; rank: number }>;
 export type VisualGrades = Readonly<{ current: VisualGrade | null; next: VisualGrade; previous: readonly VisualGrade[]; historical?: readonly { id: string; label: string }[] }>;
 
 /** Only call with a complete, eligible V3 counter, not a legacy approximation. */

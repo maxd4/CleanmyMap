@@ -68,7 +68,7 @@ export const CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V2 =
 export const CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V3 =
   "impact-terrain-2026-butts-mass-v3" as const;
 export const CIGARETTE_BUTTS_MASS_CONVERSION_VERSION =
-  CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V3;
+  "impact-terrain-2026-butts-mass-v3" as const;
 export type CigaretteButtsMassConversionVersion =
   | typeof CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1
   | typeof CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V2

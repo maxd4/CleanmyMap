@@ -61,7 +61,7 @@ export type ActionImpactKpis = {
   euroSaved: number;
 };
 
-export type ActionImpactRecalculationStatus =
+type ActionImpactRecalculationStatus =
   | CigaretteButtsRecalculationStatus
   | "mixed";
 

@@ -247,7 +247,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
 
 // Explicitly reserved for local/manual validation runs (not part of the
 // ephemeral CI persistent lane).
-export const LOCAL_ONLY_E2E_SPECS = Object.freeze([
+const LOCAL_ONLY_E2E_SPECS = Object.freeze([
   /^e2e\/local-authenticated\.spec\.ts$/,
   /^e2e\/messagerie-information-architecture\.spec\.ts$/,
   /^e2e\/mobile-header-authenticated\.test\.ts$/,

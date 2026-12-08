@@ -21,7 +21,7 @@ const FULL_VALIDATION_EVIDENCE_RELATIVE_ROOT = path.join(
   "validation",
   "full",
 );
-export const DEPLOY_VALIDATION_EVIDENCE_RELATIVE_ROOT = path.join(
+const DEPLOY_VALIDATION_EVIDENCE_RELATIVE_ROOT = path.join(
   "artifacts",
   "validation",
   "deploy",

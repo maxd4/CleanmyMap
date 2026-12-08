@@ -20,7 +20,7 @@ export type RepresentativeRequestProfile = {
   readonly qualification?: "OBSERVED" | "ASSUMPTION";
 };
 
-export type ScenarioUsageProfile = {
+type ScenarioUsageProfile = {
   readonly id: "OBSERVED_RECONSTRUCTION" | "U1" | "U2" | "U3";
   readonly qualification: "OBSERVED" | "ASSUMPTION";
   readonly profiles: readonly RepresentativeRequestProfile[];

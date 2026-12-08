@@ -76,7 +76,7 @@ export function diagnoseRestoreFailure(logText) {
   };
 }
 
-export function classifyRestoreSignal(logText, sqlstate = extractRestoreSqlState(logText)) {
+function classifyRestoreSignal(logText, sqlstate = extractRestoreSqlState(logText)) {
   const text = String(logText ?? "");
   if (/unrecognized configuration parameter|invalid configuration parameter/i.test(text)) return "configuration_parameter";
   if (/role .* does not exist/i.test(text)) return "missing_role";

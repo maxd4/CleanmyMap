@@ -22,7 +22,7 @@ import { buildJoinActionHref } from "@/lib/sections/join-action-routes";
 import { GamificationPanelLoading, SectionLabel } from "./gamification-shell";
 import { useGamificationPrivateIdentity } from "./gamification-identity";
 
-export type PublicProof = {
+type PublicProof = {
   actionId: string;
   actionDate: string;
   locationLabel: string;

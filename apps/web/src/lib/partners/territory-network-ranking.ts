@@ -6,7 +6,7 @@ import type {
 import type { TerritoryEntry } from "./territory-network-catalog";
 import { TERRITORY_NETWORK_CATALOG } from "./territory-network-catalog.data";
 
-export type TerritoryRankingSource = "gps" | "account_preferences" | "default_insee";
+type TerritoryRankingSource = "gps" | "account_preferences" | "default_insee";
 
 export interface RankedTerritoriesResult {
   suggestions: [TerritoryEntry, TerritoryEntry];
@@ -15,7 +15,7 @@ export interface RankedTerritoriesResult {
   isGeodesicApproximation: boolean;
 }
 
-export function normalizeTerritorySearchText(value: string): string {
+function normalizeTerritorySearchText(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

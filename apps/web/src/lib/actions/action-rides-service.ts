@@ -45,7 +45,7 @@ type ActionRideCapacityRow = {
 
 type ProfileRow = { id: string; display_name: string | null; handle: string | null };
 
-export type ActionRideRequestProjection = {
+type ActionRideRequestProjection = {
   id: string;
   seatsRequested: number;
   message: string | null;
@@ -68,7 +68,7 @@ export type ActionRideProjection = {
   requests: ActionRideRequestProjection[];
 };
 
-export type ActionRideUpdateProjection = {
+type ActionRideUpdateProjection = {
   id: string;
   originZoneName: string;
   departureAt: string;

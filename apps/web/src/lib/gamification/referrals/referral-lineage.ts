@@ -3,7 +3,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 import { buildReferralLineageView, type ReferralLineageView, type ReferralLineageProfileRow } from "./referral-lineage-model";
 export { buildReferralLineageView, buildReferralLineageLeaderboard, formatReferralLevel } from "./referral-lineage-model";
-export type { ReferralLineageProfileRow, ReferralLineageNode, ReferralLineageView, ReferralLineageLeaderboardEntry } from "./referral-lineage-model";
+export type { ReferralLineageNode, ReferralLineageView } from "./referral-lineage-model";
 
 export async function loadReferralLineageView(
   supabase: SupabaseClient,

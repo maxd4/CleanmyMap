@@ -6,7 +6,7 @@ export type SpogomiAdmissionStatus = "pending" | "approved" | "rejected" | "canc
  * spogomi_admission_transition_allowed remains the enforcement owner; this
  * module keeps the UI and tests from inventing a different lifecycle.
  */
-export const SPOGOMI_ADMISSION_TRANSITIONS: Readonly<Record<SpogomiAdmissionStatus, readonly SpogomiAdmissionStatus[]>> = {
+const SPOGOMI_ADMISSION_TRANSITIONS: Readonly<Record<SpogomiAdmissionStatus, readonly SpogomiAdmissionStatus[]>> = {
   pending: ["approved", "rejected", "cancelled"],
   approved: [],
   rejected: [],

@@ -8,7 +8,7 @@ import {
 } from "@/lib/impact/impact-terrain-2026";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 
-export type AiReportStatus = "OBSERVED" | "DERIVED" | "PROXY" | "UNKNOWN";
+type AiReportStatus = "OBSERVED" | "DERIVED" | "PROXY" | "UNKNOWN";
 
 export type AiReportMetric = {
   id: string;

@@ -138,8 +138,6 @@ export function validateSpogomiRegulation(regulation: SpogomiRegulation): Spogom
   return { ok: true };
 }
 
-export const validateRegulation = validateSpogomiRegulation;
-
 export function isRegulationReadyForCertification(
   regulation: SpogomiRegulation,
 ): boolean {

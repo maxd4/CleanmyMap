@@ -8,7 +8,6 @@ import {
 } from "@/lib/impact/impact-terrain-2026";
 
 export const MAX_CIGARETTE_BUTTS_COUNT = 5_000_000;
-export const MAX_INDIVIDUAL_CIGARETTE_BUTTS_COUNT = 500_000_000;
 export const MAX_CIGARETTE_BUTTS_LOTS = 100;
 /** Historical volume proxy retained for snapshots written before v2. */
 export const CIGARETTE_BUTTS_PER_VOLUME_LITER_V1 = 600;
@@ -16,8 +15,7 @@ export const CIGARETTE_BUTTS_PER_VOLUME_LITER_V1 = 600;
 export const CIGARETTE_BUTTS_PER_VOLUME_LITER_V2 = 700;
 /** Current documented estimate: 600 butts/L, not a universal density. */
 export const CIGARETTE_BUTTS_PER_VOLUME_LITER_V3 = 600;
-export const CIGARETTE_BUTTS_PER_VOLUME_LITER =
-  CIGARETTE_BUTTS_PER_VOLUME_LITER_V3;
+export const CIGARETTE_BUTTS_PER_VOLUME_LITER = 600;
 export const CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1 =
   "cleanmymap-butts-volume-v1" as const;
 export const CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V2 =
@@ -25,11 +23,11 @@ export const CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V2 =
 export const CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3 =
   "cleanmymap-butts-volume-v3" as const;
 export const CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION =
-  CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3;
+  "cleanmymap-butts-volume-v3" as const;
 /** Explicit historical versions are never replaced by the current version. */
 export const CIGARETTE_BUTTS_CONVERSION_RESOLUTION_POLICY_VERSION =
   "cleanmymap-butts-conversion-resolution-v1" as const;
-export type CigaretteButtsVolumeConversionVersion =
+type CigaretteButtsVolumeConversionVersion =
   | typeof CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1
   | typeof CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V2
   | typeof CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3;
@@ -54,7 +52,7 @@ export function isCigaretteButtsVolumeConversionVersion(
     value === CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3;
 }
 
-export class CigaretteButtsUnknownConversionVersionError extends Error {
+class CigaretteButtsUnknownConversionVersionError extends Error {
   constructor(
     public readonly source: "mass" | "volume",
     public readonly version: string,
@@ -142,7 +140,7 @@ export type CigaretteButtsLotInput = {
   condition: ActionMegotsCondition;
 };
 
-export type CigaretteButtsConversionOptions = {
+type CigaretteButtsConversionOptions = {
   volumeConversionVersion?: string | null;
   massConversionVersion?: string | null;
   totalCountLimit?: number;
@@ -361,7 +359,7 @@ export function aggregateCigaretteButtsLots(
   };
 }
 
-export type CurrentCigaretteButtsProjection = {
+type CurrentCigaretteButtsProjection = {
   count: number | null;
   results: CigaretteButtsLotResult[] | null;
   status: CigaretteButtsRecalculationStatus;

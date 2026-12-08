@@ -105,7 +105,7 @@ function validatePgTapPlan(calls, filePath, sql) {
   return [];
 }
 
-export function isSqlValidationPath(filePath) {
+function isSqlValidationPath(filePath) {
   return SQL_PATH.test(String(filePath).replaceAll("\\", "/"));
 }
 
@@ -183,7 +183,7 @@ function readCandidateFile(filePath, options) {
   return readFileSync(resolve(repositoryRoot, filePath), "utf8");
 }
 
-export async function validateSqlFiles(filePaths, options = {}) {
+async function validateSqlFiles(filePaths, options = {}) {
   const paths = [...new Set(filePaths.map((filePath) => String(filePath).replaceAll("\\", "/")))]
     .filter(isSqlValidationPath)
     .sort();
@@ -211,7 +211,7 @@ function printResult(result) {
   }
 }
 
-export async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const options = parseArguments(argv);
   if (options.staged && options.ref) throw new Error("--staged and --ref are mutually exclusive");
   if (options.staged && options.changedFiles.length === 0) options.changedFiles = stagedFiles();

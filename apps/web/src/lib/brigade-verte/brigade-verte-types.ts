@@ -7,8 +7,8 @@
  * - Aucune déduction automatique depuis le titre, les notes ou l'organizer_id.
  */
 
-export type BrigadeVerteStatus = "active" | "revoked";
-export type BrigadeVerteDecision = "qualified" | "revoked" | "requalified";
+type BrigadeVerteStatus = "active" | "revoked";
+type BrigadeVerteDecision = "qualified" | "revoked" | "requalified";
 
 export type BrigadeVerteQualification = {
   id: string;
@@ -98,7 +98,7 @@ export type RevokeActionResult =
  * Ne contient jamais les identités d'autres participants
  * ni les commentaires administratifs.
  */
-export type BrigadeVertePublicProof = {
+type BrigadeVertePublicProof = {
   actionId: string;
   actionDate: string;
   locationLabel: string;

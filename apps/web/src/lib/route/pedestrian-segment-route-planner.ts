@@ -30,7 +30,7 @@ import {
 import { plannerValue } from "./route-group-partition-helpers";
 import type { RouteRoutingOperationBudget } from "./route-routing-operation-budget";
 
-export const PEDESTRIAN_SEGMENT_ROUTE_PLANNER_VERSION =
+const PEDESTRIAN_SEGMENT_ROUTE_PLANNER_VERSION =
   "pedestrian-segment-route-planner-v1" as const;
 export const MAX_SEGMENT_ROUTE_CANDIDATES = 600;
 const MAX_SEGMENTS_PER_GROUP = 32;

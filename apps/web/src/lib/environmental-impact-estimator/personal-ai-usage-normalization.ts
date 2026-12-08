@@ -18,7 +18,7 @@ export type PersonalAiQuickScenario = {
   audioUse: boolean | null;
 };
 
-export type PersonalAiScenarioSelection = {
+type PersonalAiScenarioSelection = {
   version: "personal-ai-scenario-selection-v1";
   usageProfileId: "OBSERVED_RECONSTRUCTION" | "U1" | "U2" | "U3";
   usageProfileQualification: "OBSERVED" | "ASSUMPTION";

@@ -27,8 +27,6 @@ import type { AgeBand } from "@/lib/minor-consent";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { RibbonTutorial } from "@/components/navigation/app-navigation-ribbon-tour";
 
-export type { AccountSetupFormProps } from "@/components/account/use-account-setup-controller";
-
 type AccountSetupFormViewProps = AccountSetupFormProps & {
   showRibbonTutorial?: boolean;
 };

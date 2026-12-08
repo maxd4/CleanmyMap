@@ -1,8 +1,8 @@
 import { ACTION_ENTITY_TYPES } from "@/lib/actions/types";
 import { ACTION_CONTEXT_FILTER_VALUES } from "@/lib/actions/action-context";
 
-export type ResearchEntity = (typeof ACTION_ENTITY_TYPES)[number];
-export type ResearchContext = (typeof ACTION_CONTEXT_FILTER_VALUES)[number];
+type ResearchEntity = (typeof ACTION_ENTITY_TYPES)[number];
+type ResearchContext = (typeof ACTION_CONTEXT_FILTER_VALUES)[number];
 export type ResearchQuery = { type:ResearchEntity; from:string; context:ResearchContext; limit:number };
 export const DEFAULT_RESEARCH_QUERY:ResearchQuery={type:"action",from:"",context:"all",limit:80};
 export function researchQueryUrl(query:ResearchQuery):string {
@@ -20,7 +20,7 @@ function enumValue<T extends string>(value:unknown,allowed:readonly T[]):T|null{
 function date(value:unknown):string|null{return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value?value:null;}
 function dept(value:unknown):string|null{return typeof value==="string"&&/^(\d{2,3}|2[AB])$/.test(value)?value:null;}
 
-export type ResearchRow={
+type ResearchRow={
   date:string|null; department:string|null;
   wasteKg:number|null; butts:number|null; volunteers:number|null; collectors:number|null;
   durationMinutes:number|null; massMethod:string|null; buttsProvenance:string|null;

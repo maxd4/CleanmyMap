@@ -3,7 +3,7 @@ import type { EcologitsImpactsResult } from "./ecologits-adapter";
 import { getScientificFactor, resolveElectricityFactorForRegion, type EnvironmentalDataQualityDiagnostic } from "./scientific-registry";
 import type { AccountingRegion, AiFootprintScientificTrace, EnergyScenario, PersonalAiFootprintEstimate, PersonalAiFootprintInput } from "./personal-ai-estimator.types";
 
-export const TRACE_FACTOR_INDICATORS: Readonly<Record<string, readonly string[]>> = {
+const TRACE_FACTOR_INDICATORS: Readonly<Record<string, readonly string[]>> = {
   generic_fallback_it_energy_kwh_per_million_tokens: ["itEnergyKwh", "facilityEnergyKwh"],
   partial_lca_overhead_fraction: ["partialLcaKgCo2e"],
   operational_grid_gwp_kgco2e_per_kwh: ["operationalKgCo2e", "partialLcaKgCo2e"],
@@ -17,7 +17,7 @@ export const TRACE_FACTOR_INDICATORS: Readonly<Record<string, readonly string[]>
   embodied_abiotic_depletion: ["abioticDepletionKgSbEq"],
 };
 
-export function qualifyAppliedFactors(
+function qualifyAppliedFactors(
   factors: readonly AiFootprintScientificTrace["factors"][number][],
   totals: PersonalAiFootprintEstimate["physicalTotals"],
 ): AiFootprintScientificTrace["factors"] {

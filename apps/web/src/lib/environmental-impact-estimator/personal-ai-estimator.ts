@@ -2,7 +2,6 @@ import type { AiModelArchitectureScenario, AiModelRecord, ExecutionEnvironment }
 import {
   computeEcologitsCompatibleImpacts,
   ECOLOGITS_METADATA,
-  evaluateEcologitsMethodology,
   isEcologitsRequestGranularityQualified,
   type EcologitsImpactsResult,
 } from "./ecologits-adapter";
@@ -21,7 +20,7 @@ import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
 import type { AiEnergyEvidence } from "./ai-cleanwalk-science";
 import { calculateQualifiedEnergyImpacts } from "./ai-qualified-energy-impacts";
 
-export { type EnergyScenario, type AccountingRegion, type PersonalAiFootprintInput, type ModalityEstimate, type PersonalAiFootprintEstimate, type AiFootprintScientificTrace, type PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
+export { type EnergyScenario, type PersonalAiFootprintInput, type PersonalAiFootprintEstimate } from "./personal-ai-estimator.types";
 import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate, PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
 
 const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
@@ -746,5 +745,3 @@ export function estimatePersonalAiFootprint(
     methodologyNotes: notes,
   };
 }
-
-export { evaluateEcologitsMethodology };

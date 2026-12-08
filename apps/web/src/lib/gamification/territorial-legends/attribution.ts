@@ -1,9 +1,9 @@
 import type { ResolvedActionTerritory } from "@/lib/geo/action-territory-resolver";
 import type { TerritorialActionFact, TerritorialPart } from "./types";
 
-export const TERRITORIAL_LEGEND_ATTRIBUTION_SCHEMA_VERSION =
+const TERRITORIAL_LEGEND_ATTRIBUTION_SCHEMA_VERSION =
   "territorial-legend-attribution-v1" as const;
-export const TERRITORIAL_LEGEND_COG_YEAR = 2026 as const;
+const TERRITORIAL_LEGEND_COG_YEAR = 2026 as const;
 
 export type TerritorialLegendAttribution = {
   schemaVersion: typeof TERRITORIAL_LEGEND_ATTRIBUTION_SCHEMA_VERSION;

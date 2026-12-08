@@ -475,7 +475,7 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
   };
 }
 
-export function writeCaptureManifest(outputPath = manifestPath) {
+function writeCaptureManifest(outputPath = manifestPath) {
   const manifest = buildCaptureManifest();
   fs.writeFileSync(outputPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return manifest;

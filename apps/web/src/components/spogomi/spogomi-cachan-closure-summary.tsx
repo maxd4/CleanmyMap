@@ -313,17 +313,3 @@ export function SpogomiCachanBalance({
     </section>
   );
 }
-
-export function SpogomiCachanClosureSummary({
-  projection,
-}: {
-  projection: CachanSyntheticClosureProjection;
-}) {
-  return (
-    <>
-      <SpogomiCachanOverview projection={projection} />
-      <SpogomiCachanRankings projection={projection} />
-      <SpogomiCachanBalance projection={projection} />
-    </>
-  );
-}

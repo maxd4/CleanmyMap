@@ -45,7 +45,7 @@ export type PublicActionPracticalInformation = {
   participantMessage: string | null;
 };
 
-export type PublicActionParticipantProfile = {
+type PublicActionParticipantProfile = {
   displayName: string;
   handle: string | null;
   avatarUrl: string | null;

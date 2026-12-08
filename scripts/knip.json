@@ -1,5 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreIssues": {
+    "scripts/checks/coverage-policy.mjs": ["exports"]
+  },
   "workspaces": {
     ".": {
       "entry": [
@@ -24,10 +27,21 @@
         "e2e/reports-postgres-concurrency.mjs",
         "e2e/action-media-route-reference-concurrency.mjs",
         "e2e/enterprise-internal-action-concurrency.mjs",
+        "e2e/action-equipment-needs-concurrency.mjs",
+        "e2e/enterprise-organization-concurrency.mjs",
+        "e2e/external-action-sync-concurrency.mjs",
+        "e2e/external-action-sync-e2e.mjs",
+        "e2e/personal-ai-write-concurrency.mjs",
         "scripts/ci/run-static-candidate-check.mjs",
         "scripts/ci/run-dynamic-candidate-check.mjs",
+        "scripts/ci/capture-bounded-log.mjs",
+        "scripts/ci/check-vercel-candidate-deployment.mjs",
+        "scripts/ci/vercel-deploy-preflight.mjs",
+        "scripts/ci/run-vitest-graph-focus.mjs",
         "scripts/checks/check-canonical-workspaces.mjs",
+        "scripts/checks/write-coverage-evidence.mjs",
         "scripts/checks/write-coverage-publication-proof.mjs",
+        "scripts/performance/measure-browser-routes.mjs",
         "scripts/cleanup/run-backup.js",
         "scripts/cleanup/backup.ts",
         "scripts/media/resize_homepage.js",
@@ -42,15 +56,17 @@
         "documentation/pages_site/screen/**/*.mjs"
       ],
       "ignore": [
+        "documentation/specs/**",
         "scripts/security/semgrep/fixtures/**",
         "scripts/checks/fixtures/architecture-import-boundary/**"
       ],
-      "ignoreBinaries": ["pwsh"],
-      "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json"]
+      "ignoreBinaries": ["pwsh", "taskkill.exe"],
+      "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json", "deepmerge"]
     },
     "apps/web": {
       "entry": ["vitest.spogomi.config.ts"],
       "ignoreIssues": {
+        "src/components/ui/cmm-icon.tsx": ["types"],
         "src/lib/learning/quiz/quiz-quality-audit.ts": ["exports"],
         "src/lib/learning/quiz/quiz-source-audit.ts": ["exports"]
       }
@@ -73,6 +89,7 @@
         "security/image-size-security.test.mjs": ["unlisted"],
         "security/stream-json-jayson-security.test.mjs": ["unlisted"],
         "security/node-forge-security.test.mjs": ["unlisted"],
+        "security/clerk-ed25519-security.test.mjs": ["unlisted"],
         "vendor/deepmerge/index.js": ["unlisted"]
       },
       "ignoreDependencies": ["stream-json"]

@@ -8,7 +8,7 @@ import type {
 
 const dateValue = (date: PolicyDate): string => date.value ?? "";
 
-export function getPolicyThemeKey(theme: LocalizedText): string {
+function getPolicyThemeKey(theme: LocalizedText): string {
   return theme.fr
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

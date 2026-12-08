@@ -198,7 +198,7 @@ export function isCommunicableFinalizedAction(action: RawActionRow): boolean {
   });
 }
 
-export function organizerSnapshotMatchesAttestation(
+function organizerSnapshotMatchesAttestation(
   row: RawRoleAttestationRow,
   userId: string,
 ): boolean {
@@ -244,7 +244,7 @@ export function buildFieldRoleAttestedMission(
   };
 }
 
-export function isSpogomiRecognitionKind(value: string): value is SpogomiRecognitionKind {
+function isSpogomiRecognitionKind(value: string): value is SpogomiRecognitionKind {
   return Object.prototype.hasOwnProperty.call(SPOGOMI_ROLE_META, value);
 }
 

@@ -19,7 +19,6 @@ export {
 } from "./measurement";
 export type {
   ActionWasteMeasurementMethod,
-  WasteCharacterizationCoherence,
 } from "./measurement";
 export {
   ACTION_WASTE_CHARACTERIZATION_CATEGORIES,
@@ -31,7 +30,6 @@ export {
 } from "./characterization";
 export type {
   ActionWasteCharacterization,
-  ActionWasteCharacterizationCategory,
   ActionWasteCharacterizationSlug,
 } from "./characterization";
 export {

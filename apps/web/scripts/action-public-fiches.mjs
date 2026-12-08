@@ -1,6 +1,6 @@
 import { validateActionBackup } from "./action-backup-contract.mjs";
 
-export const PUBLIC_ACTION_FICHES = Object.freeze([
+const PUBLIC_ACTION_FICHES = Object.freeze([
   { id: "b1f71234-21e2-4954-8526-f45f238249ae", date: "2026-02-14", file: "2026-02-14-b1f71234-21e2-4954-8526-f45f238249ae.md" },
   { id: "15ee0be8-3747-48c8-9de0-c12b40e79eb9", date: "2026-03-06", file: "2026-03-06-15ee0be8-3747-48c8-9de0-c12b40e79eb9.md" },
   { id: "e168fb7a-034c-4b22-9b5f-b138188bf1e2", date: "2026-03-21", file: "2026-03-21-e168fb7a-034c-4b22-9b5f-b138188bf1e2.md" },
@@ -20,7 +20,7 @@ function safePublicLabel(value, field) {
   return value.trim();
 }
 
-export function projectPublicAction(action) {
+function projectPublicAction(action) {
   const projected = Object.fromEntries(PUBLIC_FIELDS.map((field) => [field, action[field] ?? null]));
   if (typeof projected.id !== "string" || typeof projected.action_date !== "string") throw new Error("Invalid public action identity");
   const actionTime = new Date(`${projected.action_date}T00:00:00.000Z`);
@@ -46,7 +46,7 @@ function display(value, unit = "") {
   return value === null ? "Inconnu" : `${value}${unit}`;
 }
 
-export function renderPublicActionFiche(action) {
+function renderPublicActionFiche(action) {
   const p = projectPublicAction(action);
   p.snapshotCapturedAt = action.snapshotCapturedAt ?? null;
   return `<!-- GENERATED from validated Actions backup v2; public whitelist only. -->\n# Action historique — ${p.action_date}\n\n- UUID : \`${p.id}\`\n- Date de l’action : ${p.action_date}\n- Capture du snapshot : ${p.snapshotCapturedAt ?? "inconnue"}\n- État Supabase au snapshot : ${p.status} / ${p.action_phase}\n- Organisateur : ${display(p.organizer_name)}${p.organizer_type ? ` (${p.organizer_type})` : ""}\n- Lieu public : ${display(p.location_label)}\n- Participants : ${display(p.volunteers_count)}\n- Collecteurs : ${display(p.collectors_count)}\n- Masse hors mégots : ${display(p.waste_kg, " kg")}\n- Mégots : ${display(p.cigarette_butts)}\n- Durée : ${display(p.duration_minutes, " min")}\n\nLes champs inconnus restent inconnus. Cette projection ne contient pas les notes, identités, géométries privées, données de préparation, relations, médias ou conversations. Les hypothèses et sources éditoriales sont conservées dans la section historique relue de cette fiche.\n`;

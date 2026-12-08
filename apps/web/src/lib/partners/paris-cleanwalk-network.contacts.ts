@@ -1,27 +1,22 @@
 // CANDIDATE: move to apps/web/src/lib/partners/paris-cleanwalk-network.contacts.ts after integration review.
-export const PARIS_CLEANING_CONTACTS_VERIFIED_ON = "2026-11-25" as const;
+const PARIS_CLEANING_CONTACTS_VERIFIED_ON = "2026-11-25" as const;
 export type ParisContactSource = { title: string; url: string; verifiedOn: string };
-export const PARIS_CLEANING_DIRECTORY_SOURCE = {
+const PARIS_CLEANING_DIRECTORY_SOURCE = {
   "title": "Coordonnées des divisions de propreté",
   "url": "https://www.paris.fr/pages/la-collecte-44/",
   "verifiedOn": "2026-11-25"
 } as const;
-export const PARIS_CLEANING_EMAIL_SOURCE = {
+const PARIS_CLEANING_EMAIL_SOURCE = {
   "title": "Annexe 3, pages 2 et 3",
   "url": "https://cdn.paris.fr/paris/2024/09/26/annexe-3_coordonnees-ville-de-paris-new-0xoa.pdf",
   "verifiedOn": "2026-11-25"
 } as const;
-export const PARIS_CLEANING_FORM_SOURCE = {
+const PARIS_CLEANING_FORM_SOURCE = {
   "title": "Nettoyages participatifs",
   "url": "https://www.paris.fr/pages/nettoyages-participatifs-ensemble-rendons-paris-plus-propre-15425",
   "verifiedOn": "2026-11-25"
 } as const;
 export const PARIS_CLEANING_FORM_URL = PARIS_CLEANING_FORM_SOURCE.url;
-export const PARIS_TOWN_HALL_DIRECTORY_SOURCE = {
-  "title": "Mairies d’arrondissement",
-  "url": "https://www.paris.fr/lieux/mairies-d-arrondissement/tous-les-horaires",
-  "verifiedOn": "2026-11-25"
-} as const;
 export const PARIS_DPE_CONTACT = {
   actorId: "evt-paris-nettoyages", organizationNodeId: "dpe",
   arrondissements: Array.from({ length: 20 }, (_, i) => i + 1),
@@ -457,8 +452,4 @@ export function resolveParisCleaningDivisionContacts(arrondissementNumbers: read
 export function resolveParisTownHallContacts(arrondissementNumbers: readonly number[]) {
   const selected = new Set(arrondissementNumbers.filter(n => Number.isInteger(n) && n >= 1 && n <= 20));
   return PARIS_MUNICIPAL_TOWN_HALLS.filter(hall => hall.arrondissements.some(n => selected.has(n)));
-}
-
-export function getParisAssociationContact(actorId: string): ParisAssociationContact | undefined {
-  return PARIS_ASSOCIATION_PUBLIC_CONTACTS.find(contact => contact.actorId === actorId);
 }

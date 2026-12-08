@@ -61,23 +61,6 @@ export function toMetadataRecord(
   return value as Record<string, unknown>;
 }
 
-function readMetadataString(
-  metadata: unknown,
-  key: string,
-): string | null {
-  const record = toMetadataRecord(metadata);
-  if (!record) {
-    return null;
-  }
-  const value = record[key];
-  return typeof value === "string" ? value.trim() : null;
-}
-
-export function getClerkRoleLabel(user: ReturnType<typeof useUser>["user"]): string {
-  const publicRole = readMetadataString(user?.publicMetadata, "role");
-  return (publicRole ?? "benevole").toLowerCase();
-}
-
 export function getClerkArrondissement(user: ReturnType<typeof useUser>["user"]): number | null {
   const publicMetadata = toMetadataRecord(user?.publicMetadata);
   const publicArrondissement = parseParisArrondissement(

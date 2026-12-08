@@ -57,4 +57,3 @@ export async function loadOrganizationReport(actor: string, scope: OrganizationR
   if (initial.length !== finalIds.length || initial.some(id => !finalIds.includes(id))) throw new OrganizationServiceError(409);
   return result;
 }
-export type OrganizationReportRow = Awaited<ReturnType<typeof loadOrganizationReport>>[number];

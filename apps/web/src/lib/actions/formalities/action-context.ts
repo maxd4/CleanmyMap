@@ -72,7 +72,7 @@ export async function deriveActionFormalitiesFactsFromAction(
   };
 }
 
-export function buildFormalitiesLocationFingerprint(
+function buildFormalitiesLocationFingerprint(
   action: Pick<
     ActionRow,
     | "location_label"

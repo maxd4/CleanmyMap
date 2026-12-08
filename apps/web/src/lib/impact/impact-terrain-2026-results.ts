@@ -42,7 +42,7 @@ type ImpactTerrain2026ButtsMassContribution = {
   conversionVersion: string | null;
 };
 
-export type ImpactTerrain2026ButtsDistributionEntry = {
+type ImpactTerrain2026ButtsDistributionEntry = {
   condition: ActionMegotsCondition;
   label: ImpactTerrain2026LocalizedText;
   count: number;

@@ -81,14 +81,8 @@ vi.mock("swr", () => ({
 
 vi.mock("./gamification-panels", () => ({
   CelebrationsPanel: () => <div />,
-  CollectionsPanel: () => <div />,
   EngagementPanel: () => <div />,
-  MethodologyBanner: () => <div />,
-  OperationalStatusCard: () => <div />,
-  ProfileSettingsCard: () => <div />,
-  QuizProgressionCard: () => <div />,
   RecognitionPanel: () => <div />,
-  WhyGamification: () => <div />,
 }));
 
 vi.mock("./gamification-catalog-panel", () => ({ GamificationCatalogPanel: () => <div /> }));

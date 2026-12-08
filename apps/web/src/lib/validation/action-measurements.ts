@@ -58,7 +58,7 @@ const wasteMeasurementMethodSchema = z
   .nullable()
   .optional();
 
-export function createCigaretteButtsLotsSchema(
+function createCigaretteButtsLotsSchema(
   totalCountLimit: number = MAX_CIGARETTE_BUTTS_COUNT,
 ) {
   return z
@@ -123,7 +123,7 @@ export function createCigaretteButtsLotsSchema(
     });
 }
 
-export const cigaretteButtsLotsSchema = createCigaretteButtsLotsSchema();
+const cigaretteButtsLotsSchema = createCigaretteButtsLotsSchema();
 /** Individual lot writes use the same scientific/public bound as action lots. */
 export const individualCigaretteButtsLotsSchema = createCigaretteButtsLotsSchema();
 

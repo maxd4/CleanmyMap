@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type AttendanceAccountDemographicCategory = "child" | "adult" | "retired";
+type AttendanceAccountDemographicCategory = "child" | "adult" | "retired";
 
 type JsonRecord = Record<string, unknown>;
 

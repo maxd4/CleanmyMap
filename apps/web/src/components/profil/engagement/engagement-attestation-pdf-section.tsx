@@ -4,7 +4,7 @@ import { FileDown } from "lucide-react";
 import type { EngagementProofParticipationItem } from "@/lib/actions/engagement-proof-projection.types";
 import { CmmButton } from "@/components/ui/cmm-button";
 
-export const ATTESTATION_PDF_PUBLIC_PATH =
+const ATTESTATION_PDF_PUBLIC_PATH =
   "/documents/modele-attestation-benevolat-v2.pdf" as const;
 
 type GroupedOrganization = {

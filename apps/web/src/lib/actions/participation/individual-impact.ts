@@ -24,7 +24,7 @@ const WASTE_MOISTURE_CONDITIONS = ["sec", "humide", "mouille"] as const;
 type WasteMoistureCondition = (typeof WASTE_MOISTURE_CONDITIONS)[number];
 type IndividualButtsProvenance = "counted" | "measured" | "derived" | "unknown";
 
-export type StoredIndividualCigaretteButtsLots = {
+type StoredIndividualCigaretteButtsLots = {
   lots: CigaretteButtsLotInput[];
   results: CigaretteButtsLotResult[];
   summary: CigaretteButtsLotsSummary;

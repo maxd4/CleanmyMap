@@ -9,7 +9,7 @@ import { buildSpogomiEventHref } from "@/lib/spogomi/navigation-intent";
 
 type UnderstandingSource = { href: string; label: string; description: string; verifiedAt: string };
 
-export type SpogomiUnderstandingExample = {
+type SpogomiUnderstandingExample = {
   id: string;
   text: string;
   sourceLabel: string;

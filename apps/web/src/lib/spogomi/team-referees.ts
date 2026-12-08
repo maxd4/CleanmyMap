@@ -4,7 +4,7 @@ export type SpogomiTeamRefereeStatus =
   | "assigned"
   | "unavailable";
 
-export const SPOGOMI_TEAM_REFEREE_STATUS_LABELS: Record<
+const SPOGOMI_TEAM_REFEREE_STATUS_LABELS: Record<
   SpogomiTeamRefereeStatus,
   string
 > = {

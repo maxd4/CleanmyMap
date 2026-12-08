@@ -8,8 +8,7 @@ import type {
 } from "./types";
 
 export const TERRITORIAL_LEGEND_REWARD_EVENT_TYPE = "territorial_legend_reward" as const;
-export const TERRITORIAL_LEGEND_SOURCE_TABLE = "territorial_legend_award_proofs" as const;
-export const TERRITORIAL_LEGEND_HOLD_SOURCE_TABLE = "territorial_legend_hold_periods" as const;
+const TERRITORIAL_LEGEND_SOURCE_TABLE = "territorial_legend_award_proofs" as const;
 export const TERRITORIAL_LEGEND_LONGEVITY_THRESHOLDS = [7, 30, 90, 180] as const;
 
 export type TerritorialLegendRewardFamilyId = `territorial_legend:${TerritorialLegendLevel}`;
@@ -42,7 +41,7 @@ export function inclusiveCivilDays(start: string, end: string): number {
   return Math.max(0, Math.floor((parseDate(end).getTime() - parseDate(start).getTime()) / 86_400_000) + 1);
 }
 
-export function awardProofId(
+function awardProofId(
   userId: string,
   level: TerritorialLegendLevel,
   campaignYear: number,

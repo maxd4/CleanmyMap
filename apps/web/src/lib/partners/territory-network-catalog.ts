@@ -5,7 +5,7 @@ import {
   type ParisCleanwalkRelation,
 } from "./paris-cleanwalk-network";
 
-export type TerritoryCatalogGroup =
+type TerritoryCatalogGroup =
   | "metropole"
   | "drom"
   | "outre_mer"
@@ -39,20 +39,6 @@ export interface TerritoryEntry {
   representativePoint: [number, number] | null;
   sourceUrl: string;
 }
-
-export const TERRITORY_GROUP_LABELS_FR: Record<TerritoryCatalogGroup, string> = {
-  metropole: "France métropolitaine",
-  drom: "DROM",
-  outre_mer: "Autres outre-mer",
-  francophonie: "Francophonie internationale",
-};
-
-export const TERRITORY_GROUP_LABELS_EN: Record<TerritoryCatalogGroup, string> = {
-  metropole: "Metropolitan France",
-  drom: "Overseas departments (DROM)",
-  outre_mer: "Other French overseas territories",
-  francophonie: "International Francophonie (OIF)",
-};
 
 export interface TerritoryNetworkDataset {
   territoryId: string;

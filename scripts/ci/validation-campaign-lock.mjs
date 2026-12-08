@@ -9,7 +9,7 @@ import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
 // Serialize resource-heavy campaigns, but let a competing invocation return
 // control quickly so unrelated work can continue in another process.
 export const HEAVY_VALIDATION_CAMPAIGN_LOCK_TIMEOUT_MS = 60 * 1_000;
-export const HEAVY_VALIDATION_CAMPAIGN_POLL_INTERVAL_MS = 250;
+const HEAVY_VALIDATION_CAMPAIGN_POLL_INTERVAL_MS = 250;
 const ORPHAN_MIN_AGE_MS = 1_000;
 const MAX_NPM_SCRIPT_ALIAS_DEPTH = 12;
 

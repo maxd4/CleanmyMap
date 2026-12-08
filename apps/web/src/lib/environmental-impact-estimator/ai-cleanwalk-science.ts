@@ -19,11 +19,6 @@ export type AiQualifiedEnergy = {
 };
 
 export const RTE_FRANCE_2025_CONSUMPTION = getScientificFactor("electricity-fr-rte-consumption-2025");
-export const TEXTUAL_ENERGY_PROXY_KWH_IT_PER_M_TOKENS = {
-  low: getScientificFactor("ai-inference-energy-scenario-low-v1").value!,
-  central: getScientificFactor("ai-inference-energy-scenario-central-v1").value!,
-  high: getScientificFactor("ai-inference-energy-scenario-high-v1").value!,
-} as const;
 
 function assertFiniteNonnegative(value: number, field: string): void {
   if (!Number.isFinite(value) || value < 0) throw new Error(`${field}: nombre fini positif ou zéro requis`);

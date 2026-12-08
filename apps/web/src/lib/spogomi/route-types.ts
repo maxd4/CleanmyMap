@@ -1,7 +1,6 @@
 import type { ActionRouteTopology, ActionDrawing } from "@/lib/actions/types";
 
-export const SPOGOMI_ROUTE_SOURCES = ["official_reference", "gpx_reference", "manual_reference"] as const;
-export type SpogomiRouteSource = (typeof SPOGOMI_ROUTE_SOURCES)[number];
+type SpogomiRouteSource = "official_reference" | "gpx_reference" | "manual_reference";
 
 export type SpogomiRouteProjection = {
   id: string;

@@ -36,7 +36,7 @@ class PublicSurfaceSnapshotWriteConflictError extends Error {
 
 const INVALIDATED_PUBLIC_SURFACE_SNAPSHOT_VERSION =
   "__public_surface_snapshot_invalidated__";
-export const PUBLIC_SURFACE_SNAPSHOT_HISTORY_LIMIT = 12;
+const PUBLIC_SURFACE_SNAPSHOT_HISTORY_LIMIT = 12;
 
 export function toPersistedPublicSurfaceSnapshot<TPayload>(
   snapshot: PublicSurfaceSnapshotRecord<TPayload>,

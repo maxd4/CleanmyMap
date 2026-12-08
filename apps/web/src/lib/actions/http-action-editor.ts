@@ -100,7 +100,7 @@ export type ActionEditorRecord = {
   recordType?: string | null;
 };
 
-export type ActionEditorResponse = {
+type ActionEditorResponse = {
   status: "ok";
   action: ActionEditorRecord;
 };

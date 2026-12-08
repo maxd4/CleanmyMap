@@ -6,7 +6,7 @@ const X_GAP = 24;
 const Y_GAP = 48;
 const MARGIN = 24;
 
-export type OrgChartPosition = { id: string; x: number; y: number };
+type OrgChartPosition = { id: string; x: number; y: number };
 export type OrgChartLayout = { positions: Map<string, OrgChartPosition>; width: number; height: number };
 
 /** Deterministic forest layout. Only the supplied hierarchy establishes ancestry. */

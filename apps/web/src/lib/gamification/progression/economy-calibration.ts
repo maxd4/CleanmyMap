@@ -81,13 +81,6 @@ export const ECONOMY_MILESTONE_XP = {
   "engagement_milestone:terrain_zones_propres": 0.25,
   "engagement_milestone:contributeur_complet": 1,
 } as const;
-export const ECONOMY_COMPANION_BADGES = {
-  premiere_trace_utile: "organisation", trace_fondatrice: "boucle_bouclee",
-  mobilisateur: "engagement_collection:mobilisation", mesure_tracable: "engagement_collection:mesures",
-  tri_documente: "engagement_collection:tri", formalites_preparees: "engagement_collection:formalites",
-  parcours_documente: "engagement_collection:parcours", parrainage_utile: "engagement_collection:parrainage",
-  premiere_moderation: "moderation",
-} as const;
 /** Impact milestones are finite, small fixed credits, never XP proportional to quantities. */
 export const ECONOMY_IMPACT_THRESHOLDS = {
   waste: [5,10,20,30,45,60,90,120,180],

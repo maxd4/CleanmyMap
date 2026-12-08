@@ -18,7 +18,7 @@ import {
   PREPARATION_FIELD_LIMITS,
 } from "./preparation-field-utils";
 
-export function PreparationLogisticsNotesFields({ form, updateField }: BaseSectionProps) {
+function PreparationLogisticsNotesFields({ form, updateField }: BaseSectionProps) {
   const logisticsError = characterLimitError(
     form.logisticsNotes,
     "Les notes logistiques",

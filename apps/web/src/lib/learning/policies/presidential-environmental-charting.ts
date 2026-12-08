@@ -19,14 +19,14 @@ export type PresidentialClassificationChartRow = {
   neutral: number;
 };
 
-export type PresidentialFinancialChartSource = {
+type PresidentialFinancialChartSource = {
   name: LocalizedText;
   url: string;
   page: number | null;
   version: string;
 };
 
-export type PresidentialFinancialDivergentSource = PresidentialFinancialChartSource & {
+type PresidentialFinancialDivergentSource = PresidentialFinancialChartSource & {
   amountMin: number;
   amountMax: number | null;
 };
@@ -52,7 +52,7 @@ export type PresidentialFinancialChartRow = {
   estimateMethods: PresidentialFinancialEstimateMethod[];
 };
 
-export type PresidentialFinancialExclusionCounts = {
+type PresidentialFinancialExclusionCounts = {
   notAnnounced: number;
   duplicateEnvelope: number;
 };

@@ -15,7 +15,7 @@
  * 7. Absence totale de double comptage (IT vs PUE, eau directe/indirecte, carbone/ACV).
  */
 
-export type ScientificProofStatus =
+type ScientificProofStatus =
   | "OBSERVED"
   | "DERIVED"
   | "DECLARED"
@@ -43,7 +43,7 @@ export type ScientificFactorScope =
   | "multimodal_video"
   | "collection_recycling";
 
-export type ScientificPhysicalUnit =
+type ScientificPhysicalUnit =
   | "kgCO2e/kWh"
   | "L/kWh"
   | "kWh/million_tokens"

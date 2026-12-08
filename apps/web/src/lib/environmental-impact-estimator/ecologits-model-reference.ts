@@ -1,50 +1,15 @@
 import { ECOLOGITS_VERSION, isParametersMoE, isRangeValue, models } from "@ecologits/ecologits.js";
 import type { AiModelArchitecture, AiModelRecord } from "./model-catalog";
 
-export type EcoLogitsParameterValue = number | { readonly min: number; readonly max: number } | null;
+type EcoLogitsParameterValue = number | { readonly min: number; readonly max: number } | null;
 
-export type EcoLogitsArchitectureEvidence = {
+type EcoLogitsArchitectureEvidence = {
   readonly type: "dense" | "moe";
   readonly activeParametersBillion: EcoLogitsParameterValue;
   readonly totalParametersBillion: EcoLogitsParameterValue;
   readonly qualification: "UPSTREAM_SCALAR" | "UPSTREAM_ESTIMATE";
   readonly warningCodes: readonly string[];
 };
-
-/** Native reasoning labels are caller-supplied metadata, never energy coefficients. */
-export type NativeReasoningSetting = {
-  readonly provider: string;
-  readonly modelId: string;
-  readonly value: string;
-  readonly source: string;
-  readonly qualification: "DOCUMENTED" | "OBSERVED_NEEDS_API_CHECK" | "UNVERIFIED";
-};
-
-export type TokenUsageRequest = {
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  /** Reasoning tokens are already part of outputTokens. */
-  readonly reasoningTokens?: number;
-  /** Cached tokens are already part of inputTokens. */
-  readonly cachedInputTokens?: number;
-};
-
-/** Equivalence remains a research record until its evidence is explicitly validated. */
-export type ModelEquivalenceCandidate = {
-  readonly sourceModelId: string;
-  readonly comparisonModelId: string;
-  readonly evidence: readonly string[];
-  readonly qualification: "UNVALIDATED" | "VALIDATED";
-};
-
-export type TokenAggregateScenario =
-  | { readonly kind: "OBSERVED_REQUESTS"; readonly requests: readonly TokenUsageRequest[] }
-  | {
-      readonly kind: "SIMULATED_DISTRIBUTION";
-      readonly requestCount: number;
-      readonly requestProfiles: readonly { readonly count: number; readonly usage: TokenUsageRequest }[];
-      readonly qualification: "ASSUMPTION";
-    };
 
 export type EcologitsModelReferenceResolution =
   | { readonly status: "EXACT_SCALAR"; readonly architecture: AiModelArchitecture; readonly source: string }

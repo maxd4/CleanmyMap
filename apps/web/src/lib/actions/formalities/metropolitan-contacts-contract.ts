@@ -1,4 +1,3 @@
-export const DILA_SOURCE = "https://www.data.gouv.fr/dataservices/api-annuaire-de-ladministration-competence-geographique-des-services-locaux";
 export const DILA_DIRECTORY = "https://lannuaire.service-public.gouv.fr/";
 /** DILA owns this evolving taxonomy; preserve provider codes instead of freezing a shortlist. */
 export type ServiceType = string;

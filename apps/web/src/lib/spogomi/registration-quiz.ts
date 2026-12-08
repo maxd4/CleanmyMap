@@ -1,16 +1,16 @@
-export type SpogomiRegistrationQuizOption = {
+type SpogomiRegistrationQuizOption = {
   id: string;
   label: string;
 };
 
-export type SpogomiRegistrationQuizQuestion = {
+type SpogomiRegistrationQuizQuestion = {
   id: string;
   prompt: string;
   critical: boolean;
   options: SpogomiRegistrationQuizOption[];
 };
 
-export type SpogomiRegistrationQuizMissingItem = {
+type SpogomiRegistrationQuizMissingItem = {
   id: string;
   label: string;
   status: "incomplete" | "not_verified";
@@ -29,7 +29,7 @@ export type SpogomiRegistrationQuizDefinition = {
   questions: SpogomiRegistrationQuizQuestion[];
 };
 
-export type SpogomiRegistrationQuizErrorReview = {
+type SpogomiRegistrationQuizErrorReview = {
   questionId: string;
   explanation: string;
 };

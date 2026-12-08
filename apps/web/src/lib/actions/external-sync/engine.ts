@@ -21,7 +21,7 @@ import type {
   ExternalActionSyncRunSummary,
 } from "./types";
 
-export type ExternalActionSourceReader = (
+type ExternalActionSourceReader = (
   subscription: ExternalActionSubscription,
   now: Date,
 ) => Promise<ExternalActionConnectorResult>;

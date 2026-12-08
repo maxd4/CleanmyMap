@@ -4,14 +4,14 @@ import type {
 } from "./personal-events-service";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 
-export const SPOGOMI_CATALOG_JOURNEYS = [
+const SPOGOMI_CATALOG_JOURNEYS = [
   "volunteers",
   "referees",
   "organizers",
 ] as const;
 export type SpogomiCatalogJourney = (typeof SPOGOMI_CATALOG_JOURNEYS)[number];
 
-export const SPOGOMI_CATALOG_FOCUSES = [
+const SPOGOMI_CATALOG_FOCUSES = [
   "attendance",
   "operations",
   "results",
@@ -32,7 +32,7 @@ export type SpogomiCatalogIntent = {
   focus: SpogomiCatalogFocus | null;
 };
 
-export const SPOGOMI_EVENT_FOCUSES = [
+const SPOGOMI_EVENT_FOCUSES = [
   "quiz",
   "registration",
   "team",
@@ -46,7 +46,7 @@ export const SPOGOMI_EVENT_FOCUSES = [
 ] as const;
 export type SpogomiEventFocus = (typeof SPOGOMI_EVENT_FOCUSES)[number];
 export type SpogomiEventDivisionType = "casual" | "world_cup";
-export const SPOGOMI_EVENT_TABS = [
+const SPOGOMI_EVENT_TABS = [
   "overview",
   "teams",
   "rankings",
@@ -127,7 +127,7 @@ function isEventTab(value: string | undefined): value is SpogomiEventTab {
   );
 }
 
-export function tabForSpogomiEventFocus(
+function tabForSpogomiEventFocus(
   focus: SpogomiEventFocus | null,
 ): SpogomiEventTab {
   if (focus === "team") return "teams";

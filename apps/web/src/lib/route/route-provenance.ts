@@ -1,4 +1,3 @@
-import type { ActionPreparationData } from "@/lib/actions/types";
 import type { RouteCalibrationContext, RoutePlannerSnapshot } from "./route-calibration-types";
 import { isServerVerifiedPlannerSnapshotContext } from "./route-calibration-validation";
 import type { RouteGeometry } from "./route-contract";
@@ -65,14 +64,5 @@ export function hasVerifiedPlannerOperationalRoute(
       context?.plannerSnapshot &&
       isServerVerifiedPlannerSnapshotContext(context) &&
       operationalRouteMatchesPlannerSnapshot(operationalRoute, context.plannerSnapshot),
-  );
-}
-
-export function hasVerifiedPlannerRouteInPreparation(
-  preparationData: Pick<ActionPreparationData, "operationalRoute" | "routeCalibrationContext"> | null | undefined,
-): boolean {
-  return hasVerifiedPlannerOperationalRoute(
-    preparationData?.operationalRoute,
-    preparationData?.routeCalibrationContext,
   );
 }

@@ -41,7 +41,7 @@ export interface ParisNetwork3DBubbleProps {
   fr: boolean;
 }
 
-export function computeClampedBubblePosition(params: {
+function computeClampedBubblePosition(params: {
   anchorPosition: { leftPercent: number; topPercent: number };
   containerWidth: number;
   containerHeight: number;

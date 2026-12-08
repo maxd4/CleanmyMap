@@ -41,7 +41,7 @@ export const organizationCommandSchema = z.discriminatedUnion("operation", [
 });
 export type OrganizationCommand = z.infer<typeof organizationCommandSchema>;
 
-export const organizationMembershipSchema = z.object({
+const organizationMembershipSchema = z.object({
   organization_id: uuid, organization_name: z.string(), membership_id: uuid,
   member_role: role, state: z.enum(["pending", "active"]),
 });
@@ -65,7 +65,6 @@ export const organizationCampaignCalendarSchema = z.array(z.object({
   actions: z.array(workspaceAction.extend({ site_id: uuid.nullable() })).max(100),
   actions_has_more: z.boolean(),
 })).max(101);
-export type OrganizationCampaignCalendar = z.infer<typeof organizationCampaignCalendarSchema>;
 
 export const organizationReportScopeSchema = z.object({
   organizationId: uuid, siteId: uuid.nullable(), campaignId: uuid.nullable(),

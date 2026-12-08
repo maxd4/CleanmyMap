@@ -138,7 +138,7 @@ export const CURRENT_SPOGOMI_BADGE_DEFINITIONS = [
 }));
 
 /** Five evolving families; conquest and longevity are represented as tiers. */
-export const CURRENT_TERRITORIAL_LEGEND_BADGE_DEFINITIONS = TERRITORIAL_LEGEND_LEVELS.map((level) => ({
+const CURRENT_TERRITORIAL_LEGEND_BADGE_DEFINITIONS = TERRITORIAL_LEGEND_LEVELS.map((level) => ({
   id: territorialLegendFamilyId(level),
   family: territorialLegendFamilyId(level),
   status: "CURRENT" as const,

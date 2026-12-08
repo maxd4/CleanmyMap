@@ -28,7 +28,7 @@ export type ActionMapGeometryRenderStyle = {
 };
 
 export const HYPOTHETICAL_GEOMETRY_DASH_ARRAY = "8 8";
-export const DEFAULT_GEOMETRY_STROKE_OPACITY = 0.9;
+const DEFAULT_GEOMETRY_STROKE_OPACITY = 0.9;
 
 const GEOMETRY_STROKE_WEIGHT_POLICY = [
   { maximumParticipants: 4, weight: 1.75 },

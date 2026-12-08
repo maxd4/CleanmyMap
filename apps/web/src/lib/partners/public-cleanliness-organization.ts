@@ -4,9 +4,9 @@ import { extendParisPublicCleanlinessDataset } from "./public-cleanliness-organi
 import { extendParisWasteChain } from "./public-cleanliness-chain.paris";
 import { isPrivateOrUnauthorizedInviteUrl } from "./paris-cleanwalk-network.channels";
 
-export type OrganizationNodeKind = "city" | "direction" | "service" | "unit" | "team" | "position" | "profession" | "person" | "provider";
-export type OrganizationRelationKind = "hierarchy" | "coordination" | "programme" | "service" | "mandate" | "assignment" | "cooperation";
-export type OrganizationAssignmentStatus = "confirmed" | "historical" | "unknown";
+type OrganizationNodeKind = "city" | "direction" | "service" | "unit" | "team" | "position" | "profession" | "person" | "provider";
+type OrganizationRelationKind = "hierarchy" | "coordination" | "programme" | "service" | "mandate" | "assignment" | "cooperation";
+type OrganizationAssignmentStatus = "confirmed" | "historical" | "unknown";
 
 export type OrganizationSource = {
   id: string;

@@ -78,8 +78,6 @@ export type LoadedEngagementProofSources = {
   spogomiAttestations: RawSpogomiAttestationRow[];
 };
 
-export { EngagementProofReadError };
-
 function chooseCanonicalParticipantRow(
   existing: RawParticipantRow,
   candidate: RawParticipantRow,
@@ -467,7 +465,7 @@ export function buildPersonalEngagementProofProjectionFromSources(params: {
   };
 }
 
-export function buildErrorEngagementProofProjection(params: {
+function buildErrorEngagementProofProjection(params: {
   userId: string;
   failedSource: EngagementProofReadError["failedSource"];
   reason: string;

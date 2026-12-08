@@ -24,7 +24,7 @@ export const COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "web", "coverage", 
 export const COVERAGE_FINAL_RELATIVE_PATH = path.join("apps", "web", "coverage", "coverage-final.json");
 export const MOBILE_COVERAGE_SUMMARY_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-summary.json");
 export const MOBILE_COVERAGE_LCOV_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "lcov.info");
-export const MOBILE_COVERAGE_FINAL_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-final.json");
+const MOBILE_COVERAGE_FINAL_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-final.json");
 export const MOBILE_COVERAGE_EVIDENCE_RELATIVE_PATH = path.join("apps", "mobile", "coverage", "coverage-evidence.json");
 
 const LEGACY_SCOPE_CONFIGURATION_FILES = Object.freeze({

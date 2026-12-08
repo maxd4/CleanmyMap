@@ -101,7 +101,7 @@ function badgeMetadata(idOrAlias: string): Pick<
   };
 }
 
-export const EXPLORER_TIERS: readonly ExplorerTier[] = [
+const EXPLORER_TIERS: readonly ExplorerTier[] = [
   { min: 0, max: 0, id: "explorer-observateur", title: "Observateur", icon: "👀", texture: "/images/textures/parchment.svg" },
   { min: 1, max: 2, id: "explorer-wood", title: "Promeneur Local", icon: "👣", texture: "/images/textures/parchment.svg" },
   { min: 3, max: 4, id: "explorer-arpenteur", title: "Arpenteur", icon: "🥉", texture: "/images/textures/bronze-map.svg" },
@@ -117,7 +117,7 @@ export const EXPLORER_TIERS: readonly ExplorerTier[] = [
   { min: 50, max: Number.MAX_SAFE_INTEGER, id: "explorer-cosmic", title: "Maître des Cartes", icon: "🔭", texture: "/images/textures/cosmic-holo.svg" },
 ] as const;
 
-export const CLEAN_ZONES_TIERS: readonly BadgeTierDefinition[] = [
+const CLEAN_ZONES_TIERS: readonly BadgeTierDefinition[] = [
   { threshold: 1, id: "clean-zones-breeze", label: "Brise", iconVariant: "breeze", visualVariant: "atmosphere", tooltip: "1 zone propre validée ou nettoyée", xp: 1 },
   { threshold: 3, id: "clean-zones-horizon", label: "Horizon", iconVariant: "horizon", visualVariant: "atmosphere", tooltip: "3 zones propres validées ou nettoyées", xp: 1 },
   { threshold: 5, id: "clean-zones-azure", label: "Azur", iconVariant: "azure", visualVariant: "atmosphere", tooltip: "5 zones propres validées ou nettoyées", xp: 1 },
@@ -130,7 +130,7 @@ export const CLEAN_ZONES_TIERS: readonly BadgeTierDefinition[] = [
   { threshold: 40, id: "clean-zones-eden", label: "Eden", iconVariant: "eden", visualVariant: "precious", tooltip: "40 zones propres validées ou nettoyées", xp: 1 },
 ] as const;
 
-export const PARTICIPANT_TIERS: readonly BadgeTierDefinition[] = [
+const PARTICIPANT_TIERS: readonly BadgeTierDefinition[] = [
   { threshold: 0, id: "participant-0", label: "Observateur", iconVariant: "marker", visualVariant: "parchment", tooltip: "Point de départ de la participation aux actions de dépollution", xp: 0 },
   { threshold: 1, id: "participant-1", label: "Promeneur Local", iconVariant: "footprints", visualVariant: "parchment", tooltip: "Première participation utile", xp: 1 },
   { threshold: 3, id: "participant-3", label: "Éclaireur", iconVariant: "compass", visualVariant: "bronze", tooltip: "Participation assidue sur plusieurs lieux", xp: 1 },

@@ -30,7 +30,7 @@ export type InstitutionalFactRecord = RelationshipEvidence & {
   createdAt: string;
 };
 
-export type InstitutionalContactWithDistinctions = InstitutionalContactRecord & {
+type InstitutionalContactWithDistinctions = InstitutionalContactRecord & {
   facts: InstitutionalFactRecord[];
   distinctions: ReturnType<typeof derivePrivateInstitutionalDistinctions>;
   distinctionsIncomplete: boolean;

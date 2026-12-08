@@ -9,15 +9,15 @@
  * an application's runtime or test totals merely because they influence it.
  */
 
-export const QUALITY_SCOPES = Object.freeze(["web", "mobile", "all"]);
+const QUALITY_SCOPES = Object.freeze(["web", "mobile", "all"]);
 
-export const QUALITY_SCOPE_ROOTS = Object.freeze({
+const QUALITY_SCOPE_ROOTS = Object.freeze({
   web: Object.freeze(["apps/web/src"]),
   mobile: Object.freeze(["apps/mobile"]),
   all: Object.freeze(["apps/web/src", "apps/mobile"]),
 });
 
-export const QUALITY_SCOPE_LABELS = Object.freeze({
+const QUALITY_SCOPE_LABELS = Object.freeze({
   web: "Web",
   mobile: "Mobile",
   all: "Monorepo (Web + Mobile)",

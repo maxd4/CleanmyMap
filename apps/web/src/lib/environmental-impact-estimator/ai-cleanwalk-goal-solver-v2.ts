@@ -63,12 +63,12 @@ export type Input = {
     /** Provenance supplied by the scenario owner; never inferred from output values. */
     scientificContext?: { readonly scenarioLevel: ScenarioLevel; readonly provenance: string };
 };
-export type Quantity = {
+type Quantity = {
     knownContribution: number;
     total: number | null;
     coverage: number | null;
 };
-export type Status = 'FEASIBLE_SCENARIO' | 'INFEASIBLE' | 'UNKNOWN' | 'OVER_BUDGET' | 'NOT_FOUND';
+type Status = 'FEASIBLE_SCENARIO' | 'INFEASIBLE' | 'UNKNOWN' | 'OVER_BUDGET' | 'NOT_FOUND';
 export type Position = {
     percent: number;
     actualButtPercent: number | null;

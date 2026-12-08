@@ -1,5 +1,4 @@
-export const EXTERNAL_ACTION_SOURCE_IDS = ["jagis_pour_la_nature", "fondation_de_la_mer"] as const;
-export type ExternalActionSourceId = (typeof EXTERNAL_ACTION_SOURCE_IDS)[number];
+export type ExternalActionSourceId = "jagis_pour_la_nature" | "fondation_de_la_mer";
 
 export type ExternalActionEvent = {
   source: ExternalActionSourceId;
@@ -30,7 +29,7 @@ export type ExternalActionConnectorResult =
   | { status: "available"; source: ExternalActionSourceId; events: ExternalActionEvent[]; complete: boolean }
   | { status: "error"; source: ExternalActionSourceId; reason: string };
 
-export type ExternalActionAccessMode =
+type ExternalActionAccessMode =
   | "disabled"
   | "synthetic_fixture"
   | "authorized_feed"

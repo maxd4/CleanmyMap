@@ -58,7 +58,7 @@ export function buildVolunteerParticipationFromForm(
   };
 }
 
-export function buildActionVolunteerParticipationFromForm(
+function buildActionVolunteerParticipationFromForm(
   form: FormState,
 ): VolunteerParticipationInput {
   return deriveVolunteerParticipationFromTotal({

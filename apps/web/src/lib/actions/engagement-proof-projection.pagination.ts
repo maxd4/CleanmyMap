@@ -1,13 +1,12 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   readAllSpogomiPages,
   SPOGOMI_QUERY_PAGE_SIZE,
 } from "@/lib/spogomi/pagination";
 
-export const ENGAGEMENT_QUERY_PAGE_SIZE = SPOGOMI_QUERY_PAGE_SIZE;
-export const ENGAGEMENT_ID_BATCH_SIZE = 200;
+const ENGAGEMENT_QUERY_PAGE_SIZE = SPOGOMI_QUERY_PAGE_SIZE;
+const ENGAGEMENT_ID_BATCH_SIZE = 200;
 export const MAX_ENGAGEMENT_SOURCE_ROWS = 10_000;
 
 export type EngagementSourceName =
@@ -177,11 +176,3 @@ export function assertAllActionIdsLoaded(
     );
   }
 }
-
-export type SupabaseRangeQuery = {
-  order: (col: string, opts: { ascending: boolean }) => {
-    range: (from: number, to: number) => PromiseLike<BoundedPageResult<unknown>>;
-  };
-};
-
-export type SupabaseClientLike = SupabaseClient;

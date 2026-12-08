@@ -1,7 +1,7 @@
 import { haversineMeters, type Coordinate } from "@/lib/route/pedestrian-network";
 import type { PedestrianRiskProjectionSegment } from "./pedestrian-risk-projection";
 
-export type PedestrianObservationCacheGeometry = readonly Coordinate[];
+type PedestrianObservationCacheGeometry = readonly Coordinate[];
 
 export type PedestrianObservationInvalidationEvent = {
   eventKey: string;

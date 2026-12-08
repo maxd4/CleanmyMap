@@ -19,7 +19,7 @@ export const spogomiDirectorySchema = z.object({
   events: z.array(spogomiEventSchema),
   nextCursor: z.string().uuid().nullable(),
 });
-export const spogomiCursorSchema = z.object({
+const spogomiCursorSchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   id: z.string().uuid(),
 });

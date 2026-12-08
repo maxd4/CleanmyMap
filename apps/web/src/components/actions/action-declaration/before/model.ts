@@ -178,15 +178,6 @@ export type BeforeActionFieldUpdater = <K extends keyof FormState>(
   value: FormState[K],
 ) => void;
 
-export const PLANNED_OBJECTIVE_OPTIONS: SelectOption[] = [
-  { value: "repérage", label: "Repérage" },
-  { value: "nettoyage", label: "Nettoyage" },
-  { value: "collecte_mégots", label: "Collecte mégots" },
-  { value: "action_mixte", label: "Action mixte" },
-  { value: "sensibilisation", label: "Sensibilisation" },
-  { value: "autre", label: "Autre" },
-];
-
 export const DIFFICULTY_OPTIONS: SelectOption[] = [
   { value: "facile", label: "Facile" },
   { value: "moderee", label: "Modérée" },

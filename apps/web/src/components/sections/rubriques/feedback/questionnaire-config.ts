@@ -1,9 +1,9 @@
 import { Bug, Handshake, Lightbulb, MessageSquare } from "lucide-react";
 
-export type L10n = { fr: string; en: string };
+type L10n = { fr: string; en: string };
 export type FeedbackType = "bug" | "idea" | "improvement" | "collaboration";
 
-export type FeedbackField = {
+type FeedbackField = {
   key: string;
   label: L10n;
   placeholder: L10n;

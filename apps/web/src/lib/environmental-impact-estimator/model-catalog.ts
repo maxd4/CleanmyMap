@@ -25,7 +25,7 @@ export type WeightsAvailability = "open_source" | "open_weights" | "proprietary"
 
 export type ExecutionEnvironment = "cloud_api" | "local_device";
 
-export type ArchitectureType = "dense" | "moe" | "unreleased_proprietary";
+type ArchitectureType = "dense" | "moe" | "unreleased_proprietary";
 
 export type AiModelArchitecture = {
   readonly type: ArchitectureType;

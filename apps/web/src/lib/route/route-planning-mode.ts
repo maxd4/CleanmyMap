@@ -132,7 +132,7 @@ export type RouteTerritorialGuidedMode = {
   budget: RouteGuidedBudget;
 };
 
-export type RouteTerritorialGuidedLegacyMode = {
+type RouteTerritorialGuidedLegacyMode = {
   type: "territorial-guided";
   version: typeof ROUTE_TERRITORIAL_GUIDED_LEGACY_VERSION;
   groups: RouteTerritorialGuidedGroup[];

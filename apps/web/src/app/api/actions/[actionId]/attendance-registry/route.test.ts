@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   mutateTeamBatch: vi.fn(),
   mutateDemographicBatch: vi.fn(),
   setTeamLeader: vi.fn(),
-  forecastCoorganizer: vi.fn(),
   syncOrganizers: vi.fn(),
   assignStructure: vi.fn(),
   registrations: vi.fn(),
@@ -47,7 +46,6 @@ vi.mock("@/lib/actions/participation/attendance-registry", () => ({
   mutateActionAttendanceDemographicBatch: mocks.mutateDemographicBatch,
   assignActionAttendanceStructure: mocks.assignStructure,
   setActionAttendanceTeamLeader: mocks.setTeamLeader,
-  setActionAttendanceEntryForecastCoorganizer: mocks.forecastCoorganizer,
   isAttendanceRegistryOperation: (operation: string) => new Set(["add", "rename", "delete", "link", "mark", "category_set"]).has(operation),
   isAttendanceTeamOperation: (operation: string) => new Set(["team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute"]).has(operation),
 }));
@@ -101,7 +99,6 @@ describe("private action attendance registry routes", () => {
     mocks.setTeamLeader.mockResolvedValue({ actionId: "action-1", teams: [] });
     mocks.mutateTeamComposition.mockResolvedValue({ actionId: "action-1", alreadyProcessed: false, entry: null, teams: [] });
     mocks.createTeam.mockResolvedValue({ alreadyProcessed: false, teams: [] });
-    mocks.forecastCoorganizer.mockResolvedValue({ entryId: "entry-1", forecastOnly: true });
     mocks.syncOrganizers.mockResolvedValue({ unresolvedTokens: [], organizers: [{ userId: "user_123" }] });
     mocks.registrations.mockResolvedValue([]);
     mocks.clerk.mockResolvedValue({ users: { getUser: vi.fn().mockResolvedValue({ id: "user_123" }) } });

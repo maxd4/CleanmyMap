@@ -25,10 +25,10 @@ export type OsmWayInput = {
   nodes: OsmNodeInput[];
 };
 
-export type PedestrianAccessStatus = "allowed" | "forbidden" | "unknown";
-export type PedestrianDirection = "forward" | "reverse" | "bidirectional";
+type PedestrianAccessStatus = "allowed" | "forbidden" | "unknown";
+type PedestrianDirection = "forward" | "reverse" | "bidirectional";
 
-export type PedestrianNetworkNode = OsmNodeInput & {
+type PedestrianNetworkNode = OsmNodeInput & {
   componentId: string | null;
 };
 
@@ -54,7 +54,7 @@ export type PedestrianNetworkPointResolution = {
   resolution: "exact_node" | "exact_edge" | "nearest_verified_node";
 };
 
-export const MAX_PEDESTRIAN_NETWORK_SNAP_DISTANCE_M = 50;
+const MAX_PEDESTRIAN_NETWORK_SNAP_DISTANCE_M = 50;
 
 export type PedestrianNetworkMultiSourceAccess = {
   distancesM: Map<string, number>;
@@ -65,13 +65,13 @@ export type PedestrianNetworkMultiSourceAccess = {
   timedOut: boolean;
 };
 
-export type PedestrianNetworkConnection = {
+type PedestrianNetworkConnection = {
   fromNodeId: string;
   toNodeId: string;
   edgeKey: string;
 };
 
-export type PedestrianNetworkDiagnostic = {
+type PedestrianNetworkDiagnostic = {
   entityType: "way" | "segment" | "component" | "source";
   osmWayId: string | null;
   segmentIndex: number | null;
@@ -177,7 +177,7 @@ export function haversineMeters(left: Coordinate, right: Coordinate): number {
   return 6371008.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function classifyPedestrianAccess(
+function classifyPedestrianAccess(
   tags: Record<string, string>,
 ): { status: PedestrianAccessStatus; reason: string } {
   const access = normalizedTag(tags, "access");
@@ -194,7 +194,7 @@ export function classifyPedestrianAccess(
   return { status: "unknown", reason: "pedestrian_access_not_proven" };
 }
 
-export function resolvePedestrianDirection(
+function resolvePedestrianDirection(
   tags: Record<string, string>,
 ): PedestrianDirection {
   const footOneway = normalizedTag(tags, "oneway:foot") ?? normalizedTag(tags, "foot:oneway");

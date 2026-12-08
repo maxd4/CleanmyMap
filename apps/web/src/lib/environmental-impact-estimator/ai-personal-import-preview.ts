@@ -11,7 +11,7 @@ export type PersonalAiStoredImport = {
   status: "ACTIVE" | "EXCLUDED";
 };
 
-export type PersonalAiImportStatus = "READY" | "PARTIAL" | "DUPLICATE" | "REVISION" | "CONFLICT" | "IDENTITY_INCOMPLETE" | "REJECTED";
+type PersonalAiImportStatus = "READY" | "PARTIAL" | "DUPLICATE" | "REVISION" | "CONFLICT" | "IDENTITY_INCOMPLETE" | "REJECTED";
 export type PersonalAiImportPreviewItem = {
   row: PersonalAiImportRow;
   status: PersonalAiImportStatus;

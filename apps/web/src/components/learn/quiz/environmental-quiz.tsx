@@ -15,17 +15,9 @@ import type { QuizSchoolFormat, QuizSchoolLevel } from "@/lib/learning/quiz/scho
 import type { EnvironmentalQuizProps } from "./environmental-quiz.types";
 import { readQuizPersonalProgress, type QuizPersonalProgressState } from "@/lib/learning/quiz/quiz-personal-progress";
 import { QUIZ_QUESTIONS } from "@/lib/learning/quiz/quiz-question-bank";
-import type { QuizQuestion } from "@/lib/learning/quiz/quiz-question-contract";
 import { buildQuizSessionSummary } from "@/lib/learning/quiz/quiz-session-summary";
 
 export { QUIZ_QUESTIONS };
-export type { QuizQuestion };
-export type {
-  QuizErrorTypeSummary,
-  QuizModeRecommendation,
-  QuizSessionSummary,
-  QuizThemeSummary,
-} from "@/lib/learning/quiz/quiz-session-types";
 
 export type { EnvironmentalQuizProps } from "./environmental-quiz.types";
 

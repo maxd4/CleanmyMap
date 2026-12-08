@@ -80,7 +80,7 @@ export type RouteOptions = {
   startLocation?: RouteStartSelection;
 };
 
-export type RouteStartBounds = {
+type RouteStartBounds = {
   south: number;
   west: number;
   north: number;

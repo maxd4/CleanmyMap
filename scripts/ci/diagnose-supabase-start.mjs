@@ -28,7 +28,7 @@ export const SUPABASE_START_CATEGORIES = Object.freeze({
   START_SUCCEEDED: "START_SUCCEEDED",
 });
 
-export const SUPABASE_START_REQUIRED_SERVICES = Object.freeze(["db", "kong", "rest", "storage"]);
+const SUPABASE_START_REQUIRED_SERVICES = Object.freeze(["db", "kong", "rest", "storage"]);
 
 const firstErrorSignalPatterns = [
   ["DOCKER_UNAVAILABLE", /(cannot connect to the docker daemon|is the docker daemon running|docker daemon.*(?:not running|unavailable)|docker command not found|error during connect)/i],
@@ -116,7 +116,7 @@ export function classifySupabaseStartFailure({
   return SUPABASE_START_CATEGORIES.UNCLASSIFIED;
 }
 
-export function sanitizeVersion(value) {
+function sanitizeVersion(value) {
   const match = String(value ?? "").match(/\b\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?\b/);
   return match?.[0] ?? "unavailable";
 }

@@ -1,7 +1,6 @@
 export { createInitialFormState } from "./model";
 export { OTHER_VOLUNTEER_ASSOCIATION_VALUE } from "./payload-contract";
 export {
-  MAX_ORGANIZER_ACCOUNTS,
   mergeOrganizerAccountSelection,
   normalizeParticipantAccounts,
   parseOrganizerAccounts,

@@ -6,7 +6,7 @@ import type { OrganizerType } from "./organizer-type";
 import type { ActionRoleAttestationProvenance } from "./role-attestations";
 import type { SpogomiRecognitionKind } from "@/lib/spogomi/recognition";
 
-export type EngagementProofAvailabilityStatus = "available" | "unavailable" | "error";
+type EngagementProofAvailabilityStatus = "available" | "unavailable" | "error";
 
 export type EngagementProofField<T> = {
   status: EngagementProofAvailabilityStatus;
@@ -14,7 +14,7 @@ export type EngagementProofField<T> = {
   reason: string | null;
 };
 
-export type EngagementProofMissionSource =
+type EngagementProofMissionSource =
   | "action_role_attestation"
   | "spogomi_recognition_attestation";
 
@@ -162,7 +162,7 @@ export type EngagementProofDistinctSections = {
   }>;
 };
 
-export type EngagementProofSourceStates = {
+type EngagementProofSourceStates = {
   actionParticipants: EngagementProofAvailabilityStatus;
   actions: EngagementProofAvailabilityStatus;
   actionRoleAttestations: EngagementProofAvailabilityStatus;

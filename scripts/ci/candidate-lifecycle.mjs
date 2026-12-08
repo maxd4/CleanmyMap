@@ -8,8 +8,8 @@ import { gitExecutable } from "./git-executable.mjs";
 import { resolveReferencedArtifacts } from "../dev/artifact-retention.mjs";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
-export const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
-export const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
+const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
+const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
 const heldLifecycleLocks = new Set();
 export const CANDIDATE_FAMILIES = Object.freeze({

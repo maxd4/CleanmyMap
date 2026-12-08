@@ -88,7 +88,7 @@ export function hasPriorCoverageDeficit({ repositoryRoot = process.cwd(), baseSh
   });
 }
 
-export function isCriticalCoveragePath(file) {
+function isCriticalCoveragePath(file) {
   const normalized = normalizePath(file);
   if (normalized.startsWith("apps/web/supabase/")) return true;
   if (normalized.startsWith("apps/web/src/")) {

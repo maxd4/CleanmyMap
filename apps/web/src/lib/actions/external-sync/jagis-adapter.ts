@@ -2,7 +2,7 @@ import { normalizeExternalActionEvent } from "./normalization";
 import { assertSafeExternalSyncUrl } from "./url-guard";
 import type { ExternalActionConnectorResult, ExternalActionEvent } from "./types";
 
-export const JAGIS_SOURCE_ID = "jagis_pour_la_nature" as const;
+const JAGIS_SOURCE_ID = "jagis_pour_la_nature" as const;
 
 export type JagisEventRecord = {
   id: unknown;

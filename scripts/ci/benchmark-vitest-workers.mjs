@@ -30,7 +30,7 @@ export function buildWorkerBenchmarkVitestArguments({ affectedFiles, workers, ou
   return ["vitest", "related", ...affectedFiles.map((file) => file.replace(/^apps\/web\//, "")), "--run", "--reporter=dot", "--reporter=json", `--outputFile=${outputFile}`, `--maxWorkers=${workers}`];
 }
 
-export async function benchmarkCandidateWorkers({ argv = process.argv.slice(2) } = {}) {
+async function benchmarkCandidateWorkers({ argv = process.argv.slice(2) } = {}) {
   const options = parseOptions(argv);
   const candidateRoot = process.env.CMM_DYNAMIC_CANDIDATE_ROOT;
   const candidateSha = process.env.CMM_DYNAMIC_CANDIDATE_SHA;

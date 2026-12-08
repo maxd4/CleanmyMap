@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SpogomiVolunteerHelpProposalStatus = "pending" | "accepted" | "rejected" | "withdrawn";
+type SpogomiVolunteerHelpProposalStatus = "pending" | "accepted" | "rejected" | "withdrawn";
 
 export type SpogomiVolunteerHelpProposal = {
   id: string;

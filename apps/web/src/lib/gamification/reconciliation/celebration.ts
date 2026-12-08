@@ -1,6 +1,6 @@
 export const GAMIFICATION_CELEBRATION_EVENT = "cmm-gamification-celebration";
 
-export type GamificationCelebrationTone =
+type GamificationCelebrationTone =
   | "explorer"
   | "forms"
   | "clean-zones"

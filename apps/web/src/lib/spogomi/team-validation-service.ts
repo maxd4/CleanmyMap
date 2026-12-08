@@ -48,7 +48,7 @@ export async function loadSpogomiWorldCupTeamValidation(params: { supabase: Supa
   return value as { valid: boolean; status: string; activeCompetitorCount: number; verifiedIdentityCount: number; quizProofCount: number; teamChallengeSubmitted: boolean; teamChallengeDecision: string; teamChallengeSource?: string; teamRefereeStatus: string; compositionRevision: string; compositionSignature?: string; regulationVersion: string; quizVersion?: string };
 }
 
-export type SpogomiWorldCupTeamValidation = Awaited<ReturnType<typeof loadSpogomiWorldCupTeamValidation>>;
+type SpogomiWorldCupTeamValidation = Awaited<ReturnType<typeof loadSpogomiWorldCupTeamValidation>>;
 
 /** One database round trip for every persisted team in the active World Cup division. */
 export async function loadSpogomiWorldCupDivisionTeamValidations(params: { supabase: SupabaseClient; eventId: string; divisionId: string }) {

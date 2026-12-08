@@ -10,14 +10,14 @@ export const ACTION_RIDE_FREE_TEXT_NOTICE =
 export type ActionRideStatus = "open" | "closed" | "cancelled";
 export type ActionRideRequestStatus = "pending" | "accepted" | "declined" | "withdrawn";
 
-export type ActionRideInput = {
+type ActionRideInput = {
   originZoneName: string;
   departureAt: string;
   seatsTotal: number;
   note: string | null;
 };
 
-export type ActionRideRequestInput = {
+type ActionRideRequestInput = {
   seatsRequested: number;
   message: string | null;
 };

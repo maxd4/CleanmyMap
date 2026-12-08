@@ -1,7 +1,7 @@
 import type { ActionPreparationData } from "@/lib/actions/types";
 import { buildPublicActionPracticalInformation } from "@/lib/actions/participation/group-participation-public-projection";
 
-export type SpogomiPublicSchedule = {
+type SpogomiPublicSchedule = {
   divisionId: string;
   divisionType: "casual" | "world_cup";
   timezoneName: string;

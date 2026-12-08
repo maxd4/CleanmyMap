@@ -48,7 +48,7 @@ export type GamificationEventChange = {
   metadata?: Record<string, unknown>;
 };
 
-export type GamificationFinalProjection = {
+type GamificationFinalProjection = {
   legacyPreserved: GamificationEventChange[];
   currentPreserved: GamificationEventChange[];
   currentRebuilt: GamificationEventChange[];
@@ -120,7 +120,7 @@ const CURRENT_SOURCE_TABLES = new Set([
   "action_role_attestations",
 ]);
 
-export function asGamificationMetadata(value: unknown): Record<string, unknown> {
+function asGamificationMetadata(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};

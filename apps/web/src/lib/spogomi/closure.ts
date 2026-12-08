@@ -69,7 +69,7 @@ export type SpogomiClosureSummary = {
   }>;
 };
 
-export type SpogomiClosureDiagnosticIssue = {
+type SpogomiClosureDiagnosticIssue = {
   kind: "missing" | "inconsistent" | "unverified" | "certification_blocker";
   code: string;
   message: string;

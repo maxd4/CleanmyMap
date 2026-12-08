@@ -1,7 +1,7 @@
 import { PARIS_CLEANWALK_ACTORS, type ParisCleanwalkActor } from "@/lib/partners/paris-cleanwalk-network";
 import { PARIS_ASSOCIATION_PUBLIC_CONTACTS, PARIS_DPE_CONTACT, resolveParisCleaningDivisionContacts, resolveParisTownHallContacts, type ParisAssociationContact, type ParisContactSource } from "@/lib/partners/paris-cleanwalk-network.contacts";
 
-export const PARIS_CLEANWALK_HANDOFF_GUIDANCE: readonly { label: string; text: string; source: ParisContactSource; additionalSource?: ParisContactSource }[] = [
+const PARIS_CLEANWALK_HANDOFF_GUIDANCE: readonly { label: string; text: string; source: ParisContactSource; additionalSource?: ParisContactSource }[] = [
   {
     "label": "Organisation de la reprise",
     "text": "Contacter les divisions concernées avant l'action et demander les modalités de reprise : point et horaire, quantités, flux acceptés, tri et conditionnement. Aucune reprise ni adresse de dépôt n'est confirmée par cette fiche.",

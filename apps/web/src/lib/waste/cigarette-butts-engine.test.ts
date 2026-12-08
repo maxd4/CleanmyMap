@@ -12,6 +12,11 @@ import {
   estimateCigaretteButtsVolumeLiters,
   normalizeCigaretteButtsMeasurements,
 } from "./cigarette-butts";
+import {
+  CIGARETTE_BUTTS_CONVERSION_RESOLUTION_POLICY_VERSION,
+  CIGARETTE_BUTTS_PER_VOLUME_LITER_V3,
+  CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3,
+} from "./cigarette-butts-engine";
 
 describe("cigarette-butt lot engine", () => {
   it("aggregates distinct count, mass, and volume lots once", () => {
@@ -88,6 +93,11 @@ describe("cigarette-butt lot engine", () => {
     expect(current.results[2]?.count).not.toBe(historicalV2.results[2]?.count);
     expect(current.results[2]?.volumeConversionFormulaVersion).toBe(
       CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION,
+    );
+    expect(CIGARETTE_BUTTS_PER_VOLUME_LITER).toBe(CIGARETTE_BUTTS_PER_VOLUME_LITER_V3);
+    expect(CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION).toBe(CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V3);
+    expect(CIGARETTE_BUTTS_CONVERSION_RESOLUTION_POLICY_VERSION).toBe(
+      "cleanmymap-butts-conversion-resolution-v1",
     );
   });
 

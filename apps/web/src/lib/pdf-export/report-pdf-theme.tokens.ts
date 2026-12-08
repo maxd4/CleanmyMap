@@ -1,4 +1,4 @@
-export const reportPdfColors = {
+const reportPdfColors = {
   navy: "#1A365D",
   blue: "#2563A8",
   teal: "#1F6F78",

@@ -106,7 +106,7 @@ export function releasePublicationFinalizationLock({ file, token } = {}) {
   return true;
 }
 
-export function releasePublicationFinalizationLockForProcess({ repositoryRoot = process.cwd(), ownerPid } = {}) {
+function releasePublicationFinalizationLockForProcess({ repositoryRoot = process.cwd(), ownerPid } = {}) {
   const file = lockPath(repositoryRoot);
   const current = readOwner(file);
   if (!current) return false;

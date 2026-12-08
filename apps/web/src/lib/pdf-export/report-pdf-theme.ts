@@ -20,7 +20,6 @@ export {
   DEFAULT_REPORT_PDF_THEME,
   getReportPdfThemeTokens,
   REPORT_PDF_THEME_OPTIONS,
-  reportPdfColors,
 } from "./report-pdf-theme.tokens";
 export type {
   ReportPdfTheme,

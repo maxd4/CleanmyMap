@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadCompleteGamificationRowsByIds } from "./gamification-evidence-pagination";
 import type { EconomyProof } from "./economy-facts";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 
@@ -35,25 +33,4 @@ export function buildRelatedActionEconomyProofs(input: {
     if(a) result.push(make(a,"cartography",f.sourceId));
   }
   return result;
-}
-
-/** The inputs have already been loaded by the current user-scoped owners. */
-export async function loadRelatedActionEconomyProofs(supabase:SupabaseClient,input:{
-  userId:string; participants: readonly Participant[]; geometryFacts: readonly GamificationSourceFact[];
-}):Promise<EconomyProof[]>{
-  const ids=new Set<string>();
-  for(const p of input.participants){
-    if(!p.id||!p.action_id) throw new Error("Malformed participation evidence");
-    ids.add(p.action_id);
-  }
-  for(const f of input.geometryFacts){
-    const id=f.metadata?.actionId;
-    if(typeof id!=="string"||!id) throw new Error("Missing geometry action");
-    ids.add(id);
-  }
-  const actions=await loadCompleteGamificationRowsByIds<RelatedAction>("economy related actions",[...ids],(batch,from,to)=>
-    supabase.from("actions").select("id,action_date,created_at,status,action_phase,data_provenance,moderation_visibility",{count:"exact"})
-      .in("id",batch).order("id",{ascending:true}).range(from,to));
-  if(actions.length!==ids.size||actions.some(a=>!ids.has(a.id))) throw new Error("Incomplete related actions");
-  return buildRelatedActionEconomyProofs({...input,actions});
 }

@@ -9,7 +9,7 @@ import {
 } from "./action-department-resolver";
 import { logWarning } from "../logging/failure-log";
 
-export const ACTION_ADDRESS_GEO_API_BASE_URL = "https://api-adresse.data.gouv.fr";
+const ACTION_ADDRESS_GEO_API_BASE_URL = "https://api-adresse.data.gouv.fr";
 
 type ResolvedTerritoryPart = {
   code: string;

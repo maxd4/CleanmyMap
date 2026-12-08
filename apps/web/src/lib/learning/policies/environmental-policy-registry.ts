@@ -5,27 +5,26 @@ export {
   filterEnvironmentalPolicies,
   formatPolicyDate,
   getEnvironmentalPolicyThemeOptions,
-  getPolicyThemeKey,
   getPolicyTimeline,
 } from "./environmental-policy-filtering";
 
 export type LocalizedText = { fr: string; en: string };
-export type PolicyView = "world" | "france";
+type PolicyView = "world" | "france";
 export type PolicyTerritoryScope = "international" | "national" | "regional" | "departmental" | "communal";
 export type PolicyLegalStatus = "adopted" | "in_force" | "application_scheduled" | "transposition" | "implementation";
-export type PolicyCollection = "international" | "france";
-export type PolicyLifecycleStatus = "current" | "modified" | "suspended" | "repealed" | "execution_undocumented";
-export type PolicyImplementationStatus = "not_assessed" | "partially_documented" | "documented" | "execution_undocumented";
-export type PolicyEventCategory = "adoption" | "publication" | "entry_into_force" | "application" | "amendment" | "suspension" | "repeal" | "objective" | "administrative_deployment" | "observed_result";
-export type PolicyEventVerificationStatus = "verified" | "needs_review" | "unknown";
-export type PolicyReviewStatus = "verified" | "needs_review" | "source_unavailable";
+type PolicyCollection = "international" | "france";
+type PolicyLifecycleStatus = "current" | "modified" | "suspended" | "repealed" | "execution_undocumented";
+type PolicyImplementationStatus = "not_assessed" | "partially_documented" | "documented" | "execution_undocumented";
+type PolicyEventCategory = "adoption" | "publication" | "entry_into_force" | "application" | "amendment" | "suspension" | "repeal" | "objective" | "administrative_deployment" | "observed_result";
+type PolicyEventVerificationStatus = "verified" | "needs_review" | "unknown";
+type PolicyReviewStatus = "verified" | "needs_review" | "source_unavailable";
 
 export type PolicyDate = {
   value: string | null;
   precision: "day" | "month" | "year" | "unknown";
 };
 
-export type PolicyTerritory = {
+type PolicyTerritory = {
   scope: PolicyTerritoryScope;
   label: LocalizedText;
   countryCode: string | null;
@@ -47,7 +46,7 @@ export type PolicyMilestone = {
 
 type PolicyMilestoneInput = Omit<PolicyMilestone, "category" | "sourceIds" | "versionId" | "verificationStatus"> & Partial<Pick<PolicyMilestone, "category" | "sourceIds" | "versionId" | "verificationStatus">>;
 
-export type PolicyOfficialSource = {
+type PolicyOfficialSource = {
   id: string;
   name: LocalizedText;
   url: string;
@@ -57,7 +56,7 @@ export type PolicyOfficialSource = {
 
 type PolicyOfficialSourceInput = Omit<PolicyOfficialSource, "id"> & Partial<Pick<PolicyOfficialSource, "id">>;
 
-export type PolicyVersion = {
+type PolicyVersion = {
   id: string;
   recordedAt: PolicyDate;
   note: LocalizedText;

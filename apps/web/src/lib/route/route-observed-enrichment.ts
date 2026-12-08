@@ -14,10 +14,10 @@ import type { RouteGeometry, RouteTopology } from "./route-contract";
 import type { RouteRoutingOperationBudget } from "./route-routing-operation-budget";
 
 /** Reuses the existing group-corridor tolerance; it is not a pollution model. */
-export const OBSERVED_ROUTE_CORRIDOR_RADIUS_KM = 0.35;
-export const MAX_OBSERVED_ROUTE_OPPORTUNITIES = 24;
+const OBSERVED_ROUTE_CORRIDOR_RADIUS_KM = 0.35;
+const MAX_OBSERVED_ROUTE_OPPORTUNITIES = 24;
 
-export type RouteObservedEnrichmentRejectionReason =
+type RouteObservedEnrichmentRejectionReason =
   | "not_observed"
   | "invalid_proof"
   | "unsafe_or_ineligible"

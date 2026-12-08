@@ -153,7 +153,7 @@ export type RoutePollutionPotentialRouteInput = {
   referenceCatalog?: RoutePollutionReferenceCatalog | null;
 };
 
-export type RoutePollutionPotentialGroup = {
+type RoutePollutionPotentialGroup = {
   groupIndex: number;
   volunteerCount: number;
   index: RoutePollutionPotentialIndex;

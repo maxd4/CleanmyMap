@@ -17,7 +17,7 @@ export type SpogomiInternationalNews = {
   state: "confirmed" | "planned";
 };
 
-export type SpogomiHistoricalSource = {
+type SpogomiHistoricalSource = {
   href: string;
   label: Record<Locale, string>;
 };

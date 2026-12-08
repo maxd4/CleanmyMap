@@ -203,24 +203,6 @@ export async function setActionAttendanceTeamLeader(
   return result.data as Record<string, unknown>;
 }
 
-export async function setActionAttendanceEntryForecastCoorganizer(
-  supabase: SupabaseClient,
-  params: { actionId: string; actorClerkId: string; activeRole: string | null; requestId: string; entryId: string; isOrganizer: boolean; expectedRevision: number },
-): Promise<Record<string, unknown>> {
-  const result = await supabase.rpc("set_action_attendance_entry_forecast_coorganizer", {
-    p_action_id: params.actionId,
-    p_actor_clerk_id: params.actorClerkId,
-    p_active_role: params.activeRole,
-    p_request_id: params.requestId,
-    p_entry_id: params.entryId,
-    p_is_coorganizer: params.isOrganizer,
-    p_expected_revision: params.expectedRevision,
-  });
-  if (result.error) throw rpcError(result.error, "Forecast coorganizer update failed.");
-  if (!result.data || typeof result.data !== "object") throw new Error("Forecast coorganizer update returned an invalid result.");
-  return result.data as Record<string, unknown>;
-}
-
 export async function mutateActionAttendanceTeam(
   supabase: SupabaseClient,
   mutation: AttendanceTeamMutation,

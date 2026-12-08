@@ -5,7 +5,6 @@ import { ImpactProfileAuthenticatedView } from "./impact-profile-authenticated-v
 import { useImpactProfileActions } from "./use-impact-profile-actions";
 
 const {
-  confettiMock,
   downloadMock,
   generateMock,
   logFailureMock,
@@ -13,7 +12,6 @@ const {
   shareMock,
   abortMock,
 } = vi.hoisted(() => ({
-  confettiMock: vi.fn(),
   downloadMock: vi.fn(),
   generateMock: vi.fn(),
   logFailureMock: vi.fn(),
@@ -31,7 +29,6 @@ vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => preferences,
 }));
 
-vi.mock("canvas-confetti", () => ({ default: confettiMock }));
 vi.mock("@/lib/logging/failure-log", () => ({
   logFailure: logFailureMock,
   logWarning: logWarningMock,
@@ -140,7 +137,6 @@ describe("useImpactProfileActions", () => {
   it("génère, télécharge, célèbre et réinitialise l'état d'export", async () => {
     const card = png();
     generateMock.mockResolvedValueOnce(card);
-    confettiMock.mockReturnValueOnce(Promise.resolve());
     const harness = createHarness("Élodie");
 
     await act(async () => {
@@ -188,7 +184,6 @@ describe("useImpactProfileActions", () => {
 
     expect(shareMock).toHaveBeenCalledOnce();
     expect(harness.value).toMatchObject({ activeCardAction: null, cardActionMessage: message, cardActionError: null });
-    expect(confettiMock).not.toHaveBeenCalled();
   });
 
   it.each(["minimaliste", "sobre", "reduced", "unresolved"] as const)("préserve le téléchargement sans confetti en %s", async (mode) => {
@@ -203,7 +198,6 @@ describe("useImpactProfileActions", () => {
     expect(downloadMock).toHaveBeenCalledWith(card);
     expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
     expect(harness.value.cardActionError).toBeNull();
-    expect(confettiMock).not.toHaveBeenCalled();
     act(() => harness.renderer.unmount());
   });
 
@@ -274,6 +268,5 @@ describe("useImpactProfileActions", () => {
     });
 
     expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
-    expect(confettiMock).not.toHaveBeenCalled();
   });
 });

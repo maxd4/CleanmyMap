@@ -10,14 +10,14 @@ import {
   PEDESTRIAN_NETWORK_KEY,
 } from "../src/lib/route/pedestrian-network.ts";
 
-export const PILOT_BOUNDS = Object.freeze({
+const PILOT_BOUNDS = Object.freeze({
   south: 48.838,
   west: 2.338,
   north: 48.851,
   east: 2.365,
 });
 
-export const OSM_MAP_ENDPOINT = "https://api.openstreetmap.org/api/0.6/map";
+const OSM_MAP_ENDPOINT = "https://api.openstreetmap.org/api/0.6/map";
 const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 const ENV_LOCAL_PATH = join(APP_DIR, ".env.local");
 const BATCH_SIZE = 500;
@@ -343,7 +343,7 @@ async function applyPedestrianNetwork(document) {
   return { versionId, counts: graph.counts };
 }
 
-export async function buildImportFromSource(sourcePath, outputPath, sourceOutputPath) {
+async function buildImportFromSource(sourcePath, outputPath, sourceOutputPath) {
   const source = await readSourceDocument(sourcePath);
   const document = buildGraphDocument(source);
   await writeFile(outputPath, `${JSON.stringify(document)}\n`, "utf8");

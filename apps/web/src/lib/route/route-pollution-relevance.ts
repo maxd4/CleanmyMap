@@ -6,7 +6,7 @@ import type {
   RoutePollutionPotentialStatus,
 } from "./route-pollution-potential";
 
-export const ROUTE_POLLUTION_RELEVANCE_POLICY_VERSION =
+const ROUTE_POLLUTION_RELEVANCE_POLICY_VERSION =
   "route-pollution-relevance-v1" as const;
 
 export const ROUTE_POLLUTION_RELEVANCE_POLICY = {
@@ -22,13 +22,13 @@ export type RoutePollutionRelevanceWarning =
   | "none"
   | "unavailable";
 
-export type RoutePollutionRelevanceReason =
+type RoutePollutionRelevanceReason =
   | "score_missing"
   | "confidence_unknown"
   | "confidence_insufficient"
   | null;
 
-export type RoutePollutionRelevanceGroupAssessment = {
+type RoutePollutionRelevanceGroupAssessment = {
   groupIndex: number;
   score: number | null;
   status: RoutePollutionPotentialStatus;

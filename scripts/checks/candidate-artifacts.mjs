@@ -5,7 +5,7 @@ import path from "node:path";
 import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
 import { createRepositoryView } from "./repository-view.mjs";
 
-export const CANONICAL_CANDIDATE_SCHEMA_VERSION = 2;
+const CANONICAL_CANDIDATE_SCHEMA_VERSION = 2;
 const CANONICAL_NAME = "CANDIDATE.manifest.json";
 const LEGACY_NAMES = new Set(["MANIFEST.json"]);
 const HASH = /^[a-f0-9]{64}$/i;
@@ -262,8 +262,4 @@ export function inspectCandidateArtifactManifests(repositoryRoot, { view = null 
     }
   }
   return { candidates, findings: sorted([...new Set(blocking)]) };
-}
-
-export function validateCandidateArtifactManifests(repositoryRoot, options = {}) {
-  return inspectCandidateArtifactManifests(repositoryRoot, options).findings;
 }

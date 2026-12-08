@@ -5,7 +5,7 @@ import ts from "typescript";
 import { createRepositoryView } from "../checks/repository-view.mjs";
 import { normalizeQualityScope } from "../checks/quality-scope.mjs";
 
-export const UI_DENSITY_THRESHOLDS = Object.freeze({
+const UI_DENSITY_THRESHOLDS = Object.freeze({
   longParagraphChars: 240,
   veryLongParagraphChars: 460,
   longFieldHelpChars: 140,
@@ -397,7 +397,7 @@ function isUiSourcePath(filePath) {
   return !/(?:^|\/)(?:__tests__|__fixtures__|fixtures|generated|\.next)(?:\/|$)/.test(normalized);
 }
 
-export function summarizeUiDensityReport(report) {
+function summarizeUiDensityReport(report) {
   const files = report.files ?? [];
   const components = files.flatMap((file) => file.components ?? []);
   return {

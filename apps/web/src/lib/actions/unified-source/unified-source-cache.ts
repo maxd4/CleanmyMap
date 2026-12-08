@@ -12,19 +12,13 @@ import {
   UNIFIED_ACTION_CONTRACTS_CACHE_TAG,
 } from "./cache-contract";
 
-export { buildUnifiedActionContractsCacheKey } from "./cache-key";
 export type { CachedUnifiedActionContractsParams } from "./cache-key";
 
 export type UnifiedActionContractsCacheOptions = {
   revalidateSeconds?: number;
 };
 
-export const UNIFIED_ACTION_CONTRACTS_CACHE_REVALIDATE_SECONDS = 600;
-
-export {
-  revalidateUnifiedActionContractsCache,
-  UNIFIED_ACTION_CONTRACTS_CACHE_TAG,
-} from "./cache-contract";
+const UNIFIED_ACTION_CONTRACTS_CACHE_REVALIDATE_SECONDS = 600;
 
 
 class StrictPublicActionsUnavailableError extends Error {
