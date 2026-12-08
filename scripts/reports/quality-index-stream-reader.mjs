@@ -197,11 +197,16 @@ function readArchitectureForZones(cursor) {
       const nonArray = readJsonArrayItems(cursor, (file) => {
         files.push({
           path: file.path,
-          relations: file.relations ? { dependents: file.relations.dependents ?? [] } : null,
+          relations: file.relations
+            ? {
+              dependencies: file.relations.dependencies ?? [],
+              dependents: file.relations.dependents ?? [],
+            }
+            : null,
         });
       });
       architecture.files = nonArray !== undefined ? nonArray : files;
-    } else if (key === "edges" || key === "state" || key === "gitSha" || key === "provenance" || key === "graphSummary" || key === "domains") {
+    } else if (key === "schemaVersion" || key === "edges" || key === "state" || key === "gitSha" || key === "provenance" || key === "graphSummary" || key === "domains") {
       architecture[key] = readJsonValue(cursor);
     } else {
       skipJsonValue(cursor);

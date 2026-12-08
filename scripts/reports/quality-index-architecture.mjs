@@ -52,7 +52,13 @@ function architectureBucket(edge) {
 }
 
 export function resolveArchitectureEdge(architecture, edgeOrId) {
-  if (typeof edgeOrId === "string") return architecture?.edges?.[edgeOrId] ?? null;
+  if (typeof edgeOrId === "string") {
+    const edge = architecture?.edges?.[edgeOrId];
+    if (!edge) {
+      throw new Error(`Arête architecturale introuvable dans architecture.edges: '${edgeOrId}'.`);
+    }
+    return edge;
+  }
   return edgeOrId ?? null;
 }
 
