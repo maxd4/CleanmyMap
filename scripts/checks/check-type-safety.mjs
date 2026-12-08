@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import semver from "semver";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
+import { clearCaches } from "@typescript-eslint/typescript-estree";
 
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { listFunctionMetadata } from "./complexity-policy.mjs";
@@ -399,44 +400,54 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
         },
       ],
     });
-    for (const file of workspaceFiles) {
-      const source = readSourceText(file, root);
-      const sourceFile = { ...file, source };
-      const results = await eslint.lintText(source, { filePath: file.absolutePath ?? path.join(root, file.path) });
-      const ignored = results.some((result) => result.ignored);
-      const notAnalyzed = results.length === 0;
-      const fatalMessages = results.flatMap((result) => result.messages ?? []).filter((message) => message.fatal);
-      if (ignored || notAnalyzed) {
-        const reason = ignored ? "ESLINT_IGNORED" : "ESLINT_NOT_ANALYZED";
-        entry.filesIgnored += 1;
-        entry.ignoredFilePaths.push(file.path);
-        entry.notMeasuredFileReasons[file.path] = reason;
-        diagnostics.push({ code: reason, file: file.path, line: null, column: null, message: `Le fichier ${file.path} n'a pas été analysé par ESLint.`, severity: "warning", provenance: "eslint" });
-      } else if (fatalMessages.length > 0) {
-        entry.filesFailed += 1;
-        entry.failedFilePaths.push(file.path);
-        entry.notMeasuredFileReasons[file.path] = "PARSER_FAILED";
-        for (const message of fatalMessages) {
-          diagnostics.push({ code: "PARSER_FAILED", file: file.path, line: message.line ?? null, column: message.column ?? null, message: message.message, severity: "error", provenance: "typescript-eslint-parser" });
+    try {
+      for (const file of workspaceFiles) {
+        const source = readSourceText(file, root);
+        const sourceFile = { ...file, source };
+        const results = await eslint.lintText(source, { filePath: file.absolutePath ?? path.join(root, file.path) });
+        const ignored = results.some((result) => result.ignored);
+        const notAnalyzed = results.length === 0;
+        const fatalMessages = results.flatMap((result) => result.messages ?? []).filter((message) => message.fatal);
+        if (ignored || notAnalyzed) {
+          const reason = ignored ? "ESLINT_IGNORED" : "ESLINT_NOT_ANALYZED";
+          entry.filesIgnored += 1;
+          entry.ignoredFilePaths.push(file.path);
+          entry.notMeasuredFileReasons[file.path] = reason;
+          diagnostics.push({ code: reason, file: file.path, line: null, column: null, message: `Le fichier ${file.path} n'a pas été analysé par ESLint.`, severity: "warning", provenance: "eslint" });
+        } else if (fatalMessages.length > 0) {
+          entry.filesFailed += 1;
+          entry.failedFilePaths.push(file.path);
+          entry.notMeasuredFileReasons[file.path] = "PARSER_FAILED";
+          for (const message of fatalMessages) {
+            diagnostics.push({ code: "PARSER_FAILED", file: file.path, line: message.line ?? null, column: message.column ?? null, message: message.message, severity: "error", provenance: "typescript-eslint-parser" });
+          }
+        } else {
+          entry.filesMeasured += 1;
+          entry.measuredFilePaths.push(file.path);
         }
-      } else {
-        entry.filesMeasured += 1;
-        entry.measuredFilePaths.push(file.path);
-      }
-      const functions = listFunctionMetadata(file.path, source);
-      const ast = parseSourceAst(sourceFile);
-      for (const result of results) {
-        for (const message of result.messages ?? []) {
-          if (!message.fatal && RULES[message.ruleId]) {
-            const finding = buildFinding(file, message, functions);
-            if (message.ruleId === "@typescript-eslint/no-floating-promises" && documentedFireAndForget(sourceFile, message, ast)) {
-              exceptions.push({ ...finding, category: "documented-fire-and-forget", message: `Exception documentée: ${message.message}`, documentedException: true });
-            } else {
+        let functions = null;
+        let ast = null;
+        for (const result of results) {
+          for (const message of result.messages ?? []) {
+            if (!message.fatal && RULES[message.ruleId]) {
+              functions ??= listFunctionMetadata(file.path, source);
+              const finding = buildFinding(file, message, functions);
+              if (message.ruleId === "@typescript-eslint/no-floating-promises") {
+                ast ??= parseSourceAst(sourceFile);
+                if (documentedFireAndForget(sourceFile, message, ast)) {
+                  exceptions.push({ ...finding, category: "documented-fire-and-forget", message: `Exception documentée: ${message.message}`, documentedException: true });
+                  continue;
+                }
+              }
               findings.push(finding);
             }
           }
         }
       }
+    } finally {
+      // Clear typescript-eslint's module-level TS Program/AST caches between workspaces
+      // and before subsequent audits so multi-GB TypeScript programs can be reclaimed.
+      clearCaches();
     }
   }
 

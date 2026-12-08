@@ -115,12 +115,13 @@ export function writeNewFileWithWriter(filePath, writeChunks, fsApi = fs) {
   }, fsApi);
 }
 
-export function writeAuditArtifactFiles({ paths, report, manifest, summary, fsApi = fs } = {}) {
+export function writeAuditArtifactFiles({ paths, report, writeReport = null, manifest, summary, fsApi = fs } = {}) {
   fsApi.mkdirSync(paths.shaRoot, { recursive: true });
   for (const filePath of [paths.report, paths.manifest, paths.summary]) {
     if (fsApi.existsSync(filePath)) throw new Error(`Collision d'artefact qualité: ${filePath}`);
   }
-  writeNewFile(paths.report, `${JSON.stringify(report, null, 2)}\n`, fsApi);
+  if (typeof writeReport === "function") writeNewFileWithWriter(paths.report, writeReport, fsApi);
+  else writeNewFile(paths.report, `${JSON.stringify(report, null, 2)}\n`, fsApi);
   try {
     writeNewFile(paths.summary, summary, fsApi);
     writeNewFile(paths.manifest, `${JSON.stringify(manifest, null, 2)}\n`, fsApi);

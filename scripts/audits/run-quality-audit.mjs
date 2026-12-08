@@ -33,6 +33,7 @@ import { buildQualityHotspotsReport, buildQualityTestabilityReport } from "../re
 import { buildQualityStructureFromRepository } from "../reports/quality-structure.mjs";
 import { buildDocumentationMaintainabilityReport, buildDocumentationNotMeasured } from "./documentation-maintainability.mjs";
 import { buildUiDensityNotMeasured, buildUiDensityReport, formatUiDensityReport } from "./ui-density.mjs";
+import { writeSerializedJsonInChunks } from "./json-stream.mjs";
 import {
   QUALITY_AUDIT_ROOT,
   beginActiveAudit,
@@ -810,7 +811,7 @@ function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, f
     };
     writeAuditArtifactFiles({
       paths,
-      report: serialize(entry.result),
+      writeReport: (writeBuffer) => writeSerializedJsonInChunks(entry.result, writeBuffer),
       manifest: serialize(manifest),
       summary: makeSummary({ audit: entry.audit, manifest, result: entry.result, paths }),
       fsApi,
@@ -865,23 +866,24 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
     attentionRequired: overallAttention,
     generatedAt,
   };
+  const aggregateReport = {
+    status: overallStatus,
+    scope,
+    attentionRequired: overallAttention,
+    audits: manifests.map(({ audit, status, attentionRequired: attention, readProvenance, resultClass, applicationStatus, applicationAttentionRequired, applicationMeasurementStatus, applicationDiagnostics, transverseStatus, transverseAttentionRequired, transverseDiagnostics }) => ({
+      audit,
+      status,
+      attentionRequired: attention,
+      readProvenance,
+      resultClass,
+      ...(applicationStatus ? { applicationStatus, applicationAttentionRequired, applicationMeasurementStatus, applicationDiagnostics, transverseStatus, transverseAttentionRequired, transverseDiagnostics } : {}),
+    })),
+    architecture,
+    documentation,
+  };
   writeAuditArtifactFiles({
     paths,
-    report: serialize({
-      status: overallStatus,
-      scope,
-      attentionRequired: overallAttention,
-      audits: manifests.map(({ audit, status, attentionRequired: attention, readProvenance, resultClass, applicationStatus, applicationAttentionRequired, applicationMeasurementStatus, applicationDiagnostics, transverseStatus, transverseAttentionRequired, transverseDiagnostics }) => ({
-        audit,
-        status,
-        attentionRequired: attention,
-        readProvenance,
-        resultClass,
-        ...(applicationStatus ? { applicationStatus, applicationAttentionRequired, applicationMeasurementStatus, applicationDiagnostics, transverseStatus, transverseAttentionRequired, transverseDiagnostics } : {}),
-      })),
-      architecture,
-      documentation,
-    }),
+    writeReport: (writeBuffer) => writeSerializedJsonInChunks(aggregateReport, writeBuffer),
     manifest: serialize(manifest),
     summary: [
       "# Quality audit — all",
@@ -929,6 +931,7 @@ export async function runQualityAudit(mode, {
   now = () => new Date().toISOString(),
   runId = randomUUID(),
   scope = "all",
+  retainResults = true,
 } = {}) {
   if (!AUDIT_MODES.includes(mode)) throw new QualityAuditError(`Mode d'audit inconnu. ${usage()}`, "INVALID_MODE");
   const audits = mode === "all" ? [...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS] : [mode];
@@ -942,6 +945,12 @@ export async function runQualityAudit(mode, {
 
     const generatedAt = now();
     const manifests = writeAuditManifests({ root, auditedHead: start.auditedHead, runId, generatedAt, results, fsApi, scope: activeScope });
+    const structureResult = results.find((entry) => entry.audit === "structure")?.result ?? null;
+    if (!retainResults) {
+      for (const entry of results) entry.result = null;
+      for (const entry of manifests) entry.result = null;
+      results.length = 0;
+    }
     const evaluatedManifests = mode === "all" ? manifests.filter((entry) => QUALITY_GATE_AUDITS.includes(entry.audit)) : manifests;
     const overallStatus = summarizeAuditStatus(evaluatedManifests);
     const overallAttention = manifests.some((entry) => entry.attentionRequired);
@@ -957,7 +966,7 @@ export async function runQualityAudit(mode, {
         runId,
         documentationRunner,
         architectureBuilder,
-        structure: results.find((entry) => entry.audit === "structure")?.result ?? null,
+        structure: structureResult,
       });
       documentation = aggregate.documentation;
       allPaths = writeAggregateArtifacts({
@@ -981,6 +990,7 @@ export async function runQualityAudit(mode, {
         architecture: aggregate.architecture,
         fsApi,
       }));
+      if (!retainResults) aggregate.architecture = null;
     }
 
     const retention = await retainRunArtifacts({ root, now, fsApi });
@@ -1027,7 +1037,7 @@ export function formatQualityAuditCliResult(result) {
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
     const mode = parseAuditMode();
-    const result = await runQualityAudit(mode, { scope: parseAuditScope() });
+    const result = await runQualityAudit(mode, { scope: parseAuditScope(), retainResults: false });
     const lines = formatQualityAuditCliResult(result);
     for (const line of lines) {
       if (line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:") || line.startsWith("QUALITY_AUDIT_RETENTION:")) console.error(line);
