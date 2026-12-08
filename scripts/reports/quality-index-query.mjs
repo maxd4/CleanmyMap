@@ -1,4 +1,5 @@
 import { resolveArchitectureEdge } from "./quality-index-architecture.mjs";
+import { deadCodeKey } from "./quality-file-index.mjs";
 
 const AUDIT_TO_CATEGORIES = Object.freeze({
   "dead-code": ["deadCode"],
@@ -113,6 +114,37 @@ export function classifyFindingOrigin(item, category = null) {
     return "historical";
   }
   return "unknown";
+}
+
+function deadCodeStatus(item, bucket) {
+  if (item?.status && item.status !== "PRESENT") return item.status;
+  if (
+    item?.comparisonBucket === "resolved"
+    || item?.type === "resolved"
+    || item?.resolved === true
+    || String(item?.id ?? "").startsWith("dead-code:resolved:")
+  ) {
+    return "RESOLVED";
+  }
+  if (
+    item?.comparisonBucket === "keepJustified"
+    || item?.type === "keepJustified"
+    || item?.classification === "KEEP_JUSTIFIED"
+    || item?.justification?.classification === "KEEP_JUSTIFIED"
+    || item?.justification != null
+    || String(item?.id ?? "").startsWith("dead-code:keepJustified:")
+  ) {
+    return "JUSTIFIED";
+  }
+  if (
+    item?.comparisonBucket === "staleJustification"
+    || item?.type === "staleJustification"
+    || String(item?.id ?? "").startsWith("dead-code:staleJustification:")
+  ) {
+    return "STALE_JUSTIFICATION";
+  }
+  if (bucket?.state === "NOT_MEASURED" || bucket?.state === "STALE_EVIDENCE") return bucket.state;
+  return "ACTIVE";
 }
 
 function findingSeverity(category, item) {
@@ -325,7 +357,6 @@ function collectFindings(index, options) {
         if (bucket.state === "NOT_MEASURED" && !options.status) continue;
         let items = bucket.items ?? [];
         if (cat === "deadCode") {
-          const deadCodeKey = (it) => `${it?.type ?? ""}|${it?.file ?? ""}|${it?.name ?? ""}|${it?.namespace ?? ""}|${it?.kind ?? ""}|${it?.specifier ?? ""}`;
           const canonicalKeys = new Set(
             items
               .filter((it) => it && Object.prototype.hasOwnProperty.call(it, "baselineId"))
@@ -350,10 +381,13 @@ function collectFindings(index, options) {
           const fn = findingFunctionName(item);
           const sev = findingSeverity(cat, item);
           const orig = classifyFindingOrigin(item, cat);
-          const status = item?.status ?? item?.state ?? bucket.state;
+          const status = cat === "deadCode" ? deadCodeStatus(item, bucket) : (item?.status ?? item?.state ?? bucket.state);
+          const statusMatchesBucket = cat === "deadCode"
+            ? (bucket.state !== "PRESENT" && matchesExactValue(bucket.state, options.status))
+            : matchesExactValue(bucket.state, options.status);
           if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
           if (options.severity && !matchesExactValue(sev, options.severity) && !matchesExactValue(status, options.severity)) continue;
-          if (options.status && !matchesExactValue(status, options.status) && !matchesExactValue(bucket.state, options.status)) continue;
+          if (options.status && !matchesExactValue(status, options.status) && !statusMatchesBucket) continue;
           if (options.origin && orig !== options.origin) continue;
           rows.push({
             id: item?.id ?? `${cat}:${file.path}`,

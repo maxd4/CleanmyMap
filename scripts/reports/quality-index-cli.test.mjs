@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { buildQualityFileIndex } from "./quality-file-index.mjs";
+import { queryQualityIndex } from "./quality-index-query.mjs";
 import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 
 test("la consultation zones lit un index offline, applique les filtres et n'appelle pas le générateur", async () => {
@@ -407,4 +408,108 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("dead-code query preserves symbols in dedup key, distinguishes ACTIVE/JUSTIFIED/RESOLVED, and keeps 512/9/36 cardinalities", () => {
+  const newFindings = Array.from({ length: 512 }, (_, idx) => ({
+    type: idx < 2 ? "unused-symbols" : "exports",
+    file: idx < 2 ? "apps/web/src/lib/symbols.ts" : `apps/web/src/lib/new-${idx}.ts`,
+    name: idx < 2 ? "sharedName" : `unusedExport${idx}`,
+    namespace: null,
+    kind: idx < 2 ? "symbol" : "export",
+    specifier: null,
+    symbols: idx < 2 ? [idx === 0 ? "alpha" : "beta"] : null,
+  }));
+  const keepJustifiedFindings = Array.from({ length: 9 }, (_, idx) => ({
+    type: "exports",
+    file: `apps/web/src/lib/justified-${idx}.ts`,
+    name: `justifiedExport${idx}`,
+    namespace: null,
+    kind: "export",
+    specifier: null,
+  }));
+  const baselineFindings = keepJustifiedFindings.map((entry, idx) => ({
+    id: `base-${idx}`,
+    ...entry,
+  }));
+  const justifications = baselineFindings.map((entry) => ({
+    id: entry.id,
+    classification: "KEEP_JUSTIFIED",
+    reason: "intentional public contract",
+  }));
+  const resolvedFindings = Array.from({ length: 36 }, (_, idx) => ({
+    id: `resolved-${idx}`,
+    type: "exports",
+    file: `apps/web/src/lib/resolved-${idx}.ts`,
+    name: `resolvedExport${idx}`,
+    namespace: null,
+    kind: "export",
+    specifier: null,
+    classification: "historical-debt",
+  }));
+
+  const sha = "c".repeat(40);
+  const runId = "dead-code-contract-run";
+  const reports = {
+    "top-heavy": { error: { code: "NOT_MEASURED" }, status: "FAIL" },
+    duplication: { error: { code: "NOT_MEASURED" }, status: "FAIL" },
+    cycles: { error: { code: "NOT_MEASURED" }, status: "FAIL" },
+    "dead-code": {
+      status: "FAIL",
+      currentFindings: [...newFindings, ...keepJustifiedFindings],
+      baseline: { findings: baselineFindings },
+      justifications: { justifications },
+      comparison: {
+        currentCount: newFindings.length + keepJustifiedFindings.length,
+        newFindings,
+        historicalActionableFindings: [],
+        keepJustifiedFindings,
+        resolvedFindings,
+        staleKeepJustifications: [],
+      },
+    },
+    complexity: { error: { code: "NOT_MEASURED" }, status: "FAIL" },
+  };
+  const manifests = Object.fromEntries(
+    Object.keys(reports).map((audit) => [audit, {
+      schemaVersion: 1,
+      audit,
+      runId,
+      auditedHead: sha,
+      originMain: sha,
+      baselineStable: true,
+      worktreeClean: true,
+      readProvenance: "COMMITTED_SNAPSHOT",
+      reproducible: true,
+      resultClass: "REPRODUCIBLE",
+      status: reports[audit].status,
+      attentionRequired: reports[audit].status === "FAIL",
+      generatedAt: "2026-12-08T19:00:00.000Z",
+    }]),
+  );
+  const run = {
+    auditedSha: sha,
+    runId,
+    reports,
+    manifests,
+    aggregateManifest: { schemaVersion: 1, audit: "all", scope: "all", runId, auditedHead: sha, originMain: sha, baselineStable: true, worktreeClean: true, readProvenance: "COMMITTED_SNAPSHOT", reproducible: true, resultClass: "REPRODUCIBLE", status: "FAIL", attentionRequired: true },
+    aggregateReport: { audits: Object.keys(reports).map((audit) => ({ audit, status: reports[audit].status })) },
+    provenance: "COMMITTED_SNAPSHOT",
+  };
+
+  const index = buildQualityFileIndex({ run, mode: "ALL" });
+  const active = queryQualityIndex(index, { audit: "dead-code", status: "ACTIVE", limit: 200, page: 1 });
+  const justified = queryQualityIndex(index, { audit: "dead-code", status: "JUSTIFIED", limit: 200, page: 1 });
+  const resolved = queryQualityIndex(index, { audit: "dead-code", status: "RESOLVED", limit: 200, page: 1 });
+  const present = queryQualityIndex(index, { audit: "dead-code", status: "PRESENT", limit: 200, page: 1 });
+  const symbolsFile = queryQualityIndex(index, { audit: "dead-code", file: "apps/web/src/lib/symbols.ts", limit: 50, page: 1 });
+
+  assert.equal(active.pagination.totalMatched, 512);
+  assert.equal(justified.pagination.totalMatched, 9);
+  assert.equal(resolved.pagination.totalMatched, 36);
+  assert.equal(present.pagination.totalMatched, 0);
+  assert.equal(symbolsFile.pagination.totalMatched, 2);
+  assert.ok(active.items.every((item) => item.status === "ACTIVE" && item.origin === "new"));
+  assert.ok(justified.items.every((item) => item.status === "JUSTIFIED" && item.origin === "historical"));
+  assert.ok(resolved.items.every((item) => item.status === "RESOLVED" && item.origin === "historical"));
 });

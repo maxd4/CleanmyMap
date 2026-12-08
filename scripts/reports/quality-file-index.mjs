@@ -569,8 +569,23 @@ function addCoverage(report, files, domains) {
   };
 }
 
-function deadCodeKey(finding) {
-  return JSON.stringify({ type: finding.type, file: normalizePath(finding.file), name: finding.name ?? null, namespace: finding.namespace ?? null, kind: finding.kind ?? null, specifier: finding.specifier ?? null, symbols: finding.symbols ?? null });
+export function deadCodeKey(finding) {
+  return JSON.stringify({
+    type: finding?.type,
+    file: normalizePath(finding?.file),
+    name: finding?.name ?? null,
+    namespace: finding?.namespace ?? null,
+    kind: finding?.kind ?? null,
+    specifier: finding?.specifier ?? null,
+    symbols: finding?.symbols ?? null,
+  });
+}
+
+function deadCodeStatusForBucket(bucket) {
+  if (bucket === "resolved") return "RESOLVED";
+  if (bucket === "keepJustified") return "JUSTIFIED";
+  if (bucket === "staleJustification") return "STALE_JUSTIFICATION";
+  return "ACTIVE";
 }
 
 function addDeadCode(report, files, domains) {
@@ -581,7 +596,14 @@ function addDeadCode(report, files, domains) {
     const file = ensureFile(files, finding.file);
     const baseline = baselineByKey.get(deadCodeKey(finding));
     const justification = baseline ? justificationsById.get(baseline.id) : null;
-    const findingId = addFinding(file, "deadCode", { type: "current", ...finding, baselineId: baseline?.id ?? null, justification: justification ?? null }, "dead-code", stableId("dead-code:current", finding));
+    const status = justification ? "JUSTIFIED" : "ACTIVE";
+    const findingId = addFinding(
+      file,
+      "deadCode",
+      { type: "current", ...finding, baselineId: baseline?.id ?? null, justification: justification ?? null, status },
+      "dead-code",
+      stableId("dead-code:current", finding),
+    );
     if (justification) file.deadCode.exceptions.push({ ...justification });
     addDomain(domains, "dead-code", "exports, fichiers et symboles non consommés", file, findingId);
   }
@@ -594,7 +616,13 @@ function addDeadCode(report, files, domains) {
   })) {
     for (const finding of entries ?? []) {
       const file = ensureFile(files, finding.file);
-      const findingId = addFinding(file, "deadCode", { type: key, ...finding }, "dead-code", stableId(`dead-code:${key}`, finding));
+      const findingId = addFinding(
+        file,
+        "deadCode",
+        { type: key, ...finding, comparisonBucket: key, status: finding.status ?? deadCodeStatusForBucket(key) },
+        "dead-code",
+        stableId(`dead-code:${key}`, finding),
+      );
       if (file && (finding.classification === "KEEP_JUSTIFIED" || key === "keepJustified")) file.deadCode.exceptions.push({ ...finding });
       addDomain(domains, "dead-code", "exports, fichiers et symboles non consommés", file, findingId);
     }
