@@ -27,12 +27,13 @@ Ces observations sont des propositions sans changement runtime :
 - `/sections/climate` n'a pas d'entrée entrante runtime identifiée dans l'audit
   de surface produit. L'ajout de liens contextuels depuis `/learn/comprendre`
   et `/methodologie` reste `PLAN` et nécessite une décision produit.
-- `/sections/actors` est atteignable par « Fédérer » depuis la navigation
-  d'accueil, mais pas par une entrée primaire de la navigation Réseau. Le
-  regroupement proposé avec `/sections/annuaire` reste `PLAN` ; leurs faits
-  affichés sont différents (activité observée dans les actions vs structures
-  référencées) et doivent rester distincts même si une navigation commune est
-  retenue.
+- `/sections/actors` n'est plus une surface de navigation autonome : depuis
+  PAGES-SITE-1, l'ancienne URL redirige vers l'onglet Carte & réseau de
+  `/sections/annuaire`, désormais entrée primaire du bloc Réseau. Les deux
+  contenus restent distincts dans l'Annuaire : les agrégats d'activité observée
+  ne sont ni des fiches de partenaires ni une preuve de relation ou de droit.
+  La proposition de regroupement est donc livrée et ne constitue plus une
+  décision `PLAN` ouverte.
 - Les propositions éditoriales de regroupement en onglets restent dans le
   tableur canonique du propriétaire ; elles ne sont pas recopiées ici et ne
   valent pas autorisation de modifier les routes.

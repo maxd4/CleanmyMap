@@ -17,13 +17,13 @@ vi.mock("@/lib/i18n/server-translation", () => ({
   }),
 }));
 vi.mock("@/lib/auth/safe-session", () => ({ getSafeAuthSession: mocks.getSafeAuthSession }));
-vi.mock("@/lib/metadata", () => ({ buildPageMetadata: (_path: string, metadata: unknown) => metadata }));
+vi.mock("@/lib/metadata", () => ({ buildPageMetadata: (canonical: string, metadata: Record<string, unknown>) => ({ ...metadata, alternates: { canonical } }) }));
 vi.mock("@/lib/ui/page-families", () => ({ resolvePageFamily: () => ({ id: "agir" }) }));
 vi.mock("@/components/ui/cmm-section", () => ({ CmmPageLayout: ({ children }: React.PropsWithChildren) => <main>{children}</main> }));
 vi.mock("@/components/ui/page-header", () => ({ PageHeader: ({ title, subtitle }: { title: string; subtitle: string }) => <header><h1>{title}</h1><p>{subtitle}</p></header> }));
 vi.mock("@/components/spogomi/spogomi-index-sections", () => ({ SpogomiRegulationsLibrary: ({ locale, isSignedIn }: { locale: string; isSignedIn: boolean }) => <div data-testid="spogomi-library" data-locale={locale} data-authenticated={isSignedIn} /> }));
 
-import Page from "./page";
+import Page, { generateMetadata } from "./page";
 
 describe("/spogomi/reglements-documents", () => {
   beforeEach(() => {
@@ -43,5 +43,18 @@ describe("/spogomi/reglements-documents", () => {
     expect(markup).toContain('data-testid="spogomi-library"');
     expect(markup).toContain(`data-locale="${locale}"`);
     expect(markup).toContain('data-authenticated="false"');
+  });
+
+  it("keeps the public library indexable with a self canonical", async () => {
+    const metadata = await generateMetadata();
+    expect(metadata.robots).toEqual({ index: true, follow: true });
+    expect(metadata.alternates).toMatchObject({ canonical: "/spogomi/reglements-documents" });
+  });
+
+  it("uses an optional authenticated session only for personal context", async () => {
+    mocks.getSafeAuthSession.mockResolvedValue({ userId: "user-1" });
+    const markup = renderToStaticMarkup(await Page());
+    expect(markup).toContain('data-authenticated="true"');
+    expect(markup).toContain('href="/spogomi"');
   });
 });

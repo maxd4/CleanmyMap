@@ -26,6 +26,7 @@ export const PUBLIC_APP_SITEMAP_PATHS = [
   "/reports",
   "/signalement",
   "/spogomi",
+  "/spogomi/reglements-documents",
   "/signaler-contenu-illicite",
 ] as const;
 

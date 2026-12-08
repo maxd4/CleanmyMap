@@ -34,6 +34,7 @@ describe("indexability helpers", () => {
 
     expect(publicSitemapPaths).toContain("/actions/map");
     expect(publicSitemapPaths).toContain("/spogomi");
+    expect(publicSitemapPaths).toContain("/spogomi/reglements-documents");
     expect(publicSitemapPaths).toContain("/actions/new");
     expect(publicSitemapPaths).toContain("/signalement");
     expect(publicSitemapPaths).toContain("/contact");

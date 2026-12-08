@@ -80,6 +80,9 @@ tests runtime restent la preuve opérationnelle de cet alignement.
 | /actions/new | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
 | /signalement | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
 | /reports | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
+| /spogomi | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
+| /spogomi/reglements-documents | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
+| /spogomi/[eventSlug] | `PUBLIC` | `INDEX` | `INTERNAL_ONLY` | `SELF` |
 | /methodologie | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /explorer | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /learn/bonnes-pratiques | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
@@ -115,6 +118,8 @@ hybride indexable ne rend donc pas ses données privées anonymement accessibles
 | /sign-up | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /error/429 | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /preview/actions/new | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /spogomi/demonstration/cachan | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /spogomi/assistance | `HYBRID` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /docs/* | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 
 Ces routes peuvent être atteintes par un lien direct ou un workflow interne,
