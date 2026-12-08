@@ -2,6 +2,24 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — ratchets de qualité.
 
+## Intégrité des mesures et ratchets d'audit
+
+Pendant les corrections d'audits qualité, sont interdits :
+
+- les directives de désactivation, casts ou contournements introduits uniquement
+  pour satisfaire un analyseur ;
+- toute modification d'identités ou de fingerprints destinée à contourner un
+  ratchet ;
+- la transformation d'une preuve absente, périmée ou partielle en succès.
+
+Toute correction exige une comparaison avant/après des métriques pertinentes sur
+des périmètres et configurations compatibles, ainsi que la vérification des
+nouveaux findings apparus dans les audits connexes. Le bilan distingue
+explicitement : **dette résolue**, **dette déplacée**, **finding reclassé**,
+**exception justifiée** (via les mécanismes canoniques) et **mesure devenue
+indisponible**. Aucune amélioration de métrique ne peut être présentée comme un
+progrès sans preuve correspondante, dans le respect de la suspension V8.
+
 ## Complexité, longueur et ratchet legacy
 
 La politique déterministe est centralisée dans

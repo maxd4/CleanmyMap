@@ -413,8 +413,12 @@ macro-lot.
 Chaque invariant retenu doit être protégé par des assertions sur le résultat,
 les mutations, les effets secondaires et les données exposées. Les tests ne
 doivent pas seulement vérifier la présence d'un helper, d'un mock, d'un client
-privilégié ou d'un texte attendu. Les tests redondants, tautologiques ou ajoutés
-uniquement pour augmenter le compteur sont interdits.
+privilégié ou d'un texte attendu. Sont interdits : les tests sans assertion
+comportementale pertinente, les mocks qui neutralisent précisément le
+comportement à vérifier, les snapshots actualisés sans analyse des différences,
+la suppression de scénarios négatifs, limites, erreurs ou concurrence pour
+simplifier les tests, ainsi que les tests redondants ou ajoutés uniquement pour
+augmenter un compteur.
 
 Pour une règle numérique, couvrir les limites pertinentes, notamment la valeur
 nulle ou absente, zéro observé, valeur négative, dénominateur absent et valeurs
@@ -432,10 +436,15 @@ couverture ciblée de la couverture globale et liste les fichiers et branches
 critiques encore insuffisamment exercés.
 
 Il est interdit de modifier une baseline, un seuil, un dénominateur ou une
-exclusion pour améliorer le résultat. Une mesure ciblée ne remplace pas une
-mesure globale lorsque celle-ci fait partie de l'objectif. Rapportées
-explicitement, les situations `NOT_MEASURED`, `NOT_RUN`, `BLOCKED_*`, `FAIL` et
-`DB_SEMANTICS_NOT_EXECUTED` ne deviennent jamais un succès par défaut.
+exclusion (y compris une exclusion d'instrumentation visant à masquer une
+couverture insuffisante) pour améliorer le résultat. Lorsqu'une amélioration de
+métrique est revendiquée, elle doit s'appuyer sur une comparaison avant/après
+sur des périmètres et configurations compatibles et respecter la suspension
+actuelle de l'enforcement V8. Une mesure ciblée ne remplace pas une mesure
+globale lorsque celle-ci fait partie de l'objectif. Rapportées explicitement,
+les situations `NOT_MEASURED`, `NOT_RUN`, `BLOCKED_*`, `FAIL` et
+`DB_SEMANTICS_NOT_EXECUTED` ne deviennent jamais un succès par défaut, ni une
+preuve absente, périmée ou partielle.
 
 ### Clôture ciblée des lots Web et Mobile — 22 novembre 2026
 

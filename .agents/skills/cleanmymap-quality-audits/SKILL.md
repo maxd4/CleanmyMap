@@ -121,6 +121,19 @@ Traiter uniquement les violations, stale baselines ou deltas réellement signal�
   poser des tests de caractérisation proportionnés avant un refactoring à risque
   peu couvert, et distinguer correction structurelle et anomalie métier
   découverte (identifiée et traitée explicitement) ;
+- ne pas introduire de tests sans assertion comportementale pertinente, mocks
+  neutralisant le comportement à vérifier, snapshots actualisés sans analyse
+  des différences, suppression de scénarios négatifs/limites/erreurs/concurrence,
+  exclusions d'instrumentation masquant une couverture insuffisante, directives
+  de désactivation/casts/contournements pour satisfaire un analyseur,
+  modification d'identités/fingerprints pour contourner un ratchet, ni
+  transformation d'une preuve absente, périmée ou partielle en succès ;
+- exiger une comparaison avant/après sur périmètres et configurations
+  compatibles, vérifier les nouveaux findings dans les audits connexes et
+  distinguer dette résolue, dette déplacée, finding reclassé, exception
+  justifiée (mécanismes canoniques) et mesure devenue indisponible, en
+  respectant la suspension V8 : aucune amélioration de métrique ne peut être
+  présentée comme un progrès sans preuve correspondante ;
 - ne pas relancer le même moteur hors runner pour fabriquer un second rapport ;
 - ne pas modifier baseline, seuil, grâce, exclusion ou justification pendant un audit read-only ;
 - ne pas transformer les artefacts en nouvelle source de vérité ;

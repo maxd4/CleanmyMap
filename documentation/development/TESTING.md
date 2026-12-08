@@ -304,6 +304,24 @@ et ne conditionnent pas la publication des fonctionnalités concernées.
 
 ## Seuils et qualité des assertions
 
+### Intégrité des preuves, tests et mesures
+
+Pendant les développements et corrections d'audits qualité, sont interdits :
+
+- les tests sans assertion comportementale pertinente ;
+- les mocks qui neutralisent précisément le comportement à vérifier ;
+- les snapshots actualisés sans analyse des différences ;
+- la suppression de scénarios négatifs, limites, erreurs ou concurrence pour
+  simplifier les tests ;
+- les exclusions d'instrumentation destinées à masquer une couverture
+  insuffisante ;
+- la transformation d'une preuve absente, périmée ou partielle en succès.
+
+Toute amélioration de métrique exige une preuve correspondante issue d'une
+comparaison avant/après sur périmètres et configurations compatibles, dans le
+respect de la suspension actuelle de l'enforcement V8 et des mécanismes
+canoniques de justification.
+
 ### Mesure de couverture runtime informative pendant la suspension
 
 Les rapports V8 éventuellement produits pour les fichiers runtime instrumentables
