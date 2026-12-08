@@ -15,7 +15,7 @@ import {
   GITNEXUS_HEARTBEAT_MS,
   GITNEXUS_STEP_TIMEOUTS_MS,
 } from "../audits/audit-gitnexus.mjs";
-import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
+import { buildArchitectureImportGraph, findCycles } from "../reports/generate-architecture-import-graph.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baselinePath = path.join(repositoryRoot, "scripts", "checks", "cycles-baseline.json");
@@ -78,56 +78,6 @@ export function compareCycleBaseline(currentCycles, baselineCycles) {
   };
 }
 
-function findStronglyConnectedComponents(nodePaths, edges) {
-  const adjacency = new Map(nodePaths.map((nodePath) => [nodePath, []]));
-  for (const edge of edges) {
-    if (adjacency.has(edge.from) && adjacency.has(edge.to)) {
-      adjacency.get(edge.from).push(edge.to);
-    }
-  }
-  let nextIndex = 0;
-  const indices = new Map();
-  const lowlink = new Map();
-  const stack = [];
-  const onStack = new Set();
-  const components = [];
-
-  function strongConnect(nodePath) {
-    indices.set(nodePath, nextIndex);
-    lowlink.set(nodePath, nextIndex);
-    nextIndex += 1;
-    stack.push(nodePath);
-    onStack.add(nodePath);
-
-    for (const target of adjacency.get(nodePath) ?? []) {
-      if (!indices.has(target)) {
-        strongConnect(target);
-        lowlink.set(nodePath, Math.min(lowlink.get(nodePath), lowlink.get(target)));
-      } else if (onStack.has(target)) {
-        lowlink.set(nodePath, Math.min(lowlink.get(nodePath), indices.get(target)));
-      }
-    }
-
-    if (lowlink.get(nodePath) === indices.get(nodePath)) {
-      const members = [];
-      while (true) {
-        const popped = stack.pop();
-        onStack.delete(popped);
-        members.push(popped);
-        if (popped === nodePath) break;
-      }
-      if (members.length > 1) {
-        components.push(members.sort((left, right) => left.localeCompare(right, "en")));
-      }
-    }
-  }
-
-  for (const nodePath of nodePaths) {
-    if (!indices.has(nodePath)) strongConnect(nodePath);
-  }
-  return components.sort((left, right) => left.join("\0").localeCompare(right.join("\0"), "en"));
-}
-
 function buildCycleEntry(members, edges, kind) {
   const memberSet = new Set(members);
   const internalEdges = edges
@@ -137,18 +87,46 @@ function buildCycleEntry(members, edges, kind) {
   return { kind, files: members, edges: internalEdges };
 }
 
-export function buildArchitectureCycleReport(graph, scope = "all") {
+function assertGraphComplete(graph, expectedSha = null) {
+  if (!graph || typeof graph !== "object" || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
+    throw cycleGateError("MALFORMED_REPORT", "Graphe architectural absent ou malformé.");
+  }
+  if (graph.nodes.length === 0) {
+    throw cycleGateError("MALFORMED_REPORT", "Graphe architectural incomplet : aucun nœud mesuré.");
+  }
+  if (!/^[0-9a-f]{40}$/i.test(graph.gitSha ?? "")) {
+    throw cycleGateError("MALFORMED_REPORT", `Provenance du graphe architectural invalide : gitSha=${graph.gitSha ?? "<absent>"}.`);
+  }
+  if (expectedSha && graph.gitSha !== expectedSha) {
+    throw cycleGateError("MALFORMED_REPORT", `Provenance du graphe architectural divergente : attendu ${expectedSha}, reçu ${graph.gitSha}.`);
+  }
+  if (!graph.provenance || typeof graph.provenance !== "object" || !graph.provenance.measuredSource) {
+    throw cycleGateError("MALFORMED_REPORT", "Métadonnées de provenance du graphe architectural absentes.");
+  }
+  for (const node of graph.nodes) {
+    if (typeof node?.path !== "string" || !node.path) {
+      throw cycleGateError("MALFORMED_REPORT", "Nœud du graphe architectural malformé.");
+    }
+  }
+  for (const edge of graph.edges) {
+    if (typeof edge?.from !== "string" || !edge.from || typeof edge?.to !== "string" || !edge.to) {
+      throw cycleGateError("MALFORMED_REPORT", "Arête du graphe architectural malformée.");
+    }
+  }
+}
+
+export function buildArchitectureCycleReport(graph, scope = "all", { expectedSha = null } = {}) {
+  assertGraphComplete(graph, expectedSha);
   const activeScope = normalizeQualityScope(scope);
-  const nodePaths = (graph?.nodes ?? []).map((node) => node.path);
-  const allEdges = graph?.edges ?? [];
+  const allEdges = graph.edges;
   const runtimeEdges = allEdges.filter((edge) => edge.sourceKind !== "test" && edge.kind !== "type-only");
   const nonTestEdges = allEdges.filter((edge) => edge.sourceKind !== "test");
 
-  const runtimeComponents = findStronglyConnectedComponents(nodePaths, runtimeEdges);
+  const runtimeComponents = findCycles(graph.nodes, runtimeEdges);
   const runtimeKeys = new Set(runtimeComponents.map((members) => members.join("\0")));
-  const nonTestComponents = findStronglyConnectedComponents(nodePaths, nonTestEdges);
+  const nonTestComponents = findCycles(graph.nodes, nonTestEdges);
   const nonTestKeys = new Set(nonTestComponents.map((members) => members.join("\0")));
-  const allComponents = findStronglyConnectedComponents(nodePaths, allEdges);
+  const allComponents = findCycles(graph.nodes, allEdges);
 
   const scopeFilter = (cycle) => activeScope === "all"
     || (cycle.files ?? []).some((file) => pathInQualityScope(file, activeScope));
@@ -165,11 +143,21 @@ export function buildArchitectureCycleReport(graph, scope = "all") {
     .map((members) => buildCycleEntry(members, allEdges, "test"))
     .filter(scopeFilter);
 
+  const unresolvedInternal = Array.isArray(graph.findings?.unresolvedInternal)
+    ? graph.findings.unresolvedInternal.filter((entry) => activeScope === "all" || pathInQualityScope(entry?.from ?? "", activeScope))
+    : [];
+  const unresolvedInternalImports = activeScope === "all" && Number.isInteger(graph.summary?.unresolvedInternalImports)
+    ? graph.summary.unresolvedInternalImports
+    : unresolvedInternal.length;
+
   return {
     status: runtime.length > 0 ? "cycles_found" : "clean",
     enumeration: "complete",
     source: "architecture-import-graph",
-    gitSha: graph?.gitSha ?? null,
+    gitSha: graph.gitSha,
+    provenance: graph.provenance,
+    unresolvedInternalImports,
+    completeness: unresolvedInternalImports > 0 ? "PARTIAL_UNRESOLVED_IMPORTS" : "COMPLETE",
     cycles: runtime,
     classification: { runtime, typeOnly, tests },
     counts: {
@@ -181,11 +169,8 @@ export function buildArchitectureCycleReport(graph, scope = "all") {
 }
 
 function assertBaselineFresh(baseline) {
-  const validTool = baseline?.tool === "gitnexus"
-    ? baseline.toolVersion === "1.6.12"
-    : baseline?.tool === "architecture-import-graph";
-  if (!baseline || baseline.schemaVersion !== 1 || !validTool || !Array.isArray(baseline.cycles)) {
-    throw new Error("Cycle baseline malformed or tool version mismatch.");
+  if (!baseline || baseline.schemaVersion !== 1 || baseline.tool !== "architecture-import-graph" || typeof baseline.toolVersion !== "string" || !baseline.toolVersion || !Array.isArray(baseline.cycles)) {
+    throw new Error("Cycle baseline malformed or tool mismatch.");
   }
   const head = git(["rev-parse", "HEAD"]);
   try {
@@ -345,6 +330,7 @@ async function main() {
         baselineStale: result.comparison.stale.length,
         typeOnlyCycles: result.report?.counts?.typeOnly ?? 0,
         testCycles: result.report?.counts?.tests ?? 0,
+        unresolvedInternalImports: result.report?.unresolvedInternalImports ?? 0,
       },
       newFindings: result.comparison.added.length,
       resolvedFindings: result.comparison.stale.length,
@@ -355,6 +341,9 @@ async function main() {
         toolVersion: result.baseline.toolVersion,
       },
       details: {
+        engine: result.report?.source ?? result.baseline.tool,
+        completeness: result.report?.completeness ?? null,
+        provenance: result.report?.provenance ?? null,
         newCycleFingerprints: result.comparison.added,
         staleCycleFingerprints: result.comparison.stale,
       },
@@ -366,7 +355,7 @@ async function main() {
         : result.gateStatus;
     console.log(`CYCLES_STATUS: ${status}`);
     console.log(`CYCLES_GATE_STATUS: ${result.gateStatus}`);
-    console.log(`GitNexus cycles: ${result.cycles.length} current, ${result.comparison.added.length} new, ${result.comparison.stale.length} stale baseline entrie(s).`);
+    console.log(`Architecture cycles (${result.report?.source ?? result.baseline.tool}): ${result.cycles.length} current, ${result.comparison.added.length} new, ${result.comparison.stale.length} stale baseline entrie(s).`);
     if (result.comparison.added.length > 0 || result.comparison.stale.length > 0) {
       const cyclesByFingerprint = new Map(result.cycleObjects.map((cycle) => [cycleFingerprint(cycle), cycle]));
       for (const cycle of result.comparison.added) console.error(`NEW_CYCLE: ${cycle} ${formatCycleDiagnostic(cyclesByFingerprint.get(cycle))}`);

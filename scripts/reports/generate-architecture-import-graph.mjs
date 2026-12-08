@@ -249,7 +249,7 @@ function compareEdge(left, right) {
   return [left.from, left.to, left.kind, left.sourceKind, left.form, left.specifier, left.line].map(String).join("\0").localeCompare([right.from, right.to, right.kind, right.sourceKind, right.form, right.specifier, right.line].map(String).join("\0"));
 }
 
-function findCycles(nodes, edges) {
+export function findCycles(nodes, edges) {
   const adjacency = new Map(nodes.map((node) => [node.path, []]));
   for (const edge of edges) adjacency.get(edge.from)?.push(edge.to);
   for (const targets of adjacency.values()) targets.sort((a, b) => a.localeCompare(b));
