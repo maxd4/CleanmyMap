@@ -87,7 +87,7 @@ function buildCycleEntry(members, edges, kind) {
   return { kind, files: members, edges: internalEdges };
 }
 
-function assertGraphComplete(graph, expectedSha = null) {
+function assertGraphComplete(graph, expectedSha = null, { requireVerifiedProvenance = false } = {}) {
   if (!graph || typeof graph !== "object" || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
     throw cycleGateError("MALFORMED_REPORT", "Graphe architectural absent ou malformé.");
   }
@@ -103,6 +103,14 @@ function assertGraphComplete(graph, expectedSha = null) {
   if (!graph.provenance || typeof graph.provenance !== "object" || !graph.provenance.measuredSource) {
     throw cycleGateError("MALFORMED_REPORT", "Métadonnées de provenance du graphe architectural absentes.");
   }
+  if (requireVerifiedProvenance) {
+    if (graph.provenance.verified !== true) {
+      throw cycleGateError("MALFORMED_REPORT", "Provenance du graphe architectural non vérifiée pour le candidat.");
+    }
+    if (expectedSha && graph.provenance.gitRef && graph.provenance.gitRef !== expectedSha && graph.provenance.gitRef !== "HEAD") {
+      throw cycleGateError("MALFORMED_REPORT", `Référence de provenance divergente : attendu ${expectedSha}, reçu ${graph.provenance.gitRef}.`);
+    }
+  }
   for (const node of graph.nodes) {
     if (typeof node?.path !== "string" || !node.path) {
       throw cycleGateError("MALFORMED_REPORT", "Nœud du graphe architectural malformé.");
@@ -115,8 +123,8 @@ function assertGraphComplete(graph, expectedSha = null) {
   }
 }
 
-export function buildArchitectureCycleReport(graph, scope = "all", { expectedSha = null } = {}) {
-  assertGraphComplete(graph, expectedSha);
+export function buildArchitectureCycleReport(graph, scope = "all", { expectedSha = null, requireVerifiedProvenance = false } = {}) {
+  assertGraphComplete(graph, expectedSha, { requireVerifiedProvenance });
   const activeScope = normalizeQualityScope(scope);
   const allEdges = graph.edges;
   const runtimeEdges = allEdges.filter((edge) => edge.sourceKind !== "test" && edge.kind !== "type-only");
@@ -150,14 +158,24 @@ export function buildArchitectureCycleReport(graph, scope = "all", { expectedSha
     ? graph.summary.unresolvedInternalImports
     : unresolvedInternal.length;
 
+  const outOfScopeList = Array.isArray(graph.findings?.outOfScopeImports)
+    ? graph.findings.outOfScopeImports.filter((entry) => activeScope === "all" || pathInQualityScope(entry?.from ?? "", activeScope))
+    : [];
+  const outOfScopeImports = activeScope === "all" && Number.isInteger(graph.summary?.outOfScopeImports)
+    ? graph.summary.outOfScopeImports
+    : outOfScopeList.length;
+
+  const complete = unresolvedInternalImports === 0;
+
   return {
-    status: runtime.length > 0 ? "cycles_found" : "clean",
-    enumeration: "complete",
+    status: runtime.length > 0 ? "cycles_found" : complete ? "clean" : "incomplete",
+    enumeration: complete ? "complete" : "partial",
     source: "architecture-import-graph",
     gitSha: graph.gitSha,
     provenance: graph.provenance,
     unresolvedInternalImports,
-    completeness: unresolvedInternalImports > 0 ? "PARTIAL_UNRESOLVED_IMPORTS" : "COMPLETE",
+    outOfScopeImports,
+    completeness: complete ? "COMPLETE" : "PARTIAL_UNRESOLVED_IMPORTS",
     cycles: runtime,
     classification: { runtime, typeOnly, tests },
     counts: {
@@ -249,7 +267,15 @@ export function formatCycleDiagnostic(cycle) {
   return `files=${files}`;
 }
 
-export async function runCycleGate({ runAudit = null, graphBuilder = buildArchitectureImportGraph, baseline: suppliedBaseline, cyclePolicy = qualityAuditPolicy("cycles"), scope = "all" } = {}) {
+export async function runCycleGate({
+  runAudit = null,
+  graphBuilder = buildArchitectureImportGraph,
+  baseline: suppliedBaseline,
+  cyclePolicy = qualityAuditPolicy("cycles"),
+  scope = "all",
+  expectedSha: suppliedExpectedSha = null,
+  requireVerifiedProvenance = Boolean(process.env.CANDIDATE_SHA?.trim() || suppliedExpectedSha),
+} = {}) {
   const activeScope = normalizeQualityScope(scope);
   if (cyclePolicy?.status === "SKIPPED_BY_POLICY") return skippedCycleGateResult(cyclePolicy, activeScope);
   let baseline;
@@ -261,6 +287,7 @@ export async function runCycleGate({ runAudit = null, graphBuilder = buildArchit
     if (message.includes("cycle baseline stale")) throw cycleGateError("FAIL_STALE_BASELINE", message);
     throw cycleGateError("MALFORMED_REPORT", message);
   }
+  const expectedSha = suppliedExpectedSha ?? resolveCandidateSha(repositoryRoot);
   let report;
   if (runAudit) {
     const result = await runAudit();
@@ -280,8 +307,17 @@ export async function runCycleGate({ runAudit = null, graphBuilder = buildArchit
       throw cycleGateError("HOST_ENVIRONMENT", `GitNexus cycle check failed with exit ${result.status}: ${result.stderr || result.stdout}`);
     }
   } else {
-    const graph = graphBuilder({ root: repositoryRoot });
-    report = buildArchitectureCycleReport(graph, activeScope);
+    const graph = graphBuilder({
+      root: repositoryRoot,
+      ...(requireVerifiedProvenance ? { ref: expectedSha } : {}),
+    });
+    report = buildArchitectureCycleReport(graph, activeScope, { expectedSha, requireVerifiedProvenance });
+  }
+  if (report.enumeration !== "complete" || (report.completeness && report.completeness !== "COMPLETE") || (report.unresolvedInternalImports ?? 0) > 0) {
+    throw cycleGateError(
+      "INCOMPLETE_GRAPH",
+      `Graphe architectural incomplet (${report.unresolvedInternalImports ?? "unknown"} import(s) interne(s) non résolu(s)); impossible de garantir l'absence de cycles.`,
+    );
   }
   let cycles;
   try {
@@ -331,6 +367,7 @@ async function main() {
         typeOnlyCycles: result.report?.counts?.typeOnly ?? 0,
         testCycles: result.report?.counts?.tests ?? 0,
         unresolvedInternalImports: result.report?.unresolvedInternalImports ?? 0,
+        outOfScopeImports: result.report?.outOfScopeImports ?? 0,
       },
       newFindings: result.comparison.added.length,
       resolvedFindings: result.comparison.stale.length,
@@ -365,7 +402,26 @@ async function main() {
     }
     console.log("PASS: no new runtime cycle and historical cycle baseline is stable.");
   } catch (error) {
-    console.error(`CYCLES_STATUS: ${error instanceof CycleGateError ? error.code : "MALFORMED_REPORT"}`);
+    const code = error instanceof CycleGateError ? error.code : "MALFORMED_REPORT";
+    const evidenceStatus = ["HOST_ENVIRONMENT", "TIMEOUT", "RUNNER_MISSING"].includes(code) ? "BLOCKED" : "FAIL";
+    try {
+      const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
+      writeQualityEvidence({
+        gate: "cycles",
+        scope,
+        candidateSha: resolveCandidateSha(repositoryRoot),
+        status: evidenceStatus,
+        metrics: {},
+        details: {
+          errorCode: code,
+          completeness: code === "INCOMPLETE_GRAPH" ? "PARTIAL_UNRESOLVED_IMPORTS" : "INCOMPLETE",
+          message: error instanceof Error ? error.message : String(error),
+        },
+      });
+    } catch {
+      // Preserve primary failure diagnostic if candidate SHA cannot be resolved.
+    }
+    console.error(`CYCLES_STATUS: ${code}`);
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }

@@ -9,7 +9,30 @@ import { gitExecutable } from "../ci/git-executable.mjs";
 import { createRepositoryView, parseRepositoryRef } from "../checks/repository-view.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
-const sourceExtensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx"];
+const sourceExtensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const outOfScopeAssetExtensions = new Set([
+  ".json",
+  ".css",
+  ".scss",
+  ".sass",
+  ".less",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".svg",
+  ".webp",
+  ".ico",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".eot",
+  ".md",
+  ".mdx",
+  ".txt",
+  ".csv",
+  ".geojson",
+]);
 const ignoredDirectoryNames = new Set([
   ".expo",
   ".next",
@@ -67,7 +90,7 @@ function isSourceFile(filePath) {
 }
 
 function shouldIgnore(filePath) {
-  return filePath.split(path.sep).some((segment) => ignoredDirectoryNames.has(segment));
+  return filePath.split(/[/\\]/).some((segment) => ignoredDirectoryNames.has(segment));
 }
 
 function listSourceFilesFromView(view, root, directory) {
@@ -113,6 +136,24 @@ function resolveInternalImport(surface, importerPath, specifier, { root = reposi
   });
   if (!resolved || !resolved.startsWith(`${surface.root}${path.sep}`) || shouldIgnore(resolved)) return null;
   return resolved;
+}
+
+function isOutOfScopeInternalImport(surface, importerPath, specifier, { root = repositoryRoot, view } = {}) {
+  const aliased = applyAlias(surface, specifier);
+  if (!specifier.startsWith(".") && !aliased) return false;
+  const basePath = aliased ?? path.resolve(path.dirname(importerPath), specifier);
+  const extension = path.extname(basePath).toLowerCase();
+  if (outOfScopeAssetExtensions.has(extension)) return true;
+
+  const candidates = [basePath];
+  for (const ext of sourceExtensions) candidates.push(`${basePath}${ext}`);
+  for (const ext of sourceExtensions) candidates.push(path.join(basePath, `index${ext}`));
+  const resolvedOutsideSurface = candidates.find((candidate) => {
+    const normalized = normalizePath(candidate, root);
+    if (view) return view.isFile(normalized);
+    return fs.existsSync(candidate) && fs.statSync(candidate).isFile();
+  });
+  return Boolean(resolvedOutsideSurface && !resolvedOutsideSurface.startsWith(`${surface.root}${path.sep}`));
 }
 
 function classifyDomain(surface, filePath, root = repositoryRoot) {
@@ -369,6 +410,7 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
   const nodes = [];
   const edges = [];
   const unresolvedInternal = [];
+  const outOfScopeImports = [];
   const filePathsByRelativePath = new Map();
   const surfacesById = new Map(activeSurfaces.map((surface) => [surface.id, surface]));
   for (const surface of activeSurfaces) {
@@ -402,7 +444,13 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
     for (const parsed of parseImports(filePath, sourceText)) {
         const targetPath = resolveInternalImport(surface, filePath, parsed.specifier, { root, view: measurementView });
         if (!targetPath) {
-          if (parsed.specifier.startsWith(".") || parsed.specifier.startsWith("@/")) unresolvedInternal.push({ from: node.path, specifier: parsed.specifier, line: parsed.line });
+          if (parsed.specifier.startsWith(".") || parsed.specifier.startsWith("@/")) {
+            if (isOutOfScopeInternalImport(surface, filePath, parsed.specifier, { root, view: measurementView })) {
+              outOfScopeImports.push({ from: node.path, specifier: parsed.specifier, line: parsed.line });
+            } else {
+              unresolvedInternal.push({ from: node.path, specifier: parsed.specifier, line: parsed.line });
+            }
+          }
           continue;
         }
         const targetRelative = normalizePath(targetPath, root);
@@ -462,6 +510,7 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
       cyclesRuntime: findCycles(nodes, runtimeEdges),
       cyclesAll: findCycles(nodes, edges),
       unresolvedInternal,
+      outOfScopeImports,
     },
     summary: {
       files: nodes.length,
@@ -480,6 +529,7 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
       runtimeCycles: findCycles(nodes, runtimeEdges).length,
       allCycles: findCycles(nodes, edges).length,
       unresolvedInternalImports: unresolvedInternal.length,
+      outOfScopeImports: outOfScopeImports.length,
     },
     domains: summarizeDomains(nodes, edges),
   };

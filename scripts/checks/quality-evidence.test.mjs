@@ -28,7 +28,8 @@ function writeCompleteEvidence(repositoryRoot, { evidenceRoot = "artifacts/quali
       gate,
       candidateSha,
       status: gate === failingGate ? "FAIL" : status,
-      metrics: {},
+      metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
+      details: gate === "cycles" ? { completeness: "COMPLETE" } : undefined,
       baseline: { sourceCommit: baselineSourceCommit },
     });
   }
@@ -113,6 +114,8 @@ test("PASS_WITH_GRACE is an accepted quality result", () => {
     candidateSha: PASS_SHA,
     executed: true,
     status: "PASS_WITH_GRACE",
+    metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
+    details: gate === "cycles" ? { completeness: "COMPLETE" } : undefined,
     baseline: { sourceCommit: PASS_SHA },
   }]));
   const failures = validateQualityEvidence({
@@ -127,7 +130,8 @@ test("PASS_WITH_WARNINGS remains an accepted, visible quality result", () => {
   const evidenceByKey = Object.fromEntries(QUALITY_GATES.map((gate) => [gate, {
     schemaVersion: 1, gate, candidateSha: PASS_SHA, executed: true,
     status: "PASS_WITH_WARNINGS", baseline: { sourceCommit: PASS_SHA },
-    details: { warnings: [{ rationale: "documentary ambiguity" }] },
+    metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
+    details: { warnings: [{ rationale: "documentary ambiguity" }], ...(gate === "cycles" ? { completeness: "COMPLETE" } : {}) },
   }]));
   const failures = validateQualityEvidence({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined });
   assert.deepEqual(failures, []);
@@ -174,6 +178,27 @@ test("SKIPPED_BY_POLICY is rejected when no active policy authorizes it and acce
   );
   const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence } });
   assert.match(summary, /\| cycles \| NOT_RUN \|/);
+});
+
+test("cycles PASS evidence is rejected when completeness is partial or unresolved imports exist", () => {
+  const root = temporaryRepository();
+  try {
+    const partialPath = writeQualityEvidence({
+      repositoryRoot: root,
+      gate: "cycles",
+      candidateSha: PASS_SHA,
+      status: "PASS",
+      metrics: { unresolvedInternalImports: 2 },
+      details: { completeness: "PARTIAL_UNRESOLVED_IMPORTS" },
+      baseline: { sourceCommit: PASS_SHA },
+    });
+    const partialEvidence = JSON.parse(fs.readFileSync(partialPath, "utf8"));
+    const failures = validateQualityEvidenceForGate({ evidence: partialEvidence, candidateSha: PASS_SHA, gitRunner: () => undefined });
+    assert.ok(failures.some((line) => line.includes("completeness is not COMPLETE")));
+    assert.ok(failures.some((line) => line.includes("unresolved or unmeasured internal imports")));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the summary command fails on a FAIL evidence", () => {

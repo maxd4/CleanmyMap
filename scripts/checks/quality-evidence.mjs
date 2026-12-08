@@ -136,6 +136,13 @@ export function validateQualityEvidenceForGate({
     return failures;
   } else if (!QUALITY_EVIDENCE_ACCEPTED_STATUSES.includes(evidence.status)) {
     failures.push(`ratchet status is ${evidence.status}`);
+  } else if (evidence.gate === "cycles") {
+    if (evidence.details?.completeness !== "COMPLETE") {
+      failures.push(`cycles evidence completeness is not COMPLETE (${evidence.details?.completeness ?? "<missing>"})`);
+    }
+    if (!Number.isInteger(evidence.metrics?.unresolvedInternalImports) || evidence.metrics.unresolvedInternalImports > 0) {
+      failures.push(`cycles evidence has unresolved or unmeasured internal imports (${evidence.metrics?.unresolvedInternalImports ?? "<missing>"})`);
+    }
   }
 
   const sourceCommit = evidence.baseline?.sourceCommit;

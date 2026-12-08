@@ -648,9 +648,12 @@ function addDuplication(report, files, domains, candidateGroups) {
 }
 
 function addCycles(report, files, domains, candidateGroups) {
-  if (report.error) return { state: "NOT_MEASURED", status: "FAIL", error: report.error };
+  if (report.error) return { state: "NOT_MEASURED", status: "FAIL", error: report.error, cycles: [] };
   if (report.status === "SKIPPED_BY_POLICY") {
     return { state: "SKIPPED_BY_POLICY", status: report.status, reason: report.reason ?? "contrôle suspendu par la politique du dépôt", cycles: [] };
+  }
+  if (report.status === "FAIL" && report.report && (report.report.enumeration !== "complete" || report.report.completeness === "PARTIAL_UNRESOLVED_IMPORTS")) {
+    return { state: "NOT_MEASURED", status: "FAIL", reason: report.report.completeness ?? "INCOMPLETE_GRAPH", cycles: [] };
   }
   const cycles = [];
   for (const cycle of report.cycleObjects ?? []) {

@@ -161,6 +161,7 @@ test("buildArchitectureCycleReport distingue cycles runtime, auto-imports, type-
 
   const allReport = buildArchitectureCycleReport(graph, "all");
   assert.equal(allReport.status, "cycles_found");
+  assert.equal(allReport.enumeration, "partial");
   assert.equal(allReport.completeness, "PARTIAL_UNRESOLVED_IMPORTS");
   assert.equal(allReport.unresolvedInternalImports, 1);
   assert.deepEqual(allReport.counts, { runtime: 2, typeOnly: 2, tests: 1 });
@@ -171,6 +172,7 @@ test("buildArchitectureCycleReport distingue cycles runtime, auto-imports, type-
 
   const mobileReport = buildArchitectureCycleReport(graph, "mobile");
   assert.equal(mobileReport.status, "clean");
+  assert.equal(mobileReport.enumeration, "complete");
   assert.equal(mobileReport.completeness, "COMPLETE");
   assert.equal(mobileReport.unresolvedInternalImports, 0);
   assert.deepEqual(mobileReport.counts, { runtime: 0, typeOnly: 1, tests: 0 });
@@ -178,6 +180,7 @@ test("buildArchitectureCycleReport distingue cycles runtime, auto-imports, type-
 
   const webReport = buildArchitectureCycleReport(graph, "web");
   assert.equal(webReport.status, "cycles_found");
+  assert.equal(webReport.enumeration, "partial");
   assert.equal(webReport.unresolvedInternalImports, 1);
   assert.deepEqual(webReport.counts, { runtime: 2, typeOnly: 1, tests: 1 });
 });
@@ -203,6 +206,8 @@ test("assertBaselineFresh refuse une baseline pointant sur un ancien moteur gitn
   await assert.rejects(
     () => runCycleGate({
       cyclePolicy: ENABLED_CYCLE_POLICY,
+      expectedSha: "a".repeat(40),
+      requireVerifiedProvenance: false,
       graphBuilder: () => ({
         gitSha: "a".repeat(40),
         provenance: { gitRef: null, measuredSource: "filesystem", verified: false },
@@ -219,4 +224,93 @@ test("assertBaselineFresh refuse une baseline pointant sur un ancien moteur gitn
     }),
     (error) => error.code === "MALFORMED_REPORT" && /malformed or tool mismatch/.test(error.message),
   );
+});
+
+test("runCycleGate refuse un SHA divergent, une provenance non vérifiée et un graphe partiel sans cycle détecté", async () => {
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const validBaseline = {
+    schemaVersion: 1,
+    tool: "architecture-import-graph",
+    toolVersion: "1.0.0",
+    sourceCommit: head,
+    cycles: [],
+  };
+  const shaA = "a".repeat(40);
+  const shaB = "b".repeat(40);
+
+  await assert.rejects(
+    () => runCycleGate({
+      cyclePolicy: ENABLED_CYCLE_POLICY,
+      expectedSha: shaB,
+      baseline: validBaseline,
+      graphBuilder: () => ({
+        gitSha: shaA,
+        provenance: { gitRef: shaA, measuredSource: "git", verified: true },
+        nodes: [{ path: "apps/web/src/a.ts" }],
+        edges: [],
+      }),
+    }),
+    (error) => error.code === "MALFORMED_REPORT" && /divergente/.test(error.message),
+  );
+
+  await assert.rejects(
+    () => runCycleGate({
+      cyclePolicy: ENABLED_CYCLE_POLICY,
+      expectedSha: shaA,
+      requireVerifiedProvenance: true,
+      baseline: validBaseline,
+      graphBuilder: () => ({
+        gitSha: shaA,
+        provenance: { gitRef: null, measuredSource: "filesystem", verified: false },
+        nodes: [{ path: "apps/web/src/a.ts" }],
+        edges: [],
+      }),
+    }),
+    (error) => error.code === "MALFORMED_REPORT" && /non vérifiée/.test(error.message),
+  );
+
+  await assert.rejects(
+    () => runCycleGate({
+      cyclePolicy: ENABLED_CYCLE_POLICY,
+      expectedSha: shaA,
+      requireVerifiedProvenance: true,
+      baseline: validBaseline,
+      graphBuilder: () => ({
+        gitSha: shaA,
+        provenance: { gitRef: shaA, measuredSource: "git", verified: true },
+        summary: { unresolvedInternalImports: 1, outOfScopeImports: 1 },
+        findings: {
+          unresolvedInternal: [{ from: "apps/web/src/a.ts", specifier: "./missing", line: 1 }],
+          outOfScopeImports: [{ from: "apps/web/src/a.ts", specifier: "./data.json", line: 2 }],
+        },
+        nodes: [{ path: "apps/web/src/a.ts" }],
+        edges: [],
+      }),
+    }),
+    (error) => error.code === "INCOMPLETE_GRAPH" && /import\(s\) interne\(s\) non résolu\(s\)/.test(error.message),
+  );
+
+  const outOfScopeClean = await runCycleGate({
+    cyclePolicy: ENABLED_CYCLE_POLICY,
+    expectedSha: shaA,
+    requireVerifiedProvenance: true,
+    baseline: validBaseline,
+    graphBuilder: () => ({
+      gitSha: shaA,
+      provenance: { gitRef: shaA, measuredSource: "git", verified: true },
+      summary: { unresolvedInternalImports: 0, outOfScopeImports: 2 },
+      findings: {
+        unresolvedInternal: [],
+        outOfScopeImports: [
+          { from: "apps/web/src/a.ts", specifier: "./data.json", line: 2 },
+          { from: "apps/web/src/a.ts", specifier: "../../../scripts/tool.mjs", line: 3 },
+        ],
+      },
+      nodes: [{ path: "apps/web/src/a.ts" }],
+      edges: [],
+    }),
+  });
+  assert.equal(outOfScopeClean.gateStatus, "PASS");
+  assert.equal(outOfScopeClean.report.enumeration, "complete");
+  assert.equal(outOfScopeClean.report.outOfScopeImports, 2);
 });

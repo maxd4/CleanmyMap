@@ -201,7 +201,11 @@ function isComplexityResult(result) {
 function isCycleResult(result) {
   return Boolean(result)
     && typeof result.gateStatus === "string"
-    && (result.status === "SKIPPED_BY_POLICY" || (result.baseline && result.report))
+    && (result.status === "SKIPPED_BY_POLICY"
+      || (result.baseline
+        && result.report
+        && result.report.enumeration === "complete"
+        && (!result.report.completeness || result.report.completeness === "COMPLETE")))
     && Array.isArray(result.cycles)
     && Array.isArray(result.cycleObjects)
     && Array.isArray(result.comparison?.added)
