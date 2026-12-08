@@ -47,8 +47,13 @@ function safeTechnicalCode(error: unknown): string {
 }
 
 function safeConstraint(error: unknown): string | undefined {
-  if (!error || typeof error !== "object" || !("constraint" in error)) return undefined;
-  const constraint = (error as { constraint?: unknown }).constraint;
+  if (!error || typeof error !== "object") return undefined;
+  const record = error as { constraint?: unknown; message?: unknown };
+  const direct = typeof record.constraint === "string" ? record.constraint : null;
+  const fromMessage = typeof record.message === "string"
+    ? record.message.match(/constraint\s+["'](personal_ai_[a-z0-9_]{1,60})["']/i)?.[1]
+    : null;
+  const constraint = direct ?? fromMessage;
   return typeof constraint === "string" && /^personal_ai_[a-z0-9_]{1,60}$/.test(constraint) ? constraint : undefined;
 }
 

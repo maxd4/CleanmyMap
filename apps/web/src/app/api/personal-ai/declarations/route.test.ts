@@ -95,7 +95,7 @@ describe("personal AI declarations collection API", () => {
 
   it("logs only operation, step, and technical code when a declaration RPC fails", async () => {
     const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", constraint: "personal_ai_snapshot_size", message: "private declaration value", details: "secret token" } });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: 'new row violates check constraint "personal_ai_snapshot_size"; private declaration value', details: "secret token" } });
     const response = await POST(new Request("https://example.test/api/personal-ai/declarations", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(validDeclaration),
     }));
