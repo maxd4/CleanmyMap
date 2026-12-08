@@ -12,7 +12,7 @@ La gouvernance d'ingénierie et les invariants universels du dépôt s'appliquen
 - Scripts et outillage (`scripts/`) : outillage de validation et audits de qualité
 - Documentation technique (`documentation/`) : contrats CURRENT et politiques de documentation
 
-Ce document synthétise les repères d'environnement sans modifier aucune règle métier ou architecturale.
+Ce document synthétise les repères d'environnement sans modifier aucune règle métier ou architecturale. Les invariants universels (`AGENTS.md` R01–R06) — vérification des consommateurs directs et indirects avant suppression, primauté des invariants sur les métriques, validation selon la surface d'impact transitive, attribution causale des échecs par comparaison, découpage progressif et distinction entre publication et validation CI — s'appliquent intégralement.
 
 ---
 

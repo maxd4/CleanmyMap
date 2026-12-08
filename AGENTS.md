@@ -40,6 +40,27 @@ puis apporter le changement cohérent le plus petit qui le réalise. Ne pas
 prolonger le lot par des corrections périphériques, audits généraux ou refontes
 qui ne sont pas nécessaires au comportement demandé.
 
+Avant toute suppression, internalisation, renommage ou déplacement, vérifier les
+consommateurs directs et indirects : imports dynamiques, ré-exports, workflows
+CI, scripts, registres de gouvernance, baselines, configurations, fixtures, tests,
+références documentaires et contrats publics. L'absence d'import statique ne
+suffit jamais à prouver un code mort; toute suppression inclut la mise à jour
+des références devenues obsolètes.
+
+Une correction d'audit résout la cause réelle du finding sans jamais maquiller
+son diagnostic. Sont notamment interdits : la duplication de constantes,
+formules, identifiants de version ou contrats pour satisfaire un analyseur;
+l'ajout de consommateurs ou de tests artificiels pour rendre un export utilisé;
+le déplacement de dette vers un autre fichier ou une autre catégorie d'audit; et
+l'affaiblissement d'assertions, protections, seuils ou exclusions pour obtenir un
+`PASS`. Un faux positif démontré se traite par réglage ciblé du détecteur ou par
+le mécanisme canonique de justification.
+
+Décomposer les chantiers transversaux volumineux en lots cohérents par
+responsabilité et niveau de risque, en validant progressivement les contrats
+concernés afin d'éviter l'accumulation de centaines de modifications
+insuffisamment vérifiées.
+
 Une demande d'implémentation impose une modification effective du code. Une
 investigation, un plan, la complexité du chantier ou l'identification de
 dépendances ne sont jamais une condition d'arrêt. En cas de difficulté,
@@ -76,11 +97,21 @@ opérationnels de [`documentation/development/validation-execution-guardrails.md
 pour le rattachement au worktree, la sélection effective, les relances et
 l'invalidation des preuves devenues obsolètes.
 
-Choisir les tests et contrôles qui couvrent les fichiers, leurs consommateurs
-directs et le risque du changement. Commencer par la validation ciblée. Élargir
-seulement si un impact partagé ou un résultat l'exige. Réutiliser une preuve
-compatible lorsque le SHA/arbre, les sources, les tests et la configuration
-n'ont pas changé. Ne pas relancer une preuve inchangée.
+Choisir les tests et contrôles à partir de la surface d'impact transitive, des
+responsabilités touchées et des contrats modifiés, et non des seuls fichiers
+édités. Un chantier transversal couvre les contrôles de gouvernance, les contrats
+scientifiques, les tests comportementaux et les parcours E2E concernés.
+Commencer par la validation ciblée et élargir si un impact partagé ou un résultat
+l'exige. Toute modification ultérieure invalide les preuves qui en dépendent;
+réutiliser uniquement les preuves compatibles avec le candidat final lorsque le
+SHA/arbre, les sources, les tests et la configuration n'ont pas changé.
+
+Pour chaque échec pertinent, comparer le candidat à son parent ou à une
+référence compatible afin de distinguer : régression introduite par le lot, défaut
+préexistant, échec d'environnement ou de fixture, ou cause non déterminée. Un
+échec ne peut être déclaré préexistant sans preuve comparative; une hausse du
+nombre d'échecs E2E impose une investigation ciblée sans présumer que tous sont
+imputables au dernier commit.
 
 Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING` ou
 `NOT_RUN`. Leur sens reste distinct : `PASS` est une validation réussie;
@@ -296,8 +327,15 @@ validation non impérative indisponible n'est
 pas une condition de clôture ou de publication. Rapporter uniquement les
 limites réelles qui peuvent changer une décision : statut, cause concrète,
 vérifications effectuées et preuve restante, notamment en CI. Distinguer
-implémentation, commit, push, validation et déploiement; ne jamais annoncer une
-preuve ou un déploiement non observé.
+systématiquement implémentation, commit, publication Git, validation locale,
+validation en CI et déploiement; ne jamais annoncer une preuve ou un déploiement
+non observé, ni déclarer une réussite globale tant que des validations
+nécessaires restent `FAIL`, `PENDING`, `BLOCKED` ou `NOT_RUN`.
+
+Après publication, consulter les résultats CI disponibles pour le SHA publié et
+traiter les régressions démontrées imputables au lot. Ne pas bloquer la
+publication sur les validations complémentaires conformément à R05, sans jamais
+assimiler publication et validation complète.
 
 STOP CONDITION : aucun agent ne suspend un lot uniquement par prudence
 discursive ou parce qu'une validation non impérative est indisponible. Les

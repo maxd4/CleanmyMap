@@ -73,7 +73,12 @@ pourcentage.
 
 ## Dead-code
 
-Ne pas transformer un finding Knip en suppression automatique. Si une revue est requise, respecter les classifications canoniques de `AGENTS.md` :
+Ne pas transformer un finding Knip en suppression automatique. Avant toute
+suppression, internalisation ou déplacement, vérifier consommateurs directs et
+indirects (imports dynamiques, ré-exports, workflows CI, scripts, registres de
+gouvernance, baselines, fixtures, tests, documentation) et mettre à jour toute
+référence obsolète. Si une revue est requise, respecter les classifications
+canoniques de `AGENTS.md` :
 
 ```text
 DELETE_PROVEN
@@ -100,9 +105,18 @@ Traiter uniquement les violations, stale baselines ou deltas réellement signal�
 
 ## Interdictions
 
+- ne pas dupliquer constantes, formules, identifiants de version ou contrats pour
+  satisfaire un analyseur, ni créer de consommateurs ou tests artificiels pour
+  rendre un export utilisé (un faux positif démontré se traite par réglage ciblé
+  du détecteur ou justification canonique) ;
+- ne pas déplacer une dette vers un autre fichier ou une autre catégorie d'audit,
+  ni accumuler des centaines de modifications transversales sans découpage et
+  validation progressive par responsabilité et risque ;
 - ne pas relancer le même moteur hors runner pour fabriquer un second rapport ;
 - ne pas modifier baseline, seuil, grâce, exclusion ou justification pendant un audit read-only ;
 - ne pas transformer les artefacts en nouvelle source de vérité ;
 - garder l'audit borné aux deltas et zones concernés ; `FULL` est réservé à
   une demande explicite d'audit global et ne conditionne pas une fonctionnalité
-  ni une publication Git ordinaire.
+  ni une publication Git ordinaire. Après publication d'un lot d'audit, vérifier
+  les résultats CI du SHA publié et attribuer causalement toute régression par
+  comparaison au parent ou à une référence compatible.

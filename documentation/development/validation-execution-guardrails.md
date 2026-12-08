@@ -59,6 +59,20 @@ preuves rattachées au mauvais contenu.
   d'acceptation, risque démontré ou demande explicite. `FULL` reste réservé à
   une demande explicite et ne doit pas être lancé implicitement.
 
+## Attribution causale et clôture CI
+
+- **Comparaison causale** : pour chaque échec pertinent, comparer le candidat à
+  son parent ou à une référence compatible afin de le classer en régression du
+  lot, défaut préexistant, échec d'environnement/fixture ou cause non
+  déterminée. Ne jamais déclarer un échec préexistant sans preuve comparative;
+  toute hausse du nombre d'échecs E2E impose une investigation ciblée sans
+  imputer automatiquement l'ensemble des échecs au dernier commit.
+- **Clôture factuelle** : distinguer `implémenté`, `committé`, `publié`,
+  `validé localement`, `validé en CI` et `déployé`. Ne jamais annoncer une
+  réussite globale tant que des validations nécessaires restent `FAIL`,
+  `PENDING`, `BLOCKED` ou `NOT_RUN`. Après publication, consulter les résultats CI
+  du SHA publié et corriger les régressions démontrées du lot.
+
 ## Compte rendu
 
 Rattacher chaque résultat au scope, à la source ou au SHA réellement testés.

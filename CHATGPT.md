@@ -123,8 +123,14 @@ automatiquement dans un lot produit.
 
 Identifier l'owner du comportement et réutiliser les modèles, services,
 composants et contrats existants. Séparer UI, transport, métier, autorisation,
-persistance et services externes selon les frontières déjà établies. Ne pas
-ajouter d'abstraction pour satisfaire une métrique.
+persistance et services externes selon les frontières déjà établies. Avant
+toute suppression, internalisation ou déplacement, vérifier consommateurs
+directs et indirects (CI, scripts, registres de gouvernance, baselines,
+fixtures, tests, documentation) et mettre à jour les références obsolètes.
+Ne pas ajouter d'abstraction ou de consommateur artificiel, ni dupliquer des
+constantes, identifiants de version ou contrats pour satisfaire une métrique
+ou un analyseur. Décomposer les chantiers transversaux en lots cohérents par
+responsabilité et risque.
 
 Ne jamais exposer de secrets, contourner AuthN/AuthZ ou RLS, affaiblir une
 protection ou attribuer une identité non vérifiée. Les changements sensibles
@@ -139,14 +145,20 @@ Une question ou un audit read-only n'exige ni artefact permanent ni commit.
 
 ## Validation et compte rendu
 
-Exécuter les validations accessibles, corriger les défauts démontrés et
+Exécuter les validations accessibles selon la surface d'impact transitive,
+invalider toute preuve après modification, corriger les défauts démontrés et
 distinguer `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` selon `AGENTS.md`.
-Une validation non impérative indisponible ne retarde pas le commit ou le push.
-Pour chaque preuve manquante, rapporter son statut, la cause concrète, ce qui a
-été vérifié et la preuve restant à obtenir, notamment en CI. Ne pas transformer
-une absence de preuve en échec présumé ou en succès.
+Comparer tout échec pertinent au parent ou à une référence compatible avant de
+le classer préexistant ou imputable au lot. Une validation non impérative
+indisponible ne retarde pas le commit ou le push, mais aucune réussite globale
+n'est annoncée tant que des contrôles nécessaires restent `FAIL`, `PENDING`,
+`BLOCKED` ou `NOT_RUN`. Après publication, vérifier les résultats CI disponibles
+pour le SHA publié. Pour chaque preuve manquante, rapporter son statut, la cause
+concrète, ce qui a été vérifié et la preuve restant à obtenir, notamment en CI.
+Ne pas transformer une absence de preuve en échec présumé ou en succès.
 
-Rapporter en français, brièvement : résultat, fichiers clés, validations
+Rapporter en français, brièvement : état distinct (implémenté, committé,
+publié, validé localement, validé en CI, déployé), fichiers clés, validations
 exécutées, opérations Git ou distantes effectivement réalisées et limites
 restantes. La réception indépendante après publication n'est décrite que selon
 une source accessible et autoritative. `COMMIT_REVIEW_PROTOCOL.md` n'est pas
