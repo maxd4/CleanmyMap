@@ -9,6 +9,18 @@
 - **Action principale** : `Référencer ma structure` vers [`/partners/onboarding`](../partners-onboarding/partners-onboarding-README.md).
 - **Palette** : fond blanc opaque en thème clair (`annuaire-white-canvas`), onglets et cartes roses (`pink`), accents violets et dorés ; fond sombre opaque préservé en thème sombre.
 
+```capture-plan
+{
+  "sessionProfile": "anonymous",
+  "sessionRequirement": "anonymous-required",
+  "views": [
+    { "id": "default", "kind": "tab", "query": {}, "dom": { "selector": "#annuaire-tab-organization[aria-selected=\"true\"]", "text": "Services publics" } },
+    { "id": "directory", "kind": "tab", "query": { "tab": "directory" }, "dom": { "selector": "#annuaire-tab-directory[aria-selected=\"true\"]", "text": "Annuaire" } },
+    { "id": "map", "kind": "tab", "query": { "tab": "map" }, "dom": { "selector": "#annuaire-tab-map[aria-selected=\"true\"]", "text": "Carte & réseau" } }
+  ]
+}
+```
+
 Cette fiche est l'index contractuel de la page. Elle ne duplique pas les détails de comportement :
 
 - [Présentation détaillée et fonctionnement actuel](./annuaire-presentation-detaillee.md)

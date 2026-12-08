@@ -642,6 +642,10 @@ test("manifest generation remains canonical and captures every eligible view", (
   }
   assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 6);
   assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").captureViews.length, 5);
+  const annuaire = generated.routes.find(({ route }) => route === "/sections/annuaire");
+  assert.deepEqual(annuaire.captureViews.map(({ id }) => id), ["default", "directory", "map"]);
+  assert.ok(annuaire.captureViews.every(({ activeSubview }) => activeSubview?.selector.includes("aria-selected=\"true\"")));
+  assert.deepEqual(annuaire.captureViews.map(({ expectedQuery }) => expectedQuery.tab ?? null), [null, "directory", "map"]);
   assert.ok(generated.routes.find(({ route }) => route === "/sections/elus").sommaireProfiles.includes("max"));
   assert.ok(generated.routes.find(({ route }) => route === "/spogomi/demonstration/cachan").captureViews.some(({ expectedQuery }) => expectedQuery.division === "world_cup"));
   assert.deepEqual(generated.routes.find(({ route }) => route === "/spogomi/mes-evenements").captureViews.map(({ expectedQuery }) => expectedQuery.parcours ?? null), [null, "volunteers", "referees", "organizers"]);

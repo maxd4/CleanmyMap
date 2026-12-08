@@ -563,7 +563,7 @@
     "automatedSurfaces": 72,
     "pureRedirects": 18,
     "genericPatternsWithoutOwner": 1,
-    "expectedCaptureTargets": 274,
+    "expectedCaptureTargets": 276,
     "fixtureBlockedCaptures": 42,
     "compatibilityRendersKept": [
       "/profil"
@@ -2659,6 +2659,28 @@
       "route": "/sections/annuaire",
       "type": "PAGE",
       "viewId": "default",
+      "viewport": "mobile",
+      "sessionProfile": "anonymous",
+      "readiness": "ready-for-authorized-view",
+      "requiredHarnesses": []
+    },
+    {
+      "surface_id": "surface-sections-annuaire-cd6b00484e",
+      "capture_id": "capture-sections-annuaire-directory-1434d13b7d-desktop",
+      "route": "/sections/annuaire?tab=directory",
+      "type": "SUBVIEW",
+      "viewId": "directory",
+      "viewport": "desktop",
+      "sessionProfile": "anonymous",
+      "readiness": "ready-for-authorized-view",
+      "requiredHarnesses": []
+    },
+    {
+      "surface_id": "surface-sections-annuaire-cd6b00484e",
+      "capture_id": "capture-sections-annuaire-directory-1434d13b7d-mobile",
+      "route": "/sections/annuaire?tab=directory",
+      "type": "SUBVIEW",
+      "viewId": "directory",
       "viewport": "mobile",
       "sessionProfile": "anonymous",
       "readiness": "ready-for-authorized-view",
@@ -10646,6 +10668,9 @@
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "- **Palette** : fond blanc opaque en thème clair (`annuaire-white-canvas`), onglets et cartes roses (`pink`), accents violets et dorés ; fond sombre opaque préservé en thème sombre.",
+          "{ \"id\": \"default\", \"kind\": \"tab\", \"query\": {}, \"dom\": { \"selector\": \"#annuaire-tab-organization[aria-selected=\\\"true\\\"]\", \"text\": \"Services publics\" } },",
+          "{ \"id\": \"directory\", \"kind\": \"tab\", \"query\": { \"tab\": \"directory\" }, \"dom\": { \"selector\": \"#annuaire-tab-directory[aria-selected=\\\"true\\\"]\", \"text\": \"Annuaire\" } },",
+          "{ \"id\": \"map\", \"kind\": \"tab\", \"query\": { \"tab\": \"map\" }, \"dom\": { \"selector\": \"#annuaire-tab-map[aria-selected=\\\"true\\\"]\", \"text\": \"Carte & réseau\" } }",
           "- **Sources runtime** : `annuaire-section.tsx`, `annuaire-view-tabs.tsx`, `annuaire-catalog.model.ts`, `annuaire-directory-catalog.tsx`, `annuaire-exploration-view.tsx`, `annuaire-map-canvas.tsx`, `annuaire-map-3d-canvas.tsx`, `annuaire-geo-network.model.ts`, `public-cleanliness-organization.tsx`, `public-entity-details.tsx`, `public-directory-details.tsx`, `use-annuaire-logic.ts`.",
           "Carte & réseau (`map`). Le paramètre `tab` partage la vue et les changements",
           "accessibles. `/sections/actors` redirige en 308 vers `/sections/annuaire?tab=map`.",
@@ -10711,6 +10736,9 @@
           "anchors": [],
           "ownerTabEvidence": [
             "- **Palette** : fond blanc opaque en thème clair (`annuaire-white-canvas`), onglets et cartes roses (`pink`), accents violets et dorés ; fond sombre opaque préservé en thème sombre.",
+            "{ \"id\": \"default\", \"kind\": \"tab\", \"query\": {}, \"dom\": { \"selector\": \"#annuaire-tab-organization[aria-selected=\\\"true\\\"]\", \"text\": \"Services publics\" } },",
+            "{ \"id\": \"directory\", \"kind\": \"tab\", \"query\": { \"tab\": \"directory\" }, \"dom\": { \"selector\": \"#annuaire-tab-directory[aria-selected=\\\"true\\\"]\", \"text\": \"Annuaire\" } },",
+            "{ \"id\": \"map\", \"kind\": \"tab\", \"query\": { \"tab\": \"map\" }, \"dom\": { \"selector\": \"#annuaire-tab-map[aria-selected=\\\"true\\\"]\", \"text\": \"Carte & réseau\" } }",
             "- **Sources runtime** : `annuaire-section.tsx`, `annuaire-view-tabs.tsx`, `annuaire-catalog.model.ts`, `annuaire-directory-catalog.tsx`, `annuaire-exploration-view.tsx`, `annuaire-map-canvas.tsx`, `annuaire-map-3d-canvas.tsx`, `annuaire-geo-network.model.ts`, `public-cleanliness-organization.tsx`, `public-entity-details.tsx`, `public-directory-details.tsx`, `use-annuaire-logic.ts`.",
             "Carte & réseau (`map`). Le paramètre `tab` partage la vue et les changements",
             "accessibles. `/sections/actors` redirige en 308 vers `/sections/annuaire?tab=map`.",
@@ -10721,15 +10749,33 @@
           "views": [
             {
               "id": "default",
-              "kind": "default",
-              "activeSubview": null,
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "#annuaire-tab-organization[aria-selected=\"true\"]",
+                "text": "Services publics"
+              },
               "expectedQuery": {},
+              "expectedAnchor": ""
+            },
+            {
+              "id": "directory",
+              "kind": "tab",
+              "activeSubview": {
+                "selector": "#annuaire-tab-directory[aria-selected=\"true\"]",
+                "text": "Annuaire"
+              },
+              "expectedQuery": {
+                "tab": "directory"
+              },
               "expectedAnchor": ""
             },
             {
               "id": "map",
               "kind": "tab",
-              "activeSubview": null,
+              "activeSubview": {
+                "selector": "#annuaire-tab-map[aria-selected=\"true\"]",
+                "text": "Carte & réseau"
+              },
               "expectedQuery": {
                 "tab": "map"
               },
@@ -10744,13 +10790,41 @@
           "id": "default",
           "capture_id": "capture-sections-annuaire-default-59cba3ecdf",
           "type": "PAGE",
-          "kind": "default",
+          "kind": "tab",
           "route": "/sections/annuaire",
           "sessionProfile": "anonymous",
           "expectedQuery": {},
           "expectedAnchor": "",
           "expectedAccess": "public",
-          "activeSubview": null,
+          "activeSubview": {
+            "selector": "#annuaire-tab-organization[aria-selected=\"true\"]",
+            "text": "Services publics"
+          },
+          "actions": [],
+          "businessRequirements": [],
+          "fixture": {
+            "businessRequirements": [],
+            "status": "ready-for-authorized-view"
+          },
+          "requiredHarnesses": [],
+          "expectedRole": "anonymous"
+        },
+        {
+          "id": "directory",
+          "capture_id": "capture-sections-annuaire-directory-1434d13b7d",
+          "type": "SUBVIEW",
+          "kind": "tab",
+          "route": "/sections/annuaire?tab=directory",
+          "sessionProfile": "anonymous",
+          "expectedQuery": {
+            "tab": "directory"
+          },
+          "expectedAnchor": "",
+          "expectedAccess": "public",
+          "activeSubview": {
+            "selector": "#annuaire-tab-directory[aria-selected=\"true\"]",
+            "text": "Annuaire"
+          },
           "actions": [],
           "businessRequirements": [],
           "fixture": {
@@ -10772,7 +10846,10 @@
           },
           "expectedAnchor": "",
           "expectedAccess": "public",
-          "activeSubview": null,
+          "activeSubview": {
+            "selector": "#annuaire-tab-map[aria-selected=\"true\"]",
+            "text": "Carte & réseau"
+          },
           "actions": [],
           "businessRequirements": [],
           "fixture": {
