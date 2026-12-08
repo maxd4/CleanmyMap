@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuthenticatedAccess: vi.fn(),
@@ -53,6 +53,8 @@ beforeEach(() => {
   mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("personal AI declarations collection API", () => {
   it("returns private no-store 401 without creating a Supabase client", async () => {
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401, error: "Unauthorized" });
@@ -89,6 +91,20 @@ describe("personal AI declarations collection API", () => {
     expect(JSON.parse(persisted.p_factor_version as string)).toHaveProperty("applied");
     expect(JSON.stringify(persisted)).not.toMatch(/prompt|conversation/i);
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("logs only operation, step, and technical code when a declaration RPC fails", async () => {
+    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "private declaration value", details: "secret token" } });
+    const response = await POST(new Request("https://example.test/api/personal-ai/declarations", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(validDeclaration),
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Enregistrement indisponible" });
+    expect(diagnostic).toHaveBeenCalledWith("[personal-ai] storage operation failed", {
+      operation: "save_declaration", step: "service_role_rpc", code: "23514",
+    });
+    expect(JSON.stringify(diagnostic.mock.calls)).not.toMatch(/private declaration value|secret token|clerk-owner-a/);
   });
 
   it("saves a quick chatbot scenario through the private owner RPC without tokenizing the activity", async () => {

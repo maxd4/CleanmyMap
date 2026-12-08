@@ -33,6 +33,19 @@ export class PersonalAiImportedDeclarationEditError extends Error {
   }
 }
 
+export class PersonalAiStorageOperationError extends Error {
+  constructor(readonly operation: string, readonly step: string, readonly technicalCode: string) {
+    super("Personal AI storage operation failed");
+    this.name = "PersonalAiStorageOperationError";
+  }
+}
+
+function safeTechnicalCode(error: unknown): string {
+  if (!error || typeof error !== "object" || !("code" in error)) return "UNCLASSIFIED";
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && /^[A-Z0-9_]{2,24}$/.test(code) ? code : "UNCLASSIFIED";
+}
+
 function assertNoPersonalAiOverlap(error: { code?: string } | null): void {
   if (error?.code === "23P01") throw new PersonalAiActivityOverlapError();
   if (error?.code === "42501") throw new PersonalAiDeclarationNotFoundError();
@@ -75,39 +88,64 @@ function requirePersistableQuickPeriod(declaration: Awaited<ReturnType<typeof pa
 }
 
 export async function listPersonalAiDeclarations(params: { userId: string; limit: number; offset: number }) {
-  const client = await requireSupabaseClerkRlsClient();
-  const { data, error } = await client.from("personal_ai_declarations")
-    .select("*")
-    .eq("owner_clerk_id", params.userId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: true })
-    .range(params.offset, params.offset + params.limit);
-  if (error) throw error;
-  const rows = data ?? [];
-  const hasMore = rows.length > params.limit;
-  return { items: rows.slice(0, params.limit).map((row) => projectPersonalAiRow(row)), hasMore };
+  let step = "create_rls_client";
+  try {
+    const client = await requireSupabaseClerkRlsClient();
+    step = "rls_select";
+    const { data, error } = await client.from("personal_ai_declarations")
+      .select("*")
+      .eq("owner_clerk_id", params.userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(params.offset, params.offset + params.limit);
+    if (error) throw error;
+    step = "project_rows";
+    const rows = data ?? [];
+    const hasMore = rows.length > params.limit;
+    return { items: rows.slice(0, params.limit).map((row) => projectPersonalAiRow(row)), hasMore };
+  } catch (error) {
+    if (error instanceof PersonalAiStorageOperationError) throw error;
+    throw new PersonalAiStorageOperationError("list_declarations", step, safeTechnicalCode(error));
+  }
 }
 
 export async function createPersonalAiDeclaration(userId: string, draft: unknown) {
-  const declaration = parsePersonalAiDeclaration(draft);
-  requirePersistableQuickPeriod(declaration);
-  const calculated = calculatePersonalAiDeclaration(declaration);
-  const stored = declarationForStorage(declaration);
-  const { data, error } = await getSupabaseAdminClient().rpc("save_personal_ai_declaration_for_owner", {
-    p_owner_clerk_id: userId,
-    p_id: null,
-    p_declaration: stored.declaration,
-    p_quick_scenario: stored.quickScenario,
-    p_snapshot: calculated.snapshot,
-    p_methodology_version: calculated.methodologyVersion,
-    p_factor_version: calculated.factorVersion,
-    p_status: null,
-  });
-  assertNoPersonalAiOverlap(error);
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) throw new Error("La déclaration n'a pas été retournée par le stockage privé");
-  return projectPersonalAiRow(row as Record<string, unknown>);
+  let step = "parse_declaration";
+  try {
+    const declaration = parsePersonalAiDeclaration(draft);
+    requirePersistableQuickPeriod(declaration);
+    step = "calculate_snapshot";
+    const calculated = calculatePersonalAiDeclaration(declaration);
+    const stored = declarationForStorage(declaration);
+    step = "service_role_rpc";
+    const result = await getSupabaseAdminClient().rpc("save_personal_ai_declaration_for_owner", {
+      p_owner_clerk_id: userId,
+      p_id: null,
+      p_declaration: stored.declaration,
+      p_quick_scenario: stored.quickScenario,
+      p_snapshot: calculated.snapshot,
+      p_methodology_version: calculated.methodologyVersion,
+      p_factor_version: calculated.factorVersion,
+      p_status: null,
+    });
+    const { data, error } = result;
+    try { assertNoPersonalAiOverlap(error); }
+    catch (cause) {
+      if (cause instanceof PersonalAiDeclarationNotFoundError) {
+        throw new PersonalAiStorageOperationError("save_declaration", "service_role_rpc", safeTechnicalCode(error));
+      }
+      throw cause;
+    }
+    if (error) throw new PersonalAiStorageOperationError("save_declaration", "service_role_rpc", safeTechnicalCode(error));
+    step = "rpc_readback";
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new PersonalAiStorageOperationError("save_declaration", step, "EMPTY_RESULT");
+    step = "project_response";
+    return projectPersonalAiRow(row as Record<string, unknown>);
+  } catch (error) {
+    if (error instanceof PersonalAiDeclarationInputError || error instanceof PersonalAiActivityOverlapError || error instanceof PersonalAiStorageOperationError) throw error;
+    throw new PersonalAiStorageOperationError("save_declaration", step, safeTechnicalCode(error));
+  }
 }
 
 const updateSchema = z.object({

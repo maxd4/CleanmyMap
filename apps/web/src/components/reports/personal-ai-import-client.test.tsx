@@ -165,6 +165,7 @@ describe("PersonalAiImportClient", () => {
     await mount();
     await upload(new File(["fixture"], "usage.json", { type: "application/json" }));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Les déclarations existantes n'ont pas pu être vérifiées");
+    expect(container.textContent).not.toContain("Confirmer");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/api/personal-ai/declarations?");
   });
