@@ -513,6 +513,7 @@ export type ActionListResponse = {
   status: "ok";
   count: number;
   items: ActionListItem[];
+  isTruncated?: boolean;
   partialSource?: boolean;
   sourceHealth?: {
     partial: boolean;

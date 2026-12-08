@@ -145,7 +145,7 @@ export function ActorsActivityGrid({
                       { label: "Actions", value: card.actions },
                       {
                         label: fr ? "Qualité des actions" : "Action quality",
-                        value: `${card.avgActionQuality}%`,
+                        value: card.avgActionQuality === null ? (fr ? "Indisponible" : "Unavailable") : `${card.avgActionQuality}%`,
                       },
                     ].map((stat) => (
                       <div

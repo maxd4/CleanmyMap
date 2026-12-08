@@ -4,48 +4,33 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import { fetchActions, fetchMapActions } from "@/lib/actions/http";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
-import { SectionShell } from "@/components/sections/rubriques/shared";
-import { Users } from "lucide-react";
-import type {
-  PublicSectionActionListResponse,
-  PublicSectionInitialData,
-  PublicSectionMapResponse,
-} from "@/lib/sections/public-section-snapshot-contract";
-import type { ActionListItem } from "@/lib/actions/types";
+import { CmmFeedback } from "@/components/ui/cmm-feedback";
+import type { ActionListResponse, ActionMapResponse } from "@/lib/actions/types";
+import { extractArea } from "@/lib/community/engagement.helpers";
 import { buildActorActivityCards } from "@/lib/community/engagement";
+import { isActionDateInFuture } from "@/lib/actions/temporal";
 import { ActorsActivityGrid, ActorsHotspotsCard } from "./actors-section-view";
 
-function extractArea(label: string): string {
-  const normalized = label.toLowerCase();
-  const matched = normalized.match(/\b([1-9]|1[0-9]|20)(?:eme|er|e)?\b/);
-  if (!matched) {
-    return "Hors arrondissement";
-  }
-  return `${matched[1]}e`;
-}
+const ACTION_LIST_LIMIT = 200;
+const MAP_ACTION_LIMIT = 220;
 
-export function ActorsSection({
-  initialData,
-}: {
-  initialData?: PublicSectionInitialData["actors"];
-}) {
+export function ActorsSection() {
   const { locale } = useSitePreferences();
   const fr = locale === "fr";
   
-  const { data: mapData, isLoading: mapLoading } = useSWR<PublicSectionMapResponse>(
+  const { data: mapData, isLoading: mapLoading, error: mapError } = useSWR<ActionMapResponse>(
     ["section-actors-map"],
-    () => fetchMapActions({ limit: 220, days: 365, status: "approved" }),
-    { fallbackData: initialData?.map ?? undefined },
+    () => fetchMapActions({ limit: MAP_ACTION_LIMIT, days: 365, status: "approved", types: "action" }),
   );
-  const { data: actionsData, isLoading: actionsLoading } = useSWR<PublicSectionActionListResponse>(
+  const { data: actionsData, isLoading: actionsLoading, error: actionsError } = useSWR<ActionListResponse>(
     ["section-actors-actions"],
-    () => fetchActions({ status: "approved", limit: 250 }),
-    { fallbackData: initialData?.actions ?? undefined },
+    () => fetchActions({ status: "approved", limit: ACTION_LIST_LIMIT, days: 365, types: "action" }),
   );
 
   const hotspots = useMemo(() => {
     const byArea = new Map<string, number>();
     for (const item of mapData?.items ?? []) {
+      if ((item.record_type && item.record_type !== "action") || isActionDateInFuture(item.action_date)) continue;
       const area = extractArea(item.location_label ?? "");
       byArea.set(area, (byArea.get(area) ?? 0) + 1);
     }
@@ -53,42 +38,30 @@ export function ActorsSection({
   }, [mapData?.items]);
 
   const actorActivityCards = useMemo(() => {
-    const items: ActionListItem[] = (actionsData?.items ?? []).map((item) => ({
-      id: item.id,
-      created_at: item.created_at,
-      actor_name: item.actor_name,
-      association_name: null,
-      organizer_type: null,
-      action_date: item.action_date,
-      location_label: item.location_label,
-      latitude: item.contract?.geometry.coordinates[0]?.[1] ?? null,
-      longitude: item.contract?.geometry.coordinates[0]?.[0] ?? null,
-      waste_kg: item.waste_kg,
-      cigarette_butts: item.cigarette_butts,
-      volunteers_count: item.volunteers_count,
-      duration_minutes: item.duration_minutes,
-      notes: null,
-      status: "approved",
-      contract: undefined,
-      source: item.source,
-    }));
+    const items = (actionsData?.items ?? []).filter((item) =>
+      item.contract?.type === "action" && !isActionDateInFuture(item.action_date),
+    );
     return buildActorActivityCards(items);
   }, [actionsData?.items]);
 
   return (
-    <SectionShell
-      id="actors"
-      title={fr ? "Activité des acteurs" : "Actors activity"}
-      subtitle={fr
-        ? "Synthèse des actions enregistrées, des zones observées et de la qualité des déclarations."
-        : "Summary of recorded actions, observed areas and declaration quality."}
-      icon={Users}
-      gradient="from-indigo-500/20 via-sky-500/10 to-transparent"
-    >
+    <section id="actors" aria-labelledby="actor-activity-title" className="space-y-4">
+      <h2 id="actor-activity-title" className="text-xl font-bold cmm-text-primary">
+        {fr ? "Activité des acteurs" : "Actors activity"}
+      </h2>
+      <p className="text-sm cmm-text-secondary">
+        {fr ? "Activité issue des actions publiques observées au cours des 12 derniers mois. Agrégats non exhaustifs : jusqu’à 200 actions pour les fiches et 220 points pour les zones." : "Activity from public actions observed in the last 12 months. Aggregates are not exhaustive: up to 200 actions for profiles and 220 map points for areas."}
+      </p>
+      {(mapLoading || actionsLoading) && <CmmFeedback title={fr ? "Chargement de l’activité" : "Loading activity"}>{fr ? "Les agrégats sont en cours de chargement." : "Activity aggregates are loading."}</CmmFeedback>}
+      {mapError && !mapData && <CmmFeedback tone="error" title={fr ? "Zones indisponibles" : "Areas unavailable"}>{fr ? "Impossible de charger les actions cartographiques." : "Map actions could not be loaded."}</CmmFeedback>}
+      {actionsError && !actionsData && <CmmFeedback tone="error" title={fr ? "Acteurs indisponibles" : "Actors unavailable"}>{fr ? "Impossible de charger les actions observées." : "Observed actions could not be loaded."}</CmmFeedback>}
+      {(mapError && mapData || actionsError && actionsData) && <CmmFeedback tone="warning" title={fr ? "Données périmées" : "Stale data"}>{fr ? "Les données en cache sont affichées après l’échec de leur actualisation." : "Cached data is shown because refresh failed."}</CmmFeedback>}
+      {(mapData?.partialSource || mapData?.sourceHealth?.partial || actionsData?.partialSource || actionsData?.sourceHealth?.partial) && <CmmFeedback tone="warning" title={fr ? "Sources partielles" : "Partial sources"}>{fr ? "Une ou plusieurs sources d’activité sont indisponibles; les agrégats peuvent être incomplets." : "One or more activity sources are unavailable; aggregates may be incomplete."}</CmmFeedback>}
+      {(mapData?.isTruncated || actionsData?.isTruncated) && <CmmFeedback tone="warning" title={fr ? "Résultats tronqués" : "Truncated results"}>{fr ? "Les limites de résultats sont atteintes; ces agrégats ne sont pas exhaustifs." : "Result limits were reached; these aggregates are not exhaustive."}</CmmFeedback>}
       <div className="grid grid-cols-1 items-start gap-[var(--cmm-section-gap)] lg:grid-cols-[1fr_2fr]">
-        <ActorsHotspotsCard fr={fr} loading={mapLoading} hotspots={hotspots} />
-        <ActorsActivityGrid fr={fr} loading={actionsLoading} cards={actorActivityCards} />
+        {mapData && <ActorsHotspotsCard fr={fr} loading={mapLoading} hotspots={hotspots} />}
+        {actionsData && <ActorsActivityGrid fr={fr} loading={actionsLoading} cards={actorActivityCards} />}
       </div>
-    </SectionShell>
+    </section>
   );
 }

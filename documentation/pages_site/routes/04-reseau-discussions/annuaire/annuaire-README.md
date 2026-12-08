@@ -36,13 +36,17 @@ locaux alimentent l'historique navigateur. Les anciennes ancres réseau restent
 accessibles. `/sections/actors` redirige en 308 vers `/sections/annuaire?tab=map`.
 La consultation reste publique ; le référencement partenaire conserve son parcours.
 
-Carte & réseau monte également `ActorsSection`, avec les lectures Actions
-existantes (liste limitée à 200 entrées, carte limitée à 220 points sur 365 jours).
-Ces agrégats ne sont ni exhaustifs ni un catalogue de partenaires. Une attribution
+Carte & réseau monte également `ActorsSection`, avec deux fenêtres d'observation
+distinctes sur les actions approuvées : jusqu'à 200 actions dans la liste sur les
+12 derniers mois et jusqu'à 220 points cartographiques sur 365 jours. Les actions
+futures et les autres types d'entités sont exclus. Les agrégats sont non exhaustifs;
+les limites atteintes, les sources partielles et les erreurs avec cache sont signalées.
+Une panne sans données affiche l'indisponibilité, jamais un état vide. Une attribution
 `actor_name` n'est jamais rapprochée par nom d'une fiche Annuaire, et ne démontre
 ni un statut de partenaire ni des permissions. La lecture initiale SSR spécifique
 à l'ancienne page Actors est supprimée ; aucun chargement d'activité pour les
-onglets inactifs. Une erreur ou une source partielle est signalée.
+onglets inactifs. La qualité affichée reprend exclusivement le score canonique de
+l'API ; si ce score manque, elle reste indiquée comme indisponible.
 
 ## Contrat résumé
 

@@ -83,4 +83,23 @@ describe("public action map classification hydration", () => {
 
     expect(items.map((item) => item.id)).toEqual(["company"]);
   });
+
+  it("restricts the direct RPC fallback to observed action entities when requested", () => {
+    const contracts = mapFeedRowsToPublicContracts([
+      row({ id: "action", entity_type: "action" }),
+      row({ id: "spot", entity_type: "spot" }),
+      row({ id: "clean-place", entity_type: "clean_place" }),
+    ]);
+    const items = buildMapResponseItems({
+      remoteContracts: contracts,
+      scope: { kind: "global", value: null },
+      types: ["action"],
+      pollutionScoreReferences: null,
+      impact: null,
+      qualityMin: null,
+      contextFilter: "all",
+      limit: 20,
+    });
+    expect(items.map((item) => item.id)).toEqual(["action"]);
+  });
 });

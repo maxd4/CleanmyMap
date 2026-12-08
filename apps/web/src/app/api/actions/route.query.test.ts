@@ -109,6 +109,20 @@ describe("api/actions query resolution and projections", () => {
     expect(payload.items).toEqual([{ id: "kept", quality_grade: "A", to_fix_priority: false, impact_level: "fort" }]);
   });
 
+  it("reports action list truncation only when matching rows exceed the requested cap", async () => {
+    const { buildActionsRoutePayload, resolveActionListQuery } = await import("./route.query");
+    const query = resolveActionListQuery(new URL("http://localhost/api/actions?limit=1"));
+    fetchUnifiedActionContractsMock.mockResolvedValue({ items: [{ id: "one" }, { id: "two" }], isTruncated: false, sourceHealth: { partial: false } });
+    filterActionContractsByScopeMock.mockImplementation((items: unknown[]) => items);
+    buildActionInsightsMock.mockReturnValue({});
+    const payload = await buildActionsRoutePayload(query, (contract: { id: string }) => ({ id: contract.id }) as never);
+    expect(payload).toMatchObject({ count: 1, isTruncated: true });
+
+    fetchUnifiedActionContractsMock.mockResolvedValue({ items: [{ id: "one" }], isTruncated: false, sourceHealth: { partial: false } });
+    const exactPayload = await buildActionsRoutePayload(query, (contract: { id: string }) => ({ id: contract.id }) as never);
+    expect(exactPayload.isTruncated).toBe(false);
+  });
+
   it("covers deterministic type ordering and association scope fallbacks", async () => {
     const { buildActionsRoutePayload, resolveActionListQuery } = await import("./route.query");
     const ascending = resolveActionListQuery(new URL("http://localhost/api/actions?types=action,spot"));

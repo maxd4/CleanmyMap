@@ -194,7 +194,7 @@ describe("buildActorActivityCards", () => {
       zone: "10e",
       actions: 2,
     });
-    expect(cards[0]?.avgActionQuality).toEqual(expect.any(Number));
+    expect(cards[0]?.avgActionQuality).toBeNull();
     expect(cards[0]).not.toHaveProperty("role");
     expect(cards[0]).not.toHaveProperty("capacity");
     expect(cards[0]).not.toHaveProperty("nextAction");

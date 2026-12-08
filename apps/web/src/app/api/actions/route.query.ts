@@ -204,17 +204,18 @@ export async function buildActionsRoutePayload(
         : query.reportQuery.scopeValue,
   };
   const now = new Date();
-  const items = filterActionContractsByScope(result.items, scope)
+  const filteredItems = filterActionContractsByScope(result.items, scope)
     .filter((contract) => !query.futureOnly || isFutureActionContract(contract))
     .map((contract) => toListItem(contract, buildActionInsights(contract, now)))
-    .filter((item) => matchesListFilters(item, query))
-    .slice(0, query.limit);
+    .filter((item) => matchesListFilters(item, query));
+  const items = filteredItems.slice(0, query.limit);
 
   return {
     status: "ok" as const,
     source: "unified_actions" as const,
     count: items.length,
     items,
+    isTruncated: result.isTruncated || filteredItems.length > query.limit,
     sourceHealth: result.sourceHealth,
     partialSource: result.sourceHealth.partial,
   };

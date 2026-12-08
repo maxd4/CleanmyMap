@@ -107,7 +107,7 @@ function buildMapResponse(
 export async function loadPublicSectionInitialData(
   sectionId: string,
 ): Promise<PublicSectionInitialData | undefined> {
-  if (sectionId !== "recycling" && sectionId !== "climate" && sectionId !== "actors") {
+  if (sectionId !== "recycling" && sectionId !== "climate") {
     return undefined;
   }
 
@@ -143,10 +143,6 @@ export async function loadPublicSectionInitialData(
 
     if (sectionId === "climate") {
       return { climate: { actions } };
-    }
-
-    if (sectionId === "actors") {
-      return { actors: { actions, map } };
     }
 
     return {

@@ -116,6 +116,7 @@ export function buildActorActivityCards(actions: ActionListItem[]): ActorActivit
     {
       actions: number;
       qualitySum: number;
+      qualityCount: number;
       zoneCounts: Map<string, number>;
     }
   >();
@@ -125,24 +126,30 @@ export function buildActorActivityCards(actions: ActionListItem[]): ActorActivit
     if (!actor) {
       continue;
     }
-    const quality = evaluateActionQuality(item);
+    const quality = typeof item.quality_score === "number" && Number.isFinite(item.quality_score)
+      ? item.quality_score
+      : null;
     const zone = extractArea(
       item.location_label || item.contract?.location.label || "",
     );
     const row = grouped.get(actor) ?? {
       actions: 0,
       qualitySum: 0,
+      qualityCount: 0,
       zoneCounts: new Map<string, number>(),
     };
     row.actions += 1;
-    row.qualitySum += quality.score;
+    if (quality !== null) {
+      row.qualitySum += quality;
+      row.qualityCount += 1;
+    }
     row.zoneCounts.set(zone, (row.zoneCounts.get(zone) ?? 0) + 1);
     grouped.set(actor, row);
   }
 
   return [...grouped.entries()]
     .map(([actor, row]) => {
-      const avgQuality = row.actions > 0 ? row.qualitySum / row.actions : 0;
+      const avgQuality = row.qualityCount > 0 ? round1(row.qualitySum / row.qualityCount) : null;
       const zone =
         [...row.zoneCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
         "Hors arrondissement";
@@ -150,9 +157,9 @@ export function buildActorActivityCards(actions: ActionListItem[]): ActorActivit
         actor,
         zone,
         actions: row.actions,
-        avgActionQuality: round1(avgQuality),
+        avgActionQuality: avgQuality,
       };
     })
-    .sort((a, b) => b.actions - a.actions || b.avgActionQuality - a.avgActionQuality)
+    .sort((a, b) => b.actions - a.actions || (b.avgActionQuality ?? -1) - (a.avgActionQuality ?? -1))
     .slice(0, 12);
 }

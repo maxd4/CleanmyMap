@@ -87,8 +87,4 @@ export type PublicSectionInitialData = {
   climate?: {
     actions: PublicSectionActionListResponse | null;
   };
-  actors?: {
-    actions: PublicSectionActionListResponse | null;
-    map: PublicSectionMapResponse | null;
-  };
 };

@@ -24,5 +24,5 @@ export type ActorActivityCard = {
   actor: string;
   zone: string;
   actions: number;
-  avgActionQuality: number;
+  avgActionQuality: number | null;
 };
