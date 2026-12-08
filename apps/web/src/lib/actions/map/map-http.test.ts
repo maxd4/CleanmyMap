@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcMock = vi.hoisted(() => vi.fn());
-const fetchActionRowsMock = vi.hoisted(() => vi.fn());
+const fetchPublicCompletedActionIdsMock = vi.hoisted(() => vi.fn());
 const getSupabaseBrowserClientMock = vi.hoisted(() => vi.fn(() => ({ rpc: rpcMock })));
 
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: getSupabaseBrowserClientMock }));
-vi.mock("../persistence/queries", () => ({ fetchActionRows: fetchActionRowsMock }));
+vi.mock("../persistence/queries", () => ({ fetchPublicCompletedActionIds: fetchPublicCompletedActionIdsMock }));
 vi.mock("../pollution/pollution-score-references", () => ({
   fetchActionPollutionScoreReferences: vi.fn().mockResolvedValue(null),
 }));
@@ -64,7 +64,7 @@ describe("fetchMapActions observed-only contract", () => {
       data: [feedRow("completed"), feedRow("same-day-pre-action"), feedRow("past-pre-action")],
       error: null,
     });
-    fetchActionRowsMock.mockResolvedValue([{ id: "completed", action_phase: "post_action_complete" }]);
+    fetchPublicCompletedActionIdsMock.mockResolvedValue(["completed"]);
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -72,12 +72,10 @@ describe("fetchMapActions observed-only contract", () => {
   it("uses the canonical completed-action query to filter the direct RPC fallback", async () => {
     const response = await fetchMapActions({ observedOnly: true, limit: 220, days: 365, types: "action" });
 
-    expect(fetchActionRowsMock).toHaveBeenCalledWith(
+    expect(fetchPublicCompletedActionIdsMock).toHaveBeenCalledWith(
       { rpc: rpcMock },
       expect.objectContaining({
         actionIds: ["completed", "same-day-pre-action", "past-pre-action"],
-        status: "approved",
-        requirePublicCompletedActions: true,
         floorDate: expect.any(String),
       }),
     );
@@ -104,6 +102,22 @@ describe("fetchMapActions observed-only contract", () => {
 
     expect(generalMap.items.map((item) => item.id)).toEqual(["completed", "future"]);
     expect(activityMap.items.map((item) => item.id)).toEqual(["completed"]);
-    expect(fetchActionRowsMock).not.toHaveBeenCalled();
+    expect(fetchPublicCompletedActionIdsMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the activity fallback empty when Supabase returns no eligible identifiers", async () => {
+    fetchPublicCompletedActionIdsMock.mockResolvedValue([]);
+
+    const response = await fetchMapActions({ observedOnly: true, limit: 220, days: 365, types: "action" });
+
+    expect(response.items).toEqual([]);
+    expect(fetchPublicCompletedActionIdsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces eligibility query failures instead of reporting a false empty activity state", async () => {
+    fetchPublicCompletedActionIdsMock.mockRejectedValue(new Error("eligibility lookup failed"));
+
+    await expect(fetchMapActions({ observedOnly: true, limit: 220, days: 365, types: "action" }))
+      .rejects.toThrow("eligibility lookup failed");
   });
 });

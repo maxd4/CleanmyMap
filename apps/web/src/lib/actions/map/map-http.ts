@@ -7,7 +7,7 @@ import type { ActionContextFilter } from "@/lib/actions/action-context";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import type { ReportScopeKind } from "@/lib/reports/scope";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { fetchActionRows } from "../persistence/queries";
+import { fetchPublicCompletedActionIds } from "../persistence/queries";
 import { AppError } from "@/lib/errors/app-errors";
 import { fetchActionPollutionScoreReferences } from "../pollution/pollution-score-references";
 import type { PollutionScoreReferences } from "../pollution/pollution-score";
@@ -162,14 +162,10 @@ export async function fetchMapActions(
     ? mapFeedRowsToPublicContracts(rpcPayload.data as ActionsMapFeedRow[])
     : [];
   const eligibleActionIds = params.observedOnly
-    ? new Set((await fetchActionRows(getSupabaseBrowserClient(), {
+    ? new Set(await fetchPublicCompletedActionIds(getSupabaseBrowserClient(), {
       actionIds: remoteContracts.filter((contract) => contract.source === "actions" && contract.type === "action").map((contract) => contract.id),
-      limit: null,
-      status: "approved",
       floorDate: config.floorDate ?? undefined,
-      requireCoordinates: false,
-      requirePublicCompletedActions: true,
-    })).filter((action) => action.action_phase === "post_action_complete").map((action) => action.id))
+    }))
     : null;
   const eligibleRemoteContracts = eligibleActionIds
     ? remoteContracts.filter((contract) => eligibleActionIds.has(contract.id))

@@ -98,6 +98,7 @@ function buildActionListQuery(
   params: ActionListParams,
   selectFields: string,
   pageRange?: { from: number; to: number },
+  policyFields: string = selectFields,
 ) {
   let nextQuery = query
     .select(selectFields)
@@ -116,18 +117,18 @@ function buildActionListQuery(
     nextQuery = nextQuery.eq("department_code", params.departmentCode);
   }
 
-  if (selectFields.includes("moderation_visibility")) {
+  if (policyFields.includes("moderation_visibility")) {
     nextQuery = nextQuery.eq("moderation_visibility", "visible");
   }
-  if (!params.includePrivateActions && selectFields.includes("review_state")) {
+  if (!params.includePrivateActions && policyFields.includes("review_state")) {
     nextQuery = nextQuery.or("review_state.is.null,review_state.in.(not_required,approved)");
   }
-  if (!params.includePrivateActions && selectFields.includes("access_mode")) {
+  if (!params.includePrivateActions && policyFields.includes("access_mode")) {
     nextQuery = nextQuery.eq("access_mode", "public");
   }
 
   // Public approved reads must never expose an unclassified/private pre-action.
-  nextQuery = applyActionStatusFilter(nextQuery, params, selectFields);
+  nextQuery = applyActionStatusFilter(nextQuery, params, policyFields);
   if (params.floorDate) {
     nextQuery = nextQuery.gte("action_date", params.floorDate);
   }
@@ -227,6 +228,38 @@ export async function fetchActionRows(
         : normalized;
     }
   }
+}
+
+/**
+ * Read only the identifiers of public, published, completed actions observed
+ * in the requested date window. Filtering stays in Supabase; the browser never
+ * receives private, preparation, or moderation columns for this eligibility
+ * check.
+ */
+export async function fetchPublicCompletedActionIds(
+  supabase: SupabaseClient,
+  params: { actionIds: string[]; floorDate?: string },
+): Promise<string[]> {
+  if (params.actionIds.length === 0) return [];
+
+  const rows = await runActionQuery<Pick<ActionRow, "id">>(supabase, (query) =>
+    buildActionListQuery(
+      query,
+      {
+        actionIds: params.actionIds,
+        limit: params.actionIds.length,
+        status: "approved",
+        floorDate: params.floorDate,
+        requireCoordinates: false,
+        requirePublicCompletedActions: true,
+      },
+      "id",
+      undefined,
+      ACTION_SELECT_FIELDS_WITH_PHASE,
+    ),
+  );
+
+  return rows.map(({ id }) => id);
 }
 
 export async function fetchActionRowById(
