@@ -597,3 +597,32 @@ et conserve uniquement ces JSON compacts pendant trois jours. Les rapports
 bruts temporaires de jscpd restent supprimés par leur owner et ne sont pas
 publiés systématiquement. Les gates restent indépendants : la production de
 l'évidence et du résumé ne neutralise jamais leur code de sortie bloquant.
+
+### Protocole des campagnes de correction d'audits
+
+Ce protocole s'applique à tous les audits sans dupliquer les règles racine ni
+imposer une validation exhaustive disproportionnée :
+
+- **Avant chaque lot** : identifier le SHA courant et la provenance des
+  rapports ; vérifier que les findings historiques sont toujours présents ;
+  distinguer findings actifs, résolus, justifiés, informatifs, périmés et non
+  mesurés ; croiser les audits pour regrouper les problèmes partageant une cause
+  racine ; identifier invariants métier, propriétaires canoniques, dépendances
+  et tests concernés.
+- **Pendant le lot** : corriger par responsabilité cohérente plutôt que par
+  ordre arbitraire des findings ; éviter les modifications concurrentes sur des
+  contrats communs dans le workflow `MAIN-ONLY / MULTI-WRITER COORDONNÉ` ;
+  valider progressivement de façon proportionnée et publier les lots
+  indépendants conformes ; interdire les remplacements automatisés massifs sans
+  vérification locale ; préserver les corrections acquises et éviter les
+  campagnes redondantes.
+- **Après chaque lot** : comparer les compteurs avant/après et contrôler les
+  audits connexes concernés ; vérifier références résiduelles et régressions
+  fonctionnelles ; ne pas confondre pagination exhaustive d'une projection et
+  exhaustivité des données sources ; vérifier que les findings disparus
+  correspondent à des corrections réelles ; conserver les preuves compatibles et
+  signaler précisément les blocages restants.
+
+Un `PASS` ou `attentionRequired=false` ne signifie pas automatiquement absence de
+dette historique ; inversement, un signal informatif ne justifie pas
+automatiquement une modification.

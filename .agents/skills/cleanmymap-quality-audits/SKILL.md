@@ -41,7 +41,15 @@ runner déterministe
    └─ true  : analyser uniquement les deltas ou décisions manquantes
 ```
 
-`attentionRequired: false` ne signifie pas « aucune dette historique » ; il signifie qu'aucun nouveau delta nécessitant une revue n'a été détecté selon le contrat de l'audit.
+`attentionRequired: false` (ou un `PASS`) ne signifie pas automatiquement « aucune dette historique » ; inversement, un signal informatif ne justifie pas automatiquement une modification.
+
+## Protocole par lot de correction
+
+Applicable à tous les audits (`documentation/development/testing-quality-audits.md`), en préservant autonomie des agents, validation proportionnée et workflow `MAIN-ONLY / MULTI-WRITER COORDONNÉ` :
+
+- **Avant le lot** : identifier SHA courant et provenance des rapports ; vérifier la persistance des findings historiques ; distinguer actifs, résolus, justifiés, informatifs, périmés et non mesurés ; croiser les audits par cause racine commune ; identifier invariants métier, owners canoniques, dépendances et tests.
+- **Pendant le lot** : corriger par responsabilité cohérente (jamais par ordre arbitraire des findings) ; éviter les modifications concurrentes sur contrats communs ; valider progressivement et publier les lots indépendants conformes ; interdire les remplacements automatisés massifs sans vérification locale ; préserver les corrections acquises et éviter les campagnes redondantes.
+- **Après le lot** : comparer les compteurs avant/après et contrôler les audits connexes ; vérifier références résiduelles et régressions fonctionnelles ; ne pas confondre pagination exhaustive d'une projection et exhaustivité des données sources ; vérifier que les findings disparus correspondent à des corrections réelles ; conserver les preuves compatibles et signaler les blocages restants.
 
 ## Déficits de tests par zone
 
