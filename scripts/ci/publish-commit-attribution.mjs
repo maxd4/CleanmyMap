@@ -179,14 +179,14 @@ function verifyCommitAttestation({ repositoryRoot, facts, runGitCommand }) {
     if (error?.code === "ENOENT") throw new Error(`PUBLISH_ATTRIBUTION_MISSING: ${facts.commitSha} has no pre-commit attribution attestation.`);
     throw new Error(`PUBLISH_ATTRIBUTION_INVALID: ${facts.commitSha} attestation cannot be read.`);
   }
-  const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId: attestation.intentId, parentSha: facts.parents[0], parentShas: facts.parents, treeSha: facts.treeSha, files: facts.changedPaths, runGitCommand });
+  const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId: attestation.intentId, parentSha: facts.parents[0], parentShas: facts.parents, treeSha: facts.treeSha, files: facts.changedPaths });
   assertCommitIntentTrailer({ repositoryRoot, commitSha: facts.commitSha, intentId: attestation.intentId, runGitCommand });
   const intentPreparedAt = Date.parse(intent.preparedAt);
   const commitTimestamp = Date.parse(facts.committedAt);
   if (!Number.isFinite(intentPreparedAt) || !Number.isFinite(commitTimestamp) || Math.floor(intentPreparedAt / 1000) > Math.floor(commitTimestamp / 1000)) {
     throw new Error(`PUBLISH_ATTRIBUTION_INTENT_LATE: ${facts.commitSha} intent timestamp is later than the Git commit timestamp.`);
   }
-  const expectedPatch = facts.parents.length > 0 ? commitPatchHash({ repositoryRoot, parentSha: facts.parents[0], treeSha: facts.treeSha, runGitCommand }) : null;
+  const expectedPatch = facts.parents.length > 0 ? commitPatchHash({ repositoryRoot, parentSha: facts.parents[0], treeSha: facts.treeSha }) : null;
   if (attestation.schemaVersion !== 1 || attestation.kind !== "commit-attribution-attestation" || !attestation.scope || attestation.scope !== intent.scope || !Array.isArray(attestation.evidence) || JSON.stringify(attestation.evidence) !== JSON.stringify(intent.evidence) || attestation.commitSha !== facts.commitSha || attestation.parents?.join(" ") !== facts.parents.join(" ") || attestation.treeSha !== facts.treeSha || JSON.stringify(attestation.files) !== JSON.stringify(facts.changedPaths) || attestation.patchSha256 !== expectedPatch) {
     throw new Error(`PUBLISH_ATTRIBUTION_MISMATCH: ${facts.commitSha} does not match its pre-commit intent and Git objects.`);
   }

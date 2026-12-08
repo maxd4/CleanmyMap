@@ -83,9 +83,13 @@ test("pre-commit intent fingerprints large binary patches without truncation", (
   const treeSha = git(root, ["write-tree"]);
 
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files: ["large.bin"], scope: "large binary patch" });
+  git(root, ["commit", "--quiet", "-m", `large binary patch\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+  const candidateSha = git(root, ["rev-parse", "HEAD"]);
+  finalizeCommitAttribution({ repositoryRoot: root, commitSha: candidateSha, parentSha, treeSha, files: ["large.bin"], intentId: intent.intentId, evidence: intent.evidence });
 
   assert.equal(intent.patchSha256.length, 64);
   assert.equal(intent.treeSha, treeSha);
+  assert.equal(verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: parentSha, candidateSha })[0].attested, true);
 });
 
 test("publisher rejects a commit whose pre-commit intent is absent", (t) => {
