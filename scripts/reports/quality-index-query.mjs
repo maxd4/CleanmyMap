@@ -53,6 +53,11 @@ function normalizeText(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
+function matchesExactValue(candidate, filterValue) {
+  if (!filterValue) return true;
+  return normalizeText(candidate) === normalizeText(filterValue);
+}
+
 function runtimeOfPath(filePath) {
   const normalized = String(filePath ?? "");
   if (normalized.startsWith("apps/mobile/")) return "mobile";
@@ -80,8 +85,15 @@ export function classifyFindingOrigin(item, category = null) {
   if (item?.isNew === true || item?.origin === "new" || item?.classification === "NEW" || item?.delta === "NEW" || item?.type === "failures" || item?.type === "NEW_FINDING" || item?.status === "NEW" || item?.provenance === "NEW") {
     return "new";
   }
-  if (category === "deadCode" && item?.type && item.baselineId == null && item.justification == null) {
-    return "new";
+  if (category === "deadCode") {
+    if (item?.classification === "historical-debt") return "historical";
+    if (item?.baselineId != null || item?.justification != null) return "historical";
+    if (item && Object.prototype.hasOwnProperty.call(item, "baselineId")) return "new";
+    if (item?.type === "new") return "new";
+    if (item?.type === "historicalActionable" || item?.type === "keepJustified" || item?.type === "resolved" || item?.type === "staleJustification") {
+      return "historical";
+    }
+    return "unknown";
   }
   if (
     item?.isNew === false
@@ -201,6 +213,18 @@ function validateQueryOptions(options, effectiveView) {
   if (unsupported.length > 0) {
     throw new Error(`Filtre(s) non supporté(s) pour la vue '${effectiveView}': ${unsupported.join(", ")}.`);
   }
+  if (options.audit === "structure" || options.category === "structure") {
+    const bad = ["domain", "functionName"].filter((f) => Boolean(options[f]));
+    if (bad.length > 0) {
+      throw new Error(`Filtre(s) non supporté(s) pour 'structure': ${bad.join(", ")}.`);
+    }
+  }
+  if (options.audit === "ui-density" || options.category === "uiDensity") {
+    const bad = ["domain", "functionName"].filter((f) => Boolean(options[f]));
+    if (bad.length > 0) {
+      throw new Error(`Filtre(s) non supporté(s) pour 'ui-density': ${bad.join(", ")}.`);
+    }
+  }
 }
 
 function collectStructureFindings(index, options) {
@@ -211,8 +235,8 @@ function collectStructureFindings(index, options) {
     const status = folder.review?.recommendation ?? index.architecture?.structure?.status ?? "MEASURED";
     const severity = folder.review?.requiresReview ? "REVIEW_REQUIRED" : "informational";
     const orig = folder.humanDecision ? "historical" : "unknown";
-    if (options.severity && !matchesTextOrValue(severity, options.severity) && !matchesTextOrValue(status, options.severity)) continue;
-    if (options.status && !matchesTextOrValue(status, options.status)) continue;
+    if (options.severity && !matchesExactValue(severity, options.severity) && !matchesExactValue(status, options.severity)) continue;
+    if (options.status && !matchesExactValue(status, options.status)) continue;
     if (options.origin && orig !== options.origin) continue;
     rows.push({
       id: `structure:${folder.path}`,
@@ -237,11 +261,13 @@ function collectUiDensityFindings(index, options) {
   const entries = ui.files ?? [];
   const rows = [];
   if (entries.length === 0) {
-    if (options.file || options.dir || options.runtime || options.domain || options.functionName) return [];
+    if (options.file || options.dir || options.runtime) {
+      throw new Error("Filtre(s) fichier/dossier/runtime non supporté(s) pour 'ui-density' sans projection par fichier.");
+    }
     const status = ui.measurementStatus ?? ui.state ?? "NOT_MEASURED";
     const severity = (ui.reviewSignals ?? 0) > 0 ? "REVIEW_REQUIRED" : "informational";
-    if (options.severity && !matchesTextOrValue(severity, options.severity)) return [];
-    if (options.status && !matchesTextOrValue(status, options.status)) return [];
+    if (options.severity && !matchesExactValue(severity, options.severity)) return [];
+    if (options.status && !matchesExactValue(status, options.status)) return [];
     if (options.origin && options.origin !== "unknown") return [];
     return [{
       id: "uiDensity:summary",
@@ -262,8 +288,8 @@ function collectUiDensityFindings(index, options) {
     if (!filePath || !matchesScopeFilters(filePath, options)) continue;
     const status = entry.status ?? index.audits?.uiDensity?.state ?? "PRESENT";
     const severity = entry.priority ?? entry.severity ?? "informational";
-    if (options.severity && !matchesTextOrValue(severity, options.severity)) continue;
-    if (options.status && !matchesTextOrValue(status, options.status)) continue;
+    if (options.severity && !matchesExactValue(severity, options.severity)) continue;
+    if (options.status && !matchesExactValue(status, options.status)) continue;
     if (options.origin && options.origin !== "unknown") continue;
     rows.push({
       id: `uiDensity:${filePath}`,
@@ -297,14 +323,37 @@ function collectFindings(index, options) {
         const bucket = file.findings?.[cat];
         if (!bucket || (bucket.state !== "PRESENT" && bucket.state !== "STALE_EVIDENCE" && bucket.state !== "NOT_MEASURED")) continue;
         if (bucket.state === "NOT_MEASURED" && !options.status) continue;
-        for (const item of bucket.items ?? []) {
+        let items = bucket.items ?? [];
+        if (cat === "deadCode") {
+          const deadCodeKey = (it) => `${it?.type ?? ""}|${it?.file ?? ""}|${it?.name ?? ""}|${it?.namespace ?? ""}|${it?.kind ?? ""}|${it?.specifier ?? ""}`;
+          const canonicalKeys = new Set(
+            items
+              .filter((it) => it && Object.prototype.hasOwnProperty.call(it, "baselineId"))
+              .map(deadCodeKey),
+          );
+          if (canonicalKeys.size > 0) {
+            const seenCanonical = new Set();
+            items = items.filter((it) => {
+              if (!it) return false;
+              if (it.classification === "historical-debt") return true;
+              const key = deadCodeKey(it);
+              if (Object.prototype.hasOwnProperty.call(it, "baselineId")) {
+                if (seenCanonical.has(key)) return false;
+                seenCanonical.add(key);
+                return true;
+              }
+              return !canonicalKeys.has(key);
+            });
+          }
+        }
+        for (const item of items) {
           const fn = findingFunctionName(item);
           const sev = findingSeverity(cat, item);
           const orig = classifyFindingOrigin(item, cat);
           const status = item?.status ?? item?.state ?? bucket.state;
           if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
-          if (options.severity && !matchesTextOrValue(sev, options.severity) && !matchesTextOrValue(status, options.severity)) continue;
-          if (options.status && !matchesTextOrValue(status, options.status) && !matchesTextOrValue(bucket.state, options.status)) continue;
+          if (options.severity && !matchesExactValue(sev, options.severity) && !matchesExactValue(status, options.severity)) continue;
+          if (options.status && !matchesExactValue(status, options.status) && !matchesExactValue(bucket.state, options.status)) continue;
           if (options.origin && orig !== options.origin) continue;
           rows.push({
             id: item?.id ?? `${cat}:${file.path}`,
@@ -341,7 +390,7 @@ function collectFiles(index, options) {
         || categories.some((cat) => (file.findings?.[cat]?.items ?? []).some((item) => matchesTextOrValue(findingFunctionName(item), options.functionName)));
       if (!hasFn) continue;
     }
-    if (options.status && !categories.some((cat) => matchesTextOrValue(file.findings?.[cat]?.state, options.status))) continue;
+    if (options.status && !categories.some((cat) => matchesExactValue(file.findings?.[cat]?.state, options.status))) continue;
     const activeCategories = categories.filter((cat) => file.findings?.[cat]?.state === "PRESENT");
     const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
     rows.push({
@@ -361,7 +410,11 @@ function collectFiles(index, options) {
 
 function collectGroups(index, options) {
   const groups = (index.candidateGroups ?? []).filter((group) => {
-    if (options.audit && group.domain !== options.audit) return false;
+    if (options.audit) {
+      const target = normalizeText(options.audit);
+      const domain = normalizeText(group.domain);
+      if (domain !== target && !domain.startsWith(`${target}:`)) return false;
+    }
     if (options.group && !matchesTextOrValue(group.id, options.group) && !matchesTextOrValue(group.domain, options.group)) return false;
     if (options.domain && !matchesTextOrValue(group.domain, options.domain)) return false;
     if (options.runtime || options.file || options.dir) {
@@ -404,7 +457,7 @@ function collectTestability(index, options) {
     if (options.domain && !matchesTextOrValue(name, options.domain)) return false;
     if (options.runtime === "mobile" && !name.startsWith("mobile/")) return false;
     if (options.runtime === "web" && (name.startsWith("mobile/") || name.startsWith("scripts/"))) return false;
-    if (options.status && !matchesTextOrValue(d.criticalEvidence ?? d.coverage?.state ?? "NOT_MEASURED", options.status)) return false;
+    if (options.status && !matchesExactValue(d.criticalEvidence ?? d.coverage?.state ?? "NOT_MEASURED", options.status)) return false;
     return true;
   }).sort((a, b) => String(a.domain ?? a.id).localeCompare(String(b.domain ?? b.id)));
 }
@@ -426,31 +479,83 @@ export function queryQualityIndex(index, options = {}) {
 
   let allItems = [];
   let metadata = null;
-  if (view === "files") allItems = collectFiles(index, options);
-  else if (view === "groups") allItems = collectGroups(index, options);
-  else if (view === "relations") allItems = collectRelations(index, options);
-  else if (view === "coverage") {
+  if (view === "files") {
+    allItems = collectFiles(index, options);
+    metadata = { availability: allItems.length === 0 ? "NO_MATCH" : "MEASURED" };
+  } else if (view === "groups") {
+    allItems = collectGroups(index, options);
+    metadata = { availability: allItems.length === 0 ? "NO_MATCH" : "MEASURED" };
+  } else if (view === "relations") {
+    allItems = collectRelations(index, options);
+    metadata = {
+      availability: !index.architecture || index.architecture.state === "NOT_MEASURED"
+        ? "PROJECTION_UNAVAILABLE"
+        : allItems.length === 0
+          ? "NO_MATCH"
+          : "MEASURED",
+    };
+  } else if (view === "coverage") {
     allItems = collectFiles(index, { ...options, category: null, status: null })
-      .filter((row) => !options.status || matchesTextOrValue(row.coverageState, options.status))
+      .filter((row) => !options.status || matchesExactValue(row.coverageState, options.status))
       .map((row) => ({ file: row.file, runtime: row.runtime, domains: row.domains, coverageState: row.coverageState }));
-    metadata = { state: index.audits?.coverage?.state ?? "NOT_MEASURED", measurementStatus: index.audits?.coverage?.measurementStatus ?? "NOT_MEASURED", scopes: index.audits?.coverage?.scopes ?? [] };
+    const covState = index.audits?.coverage?.state ?? "NOT_MEASURED";
+    metadata = {
+      state: covState,
+      measurementStatus: index.audits?.coverage?.measurementStatus ?? "NOT_MEASURED",
+      scopes: index.audits?.coverage?.scopes ?? [],
+      availability: covState === "NOT_MEASURED" ? "NOT_MEASURED" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
+    };
   } else if (view === "testability") {
     allItems = collectTestability(index, options);
+    const testState = index.audits?.testability?.state ?? "NOT_MEASURED";
     metadata = {
-      state: index.audits?.testability?.state ?? "NOT_MEASURED",
+      state: testState,
       measurementStatus: index.audits?.testability?.measurementStatus ?? "NOT_MEASURED",
       measuredDomains: index.audits?.testability?.measuredDomains ?? allItems.length,
       diagnostics: index.audits?.testability?.diagnostics ?? [],
+      availability: testState === "NOT_MEASURED" ? "NOT_MEASURED" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
     };
   } else if (view === "maintainability") {
     allItems = collectFiles(index, { ...options, category: null, status: null })
-      .filter((row) => (options.status ? matchesTextOrValue(row.maintainabilityState, options.status) : row.maintainabilityState !== "NOT_MEASURED"));
+      .filter((row) => (options.status ? matchesExactValue(row.maintainabilityState, options.status) : row.maintainabilityState !== "NOT_MEASURED"));
+    const maintState = index.audits?.maintainability?.state ?? "NOT_MEASURED";
+    metadata = {
+      state: maintState,
+      availability: maintState === "NOT_MEASURED" ? "NOT_MEASURED" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
+    };
   } else if (view === "evolution") {
     allItems = collectEvolution(index, options);
     const comp = index.comparison ?? index.triage?.decision?.historicalComparison ?? null;
-    metadata = { state: comp?.state ?? "NOT_MEASURED", comparability: comp?.comparability ?? "NOT_COMPARABLE", reason: comp?.reason ?? "NOT_MEASURED" };
+    const compState = comp?.state ?? "NOT_MEASURED";
+    metadata = {
+      state: compState,
+      comparability: comp?.comparability ?? "NOT_COMPARABLE",
+      reason: comp?.reason ?? "NOT_MEASURED",
+      availability: compState === "NOT_MEASURED" ? "NOT_MEASURED" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
+    };
   } else {
     allItems = collectFindings(index, options);
+    if (options.audit === "structure" || options.category === "structure") {
+      const hasStruct = Boolean(index.architecture?.structure);
+      metadata = {
+        state: index.architecture?.structure?.status ?? "NOT_MEASURED",
+        availability: !hasStruct ? "PROJECTION_UNAVAILABLE" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
+      };
+    } else if (options.audit === "ui-density" || options.category === "uiDensity") {
+      const ui = index.audits?.uiDensity;
+      const uiState = ui?.state ?? "NOT_MEASURED";
+      metadata = {
+        state: uiState,
+        measurementStatus: ui?.measurementStatus ?? uiState,
+        availability: !ui || uiState === "NOT_MEASURED"
+          ? "NOT_MEASURED"
+          : !(ui.files?.length)
+            ? (allItems.length === 0 ? "NO_MATCH" : "SUMMARY_ONLY")
+            : (allItems.length === 0 ? "NO_MATCH" : "MEASURED"),
+      };
+    } else {
+      metadata = { availability: allItems.length === 0 ? "NO_MATCH" : "MEASURED" };
+    }
   }
 
   const paged = paginate(allItems, options);
@@ -507,7 +612,9 @@ export function formatQualityIndexQueryMarkdown(result) {
     `- Complétude de page : **${pagination.exhaustive ? "EXHAUSTIVE" : "PAGINATED_TRUNCATED"}**`,
   ];
   if (metadata) {
-    lines.push(`- État de mesure de la vue : **${metadata.measurementStatus ?? metadata.state ?? "NOT_MEASURED"}**${metadata.reason ? ` (${metadata.reason})` : ""}`);
+    const statusLabel = metadata.measurementStatus ?? metadata.state ?? metadata.availability ?? "NOT_MEASURED";
+    const availSuffix = metadata.availability && metadata.availability !== statusLabel ? ` | disponibilité : **${metadata.availability}**` : "";
+    lines.push(`- État de mesure de la vue : **${statusLabel}**${metadata.reason ? ` (${metadata.reason})` : ""}${availSuffix}`);
   }
   lines.push("");
   if (items.length === 0) {

@@ -191,15 +191,18 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     cycles: { error: { code: "NOT_MEASURED" } },
     "dead-code": {
       status: "FAIL",
-      currentFindings: [],
-      baseline: { findings: [] },
-      justifications: { justifications: [] },
+      currentFindings: [
+        { file: "apps/web/src/components/actions/plan.ts", line: 15, type: "unlisted", name: "unusedDep" },
+        { file: "apps/web/src/components/actions/plan.ts", line: 3, type: "exports", name: "legacyFn" },
+      ],
+      baseline: { findings: [{ id: "base-1", file: "apps/web/src/components/actions/plan.ts", type: "exports", name: "legacyFn" }] },
+      justifications: { justifications: [{ id: "base-1", classification: "KEEP_JUSTIFIED", reason: "keep" }] },
       comparison: {
         currentCount: 2,
-        newFindings: [{ id: "dc-new", file: "apps/web/src/components/actions/plan.ts", line: 15, type: "unlisted", name: "unusedDep", severity: "HIGH" }],
+        newFindings: [{ file: "apps/web/src/components/actions/plan.ts", line: 15, type: "unlisted", name: "unusedDep" }],
         historicalActionableFindings: [],
-        keepJustifiedFindings: [{ id: "dc-hist", file: "apps/web/src/components/actions/plan.ts", line: 3, type: "exports", name: "legacyFn", severity: "LOW", baselineId: "base-1", justification: "keep" }],
-        resolvedFindings: [],
+        keepJustifiedFindings: [{ file: "apps/web/src/components/actions/plan.ts", line: 3, type: "exports", name: "legacyFn", baselineId: "base-1", justification: "keep" }],
+        resolvedFindings: [{ file: "apps/web/src/components/actions/old.ts", line: 8, type: "files", name: "old.ts", classification: "historical-debt" }],
         staleKeepJustifications: [],
       },
     },
@@ -311,9 +314,15 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     assert.equal(dcNew.items[0].origin, "new");
 
     const dcHist = await runJson(["--audit=dead-code", "--origin=historical"]);
-    assert.equal(dcHist.pagination.totalMatched, 1);
-    assert.equal(dcHist.items[0].file, "apps/web/src/components/actions/plan.ts");
-    assert.equal(dcHist.items[0].origin, "historical");
+    assert.equal(dcHist.pagination.totalMatched, 2);
+    assert.ok(dcHist.items.every((item) => item.origin === "historical"));
+
+    const dupGroups = await runJson(["--view=groups", "--audit=duplication"]);
+    assert.equal(dupGroups.metadata.availability, "NO_MATCH");
+
+    const measuredStatus = await runJson(["--audit=structure", "--status=MEASURED"]);
+    assert.equal(measuredStatus.pagination.totalMatched, 0);
+    assert.equal(measuredStatus.metadata.availability, "NO_MATCH");
 
     const cxNew = await runJson(["--audit=complexity", "--origin=new"]);
     assert.equal(cxNew.pagination.totalMatched, 1);
@@ -352,6 +361,37 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     await expectCliError(["--origin=inexistant"], /Origine inconnue/);
     await expectCliError(["--runtime=inexistant"], /Runtime inconnu/);
     await expectCliError(["--view=testability", "--function=planRoute"], /non supporté/);
+    await expectCliError(["--audit=structure", "--domain=actions"], /non supporté/);
+    await expectCliError(["--audit=structure", "--function=planRoute"], /non supporté/);
+    await expectCliError(["--audit=ui-density", "--file=plan"], /non supporté/);
+
+    // Vérifie que --view=groups --audit=duplication associe duplication:runtime et duplication:tests
+    // et que --status=MEASURED ne correspond pas à NOT_MEASURED
+    const groupIndex = structuredClone(realIndex);
+    groupIndex.candidateGroups = [
+      { id: "g-rt", domain: "duplication:runtime", files: ["apps/web/src/components/actions/plan.ts"] },
+      { id: "g-ts", domain: "duplication:tests", files: ["apps/web/src/components/actions/plan.test.ts"] },
+    ];
+    groupIndex.files[0].metrics.coverage = { state: "NOT_MEASURED" };
+    fs.writeFileSync(indexPath, JSON.stringify(groupIndex));
+    const dupMatches = await runJson(["--view=groups", "--audit=duplication"]);
+    assert.equal(dupMatches.pagination.totalMatched, 2);
+    const covNotMeasured = await runJson(["--view=coverage", "--status=MEASURED"]);
+    assert.equal(covNotMeasured.pagination.totalMatched, 0);
+    assert.equal(covNotMeasured.metadata.availability, "NOT_MEASURED");
+    groupIndex.audits.coverage = { state: "PRESENT", measurementStatus: "MEASURED", scopes: [] };
+    fs.writeFileSync(indexPath, JSON.stringify(groupIndex));
+    const covExact = await runJson(["--view=coverage", "--status=MEASURED"]);
+    assert.equal(covExact.pagination.totalMatched, 0);
+    assert.equal(covExact.metadata.availability, "NO_MATCH");
+
+    // Vérifie PROJECTION_UNAVAILABLE si structure absente
+    const noStructIndex = structuredClone(realIndex);
+    delete noStructIndex.architecture.structure;
+    fs.writeFileSync(indexPath, JSON.stringify(noStructIndex));
+    const noStruct = await runJson(["--audit=structure"]);
+    assert.equal(noStruct.pagination.totalMatched, 0);
+    assert.equal(noStruct.metadata.availability, "PROJECTION_UNAVAILABLE");
 
     // Vérifie le comportement fail-closed si une arête référencée est corrompue/absente
     const brokenIndex = structuredClone(realIndex);

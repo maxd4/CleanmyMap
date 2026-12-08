@@ -75,6 +75,7 @@ function createDocumentationFixture() {
   const checkerRelativePath = "scripts/checks/check-documentation-governance.mjs";
   const viewRelativePath = "scripts/checks/repository-view.mjs";
   const qualityEvidenceRelativePath = "scripts/checks/quality-evidence.mjs";
+  const qualityAuditPolicyRelativePath = "scripts/audits/quality-audit-policy.mjs";
   const gitExecutableRelativePath = "scripts/ci/git-executable.mjs";
   const safePathsRelativePath = "scripts/ci/safe-paths.mjs";
   const publicDocumentationRegistryRelativePath = "apps/web/src/lib/documentation/public-documentation-registry.ts";
@@ -86,9 +87,11 @@ function createDocumentationFixture() {
   const gitExecutableSource = readFileSync(join(REPO_ROOT, ...gitExecutableRelativePath.split("/")), "utf8");
   const safePathsSource = readFileSync(join(REPO_ROOT, ...safePathsRelativePath.split("/")), "utf8");
   const qualityEvidenceSource = readFileSync(join(REPO_ROOT, ...qualityEvidenceRelativePath.split("/")), "utf8");
+  const qualityAuditPolicySource = readFileSync(join(REPO_ROOT, ...qualityAuditPolicyRelativePath.split("/")), "utf8");
   const publicDocumentationRegistrySource = readFileSync(join(REPO_ROOT, ...publicDocumentationRegistryRelativePath.split("/")), "utf8");
 
   mkdirSync(join(fixtureRoot, "scripts", "checks"), { recursive: true });
+  mkdirSync(join(fixtureRoot, "scripts", "audits"), { recursive: true });
   mkdirSync(join(fixtureRoot, "scripts", "ci"), { recursive: true });
   mkdirSync(join(fixtureRoot, "apps", "web", "src", "lib", "documentation"), { recursive: true });
   mkdirSync(join(fixtureRoot, "documentation", "security"), { recursive: true });
@@ -100,6 +103,7 @@ function createDocumentationFixture() {
   writeFileSync(join(fixtureRoot, "scripts", "checks", "repository-view.mjs"), viewSource);
   writeFileSync(join(fixtureRoot, "scripts", "checks", "check-documentation-governance.mjs"), checkerSource);
   writeFileSync(join(fixtureRoot, ...qualityEvidenceRelativePath.split("/")), qualityEvidenceSource);
+  writeFileSync(join(fixtureRoot, ...qualityAuditPolicyRelativePath.split("/")), qualityAuditPolicySource);
   writeFileSync(join(fixtureRoot, "scripts", "ci", "git-executable.mjs"), gitExecutableSource);
   writeFileSync(join(fixtureRoot, "scripts", "ci", "safe-paths.mjs"), safePathsSource);
   writeFileSync(join(fixtureRoot, ...publicDocumentationRegistryRelativePath.split("/")), publicDocumentationRegistrySource);
