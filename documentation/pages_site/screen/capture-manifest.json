@@ -564,14 +564,14 @@
     "pureRedirects": 18,
     "genericPatternsWithoutOwner": 1,
     "expectedCaptureTargets": 276,
-    "fixtureBlockedCaptures": 42,
+    "fixtureBlockedCaptures": 48,
     "compatibilityRendersKept": [
       "/profil"
     ]
   },
   "expectedCaptures": [
     {
-      "surface_id": "surface-surface-8a5edab282",
+      "surface_id": "surface-home-8a5edab282",
       "capture_id": "capture-default-c96bb4ada3-desktop",
       "route": "/",
       "type": "PAGE",
@@ -582,7 +582,7 @@
       "requiredHarnesses": []
     },
     {
-      "surface_id": "surface-surface-8a5edab282",
+      "surface_id": "surface-home-8a5edab282",
       "capture_id": "capture-default-c96bb4ada3-mobile",
       "route": "/",
       "type": "PAGE",
@@ -2058,7 +2058,7 @@
       "viewId": "default",
       "viewport": "desktop",
       "sessionProfile": "anonymous",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -2069,7 +2069,7 @@
       "viewId": "default",
       "viewport": "mobile",
       "sessionProfile": "anonymous",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -2376,7 +2376,7 @@
       "viewId": "default",
       "viewport": "desktop",
       "sessionProfile": "benevole",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -2387,7 +2387,7 @@
       "viewId": "default",
       "viewport": "mobile",
       "sessionProfile": "benevole",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -2398,7 +2398,7 @@
       "viewId": "anonymous-access-gate",
       "viewport": "desktop",
       "sessionProfile": "anonymous",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -2409,7 +2409,7 @@
       "viewId": "anonymous-access-gate",
       "viewport": "mobile",
       "sessionProfile": "anonymous",
-      "readiness": "ready-for-authorized-view",
+      "readiness": "required-before-capture",
       "requiredHarnesses": []
     },
     {
@@ -3795,7 +3795,7 @@
     {
       "route": "/",
       "routePattern": "/",
-      "surface_id": "surface-surface-8a5edab282",
+      "surface_id": "surface-home-8a5edab282",
       "dynamicParams": [],
       "ownerFiche": "./routes/00-homepage/homepage/homepage-README.md",
       "runtimeSource": "apps/web/src/app/page.tsx",
@@ -3897,6 +3897,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4134,6 +4135,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4161,6 +4163,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4190,6 +4193,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4219,6 +4223,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4248,6 +4253,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4277,6 +4283,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4297,6 +4304,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4429,6 +4437,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4542,6 +4551,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4668,6 +4678,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4798,6 +4809,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4951,6 +4963,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -4973,6 +4986,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5187,6 +5201,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5214,6 +5229,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5243,6 +5259,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5272,6 +5289,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5301,6 +5319,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5330,6 +5349,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5519,6 +5539,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5550,6 +5571,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5579,6 +5601,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5608,6 +5631,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5637,6 +5661,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5750,6 +5775,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5863,6 +5889,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -5980,6 +6007,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6197,6 +6225,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6226,6 +6255,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6255,6 +6285,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6284,6 +6315,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6315,6 +6347,7 @@
             "authorizedOrganizationActionMandate"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "authorizedOrganizationActionMandate"
             ],
@@ -6350,6 +6383,7 @@
             "authorizedOrganizationOpportunityMandate"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "authorizedOrganizationOpportunityMandate"
             ],
@@ -6385,6 +6419,7 @@
             "authorizedOrganizationProfile"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "authorizedOrganizationProfile"
             ],
@@ -6595,6 +6630,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6624,6 +6660,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6651,6 +6688,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6682,6 +6720,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6711,6 +6750,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6849,6 +6889,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6979,6 +7020,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -6999,6 +7041,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7146,6 +7189,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7172,6 +7216,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7198,6 +7243,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7343,6 +7389,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "publishedPublicEvent"
             ],
@@ -7371,6 +7420,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "publishedPublicEvent"
             ],
@@ -7525,6 +7577,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7554,6 +7607,7 @@
             "verifiedParticipantRelation"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "verifiedParticipantRelation"
             ],
@@ -7585,6 +7639,7 @@
             "verifiedRefereeRelation"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "verifiedRefereeRelation"
             ],
@@ -7616,6 +7671,7 @@
             "verifiedOrganizerRelation"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "verifiedOrganizerRelation"
             ],
@@ -7758,6 +7814,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7783,6 +7840,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7806,6 +7864,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -7953,6 +8012,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "organizerMandate"
             ],
@@ -7981,6 +8043,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "organizerMandate"
             ],
@@ -8145,6 +8210,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "validPartnerTeamSession"
             ],
@@ -8174,6 +8242,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "eventSlug": null
+            },
             "businessRequirements": [
               "validPartnerTeamSession"
             ],
@@ -8293,6 +8364,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -8406,6 +8478,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -8562,6 +8635,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -8709,6 +8783,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "token": null
+            },
             "businessRequirements": [
               "validSyntheticActionInvitation"
             ],
@@ -8738,6 +8815,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "token": null
+            },
             "businessRequirements": [
               "validSyntheticActionInvitation"
             ],
@@ -8897,6 +8977,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9038,6 +9119,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "id": null
+            },
             "businessRequirements": [
               "authorizedMissionMembership"
             ],
@@ -9067,6 +9151,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "id": null
+            },
             "businessRequirements": [
               "authorizedMissionMembership"
             ],
@@ -9194,6 +9281,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9315,6 +9403,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9481,6 +9570,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9657,6 +9747,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9677,6 +9768,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9697,6 +9789,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9717,6 +9810,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -9880,6 +9974,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10020,6 +10115,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10277,6 +10373,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10308,6 +10405,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10337,6 +10435,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10363,6 +10462,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10390,6 +10490,7 @@
             "reportHistoryOwnerFixture"
           ],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "reportHistoryOwnerFixture"
             ],
@@ -10420,6 +10521,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10449,6 +10551,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10478,6 +10581,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10624,6 +10728,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10803,6 +10908,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10828,6 +10934,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10853,6 +10960,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -10978,6 +11086,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11099,6 +11208,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11212,6 +11322,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11325,6 +11436,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11572,6 +11684,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11699,6 +11812,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11826,6 +11940,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -11995,6 +12110,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12018,6 +12134,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12041,6 +12158,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12064,6 +12182,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12087,6 +12206,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12258,6 +12378,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12283,6 +12404,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12314,6 +12436,7 @@
           ],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12350,6 +12473,7 @@
           ],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12465,6 +12589,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12578,6 +12703,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12706,6 +12832,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12819,6 +12946,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -12932,6 +13060,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13045,6 +13174,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13158,6 +13288,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13271,6 +13402,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13414,6 +13546,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13527,6 +13660,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13713,6 +13847,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13735,6 +13870,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13757,6 +13893,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13779,6 +13916,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -13898,6 +14036,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14015,6 +14154,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14134,6 +14274,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14251,6 +14392,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14372,6 +14514,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14489,6 +14632,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14608,6 +14752,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14725,6 +14870,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14842,6 +14988,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -14987,6 +15134,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "actionId": null
+            },
             "businessRequirements": [
               "qualifiedMaxAction"
             ],
@@ -15016,6 +15166,9 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {
+              "actionId": null
+            },
             "businessRequirements": [
               "qualifiedMaxAction"
             ],
@@ -15139,6 +15292,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -15281,6 +15435,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "authenticatedOwner",
               "twoVerifiedActiveActions"
@@ -15311,6 +15466,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [
               "authenticatedOwner",
               "twoVerifiedActiveActions"
@@ -15437,6 +15593,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -15556,6 +15713,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },
@@ -15673,6 +15831,7 @@
           "actions": [],
           "businessRequirements": [],
           "fixture": {
+            "dynamicParams": {},
             "businessRequirements": [],
             "status": "ready-for-authorized-view"
           },

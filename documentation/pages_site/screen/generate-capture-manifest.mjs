@@ -145,7 +145,7 @@ function parseCapturePlan(ownerContent, ownerPath, seen = new Set()) {
 
 function stableId(prefix, value) {
   const slug = String(value).normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "").slice(0, 48) || "surface";
+    .replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "").slice(0, 48) || (String(value) === "/" ? "home" : "surface");
   const digest = createHash("sha256").update(String(value)).digest("hex").slice(0, 10);
   return `${prefix}-${slug}-${digest}`;
 }
@@ -260,8 +260,11 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       actions: view.actions ?? [],
       businessRequirements: view.businessRequirements ?? [],
       fixture: {
+        dynamicParams: Object.fromEntries(unresolvedPathParams.map((parameter) => [parameter, null])),
         businessRequirements: [...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])],
-        status: (plan?.businessRequirements?.length ?? 0) + (view.businessRequirements?.length ?? 0) > 0 ? "required-before-capture" : "ready-for-authorized-view",
+        status: unresolvedPathParams.length || (plan?.businessRequirements?.length ?? 0) + (view.businessRequirements?.length ?? 0) > 0
+          ? "required-before-capture"
+          : "ready-for-authorized-view",
       },
       requiredHarnesses: [
         ...(view.sessionProfile && view.sessionProfile !== "anonymous" ? [`authorized storage state: ${view.sessionProfile}`] : []),
@@ -411,7 +414,9 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
     viewId: view.id,
     viewport,
     sessionProfile: view.sessionProfile,
-    readiness: view.fixture.status,
+    readiness: route.fixture.status === "required-before-capture" || view.fixture.status === "required-before-capture"
+      ? "required-before-capture"
+      : "ready-for-authorized-view",
     requiredHarnesses: view.requiredHarnesses,
   }))));
   return {

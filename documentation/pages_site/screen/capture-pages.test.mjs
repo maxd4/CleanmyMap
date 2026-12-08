@@ -659,6 +659,8 @@ test("manifest generation remains canonical and captures every eligible view", (
     const record = generated.routes.find((item) => item.route === route);
     assert.ok(record.fixture.unresolvedParams.length > 0, `${route} should remain blocked without local sensitive fixtures`);
     assert.equal(record.captureUrl, null);
+    assert.ok(generated.expectedCaptures.filter((capture) => capture.surface_id === record.surface_id)
+      .every((capture) => capture.readiness === "required-before-capture"));
   }
   const prints = generated.routes.find(({ route }) => route === "/prints/brigade-verte");
   assert.deepEqual(prints.fixture.businessRequirements, ["authenticatedOwner", "twoVerifiedActiveActions"]);
