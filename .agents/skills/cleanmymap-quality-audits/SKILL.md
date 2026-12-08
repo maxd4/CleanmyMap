@@ -116,6 +116,11 @@ Traiter uniquement les violations, stale baselines ou deltas réellement signal�
   lignes ou la complexité d'une fonction, ni multiplier barrels, façades,
   wrappers, paramètres booléens ou niveaux d'indirection au détriment des
   frontières métier, dépendances orientées, contrats publics et runtimes Web/Mobile ;
+- ne pas introduire de conversions de types non démontrées, assertions non-null
+  injustifiées, `catch` silencieux ni parallélisation d'opérations dépendantes ;
+  poser des tests de caractérisation proportionnés avant un refactoring à risque
+  peu couvert, et distinguer correction structurelle et anomalie métier
+  découverte (identifiée et traitée explicitement) ;
 - ne pas relancer le même moteur hors runner pour fabriquer un second rapport ;
 - ne pas modifier baseline, seuil, grâce, exclusion ou justification pendant un audit read-only ;
 - ne pas transformer les artefacts en nouvelle source de vérité ;

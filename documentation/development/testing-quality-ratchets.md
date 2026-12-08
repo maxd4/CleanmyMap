@@ -141,7 +141,11 @@ pas cet inventaire ne permet aucune déduction négative et reste
 Le contrôle est non bloquant pour les cinq moteurs de gate historiques. Son
 rapport reste cependant en attention lorsqu'une dette ou un diagnostic de
 mesure est observé. Il ne modifie ni les contrats runtime, ni les types
-publics, ni les contrôles Clerk/Supabase.
+publics, ni les contrôles Clerk/Supabase. Les corrections de sûreté typée ou
+asynchrone interdisent les conversions de types non démontrées, assertions
+non-null injustifiées, `catch` silencieux et parallélisations d'opérations
+dépendantes, et préservent les distinctions `null`/`undefined`/zéro/absent/erreur
+ainsi que les annulations et états intermédiaires.
 
 ## Dead code et ratchet Knip
 

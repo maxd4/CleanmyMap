@@ -56,6 +56,8 @@ l'affaiblissement d'assertions, protections, seuils ou exclusions pour obtenir u
 `PASS`. Un faux positif démontré se traite par réglage ciblé du détecteur ou par
 le mécanisme canonique de justification.
 
+Une correction structurelle ou d'audit préserve, sauf demande explicite, le comportement existant (résultats métier, distinctions `null`/`undefined`/zéro/absent/erreur, ordre des effets et écritures, transactions, idempotence, concurrence, retries, AuthN/AuthZ/RLS/validations serveur, contrats API, formats persistés, états asynchrones et annulations) et reste distincte d'une modification fonctionnelle : toute anomalie métier découverte est identifiée et traitée explicitement. Sont interdits : conversions de types non démontrées, assertions non-null injustifiées, `catch` silencieux et parallélisation d'opérations dépendantes. Avant un refactoring à risque insuffisamment couvert, poser des tests de caractérisation proportionnés sans imposer de validation exhaustive systématique.
+
 Décomposer les chantiers transversaux volumineux en lots cohérents par
 responsabilité et niveau de risque, en validant progressivement les contrats
 concernés afin d'éviter l'accumulation de centaines de modifications

@@ -448,21 +448,18 @@ esthétique.
 
 ## Contrats à préserver
 
-Avant toute extraction, identifier explicitement les contrats qui ne doivent
-pas changer sans décision fonctionnelle distincte :
+Avant toute extraction ou correction structurelle, identifier et préserver explicitement, sauf demande fonctionnelle distincte :
 
-- frontières métier et direction des dépendances ;
-- séparation des runtimes Web et Mobile ;
-- routes ;
-- props ;
-- exports publics ;
-- signatures de hooks et services ;
-- contrats API ;
-- schémas et types métier ;
-- ordre des effets de bord ;
-- erreurs observables ;
-- permissions ;
-- comportement utilisateur.
+- résultats métier, unités, arrondis, valeurs limites et versions scientifiques ;
+- distinctions entre `null`, `undefined`, zéro, valeur absente et erreur ;
+- ordre des effets secondaires et des écritures ;
+- transactions, idempotence, concurrence et mécanismes de retry ;
+- contrôles AuthN/AuthZ, RLS, ownership et validations serveur ;
+- contrats API, formats persistés et mécanismes de compatibilité ;
+- comportements asynchrones, annulations, erreurs et états intermédiaires ;
+- frontières métier, direction des dépendances, séparation des runtimes Web/Mobile, routes, props, exports publics et signatures.
+
+Sont interdits pendant un refactoring : conversions de types non démontrées, assertions non-null injustifiées, `catch` silencieux et parallélisation d'opérations dépendantes. Avant un refactoring à risque insuffisamment couvert, ajouter des tests de caractérisation proportionnés sans imposer de validation exhaustive systématique. Distinguer correction structurelle et modification fonctionnelle : toute anomalie métier découverte pendant un refactoring doit être identifiée et traitée explicitement.
 
 Pour le réseau, SQL, concurrence, transactions, navigateur, lifecycle et
 orchestration, caractériser le comportement avant de déplacer la logique.

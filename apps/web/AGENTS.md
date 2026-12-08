@@ -87,6 +87,13 @@ valeur nulle, ainsi que l'interaction avec le niveau supérieur. Rechercher un
 contrat que lorsque l'ordre l'est. Les niveaux de preuve et la qualité des
 assertions sont détaillés dans `documentation/development/TESTING.md`.
 
+Lors d'une correction structurelle ou d'un refactoring web, préserver résultats
+métier, unités, arrondis, valeurs limites, versions scientifiques, distinctions
+`null`/`undefined`/zéro/absent/erreur, états intermédiaires/annulations
+asynchrones et compatibilité ; poser des tests de caractérisation proportionnés
+avant un refactoring à risque insuffisamment couvert, sans imposer de validation
+exhaustive systématique.
+
 ## Auth locale et validations navigateur
 
 Avant toute validation navigateur, classifier la surface et annoncer le

@@ -71,7 +71,13 @@ AuthN/AuthZ, appel de l'orchestrateur et conversion en réponse. La
 normalisation métier, les calculs, le dry-run/confirmation, l'orchestration de
 mutations multiples, l'audit et la reprise ont un owner dédié lorsqu'ils
 deviennent substantiels. Une modification de `route.ts` ne doit pas ajouter
-silencieusement une de ces responsabilités durables.
+silencieusement une de ces responsabilités durables. Toute correction
+structurelle sur une route ou un service API préserve en outre l'ordre des
+écritures et effets de bord, les transactions, l'idempotence, la concurrence,
+les retries, les contrôles AuthN/AuthZ/RLS/ownership/validations serveur, les
+contrats API et formats persistés, et proscrit conversions non démontrées,
+assertions non-null injustifiées, `catch` silencieux et parallélisation
+d'opérations dépendantes.
 
 ## Contrôles selon le contrat
 

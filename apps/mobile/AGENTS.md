@@ -102,7 +102,11 @@ effectif. La page publique `/contact` reste le relais après désinstallation.
 Le workspace `apps/mobile`, son `package.json`, cet `AGENTS.md` et ses contrats
 essentiels restent présents tant qu'une décision d'architecture explicite ne
 les retire pas simultanément avec les contrats, la documentation et les
-consommateurs concernés.
+consommateurs concernés. Tout refactoring mobile préserve les clés owner-scoped,
+RLS, l'idempotence, les retries, la reprise hors ligne, les états
+intermédiaires/annulations asynchrones et les contrats partagés, avec tests de
+caractérisation proportionnés avant changement à risque et sans casts non
+démontrés, assertions non-null injustifiées ni `catch` silencieux.
 
 ## Découverte et frontière de travail
 
