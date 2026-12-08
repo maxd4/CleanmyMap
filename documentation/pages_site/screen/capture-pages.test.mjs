@@ -43,6 +43,8 @@ test("defaults select exhaustive French display, mixed theme, desktop and mobile
   assert.equal(options.locale, "fr-FR");
   assert.equal(options.theme, "mixed");
   assert.equal(options.displayMode, "exhaustif");
+  assert.deepEqual(options.subviews, []);
+  assert.deepEqual(options.types, []);
   assert.deepEqual(options.viewports, ["desktop", "mobile"]);
   assert.equal(options.concurrency, 2);
   assert.equal(options.retries, 1);
@@ -53,6 +55,8 @@ test("defaults select exhaustive French display, mixed theme, desktop and mobile
   assert.equal(parseCaptureArgs(["--base-url", "http://127.0.0.1:31843"], {}).baseUrl, "http://127.0.0.1:31843");
   assert.throws(() => parseCaptureArgs(["--base-url", "https://cleanmymap.fr"], {}), /localhost or 127.0.0.1/u);
   assert.throws(() => parseCaptureArgs(["--mode", "standard"], {}), /mode is exhaustif/u);
+  assert.deepEqual(parseCaptureArgs(["--subview", "map,directory", "--type", "SUBVIEW,QA"], {}).subviews, ["map", "directory"]);
+  assert.deepEqual(parseCaptureArgs(["--type", "SUBVIEW,QA"], {}).types, ["SUBVIEW", "QA"]);
 });
 
 test("family, route and role filters select only matching manifest views", () => {
@@ -65,6 +69,15 @@ test("family, route and role filters select only matching manifest views", () =>
   const views = expandCaptureTargets(selected, ["desktop", "mobile"]);
   assert.equal(views.every((view) => view.runtimeSource === selected.find(({ routePattern }) => routePattern === view.routePattern)?.runtimeSource), true);
   assert.equal(views.length, selected.length * 2);
+  assert.ok(views.every(({ capture_id, captureType, captureTitle }) => capture_id && captureType && captureTitle));
+  const annuaireMap = selectCaptureRoutes(screenCaptureRoutes, {
+    families: [], routes: ["/sections/annuaire"], roles: [], subviews: ["map"], types: ["SUBVIEW"],
+  });
+  assert.equal(annuaireMap.length, 1);
+  assert.equal(annuaireMap[0].captureTitle, "Carte & réseau");
+  assert.throws(() => selectCaptureRoutes(screenCaptureRoutes, {
+    families: [], routes: ["/sections/annuaire"], roles: [], subviews: ["map"], types: ["QA"],
+  }), /match no capture surface/u);
   assert.deepEqual(views.filter((view) => view.viewport === "mobile").map(({ width, height, isMobile, hasTouch }) => ({ width, height, isMobile, hasTouch })),
     Array.from({ length: selected.length }, () => ({ width: 390, height: 844, isMobile: true, hasTouch: true })));
 });
@@ -199,6 +212,18 @@ test("page identity requires its heading and effective role from rendered DOM", 
   await assert.rejects(assertCaptureDomEvidence(makePage("Page attendue", "Bénévole", "Mauvaise page"), { expectedRole: "benevole", pageIdentity: { dom: { selector: "main", headingText: "Page attendue" } } }), /heading does not match/u);
 });
 
+test("local QA targets require the visible harness marker before capture", async () => {
+  const page = (bodyText) => ({
+    locator(selector) {
+      const text = selector === "main" ? "Outil QA Aperçu local" : selector.includes("h1") ? "Aperçu du formulaire bénévole" : selector === "body" ? bodyText : null;
+      const locator = { count: async () => text == null ? 0 : 1, isVisible: async () => true, innerText: async () => text ?? "" };
+      return { ...locator, first: () => locator };
+    },
+  });
+  assert.equal(await assertCaptureDomEvidence(page("Outil QA Aperçu local"), { localQaOnly: true }), true);
+  await assert.rejects(assertCaptureDomEvidence(page("Page introuvable"), { localQaOnly: true }), /harness marker/u);
+});
+
 test("mobile role evidence uses the selected role in the accessible account menu and closes it", async () => {
   let isMenuOpen = false;
   let triggerClicks = 0;
@@ -283,7 +308,8 @@ test("local session selection is limited to declared access scenarios and keeps 
     { viewId: "creation-form-max", sessionProfile: "max", expectedRole: "max" },
   ]);
   const [runnerTarget] = expandCaptureTargets(authorized, ["mobile"]);
-  const receptionKey = buildCaptureKey({ routePattern: route.routePattern, viewId: authorized[0].viewId, sessionProfile: route.captureViews.find(({ id }) => id === authorized[0].viewId).sessionProfile, viewport: "mobile" });
+  const receptionView = route.captureViews.find(({ id }) => id === authorized[0].viewId);
+  const receptionKey = buildCaptureKey({ routePattern: route.routePattern, viewId: authorized[0].viewId, sessionProfile: receptionView.sessionProfile, viewport: "mobile", captureId: receptionView.capture_id });
   assert.equal(runnerTarget.captureKey, receptionKey);
 
   assert.throws(() => resolveCaptureRoutes({ routes: [onboarding] }, {
@@ -403,10 +429,10 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, sourceRoute.runtimeSource);
     assert.ok(runtimeSourceSha);
     const runnerSha = createHash("sha256").update(await fs.readFile(new URL("./capture-pages.mjs", import.meta.url))).digest("hex");
-    const target = { captureKey: "ok", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
+    const target = { captureKey: "ok", capture_id: "capture-test-desktop", captureType: "PAGE", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
     const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest,
       ...createCaptureRuntimeSidecarEvidence(runManifest),
-      routePattern: sourceRoute.routePattern, activeView: "default", role: "anonymous",
+      routePattern: sourceRoute.routePattern, capture_id: target.capture_id, captureType: target.captureType, activeView: "default", role: "anonymous",
       viewport: { name: "desktop", width: 1440, height: 960, zoomPercent: 100, capturedPixelWidth: 1440, capturedPixelHeight: 1100 },
       lossless: true, fullPage: true,
       captureTool: CAPTURE_TOOL_NAME, captureToolSha256: runnerSha, runtimeSource: sourceRoute.runtimeSource, runtimeSourceSha256: runtimeSourceSha };
@@ -632,7 +658,14 @@ test("manifest generation remains canonical and captures every eligible view", (
   assert.equal(publicPreview.sessionRequirement, "anonymous-required");
   assert.equal(publicPreview.captureViews[0].sessionProfile, "anonymous");
   assert.equal(publicPreview.captureViews[0].expectedRole, "anonymous");
+  assert.equal(publicPreview.captureViews[0].type, "QA");
+  assert.ok(publicPreview.captureViews[0].title);
+  assert.ok(publicPreview.captureViews[0].requiredHarnesses.some((entry) => entry.includes("127.0.0.1")));
   assert.equal(screenCaptureRoutes.some(({ route, sessionProfile }) => route === "/preview/actions/new" && sessionProfile === "anonymous"), true);
+  const qaPreview = screenCaptureRoutes.find(({ route }) => route === "/preview/actions/new");
+  assert.equal(qaPreview?.captureType, "QA");
+  assert.equal(qaPreview?.localQaOnly, true);
+  assert.ok(qaPreview?.requiredHarnesses.some((entry) => entry.includes("CMM_QA_PREVIEWS=1")));
   assert.equal(generated.routes.find(({ route }) => route === "/onboarding").sessionProfile, "benevole");
   assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ expectedRole }) => expectedRole), ["benevole", "authenticated", "authenticated", "authenticated"]);
   for (const route of ["/parcours", "/parcours/[profile]"]) {

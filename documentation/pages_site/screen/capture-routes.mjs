@@ -32,6 +32,7 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
       }
       const replaceParams = (value) => value.replace(/\[([^\]]+)\]/gu, (_match, name) => encodeURIComponent(String(params[name] ?? "")));
       const expectedPath = replaceParams(record.captureUrlTemplate ?? record.route);
+      const localQaOnly = /local launcher only; CMM_QA_PREVIEWS=1/u.test(record.fixture?.environment ?? "");
       const eligibleViews = (record.captureViews ?? [])
         .filter((view) => (!local.sessionProfile || view.sessionProfile === local.sessionProfile)
           && (view.fixture?.businessRequirements ?? view.businessRequirements ?? []).every((key) => local.businessFixtures?.[key] === true));
@@ -49,6 +50,8 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
           surfaceId: record.surface_id,
           captureId: view.capture_id,
           captureType: view.type,
+          captureTitle: view.title,
+          pageTitle: view.pageTitle ?? record.pageTitle,
           runtimeSource: record.runtimeSource,
           ownerFiche: record.ownerFiche,
           family,
@@ -63,6 +66,8 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
           expectedRole: view.expectedRole ?? record.assertionPlan?.role?.expectedProfile,
           sessionRequirement: record.sessionRequirement,
           businessAuthorization: record.businessAuthorization,
+          requiredHarnesses: [...(view.requiredHarnesses ?? [])],
+          localQaOnly,
           assertionPlan: {
             ...record.assertionPlan,
             pageIdentity: { ...record.assertionPlan?.pageIdentity, expectedPath },

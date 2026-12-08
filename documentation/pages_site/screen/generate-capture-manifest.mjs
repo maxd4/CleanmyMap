@@ -151,6 +151,7 @@ function stableId(prefix, value) {
 }
 
 function captureType(route, view) {
+  if (route.localQaOnly) return "QA";
   if (view.kind === "access-gate" || view.kind === "qa" || view.kind === "business-precondition") return "QA";
   if (route.compatibilityRender && (view.id === "default" || view.kind === "default")) return "COMPATIBILITY_RENDER";
   return view.id === "default" || view.kind === "default" || view.kind === "anonymous-preview" ? "PAGE" : "SUBVIEW";
@@ -224,6 +225,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
   const unresolvedPathParams = dynamicParams.filter((name) => !(name in knownValues));
   const unresolvedParams = [...unresolvedPathParams, ...urlViews.unresolvedQueryParams.map((name) => `query:${name}`)];
   const captureUrlTemplate = entry.route.replace(/\[profile\]/gu, "benevole");
+  const pageTitle = ownerContent.match(/^#\s+(.+)$/mu)?.[1]?.trim() ?? entry.route.split("/").filter(Boolean).at(-1)?.replace(/[-_]/gu, " ") ?? "Accueil";
   const captureUrl = unresolvedPathParams.length ? null : captureUrlTemplate;
   const businessFixtureRequirements = plan?.businessRequirements ?? [];
   const urlViewsAsTargets = urlViews.urlStates.map((state) => {
@@ -250,7 +252,9 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     return {
       id: view.id,
       capture_id: stableId("capture", `${entry.route}::${view.id}`),
-      type: captureType({ compatibilityRender: entry.route === "/profil" }, view),
+      type: captureType({ compatibilityRender: entry.route === "/profil", localQaOnly }, view),
+      title: view.title ?? view.dom?.text ?? (view.kind === "access-gate" ? `Accès anonyme · ${pageTitle}` : view.kind === "business-precondition" ? `Précondition métier · ${pageTitle}` : pageTitle),
+      pageTitle,
       kind: view.kind,
       route: `${url.pathname}${url.search}${url.hash}`,
       sessionProfile: view.sessionProfile ?? profile,
@@ -268,6 +272,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
           : "ready-for-authorized-view",
       },
       requiredHarnesses: [
+        ...(localQaOnly ? ["local QA launcher: CMM_QA_PREVIEWS=1, CMM_QA_BIND_HOST=127.0.0.1, HOSTNAME=127.0.0.1; bind and browser on 127.0.0.1"] : []),
         ...(view.sessionProfile && view.sessionProfile !== "anonymous" ? [`authorized storage state: ${view.sessionProfile}`] : []),
         ...[...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])].map((requirement) => `approved local business fixture: ${requirement}`),
         ...unresolvedPathParams.map((parameter) => `synthetic dynamic path fixture: ${parameter}`),
@@ -284,6 +289,8 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       id: "anonymous-access-gate",
       capture_id: stableId("capture", `${entry.route}::anonymous-access-gate`),
       type: "QA",
+      title: `Accès anonyme · ${pageTitle}`,
+      pageTitle,
       kind: "access-gate",
       route: captureUrl,
       sessionProfile: "anonymous",
@@ -325,6 +332,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     captureGaps: unresolvedParams.map((requirement) => ({ requirement, status: "required-before-capture" })),
     captureUrl,
     captureUrlTemplate,
+    pageTitle,
     conditionalRedirect: plan?.conditionalRedirect ?? (previewOnly ? { authenticated: "redirect to role-appropriate canonical destination", anonymous: "locked preview" } : null),
     assertionPlan: {
       pageIdentity: { expectedPath: captureUrl, runtimeSource, dom: { selector: "main", visible: true, nonEmptyText: true } },
@@ -410,8 +418,9 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
   const expectedCaptures = automatedSurfaces.flatMap((route) => (route.captureViews ?? []).flatMap((view) => ["desktop", "mobile"].map((viewport) => ({
     surface_id: route.surface_id,
     capture_id: `${view.capture_id}-${viewport}`,
-    route: view.route,
+    title: view.title,
     type: view.type,
+    route: view.route,
     viewId: view.id,
     viewport,
     sessionProfile: view.sessionProfile,

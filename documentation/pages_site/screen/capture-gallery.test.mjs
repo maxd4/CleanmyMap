@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
 import sharp from "sharp";
 import { captureManifest } from "./capture-routes.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
 import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, isRuntimeAttestationSidecarValid } from "./capture-provenance.mjs";
 import { expandCaptureTargets } from "./capture-pages.mjs";
-import { buildGalleryData, renderGallery } from "./capture-gallery.mjs";
+import { buildGalleryData, createVisualReviewRecord, recordVisualReview, renderGallery } from "./capture-gallery.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -24,8 +25,8 @@ function getTarget() {
     && entry.fixture?.status === "ready-for-authorized-view" && entry.runtimeSource);
   const view = route.captureViews[0];
   const role = view.sessionProfile ?? route.sessionProfile;
-  const key = buildCaptureKey({ routePattern: route.routePattern, viewId: view.id, sessionProfile: role, viewport: "desktop" });
-  return { route, view, role, key };
+  const key = buildCaptureKey({ routePattern: route.routePattern, viewId: view.id, sessionProfile: role, viewport: "desktop", captureId: view.capture_id });
+  return { route, view, role, key, captureId: `${view.capture_id}-desktop`, captureType: view.type, captureTitle: view.title ?? route.pageTitle ?? view.id };
 }
 
 async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null, provenanceChanges = {}, runChanges = {}, status = "success", runId = "run-a" } = {}) {
@@ -46,6 +47,10 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
   const manifestSha = sha256(manifestBytes);
   const provenance = {
     captureKey: key,
+    capture_id: `${view.capture_id}-desktop`,
+    captureType: view.type ?? "PAGE",
+    captureTitle: view.title ?? route.pageTitle ?? view.id,
+    pageTitle: view.pageTitle ?? route.pageTitle ?? null,
     imageSha256: sha256(image),
     routePattern: route.routePattern,
     runtimeSource: route.runtimeSource,
@@ -83,7 +88,8 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     manifestSha,
     fingerprint: "f".repeat(64),
     options: { locale: "fr-FR", mode: "exhaustif", displayMode: "exhaustif", theme: "mixed" },
-    selections: [{ captureKey: key, sessionProfile: role, viewport: "desktop" }],
+    selections: [{ captureKey: key, capture_id: `${view.capture_id}-desktop`, captureType: view.type ?? "PAGE", sessionProfile: role, viewport: "desktop" }],
+    visualReviews: [],
     captures: {
       [key]: {
         status,
@@ -100,7 +106,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     ...runChanges,
   };
   await fs.writeFile(path.join(runDir, "run-manifest.json"), JSON.stringify(run));
-  return { route, view, role, key, runDir, image, provenance };
+  return { route, view, role, key, captureId: `${view.capture_id}-desktop`, captureType: view.type ?? "PAGE", captureTitle: view.title ?? route.pageTitle ?? view.id, runDir, image, provenance };
 }
 
 async function gallery(root, expectedRuntimeSha = campaignSha) {
@@ -116,13 +122,15 @@ function getItem(data, target) {
 }
 
 test("capture keys preserve canonical dynamic patterns and cannot collide", () => {
-  const canonical = buildCaptureKey({ routePattern: "/profil/[profile]", viewId: "default", sessionProfile: "benevole", viewport: "desktop" });
-  const literal = buildCaptureKey({ routePattern: "/profil/_profile_", viewId: "default", sessionProfile: "benevole", viewport: "desktop" });
+  const canonical = buildCaptureKey({ routePattern: "/profil/[profile]", viewId: "default", sessionProfile: "benevole", viewport: "desktop", captureId: "capture-profile-default" });
+  const literal = buildCaptureKey({ routePattern: "/profil/_profile_", viewId: "default", sessionProfile: "benevole", viewport: "desktop", captureId: "capture-literal-default" });
   assert.notEqual(canonical, literal);
+  assert.notEqual(canonical, buildCaptureKey({ routePattern: "/profil/[profile]", viewId: "default", sessionProfile: "benevole", viewport: "desktop", captureId: "capture-profile-compatibility" }));
   assert.equal(parseCaptureKey(canonical)?.routePattern, "/profil/[profile]");
+  assert.equal(parseCaptureKey(canonical)?.captureId, "capture-profile-default");
   assert.equal(parseCaptureKey(literal)?.routePattern, "/profil/_profile_");
   assert.equal(parseCaptureKey("/profil/[profile]|default|benevole|desktop"), null);
-  const [runnerTarget] = expandCaptureTargets([{ routePattern: "/profil/[profile]", viewId: "default", sessionProfile: "benevole" }], ["desktop"]);
+  const [runnerTarget] = expandCaptureTargets([{ routePattern: "/profil/[profile]", viewId: "default", sessionProfile: "benevole", captureId: "capture-profile-default" }], ["desktop"]);
   assert.equal(runnerTarget.captureKey, canonical);
 });
 
@@ -135,10 +143,99 @@ test("gallery recognizes real WebP provenance but leaves visual acceptance pendi
     assert.equal(item.status, "awaiting-visual-review", JSON.stringify(item));
     assert.equal(item.technicalStatus, "valid");
     assert.equal(item.visualStatus, "pending");
+    assert.equal(item.title, written.captureTitle);
+    assert.equal(item.capture_id, written.captureId);
+    assert.equal(item.type, written.captureType);
     const run = JSON.parse(await fs.readFile(path.join(written.runDir, "run-manifest.json"), "utf8"));
     assert.equal(isRuntimeAttestationSidecarValid(run, written.provenance, campaignTreeSha), true);
-    assert.match(renderGallery({ items: [item] }), /revue visuelle requise/u);
+    const html = renderGallery({ items: [item] });
+    assert.match(html, /revue visuelle requise/u);
+    for (const id of ["family", "route", "subview", "role", "type", "status"]) assert.match(html, new RegExp(`id="${id}"`, "u"));
+    assert.match(html, /Toutes les sous-vues/u);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery recognizes an explicit visual review bound to the exact image and runtime", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-reviewed-"));
+  try {
+    const written = await writeCampaign(root);
+    const runPath = path.join(written.runDir, "run-manifest.json");
+    await recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", expectedRuntimeSha: campaignSha, artifactRoot: root });
+    const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    const item = getItem(await gallery(root), written);
+    assert.equal(item.status, "visually-validated");
+    assert.equal(item.visualStatus, "validated");
+    assert.equal(item.visualReview.reviewer, "reviewer local");
+    const tampered = JSON.parse(await fs.readFile(runPath, "utf8"));
+    tampered.visualReviews[0].imageSha256 = "a".repeat(64);
+    await fs.writeFile(runPath, JSON.stringify(tampered));
+    const pending = getItem(await gallery(root), written);
+    assert.equal(pending.status, "awaiting-visual-review");
+    assert.equal(pending.visualStatus, "pending");
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery marks local QA surfaces separately and retains both viewport slots", async () => {
+  const preview = captureManifest.routes.find((route) => route.route === "/preview/actions/new");
+  const view = preview.captureViews[0];
+  const records = ["desktop", "mobile"].map((viewport) => ({
+    surface_id: preview.surface_id,
+    capture_id: `${view.capture_id}-${viewport}`,
+    title: view.title,
+    pageTitle: preview.pageTitle,
+    type: view.type,
+    surfaceKind: "QA",
+    route: preview.route,
+    routePattern: preview.routePattern,
+    url: view.route,
+    family: "08-systeme-utilitaires",
+    role: "anonymous",
+    view: view.id,
+    viewport,
+    status: "missing",
+    ownerFiche: preview.ownerFiche,
+    classification: preview.classification,
+  }));
+  const html = renderGallery({ items: records });
+  assert.match(html, /Prévisualisation QA du formulaire canonique/u);
+  assert.match(html, /réelle/u);
+  assert.match(html, /QA/u);
+  assert.match(html, /Cible '\+viewport\+' absente/u);
+});
+
+test("gallery filters capture pairs by family, route, subview, role, type, and status", async () => {
+  const preview = captureManifest.routes.find((route) => route.route === "/preview/actions/new");
+  const view = preview.captureViews[0];
+  const items = ["desktop", "mobile"].map((viewport) => ({
+    surface_id: preview.surface_id, capture_id: `${view.capture_id}-${viewport}`, title: view.title,
+    pageTitle: preview.pageTitle, type: view.type, surfaceKind: "QA", route: preview.route,
+    routePattern: preview.routePattern, url: view.route, family: "08-systeme-utilitaires",
+    role: "anonymous", view: view.id, viewport, status: viewport === "desktop" ? "missing" : "fixture-missing",
+    ownerFiche: preview.ownerFiche, classification: preview.classification,
+  }));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(renderGallery({ items }));
+    const cards = page.locator("#grid .card");
+    assert.equal(await cards.count(), 1);
+    for (const [selector, value] of [["#family", "08-systeme-utilitaires"], ["#route", "/preview/actions/new"], ["#subview", "default"], ["#role", "anonymous"], ["#type", "QA"], ["#status", "fixture-missing"]]) {
+      await page.locator(selector).selectOption(value);
+      assert.equal(await cards.count(), 1, `${selector} should retain the matching pair`);
+    }
+    const pairText = await cards.first().innerText();
+    assert.match(pairText, /desktop · Capture manquante/u);
+    assert.match(pairText, /mobile · Fixture manquante/u);
+    await page.locator("#search").fill("unmatchable query");
+    assert.equal(await cards.count(), 0);
+  } finally { await browser.close(); }
+});
+
+test("visual review records require bounded and exact provenance metadata", () => {
+  const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", reviewedAt: "2026-12-04T12:00:00.000Z" });
+  assert.equal(valid.decision, "accepted");
+  assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "wrong", runtimeSha: campaignSha, reviewer: "reviewer" }), /exact image\/runtime hashes/u);
+  assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "" }), /reviewer/u);
 });
 
 test("gallery accepts valid expected-campaign evidence even when its fixture is not retained", async () => {

@@ -12,7 +12,7 @@ import {
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
-import { buildCaptureKey } from "./capture-key.mjs";
+import { buildCaptureKey, createDerivedCaptureId } from "./capture-key.mjs";
 import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
 
@@ -96,6 +96,8 @@ export function parseCaptureArgs(argv = process.argv.slice(2), env = process.env
     families: [],
     routes: [],
     roles: [],
+    subviews: [],
+    types: [],
     viewports: ["desktop", "mobile"],
     browser: env.SCREENSHOT_BROWSER?.trim() || "chromium",
     concurrency: 2,
@@ -114,13 +116,15 @@ export function parseCaptureArgs(argv = process.argv.slice(2), env = process.env
     const [name, inlineValue] = argv[index].split(/=(.*)/u, 2);
     if (name === "--dry-run") { options.dryRun = true; continue; }
     if (name === "--help" || name === "-h") { options.help = true; continue; }
-    const known = new Set(["--family", "--route", "--role", "--viewport", "--browser", "--concurrency", "--retries", "--resume", "--run-id", "--base-url", "--mode"]);
+    const known = new Set(["--family", "--route", "--role", "--subview", "--type", "--viewport", "--browser", "--concurrency", "--retries", "--resume", "--run-id", "--base-url", "--mode"]);
     if (!known.has(name)) throw new Error(`Unknown option: ${name}`);
     const { value, nextIndex } = readOptionValue(argv, index, inlineValue, name);
     index = nextIndex;
     if (name === "--family") options.families.push(...splitFilter(value));
     else if (name === "--route") options.routes.push(...splitFilter(value));
     else if (name === "--role") options.roles.push(...splitFilter(value));
+    else if (name === "--subview") options.subviews.push(...splitFilter(value));
+    else if (name === "--type") options.types.push(...splitFilter(value));
     else if (name === "--viewport") {
       const selected = value === "both" ? ["desktop", "mobile"] : splitFilter(value);
       if (!selected.length || selected.some((item) => !(item in VIEWPORTS))) throw new Error("--viewport accepts desktop, mobile, or both.");
@@ -157,6 +161,8 @@ export function selectCaptureRoutes(routes, options) {
     if (options.families.length && !options.families.includes(route.family)) return false;
     if (options.routes.length && !options.routes.some((filter) => [route.route, route.routePattern, route.expectedPath, routePath].includes(filter))) return false;
     if (options.roles.length && !options.roles.includes(route.sessionProfile)) return false;
+    if (options.subviews?.length && !options.subviews.includes(route.viewId)) return false;
+    if (options.types?.length && !options.types.includes(route.captureType)) return false;
     return true;
   });
   if (!selected.length) throw new Error("The selected family, route, and role filters match no capture surface.");
@@ -164,10 +170,16 @@ export function selectCaptureRoutes(routes, options) {
 }
 
 export function expandCaptureTargets(routes, viewports) {
-  return routes.flatMap((route) => viewports.map((viewport) => ({
+  return routes.flatMap((route) => {
+    const captureId = route.captureId ?? createDerivedCaptureId(route.routePattern, route.viewId);
+    return viewports.map((viewport) => ({
     ...route,
     viewport,
-    capture_id: `${route.captureId}-${viewport}`,
+    captureId,
+    capture_id: `${captureId}-${viewport}`,
+    captureType: route.captureType ?? "PAGE",
+    captureTitle: route.captureTitle ?? route.pageTitle ?? route.viewId,
+    pageTitle: route.pageTitle ?? null,
     width: VIEWPORTS[viewport].width,
     height: VIEWPORTS[viewport].height,
     isMobile: VIEWPORTS[viewport].isMobile,
@@ -177,8 +189,10 @@ export function expandCaptureTargets(routes, viewports) {
       viewId: route.viewId,
       sessionProfile: route.sessionProfile,
       viewport,
+      captureId,
     }),
-  })));
+    }));
+  });
 }
 
 export function validateRoleStorageStates(targets, env = process.env, cwd = repoRoot) {
@@ -329,6 +343,12 @@ export async function assertCaptureDomEvidence(page, target) {
   if (!headingText) throw new Error("Page identity heading contains no visible text.");
   if (identity.headingText && !headingText.toLocaleLowerCase("fr-FR").includes(identity.headingText.toLocaleLowerCase("fr-FR"))) {
     throw new Error(`Page identity heading does not match ${identity.headingText}.`);
+  }
+  if (target.localQaOnly) {
+    const bodyText = (await page.locator("body").innerText().catch(() => "")).toLocaleLowerCase("fr-FR");
+    if (!bodyText.includes("outil qa") || !bodyText.includes("aperçu local")) {
+      throw new Error("The local QA-only harness marker is missing from the rendered page.");
+    }
   }
 
   const expectedRole = target.expectedRole ?? target.assertionPlan?.role?.expectedProfile;
@@ -568,6 +588,11 @@ export async function waitForScrollStability(page, timeoutMs = 10_000) {
 function describeBrowserOptions(options) {
   return {
     baseUrl: options.baseUrl,
+    families: options.families,
+    routes: options.routes,
+    roles: options.roles,
+    subviews: options.subviews,
+    types: options.types,
     browser: options.browser,
     locale: options.locale,
     mode: options.mode,
@@ -653,6 +678,8 @@ export async function verifyCaptureArtifact(runDir, artifact, target, runManifes
       && runManifest.runtimeAttestation?.buildManifestSha256 === verifiedRuntimeAttestation?.buildManifestSha256
       && isRuntimeAttestationValid(runManifest, verifiedRuntimeAttestation?.candidateTreeSha)
       && provenance.routePattern === target.routePattern
+      && provenance.capture_id === target.capture_id
+      && provenance.captureType === target.captureType
       && provenance.activeView === target.viewId
       && provenance.role === target.sessionProfile
       && provenance.viewport?.name === target.viewport
@@ -846,6 +873,9 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
         },
         activeView: target.viewId,
         capture_id: target.capture_id,
+        captureType: target.captureType,
+        captureTitle: target.captureTitle,
+        pageTitle: target.pageTitle,
         surface_id: target.surfaceId,
         captureKey: target.captureKey,
         activeTab: target.expectedQuery?.tab ?? null,
@@ -956,8 +986,11 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       manifestSha,
       fingerprint,
       options: describeBrowserOptions(options),
+      visualReviews: [],
       selections: targets.map((target) => ({
         captureKey: target.captureKey,
+        capture_id: target.capture_id,
+        captureType: target.captureType,
         route: redactCaptureUrl(new URL(target.route, options.baseUrl).toString(), target),
         sessionProfile: target.sessionProfile,
         viewport: target.viewport,
@@ -1001,6 +1034,8 @@ export const CAPTURE_HELP = `Usage: node documentation/pages_site/screen/capture
   --family <key[,key]>       Select documentation family
   --route <path[,path]>      Select route path or route pattern
   --role <profile[,profile]> Select session profile
+  --subview <id[,id]>        Select documented capture views
+  --type <type[,type]>       Select PAGE, SUBVIEW, COMPATIBILITY_RENDER, or QA
   --viewport desktop|mobile|both
   --browser chromium|chrome
   --concurrency 1..${MAX_CONCURRENCY}   Bounded worker count
