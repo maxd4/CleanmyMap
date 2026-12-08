@@ -342,8 +342,10 @@ async function main() {
   try {
     const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
     const result = await runCycleGate({ scope });
+    const fileKey = scope === "all" ? "cycles" : `cycles-${scope}`;
     if (result.gateStatus === "SKIPPED_BY_POLICY") {
       writeQualityEvidence({
+        fileKey,
         gate: "cycles",
         scope,
         candidateSha: resolveCandidateSha(repositoryRoot),
@@ -356,6 +358,7 @@ async function main() {
       return;
     }
     writeQualityEvidence({
+      fileKey,
       gate: "cycles",
       scope,
       candidateSha: resolveCandidateSha(repositoryRoot),
@@ -407,6 +410,7 @@ async function main() {
     try {
       const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
       writeQualityEvidence({
+        fileKey: scope === "all" ? "cycles" : `cycles-${scope}`,
         gate: "cycles",
         scope,
         candidateSha: resolveCandidateSha(repositoryRoot),

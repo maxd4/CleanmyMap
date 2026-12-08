@@ -246,3 +246,34 @@ test("the summary command fails when evidence belongs to another candidate", () 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("check-cycles écrit cycles.json et write-quality-summary le consomme sans NOT_RUN", () => {
+  const root = temporaryRepository();
+  const evidenceRoot = path.join(root, "evidence");
+  try {
+    const cyclesScript = path.join(REPOSITORY_ROOT, "scripts", "checks", "check-cycles.mjs");
+    const run = spawnSync(process.execPath, [cyclesScript], {
+      cwd: REPOSITORY_ROOT,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CANDIDATE_SHA: CURRENT_SHA,
+        QUALITY_EVIDENCE_ROOT: evidenceRoot,
+      },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles.json")), true);
+    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles-all.json")), false);
+    const collected = collectQualityEvidence({ repositoryRoot: REPOSITORY_ROOT, evidenceRoot });
+    assert.deepEqual(
+      validateQualityEvidenceForGate({ evidence: collected.cycles, candidateSha: CURRENT_SHA, repositoryRoot: REPOSITORY_ROOT }),
+      [],
+    );
+    assert.equal(collected.cycles.details?.provenance?.verified, true);
+    assert.equal(collected.cycles.details?.provenance?.measuredSource, "git");
+    const summary = buildQualitySummary({ candidateSha: CURRENT_SHA, evidenceByKey: collected });
+    assert.match(summary, /\| cycles \| PASS \| 0 current; 0 stale \| new 0 \| 0 \|/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

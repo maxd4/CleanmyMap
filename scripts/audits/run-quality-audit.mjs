@@ -601,12 +601,18 @@ function createAuditExecutors({
     coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null, includeUncoveredElements: true }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
     "ui-density": () => ({ result: uiDensityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isUiDensityResult, format: formatUiDensityReport }),
     cycles: async () => {
-      const result = await cycleRunner({ scope: activeScope });
+      const result = await cycleRunner({
+        scope: activeScope,
+        ...(auditedHead ? { expectedSha: auditedHead, requireVerifiedProvenance: true } : {}),
+      });
       const skippedByPolicy = isQualityAuditSkippedByPolicy("cycles")
         && result?.status === "SKIPPED_BY_POLICY";
+      const readProvenance = result?.report?.provenance?.verified === true
+        ? "COMMITTED_SNAPSHOT"
+        : "WORKTREE_LIVE";
       return skippedByPolicy
         ? { result, readProvenance: "NOT_RUN" }
-        : { result, readProvenance: "WORKTREE_LIVE", validate: isCycleResult };
+        : { result, readProvenance, validate: isCycleResult };
     },
     maintainability: async () => ({ result: await maintainabilityRunner({ root, complexityReport: complexityResult ?? null, scope: activeScope }), readProvenance: "WORKTREE_LIVE", validate: isMaintainabilityResult }),
   };

@@ -892,6 +892,43 @@ test("executeAudit rejette un statut cycles undefined au lieu de le classer NOT_
   }
 });
 
+test("executeAudit transmet expectedSha et requireVerifiedProvenance au moteur de cycles", async () => {
+  const root = tempRoot();
+  const auditedHead = "e".repeat(40);
+  try {
+    let receivedOptions = null;
+    const result = await executeAudit("cycles", root, {
+      auditedHead,
+      cycleRunner: async (options) => {
+        receivedOptions = options;
+        return {
+          status: "clean",
+          gateStatus: "PASS",
+          baseline: { cycles: [] },
+          report: {
+            status: "clean",
+            enumeration: "complete",
+            completeness: "COMPLETE",
+            provenance: { gitRef: auditedHead, measuredSource: "git", verified: true },
+          },
+          cycles: [],
+          cycleObjects: [],
+          comparison: { added: [], stale: [] },
+        };
+      },
+    });
+    assert.deepEqual(receivedOptions, {
+      scope: "all",
+      expectedSha: auditedHead,
+      requireVerifiedProvenance: true,
+    });
+    assert.equal(result.gateStatus, "PASS");
+    assert.equal(result.readProvenance, "COMMITTED_SNAPSHOT");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("executeAudit transmet le SHA audité aux projections hotspots et testability", async () => {
   const root = tempRoot();
   const auditedHead = "d".repeat(40);
