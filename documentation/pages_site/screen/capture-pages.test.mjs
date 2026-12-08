@@ -33,7 +33,7 @@ import {
 } from "./capture-pages.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
 import { captureManifest, loadLocalCaptureFixtures, resolveCaptureRoutes, screenCaptureRoutes } from "./capture-routes.mjs";
-import { buildCaptureManifest } from "./generate-capture-manifest.mjs";
+import { buildCaptureManifest, parseCapturePlan } from "./generate-capture-manifest.mjs";
 
 const repoRoot = process.cwd();
 
@@ -196,6 +196,23 @@ test("capture subviews require matching DOM evidence, not only URL parameters", 
   await assert.rejects(assertActiveSubview({ ...page, locator: () => ({ first: () => ({ count: async () => 0 }) }) }, target), /Subview evidence selector/u);
 });
 
+test("capture subviews prove the selected control and its visible controlled panel", async () => {
+  const active = { count: async () => 1, getAttribute: async (name) => name === "aria-selected" ? "true" : name === "aria-controls" ? "details-panel" : null, innerText: async () => "Messages privés", isVisible: async () => true };
+  const visiblePanel = { count: async () => 1, isVisible: async () => true, innerText: async () => "Liste des messages privés" };
+  const hiddenPanel = { ...visiblePanel, isVisible: async () => false };
+  const makePage = (panel) => ({ locator: (selector) => ({ first: () => selector === "#details-panel" ? panel : active }), url: () => "http://localhost/sections/messagerie?tab=dm" });
+  assert.equal(await assertActiveSubview(makePage(visiblePanel), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés" }, expectedQuery: { tab: "dm" } }), true);
+  await assert.rejects(assertActiveSubview(makePage(hiddenPanel), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés" }, expectedQuery: { tab: "dm" } }), /panel is not visible/u);
+  await assert.rejects(assertActiveSubview(makePage({ ...visiblePanel, innerText: async () => "Autre panneau" }), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés", panel: { selector: "#details-panel", text: "Messages privés" } } }), /panel does not include/u);
+});
+
+test("capture plan generator rejects subviews without visible panel evidence", () => {
+  const fence = String.fromCharCode(96).repeat(3);
+  const plan = (dom) => `${fence}capture-plan\n${JSON.stringify({ views: [{ id: "missing-evidence", kind: "tab", query: { tab: "x" }, ...(dom ? { dom } : {}) }] })}\n${fence}`;
+  assert.throws(() => parseCapturePlan(plan(null)), /observable active-control and visible-panel evidence/u);
+  assert.throws(() => parseCapturePlan(plan({ selector: "a[href]", text: "X" })), /observable active-control and visible-panel evidence/u);
+});
+
 test("page identity requires its heading and effective role from rendered DOM", async () => {
   const makePage = (mainText, profileText = null, headingText = "Page actuelle") => ({
     locator(selector) {
@@ -353,11 +370,13 @@ test("local fixture loader accepts ignored fixture files and rejects unsafe conf
   assert.throws(() => loadLocalCaptureFixtures({ cwd: process.cwd(), env: { CMM_PAGES_SITE_FIXTURES_FILE: "artifacts/validation/missing-capture-fixtures.json" } }), /does not exist/u);
 });
 
-test("capture-step actions are limited to non-mutating navigation buttons", async () => {
+test("capture-step actions allow safe navigation buttons and tabs only", async () => {
   const clicked = [];
   const page = { getByRole(role, options) { return { async click() { clicked.push({ role, ...options }); } }; } };
   assert.equal(await runCaptureActions(page, [{ type: "click", role: "button", name: "Suivant" }]), true);
   assert.deepEqual(clicked, [{ role: "button", name: "Suivant", exact: true }]);
+  assert.equal(await runCaptureActions(page, [{ type: "click", role: "tab", name: "Badges" }]), true);
+  assert.deepEqual(clicked.at(-1), { role: "tab", name: "Badges", exact: true });
   await assert.rejects(runCaptureActions(page, [{ type: "click", role: "button", name: "Enregistrer et continuer" }]), /non-mutating/u);
 });
 
@@ -628,6 +647,10 @@ test("manifest generation remains canonical and captures every eligible view", (
   assert.ok(generated.expectedCaptures.every(({ viewport }) => ["desktop", "mobile"].includes(viewport)));
   assert.equal(generated.expectedCaptures.length, captureIds.length * 2, "every eligible view has desktop and mobile targets");
   assert.equal(new Set(generated.expectedCaptures.map(({ capture_id }) => capture_id)).size, generated.expectedCaptures.length);
+  const readyCaptureKeys = [...new Set(generated.expectedCaptures.filter(({ readiness }) => readiness === "ready-for-authorized-view")
+    .map(({ route, viewId, sessionProfile }) => `${route}|${viewId}|${sessionProfile}`))].sort();
+  assert.deepEqual(screenCaptureRoutes.map(({ route, viewId, sessionProfile }) => `${route}|${viewId}|${sessionProfile}`).sort(), readyCaptureKeys,
+    "manifest readiness and runner execution use the same per-view availability decision");
   assert.ok(generated.routes.filter(({ fixture }) => fixture?.status === "required-before-capture")
     .every(({ captureGaps }) => captureGaps.length > 0), "missing parameters and business harnesses remain explicit");
   assert.equal(generated.summary.automatedSurfaces, generated.routes.filter(({ classification }) => classification === "AUTOMATED").length);
@@ -673,12 +696,32 @@ test("manifest generation remains canonical and captures every eligible view", (
     assert.deepEqual(record.captureViews.map(({ sessionProfile }) => sessionProfile), ["anonymous"]);
     assert.ok(record.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "authenticated" && /conditional redirect/u.test(expected)));
   }
-  assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 6);
+  assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 7);
   assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").captureViews.length, 5);
   const annuaire = generated.routes.find(({ route }) => route === "/sections/annuaire");
   assert.deepEqual(annuaire.captureViews.map(({ id }) => id), ["default", "directory", "map"]);
   assert.ok(annuaire.captureViews.every(({ activeSubview }) => activeSubview?.selector.includes("aria-selected=\"true\"")));
   assert.deepEqual(annuaire.captureViews.map(({ expectedQuery }) => expectedQuery.tab ?? null), [null, "directory", "map"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/learn/comprendre").captureViews.map(({ id }) => id), ["default", "ordres-de-grandeur", "climat-planete", "odd", "politiques", "art"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/sections/messagerie").captureViews.map(({ id }) => id), ["default", "private-messages"]);
+  const admin = generated.routes.find(({ route }) => route === "/admin");
+  assert.equal(admin.captureViews.find(({ id }) => id === "advanced").expectedRole, "max");
+  assert.equal(admin.captureViews.find(({ id }) => id === "advanced").sessionProfile, "max");
+  for (const route of generated.routes.filter(({ accessDescription }) => accessDescription.includes("auth-disabled-gate"))) {
+    const gate = route.captureViews.find(({ id }) => id === "anonymous-access-gate");
+    assert.equal(gate?.expectedRole, "anonymous");
+    assert.match(gate?.activeSubview?.panel?.selector ?? "", /data-auth-gate-card/u);
+  }
+  assert.ok(generated.routes.find(({ route }) => route === "/preview/actions/new").captureViews.every(({ type }) => type === "QA"));
+  assert.ok(generated.routes.find(({ route }) => route === "/actions/new").captureViews.find(({ id }) => id === "default").requiredHarnesses.includes("authorized storage state: benevole") === false);
+  const actionCreation = generated.routes.find(({ route }) => route === "/actions/new");
+  assert.equal(actionCreation.captureViews.find(({ id }) => id === "default").fixture.status, "ready-for-authorized-view");
+  assert.equal(actionCreation.captureViews.find(({ id }) => id === "day").fixture.status, "required-before-capture");
+  assert.ok(actionCreation.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "anonymous" && /mutations and persistence require authentication/u.test(expected)));
+  const gamification = generated.routes.find(({ route }) => route === "/sections/gamification");
+  assert.equal(gamification.captureViews.find(({ id }) => id === "default").fixture.status, "ready-for-authorized-view");
+  assert.deepEqual(gamification.captureViews.find(({ id }) => id === "receipt-detail").fixture.queryParams, { receipt: "<fixture-required>" });
+  assert.ok(gamification.captureViews.find(({ id }) => id === "receipt-detail").requiredHarnesses.includes("synthetic query fixture: receipt"));
   assert.ok(generated.routes.find(({ route }) => route === "/sections/elus").sommaireProfiles.includes("max"));
   assert.ok(generated.routes.find(({ route }) => route === "/spogomi/demonstration/cachan").captureViews.some(({ expectedQuery }) => expectedQuery.division === "world_cup"));
   assert.deepEqual(generated.routes.find(({ route }) => route === "/spogomi/mes-evenements").captureViews.map(({ expectedQuery }) => expectedQuery.parcours ?? null), [null, "volunteers", "referees", "organizers"]);

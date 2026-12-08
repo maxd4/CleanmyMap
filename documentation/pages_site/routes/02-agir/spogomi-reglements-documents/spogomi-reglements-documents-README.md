@@ -1,5 +1,15 @@
 # Règlements et documents SPOGOMI
 
+```capture-plan
+{"sessionProfile":"anonymous","sessionRequirement":"anonymous public access","views":[
+{"id":"legacy-participants","kind":"url-state","query":{},"anchor":"#participants","expectedRole":"anonymous","dom":{"selector":"nav a[href=\"#participants\"]","attribute":{"attribute":"href","contains":"#participants"},"text":"Participants","panel":{"selector":"#spogomi-participant-quiz-guide-title"}}},
+{"id":"arbitres","kind":"url-state","query":{},"anchor":"#arbitres","expectedRole":"anonymous","dom":{"selector":"nav a[href=\"#arbitres\"]","attribute":{"attribute":"href","contains":"#arbitres"},"text":"Arbitres","panel":{"selector":"#spogomi-referees-title"}}},
+{"id":"casual","kind":"url-state","query":{},"anchor":"#casual","expectedRole":"anonymous","dom":{"selector":"nav a[href=\"#casual\"]","attribute":{"attribute":"href","contains":"#casual"},"text":"Casual","panel":{"selector":"#casual"}}},
+{"id":"world-cup","kind":"url-state","query":{},"anchor":"#world-cup","expectedRole":"anonymous","dom":{"selector":"nav a[href=\"#world-cup\"]","attribute":{"attribute":"href","contains":"#world-cup"},"text":"World Cup","panel":{"selector":"#world-cup"}}},
+{"id":"documents","kind":"url-state","query":{},"anchor":"#documents","expectedRole":"anonymous","dom":{"selector":"nav a[href=\"#documents\"]","attribute":{"attribute":"href","contains":"#documents"},"text":"Documents","panel":{"selector":"#spogomi-documents-title"}}}
+]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/spogomi/reglements-documents`

@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readFileNoFollowSync, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
+import { resolveCaptureViewAvailability } from "./capture-availability.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const manifestPath = path.join(screenRoot, "capture-manifest.json");
@@ -12,6 +13,7 @@ export const captureManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
 const repositoryRoot = path.resolve(screenRoot, "../../..");
 const localFixturePath = path.join(repositoryRoot, "artifacts/validation/pages-site-capture-fixtures.local.json");
 const SESSION_PROFILES = new Set(["anonymous", "benevole", "coordinateur", "scientifique", "entreprise", "elu", "admin", "max", "partner-session"]);
+const PROFILE_LABELS = { benevole: "Bénévole", coordinateur: "Coordinateur", scientifique: "Scientifique", entreprise: "Entreprise", elu: "Élu", admin: "Administrateur", max: "IMU", anonymous: null, "partner-session": null };
 
 export function resolveCaptureRoutes(manifest, localFixtures = {}) {
   return manifest.routes
@@ -24,8 +26,7 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
       }
       const params = { ...record.fixture?.dynamicParams, ...(local.params ?? {}) };
       const unresolvedParams = Object.entries(params).filter(([, value]) => value == null || String(value).trim() === "");
-      const requiredBusiness = record.fixture?.businessRequirements ?? [];
-      if (unresolvedParams.length || requiredBusiness.some((key) => local.businessFixtures?.[key] !== true)) return [];
+      if (unresolvedParams.length) return [];
       for (const [name, value] of Object.entries(params)) {
         if (typeof value !== "string" && typeof value !== "number") throw new Error(`Local capture parameter ${name} must be a string or number.`);
         if (/[\\/\u0000-\u001f]/u.test(String(value)) || /^(?:\.|\.\.)$/u.test(String(value))) throw new Error(`Local capture parameter ${name} contains an unsafe path character.`);
@@ -35,13 +36,16 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
       const localQaOnly = /local launcher only; CMM_QA_PREVIEWS=1/u.test(record.fixture?.environment ?? "");
       const eligibleViews = (record.captureViews ?? [])
         .filter((view) => (!local.sessionProfile || view.sessionProfile === local.sessionProfile)
-          && (view.fixture?.businessRequirements ?? view.businessRequirements ?? []).every((key) => local.businessFixtures?.[key] === true));
+          && resolveCaptureViewAvailability(record, view, local).status === "ready-for-authorized-view");
       if (local.sessionProfile && !eligibleViews.length) {
         throw new Error(`Local capture session profile has no canonical view for ${record.route}.`);
       }
       return eligibleViews
         .map((view) => {
-        const route = replaceParams(view.route);
+        let route = replaceParams(view.route);
+        const url = new URL(route, "http://capture.invalid");
+        for (const key of Object.keys(view.fixture?.queryParams ?? {})) url.searchParams.set(key, String(local.params[key]));
+        route = `${url.pathname}${url.search}${url.hash}`;
         const ownerPath = record.ownerFiche.replace(/^\.\//u, "");
         const family = ownerPath.split(/[\\/]/u)[1];
         return {
@@ -58,7 +62,7 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
           viewId: view.id,
           viewKind: view.kind,
           expectedPath,
-          expectedQuery: view.expectedQuery,
+          expectedQuery: Object.fromEntries(Object.entries(view.expectedQuery ?? {}).map(([key, value]) => [key, value === "<fixture-required>" ? String(local.params?.[key] ?? value) : value])),
           expectedAnchor: view.expectedAnchor,
           expectedAccess: view.expectedAccess,
           businessRequirements: view.fixture?.businessRequirements ?? view.businessRequirements ?? [],
@@ -71,7 +75,7 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
           assertionPlan: {
             ...record.assertionPlan,
             pageIdentity: { ...record.assertionPlan?.pageIdentity, expectedPath },
-            role: { ...record.assertionPlan?.role, expectedProfile: view.expectedRole ?? record.assertionPlan?.role?.expectedProfile },
+            role: { ...record.assertionPlan?.role, expectedProfile: view.expectedRole ?? record.assertionPlan?.role?.expectedProfile, expectedLabel: PROFILE_LABELS[view.expectedRole ?? record.assertionPlan?.role?.expectedProfile] ?? null, evidence: (view.expectedRole ?? record.assertionPlan?.role?.expectedProfile) === "anonymous" ? "explicit anonymous session and absence of the active-profile menu" : record.assertionPlan?.role?.evidence },
           },
           pageIdentity: { ...record.assertionPlan?.pageIdentity, expectedPath },
           activeSubview: view.activeSubview ?? null,

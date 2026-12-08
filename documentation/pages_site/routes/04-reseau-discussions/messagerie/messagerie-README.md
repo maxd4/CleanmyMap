@@ -1,5 +1,12 @@
 # Messagerie
 
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated","views":[
+{"id":"default","kind":"default","query":{"tab":"discussions"},"expectedRole":"benevole","dom":{"selector":"#connect-tab-discussions[aria-selected=\"true\"]","text":"Discussions","panel":{"selector":"#connect-panel-discussions:not([hidden])"}}},
+{"id":"private-messages","kind":"tab","query":{"tab":"dm"},"expectedRole":"benevole","dom":{"selector":"#connect-tab-dm[aria-selected=\"true\"]","text":"Messages privés","panel":{"selector":"#connect-panel-dm:not([hidden])"}}}
+]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/sections/messagerie`

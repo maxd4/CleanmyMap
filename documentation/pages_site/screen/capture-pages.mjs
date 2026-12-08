@@ -292,6 +292,10 @@ export async function assertActiveSubview(page, target) {
       const selected = await locator.getAttribute("aria-selected");
       if (selected !== "true") throw new Error("Expected subview control is not marked aria-selected.");
     }
+    if (expectedDom.selector.includes("aria-expanded")) {
+      const expanded = await locator.getAttribute("aria-expanded");
+      if (expanded !== "true") throw new Error("Expected subview control is not expanded.");
+    }
     if (expectedDom.attribute) {
       const actual = await locator.getAttribute(expectedDom.attribute.attribute ?? "href");
       if (!actual || !actual.toLocaleLowerCase("fr-FR").includes(String(expectedDom.attribute.contains ?? expectedDom.attribute.value ?? "").toLocaleLowerCase("fr-FR"))) {
@@ -301,6 +305,18 @@ export async function assertActiveSubview(page, target) {
     if (expectedDom.text) {
       const actual = (await locator.innerText().catch(() => "")).trim();
       if (!actual.toLocaleLowerCase("fr-FR").includes(expectedDom.text.toLocaleLowerCase("fr-FR"))) throw new Error(`Subview evidence text does not include ${expectedDom.text}.`);
+    }
+    const controlledPanel = await locator.getAttribute("aria-controls").catch(() => null);
+    if (expectedDom.panel || controlledPanel) {
+      const panelSelector = expectedDom.panel?.selector ?? `#${String(controlledPanel).replace(/[^a-zA-Z0-9_-]/gu, "\\$&")}`;
+      const panel = page.locator(panelSelector).first();
+      if (typeof panel.waitFor === "function") await panel.waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT_MS });
+      if (!(await panel.count()) || !(await panel.isVisible())) throw new Error(`Subview panel is not visible: ${panelSelector}.`);
+      const panelText = (await panel.innerText().catch(() => "")).trim();
+      if (!panelText) throw new Error(`Subview panel is empty: ${panelSelector}.`);
+      if (expectedDom.panel?.text && !panelText.toLocaleLowerCase("fr-FR").includes(expectedDom.panel.text.toLocaleLowerCase("fr-FR"))) {
+        throw new Error(`Subview panel does not include ${expectedDom.panel.text}.`);
+      }
     }
   }
   const tabEntry = Object.entries(target.expectedQuery ?? {}).find(([key]) => key.toLowerCase() === "tab");
@@ -392,10 +408,10 @@ export async function assertCaptureDomEvidence(page, target) {
 
 export async function runCaptureActions(page, actions = []) {
   for (const action of actions) {
-    if (action.type !== "click" || action.role !== "button" || !action.name || /^(?:enregistrer|publier|supprimer|confirmer|save|publish|delete|confirm)/iu.test(action.name)) {
-      throw new Error("Capture action is not an allowed non-mutating button interaction.");
+    if (action.type !== "click" || !["button", "tab"].includes(action.role) || !action.name || /^(?:enregistrer|publier|supprimer|confirmer|save|publish|delete|confirm)/iu.test(action.name)) {
+      throw new Error("Capture action is not an allowed non-mutating button or tab interaction.");
     }
-    await page.getByRole("button", { name: action.name, exact: true }).click();
+    await page.getByRole(action.role, { name: action.name, exact: true }).click();
   }
   return true;
 }

@@ -1,5 +1,17 @@
 # Administration
 
+```capture-plan
+{"sessionProfile":"admin","sessionRequirement":"authenticated admin or max role","views":[
+{"id":"default","kind":"default","query":{},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Synthèse","panel":{"selector":"main","text":"Traitement des dossiers"}}},
+{"id":"moderation","kind":"tab","query":{"tab":"moderation"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Modération","panel":{"selector":"#workflow-administration"}}},
+{"id":"legacy-moderation-signalements","kind":"url-state","query":{"moderation":"signalements"},"anchor":"#workflow-administration","expectedRole":"admin","dom":{"selector":"#workflow-administration","attribute":{"attribute":"id","contains":"workflow-administration"},"text":"Traitement des dossiers","panel":{"selector":"#workflow-administration"}}},
+{"id":"creator-inbox","kind":"tab","query":{"tab":"inbox"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Boîte créateur","panel":{"selector":"main","text":"Boîte créateur"}}},
+{"id":"audit-journal","kind":"tab","query":{"tab":"audit"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Journal","panel":{"selector":"main","text":"Journal administrateurs"}}},
+{"id":"tools","kind":"tab","query":{"tab":"tools"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Outils","panel":{"selector":"main"}}},
+{"id":"advanced","kind":"tab","query":{"tab":"advanced"},"sessionProfile":"max","expectedRole":"max","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Administration avancée","panel":{"selector":"main","text":"Administration avancée"}}}
+],"additionalAccessScenarios":[{"sessionProfile":"max","expected":"authorized max role; required for Administration avancée"}]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/admin`

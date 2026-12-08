@@ -142,3 +142,14 @@ sans créer de route ni modifier les règles de qualification Brigade Verte.
 ## Documents complémentaires propriétaires
 
 La [présentation détaillée](./gamification-presentation-detaillee.md) explique les parcours et états. Le [registre des refus](./gamification-objectifs-non-pertinents.md) conserve les décisions distinctes et motivées. Les règles métier restent dans [la spécification canonique](./gamification-SPEC_CANONIQUE.md) et leurs notes de scopes. Aucun backlog vide n'est créé ni exigé.
+
+```capture-plan
+{"sessionProfile":"benevole","sessionRequirement":"authenticated","views":[
+{"id":"default","kind":"default","query":{},"expectedRole":"benevole","dom":{"selector":"#gamification-tab-acquired[aria-selected=\"true\"]","text":"Mes acquis","panel":{"selector":"#gamification-panel-acquired"}}},
+{"id":"in-progress","kind":"tab","query":{},"expectedRole":"benevole","dom":{"selector":"#gamification-tab-active[aria-selected=\"true\"]","text":"En cours","panel":{"selector":"#gamification-panel-active"}},"actions":[{"type":"click","role":"tab","name":"En cours"}]},
+{"id":"to-unlock","kind":"tab","query":{},"expectedRole":"benevole","dom":{"selector":"#gamification-tab-discover[aria-selected=\"true\"]","text":"À débloquer","panel":{"selector":"#gamification-panel-discover"}},"actions":[{"type":"click","role":"tab","name":"À débloquer"}]},
+{"id":"community","kind":"tab","query":{},"expectedRole":"benevole","dom":{"selector":"#gamification-tab-community[aria-selected=\"true\"]","text":"Communauté","panel":{"selector":"#gamification-panel-community"}},"actions":[{"type":"click","role":"tab","name":"Communauté"}]},
+{"id":"badges","kind":"tab","query":{},"expectedRole":"benevole","dom":{"selector":"#gamification-tab-badges[aria-selected=\"true\"]","text":"Badges","panel":{"selector":"#gamification-panel-badges"}},"actions":[{"type":"click","role":"tab","name":"Badges"}]},
+{"id":"receipt-detail","kind":"url-state","query":{"receipt":"<fixture-required>"},"expectedRole":"benevole","businessRequirements":["syntheticOwnedReconciliationReceipt"],"dom":{"selector":"#gamification-tab-acquired[aria-selected=\"true\"]","text":"Mes acquis","panel":{"selector":"#gamification-reconciliation-history","text":"Historique des mises à jour de progression"}}}
+]}
+```

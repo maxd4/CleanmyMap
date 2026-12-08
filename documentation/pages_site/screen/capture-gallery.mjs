@@ -6,6 +6,7 @@ import { getCandidateTreeSha } from "../../../scripts/ci/validation-evidence.mjs
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { buildCaptureKey, createDerivedCaptureId, parseCaptureKey } from "./capture-key.mjs";
 import { hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { resolveCaptureViewAvailability } from "./capture-availability.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -245,7 +246,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
             : artifact.visualReview?.decision === "rejected" ? "visual-review-rejected" : "awaiting-visual-review";
           technicalStatus = "valid";
           visualStatus = status === "visually-validated" ? "validated" : status === "visual-review-rejected" ? "rejected" : "pending";
-        } else if (route.fixture?.status === "required-before-capture" || view.fixture?.status === "required-before-capture") status = technicalStatus = "fixture-missing";
+        } else if (resolveCaptureViewAvailability(route, view).status === "required-before-capture") status = technicalStatus = "fixture-missing";
         else if (record) status = technicalStatus = "invalid-provenance";
         else status = technicalStatus = "missing";
         items.push({

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { resolveCaptureViewAvailability } from "./capture-availability.mjs";
 import { extractIndexEntries } from "../../../scripts/checks/pages-site-route-drift-routes.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -112,7 +113,7 @@ function collectUrlViewEvidence(route, ownerContent) {
   };
 }
 
-function parseCapturePlan(ownerContent, ownerPath, seen = new Set()) {
+export function parseCapturePlan(ownerContent, ownerPath = path.join(repoRoot, "capture-plan-test.md"), seen = new Set()) {
   const block = ownerContent.match(/```capture-plan\s*\r?\n([\s\S]*?)\r?\n```/u)?.[1];
   if (!block) return null;
   let plan;
@@ -134,6 +135,13 @@ function parseCapturePlan(ownerContent, ownerPath, seen = new Set()) {
     ids.add(view.id);
     if (view.dom && (!view.dom.selector || (!view.dom.text && !view.dom.attribute))) {
       throw new Error(`Capture view ${view.id} needs a DOM selector and text/attribute evidence`);
+    }
+    if (view.kind === "tab" || view.kind === "subview" || view.kind === "url-state" || view.kind === "section-state") {
+      const observableSelection = /aria-(?:selected|current|expanded)|data-state/u.test(view.dom?.selector ?? "");
+      if (!view.dom?.selector || (!view.dom.text && !view.dom.attribute) || (!view.dom.panel?.selector && !observableSelection)) {
+        throw new Error(`Subview ${view.id} needs observable active-control and visible-panel evidence`);
+      }
+      if (!view.dom.panel) view.dom.panel = { selector: "main" };
     }
     if (view.dom?.attribute && typeof view.dom.attribute === "string" && view.dom.contains) {
       view.dom.attribute = { attribute: view.dom.attribute, contains: view.dom.contains };
@@ -265,21 +273,28 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       actions: view.actions ?? [],
       businessRequirements: view.businessRequirements ?? [],
       fixture: {
+        queryParams: Object.fromEntries(Object.keys(query).filter((key) => /(?:token|invite|id|slug|resume|session|receipt|proof|code|secret|email|user)/iu.test(key)).map((key) => [key, "<fixture-required>"])),
         dynamicParams: Object.fromEntries(unresolvedPathParams.map((parameter) => [parameter, null])),
         businessRequirements: [...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])],
-        status: unresolvedPathParams.length || (plan?.businessRequirements?.length ?? 0) + (view.businessRequirements?.length ?? 0) > 0
+        status: unresolvedPathParams.length || Object.keys(query).some((key) => /(?:token|invite|id|slug|resume|session|receipt|proof|code|secret|email|user)/iu.test(key)) || (plan?.businessRequirements?.length ?? 0) + (view.businessRequirements?.length ?? 0) > 0
           ? "required-before-capture"
           : "ready-for-authorized-view",
       },
       requiredHarnesses: [
         ...(localQaOnly ? ["local QA launcher: CMM_QA_PREVIEWS=1, CMM_QA_BIND_HOST=127.0.0.1, HOSTNAME=127.0.0.1; bind and browser on 127.0.0.1"] : []),
-        ...(view.sessionProfile && view.sessionProfile !== "anonymous" ? [`authorized storage state: ${view.sessionProfile}`] : []),
+        ...((view.sessionProfile ?? profile) !== "anonymous" ? [`authorized storage state: ${view.sessionProfile ?? profile}`] : []),
         ...[...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])].map((requirement) => `approved local business fixture: ${requirement}`),
         ...unresolvedPathParams.map((parameter) => `synthetic dynamic path fixture: ${parameter}`),
+        ...Object.keys(query).filter((key) => /(?:token|invite|id|slug|resume|session|receipt|proof|code|secret|email|user)/iu.test(key)).map((parameter) => `synthetic query fixture: ${parameter}`),
       ],
       expectedRole: view.expectedRole ?? (view.sessionProfile ?? profile),
     };
   });
+  for (const view of captureViews) {
+    if (view.type === "SUBVIEW" && !view.activeSubview) {
+      throw new Error(`Subview ${entry.route}#${view.id} has no observable active-control and panel assertion`);
+    }
+  }
   if (entry.route === "/prints/brigade-verte" && !businessFixtureRequirements.includes("twoVerifiedActiveActions")) throw new Error("Print Brigade Verte must declare its two-proof precondition in the owner capture plan.");
   if (businessFixtureRequirements.length) unresolvedParams.push(...businessFixtureRequirements.map((name) => `business:${name}`));
   const previewOnly = entry.route === "/parcours" || entry.route === "/parcours/[profile]";
@@ -297,10 +312,15 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       expectedQuery: {},
       expectedAnchor: "",
       expectedAccess: "locked/refused view; private business data is not loaded",
-      activeSubview: null,
+      activeSubview: {
+        selector: 'section[data-auth-gate-mode="disabled"]',
+        text: "Connexion requise",
+        panel: { selector: 'section[data-auth-gate-mode="disabled"] [data-auth-gate-card="true"]' },
+      },
       actions: [],
       businessRequirements: [],
       requiredHarnesses: [],
+      expectedRole: "anonymous",
       fixture: { businessRequirements: [], status: "ready-for-authorized-view" },
     });
   }
@@ -324,12 +344,15 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       dataPolicy: "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
       dynamicParams: Object.fromEntries(dynamicParams.map((name) => [name, knownValues[name] ?? null])),
       unresolvedQueryParams: urlViews.unresolvedQueryParams,
-      unresolvedParams,
+      unresolvedParams: unresolvedPathParams,
       provisionFrom: ownerContent.includes("fixture") ? "owner fiche and its referenced contract/test fixtures" : "owner fiche, runtime test fixture, and approved QA setup",
       businessRequirements: businessFixtureRequirements,
-      status: unresolvedParams.length ? "required-before-capture" : "ready-for-authorized-view",
+      status: unresolvedPathParams.length || businessFixtureRequirements.length ? "required-before-capture" : "ready-for-authorized-view",
     },
-    captureGaps: unresolvedParams.map((requirement) => ({ requirement, status: "required-before-capture" })),
+    captureGaps: [
+      ...unresolvedPathParams.map((requirement) => ({ requirement, status: "required-before-capture", scope: "route" })),
+      ...businessFixtureRequirements.map((requirement) => ({ requirement: `business:${requirement}`, status: "required-before-capture", scope: "route" })),
+    ],
     captureUrl,
     captureUrlTemplate,
     pageTitle,
@@ -424,9 +447,9 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
     viewId: view.id,
     viewport,
     sessionProfile: view.sessionProfile,
-    readiness: route.fixture.status === "required-before-capture" || view.fixture.status === "required-before-capture"
-      ? "required-before-capture"
-      : "ready-for-authorized-view",
+    expectedRole: view.expectedRole ?? view.sessionProfile ?? route.sessionProfile,
+    readiness: resolveCaptureViewAvailability(route, view).status,
+    availabilityReasons: resolveCaptureViewAvailability(route, view).missing,
     requiredHarnesses: view.requiredHarnesses,
   }))));
   return {

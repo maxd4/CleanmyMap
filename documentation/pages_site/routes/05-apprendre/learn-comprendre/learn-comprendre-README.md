@@ -1,5 +1,16 @@
 # Apprendre - Ordres de grandeur
 
+```capture-plan
+{"sessionProfile":"anonymous","sessionRequirement":"anonymous public access","views":[
+{"id":"default","kind":"default","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Repères","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"Comment lire un chiffre environnemental"}}},
+{"id":"ordres-de-grandeur","kind":"tab","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Ordres de grandeur","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"Comparer des ordres de grandeur"}}},
+{"id":"climat-planete","kind":"tab","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Climat et planète","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"Climat et limites planétaires"}}},
+{"id":"odd","kind":"tab","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Objectifs mondiaux","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"objectifs de développement durable"}}},
+{"id":"politiques","kind":"tab","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Politiques publiques","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"Couverture documentaire"}}},
+{"id":"art","kind":"tab","query":{},"expectedRole":"anonymous","dom":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]","text":"Art et environnement","panel":{"selector":"[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])","text":"Art et environnement"}}}
+]}
+```
+
 ## Fiche canonique
 
 - **Route** : `/learn/comprendre`

@@ -1,6 +1,12 @@
 # Méthodologie
 
-## Fiche canonique
+```capture-plan
+{"sessionProfile":"anonymous","views":[
+{"id":"legacy-indicateurs-impact-terrain","kind":"url-state","query":{},"anchor":"#indicateurs-impact-terrain","expectedRole":"anonymous","dom":{"selector":"#indicateurs-impact-terrain","attribute":{"attribute":"id","contains":"indicateurs-impact-terrain"},"text":"Indicateurs impact terrain","panel":{"selector":"#indicateurs-impact-terrain"}}},
+{"id":"legacy-methodologie-itineraire","kind":"url-state","query":{},"anchor":"#methodologie-itineraire","expectedRole":"anonymous","dom":{"selector":"#methodologie-itineraire","attribute":{"attribute":"id","contains":"methodologie-itineraire"},"text":"Méthodologie itinéraire","panel":{"selector":"#methodologie-itineraire"}}},
+{"id":"legacy-modes-affichage","kind":"url-state","query":{},"anchor":"#modes-affichage","expectedRole":"anonymous","dom":{"selector":"#modes-affichage","attribute":{"attribute":"id","contains":"modes-affichage"},"text":"Modes affichage","panel":{"selector":"#modes-affichage"}}}
+]}
+```
 
 - **Route** : `/methodologie`
 - **Accès runtime** : `public-visible`

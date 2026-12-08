@@ -50,11 +50,12 @@
 
 ```capture-plan
 {"views":[
-  {"id":"today","kind":"tab","query":{},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"/dashboard","text":"Aujourd'hui"}},
-  {"id":"notifications","kind":"tab","query":{"tab":"notifications"},"anchor":"#notifications","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=notifications","text":"Notifications"}},
-  {"id":"collective","kind":"tab","query":{"tab":"collective"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=collective","text":"Indicateurs collectifs"}},
-  {"id":"engagement","kind":"tab","query":{"tab":"engagement"},"anchor":"#parrainage","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=engagement","text":"Engagement"}},
-  {"id":"account","kind":"tab","query":{"tab":"account"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=account","text":"Compte"}}
+{"id":"legacy-notifications","kind":"url-state","query":{},"anchor":"#notifications","dom":{"selector":"#notifications","attribute":{"attribute":"id","contains":"notifications"},"text":"Notifications","panel":{"selector":"#notifications"}}},
+{"id":"today","kind":"tab","query":{},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"/dashboard","text":"Aujourd'hui"}},
+{"id":"notifications","kind":"tab","query":{"tab":"notifications"},"anchor":"#notifications","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=notifications","text":"Notifications","panel":{"selector":"main"}}},
+{"id":"collective","kind":"tab","query":{"tab":"collective"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=collective","text":"Indicateurs collectifs"}},
+{"id":"engagement","kind":"tab","query":{"tab":"engagement"},"anchor":"#parrainage","dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=engagement","text":"Engagement"}},
+{"id":"account","kind":"tab","query":{"tab":"account"},"dom":{"selector":"nav[aria-label=\"Navigation de Mon espace\"] a[aria-current=\"page\"]","attribute":"href","contains":"tab=account","text":"Compte"}}
 ]}
 ```
 
