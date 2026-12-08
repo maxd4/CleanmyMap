@@ -122,9 +122,7 @@ substantiellement du code, répondre à cette question :
 
 #### Arbre de décision préventif
 
-1. Identifier la responsabilité apportée, l'owner canonique éventuel, les
-   responsabilités déjà présentes dans le fichier envisagé, les dépendances et
-   consommateurs concernés, puis la croissance et la complexité introduites.
+1. Identifier la responsabilité apportée, l'owner canonique et les abstractions existantes avant toute création de module, service, helper ou composant, les responsabilités déjà présentes dans le fichier envisagé, les dépendances et consommateurs concernés, puis la croissance et la complexité introduites.
 2. **Extension d'une responsabilité existante** : modifier l'owner existant
    si la logique appartient à son contrat, reste cohésive et ne mélange pas de
    nouvelle frontière d'effets, de persistance ou de présentation.
@@ -380,8 +378,7 @@ difficulté de test ou frontière fonctionnelle naturelle identifiable.
 - décrit des données déclaratives proches mais volontairement autonomes, comme
   des palettes complètes par thème.
 
-Toute abstraction partagée doit avoir un owner et un invariant commun
-démontrables. À défaut, la famille reste qualifiée `KEEP_INTENTIONAL` ou
+Toute abstraction partagée doit avoir un owner, une responsabilité et un invariant réellement communs et démontrables, jamais une simple ressemblance syntaxique, et ne doit pas remplacer une duplication locale par une abstraction plus complexe que le problème initial. À défaut, la famille reste qualifiée `KEEP_INTENTIONAL` ou
 `NO_ACTION_NOISE` selon la policy jscpd. Une décision historique n'est pas
 irrévocable : si le code évolue ou si la duplication converge ensuite avec
 d'autres signaux, la qualification doit être réouverte et revue sur les deux
@@ -395,7 +392,7 @@ permet de décider, pas un compteur courant.
 
 Ne pas extraire uniquement pour :
 
-- atteindre un nombre de lignes arbitraire ;
+- atteindre un nombre de lignes arbitraire ou abaisser artificiellement la complexité mesurée d'une fonction ;
 - créer un fichier par bloc JSX ;
 - imposer un `index.ts` sans besoin d'API publique ;
 - déplacer trois lignes dans un hook ou un helper sans responsabilité propre ;
@@ -454,6 +451,8 @@ esthétique.
 Avant toute extraction, identifier explicitement les contrats qui ne doivent
 pas changer sans décision fonctionnelle distincte :
 
+- frontières métier et direction des dépendances ;
+- séparation des runtimes Web et Mobile ;
 - routes ;
 - props ;
 - exports publics ;
@@ -532,7 +531,7 @@ simplement les candidats les moins risqués à extraire en premier.
 
 - les micro-fichiers sans responsabilité propre ;
 - les wrappers qui ne font que renommer un appel ;
-- les façades inutilisées ;
+- les barrels, façades inutilisées, paramètres booléens de contrôle et niveaux d'indirection superflus ;
 - les imports circulaires ;
 - les abstractions anticipées pour un usage hypothétique ;
 - les contextes React créés uniquement pour compenser une mauvaise extraction ;
@@ -542,8 +541,7 @@ simplement les candidats les moins risqués à extraire en premier.
 
 ## Critères de succès
 
-Une modularisation réussie doit améliorer au moins un des axes suivants sans
-dégrader les autres :
+Une modularisation réussie doit réduire la complexité globale (pas uniquement celle du fichier mesuré) et améliorer au moins un des axes suivants sans dégrader les performances, le couplage, la testabilité ni la lisibilité :
 
 - responsabilité plus claire ;
 - compréhension plus locale ;

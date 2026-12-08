@@ -90,7 +90,7 @@ KEEP_JUSTIFIED
 
 ## Duplication
 
-Analyser les clones par **famille de responsabilité**, jamais fingerprint par fingerprint si le même invariant est en jeu. Respecter les qualifications et priorités de `AGENTS.md`.
+Analyser les clones par **famille de responsabilité**, jamais fingerprint par fingerprint si le même invariant est en jeu. Ne mutualiser que des responsabilités et invariants réellement communs (jamais une simple ressemblance syntaxique) et ne jamais remplacer une duplication locale par une abstraction plus complexe que le problème initial. Respecter les qualifications et priorités de `AGENTS.md`.
 
 ## Top-heavy
 
@@ -101,7 +101,7 @@ Analyser les clones par **famille de responsabilité**, jamais fingerprint par f
 
 ## Complexity et cycles
 
-Traiter uniquement les violations, stale baselines ou deltas réellement signalés. Ne pas réinventer des seuils ni relever une baseline pour rendre le résultat vert.
+Traiter uniquement les violations, stale baselines ou deltas réellement signalés. Ne pas réinventer des seuils ni relever une baseline pour rendre le résultat vert. Tout refactoring issu d'un audit doit réduire la complexité globale (jamais seulement la métrique du fichier ou de la fonction mesurée), après vérification des propriétaires canoniques et abstractions existantes, et évaluation des effets sur performance, couplage, testabilité et lisibilité.
 
 ## Interdictions
 
@@ -112,6 +112,10 @@ Traiter uniquement les violations, stale baselines ou deltas réellement signal�
 - ne pas déplacer une dette vers un autre fichier ou une autre catégorie d'audit,
   ni accumuler des centaines de modifications transversales sans découpage et
   validation progressive par responsabilité et risque ;
+- ne pas pratiquer de découpage artificiel pour réduire seulement le nombre de
+  lignes ou la complexité d'une fonction, ni multiplier barrels, façades,
+  wrappers, paramètres booléens ou niveaux d'indirection au détriment des
+  frontières métier, dépendances orientées, contrats publics et runtimes Web/Mobile ;
 - ne pas relancer le même moteur hors runner pour fabriquer un second rapport ;
 - ne pas modifier baseline, seuil, grâce, exclusion ou justification pendant un audit read-only ;
 - ne pas transformer les artefacts en nouvelle source de vérité ;
