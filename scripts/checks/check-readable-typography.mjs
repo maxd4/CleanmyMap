@@ -179,31 +179,6 @@ const allowlist = [
     reason: "extracted Pilotage overview metadata preserves the existing visual contract",
   },
   {
-    file: "apps/web/src/components/sections/rubriques/elus-section-security-footer.tsx",
-    rule: "small-text",
-    reason: "extracted Pilotage security metadata preserves the existing visual contract",
-  },
-  {
-    file: "apps/web/src/components/sections/rubriques/elus-section-states.tsx",
-    rule: "small-text",
-    reason: "extracted Pilotage state controls preserve the existing visual contract",
-  },
-  {
-    file: "apps/web/src/components/sections/rubriques/elus-section-zones-panel.tsx",
-    rule: "small-text",
-    reason: "extracted Pilotage zone metadata preserves the existing visual contract",
-  },
-  {
-    file: "apps/web/src/components/sections/rubriques/elus-section-states.tsx",
-    rule: "body-color",
-    reason: "extracted Pilotage error copy preserves the existing visual contract",
-  },
-  {
-    file: "apps/web/src/components/sections/rubriques/elus-section-zones-panel.tsx",
-    rule: "body-color",
-    reason: "extracted Pilotage zone explanations preserve the existing visual contract",
-  },
-  {
     file: "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-header.view.tsx",
     rule: "small-text",
     reason: "action export picker header extraction preserves the historical visual contract",

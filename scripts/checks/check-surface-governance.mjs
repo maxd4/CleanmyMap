@@ -60,7 +60,6 @@ export const documentedSpecializedSurfaceOverrides = new Map([
   ["apps/web/src/components/sections/rubriques/annuaire/annuaire-thematic-exploration.tsx", "annuaire thematic controls"],
   ["apps/web/src/components/sections/rubriques/connect-components.tsx", "connect tab controls"],
   ["apps/web/src/components/sections/rubriques/elus-section-navigation.tsx", "elected-official navigation and CTA"],
-  ["apps/web/src/components/sections/rubriques/feedback/feedback-header.tsx", "feedback entry surface"],
   ["apps/web/src/components/sections/rubriques/feedback/questionnaire-card.tsx", "feedback questionnaire surface"],
   ["apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx", "gamification feedback CTA"],
   ["apps/web/src/components/sections/rubriques/open-data-section.tsx", "open-data API CTA"],

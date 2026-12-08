@@ -43,7 +43,6 @@ const HIGHLIGHT_COMPONENTS = new Set([
   "cookie-consent-banner.tsx",
   "network-toast.tsx",
   "identity-badge.tsx",
-  "identity-profile-banner.tsx",
   "conditional-analytics.tsx",
   "error-message.tsx",
   "permission-error-state.tsx",
