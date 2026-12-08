@@ -241,24 +241,24 @@ autres preuves. Le classement `P1`–`P3` et les niveaux de prudence `R1`–`R4`
 restent informatifs et ne modifient ni le ratchet, ni la baseline, ni le verdict
 du moteur.
 
-Le contrôle de cycles est officiellement suspendu jusqu'à réactivation
-explicite. `quality:cycles` et `audit:gitnexus:cycles` retournent
-`SKIPPED_BY_POLICY`, avec une preuve rattachée au candidat courant, sans
-installer GitNexus, construire d'index ou prétendre avoir mesuré l'absence de
-cycles. Le contrôle conserve donc un état explicite et ne devient jamais un
-`PASS` implicite :
+Le contrôle de cycles est réactivé : `quality:cycles` (`scripts/checks/check-cycles.mjs`)
+et `npm run audit:quality -- cycles` exécutent l'analyse complète sur le graphe
+architectural d'imports TypeScript canonique (`buildArchitectureImportGraph`),
+en distinguant les cycles `runtime` (bloquants, comparés à `cycles-baseline.json`),
+`type-only` et de `tests`. Cette réutilisation du graphe canonique remplace la
+dépendance opérationnelle à l'analyseur GitNexus pour le ratchet cycles, tout en
+préservant les seuils, fingerprints, comparaisons historiques et preuves :
 
 ```bash
 npm run quality:cycles
 ```
 
-La politique est portée par `scripts/audits/quality-audit-policy.mjs` et
-réutilisée par les runners, le résumé CI et la projection de fichiers. Tant
-qu'elle est active, aucun rapport complet de cycles n'est produit ; une
-exécution `FULL` conserve donc cette dimension comme `SKIPPED_BY_POLICY`, et
-non comme une couverture ou un `PASS`. La réactivation devra être un lot
-explicite qui rétablira la preuve GitNexus et ses validations sans modifier les
-seuils, baselines ou critères du gate.
+La politique est portée par `scripts/audits/quality-audit-policy.mjs` (aucune
+suspension active sur `cycles`) et réutilisée par les runners, le résumé CI
+(`write-quality-summary.mjs`), la validation des preuves (`quality-evidence.mjs`)
+et la projection de fichiers. Un `SKIPPED_BY_POLICY` n'est accepté que si une
+politique active l'autorise explicitement. Les seuils, baselines et critères du
+gate restent inchangés.
 
 ### GitNexus ciblé pendant DEVELOPMENT
 

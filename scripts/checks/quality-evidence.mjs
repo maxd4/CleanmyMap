@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { isQualityAuditSkippedByPolicy } from "../audits/quality-audit-policy.mjs";
 
 export const QUALITY_EVIDENCE_SCHEMA_VERSION = 1;
 export const QUALITY_EVIDENCE_RELATIVE_ROOT = "artifacts/quality-evidence";
@@ -108,6 +109,7 @@ export function validateQualityEvidenceForGate({
   candidateSha,
   repositoryRoot = process.cwd(),
   gitRunner = (args, cwd) => execFileSync(gitExecutable(), args, { cwd, stdio: "ignore" }),
+  isPolicySkipped = isQualityAuditSkippedByPolicy,
 }) {
   const failures = [];
   try {
@@ -128,6 +130,9 @@ export function validateQualityEvidenceForGate({
   if (!QUALITY_EVIDENCE_STATUSES.includes(evidence.status)) {
     failures.push(`evidence status is invalid: ${evidence.status ?? "<missing>"}`);
   } else if (evidence.status === "SKIPPED_BY_POLICY") {
+    if (!isPolicySkipped(evidence.gate)) {
+      failures.push(`SKIPPED_BY_POLICY is not authorized for gate ${evidence.gate ?? "<missing>"}`);
+    }
     return failures;
   } else if (!QUALITY_EVIDENCE_ACCEPTED_STATUSES.includes(evidence.status)) {
     failures.push(`ratchet status is ${evidence.status}`);

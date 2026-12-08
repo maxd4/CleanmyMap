@@ -1,7 +1,7 @@
-import {
-  ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION,
-  ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION,
-} from "./route-pollution-potential";
+export const ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION =
+  "route-pollution-potential-v1" as const;
+export const ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION =
+  "route-pollution-reference-catalog-v1" as const;
 import type {
   RoutePollutionPotential,
   RoutePollutionPotentialCategoryResult,

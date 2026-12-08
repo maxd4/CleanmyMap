@@ -11,6 +11,7 @@ import {
 const { insertProgressionEvent: insertProgressionEventMock, loadActionRowsForUser: loadActionRowsForUserMock, loadCurrentValidatedActionIdsForUser: loadCurrentValidatedActionIdsForUserMock, refreshProgressionProfile: refreshProgressionProfileMock } = referralProgressionMocks;
 vi.mock("../progression-data", async () => (await import("./__tests__/referral-test-helpers")).createReferralProgressionDataModule());
 vi.mock("../reconciliation/progression-tracking", async () => (await import("./__tests__/referral-test-helpers")).createReferralProgressionTrackingModule());
+vi.mock("../reconciliation/progression-profile-refresh", async () => (await import("./__tests__/referral-test-helpers")).createReferralProgressionTrackingModule());
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 
 type Profile = {

@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 
-import { compareCycleBaseline, cycleFingerprint, formatCycleDiagnostic, normalizeCycleReport, runCycleGate } from "./check-cycles.mjs";
+import { buildArchitectureCycleReport, compareCycleBaseline, cycleFingerprint, formatCycleDiagnostic, normalizeCycleReport, runCycleGate } from "./check-cycles.mjs";
 
 const ENABLED_CYCLE_POLICY = { status: "ENABLED" };
 
-test("cycle analysis is explicitly skipped by repository policy", async () => {
+test("cycle analysis is skipped only when an active SKIPPED_BY_POLICY policy is supplied", async () => {
   let called = false;
   const result = await runCycleGate({
-    cyclePolicy: undefined,
+    cyclePolicy: { status: "SKIPPED_BY_POLICY", reason: "fixture policy" },
     runAudit: () => {
       called = true;
-      throw new Error("GitNexus must not run while cycles are suspended");
+      throw new Error("Cycle runner must not run while explicitly suspended");
     },
   });
   assert.equal(result.status, "SKIPPED_BY_POLICY");
@@ -128,4 +128,43 @@ test("a stale baseline is classified separately from a new cycle", async () => {
   });
   assert.equal(result.gateStatus, "FAIL_STALE_BASELINE");
   assert.deepEqual(result.comparison.stale, [cycleFingerprint(cycle)]);
+});
+
+test("buildArchitectureCycleReport distingue cycles runtime, type-only et tests et filtre par scope", () => {
+  const graph = {
+    gitSha: "a".repeat(40),
+    nodes: [
+      { path: "apps/web/src/a.ts" },
+      { path: "apps/web/src/b.ts" },
+      { path: "apps/web/src/t1.ts" },
+      { path: "apps/web/src/t2.ts" },
+      { path: "apps/web/src/a.test.ts" },
+      { path: "apps/mobile/src/m1.ts" },
+      { path: "apps/mobile/src/m2.ts" },
+    ],
+    edges: [
+      { from: "apps/web/src/a.ts", to: "apps/web/src/b.ts", kind: "runtime", sourceKind: "runtime" },
+      { from: "apps/web/src/b.ts", to: "apps/web/src/a.ts", kind: "runtime", sourceKind: "runtime" },
+      { from: "apps/web/src/t1.ts", to: "apps/web/src/t2.ts", kind: "type-only", sourceKind: "runtime" },
+      { from: "apps/web/src/t2.ts", to: "apps/web/src/t1.ts", kind: "runtime", sourceKind: "runtime" },
+      { from: "apps/web/src/a.test.ts", to: "apps/web/src/a.ts", kind: "runtime", sourceKind: "test" },
+      { from: "apps/web/src/a.ts", to: "apps/web/src/a.test.ts", kind: "runtime", sourceKind: "runtime" },
+      { from: "apps/mobile/src/m1.ts", to: "apps/mobile/src/m2.ts", kind: "type-only", sourceKind: "runtime" },
+      { from: "apps/mobile/src/m2.ts", to: "apps/mobile/src/m1.ts", kind: "type-only", sourceKind: "runtime" },
+    ],
+  };
+
+  const allReport = buildArchitectureCycleReport(graph, "all");
+  assert.equal(allReport.status, "cycles_found");
+  assert.deepEqual(allReport.counts, { runtime: 1, typeOnly: 2, tests: 1 });
+  assert.deepEqual(allReport.cycles[0].files, ["apps/web/src/a.ts", "apps/web/src/b.ts"]);
+
+  const mobileReport = buildArchitectureCycleReport(graph, "mobile");
+  assert.equal(mobileReport.status, "clean");
+  assert.deepEqual(mobileReport.counts, { runtime: 0, typeOnly: 1, tests: 0 });
+  assert.deepEqual(mobileReport.cycles, []);
+
+  const webReport = buildArchitectureCycleReport(graph, "web");
+  assert.equal(webReport.status, "cycles_found");
+  assert.deepEqual(webReport.counts, { runtime: 1, typeOnly: 1, tests: 1 });
 });

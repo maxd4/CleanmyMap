@@ -42,7 +42,7 @@ import {
   retainQualityAuditArtifacts,
   writeAuditArtifactFiles,
 } from "./quality-audit-storage.mjs";
-import { qualityAuditPolicy } from "./quality-audit-policy.mjs";
+import { isQualityAuditSkippedByPolicy, qualityAuditPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
@@ -585,8 +585,9 @@ function createAuditExecutors({
     "ui-density": () => ({ result: uiDensityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isUiDensityResult, format: formatUiDensityReport }),
     cycles: async () => {
       const result = await cycleRunner({ scope: activeScope });
-      const policy = qualityAuditPolicy("cycles");
-      return result?.status === policy?.status
+      const skippedByPolicy = isQualityAuditSkippedByPolicy("cycles")
+        && result?.status === "SKIPPED_BY_POLICY";
+      return skippedByPolicy
         ? { result, readProvenance: "NOT_RUN" }
         : { result, readProvenance: "WORKTREE_LIVE", validate: isCycleResult };
     },

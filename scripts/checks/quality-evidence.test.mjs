@@ -147,7 +147,7 @@ test("BLOCKED is a distinct non-passing evidence state", () => {
   }
 });
 
-test("a cycle policy skip is valid evidence without pretending to be executed", () => {
+test("SKIPPED_BY_POLICY is rejected when no active policy authorizes it and accepted only when authorized", () => {
   const root = temporaryRepository();
   const evidencePath = writeQualityEvidence({
     repositoryRoot: root,
@@ -160,9 +160,20 @@ test("a cycle policy skip is valid evidence without pretending to be executed", 
   const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8"));
   assert.equal(evidence.status, "SKIPPED_BY_POLICY");
   assert.equal(evidence.executed, false);
-  assert.deepEqual(validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA }), []);
+  assert.deepEqual(
+    validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA }),
+    ["SKIPPED_BY_POLICY is not authorized for gate cycles"],
+  );
+  assert.deepEqual(
+    validateQualityEvidenceForGate({
+      evidence,
+      candidateSha: PASS_SHA,
+      isPolicySkipped: (gate) => gate === "cycles",
+    }),
+    [],
+  );
   const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence } });
-  assert.match(summary, /\| cycles \| SKIPPED_BY_POLICY \| policy \| not run \|/);
+  assert.match(summary, /\| cycles \| NOT_RUN \|/);
 });
 
 test("the summary command fails on a FAIL evidence", () => {

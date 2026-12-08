@@ -878,22 +878,15 @@ test("executeAudit attend la promesse de cycles et conserve le gate et la compar
   }
 });
 
-test("executeAudit conserve SKIPPED_BY_POLICY sans produire une mesure de cycles", async () => {
+test("executeAudit rejette un statut cycles undefined au lieu de le classer NOT_RUN", async () => {
   const root = tempRoot();
   try {
     const result = await executeAudit("cycles", root, {
-      cycleRunner: async () => ({
-        status: "SKIPPED_BY_POLICY",
-        gateStatus: "SKIPPED_BY_POLICY",
-        reason: "fixture policy",
-        cycles: [],
-        cycleObjects: [],
-        comparison: { added: [], stale: [] },
-      }),
+      cycleRunner: async () => ({}),
     });
-    assert.equal(result.status, "SKIPPED_BY_POLICY");
-    assert.equal(result.readProvenance, "NOT_RUN");
-    assert.deepEqual(result.cycles, []);
+    assert.equal(result.status, "FAIL");
+    assert.equal(result.error?.code, "MALFORMED_RESULT");
+    assert.equal(result.readProvenance, "WORKTREE_LIVE");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

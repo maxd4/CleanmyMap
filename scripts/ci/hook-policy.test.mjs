@@ -255,7 +255,6 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.deepEqual(toleratedStepNames, [
     "Download all FULL coverage evidence",
     "Duplication ratchet",
-    "GitNexus cycle ratchet (skipped by policy)",
   ].sort());
   assert.equal((workflow.match(/continue-on-error:\s*true/g) ?? []).length, toleratedSteps.length);
   const fullCoverageDownload = toleratedSteps.find((step) => step.includes("Download all FULL coverage evidence")) ?? "";
@@ -264,7 +263,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const fullCoverageGate = workflow.match(/  full-coverage-gate:[\s\S]*$/)?.[0] ?? "";
   assert.match(fullCoverageGate, /Validate four-domain FULL coverage gate[\s\S]*node scripts\/ci\/full-coverage-gate\.mjs/);
   const qualityJobForGrace = extractJob(workflow, "web-quality");
-  for (const stepName of ["Duplication ratchet", "GitNexus cycle ratchet"]) {
+  for (const stepName of ["Duplication ratchet"]) {
     const step = qualityJobForGrace.match(new RegExp(`- name: ${stepName}[\\s\\S]*?(?=\\n      - name:|\\n\\n  [a-z0-9-]+:)`))?.[0] ?? "";
     assert.match(step, /continue-on-error:\s*true/);
   }

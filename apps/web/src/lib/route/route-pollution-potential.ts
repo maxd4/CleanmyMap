@@ -6,11 +6,15 @@ import type { Coordinate } from "./pedestrian-network";
 import type { RoutePlannerCandidate } from "./route-planner";
 import type { RoutePickupPreference } from "./route-pickup-preference";
 import type { RouteTopology } from "./route-contract";
+import {
+  ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION,
+  ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION,
+} from "./route-pollution-potential-validation";
 
-export const ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION =
-  "route-pollution-potential-v1" as const;
-export const ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION =
-  "route-pollution-reference-catalog-v1" as const;
+export {
+  ROUTE_POLLUTION_POTENTIAL_SCHEMA_VERSION,
+  ROUTE_POLLUTION_REFERENCE_CATALOG_SCHEMA_VERSION,
+};
 export const ROUTE_POLLUTION_REFERENCE_COMPARISON_METHOD_VERSION =
   "route-pollution-potential-comparison-v1" as const;
 

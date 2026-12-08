@@ -514,10 +514,9 @@ jobs:
         if: ${{ !cancelled() && steps.initialize_gitnexus.outcome == 'success' }}
         run: npm run audit:gitnexus
 
-      - name: GitNexus cycle ratchet (skipped by policy)
+      - name: Cycle ratchet (architecture import graph)
         id: quality_cycles
-        if: ${{ !cancelled() && steps.audit_gitnexus.outcome == 'success' }}
-        continue-on-error: true
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_node.outcome == 'success' && steps.install_node_dependencies.outcome == 'success' }}
         run: npm run quality:cycles
 
       - name: Publish web-quality summary

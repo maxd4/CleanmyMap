@@ -666,7 +666,12 @@ function addCycles(report, files, domains, candidateGroups) {
       addDomain(domains, "cycles", "cycles d'import", file, findingId, cycleId);
     }
   }
-  return { state: cycles.length > 0 ? "PRESENT" : "NONE", status: report.status, cycles };
+  return {
+    state: cycles.length > 0 ? "PRESENT" : "NONE",
+    status: report.status,
+    cycles,
+    ...(report.report?.counts ? { classificationCounts: report.report.counts } : {}),
+  };
 }
 
 function addDocumentation(report, files, domains) {

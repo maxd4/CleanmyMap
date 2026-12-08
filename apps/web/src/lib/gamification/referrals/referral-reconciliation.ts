@@ -71,7 +71,7 @@ async function refreshInviterProgressionProfile(
   supabase: SupabaseClient,
   inviterUserId: string,
 ): Promise<void> {
-  const { refreshProgressionProfile } = await import("../reconciliation/progression-tracking");
+  const { refreshProgressionProfile } = await import("../reconciliation/progression-profile-refresh");
   await refreshProgressionProfile(supabase, inviterUserId);
 }
 

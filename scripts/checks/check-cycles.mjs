@@ -15,6 +15,7 @@ import {
   GITNEXUS_HEARTBEAT_MS,
   GITNEXUS_STEP_TIMEOUTS_MS,
 } from "../audits/audit-gitnexus.mjs";
+import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baselinePath = path.join(repositoryRoot, "scripts", "checks", "cycles-baseline.json");
@@ -77,16 +78,121 @@ export function compareCycleBaseline(currentCycles, baselineCycles) {
   };
 }
 
+function findStronglyConnectedComponents(nodePaths, edges) {
+  const adjacency = new Map(nodePaths.map((nodePath) => [nodePath, []]));
+  for (const edge of edges) {
+    if (adjacency.has(edge.from) && adjacency.has(edge.to)) {
+      adjacency.get(edge.from).push(edge.to);
+    }
+  }
+  let nextIndex = 0;
+  const indices = new Map();
+  const lowlink = new Map();
+  const stack = [];
+  const onStack = new Set();
+  const components = [];
+
+  function strongConnect(nodePath) {
+    indices.set(nodePath, nextIndex);
+    lowlink.set(nodePath, nextIndex);
+    nextIndex += 1;
+    stack.push(nodePath);
+    onStack.add(nodePath);
+
+    for (const target of adjacency.get(nodePath) ?? []) {
+      if (!indices.has(target)) {
+        strongConnect(target);
+        lowlink.set(nodePath, Math.min(lowlink.get(nodePath), lowlink.get(target)));
+      } else if (onStack.has(target)) {
+        lowlink.set(nodePath, Math.min(lowlink.get(nodePath), indices.get(target)));
+      }
+    }
+
+    if (lowlink.get(nodePath) === indices.get(nodePath)) {
+      const members = [];
+      while (true) {
+        const popped = stack.pop();
+        onStack.delete(popped);
+        members.push(popped);
+        if (popped === nodePath) break;
+      }
+      if (members.length > 1) {
+        components.push(members.sort((left, right) => left.localeCompare(right, "en")));
+      }
+    }
+  }
+
+  for (const nodePath of nodePaths) {
+    if (!indices.has(nodePath)) strongConnect(nodePath);
+  }
+  return components.sort((left, right) => left.join("\0").localeCompare(right.join("\0"), "en"));
+}
+
+function buildCycleEntry(members, edges, kind) {
+  const memberSet = new Set(members);
+  const internalEdges = edges
+    .filter((edge) => memberSet.has(edge.from) && memberSet.has(edge.to))
+    .map((edge) => ({ from: edge.from, to: edge.to, kind: edge.kind, sourceKind: edge.sourceKind }))
+    .sort((left, right) => `${left.from}->${left.to}:${left.kind}:${left.sourceKind}`.localeCompare(`${right.from}->${right.to}:${right.kind}:${right.sourceKind}`, "en"));
+  return { kind, files: members, edges: internalEdges };
+}
+
+export function buildArchitectureCycleReport(graph, scope = "all") {
+  const activeScope = normalizeQualityScope(scope);
+  const nodePaths = (graph?.nodes ?? []).map((node) => node.path);
+  const allEdges = graph?.edges ?? [];
+  const runtimeEdges = allEdges.filter((edge) => edge.sourceKind !== "test" && edge.kind !== "type-only");
+  const nonTestEdges = allEdges.filter((edge) => edge.sourceKind !== "test");
+
+  const runtimeComponents = findStronglyConnectedComponents(nodePaths, runtimeEdges);
+  const runtimeKeys = new Set(runtimeComponents.map((members) => members.join("\0")));
+  const nonTestComponents = findStronglyConnectedComponents(nodePaths, nonTestEdges);
+  const nonTestKeys = new Set(nonTestComponents.map((members) => members.join("\0")));
+  const allComponents = findStronglyConnectedComponents(nodePaths, allEdges);
+
+  const scopeFilter = (cycle) => activeScope === "all"
+    || (cycle.files ?? []).some((file) => pathInQualityScope(file, activeScope));
+
+  const runtime = runtimeComponents
+    .map((members) => buildCycleEntry(members, runtimeEdges, "runtime"))
+    .filter(scopeFilter);
+  const typeOnly = nonTestComponents
+    .filter((members) => !runtimeKeys.has(members.join("\0")))
+    .map((members) => buildCycleEntry(members, nonTestEdges, "type-only"))
+    .filter(scopeFilter);
+  const tests = allComponents
+    .filter((members) => !nonTestKeys.has(members.join("\0")))
+    .map((members) => buildCycleEntry(members, allEdges, "test"))
+    .filter(scopeFilter);
+
+  return {
+    status: runtime.length > 0 ? "cycles_found" : "clean",
+    enumeration: "complete",
+    source: "architecture-import-graph",
+    gitSha: graph?.gitSha ?? null,
+    cycles: runtime,
+    classification: { runtime, typeOnly, tests },
+    counts: {
+      runtime: runtime.length,
+      typeOnly: typeOnly.length,
+      tests: tests.length,
+    },
+  };
+}
+
 function assertBaselineFresh(baseline) {
-  if (!baseline || baseline.schemaVersion !== 1 || baseline.tool !== "gitnexus" || baseline.toolVersion !== "1.6.12" || !Array.isArray(baseline.cycles)) {
-    throw new Error("GitNexus cycle baseline malformed or tool version mismatch.");
+  const validTool = baseline?.tool === "gitnexus"
+    ? baseline.toolVersion === "1.6.12"
+    : baseline?.tool === "architecture-import-graph";
+  if (!baseline || baseline.schemaVersion !== 1 || !validTool || !Array.isArray(baseline.cycles)) {
+    throw new Error("Cycle baseline malformed or tool version mismatch.");
   }
   const head = git(["rev-parse", "HEAD"]);
   try {
     execFileSync(gitExecutable(), ["cat-file", "-e", `${baseline.sourceCommit}^{commit}`], { cwd: repositoryRoot, stdio: "ignore" });
     execFileSync(gitExecutable(), ["merge-base", "--is-ancestor", baseline.sourceCommit, head], { cwd: repositoryRoot, stdio: "ignore" });
   } catch {
-    throw new Error(`GitNexus cycle baseline stale: ${baseline.sourceCommit} is not an ancestor of ${head}.`);
+    throw new Error(`Cycle baseline stale: ${baseline.sourceCommit} is not an ancestor of ${head}.`);
   }
 }
 
@@ -158,10 +264,9 @@ export function formatCycleDiagnostic(cycle) {
   return `files=${files}`;
 }
 
-export async function runCycleGate({ runAudit = runAuditProcess, baseline: suppliedBaseline, cyclePolicy = qualityAuditPolicy("cycles"), scope = "all" } = {}) {
+export async function runCycleGate({ runAudit = null, graphBuilder = buildArchitectureImportGraph, baseline: suppliedBaseline, cyclePolicy = qualityAuditPolicy("cycles"), scope = "all" } = {}) {
   const activeScope = normalizeQualityScope(scope);
   if (cyclePolicy?.status === "SKIPPED_BY_POLICY") return skippedCycleGateResult(cyclePolicy, activeScope);
-  if (!fs.existsSync(auditScriptPath)) throw cycleGateError("HOST_ENVIRONMENT", `HOST_ENVIRONMENT: GitNexus audit script missing: ${auditScriptPath}.`);
   let baseline;
   try {
     baseline = suppliedBaseline ?? JSON.parse(fs.readFileSync(baselinePath, "utf8"));
@@ -171,26 +276,31 @@ export async function runCycleGate({ runAudit = runAuditProcess, baseline: suppl
     if (message.includes("cycle baseline stale")) throw cycleGateError("FAIL_STALE_BASELINE", message);
     throw cycleGateError("MALFORMED_REPORT", message);
   }
-  const result = await runAudit();
-  classifyAuditResult(result);
   let report;
-  try {
-    report = parseCycleReport(result.stdout ?? "");
-  } catch (error) {
-    if (result.status !== 0) {
-      throw cycleGateError(
-        "HOST_ENVIRONMENT",
-        `GitNexus audit exited with code ${result.status} before producing a cycle report: ${error instanceof Error ? error.message : String(error)}`,
-      );
+  if (runAudit) {
+    const result = await runAudit();
+    classifyAuditResult(result);
+    try {
+      report = parseCycleReport(result.stdout ?? "");
+    } catch (error) {
+      if (result.status !== 0) {
+        throw cycleGateError(
+          "HOST_ENVIRONMENT",
+          `GitNexus audit exited with code ${result.status} before producing a cycle report: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      throw cycleGateError("MALFORMED_REPORT", error instanceof Error ? error.message : String(error));
     }
-    throw cycleGateError("MALFORMED_REPORT", error instanceof Error ? error.message : String(error));
-  }
-  if (result.status !== 0 && report.status !== "cycles_found") {
-    throw cycleGateError("HOST_ENVIRONMENT", `GitNexus cycle check failed with exit ${result.status}: ${result.stderr || result.stdout}`);
+    if (result.status !== 0 && report.status !== "cycles_found") {
+      throw cycleGateError("HOST_ENVIRONMENT", `GitNexus cycle check failed with exit ${result.status}: ${result.stderr || result.stdout}`);
+    }
+  } else {
+    const graph = graphBuilder({ root: repositoryRoot });
+    report = buildArchitectureCycleReport(graph, activeScope);
   }
   let cycles;
   try {
-    const scopedReport = activeScope === "all"
+    const scopedReport = activeScope === "all" || runAudit === null
       ? report
       : { ...report, cycles: report.cycles.filter((cycle) => (cycle.files ?? []).some((file) => pathInQualityScope(file, activeScope))) };
     report = scopedReport;
@@ -233,6 +343,8 @@ async function main() {
         currentCycles: result.cycles.length,
         newCycles: result.comparison.added.length,
         baselineStale: result.comparison.stale.length,
+        typeOnlyCycles: result.report?.counts?.typeOnly ?? 0,
+        testCycles: result.report?.counts?.tests ?? 0,
       },
       newFindings: result.comparison.added.length,
       resolvedFindings: result.comparison.stale.length,

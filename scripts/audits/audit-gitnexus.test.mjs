@@ -153,15 +153,15 @@ test("GitNexus audit reports visible steps and PASS for a controlled non-cycle r
   assert.ok(diagnostics.includes("GITNEXUS_STATUS: PASS"));
 });
 
-test("GitNexus cycle audit is skipped before preflight by repository policy", async (t) => {
+test("GitNexus cycle audit runs preflight when repository policy is active", async (t) => {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-cycle-policy-"));
   t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
 
   const diagnostics = [];
   const result = await main(["--cycles"], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) });
-  assert.equal(result, 0);
-  assert.ok(diagnostics.includes("GITNEXUS_STATUS: SKIPPED_BY_POLICY"));
-  assert.equal(diagnostics.some((line) => line.includes("GITNEXUS_PREFLIGHT")), false);
+  assert.equal(result, 1);
+  assert.ok(diagnostics.includes("GITNEXUS_PREFLIGHT"));
+  assert.ok(diagnostics.includes("GITNEXUS_STATUS: RUNNER_MISSING"));
 });
 
 test("GitNexus audit captures a non-zero report for its parent checker", async (t) => {

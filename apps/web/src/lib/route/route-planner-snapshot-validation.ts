@@ -11,7 +11,8 @@ import {
   isRouteGuidedSector,
   isRoutePlannedWaypoint,
 } from "./route-planning-mode";
-import { routeDistanceKm, type RoutePlannerOrigin } from "./route-planner";
+import { routeDistanceKm } from "./route-planner-primitives";
+import type { RoutePlannerOrigin } from "./route-planner";
 import type { RoutePredictionSummary } from "./route-predicted-targets";
 import type {
   RoutePlannerSnapshot,

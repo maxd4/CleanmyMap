@@ -1,5 +1,5 @@
-import { routeDistanceKm, type RoutePlannerCandidate, type RoutePlannerOrigin } from "./route-planner";
-import { isRoutePlannerCandidateEligible } from "./route-planner";
+import { isRoutePlannerCandidateEligible, routeDistanceKm } from "./route-planner-primitives";
+import type { RoutePlannerCandidate, RoutePlannerOrigin } from "./route-planner";
 import { isCoordinate } from "./route-geometry-validation";
 import type { RouteStartSelection, RouteStartZone } from "./route-response-contract";
 
