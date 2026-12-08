@@ -1,6 +1,6 @@
 begin;
 
-select plan(103);
+select plan(106);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
@@ -154,6 +154,36 @@ select throws_ok($$insert into public.personal_ai_declarations (owner_clerk_id, 
 select throws_ok($$update public.personal_ai_declarations set status = 'EXCLUDED' where owner_clerk_id = 'user-a'$$, '42501', null, 'authenticated cannot bypass the status RPC');
 select throws_ok($$select * from public.confirm_personal_ai_import('[]'::jsonb)$$, '42501', null, 'authenticated cannot call the internal import RPC');
 select throws_ok($$select * from public.save_personal_ai_chat_scenario(null::uuid, '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, 'x', 'x')$$, '42501', null, 'authenticated cannot call the internal scenario RPC');
+select lives_ok($$
+  select * from pg_temp.personal_ai_save_test(
+    null,
+    jsonb_build_object(
+      'normalizationVersion', 'personal-ai-declaration-v1', 'provider', 'MANUAL', 'source', 'MANUAL',
+      'sourceVersion', null, 'provenance', 'USER_DECLARED', 'granularity', 'UNKNOWN',
+      'periodStartUtc', '2026-07-01T00:00:00.000Z', 'periodEndUtc', '2026-07-02T00:00:00.000Z',
+      'modelRaw', null, 'modelCanonical', null, 'operator', null, 'execution', 'CLOUD',
+      'inferenceRegion', null, 'access', 'API', 'requestCount', null,
+      'tokens', jsonb_build_object('inputTotal', 42000, 'inputUncached', null, 'cacheRead', null, 'cacheWrite', null,
+        'outputVisible', 5000, 'outputReasoning', null, 'outputTotal', 5000, 'reasoningRelation', 'UNKNOWN', 'logicalTotal', 47000),
+      'modality', jsonb_build_object('images', null, 'audioMinutes', null, 'videoSeconds', null),
+      'energy', jsonb_build_object('kwh', null, 'boundary', null, 'evidence', null, 'averageWatts', null, 'durationSeconds', null, 'idleWatts', null),
+      'scenarioSelection', jsonb_build_object(
+        'version', 'personal-ai-scenario-selection-v1', 'usageProfileId', 'U2',
+        'usageProfileQualification', 'ASSUMPTION', 'pue', 1.2, 'pueQualification', 'ASSUMPTION',
+        'nativeReasoningLevel', null, 'nativeReasoningQualification', null
+      )
+    ),
+    null, '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb, 'personal-ai-v1', '{}'
+  )
+$$, 'manual declaration with a selected scenario profile persists through the owner RPC');
+select is((select declaration #>> '{scenarioSelection,usageProfileId}' from public.personal_ai_declarations where owner_clerk_id = 'user-a' and period_start_utc = '2026-07-01T00:00:00Z'::timestamptz), 'U2', 'selected scenario profile is persisted with the declaration');
+select throws_ok($$
+  select * from pg_temp.personal_ai_save_test(
+    null,
+    (select jsonb_set(declaration, '{scenarioSelection,pue}', '0.9'::jsonb) from public.personal_ai_declarations where owner_clerk_id = 'user-a' and period_start_utc = '2026-07-01T00:00:00Z'::timestamptz),
+    null, '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb, 'personal-ai-v1', '{}'
+  )
+$$, '23514', null, 'scenario selection outside the documented PUE bounds is rejected');
 select lives_ok($$
   select * from pg_temp.personal_ai_save_test(
     null,
