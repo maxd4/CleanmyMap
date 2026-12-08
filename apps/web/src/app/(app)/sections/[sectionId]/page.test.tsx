@@ -26,8 +26,17 @@ vi.mock("@/lib/sections/public-section-snapshots", () => ({
 }));
 
 vi.mock("@/components/sections/rubriques/section-renderer", () => ({
-  SectionRenderer: ({ section }: { section: { id: string } }) =>
-    React.createElement("div", { "data-section-id": section.id }),
+  SectionRenderer: ({
+    section,
+    initialSearchParams,
+  }: {
+    section: { id: string };
+    initialSearchParams?: Record<string, string | string[] | undefined>;
+  }) =>
+    React.createElement("div", {
+      "data-section-id": section.id,
+      "data-initial-tab": initialSearchParams?.tab,
+    }),
 }));
 
 vi.mock("@/components/ui/clerk-required-gate", () => ({
@@ -99,27 +108,32 @@ describe("section authentication gate", () => {
     },
   );
 
-  it("renders visible sections without reading search params or Clerk session", async () => {
+  it("passes Annuaire's initial tab without loading a Clerk session", async () => {
     mocks.getSectionRubriqueById.mockReturnValue({
       id: "annuaire",
       anonymousPresentation: "visible",
     });
-    const searchParams = {
-      then: vi.fn(() => {
-        throw new Error("visible sections must not await searchParams");
-      }),
-    } as unknown as Promise<Record<string, string | string[] | undefined>>;
-
     const markup = renderToStaticMarkup(
       await SectionPage({
         params: Promise.resolve({ sectionId: "annuaire" }),
-        searchParams,
+        searchParams: Promise.resolve({ tab: "map" }),
       }),
     );
 
-    expect(markup).toContain('data-section-id="annuaire"');
+    expect(markup).toContain('data-section-id="annuaire" data-initial-tab="map"');
     expect(mocks.getSafeAuthSession).not.toHaveBeenCalled();
-    expect(searchParams.then).not.toHaveBeenCalled();
+  });
+
+  it("permanently redirects the legacy Actors route to the map tab", async () => {
+    await expect(
+      SectionPage({
+        params: Promise.resolve({ sectionId: "actors" }),
+        searchParams: Promise.resolve({ tab: "directory", source: "legacy" }),
+      }),
+    ).rejects.toMatchObject({
+      digest: "NEXT_REDIRECT;replace;/sections/annuaire?tab=map&source=legacy;308;",
+    });
+    expect(mocks.getSafeAuthSession).not.toHaveBeenCalled();
   });
 
   it("renders the public leaderboard without Clerk or the private gamification gate", async () => {

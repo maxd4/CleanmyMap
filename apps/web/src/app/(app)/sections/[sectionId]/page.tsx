@@ -37,6 +37,7 @@ export async function generateMetadata({
   const { sectionId } = await params;
   const normalizedSectionId = sectionId.toLowerCase();
   if (
+    normalizedSectionId === "actors" ||
     normalizedSectionId === "dm" ||
     normalizedSectionId === "guide" ||
     normalizedSectionId === "route" ||
@@ -93,6 +94,10 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
     );
   }
 
+  if (normalizedSectionId === "actors") {
+    permanentRedirect(buildSeoRedirectTarget("/sections/actors", await searchParams));
+  }
+
   if (normalizedSectionId === "dm") {
     permanentRedirect(buildSeoRedirectTarget("/sections/dm", await searchParams));
   }
@@ -125,7 +130,7 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
 
   if (accessMode === "visible") {
     const initialSearchParams =
-      section.id === "feedback" ? await searchParams : undefined;
+      section.id === "feedback" || section.id === "annuaire" ? await searchParams : undefined;
     return (
       <Suspense fallback={null}>
         <SectionRenderer

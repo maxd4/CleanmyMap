@@ -142,10 +142,6 @@
         "routeId": "funding"
       },
       {
-        "route": "/sections/actors",
-        "routeId": "actors"
-      },
-      {
         "route": "/learn/comprendre",
         "routeId": "learn-comprendre"
       },
@@ -296,10 +292,6 @@
       {
         "route": "/sections/funding",
         "routeId": "funding"
-      },
-      {
-        "route": "/sections/actors",
-        "routeId": "actors"
       },
       {
         "route": "/learn/comprendre",
@@ -583,7 +575,6 @@
     "/sections/annuaire",
     "/sections/open-data",
     "/sections/funding",
-    "/sections/actors",
     "/learn/bonnes-pratiques",
     "/learn/comprendre",
     "/learn/sentrainer",
@@ -592,10 +583,10 @@
   ],
   "summary": {
     "indexEntries": 91,
-    "canonicalOwnedSurfaces": 73,
+    "canonicalOwnedSurfaces": 72,
     "automatedSurfaces": 50,
-    "manualOwnerSurfaces": 23,
-    "pureRedirects": 17,
+    "manualOwnerSurfaces": 22,
+    "pureRedirects": 18,
     "genericPatternsWithoutOwner": 1,
     "compatibilityRendersKept": [
       "/profil"
@@ -4370,13 +4361,20 @@
           "id": "default",
           "expected": "owner-fiche default view"
         },
-        "queryVariants": [],
+        "queryVariants": [
+          "tab=map"
+        ],
         "anchors": [],
-        "urlStates": [],
+        "urlStates": [
+          "?tab=map"
+        ],
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "- **Palette** : fond blanc opaque en thème clair (`annuaire-white-canvas`), onglets et cartes roses (`pink`), accents violets et dorés ; fond sombre opaque préservé en thème sombre.",
           "- **Sources runtime** : `annuaire-section.tsx`, `annuaire-view-tabs.tsx`, `annuaire-catalog.model.ts`, `annuaire-directory-catalog.tsx`, `annuaire-exploration-view.tsx`, `annuaire-map-canvas.tsx`, `annuaire-map-3d-canvas.tsx`, `annuaire-geo-network.model.ts`, `public-cleanliness-organization.tsx`, `public-entity-details.tsx`, `public-directory-details.tsx`, `use-annuaire-logic.ts`.",
+          "Carte & réseau (`map`). Le paramètre `tab` partage la vue et les changements",
+          "accessibles. `/sections/actors` redirige en 308 vers `/sections/annuaire?tab=map`.",
+          "onglets inactifs. Une erreur ou une source partielle est signalée.",
           "dans son onglet Opportunités : il ne crée pas de catalogue partenaire distinct. Les",
           "collectes ouvertes de cet onglet proviennent séparément de `GET /api/actions?view=future`"
         ],
@@ -4563,41 +4561,12 @@
       ]
     },
     {
-      "route": "/sections/actors",
-      "routePattern": "/sections/actors",
-      "dynamicParams": [],
-      "ownerFiche": "./routes/04-reseau-discussions/actors/actors-README.md",
-      "runtimeSource": "apps/web/src/app/(app)/sections/[sectionId]/page.tsx",
-      "indexLine": 335,
-      "accessDescription": "`public-visible`",
-      "classification": "MANUAL_OWNER",
-      "classificationReason": "exact route link is displayed in the exhaustive Sommaire for one or more active profiles",
-      "compatibilityRender": false,
-      "manualOwnerProfiles": [
-        "coordinateur",
-        "entreprise"
-      ],
-      "urlViews": {
-        "default": {
-          "id": "default",
-          "expected": "owner-fiche default view"
-        },
-        "queryVariants": [],
-        "anchors": [],
-        "urlStates": [],
-        "unresolvedQueryParams": [],
-        "tabEvidence": [],
-        "source": "URL references and tab notes in the canonical owner fiche"
-      },
-      "manualViewOwnership": "route and its owner-managed primary tabs/subviews are excluded exactly at this destination"
-    },
-    {
       "route": "/partners/onboarding",
       "routePattern": "/partners/onboarding",
       "dynamicParams": [],
       "ownerFiche": "./routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md",
       "runtimeSource": "apps/web/src/app/(app)/partners/onboarding/page.tsx",
-      "indexLine": 336,
+      "indexLine": 335,
       "accessDescription": "`protected`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination",
@@ -4705,7 +4674,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 342,
+      "indexLine": 341,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4719,7 +4688,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 343,
+      "indexLine": 342,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4733,7 +4702,7 @@
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,
-      "indexLine": 344,
+      "indexLine": 343,
       "accessDescription": "`redirect`",
       "classification": "PURE_REDIRECT",
       "classificationReason": "redirect/alias row; no separate page capture",
@@ -4744,6 +4713,20 @@
     {
       "route": "/open-data",
       "routePattern": "/open-data",
+      "dynamicParams": [],
+      "ownerFiche": null,
+      "runtimeSource": null,
+      "indexLine": 344,
+      "accessDescription": "`redirect`",
+      "classification": "PURE_REDIRECT",
+      "classificationReason": "redirect/alias row; no separate page capture",
+      "compatibilityRender": false,
+      "manualOwnerProfiles": [],
+      "urlViews": null
+    },
+    {
+      "route": "/sections/actors",
+      "routePattern": "/sections/actors",
       "dynamicParams": [],
       "ownerFiche": null,
       "runtimeSource": null,

@@ -9,7 +9,6 @@ vi.mock("next/dynamic", () => ({
   default: (() => {
     const modulePaths = [
       "./feedback",
-      "./actors-section",
       "./gamification",
       "./leaderboard",
       "./annuaire",
@@ -85,7 +84,6 @@ describe("composed Climate heading contract", () => {
       feedback: ["./feedback"],
       gamification: ["./gamification"],
       leaderboard: ["./leaderboard"],
-      actors: ["./actors-section"],
       annuaire: ["./annuaire"],
       "open-data": ["./open-data-section"],
       funding: ["./funding-section"],
@@ -102,7 +100,6 @@ describe("composed Climate heading contract", () => {
       const output = render(
         id === "funding" ? "/sections/funding?source=test" : undefined,
         {
-          actors: { actors: [] },
           recycling: { categories: [] },
           climate: { metrics: [] },
         } as never,
@@ -164,12 +161,10 @@ describe("composed Climate heading contract", () => {
   });
 
   it("keeps private initial data and the funding capability on their owning renderers", () => {
-    const actors = FINALIZED_SECTION_RENDERERS.actors(undefined, {
-      actors: { actors: [{ id: "actor-1" }] },
-    } as never) as React.ReactElement<{ initialData?: unknown }>;
+    const annuaire = FINALIZED_SECTION_RENDERERS.annuaire(undefined, undefined, { tab: "map" }) as React.ReactElement<{ initialTab?: unknown }>;
     const funding = FINALIZED_SECTION_RENDERERS.funding("/actions/new?source=funding") as React.ReactElement<{ onParticipeUrl?: string }>;
 
-    expect(actors.props.initialData).toEqual({ actors: [{ id: "actor-1" }] });
+    expect(annuaire.props.initialTab).toBe("map");
     expect(funding.props.onParticipeUrl).toBe("/actions/new?source=funding");
   });
 });

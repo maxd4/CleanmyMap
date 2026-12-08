@@ -87,7 +87,6 @@ tests runtime restent la preuve opérationnelle de cet alignement.
 | /learn/ecole | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /learn/empreinte-ia | `REDIRECT` | `NOINDEX` | `NO_SITEMAP` | `/reports?tab=empreinte-ia` |
 | /learn/sentrainer | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
-| /sections/actors | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /sections/annuaire | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /sections/climate | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /sections/compost | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
@@ -198,6 +197,7 @@ Les fiches détaillées de ces compatibilités sont classées hors des packages
 | /sections/route | `/actions/new?panel=itineraire` | `HYBRID` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /sections/weather | `/actions/new?panel=meteo` | `HYBRID` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /sections/rejoindre-un-formulaire | `/sections/rejoindre-une-action` | `HYBRID` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /sections/actors | `/sections/annuaire?tab=map` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /partners/network | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /partners/network/pepite | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /onboarding/localisation | `/onboarding` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
@@ -332,7 +332,6 @@ Feedback, mais ne fait pas partie de ce bloc.
 | Route | Fiche | Accès | Palette runtime | Source |
 |---|---|---|---|---|
 | `/sections/feedback` | [Idées et problèmes](./routes/04-reseau-discussions/feedback/feedback-README.md) | `public-visible` | pink | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
-| `/sections/actors` | [Réseau engagé](./routes/04-reseau-discussions/actors/actors-README.md) | `public-visible` | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/partners/onboarding` | [Onboarding partenaire](./routes/04-reseau-discussions/partners-onboarding/partners-onboarding-README.md) | `protected` | partenaires / réseau | `apps/web/src/app/(app)/partners/onboarding/page.tsx` |
 
 ### Alias et redirections Réseau
@@ -343,6 +342,7 @@ Feedback, mais ne fait pas partie de ce bloc.
 | `/sections/community` | `/sections/rejoindre-une-action` | `redirect` |
 | `/messagerie` | `/sections/messagerie` | `redirect` |
 | `/open-data` | `/sections/open-data` | `redirect` |
+| `/sections/actors` | `/sections/annuaire?tab=map` | `redirect` |
 | `/partners/network` | `/sections/annuaire` | `redirect` |
 | `/partners/network/pepite` | `/sections/annuaire` | `redirect` |
 | `/sections/dm` | `/sections/messagerie?tab=dm` | `redirect` gérée dans la route dynamique |

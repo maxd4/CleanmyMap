@@ -3,8 +3,8 @@
 import type { KeyboardEvent } from "react";
 import { tabItemClassName, tabStripClassName } from "@/components/ui/cmm-tab-strip.styles";
 
-export const ANNUAIRE_VIEWS = ["organization", "directory", "map"] as const;
-export type AnnuaireView = (typeof ANNUAIRE_VIEWS)[number];
+import { ANNUAIRE_VIEWS, type AnnuaireView } from "./annuaire-view";
+export { ANNUAIRE_VIEWS, type AnnuaireView } from "./annuaire-view";
 
 export const annuaireTabId = (view: AnnuaireView) => `annuaire-tab-${view}`;
 export const annuairePanelId = (view: AnnuaireView) => `annuaire-panel-${view}`;

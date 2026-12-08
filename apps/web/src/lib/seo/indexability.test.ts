@@ -82,6 +82,7 @@ describe("indexability helpers", () => {
 
   it("keeps legacy aliases explicit and out of the page sitemap contract", () => {
     expect(SEO_REDIRECT_TARGETS["/en"]).toBe("/");
+    expect(buildSeoRedirectTarget("/sections/actors", { tab: "directory", source: "legacy" })).toBe("/sections/annuaire?tab=map&source=legacy");
     expect(SEO_REDIRECT_TARGETS["/sections/route"]).toContain("/actions/new");
     expect(SEO_REDIRECT_TARGETS["/sections/weather"]).toContain("/actions/new");
     expect(buildSeoRedirectTarget("/partners/network", { tab: "dm", source: "legacy" }))
@@ -143,7 +144,6 @@ describe("indexability helpers", () => {
         item.implementation === "finalized",
     );
     const expectedPublicSectionIds = [
-        "actors",
         "annuaire",
         "climate",
         "compost",

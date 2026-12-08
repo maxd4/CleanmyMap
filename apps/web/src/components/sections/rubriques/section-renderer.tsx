@@ -23,9 +23,6 @@ type SectionRendererProps = {
 const FeedbackSection = dynamic<FeedbackSectionProps>(() =>
   import("./feedback").then((module) => module.FeedbackSection),
 );
-const ActorsSection = dynamic(() =>
-  import("./actors-section").then((module) => module.ActorsSection),
-);
 const GamificationSection = dynamic(() =>
   import("./gamification").then((module) => module.GamificationSection),
 );
@@ -99,10 +96,9 @@ export const FINALIZED_SECTION_RENDERERS = {
   ),
   gamification: () => <GamificationSection />,
   leaderboard: () => <LeaderboardSection />,
-  actors: (_fundingOnParticipeUrl, initialData) => (
-    <ActorsSection initialData={initialData?.actors} />
+  annuaire: (_fundingOnParticipeUrl, _initialData, initialSearchParams) => (
+    <AnnuaireSection initialTab={initialSearchParams?.tab} />
   ),
-  annuaire: () => <AnnuaireSection />,
   "open-data": () => (
     <CmmSectionGroup>
       <OpenDataSection />

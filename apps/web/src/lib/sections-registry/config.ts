@@ -279,18 +279,6 @@ export const RUBRIQUE_REGISTRY = [
     implementation: "finalized",
   },
   {
-    id: "actors",
-    categoryId: "community",
-    priority: 40,
-    kind: "section",
-    anonymousPresentation: "visible",
-    route: "/sections/actors",
-    label: { fr: "Réseau engagé", en: "Partner network" },
-    description: { fr: "Trouver les acteurs engagés près de chez vous", en: "Discover locally engaged organizations" },
-    availability: "available",
-    implementation: "finalized",
-  },
-  {
     id: "annuaire",
     categoryId: "community",
     priority: 45,

@@ -36,10 +36,6 @@ const EXPECTED_NETWORK_ROUTE_IDS = [
   "open-data",
   "funding",
 ] as const;
-const EXPECTED_FEDERATION_NETWORK_ROUTE_IDS = [
-  ...EXPECTED_NETWORK_ROUTE_IDS,
-  "actors",
-] as const;
 
 function collectRouteIds(
   profile: "benevole" | "coordinateur" | "scientifique" | "entreprise" | "elu" | "admin" | "max",
@@ -219,7 +215,7 @@ describe("navigation display modes", () => {
       "exhaustif",
     ).find((space) => space.id === "network");
 
-    expect(networkSpace?.items.map((item) => item.routeId)).toEqual(EXPECTED_FEDERATION_NETWORK_ROUTE_IDS);
+    expect(networkSpace?.items.map((item) => item.routeId)).toEqual(EXPECTED_NETWORK_ROUTE_IDS);
   });
 
   it("moves impact pages into the visualize space", () => {
@@ -286,16 +282,13 @@ describe("navigation display modes", () => {
     expect(networkSpace?.items.map((item) => item.routeId)).toEqual(EXPECTED_NETWORK_ROUTE_IDS);
   });
 
-  it("keeps network destinations deterministic and exposes federation to coordinators and enterprises", () => {
+  it("keeps one canonical directory for all profiles", () => {
     for (const profile of PROFILES) {
       for (const displayMode of DISPLAY_MODES) {
         const networkSpace = getNavigationSpacesForProfile(profile, displayMode).find(
           (space) => space.id === "network",
         );
-        const includesFederation = profile === "coordinateur" || profile === "entreprise";
-        const expectedRouteIds = includesFederation
-          ? EXPECTED_FEDERATION_NETWORK_ROUTE_IDS
-          : EXPECTED_NETWORK_ROUTE_IDS;
+        const expectedRouteIds = EXPECTED_NETWORK_ROUTE_IDS;
 
         expect(networkSpace?.items.map((item) => item.routeId)).toEqual(expectedRouteIds);
         const expectedHrefs = [
@@ -303,7 +296,6 @@ describe("navigation display modes", () => {
           "/sections/annuaire",
           "/sections/open-data",
           "/sections/funding",
-          ...(includesFederation ? ["/sections/actors"] : []),
         ];
         expect(networkSpace?.items.map((item) => item.href)).toEqual(expectedHrefs);
         expect(networkSpace?.items.map((item) => item.routeId)).not.toEqual(

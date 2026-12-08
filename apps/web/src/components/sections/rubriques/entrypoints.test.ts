@@ -45,7 +45,7 @@ describe("rubrique entrypoints STATIC_CONTRACT", () => {
     expect(renderer).toContain('import("./compost")');
     expect(renderer).toContain('import("./feedback")');
     expect(renderer).toContain('import("./gamification")');
-    expect(renderer).toContain('import("./actors-section")');
+    expect(renderer).not.toContain('import("./actors-section")');
     expect(renderer).not.toContain('from "./community-section"');
     expect(renderer).not.toContain('from "./annuaire-section"');
     expect(renderer).not.toContain('from "./climate-section"');

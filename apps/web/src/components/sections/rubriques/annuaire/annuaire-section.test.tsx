@@ -14,6 +14,10 @@ vi.mock("@/components/sections/rubriques/annuaire/use-annuaire-logic", () => ({
   useAnnuaireLogic: annuaireLogicMock,
 }));
 
+vi.mock("../actors-section", () => ({
+  ActorsSection: () => React.createElement("div", { "data-testid": "actor-activity" }),
+}));
+
 vi.mock("@/components/ui/cmm-feedback", () => ({
   CmmFeedback: ({ title, children, action, tone }: { title?: React.ReactNode; children: React.ReactNode; action?: React.ReactNode; tone?: string }) =>
     React.createElement("div", { role: tone === "error" || tone === "warning" ? "alert" : "status", "data-tone": tone }, title, children, action),

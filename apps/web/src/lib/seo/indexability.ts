@@ -79,6 +79,7 @@ export const SEO_REDIRECT_TARGETS = {
   "/messagerie": "/sections/messagerie",
   "/gamification": "/sections/gamification",
   "/sections/dm": "/sections/messagerie?tab=dm",
+  "/sections/actors": "/sections/annuaire?tab=map",
   "/sections/guide": "/actions/new?panel=meteo",
   "/sections/route": "/actions/new?panel=itineraire",
   "/sections/weather": "/actions/new?panel=meteo",
@@ -89,7 +90,6 @@ export const SEO_REDIRECT_TARGETS = {
 } as const;
 
 export const PUBLIC_INDEXABLE_SECTION_IDS: ReadonlySet<string> = new Set([
-  "actors",
   "annuaire",
   "climate",
   "compost",

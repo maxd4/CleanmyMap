@@ -330,6 +330,7 @@ export const config = {
     "/messagerie",
     "/gamification",
     "/sections/dm",
+    "/sections/actors",
     "/sections/guide",
     "/sections/route",
     "/sections/weather",

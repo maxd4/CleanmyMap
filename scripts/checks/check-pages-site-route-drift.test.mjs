@@ -17,6 +17,7 @@ import { loadRoutePackages } from "./pages-site-route-drift-documents.mjs";
 
 test("le redirect proxy historique de community est un alias runtime connu", () => {
   assert.equal(DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE.has("/sections/community"), true);
+  assert.equal(DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE.has("/sections/actors"), true);
 });
 
 test("une fiche LEGACY / REDIRECT non indexée n'est pas un package de page actif", async () => {

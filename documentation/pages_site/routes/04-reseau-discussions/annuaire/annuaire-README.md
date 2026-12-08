@@ -28,6 +28,22 @@ Cette fiche est l'index contractuel de la page. Elle ne duplique pas les détail
 - `apps/web/src/lib/partners/paris-cleanwalk-network.ts`
 - `apps/web/src/lib/partners/published-annuaire-entries-store.ts`
 
+## Navigation et activité observée
+
+Trois vues : Services publics (`organization`, défaut), Annuaire (`directory`),
+Carte & réseau (`map`). Le paramètre `tab` partage la vue et les changements
+locaux alimentent l'historique navigateur. Les anciennes ancres réseau restent
+accessibles. `/sections/actors` redirige en 308 vers `/sections/annuaire?tab=map`.
+La consultation reste publique ; le référencement partenaire conserve son parcours.
+
+Carte & réseau monte également `ActorsSection`, avec les lectures Actions
+existantes (liste limitée à 200 entrées, carte limitée à 220 points sur 365 jours).
+Ces agrégats ne sont ni exhaustifs ni un catalogue de partenaires. Une attribution
+`actor_name` n'est jamais rapprochée par nom d'une fiche Annuaire, et ne démontre
+ni un statut de partenaire ni des permissions. La lecture initiale SSR spécifique
+à l'ancienne page Actors est supprimée ; aucun chargement d'activité pour les
+onglets inactifs. Une erreur ou une source partielle est signalée.
+
 ## Contrat résumé
 
 L'annuaire assemble deux provenances qui restent distinctes : `editorial_seed` pour

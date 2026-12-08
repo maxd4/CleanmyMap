@@ -13,6 +13,8 @@ export const DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE = new Set([
   "/sections/dm",
   "/sections/guide",
   "/sections/weather",
+  // Compatibility redirect handled by the dynamic section page itself.
+  "/sections/actors",
 ]);
 
 const DOCUMENTED_ACCESS_MODES = [

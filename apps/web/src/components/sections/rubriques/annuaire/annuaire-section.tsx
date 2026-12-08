@@ -21,6 +21,8 @@ import { PARIS_PUBLIC_CLEANLINESS_DATASET, type PublicCleanlinessOrganizationNod
 import { resolveInstitutionNetworkActorId } from "@/lib/partners/public-cleanliness-network-links";
 import { ParisNetworkContributionCard } from "./paris-network-contribution-card";
 import { useAnnuaireLogic } from "./use-annuaire-logic";
+import { ActorsSection } from "../actors-section";
+import { buildAnnuaireViewHref, resolveAnnuaireView } from "./annuaire-view";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmSectionGroup } from "@/components/ui/cmm-section";
 import { FamilyRubriqueCard } from "@/components/ui/family-rubrique-card";
@@ -65,14 +67,39 @@ function AnnuaireTabPanel({ view, active, children }: { view: AnnuaireView; acti
   );
 }
 
-export function AnnuaireSection() {
+export function AnnuaireSection({ initialTab }: { initialTab?: string | string[] } = {}) {
   const { locale } = useSitePreferences();
   const fr = locale === "fr";
-  const [view, setView] = useState<AnnuaireView>("organization");
+  const [view, setView] = useState<AnnuaireView>(() => resolveAnnuaireView(initialTab));
   const [catalogPreferences,setCatalogPreferences]=useState<CatalogPreferences>(DEFAULT_CATALOG_PREFERENCES);
   const [selectedDirectoryRef,setSelectedDirectoryRef]=useState<CanonicalPublicEntityRef|null>(null);
   const [selectedActorId, setSelectedActorId] = useState<string | null>(null);
   const organizationNavigation = useRef<PublicCleanlinessNavigation>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      if (window.location.pathname !== "/sections/annuaire") return;
+      const url = new URL(window.location.href);
+      const tabs = url.searchParams.getAll("tab");
+      setView(resolveAnnuaireView(tabs.length > 1 ? tabs : tabs[0], url.hash));
+      setSelectedDirectoryRef(null);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, [initialTab]);
+
+  function changeView(next: AnnuaireView) {
+    setView(next);
+    if (window.location.pathname !== "/sections/annuaire") return;
+    const url = new URL(window.location.href);
+    const href = buildAnnuaireViewHref(url, next);
+    if (href !== `${url.pathname}${url.search}${url.hash}`) window.history.pushState(null, "", href);
+  }
   const getNetworkActorId = (node: PublicCleanlinessOrganizationNode) => resolveInstitutionNetworkActorId(PARIS_PUBLIC_CLEANLINESS_DATASET, node, PARIS_CLEANWALK_ACTORS);
   const openNetworkActor = (actorId: string) => {
     const actor = PARIS_CLEANWALK_ACTORS.find((item) => item.id === actorId);
@@ -108,14 +135,14 @@ export function AnnuaireSection() {
     }
     setSelectedDirectoryRef(null);
     setSelectedActorId(id);
-    setView("map");
+    changeView("map");
     document.getElementById(annuaireTabId("map"))?.focus();
   };
 
   const openInstitution = (institutionId: string) => {
     if (organizationNavigation.current?.openNode(institutionId)) {
       setSelectedDirectoryRef(null);
-      setView("organization");
+      changeView("organization");
       document.getElementById(annuaireTabId("organization"))?.focus();
     }
   };
@@ -132,7 +159,7 @@ export function AnnuaireSection() {
       gradient="from-transparent via-transparent to-transparent"
     >
       <CmmSectionGroup>
-        <AnnuaireViewTabs fr={fr} view={view} onChange={next=>{setSelectedDirectoryRef(null);setView(next);}} />
+        <AnnuaireViewTabs fr={fr} view={view} onChange={next=>{setSelectedDirectoryRef(null);changeView(next);}} />
         <AnnuaireDirectoryFeedback fr={fr} logic={annuaireLogic} />
 
         <AnnuaireTabPanel view="organization" active={view === "organization"}>
@@ -148,6 +175,7 @@ export function AnnuaireSection() {
             <div id="annuaire-panel-network" className="space-y-6">
               <AnnuaireExplorationView logic={annuaireLogic} fr={fr} mode="map" selectedActorId={selectedActorId} onSelectedActorIdChange={setSelectedActorId} onLocateActor={handleFocusMap} onOpenInstitution={openInstitution} />
               <ParisNetworkContributionCard fr={fr} territoryId="FR:REG:11" />
+              <ActorsSection />
             </div>
           ) : null}
         </AnnuaireTabPanel>

@@ -67,6 +67,9 @@ vi.mock("./annuaire-partner-drawer", () => ({
 vi.mock("./paris-network-contribution-card", () => ({
   ParisNetworkContributionCard: () => React.createElement("div", { "data-testid": "contribution" }),
 }));
+vi.mock("../actors-section", () => ({
+  ActorsSection: () => React.createElement("div", { "data-testid": "actor-activity" }),
+}));
 vi.mock("./public-cleanliness-organization", () => ({
   PublicCleanlinessOrganization: () => React.createElement("div", { "data-testid": "organization" }),
 }));
@@ -81,6 +84,7 @@ const featured = Array.from({ length: 8 }, (_, index) => ({ id: `f${index + 1}` 
 const targetEntry = { id: "asso-4" };
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/sections/annuaire");
   logicCalls.count = 0;
   resetFilters.mockClear();
   logicMock.mockImplementation(() => ({
@@ -119,6 +123,20 @@ const press = (element: HTMLElement, key: string) => act(() => { element.dispatc
 const selectedTabs = (container: HTMLElement) => Array.from(container.querySelectorAll('[role="tab"][aria-selected="true"]')).map((node) => node.id);
 
 describe("AnnuaireSection main tabs", () => {
+  it("mounts activity only in the map view and follows browser navigation", () => {
+    window.history.replaceState(null, "", "/sections/annuaire?tab=map&source=legacy");
+    const container = mount();
+    expect(container.querySelector('[data-testid="actor-activity"]')).toBeTruthy();
+    act(() => tab(container, "directory").click());
+    expect(new URL(window.location.href).searchParams.get("tab")).toBe("directory");
+    expect(new URL(window.location.href).searchParams.get("source")).toBe("legacy");
+    expect(container.querySelector('[data-testid="actor-activity"]')).toBeNull();
+    act(() => {
+      window.history.replaceState(null, "", "/sections/annuaire?tab=map");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(container.querySelector('[data-testid="actor-activity"]')).toBeTruthy();
+  });
   it("opens on public services by default and mounts only that panel", () => {
     const container = mount();
     expect(selectedTabs(container)).toEqual(["annuaire-tab-organization"]);
