@@ -1564,3 +1564,45 @@ test("triage.testQuality sépare défaut démontré, signal heuristique et mesur
   assert.equal(triage.testQuality.candidates[1].classification, "HEURISTIC_SIGNAL");
   assert.deepEqual(triage.testQuality.unavailableMeasurements, ["testability"]);
 });
+
+test("sérialise le JSON par morceaux à l'identique même si JSON.stringify dépasse la limite V8", async () => {
+  const { writeJsonInChunks } = await import("./quality-index-output.mjs");
+  const { createQualityIndexZip, qualityIndexZipEntryNames } = await import("./quality-index-zip.mjs");
+  const payload = {
+    scalar: "ok",
+    omitted: undefined,
+    omittedToJson: { toJSON: () => undefined },
+    date: new Date("2026-10-21T20:00:00.000Z"),
+    nan: Number.NaN,
+    items: [1, undefined, { toJSON: () => undefined }, { nested: [10, 20, 30] }],
+    largeMap: { a: { x: 1 }, b: { y: 2 } },
+  };
+  const boundedStringify = (value) => {
+    const serialized = JSON.stringify(value);
+    if (serialized && serialized.length > 25 && value !== null && typeof value === "object") {
+      throw new RangeError("Invalid string length");
+    }
+    return serialized;
+  };
+  const chunks = [];
+  writeJsonInChunks(payload, (chunk) => chunks.push(chunk), {
+    stringify: boundedStringify,
+    eagerArraySplitLength: 1000,
+    flushThreshold: 12,
+  });
+  const streamed = Buffer.concat(chunks).toString("utf8");
+  assert.equal(streamed, `${JSON.stringify(payload)}\n`);
+
+  const circular = {};
+  circular.self = circular;
+  assert.throws(() => writeJsonInChunks(circular, () => {}), TypeError);
+  assert.throws(() => writeJsonInChunks("primitive", () => {}, {
+    stringify: () => { throw new RangeError("Invalid string length"); },
+  }), RangeError);
+
+  const zip = createQualityIndexZip([
+    { name: "b.txt", data: Buffer.from("bravo") },
+    { name: "a.json", readData: () => Buffer.from(streamed) },
+  ]);
+  assert.deepEqual(qualityIndexZipEntryNames(zip), ["b.txt", "a.json"]);
+});

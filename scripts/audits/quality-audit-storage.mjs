@@ -73,17 +73,46 @@ export function createQualityProjectionPaths({ root, auditedHead, runId } = {}) 
   };
 }
 
-export function writeNewFile(filePath, content, fsApi = fs) {
+function withNewTempFile(filePath, writer, fsApi = fs) {
   if (fsApi.existsSync(filePath)) throw new Error(`Fichier déjà présent, refus d'écrasement: ${filePath}`);
   const temporaryPath = `${filePath}.${process.pid}-${randomUUID()}.tmp`;
   try {
-    fsApi.writeFileSync(temporaryPath, content, { encoding: "utf8", flag: "wx" });
+    writer(temporaryPath);
     if (fsApi.existsSync(filePath)) throw new Error(`Fichier déjà présent, refus d'écrasement: ${filePath}`);
     fsApi.renameSync(temporaryPath, filePath);
   } catch (error) {
     try { fsApi.unlinkSync(temporaryPath); } catch { /* preserve the original failure */ }
     throw error;
   }
+}
+
+export function writeNewFile(filePath, content, fsApi = fs) {
+  const options = Buffer.isBuffer(content) ? { flag: "wx" } : { encoding: "utf8", flag: "wx" };
+  withNewTempFile(filePath, (temporaryPath) => {
+    fsApi.writeFileSync(temporaryPath, content, options);
+  }, fsApi);
+}
+
+export function writeNewFileWithWriter(filePath, writeChunks, fsApi = fs) {
+  if (typeof fsApi.openSync !== "function" || typeof fsApi.writeSync !== "function" || typeof fsApi.closeSync !== "function") {
+    const chunks = [];
+    writeChunks((chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8")));
+    return writeNewFile(filePath, Buffer.concat(chunks), fsApi);
+  }
+  return withNewTempFile(filePath, (temporaryPath) => {
+    const fd = fsApi.openSync(temporaryPath, "wx");
+    try {
+      writeChunks((chunk) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8");
+        let offset = 0;
+        while (offset < buffer.length) {
+          offset += fsApi.writeSync(fd, buffer, offset, buffer.length - offset);
+        }
+      });
+    } finally {
+      fsApi.closeSync(fd);
+    }
+  }, fsApi);
 }
 
 export function writeAuditArtifactFiles({ paths, report, manifest, summary, fsApi = fs } = {}) {

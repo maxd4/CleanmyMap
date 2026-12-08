@@ -1,6 +1,7 @@
 import zlib from "node:zlib";
 
 function crc32(buffer) {
+  if (typeof zlib.crc32 === "function") return zlib.crc32(buffer) >>> 0;
   let crc = 0xffffffff;
   for (const byte of buffer) {
     crc ^= byte;
@@ -18,7 +19,8 @@ export function createQualityIndexZip(entries) {
   let offset = 0;
   for (const entry of entries) {
     const name = Buffer.from(entry.name.replaceAll("\\", "/"), "utf8");
-    const source = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data);
+    const rawData = typeof entry.readData === "function" ? entry.readData() : entry.data;
+    const source = Buffer.isBuffer(rawData) ? rawData : Buffer.from(rawData);
     const compressed = zlib.deflateRawSync(source);
     const checksum = crc32(source);
     const local = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), u16(20), u16(0x800), u16(8), u16(0), u16(0), u32(checksum), u32(compressed.length), u32(source.length), u16(name.length), u16(0), name, compressed]);

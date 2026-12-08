@@ -18,7 +18,7 @@ import {
   serialize,
 } from "./run-quality-audit.mjs";
 import { buildQualityFileIndex, readOfflineQualityRun } from "../reports/quality-file-index.mjs";
-import { acquireRetentionLock, beginActiveAudit, createQualityProjectionPaths, endActiveAudit, listFlatQualityProjectionArtifacts, releaseRetentionLock, retainQualityAuditArtifacts } from "./quality-audit-storage.mjs";
+import { acquireRetentionLock, beginActiveAudit, createQualityProjectionPaths, endActiveAudit, listFlatQualityProjectionArtifacts, releaseRetentionLock, retainQualityAuditArtifacts, writeNewFileWithWriter } from "./quality-audit-storage.mjs";
 
 const sha = "a".repeat(40);
 const stableSnapshot = {
@@ -1708,6 +1708,38 @@ test("l'instrumentation mémoire opt-in marque le moteur et l'écriture par phas
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=audit:dead-code ")));
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_START phase=write:dead-code ")));
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=write:dead-code ")));
+});
+
+test("writeNewFileWithWriter écrit atomiquement par morceaux, nettoie en échec et refuse l'écrasement", () => {
+  const root = tempRoot();
+  try {
+    const streamedPath = path.join(root, "streamed.json");
+    writeNewFileWithWriter(streamedPath, (writeChunk) => {
+      writeChunk("{\"a\":");
+      writeChunk(Buffer.from("1}\n", "utf8"));
+    });
+    assert.equal(fs.readFileSync(streamedPath, "utf8"), "{\"a\":1}\n");
+    assert.throws(() => writeNewFileWithWriter(streamedPath, (writeChunk) => writeChunk("{}")), /refus d'écrasement/);
+
+    const fallbackPath = path.join(root, "fallback.json");
+    const fallbackFs = {
+      existsSync: (target) => fs.existsSync(target),
+      writeFileSync: (target, content, options) => fs.writeFileSync(target, content, options),
+      renameSync: (from, to) => fs.renameSync(from, to),
+      unlinkSync: (target) => fs.unlinkSync(target),
+    };
+    writeNewFileWithWriter(fallbackPath, (writeChunk) => writeChunk("{\"ok\":true}\n"), fallbackFs);
+    assert.equal(fs.readFileSync(fallbackPath, "utf8"), "{\"ok\":true}\n");
+
+    const failedPath = path.join(root, "failed.json");
+    assert.throws(() => writeNewFileWithWriter(failedPath, (writeChunk) => {
+      writeChunk("partial");
+      throw new Error("boom");
+    }), /boom/);
+    assert.deepEqual(fs.readdirSync(root).sort(), ["fallback.json", "streamed.json"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // End-to-end engine execution belongs to the audit commands, not this plumbing suite.
