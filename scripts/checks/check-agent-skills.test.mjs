@@ -38,6 +38,20 @@ describe("canonical agent skill catalog", () => {
     try { fs.mkdirSync(path.join(root, ".codex/skills/legacy"), { recursive: true }); fs.writeFileSync(path.join(root, ".codex/skills/legacy/SKILL.md"), "legacy"); fs.mkdirSync(path.join(root, "apps/web/.agents/skills/vendor"), { recursive: true }); fs.writeFileSync(path.join(root, "apps/web/.agents/skills/vendor/SKILL.md"), "vendor"); fs.writeFileSync(path.join(root, "apps/web/skills-lock.json"), "{}"); const result = run(root); assert.notEqual(result.status, 0); assert.match(result.output, /obsolete \.codex\/skills/i); assert.match(result.output, /Nested agent skill/); assert.match(result.output, /Nested skills-lock/); }
     finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
+  it("keeps active CI, package, and pre-push consumers on the canonical checker", () => {
+    const root = path.resolve(process.cwd());
+    const legacy = "check-agent-skill-" + "mirrors.mjs";
+    const consumers = [
+      ".github/workflows/ci.yml",
+      "package.json",
+      "scripts/ci/pre_push_guard.ps1",
+    ];
+    for (const relativePath of consumers) {
+      const source = fs.readFileSync(path.join(root, relativePath), "utf8");
+      assert.equal(source.includes(legacy), false, `${relativePath} must not call the removed mirror checker`);
+      assert.match(source, /check-agent-skills\.mjs/, `${relativePath} must call the canonical catalog checker`);
+    }
+  });
   it("keeps distinct discovery triggers for security, Supabase, architecture, UI, mobile, and publication", () => {
     const root = path.resolve(process.cwd());
     const triggers = {

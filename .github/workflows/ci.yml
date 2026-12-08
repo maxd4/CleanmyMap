@@ -262,7 +262,7 @@ jobs:
         run: |
           node scripts/checks/check-documentation-governance.mjs
           node scripts/checks/check-agent-governance.mjs
-          node scripts/checks/check-agent-skill-mirrors.mjs
+          node scripts/checks/check-agent-skills.mjs
 
       - name: Stack documentation drift
         run: node scripts/checks/check-stack-doc-drift.mjs
