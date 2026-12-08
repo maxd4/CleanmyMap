@@ -34,7 +34,7 @@ export class PersonalAiImportedDeclarationEditError extends Error {
 }
 
 export class PersonalAiStorageOperationError extends Error {
-  constructor(readonly operation: string, readonly step: string, readonly technicalCode: string) {
+  constructor(readonly operation: string, readonly step: string, readonly technicalCode: string, readonly constraint?: string) {
     super("Personal AI storage operation failed");
     this.name = "PersonalAiStorageOperationError";
   }
@@ -44,6 +44,12 @@ function safeTechnicalCode(error: unknown): string {
   if (!error || typeof error !== "object" || !("code" in error)) return "UNCLASSIFIED";
   const code = (error as { code?: unknown }).code;
   return typeof code === "string" && /^[A-Z0-9_]{2,24}$/.test(code) ? code : "UNCLASSIFIED";
+}
+
+function safeConstraint(error: unknown): string | undefined {
+  if (!error || typeof error !== "object" || !("constraint" in error)) return undefined;
+  const constraint = (error as { constraint?: unknown }).constraint;
+  return typeof constraint === "string" && /^personal_ai_[a-z0-9_]{1,60}$/.test(constraint) ? constraint : undefined;
 }
 
 function assertNoPersonalAiOverlap(error: { code?: string } | null): void {
@@ -136,7 +142,7 @@ export async function createPersonalAiDeclaration(userId: string, draft: unknown
       }
       throw cause;
     }
-    if (error) throw new PersonalAiStorageOperationError("save_declaration", "service_role_rpc", safeTechnicalCode(error));
+    if (error) throw new PersonalAiStorageOperationError("save_declaration", "service_role_rpc", safeTechnicalCode(error), safeConstraint(error));
     step = "rpc_readback";
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new PersonalAiStorageOperationError("save_declaration", step, "EMPTY_RESULT");

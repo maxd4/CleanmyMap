@@ -8,9 +8,9 @@ function safeTechnicalCode(error: unknown): string {
   return typeof code === "string" && /^[A-Z0-9_]{2,24}$/.test(code) ? code : "UNCLASSIFIED";
 }
 
-function logPersonalAiStorageFailure(operation: string, step: string, code: string): void {
+function logPersonalAiStorageFailure(operation: string, step: string, code: string, constraint?: string): void {
   // Deliberately exclude request bodies, owner IDs, headers, tokens and provider data.
-  console.error("[personal-ai] storage operation failed", { operation, step, code });
+  console.error("[personal-ai] storage operation failed", { operation, step, code, ...(constraint ? { constraint } : {}) });
 }
 
 export async function GET(request: Request) {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     if (error instanceof PersonalAiDeclarationInputError) return personalAiJson({ error: error.message }, 400);
     if (error instanceof PersonalAiActivityOverlapError) return personalAiJson({ error: error.message }, 409);
     if (error instanceof PersonalAiStorageOperationError) {
-      logPersonalAiStorageFailure(error.operation, error.step, error.technicalCode);
+      logPersonalAiStorageFailure(error.operation, error.step, error.technicalCode, error.constraint);
     } else {
       logPersonalAiStorageFailure("save_declaration", "declaration_operation", safeTechnicalCode(error));
     }

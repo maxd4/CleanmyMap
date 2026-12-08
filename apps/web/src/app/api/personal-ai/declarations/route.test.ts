@@ -95,14 +95,14 @@ describe("personal AI declarations collection API", () => {
 
   it("logs only operation, step, and technical code when a declaration RPC fails", async () => {
     const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: "private declaration value", details: "secret token" } });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", constraint: "personal_ai_snapshot_size", message: "private declaration value", details: "secret token" } });
     const response = await POST(new Request("https://example.test/api/personal-ai/declarations", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(validDeclaration),
     }));
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Enregistrement indisponible" });
     expect(diagnostic).toHaveBeenCalledWith("[personal-ai] storage operation failed", {
-      operation: "save_declaration", step: "service_role_rpc", code: "23514",
+      operation: "save_declaration", step: "service_role_rpc", code: "23514", constraint: "personal_ai_snapshot_size",
     });
     expect(JSON.stringify(diagnostic.mock.calls)).not.toMatch(/private declaration value|secret token|clerk-owner-a/);
   });
