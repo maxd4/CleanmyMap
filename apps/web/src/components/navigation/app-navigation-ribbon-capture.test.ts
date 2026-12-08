@@ -85,15 +85,20 @@ describe("global ribbon capture contract", () => {
     expect(source).toContain("transition: none !important");
   });
 
-  it("activates the same contract in the canonical full-page capture pipeline", () => {
-    const source = fs.readFileSync(
+  it("keeps the canonical full-page capture pipeline free of artificial cmmCapture overrides", () => {
+    const captureSource = fs.readFileSync(
       path.resolve(
         navigationDirectory,
         "../../../../../documentation/pages_site/screen/capture-pages.mjs",
       ),
       "utf8",
     );
+    const initializerSource = fs.readFileSync(
+      path.join(sourceDirectory, "components/ui/capture-mode-initializer.tsx"),
+      "utf8",
+    );
 
-    expect(source).toContain('targetUrlObject.searchParams.set("cmmCapture", "1")');
+    expect(captureSource).not.toContain('searchParams.set("cmmCapture"');
+    expect(initializerSource).toContain('export const CAPTURE_MODE_QUERY_PARAM = "cmmCapture"');
   });
 });

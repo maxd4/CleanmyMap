@@ -33,6 +33,7 @@ describe("loadRetrospectiveWriteContext security boundary", () => {
 
   it.each([
     ["a third party", "stranger-1"],
+    ["a creator without an organizer relation", "owner-1"],
     ["an admin without an action relation", "admin-1"],
     ["a max role without an action relation", "max-1"],
   ])("denies %s before any write-capable service can be reached", async (_label, userId) => {
@@ -44,7 +45,6 @@ describe("loadRetrospectiveWriteContext security boundary", () => {
   });
 
   it.each([
-    ["the creator", "owner-1"],
     ["a canonical organizer", "organizer-1"],
   ])("allows %s on an eligible completed action", async (_label, userId) => {
     const result = await loadRetrospectiveWriteContext(supabase, eligibleAction.id, userId);
@@ -61,7 +61,7 @@ describe("loadRetrospectiveWriteContext security boundary", () => {
   ])("rejects an authorized writer when the action is %s", async (_label, overrides) => {
     mocks.loadAction.mockResolvedValue({ ...publicAction, ...overrides });
 
-    const result = await loadRetrospectiveWriteContext(supabase, publicAction.id, "owner-1");
+    const result = await loadRetrospectiveWriteContext(supabase, publicAction.id, "organizer-1");
 
     expect(result).toBeInstanceOf(Response);
     expect((result as Response).status).toBe(422);

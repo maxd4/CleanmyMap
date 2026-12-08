@@ -55,7 +55,7 @@ function makeSupabase(params: {
   storageError?: unknown;
 }) {
   const actionQuery = makeQuery({ data: params.action ?? null, error: null });
-  const organizerQuery = makeQuery({ data: null, error: null }, { listData: params.organizers ?? [] });
+  const organizerQuery = makeQuery({ data: null, error: null }, { listData: params.organizers ?? [{ organizer_clerk_id: "user-1" }] });
   const mediaQuery = makeQuery(
     { data: params.existingMedia ?? null, error: null, count: params.activeCount ?? 0 },
     { listData: params.existingMedia ? [params.existingMedia] : [], insertData: params.insertedMedia, updateData: params.updatedMedia },
@@ -103,7 +103,7 @@ function makeEvolvingSupabase(params: {
   storageRemove?: () => Promise<{ error: unknown }>;
 }) {
   const actionQuery = makeQuery({ data: params.action ?? action, error: null });
-  const organizerQuery = makeQuery({ data: null, error: null }, { listData: [] });
+  const organizerQuery = makeQuery({ data: null, error: null }, { listData: [{ organizer_clerk_id: "user-1" }] });
   const editorQuery = makeQuery({ data: null, error: null }, { listData: [{ clerk_user_id: "user-1" }] });
   const state = { row: params.row };
   const updates: Record<string, unknown>[] = [];

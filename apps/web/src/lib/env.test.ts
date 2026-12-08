@@ -32,7 +32,7 @@ function parseProcessEnvTypeKeys(source: string): string[] {
 function listSourceFiles(directory: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(directory)) {
-    if ([".next", "node_modules", "coverage"].includes(entry)) continue;
+    if (entry.startsWith(".next") || ["node_modules", "coverage", "coverage-current", "artifacts", ".artifacts", "backups", "tmp"].includes(entry)) continue;
     const path = join(directory, entry);
     if (statSync(path).isDirectory()) {
       files.push(...listSourceFiles(path));

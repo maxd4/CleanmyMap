@@ -57,7 +57,7 @@ describe("equipment-needs access and mutations", () => {
     mocks.requireAccess.mockResolvedValue({ ok: true, userId: "volunteer" });
     mocks.loadAction.mockResolvedValue(action());
     mocks.identity.mockResolvedValue({ userId: "volunteer", role: "benevole", activeRole: "benevole" });
-    mocks.organizers.mockResolvedValue([]);
+    mocks.organizers.mockResolvedValue(["owner"]);
     mocks.registration.mockResolvedValue({ registration_status: "confirmed" });
     mocks.organizationAccess.mockResolvedValue(true);
     mocks.rpc.mockResolvedValue({ data: [], error: null });

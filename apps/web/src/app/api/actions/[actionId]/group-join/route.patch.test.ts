@@ -23,6 +23,7 @@ describe("PATCH /api/actions/:actionId/group-join", () => {
     seedGroupJoinTestDefaults();
     authMock.mockResolvedValue({ userId: "user-1" });
     getCurrentUserIdentityMock.mockResolvedValue(null);
+    loadActionOrganizerIdsForActionMock.mockReset();
     loadActionOrganizerIdsForActionMock.mockResolvedValue(["user-1"]);
     appendActionModerationAuditMock.mockResolvedValue(undefined);
     getSupabaseServerClientMock.mockReturnValue(

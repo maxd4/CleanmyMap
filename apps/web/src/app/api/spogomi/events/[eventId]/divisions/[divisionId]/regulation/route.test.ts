@@ -16,6 +16,7 @@ const validBody = {
   regulationVersion: "casual-test-v1",
   regulationStatus: "incomplete",
   regulationSourceReference: null,
+  maximumTeams: null,
   teamSize: { casual: { minMembers: 2, maxMembers: 4 } },
   rounding: null,
   penalties: [],

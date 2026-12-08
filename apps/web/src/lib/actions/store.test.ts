@@ -778,13 +778,13 @@ describe("buildInitialActionRegistrationRows", () => {
       }),
       expect.objectContaining({
         action_id: "action-3",
-        user_id: "user-creator",
+        user_id: "user-manual-1",
         registration_status: "pending",
         registration_source: "manual_add",
       }),
       expect.objectContaining({
         action_id: "action-3",
-        user_id: "user-manual-1",
+        user_id: "user-creator",
         registration_status: "pending",
         registration_source: "manual_add",
       }),

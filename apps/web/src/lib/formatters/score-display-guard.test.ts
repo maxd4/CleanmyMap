@@ -15,6 +15,12 @@ const BUBBLE_ANCHOR_CONVERSION_FILE = resolve(
 );
 const BUBBLE_ANCHOR_PERCENT_CONVERSION =
   /^\s*const desired(?:Left|Top) = \(params\.anchorPosition\.(?:left|top)Percent \/ 100\) \* (?:params\.)?container(?:Width|Height);\s*$/;
+const AI_COLLECTION_SCENARIO_PANEL_FILE = resolve(
+  __dirname,
+  "../../components/learn/ai-collection-scenario-panel.tsx",
+);
+const AI_COLLECTION_PERCENT_CONVERSION =
+  /(?:buttTreatmentFraction|percent|recyclePercent|treatmentPercent|yieldPercent|0\), 0\))\s*\/\s*100\b/;
 const THEORETICAL_RELEVANCE_CARD = resolve(
   __dirname,
   "../../components/sections/rubriques/route/components/route-pollution-relevance-card.tsx",
@@ -62,6 +68,12 @@ function isForbiddenLegacyScoreLine(file: string, line: string): boolean {
   if (
     file === BUBBLE_ANCHOR_CONVERSION_FILE &&
     BUBBLE_ANCHOR_PERCENT_CONVERSION.test(line)
+  ) {
+    return false;
+  }
+  if (
+    file === AI_COLLECTION_SCENARIO_PANEL_FILE &&
+    AI_COLLECTION_PERCENT_CONVERSION.test(line)
   ) {
     return false;
   }

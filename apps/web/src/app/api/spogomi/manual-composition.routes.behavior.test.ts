@@ -108,14 +108,14 @@ describe("SPOGOMI manual composition routes", () => {
 
   it("authenticates one grouped division draft and keeps its local keys in one payload", async () => {
     const route = await import("./events/[eventId]/teams/draft/route");
-    expect((await route.POST(request({ divisionId, expectedRevision: 4, teams: [{ id: null, clientKey: "local-team-1", publicName: "Équipe locale", expectedPublicName: null }], participants: [{ id: null, clientKey: "local-place-1", privateLabel: "Place locale", teamKey: "local-team-1" }] }), eventContext)).status).toBe(200);
+    expect((await route.POST(request({ divisionId, expectedRevision: 4, teams: [{ id: null, clientKey: "local-team-1", publicName: "Équipe locale", expectedPublicName: null, leaderParticipantId: null }], participants: [{ id: null, clientKey: "local-place-1", privateLabel: "Place locale", teamKey: "local-team-1" }] }), eventContext)).status).toBe(200);
     expect(mocks.saveSpogomiCompositionDraft).toHaveBeenCalledWith({
       supabase: { id: "server-client" },
       event: { id: "event-1", composition_revision: 4 },
       actorClerkId: "organizer-1",
       divisionId,
       expectedRevision: 4,
-      teams: [{ id: null, clientKey: "local-team-1", publicName: "Équipe locale", expectedPublicName: null }],
+      teams: [{ id: null, clientKey: "local-team-1", publicName: "Équipe locale", expectedPublicName: null, leaderParticipantId: null }],
       participants: [{ id: null, clientKey: "local-place-1", privateLabel: "Place locale", teamKey: "local-team-1" }],
     });
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401 });

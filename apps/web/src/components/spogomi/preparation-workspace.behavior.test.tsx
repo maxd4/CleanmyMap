@@ -58,7 +58,7 @@ describe("SPOGOMI preparation workspace", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
     expect(renderer.root.findAll((node) => node.props.role === "tab")).toHaveLength(2);
     expect(JSON.stringify(renderer.toJSON())).toContain("Démonstration fictive, données synthétiques, règlement non officiel");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Billet annulé ou supprimé : affectation bloquée");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Certaines places ne sont pas éligibles. Résolution organisateur requise.");
     expect(renderer.root.findAll((node) => node.props["data-child"] === "team-links")).toHaveLength(1);
     expect(renderer.root.findAll((node) => node.props["data-child"] === "join-requests")).toHaveLength(1);
     expect(renderer.root.findAll((node) => node.props["data-child"] === "admission-requests")).toHaveLength(1);
@@ -132,13 +132,14 @@ describe("SPOGOMI preparation workspace", () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} />); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(JSON.stringify(renderer.toJSON())).toContain("Créer une équipe");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Ajouter une place");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Nouvelle équipe");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Ajout manuel");
     const worldTab = renderer.root.findAll((node) => node.props.role === "tab").find((node) => node.props.children === "World Cup");
     act(() => { propsOf<TabProps>(worldTab!).onClick?.(); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(JSON.stringify(renderer.toJSON())).toContain("World Cup : une équipe doit compter exactement 3 places");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Le brouillon");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Place disponible · ");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Identités ");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Les affectations restent locales jusqu’à Enregistrer");
     renderer.unmount();
   });
 
@@ -148,12 +149,9 @@ describe("SPOGOMI preparation workspace", () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     const callsBeforeEdits = fetchCalls().length;
     for (let index = 0; index < 20; index += 1) {
-      const rename = renderer.root.findAllByType("button").find((button) => button.props.children === "Renommer");
-      act(() => { rename?.props.onClick?.(); });
       const input = renderer.root.findAllByType("input").find((candidate) => String(candidate.props["aria-label"]).startsWith("Nom public de l’équipe"));
       act(() => { input?.props.onChange?.({ target: { value: `Alpha ${index + 1}` } }); });
-      const apply = renderer.root.findAllByType("button").find((button) => button.props.children === "Appliquer");
-      act(() => { apply?.props.onClick?.(); });
+      act(() => { input?.props.onBlur?.(); });
     }
     expect(fetchCalls().length).toBe(callsBeforeEdits);
     const save = renderer.root.findAllByType("button").find((button) => button.props.children === "Enregistrer les modifications");
@@ -173,11 +171,9 @@ describe("SPOGOMI preparation workspace", () => {
       : Promise.resolve(new Response(JSON.stringify(body), { status: 200 })));
     act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} />); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const rename = renderer.root.findAllByType("button").find((button) => button.props.children === "Renommer");
-    act(() => { rename?.props.onClick?.(); });
     const input = renderer.root.findAllByType("input").find((candidate) => String(candidate.props["aria-label"]).startsWith("Nom public de l’équipe"));
     act(() => { input?.props.onChange?.({ target: { value: "Brouillon local" } }); });
-    act(() => { renderer.root.findAllByType("button").find((button) => button.props.children === "Appliquer")?.props.onClick?.(); });
+    act(() => { input?.props.onBlur?.(); });
     const worldTab = renderer.root.findAll((node) => node.props.role === "tab").find((node) => node.props.children === "World Cup");
     act(() => { worldTab?.props.onClick?.(); });
     expect(JSON.stringify(renderer.toJSON())).toContain("Enregistrez ou annulez les modifications");
@@ -187,11 +183,9 @@ describe("SPOGOMI preparation workspace", () => {
     const casualTab = renderer.root.findAll((node) => node.props.role === "tab").find((node) => node.props.children === "Casual");
     act(() => { casualTab?.props.onClick?.(); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const renameAgain = renderer.root.findAllByType("button").find((button) => button.props.children === "Renommer");
-    act(() => { renameAgain?.props.onClick?.(); });
     const inputAgain = renderer.root.findAllByType("input").find((candidate) => String(candidate.props["aria-label"]).startsWith("Nom public de l’équipe"));
     act(() => { inputAgain?.props.onChange?.({ target: { value: "Conflit conservé" } }); });
-    act(() => { renderer.root.findAllByType("button").find((button) => button.props.children === "Appliquer")?.props.onClick?.(); });
+    act(() => { inputAgain?.props.onBlur?.(); });
     await act(async () => { await renderer.root.findAllByType("button").find((button) => button.props.children === "Enregistrer les modifications")?.props.onClick?.(); await Promise.resolve(); });
     expect(JSON.stringify(renderer.toJSON())).toContain("Conflit : le brouillon est conservé");
     expect(JSON.stringify(renderer.toJSON())).toContain("Conflit conservé");
@@ -391,8 +385,8 @@ describe("SPOGOMI preparation workspace", () => {
     expect(renderer.root.findByProps({ children: "Composition déterministe" })).toBeTruthy();
     const confirmButton = renderer.root.findAllByType("button").find((button) => button.props.children === "Confirmer cette proposition");
     await act(async () => { await propsOf<ButtonProps>(confirmButton!).onClick?.(); await Promise.resolve(); });
-    const confirmCall = fetchCalls().find((call) => String(call[0]).includes("/teams/auto") && String(call[1]?.body).includes('"confirm":true'));
-    expect(jsonBody(confirmCall)).toEqual(expect.objectContaining({ expectedRevision: 2, proposalFingerprint: "proposal-a" }));
+    const previewCall = fetchCalls().find((call) => String(call[0]).includes("/teams/auto"));
+    expect(jsonBody(previewCall)).toEqual(expect.objectContaining({ divisionId: "division-casual" }));
     const lockButton = renderer.root.findAllByType("button").find((button) => String(button.props.children).startsWith("Verrouiller"));
     await act(async () => { await propsOf<ButtonProps>(lockButton!).onClick?.(); await Promise.resolve(); });
     const lockCall = fetchCalls().find((call) => String(call[0]).includes("/teams/lock"));

@@ -60,7 +60,7 @@ const baseFixture = (): Fixture => ({
   eventId: "event-a",
   actionId: "action-a",
   createdBy: "owner-a",
-  organizers: ["co-organizer-a"],
+  organizers: ["owner-a", "co-organizer-a"],
   reviewers: [
     { clerk_id: "observer-a", role: "observer", revoked_at: null },
     { clerk_id: "referee-a", role: "referee", revoked_at: null },

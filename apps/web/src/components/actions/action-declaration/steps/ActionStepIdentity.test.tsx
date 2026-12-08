@@ -61,15 +61,15 @@ describe("ActionStepIdentity", () => {
     expect(html).not.toContain("Type d&#x27;action");
     expect(html).not.toContain("Action terrain");
     expect(html).not.toContain("Lieu propre");
-    expect(html).not.toContain("Initiative et partenaires déclarés");
+    expect(html).not.toContain("Partenaires et origine de l’initiative");
   });
 
   it("offers declarative organizational relations without treating them as accounts", () => {
     const form = createInitialFormState("Aperçu local", "action");
     form.organizerType = "association";
     const html = renderIdentity(form);
-    expect(html).toContain("Initiative et partenaires déclarés");
-    expect(html).toContain("aucun accès");
+    expect(html).toContain("Partenaires et origine de l’initiative");
+    expect(html).toContain("ni droit d’accès");
     expect(html).toContain("Ajouter un partenaire");
   });
 
@@ -158,10 +158,9 @@ describe("ActionStepIdentity", () => {
 
     expect(html).toMatch(new RegExp(`<input[^>]*(?:value="${organizerType}"[^>]*checked=""|checked=""[^>]*value="${organizerType}")`));
     if (organizerType === "spontaneous") {
-      expect(html).toContain("Créateur ou référent");
-      expect(html).not.toContain("Initiative et partenaires déclarés");
+      expect(html).not.toContain("Partenaires et origine de l’initiative");
     } else {
-      expect(html).toContain("Initiative et partenaires déclarés");
+      expect(html).toContain("Partenaires et origine de l’initiative");
       expect(html).toContain("Origines descriptives facultatives des participants");
     }
     if (organizerType === "collective") expect(html).toContain("sans le présenter comme une association constituée");
@@ -177,7 +176,7 @@ describe("ActionStepIdentity", () => {
 
     const html = renderIdentity(form);
 
-    expect(html).toContain("Initiative et partenaires déclarés");
+    expect(html).toContain("Partenaires et origine de l’initiative");
     expect(html).toContain("Association partenaire");
     expect(html).toContain("prêt de matériel");
   });
@@ -293,17 +292,17 @@ describe("ActionStepIdentity", () => {
     const form = createInitialFormState("Aperçu local", "action");
 
     const organizationHtml = renderIdentity(form, undefined, "organization");
-    expect(organizationHtml).toContain("Organisateurs associés");
+    expect(organizationHtml).toContain("Comptes organisateurs");
     expect(organizationHtml).toContain("Comptes identifiés ; présence non confirmée.");
     expect(organizationHtml).not.toContain("Environnement de collecte");
 
     const collectionHtml = renderIdentity(form, undefined, "collection");
     expect(collectionHtml).toContain("Environnement de collecte");
-    expect(collectionHtml).not.toContain("Organisateurs associés");
+    expect(collectionHtml).not.toContain("Comptes organisateurs");
     expect(collectionHtml).not.toContain("Ajoutez les participants connus");
 
     const detailsHtml = renderIdentity(form, undefined, "details");
-    expect(detailsHtml).toContain("Organisateurs associés");
+    expect(detailsHtml).toContain("Comptes organisateurs");
     expect(detailsHtml).toContain("Environnement de collecte");
   });
 });

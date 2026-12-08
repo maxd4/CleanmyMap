@@ -314,7 +314,7 @@ describe("POST /api/actions/:actionId/route-version", () => {
     vi.resetAllMocks();
     authMock.mockResolvedValue({ ok: true, userId: "owner-1" });
     identityMock.mockResolvedValue({ userId: "owner-1", role: null, activeRole: null });
-    organizersMock.mockResolvedValue([]);
+    organizersMock.mockResolvedValue(["owner-1"]);
     participantSummariesMock.mockResolvedValue([]);
     freshnessMock.mockResolvedValue({ status: "current", latestSourceAt: null });
     emitActionUpdateNotificationsMock.mockResolvedValue(true);

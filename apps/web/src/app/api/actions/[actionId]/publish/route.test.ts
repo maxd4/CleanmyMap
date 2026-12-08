@@ -63,7 +63,7 @@ describe("POST /api/actions/:actionId/publish", () => {
     vi.clearAllMocks();
     requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "owner-1" });
     getCurrentUserIdentityMock.mockResolvedValue({ userId: "owner-1", role: null, activeRole: null });
-    loadActionOrganizerIdsForActionMock.mockResolvedValue([]);
+    loadActionOrganizerIdsForActionMock.mockResolvedValue(["owner-1"]);
     loadActionByIdMock.mockResolvedValue({
       id: "action-1",
       updated_at: "2026-09-14T09:00:00.000Z",
@@ -151,6 +151,8 @@ describe("POST /api/actions/:actionId/publish", () => {
   );
 
   it("rejects a spontaneous action with only a legacy display label", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValueOnce({ ok: true, userId: "admin-1" });
+    getCurrentUserIdentityMock.mockResolvedValueOnce({ userId: "admin-1", role: "admin", activeRole: "admin" });
     loadActionByIdMock.mockResolvedValueOnce({
       id: "action-1",
       created_by_clerk_id: "owner-1",

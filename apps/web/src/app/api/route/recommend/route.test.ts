@@ -74,9 +74,13 @@ vi.mock("@/lib/rate-limit/server", () => ({
 vi.mock("@/lib/route/route-recommendation-loader", () => ({
   loadRouteRecommendationSource: loadRouteRecommendationSourceMock,
 }));
-vi.mock("@/lib/actions/trash-spotter-actionable-candidates", () => ({
-  buildTrashSpotterActionableCandidates: buildTrashSpotterActionableCandidatesMock,
-}));
+vi.mock("@/lib/actions/trash-spotter-actionable-candidates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/actions/trash-spotter-actionable-candidates")>();
+  return {
+    ...actual,
+    buildTrashSpotterActionableCandidates: buildTrashSpotterActionableCandidatesMock,
+  };
+});
 vi.mock("@/lib/auth/user-location", () => ({
   getCurrentUserLocationPreference: getCurrentUserLocationPreferenceMock,
 }));

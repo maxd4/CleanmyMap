@@ -105,7 +105,7 @@ describe("canonical surface cards", () => {
     expect(css).toContain(".cmm-card--interactive:not([aria-disabled=\"true\"]):active");
     expect(css).toContain("--cmm-surface-transition-duration: 180ms;");
     expect(css).toContain("--cmm-surface-shadow: none;");
-    expect(css).toContain("--cmm-surface-shadow-elevated: var(--shadow-soft);");
+    expect(css).toContain("--cmm-surface-shadow-elevated: var(--shadow-elevated);");
     expect(css).toContain("--cmm-surface-transition-duration: 150ms;");
     expect(css).toContain("--cmm-surface-transition-duration: 0ms;");
     expect(css).toContain("background-image: none;");

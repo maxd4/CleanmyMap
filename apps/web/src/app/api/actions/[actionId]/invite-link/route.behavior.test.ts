@@ -42,7 +42,7 @@ describe("action invitation management boundary", () => {
     vi.clearAllMocks();
     access.mockResolvedValue({ ok: true, userId: "owner-1" });
     identity.mockResolvedValue({ userId: "owner-1", role: null, activeRole: null });
-    organizers.mockResolvedValue([]);
+    organizers.mockResolvedValue(["owner-1"]);
     loadAction.mockResolvedValue(action);
     rpc.mockResolvedValue({ data: null, error: null });
     const chain = {

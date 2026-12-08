@@ -97,10 +97,9 @@ describe("action creation idempotency", () => {
         p_client_request_id: "action-create-retry-key-1",
         p_organizer_required: true,
         p_organizers: [expect.objectContaining({ organizer_clerk_id: "organizer-1" })],
-        p_registrations: expect.arrayContaining([
+        p_registrations: [
           expect.objectContaining({ user_id: "organizer-1", registration_status: "confirmed" }),
-          expect.objectContaining({ user_id: "clerk-user-1", registration_status: "pending" }),
-        ]),
+        ],
       }),
     );
   });

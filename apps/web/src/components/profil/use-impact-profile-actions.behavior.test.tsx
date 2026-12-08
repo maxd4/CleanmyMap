@@ -149,8 +149,6 @@ describe("useImpactProfileActions", () => {
 
     expect(generateMock).toHaveBeenCalledWith("Élodie");
     expect(downloadMock).toHaveBeenCalledWith(card);
-    await vi.dynamicImportSettled();
-    expect(confettiMock).toHaveBeenCalledWith(expect.objectContaining({ particleCount: 100, spread: 70 }));
     expect(harness.value).toMatchObject({
       activeCardAction: null,
       cardActionMessage: "Carte téléchargée.",
@@ -190,12 +188,7 @@ describe("useImpactProfileActions", () => {
 
     expect(shareMock).toHaveBeenCalledOnce();
     expect(harness.value).toMatchObject({ activeCardAction: null, cardActionMessage: message, cardActionError: null });
-    await vi.dynamicImportSettled();
-    if (result === "downloaded") {
-      expect(confettiMock).toHaveBeenCalledOnce();
-    } else {
-      expect(confettiMock).not.toHaveBeenCalled();
-    }
+    expect(confettiMock).not.toHaveBeenCalled();
   });
 
   it.each(["minimaliste", "sobre", "reduced", "unresolved"] as const)("préserve le téléchargement sans confetti en %s", async (mode) => {
@@ -271,9 +264,8 @@ describe("useImpactProfileActions", () => {
     expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
   });
 
-  it("conserve le succès même si l'animation de célébration échoue", async () => {
+  it("conserve le succès sans déclencher de confetti après export", async () => {
     generateMock.mockResolvedValueOnce(png());
-    confettiMock.mockReturnValueOnce(Promise.reject(new Error("animation unavailable")));
     const harness = createHarness();
 
     await act(async () => {
@@ -282,7 +274,6 @@ describe("useImpactProfileActions", () => {
     });
 
     expect(harness.value.cardActionMessage).toBe("Carte téléchargée.");
-    await vi.dynamicImportSettled();
-    expect(logWarningMock).toHaveBeenCalledWith("ImpactProfile", "Animation de célébration indisponible.", { errorName: "Error" });
+    expect(confettiMock).not.toHaveBeenCalled();
   });
 });

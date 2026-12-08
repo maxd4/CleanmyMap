@@ -95,7 +95,7 @@ describe("listSpogomiEventsForOrganizer", () => {
         event({ id: "owned", created_by_clerk_id: "user-1" }),
         event({ id: "other", created_by_clerk_id: "user-2", action_id: "action-2" }),
       ],
-      organizerRows: [],
+      organizerRows: [{ action_id: "action-1", organizer_clerk_id: "user-1" }],
     });
 
     await expect(listSpogomiEventsForOrganizer(supabase, "user-1")).resolves.toMatchObject([

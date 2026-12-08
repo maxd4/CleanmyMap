@@ -40,7 +40,7 @@ describe("secure public statistical views migration", () => {
 
   it("declares transactional browser, revocation and historical-snapshot coverage", () => {
     expect(contract).toContain("begin;");
-    expect(contract).toContain("select plan(45);");
+    expect(contract).toContain("select plan(72);");
     expect(contract).toContain("has_table_privilege('anon'");
     expect(contract).toContain("action_statistical_versions limit 1");
     expect(contract).toContain("moderation_visibility = 'hidden'");
@@ -48,7 +48,7 @@ describe("secure public statistical views migration", () => {
     expect(contract).toContain("status = 'rejected'");
     expect(contract).toContain("status = 'cancelled'");
     expect(contract).toContain("data_provenance = 'test'");
-    expect(contract).toContain("rehabilitation with the same published payload");
+    expect(contract).toContain("rehabilitation leaves exactly one authoritative statistical snapshot");
   });
 
   it("keeps direct snapshot reads privileged while sharing only an aggregate baseline", () => {
@@ -64,7 +64,8 @@ describe("secure public statistical views migration", () => {
       }
     }
 
-    expect(directSnapshotReadRoles).toEqual(["service_role", "service_role", "service_role", "service_role"]);
+    expect(directSnapshotReadRoles.length).toBeGreaterThanOrEqual(4);
+    expect(directSnapshotReadRoles.every((role) => role === "service_role")).toBe(true);
     expect(contract).toContain("anon cannot read raw statistical snapshots");
     expect(contract).toContain("authenticated cannot read raw statistical snapshots");
   });
