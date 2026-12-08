@@ -21,8 +21,8 @@ import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
 import type { AiEnergyEvidence } from "./ai-cleanwalk-science";
 import { calculateQualifiedEnergyImpacts } from "./ai-qualified-energy-impacts";
 
-export { type EnergyScenario, type AccountingRegion, type PersonalAiFootprintInput, type ModalityEstimate, type PersonalAiFootprintEstimate, type AiFootprintScientificTrace } from "./personal-ai-estimator.types";
-import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate } from "./personal-ai-estimator.types";
+export { type EnergyScenario, type AccountingRegion, type PersonalAiFootprintInput, type ModalityEstimate, type PersonalAiFootprintEstimate, type AiFootprintScientificTrace, type PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
+import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate, PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
 
 const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
   itEnergyKwh: null, facilityEnergyKwh: null, localWallEnergyKwh: null, operationalKgCo2e: null, directWaterLiters: null, indirectWaterLiters: null,
@@ -32,6 +32,7 @@ const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
 interface TextImpactsResult {
   textModality: ModalityEstimate;
   totals: PersonalAiFootprintEstimate["physicalTotals"];
+  comparisonAmounts: PersonalAiEducationalComparisonAmounts;
   textDiagnostic: EnvironmentalDataQualityDiagnostic;
   usedOfficialEcologitsFormula: boolean;
   ecologitsCalculationTrace?: EcologitsImpactsResult["calculationTrace"];
@@ -44,6 +45,7 @@ function buildTextImpactsResult(params: {
   methodologyNote: string;
   usedOfficialEcologitsFormula?: boolean;
   ecologitsCalculationTrace?: EcologitsImpactsResult["calculationTrace"];
+  comparisonAmounts?: PersonalAiEducationalComparisonAmounts;
 }): TextImpactsResult {
   const { activityCount, totals, textDiagnostic, methodologyNote } = params;
   return {
@@ -54,6 +56,13 @@ function buildTextImpactsResult(params: {
       qualityDiagnostic: textDiagnostic, methodologyNote,
     },
     totals,
+    comparisonAmounts: params.comparisonAmounts ?? {
+      residentialElectricityKwh: totals.facilityEnergyKwh ?? totals.localWallEnergyKwh ?? totals.itEnergyKwh,
+      consumptionCarbonKgCo2e: totals.partialLcaKgCo2e,
+      waterLiters: totals.totalWaterLiters,
+      waterDirectLiters: totals.directWaterLiters,
+      waterIndirectLiters: totals.indirectWaterLiters,
+    },
     textDiagnostic,
     usedOfficialEcologitsFormula: params.usedOfficialEcologitsFormula ?? false,
     ecologitsCalculationTrace: params.ecologitsCalculationTrace,
@@ -78,7 +87,7 @@ function computeRegionalPhysicalTotals(params: {
   recordRegionalWaterGapNote: boolean;
   electricityFactorId?: string;
   notes: string[];
-}): { totals: PersonalAiFootprintEstimate["physicalTotals"]; electricityFactorValue: number | null } {
+}): { totals: PersonalAiFootprintEstimate["physicalTotals"]; electricityFactorValue: number | null; comparisonAmounts: PersonalAiEducationalComparisonAmounts } {
   const { itEnergyKwhRaw, pue, region, datacenterWue, includeCloudPartialLca, notes } = params;
   const facilityEnergyKwhRaw = itEnergyKwhRaw * pue;
   const electricityFactor = resolveElectricityFactorForRegion(region, params.electricityFactorId);
@@ -103,6 +112,13 @@ function computeRegionalPhysicalTotals(params: {
 
   return {
     electricityFactorValue: electricityFactor?.value ?? null,
+    comparisonAmounts: {
+      residentialElectricityKwh: facilityEnergyKwhRaw,
+      consumptionCarbonKgCo2e: partialLcaCo2eRaw,
+      waterLiters: directWaterRaw !== null && indirectWaterRaw !== null ? directWaterRaw + indirectWaterRaw : null,
+      waterDirectLiters: directWaterRaw,
+      waterIndirectLiters: indirectWaterRaw,
+    },
     totals: {
       itEnergyKwh: roundPhysicalOutput(itEnergyKwhRaw),
       facilityEnergyKwh: roundPhysicalOutput(facilityEnergyKwhRaw),
@@ -129,7 +145,7 @@ function computeDirectMeasuredTextImpacts(
   evidence: AiEnergyEvidence,
   notes: string[],
 ): TextImpactsResult {
-  const { totals } = computeRegionalPhysicalTotals({
+  const { totals, comparisonAmounts } = computeRegionalPhysicalTotals({
     itEnergyKwhRaw: measuredEnergyKwh,
     pue,
     region,
@@ -143,6 +159,7 @@ function computeDirectMeasuredTextImpacts(
   return buildTextImpactsResult({
     activityCount,
     totals,
+    comparisonAmounts,
     textDiagnostic: evidence === "MEASURED" ? "MEASURED" : evidence === "DECLARED" ? "DECLARED" : "PROXY_SCENARIO",
     methodologyNote: evidence === "MEASURED"
       ? `Consommation électrique directe mesurée aux bornes (${totals.itEnergyKwh} kWh).`
@@ -227,7 +244,7 @@ function computeGenericScenarioTextImpacts(
         ? "ai-inference-energy-scenario-high-v1"
         : "ai-inference-energy-scenario-central-v1";
   const kwhPerMillion = getScientificFactor(factorId).value ?? 0.30;
-  const { totals, electricityFactorValue } = computeRegionalPhysicalTotals({
+  const { totals, electricityFactorValue, comparisonAmounts } = computeRegionalPhysicalTotals({
     itEnergyKwhRaw: (textTokens / 1_000_000) * kwhPerMillion,
     pue,
     region,
@@ -249,6 +266,7 @@ function computeGenericScenarioTextImpacts(
   return buildTextImpactsResult({
     activityCount: textTokens,
     totals,
+    comparisonAmounts,
     textDiagnostic: evaluateDataQualityDiagnostic({ isScenarioOrRegionalProxy: true }),
     methodologyNote: textMethodNote,
   });
@@ -333,6 +351,7 @@ function computeTextImpacts(
     return buildTextImpactsResult({
       activityCount: textTokens,
       totals: measured.totals,
+      comparisonAmounts: measured.comparisonAmounts,
       textDiagnostic: measured.diagnostic,
       methodologyNote: measured.methodologyNote,
     });
@@ -603,7 +622,7 @@ export function estimatePersonalAiFootprint(
   ];
 
   const { modelRecord, modelDetails, architectureScenario, availableArchitectureScenario } = resolveModelContext(input, notes);
-  const { textModality, totals, textDiagnostic, usedOfficialEcologitsFormula, ecologitsCalculationTrace } =
+  const { textModality, totals, comparisonAmounts, textDiagnostic, usedOfficialEcologitsFormula, ecologitsCalculationTrace } =
     computeTextImpacts(input, modelRecord, architectureScenario, pue, region, scenario, executionEnv, notes);
   const { imageModality, audioModality, videoModality } = buildNonTextModalities(input);
 
@@ -717,6 +736,7 @@ export function estimatePersonalAiFootprint(
       audio: audioModality,
       video: videoModality,
     },
+    educationalComparisonAmounts: comparisonAmounts,
     physicalTotals: totals,
     marketBasedDisclosure,
     modalityCoverage,

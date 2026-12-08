@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeCollectionSensitivity } from "./collection-sensitivity-analysis";
+import { maximizeCarbonInBudgetV2, solveAiCleanwalkGoalsV2 } from "./ai-cleanwalk-goal-solver-v2";
 import { illustrativeInput, scenarioVariationsForInput } from "./collection-illustrative-model";
 import { COLLECTION_ASSUMPTIONS } from "./collection-scenario-parameters";
 import { resolveButtProviderFactor, resolveCollectionMaterialFactors } from "./collection-science-adapter";
@@ -48,6 +49,31 @@ describe("integrated collection scenario sensitivities", () => {
     const withoutQualifiedButtRoute = illustrativeInput({ ...options, useQualifiedButtScenario: false }, "central");
     expect(scenarioVariationsForInput(withoutQualifiedButtRoute).find(({ id }) => id === "butt-treatment-fraction")?.compatibilityIssue)
       .toBe("SCIENTIFIC_BOUNDARY_INCOMPATIBLE");
+  });
+
+  it("retains the selected residual destination when a 100% recycling share is varied", () => {
+    const fullRecyclingInput = illustrativeInput({ ...options, residualDestination: "LANDFILL" }, "central", { recyclingFraction: 1 });
+    const input = { ...fullRecyclingInput, materials: fullRecyclingInput.materials.filter(({ id }) => !id.endsWith("-residual")) };
+    expect(input.materials.some(({ id }) => id.endsWith("-residual"))).toBe(false);
+    const recycling = scenarioVariationsForInput(input).find(({ id }) => id === "recycling-fraction")!;
+    for (const candidate of [recycling.low, recycling.high]) {
+      expect(candidate.materials.find(({ id }) => id.endsWith("-residual"))?.destination).toBe("LANDFILL");
+    }
+  });
+
+  it("analyzes goal and carbon-budget modes with their respective V2 solvers", () => {
+    const input = { ...illustrativeInput(options, "central"), maxPersonHours: 2 };
+    const variations = scenarioVariationsForInput(input);
+    const goal = solveAiCleanwalkGoalsV2(input);
+    const goalAnalysis = analyzeCollectionSensitivity(input, variations, "PREFERRED", "TARGET_SOLVE");
+    expect(goalAnalysis.mass.central.value).toBe(goal.selected.wasteKg);
+
+    const budgetInput = { ...input, targets: { carbon: { mode: "DISABLED" as const }, water: { mode: "DISABLED" as const }, butts: { mode: "DISABLED" as const } } };
+    const budget = maximizeCarbonInBudgetV2(budgetInput);
+    const budgetAnalysis = analyzeCollectionSensitivity(input, variations, "PREFERRED", "CARBON_BUDGET_SCAN");
+    expect(budgetAnalysis.mass.central.value).toBe(budget.selected.wasteKg);
+    expect(budgetAnalysis.carbon.central.value).toBe(budget.selected.carbon?.total ?? null);
+    expect(budget.selected.wasteKg).not.toBe(goal.selected.wasteKg);
   });
 
   it("runs all exposed output sensitivities through the integrated V2 solver", () => {

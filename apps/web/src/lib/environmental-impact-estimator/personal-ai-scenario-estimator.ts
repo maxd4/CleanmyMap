@@ -334,6 +334,13 @@ function sumEstimates(
       ? values.reduce<number>((sum, value, index) => sum + value! * rows[index]!.count, 0)
       : values.some((value) => value !== null && value !== undefined) ? null : null];
   })) as PersonalAiFootprintEstimate["physicalTotals"];
+  const comparisonKeys = Object.keys(first.educationalComparisonAmounts) as (keyof PersonalAiFootprintEstimate["educationalComparisonAmounts"])[];
+  const educationalComparisonAmounts = Object.fromEntries(comparisonKeys.map((key) => {
+    const values = rows.map(({ estimate }) => estimate.educationalComparisonAmounts[key]);
+    return [key, values.every((value) => typeof value === "number")
+      ? values.reduce<number>((sum, value, index) => sum + value! * rows[index]!.count, 0)
+      : null];
+  })) as PersonalAiFootprintEstimate["educationalComparisonAmounts"];
   const declaredModalities = [...new Set(rows.flatMap(({ estimate }) => estimate.modalityCoverage.nonCalculableDeclaredModalities))];
   const calculableModalities = [...new Set(rows.flatMap(({ estimate }) => estimate.modalityCoverage.calculableModalities))];
   const modalityCoverage: PersonalAiFootprintEstimate["modalityCoverage"] = {
@@ -451,6 +458,7 @@ function sumEstimates(
     pueApplied: physicalTotals.itEnergyKwh !== null && physicalTotals.facilityEnergyKwh !== null,
       dataQuality: rows.some(({ estimate }) => estimate.dataQuality === "NOT_CALCULABLE") ? "NOT_CALCULABLE" : diagnostic,
     physicalTotals,
+    educationalComparisonAmounts,
       marketBasedDisclosure,
       modalityCoverage,
       antiDoubleCountingCompliance,

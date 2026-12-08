@@ -16,6 +16,16 @@ function expectTraceFactorIndicatorConsistency(trace: ReturnType<typeof estimate
 }
 
 describe("personal-ai-estimator", () => {
+  it("keeps unrounded comparison inputs separate from physical output values", () => {
+    const result = estimatePersonalAiFootprint({ measuredEnergyKwh: 12_345.6789123, pue: 1.1371, region: "US" });
+
+    const rawFacilityKwh = 12_345.6789123 * 1.1371;
+    expect(result.physicalTotals.facilityEnergyKwh).toBe(Math.round(rawFacilityKwh * 1_000_000) / 1_000_000);
+    expect(result.educationalComparisonAmounts.residentialElectricityKwh).toBe(rawFacilityKwh);
+    expect(result.educationalComparisonAmounts.residentialElectricityKwh).not.toBe(result.physicalTotals.facilityEnergyKwh);
+    expect(result.educationalComparisonAmounts.consumptionCarbonKgCo2e).toBeGreaterThan(0);
+  });
+
   it("calcule l'empreinte texte selon le scénario central et la région US", () => {
     const result = estimatePersonalAiFootprint({
       textUsage: {
@@ -41,6 +51,9 @@ describe("personal-ai-estimator", () => {
     expect(result.physicalTotals.indirectWaterLiters).toBe(15.594);
     // Partial LCA (+30%) : 1.2075 * 1.30 = 1.56975 kgCO2e
     expect(result.physicalTotals.partialLcaKgCo2e).toBe(1.56975);
+    expect(result.educationalComparisonAmounts.residentialElectricityKwh).toBeCloseTo(3.45, 12);
+    expect(result.educationalComparisonAmounts.consumptionCarbonKgCo2e).toBeCloseTo(1.56975, 12);
+    expect(result.educationalComparisonAmounts.waterIndirectLiters).toBeCloseTo(15.594, 12);
 
     expect(result.dataQuality).toBe("PROXY_SCENARIO");
     expect(result.antiDoubleCountingCompliance.status).toBe("PARTIAL");

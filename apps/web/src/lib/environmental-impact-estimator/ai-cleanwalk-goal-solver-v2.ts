@@ -58,6 +58,8 @@ export type Input = {
     maxButts?: number | null;
     availableByMaterialKg?: Readonly<Record<string, number>>;
     riskLitersPerButt: Factor;
+    /** User-selected residual route retained when its current fraction is zero. */
+    residualDestination?: Destination;
     /** Provenance supplied by the scenario owner; never inferred from output values. */
     scientificContext?: { readonly scenarioLevel: ScenarioLevel; readonly provenance: string };
 };

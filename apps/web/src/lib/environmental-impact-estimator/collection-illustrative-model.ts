@@ -32,7 +32,7 @@ export function illustrativeInput(options: IllustrativeOptions, level: ScenarioL
     // An assumed non-recycling residual scenario is a separate explicit choice. Do not silently convert UNKNOWN to zero.
     const buttFlows: ButtFlow[] = options.useQualifiedButtScenario ? [{ id: 'qualified-provider', share: 1, destination: 'SPECIALIZED', treatedFraction: s.buttTreatmentFraction, acceptsComparability: options.factors.providerButt !== null, carbonPerTreatedButt: options.factors.providerButt, waterPerTreatedButt: null }] : [{ id: 'no-qualified-recycling', share: 1, destination: options.unqualifiedButtDestination, treatedFraction: null, acceptsComparability: false, carbonPerTreatedButt: null, waterPerTreatedButt: null }];
     // The residual destinations are explicit scenarios, never an inferred observation.
-    return { targets: options.targets, materials, buttFlows, wasteRate: s.wasteRate, buttRate: s.buttRate, rateVersion: COLLECTION_ASSUMPTIONS_VERSION, preferredPercent: options.preferredPercent, maxPersonHours: options.maxPersonHours, riskLitersPerButt: options.factors.risk };
+    return { targets: options.targets, materials, buttFlows, wasteRate: s.wasteRate, buttRate: s.buttRate, rateVersion: COLLECTION_ASSUMPTIONS_VERSION, preferredPercent: options.preferredPercent, maxPersonHours: options.maxPersonHours, riskLitersPerButt: options.factors.risk, residualDestination: options.residualDestination };
 }
 export function scenarioVariations(options: IllustrativeOptions): Variation[] {
     const variations: Variation[] = Object.entries(COLLECTION_ASSUMPTIONS).filter(([key]) => options.useRecyclingScenario || !['recyclingFraction', 'incorporationYield'].includes(key)).filter(([key]) => options.useQualifiedButtScenario || key !== 'buttTreatmentFraction').map(([key, a]) => ({ id: a.id, solidity: a.solidity, low: illustrativeInput(options, 'central', { [key]: a.low }), high: illustrativeInput(options, 'central', { [key]: a.high }) }));
@@ -70,7 +70,7 @@ export function scenarioVariationsForInput(input: Input): Variation[] {
                     materials.push({ ...recyclingFlow, share: total * value });
                     materials.push(residualFlow
                         ? { ...residualFlow, share: total * (1 - value) }
-                        : { id: `${category}-residual`, material: recyclingFlow.material, share: total * (1 - value), destination: 'UNKNOWN', collectionAllowed: recyclingFlow.collectionAllowed, treatedFraction: null, incorporationYield: null, carbonPerKgMpr: null, waterPerKgMpr: null, fossilEnergyPerKgMpr: null });
+                        : { id: `${category}-residual`, material: recyclingFlow.material, share: total * (1 - value), destination: input.residualDestination ?? 'UNKNOWN', collectionAllowed: recyclingFlow.collectionAllowed, treatedFraction: null, incorporationYield: null, carbonPerKgMpr: null, waterPerKgMpr: null, fossilEnergyPerKgMpr: null });
                 }
                 return { ...input, materials };
             }

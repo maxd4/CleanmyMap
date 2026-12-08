@@ -214,6 +214,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
       preferredPercent,
       maxPersonHours: cap,
       riskLitersPerButt: factors.risk,
+      residualDestination,
     };
   }, [capValid, buttsValid, buttRouteSharesValid, parametersValid, scenarioParameters, parsedSpecializedButtShare, compositionValid, destinationFractionsValid, compositionSafe, hasGlassMass, compositionValues, metalMaterial, recyclingFractions, treatmentFractions, incorporationYields, recyclingEnabled, residualDestination, safeHandlingConfirmed, level, buttResidualDestination, providerCarbonComparabilityAccepted, safeCategories.eligible, parsedCap, parsedButts, carbonTargetKgCo2e, carbonEnabled, preferredPercent]);
 
@@ -230,7 +231,9 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     return { selected: solved.selected, optimal: solved.optimal, independent: solved.independent, overallStatus: solved.overallStatus, scientificTrace: solved.scientificTrace };
   }, [input, optimizationMode]);
 
-  const sensitivity = useMemo(() => input ? analyzeCollectionSensitivity(input, scenarioVariationsForInput(input), "PREFERRED") : null, [input]);
+  const sensitivity = useMemo(() => input && (optimizationMode !== "budget" || input.maxPersonHours !== null)
+    ? analyzeCollectionSensitivity(input, scenarioVariationsForInput(input), "PREFERRED", optimizationMode === "budget" ? "CARBON_BUDGET_SCAN" : "TARGET_SOLVE")
+    : null, [input, optimizationMode]);
 
   const number = (value: number | null | undefined, digits = 2) => value == null ? "NA" : new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: digits }).format(value);
   const independentStatus = (metric: Metric, status: string | undefined) => statusLabel(status ?? (input?.targets[metric].mode === "DISABLED" ? "DISABLED" : "UNKNOWN"), fr);

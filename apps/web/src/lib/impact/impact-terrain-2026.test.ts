@@ -12,12 +12,22 @@ import {
   estimateButtsWeightKg,
   computeImpactTerrain2026Co2Conversions,
   computeImpactTerrain2026WaterConversions,
+  compareFrenchAnnualEnvironmentalAmounts,
   CO2_GRAMS_PER_CAR_KILOMETER,
   CO2_GRAMS_PER_PARIS_NEW_YORK_FLIGHT,
+  FRENCH_ANNUAL_PER_CAPITA_REFERENCES,
+  FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_KG_CO2E_2025,
+  FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_TONNES_CO2E_2025,
+  FRENCH_PERSON_ANNUAL_RESIDENTIAL_ELECTRICITY_KWH_2025,
   FRENCH_PERSON_ANNUAL_WATER_LITERS,
+  FRENCH_POPULATION_2025,
+  FRENCH_RESIDENTIAL_ELECTRICITY_TWH_2025,
+  KWH_PER_TWH,
+  KG_PER_TONNE,
   OLYMPIC_POOL_LITERS,
   PARIS_MOSCOW_ROAD_DISTANCE_KM,
   computeImpactTerrain2026StreetCleaningSavings,
+  residentialElectricityKwhPerPerson,
   STREET_CLEANING_EUROS_PER_WASTE_KG,
   VOLUNTEER_ACTION_EUROS_PER_HOUR,
   WATER_LITERS_PER_CIGARETTE_BUTT,
@@ -111,6 +121,38 @@ describe("Impact terrain 2026 methodology domain", () => {
     expect(byKey.euro?.references.map((reference) => reference.fr).join(" ")).toContain(
       "12,31 €/h",
     );
+  });
+
+  it("keeps French annual water, consumption-carbon, and residential-electricity references qualified", () => {
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.water.value).toBe(FRENCH_PERSON_ANNUAL_WATER_LITERS);
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.water.year).toBeNull();
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.water.version).toBe("cleanmymap-historical-water-reference-v1");
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.water.provenance.fr).toContain("source statistique initiale");
+
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.consumptionCarbon.value).toBe(FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_KG_CO2E_2025);
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.consumptionCarbon.value).toBe(8_300);
+    expect(FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_TONNES_CO2E_2025 * KG_PER_TONNE).toBe(8_300);
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.consumptionCarbon.unit.fr).toBe("kg CO₂e/personne/an");
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.consumptionCarbon.limitations.fr).toContain("distincte des émissions territoriales");
+
+    expect(KWH_PER_TWH).toBe(1_000_000_000);
+    expect(residentialElectricityKwhPerPerson(FRENCH_RESIDENTIAL_ELECTRICITY_TWH_2025, FRENCH_POPULATION_2025))
+      .toBeCloseTo(FRENCH_PERSON_ANNUAL_RESIDENTIAL_ELECTRICITY_KWH_2025, 12);
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.residentialElectricity.year).toBe(2025);
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.residentialElectricity.populationReferenceDate).toBe("2025-01-01");
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.residentialElectricity.provenance.en).toContain("Insee");
+    expect(FRENCH_ANNUAL_PER_CAPITA_REFERENCES.residentialElectricity.limitations.fr).toContain("ni la consommation électrique nationale tous secteurs");
+    expect(() => residentialElectricityKwhPerPerson(1, 0)).toThrow(RangeError);
+
+    const comparisons = compareFrenchAnnualEnvironmentalAmounts({
+      waterLiters: FRENCH_PERSON_ANNUAL_WATER_LITERS,
+      consumptionCarbonKgCo2e: FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_KG_CO2E_2025 / 2,
+      residentialElectricityKwh: FRENCH_PERSON_ANNUAL_RESIDENTIAL_ELECTRICITY_KWH_2025 * 2,
+    });
+    expect(comparisons.water.fraction).toBe(1);
+    expect(comparisons.consumptionCarbon.fraction).toBe(0.5);
+    expect(comparisons.residentialElectricity.fraction).toBe(2);
+    expect(compareFrenchAnnualEnvironmentalAmounts({ waterLiters: null }).water.fraction).toBeNull();
   });
 
   it("calculates the two independent street-cleaning valuations and their range", () => {

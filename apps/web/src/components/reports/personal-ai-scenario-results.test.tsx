@@ -13,5 +13,7 @@ describe("PersonalAiScenarioResults localization", () => {
     expect(markup).toContain("Unavailable (NA)");
     expect(markup).toContain("CleanMyMap generic fallback");
     expect(markup).toContain("Sensitivity scenarios are not a statistical confidence interval");
+    expect(markup).toContain("French annual per-person references");
+    expect(markup).toContain("Annual domestic water");
   });
 });

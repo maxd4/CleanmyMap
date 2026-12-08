@@ -1,5 +1,6 @@
 import type { PersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
 import { ScientificTraceDetails } from "@/components/environmental-impact-estimator/scientific-trace-details";
+import { FrenchAnnualImpactComparison } from "./french-annual-impact-comparison";
 
 const rows = [
   ["Électricité IT", "itEnergyKwh", "kWh"],
@@ -63,12 +64,12 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
     title: "Empreinte environnementale de votre utilisation de l’IA", profile: "Profil représentatif", observed: "Ventilation des données déclarées", hypothetical: "profil hypothétique qualifié",
     method: "Méthode", sensitivity: "Les scénarios de sensibilité ne sont pas un intervalle de confiance statistique. Les valeurs indisponibles restent NA.",
     indicator: "Indicateur", low: "Bas", central: "Central", high: "Haut", assumptions: "Hypothèses et méthode de calcul", unknownRegion: "La région d’hébergement est inconnue; aucun facteur américain n’est appliqué.",
-    simulatedRegion: "Région simulée", quality: "qualité", limits: "Limites", sources: "Sources scientifiques", comparisons: "Aucun modèle comparable n’est utilisé comme substitution : aucune pondération d’équivalence validée n’est définie pour ce scénario. Les comparaisons d’architecture restent accessibles dans le référentiel scientifique.",
+    simulatedRegion: "Région simulée", quality: "qualité", limits: "Limites", sources: "Sources scientifiques",
   } : {
     title: "Environmental footprint of your AI use", profile: "Representative profile", observed: "Declared data breakdown", hypothetical: "qualified hypothetical profile",
     method: "Method", sensitivity: "Sensitivity scenarios are not a statistical confidence interval. Unavailable values remain NA.",
     indicator: "Indicator", low: "Low", central: "Central", high: "High", assumptions: "Assumptions and calculation method", unknownRegion: "The hosting region is unknown; no US factor is applied.",
-    simulatedRegion: "Simulated region", quality: "quality", limits: "Limitations", sources: "Scientific sources", comparisons: "No comparable model is used as a substitute: no validated equivalence weighting is defined for this scenario. Architecture comparisons remain available in the scientific reference.",
+    simulatedRegion: "Simulated region", quality: "quality", limits: "Limitations", sources: "Scientific sources",
   };
   const methodNames: Record<string, [string, string]> = { MEASURED: ["Mesure", "Measurement"], MEASURED_QUALIFIED: ["Mesure qualifiée", "Qualified measurement"], ECOLOGITS_EXACT: ["Architecture exacte EcoLogits", "Exact EcoLogits architecture"], ECOLOGITS_DOCUMENTED_ARCHITECTURE: ["EcoLogits sur architecture documentée", "EcoLogits on documented architecture"], ECOLOGITS_ESTIMATED_ARCHITECTURE: ["EcoLogits sur architecture estimée", "EcoLogits on estimated architecture"], CLEANMYMAP_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], VALIDATED_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], AGGREGATED_MIXED: ["Agrégation de méthodes mixtes", "Mixed-method aggregation"], GENERIC_FALLBACK: ["Repli générique CleanMyMap", "CleanMyMap generic fallback"], UNAVAILABLE: ["Indisponible", "Unavailable"] };
   const qualificationNames: Record<string, [string, string]> = { MEASURED: ["Mesuré", "Measured"], OBSERVED: ["Observé", "Observed"], DECLARED: ["Déclaré", "Declared"], DERIVED: ["Dérivé", "Derived"], ASSUMPTION: ["Hypothèse", "Assumption"], PROXY: ["Proxy", "Proxy"], MIXED: ["Mixte", "Mixed"], DOCUMENTED: ["Documenté", "Documented"], ESTIMATED: ["Estimé", "Estimated"], HYPOTHETICAL: ["Hypothétique", "Hypothetical"], HYPOTHESIS_PROXY_UNCALIBRATED: ["Proxy hypothétique non calibré", "Uncalibrated hypothesis proxy"], UNAVAILABLE: ["Indisponible", "Unavailable"], NA: ["Indisponible (NA)", "Unavailable (NA)"] };
@@ -77,6 +78,15 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
   const methodLabel = centralIsIndependentReference
     ? (isFrench ? "Bas et haut : estimation EcoLogits; valeur centrale : référence générique CleanMyMap indépendante" : "Low and high: EcoLogits estimate; central value: independent CleanMyMap generic reference")
     : methodNames[method]?.[isFrench ? 0 : 1] ?? evidenceLabel(evidence, measured, isFrench);
+  const annualReferenceSeries = entries.map((entry) => ({
+    label: {
+      fr: entry === "low" ? "Bas" : entry === "central" ? "Central" : "Haut",
+      en: entry === "low" ? "Low" : entry === "central" ? "Central" : "High",
+    },
+    amounts: {
+      ...scenario.results[entry].educationalComparisonAmounts,
+    },
+  }));
   return <section aria-label={text.title} className="mt-5 space-y-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-4">
     <h3 className="text-lg font-bold text-slate-950">{text.title}</h3>
     {scenarios.length > 1 && <label className="grid max-w-xl gap-1 text-sm font-medium text-slate-800">{text.profile}
@@ -95,12 +105,12 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
         })}</tr>)}</tbody>
       </table>
     </div>
+    <FrenchAnnualImpactComparison series={annualReferenceSeries} isFrench={isFrench} />
     <details className="rounded-xl border border-slate-200 p-4">
       <summary className="cursor-pointer font-semibold text-slate-900">{text.assumptions}</summary>
       <p className="mt-3 text-sm text-slate-700">{text.method} {scenario.results.central.methodologyTrace.version}; {text.quality} {scenario.results.central.dataQuality}; {text.profile} {selected.qualification}. {scenario.hosting.region === "UNKNOWN" ? text.unknownRegion : `${text.simulatedRegion}: ${scenario.hosting.region}.`} PUE {scenario.hosting.pue} ({scenario.hosting.qualification ?? "ASSUMPTION"}).</p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">{[...scenario.limits, ...notes].map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
       {sources.length > 0 && <ul aria-label={text.sources} className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}>{isHttpUrl(source) ? <a href={source} target="_blank" rel="noreferrer" className="break-all text-rose-800 underline">{source}</a> : <span>{source}</span>}</li>)}</ul>}
-      <p className="mt-3 text-sm text-slate-700">{text.comparisons}</p>
       <ScientificTraceDetails isFrench={isFrench} trace={{ matrix: matrix.scientificTrace, profile: scenario.usageProfile, hosting: scenario.hosting, architectures: scenario.architectures, individualComparisons: scenario.individualComparisons.map(({ id, source, result }) => ({ id, source, trace: result.scientificTrace })), results: Object.fromEntries(entries.map((key) => [key, scenario.results[key].scientificTrace])), limits: scenario.limits }} />
     </details>
   </section>;

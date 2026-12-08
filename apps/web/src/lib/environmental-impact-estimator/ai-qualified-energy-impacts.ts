@@ -18,6 +18,7 @@ export function calculateQualifiedEnergyImpacts(params: {
   activityCount: number | null;
 }): {
   totals: PersonalAiFootprintEstimate["physicalTotals"];
+  comparisonAmounts: PersonalAiFootprintEstimate["educationalComparisonAmounts"];
   diagnostic: PersonalAiFootprintEstimate["dataQuality"];
   methodologyNote: string;
   notes: string[];
@@ -81,5 +82,17 @@ export function calculateQualifiedEnergyImpacts(params: {
           : energy.evidence === "DECLARED"
             ? `Consommation électrique IT déclarée (${totals.itEnergyKwh} kWh).`
             : `Énergie IT qualifiée (${activityCount ?? "activité non déclarée"} tokens) avec PUE appliqué uniquement à la frontière IT_FULL.`;
-  return { totals, diagnostic, methodologyNote, notes };
+  return {
+    totals,
+    comparisonAmounts: {
+      residentialElectricityKwh: energy.facilityKwh ?? energy.localWallKwh ?? energy.itKwh,
+      consumptionCarbonKgCo2e: hasCloudLca ? carbon! * (1 + overhead) : null,
+      waterLiters: totalWater,
+      waterDirectLiters: directWater,
+      waterIndirectLiters: indirectWater,
+    },
+    diagnostic,
+    methodologyNote,
+    notes,
+  };
 }

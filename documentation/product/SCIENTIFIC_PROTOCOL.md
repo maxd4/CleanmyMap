@@ -82,6 +82,29 @@ Le facteur par défaut est `500 L/mégot`. Les conversions en piscines
 équivalences pédagogiques et ne signifient pas qu'un volume équivalent d'eau a
 été dépollué ou économisé.
 
+### Repères annuels par habitant en France
+
+Le domaine `apps/web/src/lib/impact/impact-terrain-2026-constants.ts` conserve
+les trois références annuelles affichées pour comparer l'échelle d'un résultat
+environnemental. Les conversions et rapports sont exposés par
+`compareFrenchAnnualEnvironmentalAmounts` dans
+`apps/web/src/lib/impact/impact-terrain-2026.ts`. Ce sont des repères de lecture,
+pas des facteurs d'estimation ni une preuve que les frontières de l'activité
+comparée et de la référence sont identiques.
+
+| Indicateur | Valeur, unité et période | Périmètre, source, version | Limites |
+| --- | --- | --- | --- |
+| Eau domestique | 55 000 L/personne/an; année statistique d'origine inconnue | Proxy pédagogique historique CleanMyMap `cleanmymap-historical-water-reference-v1`, conservé dans `FRENCH_PERSON_ANNUAL_WATER_LITERS`; source externe d'origine non enregistrée | Pas une consommation mesurée ou une estimation officielle actuelle; ne représente pas un volume réellement dépollué ou économisé. |
+| Empreinte carbone de consommation | 8 300 kg CO₂e/personne/an, 2025 | France; estimation SDES/Insee, publication 2026, `sdes-insee-consumption-carbon-footprint-2025/2026`; [SDES, empreinte carbone de 1990 à 2025](https://www.statistiques.developpement-durable.gouv.fr/lempreinte-carbone-de-la-france-de-1990-2025) | 2025 est provisoire et arrondi. Cette empreinte associée à la demande finale inclut des émissions importées; elle n'est pas l'inventaire territorial ni les seules émissions des unités résidentes. |
+| Électricité résidentielle | 2 218,5267 kWh/personne/an, 2025 | France; 152,75 TWh réels résidentiels SDES divisés par 68 852 000 personnes au 1er janvier 2025 selon l'Insee, `sdes-energy-2026-residential-electricity-2025-insee-population-2025`; [SDES, électricité](https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-energie/15-electricite), [bilan physique 2025 par secteur](https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-energie/20-bilans-de-lenergie-en-france), [Insee, population au 1er janvier](https://www.insee.fr/fr/statistiques/5225246) | Données 2025 provisoires; consommation réelle non corrigée du climat; population au 1er janvier plutôt qu'une moyenne annuelle. Ce n'est ni l'électricité tous secteurs ni la consommation énergétique totale. |
+
+Les ratios sont calculés dans la même unité que leur référence et restent
+`NA` si l'indicateur source est inconnu ou non fini. Ils comparent une quantité
+à une référence annuelle sans annualiser l'activité IA. L'électricité est un
+repère résidentiel français même lorsqu'une estimation IA porte sur un centre
+de données d'une autre région; l'empreinte carbone de consommation ne doit pas
+être assimilée aux émissions territoriales.
+
 ### Collectes de mégots multi-lots — `cleanmymap-butts-volume-v3`
 
 Le bilan peut conserver plusieurs lots distincts. Chaque lot possède un

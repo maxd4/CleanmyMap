@@ -3,25 +3,59 @@ import type { ActionMegotsCondition } from "@/lib/actions/types";
 import {
   CO2_GRAMS_PER_CAR_KILOMETER,
   CO2_GRAMS_PER_PARIS_NEW_YORK_FLIGHT,
+  FRENCH_ANNUAL_PER_CAPITA_REFERENCES,
   FRENCH_PERSON_ANNUAL_WATER_LITERS,
   OLYMPIC_POOL_LITERS,
   PARIS_MOSCOW_ROAD_DISTANCE_KM,
   STREET_CLEANING_EUROS_PER_WASTE_KG,
   VOLUNTEER_ACTION_EUROS_PER_HOUR,
   WATER_LITERS_PER_CIGARETTE_BUTT,
+  type FrenchAnnualReferenceId,
 } from "./impact-terrain-2026-constants";
 import { IMPACT_TERRAIN_2026_SEMANTIC_LAYERS } from "./impact-terrain-2026-semantic-layers";
 
 export {
   CO2_GRAMS_PER_CAR_KILOMETER,
   CO2_GRAMS_PER_PARIS_NEW_YORK_FLIGHT,
+  FRENCH_ANNUAL_PER_CAPITA_REFERENCES,
+  FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_KG_CO2E_2025,
+  FRENCH_PERSON_ANNUAL_CONSUMPTION_CARBON_TONNES_CO2E_2025,
+  FRENCH_PERSON_ANNUAL_RESIDENTIAL_ELECTRICITY_KWH_2025,
   FRENCH_PERSON_ANNUAL_WATER_LITERS,
+  FRENCH_POPULATION_2025,
+  FRENCH_RESIDENTIAL_ELECTRICITY_TWH_2025,
+  KWH_PER_TWH,
+  KG_PER_TONNE,
   OLYMPIC_POOL_LITERS,
   PARIS_MOSCOW_ROAD_DISTANCE_KM,
   STREET_CLEANING_EUROS_PER_WASTE_KG,
   VOLUNTEER_ACTION_EUROS_PER_HOUR,
   WATER_LITERS_PER_CIGARETTE_BUTT,
+  residentialElectricityKwhPerPerson,
 } from "./impact-terrain-2026-constants";
+
+export type FrenchAnnualEnvironmentalAmounts = {
+  waterLiters?: number | null;
+  consumptionCarbonKgCo2e?: number | null;
+  residentialElectricityKwh?: number | null;
+};
+
+export function compareFrenchAnnualEnvironmentalAmounts(amounts: FrenchAnnualEnvironmentalAmounts) {
+  const compare = (id: FrenchAnnualReferenceId, amount: number | null | undefined) => ({
+    reference: FRENCH_ANNUAL_PER_CAPITA_REFERENCES[id],
+    fraction: amount == null || !Number.isFinite(amount)
+      ? null
+      : amount / FRENCH_ANNUAL_PER_CAPITA_REFERENCES[id].value,
+    months: amount == null || !Number.isFinite(amount)
+      ? null
+      : (amount / FRENCH_ANNUAL_PER_CAPITA_REFERENCES[id].value) * 12,
+  });
+  return {
+    water: compare("water", amounts.waterLiters),
+    consumptionCarbon: compare("consumptionCarbon", amounts.consumptionCarbonKgCo2e),
+    residentialElectricity: compare("residentialElectricity", amounts.residentialElectricityKwh),
+  };
+}
 
 /**
  * Version kept for historical rows written before the WCD/Mégothon recalibration.

@@ -57,6 +57,15 @@ export type ModalityEstimate = {
   methodologyNote: string;
 };
 
+/** Unrounded source amounts reserved for pedagogical reference comparisons; never physical output. */
+export type PersonalAiEducationalComparisonAmounts = Readonly<{
+  residentialElectricityKwh: number | null;
+  consumptionCarbonKgCo2e: number | null;
+  waterLiters: number | null;
+  waterDirectLiters: number | null;
+  waterIndirectLiters: number | null;
+}>;
+
 export type PersonalAiFootprintEstimate = {
   accountingScope: AccountingScopeType;
   version: string;
@@ -79,6 +88,7 @@ export type PersonalAiFootprintEstimate = {
     isReasoningModel: boolean;
   };
   modalities: { text: ModalityEstimate; image: ModalityEstimate; audio: ModalityEstimate; video: ModalityEstimate };
+  educationalComparisonAmounts: PersonalAiEducationalComparisonAmounts;
   physicalTotals: {
     itEnergyKwh: number | null;
     facilityEnergyKwh: number | null;
