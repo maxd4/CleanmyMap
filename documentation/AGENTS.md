@@ -98,7 +98,11 @@ Règles :
 - `AUDIT` est une preuve contextualisée ;
 - `HISTORY` et `SNAPSHOT` conservent un état passé ;
 - un ADR conserve une décision structurante ;
-- `GENERATED` est reproductible et ne devient pas une seconde source de vérité.
+- `GENERATED` est reproductible et ne devient pas une seconde source de vérité ;
+- maintenir une source canonique par contrat ; ne pas modifier un statut
+  `CURRENT`, `PLAN`, `HISTORY` ou `LEGACY` sans preuve, ni déduire un état de
+  production d'une migration SQL, d'un fichier de configuration ou d'un test
+  local.
 
 Un audit ou un historique peut rester dans son domaine si son statut est
 évident. Il n'est pas nécessaire de créer une arborescence parfaite autour de
@@ -263,12 +267,16 @@ et ne pas utiliser ce sous-arbre comme cible de nettoyage automatique.
 
 Avant de déplacer ou supprimer un document :
 
-1. identifier son état (`CURRENT`, `PLAN`, `AUDIT`, etc.) ;
-2. vérifier s'il porte encore une connaissance unique ;
-3. rechercher les références actives ;
-4. déplacer vers le domaine responsable seulement si cela réduit réellement
+1. ne jamais supprimer un document uniquement pour sa taille, son ancienneté ou
+   l'absence de consommateur technique ; préserver décisions historiques,
+   preuves, spécifications `PLAN` et contrats de compatibilité ;
+2. identifier son état (`CURRENT`, `PLAN`, `AUDIT`, `HISTORY`, `LEGACY`, etc.) ;
+3. vérifier s'il porte encore une connaissance unique ;
+4. rechercher et vérifier les références actives (et les mettre à jour après
+   tout déplacement) ;
+5. déplacer vers le domaine responsable seulement si cela réduit réellement
    l'ambiguïté ;
-5. préserver les références historiques lorsqu'elles décrivent volontairement
+6. préserver les références historiques lorsqu'elles décrivent volontairement
    l'ancien état.
 
 Ne pas réécrire un snapshot ou un audit uniquement pour moderniser ses chemins.

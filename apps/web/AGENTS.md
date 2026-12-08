@@ -92,7 +92,13 @@ métier, unités, arrondis, valeurs limites, versions scientifiques, distinction
 `null`/`undefined`/zéro/absent/erreur, états intermédiaires/annulations
 asynchrones et compatibilité ; poser des tests de caractérisation proportionnés
 avant un refactoring à risque insuffisamment couvert, sans imposer de validation
-exhaustive systématique.
+exhaustive systématique. Pour les interfaces web, ne pas supprimer fonctionnalité,
+information utile, aide contextuelle ou avertissement pour réduire la densité
+UI, ni uniformiser artificiellement des interfaces aux besoins distincts ;
+préserver parcours, permissions, états (vide, chargement, erreur, confirmation),
+design system, accessibilité, dimensions responsive et interactions, distinguer
+heuristique de densité et défaut UX démontré, et vérifier le rendu navigateur
+des changements visuels significatifs.
 
 ## Auth locale et validations navigateur
 

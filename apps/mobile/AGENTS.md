@@ -106,7 +106,12 @@ consommateurs concernés. Tout refactoring mobile préserve les clés owner-scop
 RLS, l'idempotence, les retries, la reprise hors ligne, les états
 intermédiaires/annulations asynchrones et les contrats partagés, avec tests de
 caractérisation proportionnés avant changement à risque et sans casts non
-démontrés, assertions non-null injustifiées ni `catch` silencieux.
+démontrés, assertions non-null injustifiées ni `catch` silencieux. Pour
+l'interface mobile, ne pas supprimer fonctionnalité, information utile, aide
+contextuelle ou avertissement pour réduire la densité, préserver parcours,
+permissions, états (vide, chargement, erreur, confirmation), accessibilité,
+dimensions responsive et interactions natives, et vérifier le rendu mobile des
+changements visuels significatifs.
 
 ## Découverte et frontière de travail
 
