@@ -1357,3 +1357,42 @@ test("web coverage publication proof includes and validates coverage-final.json 
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
   }
 });
+
+test("mobile coverage publication proof includes and validates coverage-final.json when evidenceVersion >= 4", () => {
+  const sha = candidateSha();
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-mobile-coverage-final-"));
+  const previousRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  process.env.CMM_COVERAGE_PUBLICATION_ROOT = temporaryRoot;
+  try {
+    writeMobileProof(temporaryRoot, sha);
+    const scopeRoot = path.join(temporaryRoot, sha, "mobile");
+    const coverageFinalRel = "apps/mobile/coverage/coverage-final.json";
+    const coverageFinalPath = path.join(scopeRoot, coverageFinalRel);
+    fs.writeFileSync(coverageFinalPath, JSON.stringify({ "apps/mobile/src/screens/home.tsx": { path: "apps/mobile/src/screens/home.tsx" } }), "utf8");
+    const evidencePath = path.join(scopeRoot, "apps/mobile/coverage/coverage-evidence.json");
+    const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8"));
+    evidence.schemaVersion = 4;
+    evidence.evidenceVersion = 4;
+    evidence.coverageFinalPath = coverageFinalRel;
+    evidence.coverageFinalSha256 = computeCoverageFileHash(coverageFinalPath);
+    fs.writeFileSync(evidencePath, JSON.stringify(evidence), "utf8");
+
+    const proofPath = path.join(scopeRoot, "coverage-publication-proof.json");
+    const proof = JSON.parse(fs.readFileSync(proofPath, "utf8"));
+    const evidenceReport = proof.reports.find((report) => report.source.endsWith("coverage-evidence.json"));
+    evidenceReport.sha256 = createHash("sha256").update(fs.readFileSync(evidencePath)).digest("hex");
+    proof.reports.push({
+      source: coverageFinalRel,
+      path: coverageFinalRel,
+      sha256: createHash("sha256").update(fs.readFileSync(coverageFinalPath)).digest("hex"),
+    });
+    fs.writeFileSync(proofPath, JSON.stringify(proof), "utf8");
+
+    const validated = validateCoveragePublicationProof({ repositoryRoot, candidateSha: sha, scope: "mobile" });
+    assert.equal(validated.proof.reports.some((report) => report.source === coverageFinalRel), true);
+  } finally {
+    if (previousRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+    else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousRoot;
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
