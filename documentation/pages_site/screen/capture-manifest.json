@@ -15284,11 +15284,11 @@
         "unresolvedQueryParams": [],
         "tabEvidence": [
           "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comment lire un chiffre environnemental\"}}},",
-          "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}}},",
-          "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}}},",
-          "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}}},",
-          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}}},",
-          "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}}}",
+          "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
+          "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
+          "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
+          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+          "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
           "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
           "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
         ],
@@ -15349,11 +15349,11 @@
           "anchors": [],
           "ownerTabEvidence": [
             "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comment lire un chiffre environnemental\"}}},",
-            "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}}},",
-            "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}}},",
-            "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}}},",
-            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}}},",
-            "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}}}",
+            "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
+            "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
+            "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
+            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+            "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
             "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
             "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
           ],
@@ -15498,7 +15498,13 @@
               "text": "Comparer des ordres de grandeur"
             }
           },
-          "actions": [],
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "name": "Ordres de grandeur"
+            }
+          ],
           "businessRequirements": [],
           "fixture": {
             "queryParams": {},
@@ -15529,7 +15535,13 @@
               "text": "Climat et limites planétaires"
             }
           },
-          "actions": [],
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "name": "Climat et planète"
+            }
+          ],
           "businessRequirements": [],
           "fixture": {
             "queryParams": {},
@@ -15560,7 +15572,13 @@
               "text": "objectifs de développement durable"
             }
           },
-          "actions": [],
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "name": "Objectifs mondiaux"
+            }
+          ],
           "businessRequirements": [],
           "fixture": {
             "queryParams": {},
@@ -15591,7 +15609,13 @@
               "text": "Couverture documentaire"
             }
           },
-          "actions": [],
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "name": "Politiques publiques"
+            }
+          ],
           "businessRequirements": [],
           "fixture": {
             "queryParams": {},
@@ -15622,7 +15646,13 @@
               "text": "Art et environnement"
             }
           },
-          "actions": [],
+          "actions": [
+            {
+              "type": "click",
+              "role": "tab",
+              "name": "Art et environnement"
+            }
+          ],
           "businessRequirements": [],
           "fixture": {
             "queryParams": {},

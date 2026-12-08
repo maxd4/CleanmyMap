@@ -728,6 +728,9 @@ test("manifest generation remains canonical and captures every eligible view", (
   assert.ok(annuaire.captureViews.every(({ activeSubview }) => activeSubview?.selector.includes("aria-selected=\"true\"")));
   assert.deepEqual(annuaire.captureViews.map(({ expectedQuery }) => expectedQuery.tab ?? null), [null, "directory", "map"]);
   assert.deepEqual(generated.routes.find(({ route }) => route === "/learn/comprendre").captureViews.map(({ id }) => id), ["default", "ordres-de-grandeur", "climat-planete", "odd", "politiques", "art"]);
+  const learnTabs = generated.routes.find(({ route }) => route === "/learn/comprendre").captureViews.filter(({ id }) => id !== "default");
+  assert.ok(learnTabs.every((view) => view.actions?.length === 1 && view.actions[0].role === "tab" && view.actions[0].name === view.title),
+    "local learning subviews must activate their real tab before asserting the selected panel");
   assert.deepEqual(generated.routes.find(({ route }) => route === "/sections/messagerie").captureViews.map(({ id }) => id), ["default", "private-messages"]);
   const admin = generated.routes.find(({ route }) => route === "/admin");
   assert.equal(admin.captureViews.find(({ id }) => id === "advanced").expectedRole, "max");
