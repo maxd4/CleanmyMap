@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionDrawing, ActionGeometrySource } from "@/lib/actions/types";
 import type { ActionLocationViewModel } from "./action-location.model";
 import { ActionLocationGpxImport, ActionLocationMapPanel } from "./action-location-geometry-sections";
+import { QaPreviewProvider } from "./qa-preview-context";
 
 vi.mock("next/dynamic", () => ({
-  default: () => function MockActionDrawingMap() {
-    return <div data-testid="mock-action-drawing-map" />;
+  default: () => function MockActionDrawingMap(props: { suppressExternalTiles?: boolean }) {
+    return <div data-testid="mock-action-drawing-map" data-suppress-external-tiles={String(props.suppressExternalTiles)} />;
   },
 }));
 
@@ -117,6 +118,21 @@ describe("ActionLocationMapPanel reversible external clearing", () => {
     expect(host?.querySelector('[class*="h-[300px]"]')).not.toBeNull();
     expect(host?.querySelector('[aria-label="Effacer le repère manuel"]')).not.toBeNull();
     expect(host?.textContent).toContain("Repère manuel");
+  });
+
+  it("keeps the real map panel usable in QA while marking its base layer local-only", () => {
+    act(() => {
+      root = createRoot(host!);
+      root.render(<QaPreviewProvider value><ActionLocationMapPanel
+        form={{ recordType: "action" } as never}
+        setManualDrawing={vi.fn()}
+        onResetManualDrawing={vi.fn()}
+        gpxImport={null}
+        viewModel={makeViewModel(initialDrawing, "manual")}
+      /></QaPreviewProvider>);
+    });
+    expect(host?.querySelector('[data-testid="mock-action-drawing-map"]')?.getAttribute("data-suppress-external-tiles")).toBe("true");
+    expect(host?.querySelector('[aria-label="Effacer le repère manuel"]')).not.toBeNull();
   });
 
   it("does not restore after an external replacement and leaves the workflow owner untouched", () => {

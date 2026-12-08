@@ -53,21 +53,23 @@ describe("useActionDeclarationForm public facade", () => {
     };
     vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage, setTimeout, clearTimeout });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    let latest!: ReturnType<typeof useActionDeclarationForm>;
+    let latest: ReturnType<typeof useActionDeclarationForm> | null = null;
     function QaProbe() {
-      latest = useActionDeclarationForm({
+      const value = useActionDeclarationForm({
         actorNameOptions: ["Fixture QA"],
         defaultActorName: "Fixture QA",
         isAuthenticated: false,
         userMetadata: { userId: "synthetic-qa" },
         qaPreview: true,
       });
+      React.useEffect(() => { latest = value; }, [value]);
       return null;
     }
 
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(React.createElement(QaProbe)); });
-    await act(async () => { await latest.handleConfirmSubmit(); await latest.retryActionMediaUploads(); });
+    expect(latest).not.toBeNull();
+    await act(async () => { await latest!.handleConfirmSubmit(); await latest!.retryActionMediaUploads(); });
 
     expect(storage.getItem).not.toHaveBeenCalled();
     expect(storage.setItem).not.toHaveBeenCalled();

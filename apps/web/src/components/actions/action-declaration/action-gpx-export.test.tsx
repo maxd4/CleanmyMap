@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { QaPreviewProvider } from "./qa-preview-context";
 import {
   ActionGpxExportButton,
   downloadGpxDocument,
@@ -52,5 +53,11 @@ describe("ActionGpxExportButton", () => {
 
     fetchSpy.mockRestore();
     vi.unstubAllGlobals();
+  });
+
+  it("shows an explicit disabled state and prevents downloads in QA preview", () => {
+    const markup = renderToStaticMarkup(<QaPreviewProvider value><ActionGpxExportButton input={validInput} /></QaPreviewProvider>);
+    expect(markup).toContain("disabled");
+    expect(markup).toContain("Téléchargement désactivé dans l’aperçu QA.");
   });
 });

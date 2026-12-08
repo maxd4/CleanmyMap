@@ -36,6 +36,7 @@ import {
   isAnonymousSafeApiRequest,
   isClerkContextOnlyRoute,
   isProtectedAppPage,
+  LOCAL_QA_PREVIEW_MATCHER_PATTERNS,
   proxy,
   PROTECTED_APP_PAGE_ROUTE_PREFIXES,
   PROXY_MATCHER_PATTERNS,
@@ -77,10 +78,14 @@ describe("proxy route context", () => {
       ...PROTECTED_APP_PAGE_ROUTE_PREFIXES.map((prefix) => `${prefix}(.*)`),
       ...CLERK_CONTEXT_ROUTE_PREFIXES.map((prefix) => `${prefix}(.*)`),
       ...CLERK_CONTEXT_API_ROUTE_PREFIXES.map((prefix) => `${prefix}(.*)`),
+      ...LOCAL_QA_PREVIEW_MATCHER_PATTERNS,
     ];
 
     expect(PROXY_MATCHER_PATTERNS).toEqual(expectedMatcher);
     expect(config.matcher).toEqual(expectedMatcher);
+    expect(PROXY_MATCHER_PATTERNS).toContain("/preview/actions/new");
+    expect(isProtectedAppPage("/preview/actions/new")).toBe(false);
+    expect(isClerkContextOnlyRoute("/preview/actions/new")).toBe(false);
   });
 
   it("serves every SEO alias as a permanent HTTP redirect before rendering", () => {

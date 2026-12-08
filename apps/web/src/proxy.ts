@@ -89,6 +89,7 @@ export const CLERK_CONTEXT_API_ROUTE_PREFIXES = [
 ] as const;
 
 export const SEO_HTTP_REDIRECT_MATCHER_PATTERNS = SEO_HTTP_REDIRECT_SOURCES;
+export const LOCAL_QA_PREVIEW_MATCHER_PATTERNS = ["/preview/actions/new"] as const;
 
 const toMatcherPatterns = (prefixes: readonly string[]) =>
   prefixes.map((prefix) => `${prefix}(.*)`);
@@ -98,6 +99,7 @@ export const PROXY_MATCHER_PATTERNS = [
   ...toMatcherPatterns(PROTECTED_APP_PAGE_ROUTE_PREFIXES),
   ...toMatcherPatterns(CLERK_CONTEXT_ROUTE_PREFIXES),
   ...toMatcherPatterns(CLERK_CONTEXT_API_ROUTE_PREFIXES),
+  ...LOCAL_QA_PREVIEW_MATCHER_PATTERNS,
 ] as const;
 
 const PRIVATE_SECTION_ROUTES = getPrivateSectionRoutes();
@@ -343,7 +345,6 @@ export async function proxy(req: NextRequest, evt: NextFetchEvent) {
 export const config = {
   // Keep this literal: Next statically analyzes proxy matcher exports at build time.
   matcher: [
-    "/preview/actions/new",
     "/en",
     "/conditions-utilisation",
     "/community",
@@ -410,5 +411,6 @@ export const config = {
     "/api/spogomi(.*)",
     "/api/spots(.*)",
     "/api/users(.*)",
+    "/preview/actions/new",
   ],
 };

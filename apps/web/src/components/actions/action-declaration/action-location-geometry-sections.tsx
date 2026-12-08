@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { MapPinOff, Pencil, Trash2, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useQaPreviewMode } from "./qa-preview-context";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
 import { ActionDrawingUndoToast } from "../action-drawing-undo-toast";
 import {
@@ -75,6 +76,7 @@ function ActionLocationMapCanvas({
   onUndo: () => void;
   onCloseUndo: () => void;
 }) {
+  const qaPreview = useQaPreviewMode();
   const previewDrawings = gpxImport?.files?.flatMap((file) => file.segments).slice(1).map((segment) => ({
     kind: "polyline" as const,
     coordinates: segment.coordinates,
@@ -82,7 +84,7 @@ function ActionLocationMapCanvas({
   const locationCoordinates = parseActionLocationCoordinates(form);
   return <>
       {isMapVisible ? <>
-        <ActionDrawingMap drawing={viewModel.displayedDrawing} previewDrawings={previewDrawings} locationCoordinates={locationCoordinates} drawingSource={viewModel.activeGeometry?.source} onDrawingChange={setManualDrawing} onUndoAvailable={onUndoAvailable} readOnly={Boolean(gpxImport) || (viewModel.activeGeometry?.source != null && viewModel.activeGeometry.source !== "manual")} />
+        <ActionDrawingMap drawing={viewModel.displayedDrawing} previewDrawings={previewDrawings} locationCoordinates={locationCoordinates} drawingSource={viewModel.activeGeometry?.source} onDrawingChange={setManualDrawing} onUndoAvailable={onUndoAvailable} readOnly={Boolean(gpxImport) || (viewModel.activeGeometry?.source != null && viewModel.activeGeometry.source !== "manual")} suppressExternalTiles={qaPreview} />
         {!viewModel.hasDrawing ? <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F3FBF6]/72 backdrop-blur-[2px]"><div className="rounded-2xl border border-emerald-200/70 bg-[#F3FBF6] px-5 py-4 text-center shadow-sm"><Pencil size={20} className="mx-auto mb-2 text-emerald-900" /><p className="text-sm font-semibold text-emerald-950">Aucun repère</p><p className="mt-1 text-xs text-emerald-950">Saisissez une adresse ou utilisez le GPS pour placer le lieu</p></div></div> : null}
         {viewModel.isGpx && viewModel.hasDrawing ? <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded-lg border border-violet-200 bg-white/95 px-3 py-2 text-xs font-semibold text-violet-900 shadow-sm">Tracé GPX importé</div> : null}
         {viewModel.isTracking && viewModel.hasDrawing ? <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded-lg border border-emerald-200 bg-white/95 px-3 py-2 text-xs font-semibold text-emerald-900 shadow-sm">Trace GPS observée</div> : null}

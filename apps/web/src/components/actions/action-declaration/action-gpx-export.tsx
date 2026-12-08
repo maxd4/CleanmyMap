@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download } from "lucide-react";
+import { useQaPreviewMode } from "./qa-preview-context";
 import {
   ACTION_ROUTE_GPX_FILENAME,
   buildActionRouteGpxDocument,
@@ -26,7 +27,8 @@ export function ActionGpxExportButton({
 }: {
   input: ActionRouteGpxInput;
 }) {
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "success" | "error" | "blocked">("idle");
+  const qaPreview = useQaPreviewMode();
   let xml: string | null = null;
   try {
     xml = buildActionRouteGpxDocument(input);
@@ -41,6 +43,10 @@ export function ActionGpxExportButton({
   const imported = xml.includes("Tracé GPX importé");
 
   function handleExport(): void {
+    if (qaPreview) {
+      setStatus("blocked");
+      return;
+    }
     try {
       downloadGpxDocument(exportXml);
       setStatus("success");
@@ -74,13 +80,17 @@ export function ActionGpxExportButton({
         <button
           type="button"
           onClick={handleExport}
+          disabled={qaPreview}
           className="inline-flex items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
         >
           <Download size={14} aria-hidden="true" />
           Exporter en GPX
         </button>
       </div>
-      {status === "success" ? (
+      {qaPreview ? <p role="status" className="mt-2 text-xs font-semibold text-amber-800">Téléchargement désactivé dans l’aperçu QA.</p> : null}
+      {status === "blocked" ? (
+        <p role="status" className="mt-2 text-xs font-semibold text-amber-800">Téléchargement désactivé dans l’aperçu QA.</p>
+      ) : status === "success" ? (
         <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">
           Fichier GPX téléchargé.
         </p>

@@ -390,6 +390,7 @@ type ActionDrawingMapProps = {
  locationCoordinates?: [number, number] | null;
  readOnly?: boolean;
  onUndoAvailable?: (state: ActionDrawingUndoState | null) => void;
+ suppressExternalTiles?: boolean;
 };
 
 export function ActionDrawingMap({
@@ -402,6 +403,7 @@ export function ActionDrawingMap({
  locationCoordinates = null,
  readOnly = false,
   onUndoAvailable,
+ suppressExternalTiles = false,
 }: ActionDrawingMapProps) {
  const mapStyle = useMemo(() => ({ height:"400px", width:"100%" }), []);
  const [undoState, setUndoState] = useState<ActionDrawingUndoState | null>(null);
@@ -482,11 +484,11 @@ export function ActionDrawingMap({
  <FitDrawingViewport drawing={currentValue} previewDrawings={previewDrawings} locationCoordinates={locationCoordinates} />
  {locationCoordinates ? <CircleMarker center={locationCoordinates} radius={7} pathOptions={{ color: "#047857", fillColor: "#10b981", fillOpacity: 0.85, weight: 2 }} /> : null}
  {/* Couche de base avec noms de rues */}
- <TileLayer
+ {!suppressExternalTiles ? <TileLayer
  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
  url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
  maxZoom={18}
- />
+ /> : <div aria-label="Fond cartographique synthétique local" className="absolute inset-0 bg-[linear-gradient(90deg,transparent_49%,#d1fae5_50%,transparent_51%),linear-gradient(transparent_49%,#d1fae5_50%,transparent_51%)] bg-[size:32px_32px]" />}
  <DrawingController
  value={currentValue}
  onChange={handleChange}
