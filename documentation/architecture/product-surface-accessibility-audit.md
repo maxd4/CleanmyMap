@@ -3,8 +3,8 @@
 <!-- PRODUCT_SURFACE_AUDIT:GENERATED:BEGIN -->
 ## En-tête
 
-`AUDIT_REF=6fef0d6e41aaf5ada7d36d73f5023b19e61f0e37`
-`AUDIT_GENERATED_AT=2026-12-01T18:43:42.758Z`
+`AUDIT_REF=6ecae11cb7080438ffe0ff10fdf6d3f3f5fab5d5`
+`AUDIT_GENERATED_AT=2026-12-08T00:21:48.448Z`
 `AUDIT_STATUS=CURRENT_AT_GENERATION`
 
 Commande :
@@ -20,16 +20,16 @@ décision automatique de suppression.
 
 | STATUS | COUNT |
 | --- | ---: |
-| PRIMARY_NAV | 19 |
-| SECONDARY_NAV | 29 |
+| PRIMARY_NAV | 20 |
+| SECONDARY_NAV | 31 |
 | DEEP_LINK | 1 |
-| PROTECTED_TOOL | 9 |
+| PROTECTED_TOOL | 12 |
 | QA_TOOL | 1 |
-| REDIRECT_COMPAT | 18 |
-| ORPHAN_ROUTE | 3 |
+| REDIRECT_COMPAT | 19 |
+| ORPHAN_ROUTE | 2 |
 | OBSOLETE | 0 |
-| UNKNOWN | 11 |
-| ROUTES_RUNTIME | 91 |
+| UNKNOWN | 6 |
+| ROUTES_RUNTIME | 92 |
 | REVIEW_FINDING | 0 |
 | INVARIANT_ERROR | 0 |
 
@@ -38,25 +38,25 @@ décision automatique de suppression.
 | ROUTE | STATUS | IN_RIBBON | INBOUND | ACCESS | CANONICAL | RATIONALE |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/` | SECONDARY_NAV | NO | 6 — apps/web/src/app/admin/organizations/page.tsx, apps/web/src/app/admin/relations-institutionnelles/page.tsx, apps/web/src/app/contact/page.tsx (+3) | public-visible | CURRENT | consumer runtime hors ruban principal |
-| `/actions/history` | PROTECTED_TOOL | NO | 12 — apps/web/src/app/(app)/reports/page-content.tsx, apps/web/src/components/accueil/accueil-community-activity-panel.tsx, apps/web/src/components/actions/action-declaration/ui/action-declaration-form-feedback-success.tsx (+7) | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
+| `/actions/history` | PROTECTED_TOOL | NO | 14 — apps/web/src/app/(app)/reports/page-content.tsx, apps/web/src/components/accueil/accueil-community-activity-panel.tsx, apps/web/src/components/actions/action-declaration/ui/action-declaration-form-feedback-success.tsx (+9) | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/actions/invite/[token]` | UNKNOWN | NO | — | runtime=public-visible; documenté=clerk-context | CURRENT | pattern dynamique ; les consumers concrets doivent être résolus séparément |
 | `/actions/map` | PRIMARY_NAV | YES | 23 — apps/web/src/app/(app)/prints/report/page.tsx, apps/web/src/components/accueil/accueil-community-activity-panel.tsx, apps/web/src/components/accueil/accueil-community-credibility-panel.tsx (+17) | public-visible | CURRENT | entrée visible du registre/navigation |
-| `/actions/new` | PRIMARY_NAV | YES | 33 — apps/web/src/app/(app)/actions/history/page.tsx, apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/components/accueil/accueil-community-activity-panel.tsx (+28) | clerk-context | CURRENT | entrée visible du registre/navigation |
+| `/actions/new` | PRIMARY_NAV | YES | 30 — apps/web/src/app/(app)/actions/history/page.tsx, apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/components/accueil/accueil-community-activity-panel.tsx (+26) | clerk-context | CURRENT | entrée visible du registre/navigation |
 | `/admin` | PROTECTED_TOOL | YES | 4 — apps/web/src/components/admin/admin-creator-console.tsx, apps/web/src/components/admin/admin-max-tools.tsx, apps/web/src/lib/admin/admin-dashboard-contract.ts | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
-| `/admin/brigade-verte` | PROTECTED_TOOL | NO | 3 — apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx, apps/web/src/app/admin/brigade-verte/page.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
+| `/admin/brigade-verte` | PROTECTED_TOOL | NO | 4 — apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx, apps/web/src/app/admin/brigade-verte/page.tsx, apps/web/src/components/admin/admin-max-tools.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/admin/brigade-verte/[actionId]` | PROTECTED_TOOL | NO | 1 — apps/web/src/app/admin/brigade-verte/page.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
-| `/admin/forms` | UNKNOWN | NO | — | protected | CURRENT | route protégée sans consumer, navigation ou usage interne démontré |
-| `/admin/gamification/xp-audit` | UNKNOWN | NO | — | protected | CURRENT | route protégée sans consumer, navigation ou usage interne démontré |
+| `/admin/forms` | PROTECTED_TOOL | NO | 1 — apps/web/src/app/(app)/admin/admin-page-content.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
+| `/admin/gamification/xp-audit` | PROTECTED_TOOL | NO | 1 — apps/web/src/app/(app)/admin/admin-page-content.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/admin/godmode` | UNKNOWN | NO | — | protected | CURRENT | route protégée sans consumer, navigation ou usage interne démontré |
 | `/admin/organizations` | PROTECTED_TOOL | NO | 1 — apps/web/src/app/admin/relations-institutionnelles/page.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/admin/quiz-bank` | PROTECTED_TOOL | NO | 4 — apps/web/src/app/(app)/admin/admin-page-content.tsx, apps/web/src/components/admin/quiz-pedagogical-metrics-panel.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
-| `/admin/relations-institutionnelles` | UNKNOWN | NO | — | protected | CURRENT | route protégée sans consumer, navigation ou usage interne démontré |
+| `/admin/relations-institutionnelles` | PROTECTED_TOOL | NO | 1 — apps/web/src/app/(app)/admin/admin-page-content.tsx | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/admin/services` | PROTECTED_TOOL | NO | 4 — apps/web/src/app/(app)/admin/admin-page-content.tsx, apps/web/src/components/admin/admin-max-tools.tsx, apps/web/src/components/pilotage/access-screen/views/pilotage-restricted-page.model.ts (+1) | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/community` | REDIRECT_COMPAT | NO | 2 — apps/web/src/lib/governance/governance-monthly-report-high-risk.fixtures.ts, apps/web/src/lib/governance/governance-monthly-report.fixtures.ts | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/compte/evolution` | SECONDARY_NAV | NO | 6 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-setup-form.tsx, apps/web/src/components/dashboard/dashboard-home-panel.tsx (+2) | protected | CURRENT | consumer runtime hors ruban principal |
 | `/conditions-generales-utilisation` | SECONDARY_NAV | NO | 9 — apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.sections.tsx, apps/web/src/app/politique-cookies/page.tsx (+5) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/conditions-utilisation` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/contact` | SECONDARY_NAV | NO | 13 — apps/web/src/app/conditions-generales-utilisation/page.tsx, apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.tsx (+6) | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/contact` | SECONDARY_NAV | NO | 14 — apps/web/src/app/conditions-generales-utilisation/page.tsx, apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.tsx (+7) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/dashboard` | PRIMARY_NAV | YES | 4 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-evolution-panel.tsx, apps/web/src/components/pilotage/decision-cluster-section.tsx (+1) | protected | CURRENT | entrée visible du registre/navigation |
 | `/dashboard/spogomi` | REDIRECT_COMPAT | NO | — | protected | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/en` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
@@ -64,20 +64,20 @@ décision automatique de suppression.
 | `/explorer` | PRIMARY_NAV | YES | — | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/gamification` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/learn/bonnes-pratiques` | PRIMARY_NAV | YES | 6 — apps/web/src/components/pilotage/enterprise-communication-panel.tsx, apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts, apps/web/src/components/sections/rubriques/recycling-question-assistant.tsx (+3) | public-visible | CURRENT | entrée visible du registre/navigation |
-| `/learn/comprendre` | PRIMARY_NAV | YES | 11 — apps/web/src/app/learn/ressources/learn-ressources-client.data.ts, apps/web/src/app/learn/ressources/learn-ressources-client.tsx, apps/web/src/components/accueil/accueil-navigation-schema.tsx (+6) | public-visible | CURRENT | entrée visible du registre/navigation |
-| `/learn/ecole` | SECONDARY_NAV | NO | 3 — apps/web/src/components/actions/action-declaration/steps/action-step-identity.participants.tsx, apps/web/src/components/learn/quiz/quiz-access-picker.tsx, apps/web/src/components/learn/quiz/school/quiz-school-picker.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/learn/comprendre` | PRIMARY_NAV | YES | 11 — apps/web/src/app/learn/ressources/learn-ressources-client.data.ts, apps/web/src/app/learn/ressources/learn-ressources-client.tsx, apps/web/src/components/learn/ai-collection-scenario-panel.tsx (+6) | public-visible | CURRENT | entrée visible du registre/navigation |
+| `/learn/ecole` | PRIMARY_NAV | YES | 4 — apps/web/src/components/accueil/accueil-navigation-schema.tsx, apps/web/src/components/actions/action-declaration/steps/action-step-identity.participants.tsx, apps/web/src/components/learn/quiz/quiz-access-picker.tsx (+1) | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/learn/empreinte-ia` | REDIRECT_COMPAT | NO | — | public-visible | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/learn/sentrainer` | PRIMARY_NAV | YES | 5 — apps/web/src/app/learn/comprendre/client.tsx, apps/web/src/components/learn/quiz/school/quiz-school-level-launcher.tsx, apps/web/src/components/sections/rubriques/gamification/index.tsx (+2) | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/mentions-legales` | SECONDARY_NAV | NO | 5 — apps/web/src/app/politique-confidentialite/page.sections.tsx, apps/web/src/app/signaler-contenu-illicite/page.tsx, apps/web/src/components/accueil/accueil-footer.tsx (+1) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/messagerie` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/methodologie` | PRIMARY_NAV | YES | 27 — apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/app/(app)/prints/report/page.tsx, apps/web/src/app/learn/comprendre/learn-comprendre-sections.tsx (+22) | public-visible | CURRENT | entrée visible du registre/navigation |
-| `/missions/[id]` | UNKNOWN | NO | — | protected | CURRENT | pattern dynamique ; les consumers concrets doivent être résolus séparément |
+| `/methodologie` | PRIMARY_NAV | YES | 25 — apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/app/(app)/prints/report/page.tsx, apps/web/src/app/learn/comprendre/learn-comprendre-sections.tsx (+21) | public-visible | CURRENT | entrée visible du registre/navigation |
+| `/missions/[id]` | SECONDARY_NAV | NO | 1 — apps/web/src/components/dashboard/dashboard-engagement-panel.tsx | protected | CURRENT | consumer runtime hors ruban principal |
 | `/onboarding` | SECONDARY_NAV | NO | 1 — apps/web/src/components/account/account-completion-gate.tsx | protected | CURRENT | consumer runtime hors ruban principal |
 | `/onboarding/localisation` | REDIRECT_COMPAT | NO | — | protected | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/open-data` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/parcours` | UNKNOWN | NO | — | protected | CURRENT | preuve de reachability insuffisante |
 | `/parcours/[profile]` | UNKNOWN | NO | — | protected | CURRENT | pattern dynamique ; les consumers concrets doivent être résolus séparément |
-| `/partners/dashboard` | UNKNOWN | NO | — | protected | CURRENT | preuve de reachability insuffisante |
+| `/partners/dashboard` | SECONDARY_NAV | NO | 1 — apps/web/src/app/(app)/admin/admin-page-content.tsx | protected | CURRENT | consumer runtime hors ruban principal |
 | `/partners/network` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/partners/network/pepite` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/partners/onboarding` | SECONDARY_NAV | NO | 4 — apps/web/src/components/pilotage/enterprise-organization-workspace.tsx, apps/web/src/components/sections/rubriques/annuaire/annuaire-filters-card.tsx, apps/web/src/components/sections/rubriques/annuaire/annuaire-section.tsx (+1) | protected | CURRENT | consumer runtime hors ruban principal |
@@ -86,54 +86,54 @@ décision automatique de suppression.
 | `/politique-cookies` | SECONDARY_NAV | NO | 7 — apps/web/src/app/conditions-generales-utilisation/page.tsx, apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.sections.tsx (+3) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/preview/actions/new` | QA_TOOL | NO | — | public-visible | CURRENT | outil QA/support identifié |
 | `/prints/brigade-verte` | PROTECTED_TOOL | NO | 1 — apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx | runtime=public-visible; documenté=protected | CURRENT | surface interne protégée ; absence du ruban non probante |
-| `/prints/report` | PROTECTED_TOOL | NO | 3 — apps/web/src/lib/profiles-cta.ts | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
+| `/prints/report` | PROTECTED_TOOL | NO | 4 — apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx, apps/web/src/lib/profiles-cta.ts | protected | CURRENT | surface interne protégée ; absence du ruban non probante |
 | `/profil` | SECONDARY_NAV | NO | 1 — apps/web/src/components/accueil/accueil-community-activity-panel.tsx | protected | CURRENT | consumer runtime hors ruban principal |
-| `/profil/[profile]` | SECONDARY_NAV | NO | 12 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx, apps/web/src/components/dashboard/dashboard-home-panel.tsx (+6) | protected | CURRENT | consumer runtime hors ruban principal |
-| `/profil/engagement` | SECONDARY_NAV | NO | 6 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx, apps/web/src/components/dashboard/dashboard-home-panel.tsx (+3) | protected | CURRENT | consumer runtime hors ruban principal |
-| `/profil/impact` | SECONDARY_NAV | NO | 5 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx, apps/web/src/components/dashboard/dashboard-home-panel.tsx (+2) | protected | CURRENT | consumer runtime hors ruban principal |
-| `/reglages` | SECONDARY_NAV | NO | 5 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-settings-section.tsx, apps/web/src/components/dashboard/dashboard-account-controls.tsx (+2) | protected | CURRENT | consumer runtime hors ruban principal |
-| `/reports` | PRIMARY_NAV | YES | 26 — apps/web/src/app/(app)/actions/history/page.tsx, apps/web/src/app/(app)/actions/map/page-client.tsx, apps/web/src/app/(app)/prints/report/page.tsx (+19) | clerk-context | CURRENT | entrée visible du registre/navigation |
-| `/sections/[sectionId]` | DEEP_LINK | NO | 77 — apps/web/src/app/(app)/prints/brigade-verte/page.tsx, apps/web/src/app/(app)/signalement/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx (+47) | public-visible | CURRENT | consumer de deep-link démontré |
-| `/sections/actors` | SECONDARY_NAV | NO | 1 — apps/web/src/components/accueil/accueil-navigation-schema.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/profil/[profile]` | SECONDARY_NAV | NO | 14 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-settings-editor.view.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx (+7) | protected | CURRENT | consumer runtime hors ruban principal |
+| `/profil/engagement` | SECONDARY_NAV | NO | 7 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-settings-editor.view.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx (+4) | protected | CURRENT | consumer runtime hors ruban principal |
+| `/profil/impact` | SECONDARY_NAV | NO | 6 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-settings-editor.view.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx (+3) | protected | CURRENT | consumer runtime hors ruban principal |
+| `/reglages` | SECONDARY_NAV | NO | 6 — apps/web/src/app/(app)/profil/[profile]/page.tsx, apps/web/src/components/account/account-identity-chip.tsx, apps/web/src/components/account/account-settings-section.tsx (+3) | protected | CURRENT | consumer runtime hors ruban principal |
+| `/reports` | PRIMARY_NAV | YES | 29 — apps/web/src/app/(app)/actions/history/page.tsx, apps/web/src/app/(app)/actions/map/page-client.tsx, apps/web/src/app/(app)/prints/report/page.tsx (+20) | clerk-context | CURRENT | entrée visible du registre/navigation |
+| `/sections/[sectionId]` | DEEP_LINK | NO | 76 — apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/app/(app)/prints/brigade-verte/page.tsx, apps/web/src/app/(app)/signalement/page.tsx (+51) | public-visible | CURRENT | consumer de deep-link démontré |
+| `/sections/actors` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/sections/annuaire` | PRIMARY_NAV | YES | 2 — apps/web/src/components/accueil/accueil-community-credibility-panel.tsx, apps/web/src/lib/profiles-cta.ts | public-visible | CURRENT | entrée visible du registre/navigation |
-| `/sections/climate` | ORPHAN_ROUTE | NO | — | public-visible | CURRENT | aucun consumer runtime, redirect ou usage interne démontré |
+| `/sections/climate` | SECONDARY_NAV | NO | 3 — apps/web/src/app/learn/comprendre/learn-comprendre-sections.tsx, apps/web/src/components/learn/learn-vulgarisation-path-section.tsx, apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sections/community` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/sections/compost` | SECONDARY_NAV | NO | 4 — apps/web/src/app/learn/ressources/learn-ressources-client.data.ts, apps/web/src/components/learn/learn-practice-theme-tabs.data.ts, apps/web/src/components/learn/learn-tri-context-section.tsx (+1) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sections/dm` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
 | `/sections/elus` | PRIMARY_NAV | YES | 7 — apps/web/src/app/(app)/sponsor-portal/page.tsx, apps/web/src/components/pilotage/access-screen/views/pilotage-overview-support-sections.tsx, apps/web/src/components/pilotage/access-screen/views/pilotage-restricted-page.model.ts (+4) | auth-disabled-gate | CURRENT | entrée visible du registre/navigation |
-| `/sections/feedback` | SECONDARY_NAV | NO | 9 — apps/web/src/components/accueil/accueil-navigation-schema.tsx, apps/web/src/components/navigation/app-navigation-ribbon-menus.tsx, apps/web/src/components/sections/rubriques/feedback/questionnaire-card-form.tsx (+4) | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/sections/feedback` | SECONDARY_NAV | NO | 8 — apps/web/src/components/navigation/app-navigation-ribbon-menus.tsx, apps/web/src/components/sections/rubriques/feedback/questionnaire-card-form.tsx, apps/web/src/components/sections/rubriques/feedback/questionnaire-card-status.tsx (+3) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sections/funding` | PRIMARY_NAV | YES | 4 — apps/web/src/components/navigation/app-navigation-ribbon-menus.tsx, apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts, apps/web/src/components/sections/rubriques/section-renderer.tsx (+1) | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/sections/gamification` | PRIMARY_NAV | YES | 9 — apps/web/src/app/(app)/prints/brigade-verte/page.tsx, apps/web/src/components/gamification/profile-gamification-summary.tsx, apps/web/src/components/gamification/profile-spogomi-summary.tsx (+5) | auth-disabled-gate | CURRENT | entrée visible du registre/navigation |
 | `/sections/guide` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/sections/leaderboard` | SECONDARY_NAV | NO | 1 — apps/web/src/components/sections/rubriques/gamification/gamification-recognition.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
-| `/sections/messagerie` | PRIMARY_NAV | YES | 12 — apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx, apps/web/src/components/accueil/accueil-community-credibility-panel.tsx, apps/web/src/components/accueil/accueil-navigation-schema.tsx (+8) | auth-blur-gate | CURRENT | entrée visible du registre/navigation |
-| `/sections/open-data` | PRIMARY_NAV | YES | 2 — apps/web/src/components/accueil/accueil-navigation-schema.tsx, apps/web/src/lib/profiles-cta.ts | public-visible | CURRENT | entrée visible du registre/navigation |
+| `/sections/leaderboard` | SECONDARY_NAV | NO | 2 — apps/web/src/components/sections/rubriques/gamification/gamification-recognition.tsx, apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.explorer.content.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/sections/messagerie` | PRIMARY_NAV | YES | 11 — apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx, apps/web/src/components/accueil/accueil-community-credibility-panel.tsx, apps/web/src/components/admin/creator-inbox/inbox-item-contextual-actions.tsx (+7) | auth-blur-gate | CURRENT | entrée visible du registre/navigation |
+| `/sections/open-data` | PRIMARY_NAV | YES | 1 — apps/web/src/lib/profiles-cta.ts | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/sections/recycling` | SECONDARY_NAV | NO | 10 — apps/web/src/app/learn/ressources/learn-ressources-client.data.ts, apps/web/src/components/learn/learn-practice-theme-tabs.data.ts, apps/web/src/components/learn/learn-tri-context-section.tsx (+3) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sections/rejoindre-un-formulaire` | REDIRECT_COMPAT | NO | — | clerk-context | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/sections/rejoindre-une-action` | PRIMARY_NAV | YES | 14 — apps/web/src/components/accueil/accueil-community-activity-panel.tsx, apps/web/src/components/accueil/accueil-hero.tsx, apps/web/src/components/accueil/accueil-navigation-schema.tsx (+9) | public-visible | CURRENT | entrée visible du registre/navigation |
+| `/sections/rejoindre-une-action` | PRIMARY_NAV | YES | 12 — apps/web/src/components/accueil/accueil-community-activity-panel.tsx, apps/web/src/components/accueil/accueil-hero.tsx, apps/web/src/components/actions/action-declaration/before/form-status-views.tsx (+8) | public-visible | CURRENT | entrée visible du registre/navigation |
 | `/sections/route` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/sections/trash-spotter` | SECONDARY_NAV | NO | 1 — apps/web/src/app/(app)/signalement/page.tsx | auth-blur-gate | CURRENT | consumer runtime hors ruban principal |
+| `/sections/trash-spotter` | SECONDARY_NAV | NO | 2 — apps/web/src/app/(app)/actions/map/page.tsx, apps/web/src/app/(app)/signalement/page.tsx | auth-blur-gate | CURRENT | consumer runtime hors ruban principal |
 | `/sections/weather` | REDIRECT_COMPAT | NO | — | UNKNOWN | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/sign-in` | SECONDARY_NAV | NO | 5 — apps/web/src/app/sign-in/[[...sign-in]]/page.tsx, apps/web/src/components/accueil/accueil-hero.tsx, apps/web/src/components/reports/personal-ai-declaration-client.tsx (+2) | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/sign-in` | SECONDARY_NAV | NO | 5 — apps/web/src/app/sign-in/[[...sign-in]]/page.tsx, apps/web/src/components/actions/private-action-code-join-dialog.tsx, apps/web/src/components/reports/personal-ai-declaration-client.tsx (+2) | public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sign-up` | SECONDARY_NAV | NO | 1 — apps/web/src/app/sign-up/[[...sign-up]]/page.tsx | public-visible | CURRENT | consumer runtime hors ruban principal |
-| `/signalement` | PRIMARY_NAV | YES | 8 — apps/web/src/components/learn/learn-gestes-propres-collective-action-section.tsx, apps/web/src/components/learn/learn-national-context-section.tsx, apps/web/src/components/learn/learn-practice-theme-tabs.data.ts (+4) | clerk-context | CURRENT | entrée visible du registre/navigation |
-| `/signaler-contenu-illicite` | SECONDARY_NAV | NO | 4 — apps/web/src/app/conditions-generales-utilisation/page.tsx, apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.sections.tsx (+1) | public-visible | CURRENT | consumer runtime hors ruban principal |
-| `/spogomi` | SECONDARY_NAV | NO | 11 — apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx, apps/web/src/app/(app)/spogomi/assistance/page.tsx (+5) | runtime=clerk-context; documenté=public-visible | CURRENT | consumer runtime hors ruban principal |
-| `/spogomi/[eventSlug]` | SECONDARY_NAV | NO | 16 — apps/web/src/app/(app)/dashboard/spogomi/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx (+7) | runtime=clerk-context; documenté=public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/signalement` | PRIMARY_NAV | YES | 9 — apps/web/src/components/actions/action-declaration/before/action-type-choices.tsx, apps/web/src/components/learn/learn-gestes-propres-collective-action-section.tsx, apps/web/src/components/learn/learn-national-context-section.tsx (+5) | clerk-context | CURRENT | entrée visible du registre/navigation |
+| `/signaler-contenu-illicite` | SECONDARY_NAV | NO | 5 — apps/web/src/app/conditions-generales-utilisation/page.tsx, apps/web/src/app/mentions-legales/page.tsx, apps/web/src/app/politique-confidentialite/page.sections.tsx (+2) | public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/spogomi` | SECONDARY_NAV | NO | 10 — apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx, apps/web/src/app/(app)/spogomi/assistance/page.tsx (+6) | runtime=clerk-context; documenté=public-visible | CURRENT | consumer runtime hors ruban principal |
+| `/spogomi/[eventSlug]` | SECONDARY_NAV | NO | 26 — apps/web/src/app/(app)/dashboard/spogomi/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx (+12) | runtime=clerk-context; documenté=public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/spogomi/[eventSlug]/equipe` | UNKNOWN | NO | — | clerk-context | CURRENT | pattern dynamique ; les consumers concrets doivent être résolus séparément |
 | `/spogomi/[eventSlug]/espace` | SECONDARY_NAV | NO | 3 — apps/web/src/app/(app)/spogomi/[eventSlug]/gestion/page.tsx, apps/web/src/components/spogomi/spogomi-organizer-dashboard.tsx | runtime=clerk-context; documenté=protected | CURRENT | consumer runtime hors ruban principal |
 | `/spogomi/[eventSlug]/gestion` | REDIRECT_COMPAT | NO | — | clerk-context | REDIRECT_COMPAT | alias ou redirect déclaré ; utilité externe à réexaminer |
-| `/spogomi/assistance` | ORPHAN_ROUTE | NO | — | runtime=clerk-context; documenté=protected | CURRENT | aucun consumer runtime, redirect ou usage interne démontré |
+| `/spogomi/assistance` | ORPHAN_ROUTE | NO | — | clerk-context | CURRENT | aucun consumer runtime, redirect ou usage interne démontré |
 | `/spogomi/demonstration/cachan` | ORPHAN_ROUTE | NO | — | runtime=clerk-context; documenté=public-visible | CURRENT | aucun consumer runtime, redirect ou usage interne démontré |
-| `/spogomi/mes-evenements` | SECONDARY_NAV | NO | 4 — apps/web/src/app/(app)/dashboard/spogomi/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx, apps/web/src/components/spogomi/spogomi-organizer-dashboard.tsx (+1) | runtime=clerk-context; documenté=protected | CURRENT | consumer runtime hors ruban principal |
+| `/spogomi/mes-evenements` | SECONDARY_NAV | NO | 5 — apps/web/src/app/(app)/dashboard/spogomi/page.tsx, apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx, apps/web/src/components/dashboard/dashboard-engagement-panel.tsx (+2) | runtime=clerk-context; documenté=protected | CURRENT | consumer runtime hors ruban principal |
 | `/spogomi/nouveau` | SECONDARY_NAV | NO | 6 — apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx, apps/web/src/components/spogomi/spogomi-index-sections.tsx, apps/web/src/components/spogomi/spogomi-organizer-dashboard.tsx (+1) | runtime=clerk-context; documenté=protected | CURRENT | consumer runtime hors ruban principal |
+| `/spogomi/reglements-documents` | SECONDARY_NAV | NO | 7 — apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx, apps/web/src/components/spogomi/spogomi-quiz-inspection-panel.tsx, apps/web/src/components/spogomi/spogomi-registration-quiz.tsx (+1) | runtime=clerk-context; documenté=public-visible | CURRENT | consumer runtime hors ruban principal |
 | `/sponsor-portal` | PRIMARY_NAV | YES | 6 — apps/web/src/app/(app)/dashboard/page.tsx, apps/web/src/app/(app)/sponsor-portal/page.tsx, apps/web/src/components/pilotage/access-screen/views/pilotage-restricted-page.model.ts (+2) | protected | CURRENT | entrée visible du registre/navigation |
 
 ## Routes orphelines candidates
 
 ### Candidats
 
-- `/sections/climate` — ORPHAN_ROUTE — aucun consumer runtime, redirect ou usage interne démontré.
 - `/spogomi/assistance` — ORPHAN_ROUTE — aucun consumer runtime, redirect ou usage interne démontré.
 - `/spogomi/demonstration/cachan` — ORPHAN_ROUTE — aucun consumer runtime, redirect ou usage interne démontré.
 
@@ -152,6 +152,7 @@ décision automatique de suppression.
 - `/open-data` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
 - `/partners/network` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
 - `/partners/network/pepite` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
+- `/sections/actors` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
 - `/sections/community` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
 - `/sections/dm` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
 - `/sections/guide` — REDIRECT_COMPAT — alias ou redirect déclaré ; utilité externe à réexaminer.
@@ -168,8 +169,11 @@ décision automatique de suppression.
 - `/admin` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/admin/brigade-verte` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/admin/brigade-verte/[actionId]` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
+- `/admin/forms` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
+- `/admin/gamification/xp-audit` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/admin/organizations` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/admin/quiz-bank` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
+- `/admin/relations-institutionnelles` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/admin/services` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
 - `/preview/actions/new` — QA_TOOL — outil QA/support identifié.
 - `/prints/brigade-verte` — PROTECTED_TOOL — surface interne protégée ; absence du ruban non probante.
@@ -179,10 +183,7 @@ décision automatique de suppression.
 
 ### Protection sans entrée démontrée
 
-- `/admin/forms` — UNKNOWN — route protégée sans consumer, navigation ou usage interne démontré.
-- `/admin/gamification/xp-audit` — UNKNOWN — route protégée sans consumer, navigation ou usage interne démontré.
 - `/admin/godmode` — UNKNOWN — route protégée sans consumer, navigation ou usage interne démontré.
-- `/admin/relations-institutionnelles` — UNKNOWN — route protégée sans consumer, navigation ou usage interne démontré.
 
 ## Deep-links légitimes
 
@@ -220,12 +221,12 @@ Aucun.
 | `/admin` | `apps/web/src/app/(app)/admin/page.tsx` | YES | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/admin/brigade-verte` | `apps/web/src/app/admin/brigade-verte/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/admin/brigade-verte/[actionId]` | `apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx` | NO | NO | — | — | YES | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
-| `/admin/forms` | `apps/web/src/app/(app)/admin/forms/page.tsx` | NO | NO | — | — | NO | PROTECTED_REVIEW | CURRENT_INDEX | UNKNOWN |
-| `/admin/gamification/xp-audit` | `apps/web/src/app/admin/gamification/xp-audit/page.tsx` | NO | NO | — | — | NO | PROTECTED_REVIEW | CURRENT_INDEX | UNKNOWN |
+| `/admin/forms` | `apps/web/src/app/(app)/admin/forms/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
+| `/admin/gamification/xp-audit` | `apps/web/src/app/admin/gamification/xp-audit/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/admin/godmode` | `apps/web/src/app/(app)/admin/godmode/page.tsx` | YES | NO | — | — | NO | PROTECTED_REVIEW | CURRENT_INDEX | UNKNOWN |
 | `/admin/organizations` | `apps/web/src/app/admin/organizations/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/admin/quiz-bank` | `apps/web/src/app/(app)/admin/quiz-bank/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
-| `/admin/relations-institutionnelles` | `apps/web/src/app/admin/relations-institutionnelles/page.tsx` | NO | NO | — | — | NO | PROTECTED_REVIEW | CURRENT_INDEX | UNKNOWN |
+| `/admin/relations-institutionnelles` | `apps/web/src/app/admin/relations-institutionnelles/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/admin/services` | `apps/web/src/app/(app)/admin/services/page.tsx` | NO | NO | — | — | NO | PROTECTED_TOOL | CURRENT_INDEX | INTERNAL_OR_QA |
 | `/community` | `apps/web/src/app/(app)/community/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/compte/evolution` | `apps/web/src/app/(app)/compte/evolution/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
@@ -240,19 +241,19 @@ Aucun.
 | `/gamification` | `apps/web/src/app/(app)/gamification/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/learn/bonnes-pratiques` | `apps/web/src/app/learn/bonnes-pratiques/page.tsx` | YES | YES | apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/learn/comprendre` | `apps/web/src/app/learn/comprendre/page.tsx` | YES | YES | apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/learn/ecole` | `apps/web/src/app/learn/ecole/page.tsx` | NO | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
+| `/learn/ecole` | `apps/web/src/app/learn/ecole/page.tsx` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/learn/empreinte-ia` | `apps/web/src/app/learn/empreinte-ia/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REDIRECT_ONLY |
 | `/learn/sentrainer` | `apps/web/src/app/learn/sentrainer/page.tsx` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/mentions-legales` | `apps/web/src/app/mentions-legales/page.tsx` | NO | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/messagerie` | `apps/web/src/app/(app)/messagerie/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/methodologie` | `apps/web/src/app/(app)/methodologie/page.tsx` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/missions/[id]` | `apps/web/src/app/(app)/missions/[id]/page.tsx` | NO | NO | — | — | YES | NONE_DEMONSTRATED | CURRENT_INDEX | UNKNOWN |
+| `/missions/[id]` | `apps/web/src/app/(app)/missions/[id]/page.tsx` | NO | NO | — | — | YES | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/onboarding` | `apps/web/src/app/onboarding/page.tsx` | NO | NO | — | /onboarding/localisation | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/onboarding/localisation` | `apps/web/src/app/onboarding/localisation/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/open-data` | `apps/web/src/app/(app)/open-data/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/parcours` | `apps/web/src/app/(app)/parcours/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | UNKNOWN |
 | `/parcours/[profile]` | `apps/web/src/app/(app)/parcours/[profile]/page.tsx` | NO | NO | — | — | YES | NONE_DEMONSTRATED | CURRENT_INDEX | UNKNOWN |
-| `/partners/dashboard` | `apps/web/src/app/(app)/partners/dashboard/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | UNKNOWN |
+| `/partners/dashboard` | `apps/web/src/app/(app)/partners/dashboard/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/partners/network` | `apps/web/src/app/(app)/partners/network/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/partners/network/pepite` | `apps/web/src/app/(app)/partners/network/pepite/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/partners/onboarding` | `apps/web/src/app/(app)/partners/onboarding/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
@@ -268,10 +269,10 @@ Aucun.
 | `/profil/impact` | `apps/web/src/app/(app)/profil/impact/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/reglages` | `apps/web/src/app/reglages/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/reports` | `apps/web/src/app/(app)/reports/page.tsx` | YES | YES | — | /learn/empreinte-ia | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/sections/[sectionId]` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` | YES | YES | apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts, apps/web/src/lib/actions/action-participant-impact-notifications.ts | /community, /gamification, /messagerie (+6) | YES | NONE_DEMONSTRATED | INDEX_SANS_FICHE | DEEP_LINK_ONLY |
-| `/sections/actors` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/sections/annuaire` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | /partners/network, /partners/network/pepite | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/sections/climate` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | ORPHAN_CANDIDATE |
+| `/sections/[sectionId]` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` | YES | YES | apps/web/src/components/sections/rubriques/feedback/feedback-section.shared.ts, apps/web/src/lib/actions/action-participant-impact-notifications.ts | /community, /gamification, /messagerie (+7) | YES | NONE_DEMONSTRATED | INDEX_SANS_FICHE | DEEP_LINK_ONLY |
+| `/sections/actors` | `apps/web/src/lib/seo/indexability.ts` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
+| `/sections/annuaire` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | /partners/network, /partners/network/pepite, /sections/actors | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
+| `/sections/climate` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/sections/community` | `apps/web/src/lib/seo/indexability.ts` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
 | `/sections/compost` | `apps/web/src/lib/sections-registry/config.ts` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/sections/dm` | `apps/web/src/lib/seo/indexability.ts` | NO | NO | — | — | NO | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
@@ -294,7 +295,7 @@ Aucun.
 | `/signalement` | `apps/web/src/app/(app)/signalement/page.tsx` | YES | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/signaler-contenu-illicite` | `apps/web/src/app/signaler-contenu-illicite/page.tsx` | NO | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/spogomi` | `apps/web/src/app/(app)/spogomi/page.tsx` | NO | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
-| `/spogomi/[eventSlug]` | `apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx` | NO | NO | — | /dashboard/spogomi | YES | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
+| `/spogomi/[eventSlug]` | `apps/web/src/app/(app)/spogomi/[eventSlug]/page.tsx` | NO | YES | — | /dashboard/spogomi | YES | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/spogomi/[eventSlug]/equipe` | `apps/web/src/app/(app)/spogomi/[eventSlug]/equipe/page.tsx` | NO | NO | — | — | YES | NONE_DEMONSTRATED | CURRENT_INDEX | UNKNOWN |
 | `/spogomi/[eventSlug]/espace` | `apps/web/src/app/(app)/spogomi/[eventSlug]/espace/page.tsx` | NO | NO | — | /spogomi/[eventSlug]/gestion | YES | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/spogomi/[eventSlug]/gestion` | `apps/web/src/app/(app)/spogomi/[eventSlug]/gestion/page.tsx` | NO | NO | — | — | YES | NONE_DEMONSTRATED | INDEX_SANS_FICHE | REDIRECT_ONLY |
@@ -302,6 +303,7 @@ Aucun.
 | `/spogomi/demonstration/cachan` | `apps/web/src/app/(app)/spogomi/demonstration/cachan/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | ORPHAN_CANDIDATE |
 | `/spogomi/mes-evenements` | `apps/web/src/app/(app)/spogomi/mes-evenements/page.tsx` | NO | NO | — | /dashboard/spogomi | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/spogomi/nouveau` | `apps/web/src/app/(app)/spogomi/nouveau/page.tsx` | NO | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
+| `/spogomi/reglements-documents` | `apps/web/src/app/(app)/spogomi/reglements-documents/page.tsx` | NO | YES | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 | `/sponsor-portal` | `apps/web/src/app/(app)/sponsor-portal/page.tsx` | YES | NO | — | — | NO | NONE_DEMONSTRATED | CURRENT_INDEX | REACHABLE |
 
 ## Taxonomie et limites
@@ -347,7 +349,7 @@ les sources SEO, ni les redirects, ni les baselines des contrôles qualité.
 | --- | --- | --- | --- |
 | `/sections/climate` | La rubrique est inscrite dans le registre des sections et servie par le routeur dynamique `/sections/[sectionId]`. La classification `ORPHAN_CANDIDATE` vient de l'analyse des références littérales et ne prouve pas l'absence de surface utilisateur. | `apps/web/src/lib/sections-registry/config.ts`; rendu des rubriques et `climate-section.tsx`, qui lit les actions approuvées. | Conserver la fiche et vérifier le lien du registre dans la revue de navigation ; pas de nouvelle entrée proposée. |
 | `/spogomi/assistance` | Ce n'est pas une route de découverte générale : l'API d'invitation construit le lien privé contextualisé avec `eventId` et `token`. L'absence de caller dans le rapport est un faux négatif dû à l'URL construite côté serveur. | `apps/web/src/app/(app)/spogomi/assistance/page.tsx`, `SpogomiIdentityAssistanceInvitation` et `apps/web/src/app/api/spogomi/events/[eventId]/identity-assistance/invitation/route.ts`. | Prévisualiser uniquement avec des fixtures synthétiques ; ne jamais publier ou réutiliser un vrai token d'invitation. |
-| `/spogomi/demonstration/cachan` | Page publique directe, sans caller produit démontré ; lecture seule d'un scénario et d'une clôture synthétiques, sans écriture métier. L'absence de point d'entrée est un constat de découverte, pas une preuve d'inutilité. | `apps/web/src/app/(app)/spogomi/demonstration/cachan/page.tsx`; `SpogomiCachan*`, `SpogomiPublicEventNavigation`, `getSpogomiCachanDemoScenario()` et `getSpogomiCachanDemoClosureProjection()`. | La page sert déjà de prévisualisation QA sans donnée réelle. `PLAN` : décider si le catalogue SPOGOMI doit proposer ce lien ; ne pas l'ajouter à la navigation avant décision. |
+| `/spogomi/demonstration/cachan` | Page publique directe, lecture seule d'un scénario et d'une clôture synthétiques, sans écriture métier. Le graphe statique ne résout pas la destination construite depuis la constante `SPOGOMI_CACHAN_DEMO_ROUTE`, ce qui crée un faux négatif sur l'entrée catalogue. | `apps/web/src/app/(app)/spogomi/page.tsx`; `apps/web/src/components/spogomi/spogomi-index-sections.tsx`; `apps/web/src/components/spogomi/spogomi-index-sections.test.tsx` vérifie le lien; la fiche route confirme le statut public et non officiel. | Entrée catalogue déjà livrée dans « Compétitions disponibles » et URL directe fonctionnelle. La route existe, son entrée utilisateur existe, et aucun nouveau lien/navigation n'est requis. |
 | CTA actions CleanMyMap de la carte Brigade Verte | Résolu : le CTA utilise `buildJoinActionHref()` et ouvre l'entrée runtime canonique `/sections/rejoindre-une-action`. | `apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx`; `apps/web/src/lib/sections/join-action-routes.ts`. | Test comportemental `gamification-brigade-verte-panel.test.tsx` vérifie le href rendu ; l'audit courant rapporte `INVARIANT_ERROR=0`. |
 
 ### Candidats audités
