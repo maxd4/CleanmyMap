@@ -23,6 +23,7 @@ const DOCUMENTED_ACCESS_MODES = [
   "auth-disabled-gate",
   "clerk-context",
   "protected",
+  "local-qa-only",
 ];
 
 const SECTION_PRESENTATION_TO_ACCESS = new Map([

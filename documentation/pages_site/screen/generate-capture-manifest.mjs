@@ -168,6 +168,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
   const publicRoute = entry.documentedAccessModes.includes("public-visible")
     || entry.documentedAccessModes.includes("clerk-context");
   const anonymousPreview = entry.route === "/preview/actions/new";
+  const localQaOnly = entry.documentedAccessModes.includes("local-qa-only");
   let profile = anonymousPreview ? "anonymous" : plan?.sessionProfile ?? (publicRoute ? "anonymous" : "benevole");
   let session = anonymousPreview ? "anonymous-required" : plan?.sessionRequirement ?? (publicRoute ? "anonymous-required" : "authenticated");
   let businessAuthorization = plan?.businessAuthorization ?? "none documented";
@@ -255,7 +256,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       sessionProfile: view.sessionProfile ?? profile,
       expectedQuery: query,
       expectedAnchor: url.hash,
-      expectedAccess: view.expectedAccess ?? (profile === "anonymous" ? "public" : profile === "admin" || profile === "max" ? "authorized role" : "authenticated"),
+      expectedAccess: view.expectedAccess ?? (localQaOnly ? "local QA launcher, explicit opt-in, loopback bind only" : profile === "anonymous" ? "public" : profile === "admin" || profile === "max" ? "authorized role" : "authenticated"),
       activeSubview: view.dom ?? null,
       actions: view.actions ?? [],
       businessRequirements: view.businessRequirements ?? [],
@@ -302,7 +303,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     sessionRequirement: session,
     businessAuthorization,
     accessScenarios: [
-      { sessionProfile: profile, expected: "documented page or view access", businessAuthorization },
+      { sessionProfile: profile, expected: localQaOnly ? "local QA launcher with CMM_QA_PREVIEWS=1, CMM_QA_BIND_HOST=127.0.0.1 and HOSTNAME=127.0.0.1; deployed and proxied requests denied" : "documented page or view access", businessAuthorization },
       ...(plan?.additionalAccessScenarios ?? []),
       ...(previewOnly
         ? [{ sessionProfile: "authenticated", expected: "conditional redirect to the active role's canonical parcours/profile; no autonomous page render", businessAuthorization }]
@@ -312,7 +313,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
         : []),
     ],
     fixture: {
-      environment: "local or explicitly approved non-production QA only",
+      environment: localQaOnly ? "local launcher only; CMM_QA_PREVIEWS=1; CMM_QA_BIND_HOST=127.0.0.1; HOSTNAME=127.0.0.1; deployed/proxied access refused" : "local or explicitly approved non-production QA only",
       dataPolicy: "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
       dynamicParams: Object.fromEntries(dynamicParams.map((name) => [name, knownValues[name] ?? null])),
       unresolvedQueryParams: urlViews.unresolvedQueryParams,

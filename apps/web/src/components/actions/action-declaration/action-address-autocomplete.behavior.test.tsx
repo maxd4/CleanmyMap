@@ -27,6 +27,7 @@ vi.mock("./action-address-autocomplete.model", async (importOriginal) => {
 });
 
 import { ActionAddressAutocomplete } from "./action-address-autocomplete";
+import { QaPreviewProvider } from "./qa-preview-context";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis, window: globalThis });
 
@@ -205,6 +206,37 @@ describe("ActionAddressAutocomplete free address behavior", () => {
     await act(async () => { input().props.onFocus(); vi.advanceTimersByTime(250); await Promise.resolve(); });
     expect(remoteMock.loadRemoteAddressSuggestionsWithStatus).toHaveBeenCalledTimes(1);
 
+    renderer.unmount();
+  });
+
+  it("keeps QA preview address and location entry local", async () => {
+    vi.useFakeTimers();
+    const getCurrentPosition = vi.fn();
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const onChange = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        <QaPreviewProvider value>
+          <ActionAddressAutocomplete id="qa-address" label="Adresse" placeholder="Adresse" value="" onChange={onChange} helperText="Suggestions" />
+        </QaPreviewProvider>,
+      );
+    });
+    const input = () => renderer.root.findByProps({ role: "combobox" });
+    await act(async () => {
+      input().props.onChange({ target: { value: "Adresse synthétique" } });
+      renderer.update(
+        <QaPreviewProvider value>
+          <ActionAddressAutocomplete id="qa-address" label="Adresse" placeholder="Adresse" value="Adresse synthétique" onChange={onChange} helperText="Suggestions" />
+        </QaPreviewProvider>,
+      );
+    });
+    await act(async () => { vi.advanceTimersByTime(300); await Promise.resolve(); });
+    const nearbyButton = renderer.root.findAllByType("button").find((button) => String(button.props.children).includes("lieux proches"));
+    await act(async () => { nearbyButton?.props.onClick(); });
+
+    expect(remoteMock.loadRemoteAddressSuggestionsWithStatus).not.toHaveBeenCalled();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
     renderer.unmount();
   });
 

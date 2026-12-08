@@ -16,9 +16,10 @@ type UseActionAddressAutocompleteProps = {
   value: string;
   onChange: (value: string, coordinates?: ActionLocationCoordinates | null) => void;
   countryCode?: CountryCode;
+  qaPreview?: boolean;
 };
 
-export function useActionAddressAutocomplete({ value, onChange, countryCode = DEFAULT_COUNTRY_CODE }: UseActionAddressAutocompleteProps) {
+export function useActionAddressAutocomplete({ value, onChange, countryCode = DEFAULT_COUNTRY_CODE, qaPreview = false }: UseActionAddressAutocompleteProps) {
   const listboxId = useId();
   const [suggestionsState, setSuggestionsState] = useState<{ key: string; items: GeoAddressSuggestion[] }>({
     key: "",
@@ -42,7 +43,7 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   const isReferenced = referencedKey === currentQueryKey;
   const hasVisibleSuggestions = isOpen && trimmedValue.length > 0 && !isReferenced;
   const shouldFetchRemote =
-    hasVisibleSuggestions &&
+    !qaPreview && hasVisibleSuggestions &&
     trimmedValue.length >= 3 &&
     !isReferenced &&
     parsedCoordinates === null;
@@ -226,6 +227,10 @@ export function useActionAddressAutocomplete({ value, onChange, countryCode = DE
   };
 
   const requestLocationBias = () => {
+    if (qaPreview) {
+      setLocationError("La géolocalisation est désactivée dans l’aperçu QA.");
+      return;
+    }
     setLocationError(null);
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setLocationError("La géolocalisation n’est pas disponible sur cet appareil.");

@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildCreateActionPayload, createInitialFormState } from "../payload";
 import { useActionDeclarationForm } from "./use-action-declaration-form";
 import { useActionDeclarationFormUpdates } from "./use-action-declaration-form-updates";
@@ -43,6 +43,39 @@ describe("useActionDeclarationForm public facade", () => {
     expect(markup).toContain('data-draft-banner="false"');
     expect(markup).toContain('data-handler-contract="true"');
     expect(markup).toContain("Action spontanée");
+  });
+
+  it("keeps QA preview read-only across storage and submission effects", async () => {
+    const storage = {
+      getItem: vi.fn(() => null),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    };
+    vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage, setTimeout, clearTimeout });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    let latest!: ReturnType<typeof useActionDeclarationForm>;
+    function QaProbe() {
+      latest = useActionDeclarationForm({
+        actorNameOptions: ["Fixture QA"],
+        defaultActorName: "Fixture QA",
+        isAuthenticated: false,
+        userMetadata: { userId: "synthetic-qa" },
+        qaPreview: true,
+      });
+      return null;
+    }
+
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(React.createElement(QaProbe)); });
+    await act(async () => { await latest.handleConfirmSubmit(); await latest.retryActionMediaUploads(); });
+
+    expect(storage.getItem).not.toHaveBeenCalled();
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.removeItem).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    renderer.unmount();
+    fetchSpy.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("invalidates a successful local validation when a business field changes", () => {

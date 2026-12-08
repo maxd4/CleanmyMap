@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { ActionLocationCoordinates } from "@/lib/actions/types";
 import type { CountryCode } from "@/lib/user-location-preference";
 import { useActionAddressAutocomplete } from "./hooks/use-action-address-autocomplete";
+import { useQaPreviewMode } from "./qa-preview-context";
 
 export type ActionAddressAutocompleteProps = {
   id: string;
@@ -43,7 +44,7 @@ export function ActionAddressAutocomplete({
   coordinates,
   appearance = "default",
 }: ActionAddressAutocompleteProps) {
-  const behavior = useActionAddressAutocomplete({ value, onChange, countryCode });
+  const behavior = useActionAddressAutocomplete({ value, onChange, countryCode, qaPreview: useQaPreviewMode() });
 
   return (
     <div className="cmm-field">

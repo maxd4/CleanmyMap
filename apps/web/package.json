@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "node ../../scripts/dev/dev-with-fallback-port.mjs",
+    "qa:preview": "node scripts/qa-preview.mjs",
+    "qa:preview:start": "node scripts/qa-preview.mjs --start",
     "build": "next build && node scripts/ensure-deterministic-routes-manifest.mjs --finalize && node scripts/upload-sentry-sourcemaps.mjs",
     "build:clean": "node ../../scripts/dev/clean-dev-cache.mjs && npm run build",
     "start": "next start",

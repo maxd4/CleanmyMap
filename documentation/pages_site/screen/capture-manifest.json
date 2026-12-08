@@ -13563,7 +13563,7 @@
       "ownerFiche": "./routes/08-systeme-utilitaires/preview-actions-new/preview-actions-new-README.md",
       "runtimeSource": "apps/web/src/app/preview/actions/new/page.tsx",
       "indexLine": 404,
-      "accessDescription": "`standalone`",
+      "accessDescription": "`standalone local-qa-only`",
       "classification": "AUTOMATED",
       "classificationReason": "canonical owner fiche is automatically capturable; Sommaire projection is navigation metadata only",
       "compatibilityRender": false,
@@ -13586,17 +13586,17 @@
       "accessScenarios": [
         {
           "sessionProfile": "anonymous",
-          "expected": "documented page or view access",
+          "expected": "local QA launcher with CMM_QA_PREVIEWS=1, CMM_QA_BIND_HOST=127.0.0.1 and HOSTNAME=127.0.0.1; deployed and proxied requests denied",
           "businessAuthorization": "none documented"
         }
       ],
       "fixture": {
-        "environment": "local or explicitly approved non-production QA only",
+        "environment": "local launcher only; CMM_QA_PREVIEWS=1; CMM_QA_BIND_HOST=127.0.0.1; HOSTNAME=127.0.0.1; deployed/proxied access refused",
         "dataPolicy": "synthetic or explicitly authorized fixtures; no real personal data, no production mutation",
         "dynamicParams": {},
         "unresolvedQueryParams": [],
         "unresolvedParams": [],
-        "provisionFrom": "owner fiche, runtime test fixture, and approved QA setup",
+        "provisionFrom": "owner fiche and its referenced contract/test fixtures",
         "businessRequirements": [],
         "status": "ready-for-authorized-view"
       },
@@ -13655,7 +13655,7 @@
           "sessionProfile": "anonymous",
           "expectedQuery": {},
           "expectedAnchor": "",
-          "expectedAccess": "public",
+          "expectedAccess": "local QA launcher, explicit opt-in, loopback bind only",
           "activeSubview": null,
           "actions": [],
           "businessRequirements": [],

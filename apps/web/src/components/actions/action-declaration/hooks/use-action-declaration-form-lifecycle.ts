@@ -16,6 +16,7 @@ type ActionDeclarationFormLifecycleParams = {
   actorNameOptions: string[];
   userId: string;
   initialActionId?: string | null;
+  qaPreview?: boolean;
   initialRecordType: "action";
   onBusinessDataChange?: () => void;
 };
@@ -25,6 +26,7 @@ export function useActionDeclarationFormLifecycle({
   actorNameOptions,
   userId,
   initialActionId,
+  qaPreview = false,
   initialRecordType,
   onBusinessDataChange,
 }: ActionDeclarationFormLifecycleParams) {
@@ -75,6 +77,7 @@ export function useActionDeclarationFormLifecycle({
   });
   const draft = useActionDeclarationDraft({
     initialActionId,
+    disableStorage: qaPreview,
     createCleanForm,
     setForm,
     setManualDrawingState,

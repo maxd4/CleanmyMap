@@ -14,4 +14,6 @@ export type ActionDeclarationFormProps = Pick<
   | "signUpHref"
 > & {
   onActionPersisted?: (actionId: string) => void;
+  /** Disables persistence, telemetry and submission for local QA. */
+  qaPreview?: boolean;
 };

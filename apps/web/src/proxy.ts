@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { getClerkRuntimeConfig } from "@/lib/clerk-session-config";
+import { isQaPreviewAllowed } from "@/lib/security/qa-preview-policy";
 import { isDevAuthBypassEnabled } from "@/lib/auth/dev-auth";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import {
@@ -131,6 +132,23 @@ function nextWithSeoHeaders(req: NextRequest): NextResponse {
         ? PUBLIC_ROBOTS_NOINDEX_VALUE
         : ROBOTS_NOINDEX_VALUE,
     );
+  }
+  return response;
+}
+
+function nextForQaPreview(req: NextRequest): NextResponse {
+  const response = nextWithSeoHeaders(req);
+  if (isQaPreviewAllowed(process.env, req.headers)) {
+    // The global report-only CSP posts violation data to Sentry. Local QA
+    // renders synthetic fixtures, so keep a report-only policy without its
+    // remote report-uri for this loopback-only surface.
+    response.headers.set(
+      "Content-Security-Policy-Report-Only",
+      "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+    );
+  }
+  if (shouldNoIndex(req.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", PUBLIC_ROBOTS_NOINDEX_VALUE);
   }
   return response;
 }
@@ -293,6 +311,9 @@ const clerkProxy = clerkMiddleware(
 );
 
 export async function proxy(req: NextRequest, evt: NextFetchEvent) {
+  if (req.nextUrl.pathname === "/preview/actions/new") {
+    return nextForQaPreview(req);
+  }
   const seoRedirect = getSeoHttpRedirectResponse(req);
   if (seoRedirect) {
     return seoRedirect;
@@ -322,6 +343,7 @@ export async function proxy(req: NextRequest, evt: NextFetchEvent) {
 export const config = {
   // Keep this literal: Next statically analyzes proxy matcher exports at build time.
   matcher: [
+    "/preview/actions/new",
     "/en",
     "/conditions-utilisation",
     "/community",

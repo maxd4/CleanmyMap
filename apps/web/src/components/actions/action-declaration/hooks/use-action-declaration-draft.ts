@@ -24,6 +24,7 @@ import type { ActionDrawing, ActionGeometrySource } from "@/lib/actions/types";
 
 type UseActionDeclarationDraftParams = {
   initialActionId?: string | null;
+  disableStorage?: boolean;
   createCleanForm: () => FormState;
   setForm: Dispatch<SetStateAction<FormState>>;
   setManualDrawingState: Dispatch<SetStateAction<ActionDrawing | null>>;
@@ -34,9 +35,11 @@ type UseActionDeclarationDraftParams = {
 };
 
 const EMPTY_DRAFT_LOAD_RESULT = { snapshot: null, readError: false } as const;
+const subscribeWithoutDraftStorage = () => () => undefined;
 
 export function useActionDeclarationDraft({
   initialActionId,
+  disableStorage = false,
   createCleanForm,
   setForm,
   setManualDrawingState,
@@ -46,8 +49,9 @@ export function useActionDeclarationDraft({
   onFormIdentityChange,
 }: UseActionDeclarationDraftParams) {
   const draftLoadResult = useSyncExternalStore(
-    subscribeToDraftChanges,
+    disableStorage ? subscribeWithoutDraftStorage : subscribeToDraftChanges,
     () => {
+      if (disableStorage) return EMPTY_DRAFT_LOAD_RESULT;
       if (initialActionId) {
         return EMPTY_DRAFT_LOAD_RESULT;
       }
@@ -66,7 +70,7 @@ export function useActionDeclarationDraft({
   const plannerHandoffConsumedRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (initialActionId || pendingDraft || plannerHandoffConsumedRef.current) {
+    if (disableStorage || initialActionId || pendingDraft || plannerHandoffConsumedRef.current) {
       return;
     }
     plannerHandoffConsumedRef.current = true;
@@ -77,7 +81,7 @@ export function useActionDeclarationDraft({
     onFormIdentityChange?.();
     setForm((current) => applyPlannerActionHandoffToForm(current, handoff));
     onBusinessDataChange?.();
-  }, [initialActionId, onBusinessDataChange, onFormIdentityChange, pendingDraft, setForm]);
+  }, [disableStorage, initialActionId, onBusinessDataChange, onFormIdentityChange, pendingDraft, setForm]);
 
   const handleResumeDraft = useCallback(() => {
     if (!pendingDraft) return;
@@ -103,14 +107,14 @@ export function useActionDeclarationDraft({
   ]);
 
   const handleIgnoreDraft = useCallback(() => {
-    clearDraft();
+    if (!disableStorage) clearDraft();
     setIsDraftResumed(false);
     setCreationRequestId(createActionCreationRequestId());
     onFormIdentityChange?.();
     setForm(createCleanForm());
     onBusinessDataChange?.();
     setHasAttemptedSubmit(false);
-  }, [createCleanForm, onBusinessDataChange, onFormIdentityChange, setForm, setHasAttemptedSubmit]);
+  }, [createCleanForm, disableStorage, onBusinessDataChange, onFormIdentityChange, setForm, setHasAttemptedSubmit]);
 
   const saveDraftIfAllowed = useCallback(
     (
@@ -118,11 +122,11 @@ export function useActionDeclarationDraft({
       draftGeometry?: ActionDeclarationDraftGeometry,
       shouldSave = true,
     ) => {
-      if ((!pendingDraft || isDraftResumed) && shouldSave) {
+      if (!disableStorage && (!pendingDraft || isDraftResumed) && shouldSave) {
         saveDraft(form, undefined, draftGeometry, null, creationRequestId);
       }
     },
-    [creationRequestId, isDraftResumed, pendingDraft],
+    [creationRequestId, disableStorage, isDraftResumed, pendingDraft],
   );
 
   return {

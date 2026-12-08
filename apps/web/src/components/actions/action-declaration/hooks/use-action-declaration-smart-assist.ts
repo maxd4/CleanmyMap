@@ -15,6 +15,7 @@ type UseSmartAssistParams = {
   setForm: SetFormState;
   visionEstimate: ActionVisionEstimate | null;
   onBusinessDataChange?: () => void;
+  qaPreview?: boolean;
 };
 
 export function useActionDeclarationSmartAssist({
@@ -22,6 +23,7 @@ export function useActionDeclarationSmartAssist({
   setForm,
   visionEstimate,
   onBusinessDataChange,
+  qaPreview = false,
 }: UseSmartAssistParams) {
   const [gpsStatus, setGpsStatus] = useState<GpsStatus>("idle");
   const [gpsMessage, setGpsMessage] = useState<string | null>(null);
@@ -45,6 +47,11 @@ export function useActionDeclarationSmartAssist({
   const wasteSuggestionSource = wasteSuggestion.source;
 
   function autofillGps() {
+    if (qaPreview) {
+      setGpsStatus("error");
+      setGpsMessage("La géolocalisation est désactivée dans l’aperçu QA.");
+      return;
+    }
     if (!canRequestGeolocation()) {
       setGpsStatus("error");
       setGpsMessage("La geolocalisation est bloquee sur cette page.");

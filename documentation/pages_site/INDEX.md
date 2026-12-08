@@ -55,7 +55,7 @@ distingue donc quatre axes indépendants :
 
 | Axe | Valeurs | Question traitée |
 | --- |---|---|
-| ACCESS | `PUBLIC`, `HYBRID`, `PRIVATE` | Qui peut lire la surface et quelles capacités restent protégées ? |
+| ACCESS | `PUBLIC`, `HYBRID`, `PRIVATE`, `LOCAL_QA` | Qui peut lire la surface et quelles capacités restent protégées ? `LOCAL_QA` exige un lanceur local à opt-in explicite lié à loopback. |
 | SEARCH | `INDEX`, `NOINDEX` | La page peut-elle être proposée dans les résultats de recherche ? |
 | DISCOVERY | `SITEMAP`, `INTERNAL_ONLY`, `REDIRECT` | Comment la route doit-elle être découverte ? |
 | CANONICAL | `SELF`, `TARGET`, `NONE` | Quelle URL porte le signal canonique ? |
@@ -108,7 +108,7 @@ Les capacités d'envoi, de modification, d'export et de consultation des
 données personnelles restent protégées sur les pages `HYBRID`. Une page
 hybride indexable ne rend donc pas ses données privées anonymement accessibles.
 
-### Pages accessibles sans session mais volontairement non indexées
+### Pages accessibles sans session ou en environnement QA local, volontairement non indexées
 
 | Route ou motif | ACCESS | SEARCH | DISCOVERY | CANONICAL |
 | --- |---|---|---|---|
@@ -117,7 +117,7 @@ hybride indexable ne rend donc pas ses données privées anonymement accessibles
 | /sign-in | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /sign-up | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /error/429 | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
-| /preview/actions/new | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /preview/actions/new | `LOCAL_QA` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /spogomi/demonstration/cachan | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `SELF` |
 | /spogomi/assistance | `HYBRID` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /docs/* | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
@@ -401,7 +401,7 @@ Note : aucune page canonique `/learn` n'est documentée dans l'état actuel. Le 
 | Route | Fiche | Accès | Source |
 |---|---|---|---|
 | `/error/429` | [Erreur 429](./routes/08-systeme-utilitaires/error-429/error-429-README.md) | `public-visible` | `apps/web/src/app/error/429/page.tsx` |
-| `/preview/actions/new` | [Prévisualisation QA du formulaire canonique](./routes/08-systeme-utilitaires/preview-actions-new/preview-actions-new-README.md) | `standalone` | `apps/web/src/app/preview/actions/new/page.tsx` |
+| `/preview/actions/new` | [Prévisualisation QA du formulaire canonique](./routes/08-systeme-utilitaires/preview-actions-new/preview-actions-new-README.md) | `standalone local-qa-only` | `apps/web/src/app/preview/actions/new/page.tsx` |
 | `/sections/[sectionId]` | pattern dynamique partagé — pas une page autonome | `dynamic` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
 Le pattern `/sections/[sectionId]` est un mécanisme de rendu partagé. Les

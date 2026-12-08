@@ -18,6 +18,7 @@ type ActionDeclarationExecutionStateParams = {
   userMetadata: ActionDeclarationUserMetadata;
   isCleanPlaceMode: boolean;
   onBusinessDataChange: () => void;
+  qaPreview?: boolean;
 };
 
 function useActionDeclarationFormExecutionState(
@@ -54,6 +55,7 @@ function useActionDeclarationFormExecutionState(
     setGpxError: lifecycle.setGpxError,
     onBusinessDataChange: params.onBusinessDataChange,
     saveDraftIfAllowed: lifecycle.draft.saveDraftIfAllowed,
+    qaPreview: params.qaPreview,
   });
 }
 
@@ -116,6 +118,7 @@ type UseActionDeclarationFormProps = {
   initialActionId?: string | null;
   linkedEventId?: string;
   initialRecordType?: "action";
+  qaPreview?: boolean;
 };
 
 export function useActionDeclarationForm({
@@ -126,6 +129,7 @@ export function useActionDeclarationForm({
   initialActionId = null,
   linkedEventId,
   initialRecordType = "action",
+  qaPreview = false,
 }: UseActionDeclarationFormProps) {
   const [declarationMode] = useState<"complete">("complete");
   const validationInvalidationRef = useRef<() => void>(() => undefined);
@@ -135,6 +139,7 @@ export function useActionDeclarationForm({
     actorNameOptions,
     userId: userMetadata.userId,
     initialActionId,
+    qaPreview,
     initialRecordType,
     onBusinessDataChange: invalidateValidation,
   });
@@ -166,6 +171,7 @@ export function useActionDeclarationForm({
     userMetadata,
     isCleanPlaceMode,
     onBusinessDataChange: invalidateValidation,
+    qaPreview,
   });
   useSubmissionValidationInvalidation(validationInvalidationRef, execution);
 
@@ -184,5 +190,11 @@ export function useActionDeclarationForm({
     resetSubmission: execution.submission.resetSubmission,
     onFormIdentityChange: markFormIdentityChange,
   });
-  return buildActionDeclarationFormResult({ lifecycle, media, geometry, execution, isCleanPlaceMode, resetForm });
+  const result = buildActionDeclarationFormResult({ lifecycle, media, geometry, execution, isCleanPlaceMode, resetForm });
+  if (!qaPreview) return result;
+  return {
+    ...result,
+    handleConfirmSubmit: async () => undefined,
+    retryActionMediaUploads: async () => undefined,
+  };
 }

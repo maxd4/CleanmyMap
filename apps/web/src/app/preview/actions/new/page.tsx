@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { ActionDeclarationForm } from "@/components/actions/action-declaration/form";
 import { CmmPageLayout, CmmSectionGroup } from "@/components/ui/cmm-section";
+import { isQaPreviewAllowed } from "@/lib/security/qa-preview-policy";
 
 export const metadata: Metadata = {
   title: "Aperçu du formulaire bénévole",
   description:
-    "Version publique de prévisualisation du formulaire bénévole, sans protection Clerk.",
+    "Aperçu QA local du formulaire bénévole, sans données réelles ni persistance.",
   robots: {
     index: false,
     follow: false,
   },
 };
 
-export default function PreviewActionsNewPage() {
+export default async function PreviewActionsNewPage() {
+  const requestHeaders = await headers();
+  if (!isQaPreviewAllowed(process.env, requestHeaders)) notFound();
   return (
     <CmmPageLayout>
       <CmmSectionGroup>
@@ -38,6 +43,7 @@ export default function PreviewActionsNewPage() {
         }}
         initialRecordType="action"
         isAuthenticated={false}
+        qaPreview
       />
       </CmmSectionGroup>
     </CmmPageLayout>

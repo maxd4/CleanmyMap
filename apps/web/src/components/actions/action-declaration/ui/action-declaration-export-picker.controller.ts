@@ -30,6 +30,7 @@ import {
   getOrderedActionDeclarationExportTargets,
   resolveActionDeclarationExportTarget,
 } from "./action-declaration-export-picker.model";
+import { useQaPreviewMode } from "../qa-preview-context";
 
 export type ActionDeclarationExportPickerControllerProps = {
   isOpen: boolean;
@@ -101,6 +102,7 @@ export function useActionDeclarationExportPickerController({
   form,
   actorName,
 }: ActionDeclarationExportPickerControllerProps): ActionDeclarationExportPickerController {
+  const qaPreview = useQaPreviewMode();
   const targets = useMemo(() => getActionDeclarationExportTargets(), []);
   const bundles = useMemo(() => getActionDeclarationExportBundles(), []);
   const isCompactViewport = useCompactViewport();
@@ -108,7 +110,7 @@ export function useActionDeclarationExportPickerController({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [history, setHistory] = useState<ActionDeclarationExportHistoryEntry[]>(() =>
-    readActionDeclarationExportHistory(),
+    qaPreview ? [] : readActionDeclarationExportHistory(),
   );
   const [activeBundleId, setActiveBundleId] = useState<ActionDeclarationExportBundleId>(
     getDefaultBundleId(isCompactViewport),
@@ -157,12 +159,13 @@ export function useActionDeclarationExportPickerController({
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
 
   useEffect(() => {
+    if (qaPreview) return;
     try {
       writeActionDeclarationExportHistory(history);
     } catch {
       // localStorage can be unavailable in private or restricted contexts.
     }
-  }, [history]);
+  }, [history, qaPreview]);
 
   function handleClose(): void {
     setStatus("idle");
@@ -188,6 +191,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleExport(target: ActionDeclarationExportTarget): Promise<void> {
+    if (qaPreview) return;
     setStatus("exporting-single");
     setErrorMessage(null);
 
@@ -230,6 +234,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleDownloadBundle(): Promise<void> {
+    if (qaPreview) return;
     setStatus("exporting-bundle");
     setErrorMessage(null);
 
@@ -279,6 +284,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleShareText(): Promise<void> {
+    if (qaPreview) return;
     setErrorMessage(null);
     setShareMessage(null);
 
@@ -305,6 +311,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleCopyLink(): Promise<void> {
+    if (qaPreview) return;
     setErrorMessage(null);
     setShareMessage(null);
 
@@ -325,6 +332,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleNativeShare(): Promise<void> {
+    if (qaPreview) return;
     setErrorMessage(null);
     setShareMessage(null);
 
@@ -355,6 +363,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   async function handleReplayHistoryEntry(entry: ActionDeclarationExportHistoryEntry): Promise<void> {
+    if (qaPreview) return;
     setStatus("exporting-single");
     setErrorMessage(null);
 

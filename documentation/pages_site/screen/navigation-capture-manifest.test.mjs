@@ -30,6 +30,11 @@ test("capture manifest keeps the Sommaire as navigation metadata and captures ev
   const pilotage = generated.routes.find(({ route }) => route === "/pilotage");
   assert.equal(pilotage?.classification, "AUTOMATED");
   assert.deepEqual(pilotage?.sommaireProfiles, ["coordinateur"]);
+
+  const qaPreview = generated.routes.find(({ route }) => route === "/preview/actions/new");
+  assert.equal(qaPreview?.sessionProfile, "anonymous");
+  assert.equal(qaPreview?.fixture.environment, "local launcher only; CMM_QA_PREVIEWS=1; CMM_QA_BIND_HOST=127.0.0.1; HOSTNAME=127.0.0.1; deployed/proxied access refused");
+  assert.equal(qaPreview?.captureViews[0]?.expectedAccess, "local QA launcher, explicit opt-in, loopback bind only");
 });
 
 test("Réglages stays in runtime family systeme while its owner fiche declares Accueil & Pilotage documentation family", () => {

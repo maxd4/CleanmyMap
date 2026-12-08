@@ -66,11 +66,13 @@ const POLLUTION_SCORE_REFERENCES_KEY = "action-pollution-score-references";
 
 export function ActionPollutionScoreReferencesProvider({
   children,
+  enabled = true,
 }: {
   children: ReactNode;
+  enabled?: boolean;
 }) {
   const { data, error: fetchError, isLoading, mutate } = useSWR<ActionPollutionScoreReferencePayload, unknown>(
-    POLLUTION_SCORE_REFERENCES_KEY,
+    enabled ? POLLUTION_SCORE_REFERENCES_KEY : null,
     fetchPollutionScoreReferences,
     {
       ...swrSupervisionOptions,

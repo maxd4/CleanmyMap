@@ -46,6 +46,7 @@ type ActionDeclarationFormExecutionParams = {
   setGpxError: (message: string | null) => void;
   onBusinessDataChange?: () => void;
   saveDraftIfAllowed: Parameters<typeof useActionDeclarationFormUpdates>[0]["saveDraftIfAllowed"];
+  qaPreview?: boolean;
 }
 
 export function useActionDeclarationFormExecution({
@@ -78,6 +79,7 @@ export function useActionDeclarationFormExecution({
   setGpxError,
   onBusinessDataChange,
   saveDraftIfAllowed,
+  qaPreview = false,
 }: ActionDeclarationFormExecutionParams) {
   const payload = useMemo(() => buildCreateActionPayload({
     form,
@@ -105,7 +107,7 @@ export function useActionDeclarationFormExecution({
     visionEstimate,
   }), [declarationMode, form, geometry.hasValidDrawing, photoAssets, visionEstimate]);
 
-  const smartAssist = useActionDeclarationSmartAssist({ form, setForm, visionEstimate, onBusinessDataChange });
+  const smartAssist = useActionDeclarationSmartAssist({ form, setForm, visionEstimate, onBusinessDataChange, qaPreview });
   const submission = useActionDeclarationSubmission({
     form,
     declarationMode,
@@ -148,7 +150,7 @@ export function useActionDeclarationFormExecution({
     setHasAttemptedSubmit,
     saveDraftIfAllowed,
     shouldSaveDraft: submission.submissionState !== "success",
-    trackFormStart: submission.trackFormStart,
+    trackFormStart: qaPreview ? () => undefined : submission.trackFormStart,
   });
 
   return { payload, dataQuality, smartAssist, submission, updates };
