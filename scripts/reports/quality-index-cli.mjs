@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { assertSafeExternalPath } from "../ci/safe-paths.mjs";
+import { readQualityIndexInput } from "./quality-index-stream-reader.mjs";
 
 function option(args, name) {
   const prefix = `--${name}=`;
@@ -45,7 +46,7 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
       if (!indexPath || !buildZones) throw new Error("Usage: npm run report:quality-index -- --zones --index=<quality-index.json> [--runtime=web|mobile] [--domain=<domain>] [--subdomain=<name>] [--zone=<id>] [--json]");
       const inputRoot = process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : process.cwd();
       const safeIndexPath = assertSafeExternalPath(path.isAbsolute(indexPath) ? indexPath : path.resolve(inputRoot, indexPath), { label: "quality index" });
-      const index = JSON.parse(fs.readFileSync(safeIndexPath, "utf8"));
+      const index = readQualityIndexInput(safeIndexPath);
       const filters = { runtime: option(args, "runtime"), domain: option(args, "domain"), subdomain: option(args, "subdomain"), zone: option(args, "zone") };
       const catalog = index.kind === "cleanmymap-coverage-zone-catalog"
         ? filterCatalog(index, filters)
