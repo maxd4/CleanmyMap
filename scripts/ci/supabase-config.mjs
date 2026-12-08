@@ -39,6 +39,56 @@ export function disableSupabaseMigrationsAndSeed(configText) {
   );
 }
 
+export function clerkDomainFromDevelopmentPublishableKey(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("pk_test_")) {
+    throw new Error("ephemeral Supabase Clerk domain requires a Development publishable key");
+  }
+  const encoded = raw.slice("pk_test_".length).replace(/\$$/u, "");
+  if (!encoded || !/^[A-Za-z0-9_=-]+$/u.test(encoded)) {
+    throw new Error("Development publishable key does not encode a Clerk domain");
+  }
+  let decoded;
+  try {
+    decoded = Buffer.from(encoded, "base64url").toString("utf8").replace(/\$$/u, "");
+  } catch {
+    throw new Error("Development publishable key does not encode a Clerk domain");
+  }
+  let domain;
+  try {
+    const parsed = new URL(decoded.includes("://") ? decoded : `https://${decoded}`);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) {
+      throw new Error("invalid Clerk domain");
+    }
+    domain = parsed.hostname.toLowerCase();
+  } catch {
+    throw new Error("Development publishable key does not encode a valid Clerk domain");
+  }
+  if (!domain.includes(".") || domain === "localhost" || /^\d{1,3}(?:\.\d{1,3}){3}$/u.test(domain)) {
+    throw new Error("Development publishable key does not encode a public Clerk domain");
+  }
+  return domain;
+}
+
+export function configureEphemeralClerkDomain(configText, developmentPublishableKey) {
+  if (!developmentPublishableKey) return String(configText);
+  const domain = clerkDomainFromDevelopmentPublishableKey(developmentPublishableKey);
+  const source = String(configText);
+  const section = "auth.third_party.clerk";
+  const sectionPattern = new RegExp(`^\\[${section.replaceAll(".", "\\.")}\\]$`, "gm");
+  const headers = [...source.matchAll(sectionPattern)];
+  if (headers.length !== 1) throw new Error(`canonical Supabase config must contain exactly one [${section}] section`);
+  const start = headers[0].index + headers[0][0].length;
+  const next = /^\[/gmu;
+  next.lastIndex = start;
+  const end = next.exec(source)?.index ?? source.length;
+  const body = source.slice(start, end);
+  const domainPattern = /^[ \t]*domain[ \t]*=[ \t]*"[^"]*"[ \t]*\r?$/gmu;
+  const domains = [...body.matchAll(domainPattern)];
+  if (domains.length !== 1) throw new Error(`canonical Supabase config must contain exactly one domain in [${section}]`);
+  const updated = body.replace(domainPattern, `domain = "${domain}"`);
+  return `${source.slice(0, start)}${updated}${source.slice(end)}`;
+}
+
 async function main() {
   const sourceConfig = argument("source-config");
   const targetConfig = argument("target-config");
@@ -47,7 +97,10 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const config = disableSupabaseMigrationsAndSeed(await readFile(sourceConfig, "utf8"));
+  const config = configureEphemeralClerkDomain(
+    disableSupabaseMigrationsAndSeed(await readFile(sourceConfig, "utf8")),
+    process.env.CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY,
+  );
   await mkdir(dirname(targetConfig), { recursive: true });
   await writeFile(targetConfig, config, "utf8");
 }

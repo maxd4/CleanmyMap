@@ -74,6 +74,7 @@ mkdir -p "$bootstrap_workdir/supabase"
 node "$root/scripts/ci/supabase-config.mjs" \
   --source-config="$workdir/supabase/config.toml" \
   --target-config="$bootstrap_workdir/supabase/config.toml"
+unset CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY
 start_started_at="$(date +%s)"
 setsid bash -c 'docker events --since "$1" --filter type=container --format "{{json .}}" 2>/dev/null | node "$2/scripts/ci/capture-bounded-log.mjs" "$3" 4194304' _ "$start_started_at" "$root" "$events_file" &
 events_pid=$!
