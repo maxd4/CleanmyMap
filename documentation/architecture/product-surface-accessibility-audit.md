@@ -3,8 +3,8 @@
 <!-- PRODUCT_SURFACE_AUDIT:GENERATED:BEGIN -->
 ## En-tête
 
-`AUDIT_REF=6ecae11cb7080438ffe0ff10fdf6d3f3f5fab5d5`
-`AUDIT_GENERATED_AT=2026-12-08T00:21:48.448Z`
+`AUDIT_REF=07077ee74ed065b560f1af24d5ccf7fb5c5a7809`
+`AUDIT_GENERATED_AT=2026-12-08T00:27:13.296Z`
 `AUDIT_STATUS=CURRENT_AT_GENERATION`
 
 Commande :
@@ -343,7 +343,7 @@ actualiser ce fichier généré.
 Ces décisions complètent le snapshot machine ci-dessus. Elles ne modifient ni
 les sources SEO, ni les redirects, ni les baselines des contrôles qualité.
 
-### Réconciliation des constats au SHA `446b1b584`
+### Réconciliation des constats runtime au SHA `6ecae11cb7080438ffe0ff10fdf6d3f3f5fab5d5`
 
 | ÉLÉMENT | CONSTAT CURRENT | OWNER / DÉPENDANCES | QA / PLAN |
 | --- | --- | --- | --- |
@@ -356,11 +356,14 @@ les sources SEO, ni les redirects, ni les baselines des contrôles qualité.
 
 | ROUTE | REACHABILITY_STATUS | DECISION | RATIONALE | MAIN_ENTRY_POINT | NEXT_ACTION |
 | --- | --- | --- | --- | --- | --- |
+| /actions/invite/[token] | PRIVATE_INVITATION_DEEP_LINK | KEEP | Fonctionnalité présente : l’organisateur crée le lien opaque depuis le workflow de partage privé ; le destinataire ouvre la route et les mutations restent authentifiées et validées côté serveur. | Workspace de l’action → création du lien privé → `/actions/invite/<token>` | Conserver le parcours par invitation ; ne jamais ajouter le token à une entrée publique ou au sitemap. |
+| /admin/godmode | PROTECTED_TOOL | KEEP | Outil `max` existant ; l’analyse statique manque ses href construits depuis `ADMIN_GODMODE_ROUTE`. Les tests de `AdminMaxTools` et des CTA de profil confirment l’entrée soumise au contrôle de rôle. | `/admin` (AdminMaxTools) ou CTA du profil `max` | Conserver AuthZ `max-only` et les entrées réservées. |
+| /error/429 | INTERNAL_OR_QA | KEEP | Route système réelle, publique et noindex. Aucun caller runtime actuel n’est démontré dans les sources relues ; cette absence d’entrée ne signifie pas que la page ou une fonctionnalité de limitation est absente. | Accès direct à la page d’état ; aucun caller prouvé | Ne pas ajouter au ruban ni au sitemap ; rattacher un caller seulement s’il existe. |
+| /parcours | DIRECT_WORKFLOW | KEEP | Route existante : aperçu public verrouillé, puis validation du rôle actif et redirection vers le profil canonique. Aucun CTA interne stable n’a été démontré ; l’URL reste un workflow direct. | Accès direct `/parcours` | Conserver la fiche et les états d’accès ; ne pas conclure à une fonctionnalité absente. |
+| /parcours/[profile] | VALIDATED_DYNAMIC_WORKFLOW | KEEP | Pattern dynamique existant ; `/parcours` construit sa cible avec `buildParcoursRoute(profile)`, puis la page revalide le profil actif avant de rediriger vers `/profil/[profile]`. | `/parcours` → `buildParcoursRoute(profile)` | Conserver la validation serveur et le parcours de repli. |
+| /spogomi/[eventSlug]/equipe | PARTNER_SESSION_DEEP_LINK | KEEP | Formulaire existant par équipe ; son lien est généré par `SpogomiTeamAccessLinks` via l’API dédiée, opaque, limité à l’événement/équipe, expirant et révocable. L’absence de lien générique est intentionnelle. | Espace organisateur → lien de saisie d’une équipe | Garder `NOINDEX` et le contrôle de session partenaire. |
 | /sections/trash-spotter | REACHABLE | ADD_ENTRY_POINT | Surface réelle de consultation : registre, renderer, hook de données, tests et fiche canonique concordent. Elle ne crée pas d’observation et ne doit pas rejoindre le ruban principal ; son absence de consumer était un défaut de découverte, corrigé par le CTA contextuel de /signalement. | /signalement → « Consulter les signalements » | Mesurer l’usage du CTA ; conserver la surface en monitoring secondaire. |
-| /error/429 | INTERNAL_OR_QA | KEEP | Page d’état système destinée à être appelée par la gestion d’erreur, pas à être découverte par navigation. NOINDEX/INTERNAL_ONLY est cohérent avec son rôle. | Gestion d’erreur / limite de débit | Aucun. |
 | /missions/[id] | DEEP_LINK_ONLY | DOCUMENT_AS_DEEP_LINK | Route dynamique protégée de workflow ; les invitations et partages d’événements construisent des URLs /missions/<id>. L’absence d’entrée primaire est intentionnelle. | Partage ou invitation d’une mission | Conserver la fiche et vérifier périodiquement les callers de génération d’URL. |
-| /parcours | UNKNOWN | KEEP | Entrée de workflow authentifié qui affiche un aperçu puis redirige vers le profil actif ; l’absence de href littéral vient de la construction de route et ne prouve pas un abandon. | Parcours d’accueil / accès direct authentifié | Ajouter une preuve de consumer dynamique au prochain enrichissement de l’audit. |
-| /parcours/[profile] | UNKNOWN | KEEP | Variante paramétrée du même workflow ; elle valide le profil actif et redirige vers la surface de profil canonique. | /parcours | Aucun changement de navigation. |
 | /profil/[profile] | UNKNOWN | KEEP | Surface de profil réelle, consommée par les builders de routes et le dashboard ; le pattern dynamique ne doit pas être traité comme orphelin. | Dashboard / sélection de profil | Ajouter une preuve de consumer dynamique au générateur si elle reste nécessaire. |
 | /profil/impact | SECONDARY_NAV | KEEP | Carte d’impact personnelle protégée, distincte des rapports collectifs ; le bloc « Progression & badges » du profil actif expose désormais un CTA contextuel dédié. | /profil/[profile] → « Progression & badges » → « Voir ma carte d’impact » | Conserver le CTA unique et vérifier périodiquement son usage. |
 | /reglages | SECONDARY_NAV | KEEP | Surface protégée canonique des préférences et paramètres de compte : contrôles de langue/mode d’affichage, nom affiché, localisation, confidentialité et demande de suppression. Les surfaces profil et dashboard exposent désormais un CTA vers cette page ; les notifications restent sur /dashboard#notifications. | /profil/[profile] ou /dashboard → « Ouvrir les réglages » | Conserver les deux CTA secondaires et le workflow de localisation compatible. |
