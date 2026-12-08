@@ -354,7 +354,10 @@ function addMaintainability(report, files, domains, complexityReport) {
         thresholdTarget: cognitive.thresholdTarget ?? null,
       } : null),
     };
-    if (file) file.maintainability.controlFlowProfiles.push({ ...profile, relation });
+    if (file) {
+      const { decisionLocations: _locations, decisionSubtrees: _subtrees, ...compactProfile } = profile;
+      file.maintainability.controlFlowProfiles.push({ ...compactProfile, relation });
+    }
   }
   for (const status of report.controlFlowStatuses ?? []) {
     const file = ensureFile(files, status.path);
@@ -795,7 +798,23 @@ function addDocumentation(report, files, domains) {
 
 function attachArchitectureFile(architectureFile, domainIdsByName, files) {
   const file = ensureFile(files, architectureFile.path);
-  file.architecture = architectureFile;
+  file.architecture = {
+    path: architectureFile.path,
+    domain: architectureFile.domain,
+    layer: architectureFile.layer,
+    effectiveLayer: architectureFile.effectiveLayer,
+    sourceKind: architectureFile.sourceKind,
+    clientEntry: architectureFile.clientEntry,
+    clientReachable: architectureFile.clientReachable,
+    serverBoundary: architectureFile.serverBoundary,
+    publicFacade: architectureFile.publicFacade,
+    facadeOwner: architectureFile.facadeOwner,
+    metrics: architectureFile.metrics,
+    findings: {
+      boundaryViolations: architectureFile.findings?.boundaryViolations ?? { state: "NONE", detail: "", items: [] },
+      unresolvedInternal: architectureFile.findings?.unresolvedInternal ?? { state: "NONE", detail: "", items: [] },
+    },
+  };
   file.functionalDomains.add(domainIdsByName.get(architectureFile.domain) ?? `${QUALITY_ARCHITECTURE_DOMAIN_PREFIX}${architectureFile.domain}`);
 }
 
@@ -840,12 +859,15 @@ const FUNCTIONAL_ARCHITECTURE_RELATION_CATEGORIES = Object.freeze([
 ]);
 
 function architectureRelationReference(category, relation) {
+  if (typeof relation === "string") return { id: relation, category };
   const id = relation?.id ?? stableId(`architecture:${category}`, relation);
   return { id, category };
 }
 
-function attachFunctionalDomainFindings(files, domains) {
+function attachFunctionalDomainFindings(files, domains, architectureProjection) {
+  const architectureByFile = new Map((architectureProjection?.files ?? []).map((entry) => [normalizePath(entry.path), entry]));
   for (const file of files.values()) {
+    const architectureFile = architectureByFile.get(file.path) ?? file.architecture;
     for (const domainId of file.functionalDomains) {
       const domain = domains.get(domainId);
       if (!domain) continue;
@@ -874,7 +896,8 @@ function attachFunctionalDomainFindings(files, domains) {
       }
 
       for (const category of FUNCTIONAL_ARCHITECTURE_RELATION_CATEGORIES) {
-        for (const relation of file.architecture?.findings?.[category]?.items ?? []) {
+        const items = architectureFile?.findings?.[category]?.items ?? file.architecture?.findings?.[category]?.items ?? [];
+        for (const relation of items) {
           const reference = architectureRelationReference(category, relation);
           domain.informativeRelationIds.add(reference.id);
           domain.informativeRelationReferences.set(`${reference.id}:${file.path}`, {
@@ -1092,7 +1115,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   const cycles = addCycles(run.reports.cycles, files, auditCategories, candidateGroups);
   const documentation = addDocumentation(run.documentation, files, documentationDomains);
   addArchitecture(architectureProjection, files, functionalDomains);
-  attachFunctionalDomainFindings(files, functionalDomains);
+  attachFunctionalDomainFindings(files, functionalDomains, architectureProjection);
   const reports = { ...run.reports, documentation: run.documentation };
   const finalFiles = finalizeFiles(files, reports, architectureProjection);
   const finalAuditCategories = finalizeAuditCategories(auditCategories);

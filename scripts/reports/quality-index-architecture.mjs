@@ -51,11 +51,18 @@ function architectureBucket(edge) {
   return edge.kind === "type-only" ? "typeOnly" : "runtime";
 }
 
+export function resolveArchitectureEdge(architecture, edgeOrId) {
+  if (typeof edgeOrId === "string") return architecture?.edges?.[edgeOrId] ?? null;
+  return edgeOrId ?? null;
+}
+
 function relationsByFile(graph, boundary) {
+  const edgesById = new Map();
   const outgoing = new Map((graph.nodes ?? []).map((node) => [node.path, []]));
   const incoming = new Map((graph.nodes ?? []).map((node) => [node.path, []]));
   for (const edge of graph.edges ?? []) {
     const serialized = serializeArchitectureEdge(edge);
+    if (!edgesById.has(serialized.id)) edgesById.set(serialized.id, serialized);
     outgoing.get(edge.from)?.push(serialized);
     incoming.get(edge.to)?.push(serialized);
   }
@@ -82,7 +89,7 @@ function relationsByFile(graph, boundary) {
     boundaryByFile.set(violation.from, values);
   }
   for (const values of boundaryByFile.values()) values.sort((left, right) => left.signature.localeCompare(right.signature));
-  return { outgoing, incoming, unresolvedByFile, boundaryByFile };
+  return { edgesById, outgoing, incoming, unresolvedByFile, boundaryByFile };
 }
 
 function architectureFile(node, relations) {
@@ -91,6 +98,10 @@ function architectureFile(node, relations) {
   const countByBucket = (items) => Object.fromEntries(["runtime", "typeOnly", "tests"].map((bucket) => [bucket, items.filter((edge) => architectureBucket(edge) === bucket).length]));
   const crossDomainImports = dependencies.filter((edge) => edge.crossDomain);
   const layerCrossings = dependencies.filter((edge) => edge.fromLayer !== edge.toLayer || edge.fromEffectiveLayer !== edge.toEffectiveLayer);
+  const dependencyIds = dependencies.map((edge) => edge.id);
+  const dependentIds = dependents.map((edge) => edge.id);
+  const crossDomainIds = crossDomainImports.map((edge) => edge.id);
+  const layerCrossingIds = layerCrossings.map((edge) => edge.id);
   const boundaryFindings = relations.boundaryByFile.get(node.path) ?? [];
   const unresolved = relations.unresolvedByFile.get(node.path) ?? [];
   return {
@@ -105,10 +116,15 @@ function architectureFile(node, relations) {
     publicFacade: node.publicFacade,
     facadeOwner: node.facadeOwner,
     metrics: { fanIn: countByBucket(dependents), fanOut: countByBucket(dependencies), totalFanIn: dependents.length, totalFanOut: dependencies.length },
-    relations: { dependencies, dependents, crossDomainImports, layerCrossings },
+    relations: {
+      dependencies: dependencyIds,
+      dependents: dependentIds,
+      crossDomainImports: crossDomainIds,
+      layerCrossings: layerCrossingIds,
+    },
     findings: {
-      crossDomainImports: state(crossDomainImports.length > 0 ? "PRESENT" : "NONE", "imports sortants vers un autre domaine", crossDomainImports),
-      layerCrossings: state(layerCrossings.length > 0 ? "PRESENT" : "NONE", "imports sortants traversant une couche", layerCrossings),
+      crossDomainImports: state(crossDomainIds.length > 0 ? "PRESENT" : "NONE", "imports sortants vers un autre domaine", crossDomainIds),
+      layerCrossings: state(layerCrossingIds.length > 0 ? "PRESENT" : "NONE", "imports sortants traversant une couche", layerCrossingIds),
       boundaryViolations: state(boundaryFindings.length > 0 ? "PRESENT" : "NONE", "règles de frontière architecturale explicites", boundaryFindings),
       unresolvedInternal: state(unresolved.length > 0 ? "PRESENT" : "NONE", "imports internes non résolus", unresolved),
     },
@@ -145,13 +161,16 @@ export function buildArchitectureCouplingProjection({ graph, boundary = null, er
     return { state: "NOT_MEASURED", detail: error?.message ?? "graphe d'import architectural absent", error: error ? { name: error.name, message: error.message, code: error.code ?? null } : null, files: [], domains: [], boundary: { state: "NOT_MEASURED", blocking: [], current: [] } };
   }
   const relations = relationsByFile(graph, boundary);
+  const edges = Object.fromEntries([...relations.edgesById.entries()].sort(([left], [right]) => left.localeCompare(right)));
   const files = (graph.nodes ?? []).map((node) => architectureFile(node, relations)).sort((left, right) => left.path.localeCompare(right.path));
   const blocking = [...(boundary?.newViolations ?? []), ...(boundary?.reintroduced ?? [])].sort((left, right) => left.signature.localeCompare(right.signature));
   return {
+    schemaVersion: 2,
     state: "PRESENT",
     gitSha: graph.gitSha,
     provenance: graph.provenance,
     graphSummary: graph.summary,
+    edges,
     files,
     domains: architectureDomains(graph, files),
     boundary: { state: boundary ? "PRESENT" : "NOT_MEASURED", status: boundary?.status ?? "NOT_MEASURED", blocking, current: boundary?.currentViolations ?? [], new: boundary?.newViolations ?? [], reintroduced: boundary?.reintroduced ?? [], stale: boundary?.staleExceptions ?? [], invalid: boundary?.invalidExceptions ?? [], blockingStatus: blocking.length > 0 ? "FAIL" : "PASS" },

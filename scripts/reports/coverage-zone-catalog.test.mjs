@@ -93,3 +93,29 @@ test("préserve l'état de preuve périmée, les déficits critiques par fichier
   assert.equal(result.zones[0].state, "STALE_EVIDENCE");
   assert.ok(result.zones[0].criticalDeficits.some((entry) => entry.path === target.path));
 });
+
+test("résout de façon équivalente les arêtes normalisées v10 (edges + IDs) et les index v9 (objets inline)", () => {
+  const legacy = indexFixture();
+  const normalized = indexFixture();
+  const e1 = { id: "edge:1", from: "apps/web/src/components/actions/map.tsx", to: "apps/web/src/lib/shared/cache.ts", crossDomain: true, sourceKind: "runtime", fromDomain: "components/actions" };
+  const e2 = { id: "edge:2", from: "apps/web/src/components/actions/map.test.tsx", to: "apps/web/src/components/actions/map.tsx", sourceKind: "test", fromDomain: "components/actions" };
+  const e3 = { id: "edge:3", from: "apps/web/src/components/actions/map.test.tsx", to: "apps/web/src/lib/actions/map.ts", sourceKind: "test", fromDomain: "components/actions" };
+  const e4 = { id: "edge:4", from: "apps/web/src/lib/actions/map.ts", to: "apps/web/src/lib/shared/cache.ts", crossDomain: true, sourceKind: "runtime", fromDomain: "lib/actions" };
+  normalized.schemaVersion = 10;
+  normalized.architecture.schemaVersion = 2;
+  normalized.architecture.edges = { [e1.id]: e1, [e2.id]: e2, [e3.id]: e3, [e4.id]: e4 };
+  normalized.architecture.files.push(
+    { path: "apps/web/src/components/actions/map.tsx", domain: "actions/map", relations: { dependencies: [e1.id], dependents: [e2.id] } },
+    { path: "apps/web/src/lib/actions/map.ts", domain: "lib/actions", relations: { dependencies: [], dependents: [e3.id] } },
+  );
+  normalized.architecture.files[0].relations.dependents = [e1.id, e4.id];
+  for (const entry of normalized.files) {
+    delete entry.architecture.relations;
+  }
+
+  const legacyCatalog = buildCoverageZoneCatalog(legacy, { runtime: "web" });
+  const normalizedCatalog = buildCoverageZoneCatalog(normalized, { runtime: "web" });
+  assert.deepEqual(normalizedCatalog.summary, legacyCatalog.summary);
+  assert.deepEqual(normalizedCatalog.zones.map((z) => ({ id: z.id, sharedDependencies: z.sharedDependencies, tests: z.files.map((f) => f.tests) })), legacyCatalog.zones.map((z) => ({ id: z.id, sharedDependencies: z.sharedDependencies, tests: z.files.map((f) => f.tests) })));
+  assert.deepEqual(normalizedCatalog.contractGroups, legacyCatalog.contractGroups);
+});

@@ -15,6 +15,7 @@ import {
   readOfflineQualityRun,
 } from "./quality-file-index.mjs";
 import { createAuditPaths, listFlatQualityProjectionArtifacts } from "../audits/quality-audit-storage.mjs";
+import { resolveArchitectureEdge } from "./quality-index-architecture.mjs";
 import { stableId } from "./quality-index-primitives.mjs";
 
 const sha = "c".repeat(40);
@@ -528,7 +529,7 @@ test("conserve l'identité du run et un ordre décisionnel reproductible", () =>
   const first = buildQualityFileIndex({ run, mode: "ALL" });
   const second = buildQualityFileIndex({ run, mode: "ALL" });
 
-  assert.equal(first.schemaVersion, 9);
+  assert.equal(first.schemaVersion, 10);
   assert.equal(first.triage.decision.source.auditedHead, sha);
   assert.equal(first.triage.decision.source.runId, runId);
   assert.deepEqual(first.triage.decision, second.triage.decision);
@@ -1118,7 +1119,9 @@ test("projette les hotspots par fichier et la testabilité par domaine sans inve
   const indexedA = index.files.find((file) => file.path === fileA);
 
   assert.equal(indexedA.metrics.hotspots.state, "PRESENT");
-  assert.equal(indexedA.metrics.hotspots.items[0].currentMetrics.cyclomaticComplexity.length, 1);
+  assert.equal(indexedA.metrics.hotspots.items[0].currentMetrics.state, "REFERENCED");
+  assert.equal(indexedA.metrics.hotspots.items[0].currentMetrics.counts.cyclomaticComplexity, 1);
+  assert.equal(indexedA.metrics.complexity.items.filter((metric) => metric.metric === "complexity").length, 1);
   assert.ok(indexedA.metrics.hotspots.items[0].debtAccumulation.categories.includes("complexity"));
   assert.equal(indexedA.findings.hotspots.state, "PRESENT");
   assert.equal(index.audits.testability.measuredDomains, 1);
@@ -1229,7 +1232,7 @@ test("projette le couplage architectural par fichier et domaine sans confondre l
   assert.deepEqual(entry.metrics.fanOut, { runtime: 2, typeOnly: 0, tests: 0 });
   assert.deepEqual(entry.metrics.fanIn, { runtime: 0, typeOnly: 0, tests: 0 });
   assert.deepEqual(testFile.metrics.fanOut, { runtime: 0, typeOnly: 0, tests: 1 });
-  assert.equal(entry.relations.dependencies.find((relation) => relation.to.endsWith("supabase/adapter.ts"))?.specifier, "./adapter");
+  assert.equal(entry.relations.dependencies.map((id) => resolveArchitectureEdge(architecture, id)).find((relation) => relation.to.endsWith("supabase/adapter.ts"))?.specifier, "./adapter");
   assert.equal(entry.findings.boundaryViolations.state, "PRESENT");
   assert.equal(entry.findings.unresolvedInternal.state, "PRESENT");
   assert.equal(architecture.boundary.blockingStatus, "FAIL");

@@ -201,7 +201,7 @@ function readArchitectureForZones(cursor) {
         });
       });
       architecture.files = nonArray !== undefined ? nonArray : files;
-    } else if (key === "state" || key === "gitSha" || key === "provenance" || key === "graphSummary" || key === "domains") {
+    } else if (key === "edges" || key === "state" || key === "gitSha" || key === "provenance" || key === "graphSummary" || key === "domains") {
       architecture[key] = readJsonValue(cursor);
     } else {
       skipJsonValue(cursor);

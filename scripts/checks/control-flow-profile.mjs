@@ -69,7 +69,7 @@ function visitDecisions(functionNode) {
   return decisions;
 }
 
-function summarizeDecisions(decisions, sourceFile) {
+function summarizeDecisions(decisions, sourceFile, { includeLocations = true } = {}) {
   const byKind = Object.fromEntries([...new Set(decisions.map((decision) => decision.kind))]
     .sort((left, right) => left.localeCompare(right))
     .map((kind) => [kind, decisions.filter((decision) => decision.kind === kind).length]));
@@ -78,7 +78,9 @@ function summarizeDecisions(decisions, sourceFile) {
     maxDecisionNestingDepth: decisions.reduce((max, decision) => Math.max(max, decision.decisionDepth), 0),
     nestedDecisionCount: decisions.filter((decision) => decision.decisionDepth > 1).length,
     decisionKinds: byKind,
-    locations: decisions.map(({ node, kind, decisionDepth }) => ({ kind, depth: decisionDepth, ...location(node, sourceFile) })),
+    ...(includeLocations
+      ? { locations: decisions.map(({ node, kind, decisionDepth }) => ({ kind, depth: decisionDepth, ...location(node, sourceFile) })) }
+      : {}),
   };
 }
 
@@ -88,7 +90,7 @@ function subtreeProfile(statement, index, decisions, sourceFile) {
     index,
     kind: syntaxKindName(statement),
     ...location(statement, sourceFile),
-    ...summarizeDecisions(local, sourceFile),
+    ...summarizeDecisions(local, sourceFile, { includeLocations: false }),
   };
 }
 

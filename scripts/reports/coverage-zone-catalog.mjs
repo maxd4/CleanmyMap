@@ -1,4 +1,5 @@
 import { COVERAGE_ENFORCEMENT_POLICY, COVERAGE_RISK_FAMILIES, classifyCoverageFile, isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { resolveArchitectureEdge } from "./quality-index-architecture.mjs";
 
 const METRICS = Object.freeze(["statements", "branches", "functions", "lines"]);
 const RUNTIME_PREFIXES = Object.freeze({ web: "apps/web/", mobile: "apps/mobile/" });
@@ -73,6 +74,8 @@ function statusFor(file, candidateSha) {
 }
 
 function zoneFor({ id, runtime, domain, subdomain, files, candidateSha, architecture, testAttribution }) {
+  const architectureFileByPath = new Map((architecture?.files ?? []).map((item) => [item.path, item]));
+  const resolveEdges = (edges) => (edges ?? []).map((edge) => resolveArchitectureEdge(architecture, edge)).filter(Boolean);
   const members = files.map((file) => {
     const measurement = fileMeasurement(file);
     const runtimePath = file.path.replace(RUNTIME_PREFIXES[runtime], "");
@@ -83,18 +86,20 @@ function zoneFor({ id, runtime, domain, subdomain, files, candidateSha, architec
       const value = measurement?.metrics?.[metric] ?? null;
       return [metric, { targetPct: target, pct: value?.pct ?? null, deficitPct: Number.isFinite(target) && Number.isFinite(value?.pct) ? Number(Math.max(0, target - value.pct).toFixed(2)) : null }];
     }));
-    const dependencies = file.architecture?.relations?.dependencies ?? [];
-    const dependents = file.architecture?.relations?.dependents ?? [];
+    const archFile = file.architecture?.relations ? file.architecture : architectureFileByPath.get(file.path);
+    const dependencies = resolveEdges(archFile?.relations?.dependencies);
+    const dependents = resolveEdges(archFile?.relations?.dependents);
     const projected = { ...file, instrumentable };
     return { path: file.path, instrumentable, state: statusFor(projected, candidateSha), riskFamily: targetInfo.family, targets: targetInfo.target, metrics: measurement?.metrics ?? null, deficits, locations: { statements: measurement?.uncoveredStatements ?? null, functions: measurement?.uncoveredFunctions ?? null, branches: measurement?.uncoveredBranchesDetailed ?? null, lines: measurement?.uncoveredLines ?? null }, symbols: measurement?.uncoveredFunctions ?? [], tests: [...dependencies, ...dependents].filter((edge) => edge.sourceKind === "test").map((edge) => ({ path: edge.from === file.path ? edge.to : edge.from, kind: edge.kind })).sort((a, b) => a.path.localeCompare(b.path)), consumers: dependents.map((edge) => compactRelation(edge, "consumer")), dependencies: dependencies.map((edge) => compactRelation(edge, "dependency")), provenance: measurement?.provenance ?? { auditedSha: null, evidenceState: file.metrics?.coverage?.detail ?? file.metrics?.coverage?.state ?? "NOT_MEASURED" } };
   });
   const sharedDependencyPaths = new Set();
   for (const sourceFile of files) {
-    const dependencies = sourceFile.architecture?.relations?.dependencies ?? [];
+    const archFile = sourceFile.architecture?.relations ? sourceFile.architecture : architectureFileByPath.get(sourceFile.path);
+    const dependencies = resolveEdges(archFile?.relations?.dependencies);
     for (const edge of dependencies.filter((dependency) => dependency.crossDomain)) {
       const dependent = edge.to;
-      const targetFile = architecture?.files?.find((item) => item.path === dependent);
-      const consumingDomains = new Set((targetFile?.relations?.dependents ?? []).map((edge) => edge.fromDomain).filter(Boolean));
+      const targetFile = architectureFileByPath.get(dependent);
+      const consumingDomains = new Set(resolveEdges(targetFile?.relations?.dependents).map((dep) => dep.fromDomain).filter(Boolean));
       if (consumingDomains.size > 1) sharedDependencyPaths.add(dependent);
     }
   }

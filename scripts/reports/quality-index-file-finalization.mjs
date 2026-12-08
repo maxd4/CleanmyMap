@@ -41,10 +41,14 @@ function buildHotspotMeasurement(file) {
   return {
     ...file.hotspots.measurement,
     currentMetrics: {
-      cyclomaticComplexity: file.complexity.metrics.filter((metric) => metric.metric === "complexity"),
-      functionLength: file.complexity.metrics.filter((metric) => metric.metric === "functionLength"),
-      cognitiveComplexity: file.maintainability.cognitiveMetrics,
-      controlFlowStructure: file.maintainability.controlFlowProfiles,
+      state: "REFERENCED",
+      refs: ["metrics.complexity", "metrics.cognitiveComplexity", "metrics.controlFlowStructure"],
+      counts: {
+        cyclomaticComplexity: file.complexity.metrics.filter((metric) => metric.metric === "complexity").length,
+        functionLength: file.complexity.metrics.filter((metric) => metric.metric === "functionLength").length,
+        cognitiveComplexity: file.maintainability.cognitiveMetrics.length,
+        controlFlowStructure: file.maintainability.controlFlowProfiles.length,
+      },
     },
     debtAccumulation: {
       categories: DEBT_CATEGORIES.filter((category) => file[category]?.findings?.size > 0),
