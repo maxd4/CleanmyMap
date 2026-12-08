@@ -12,6 +12,7 @@ import {
 import { resolveClerkRunArtifacts } from "../../../e2e/clerk-lifecycle.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { attestCaptureRuntime } from "./capture-runtime-proof.mjs";
+import { acquireCaptureRunWriteLock } from "./capture-run-lock.mjs";
 import { buildCaptureKey, createDerivedCaptureId } from "./capture-key.mjs";
 import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { screenCaptureRoutes } from "./capture-routes.mjs";
@@ -435,12 +436,13 @@ export async function seedCapturePreferences(context, { baseUrl = "http://localh
     { name: "cleanmymap.locale", value: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], url: origin },
     { name: "cleanmymap.display_mode", value: displayMode, url: origin },
   ]);
-  await context.addInitScript(({ storedLocale, storedDisplayMode, storedTheme }) => {
+  await context.addInitScript(({ origin, storedLocale, storedDisplayMode, storedTheme }) => {
+    if (window.location.origin !== origin) return;
     window.localStorage.setItem("cleanmymap.locale", storedLocale);
     window.localStorage.setItem("cleanmymap.display_mode", storedDisplayMode);
     window.localStorage.setItem("cleanmymap.theme", storedTheme);
     window.localStorage.removeItem("cleanmymap.display_mode_pending_sync");
-  }, { storedLocale: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], storedDisplayMode: displayMode, storedTheme: theme });
+  }, { origin, storedLocale: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], storedDisplayMode: displayMode, storedTheme: theme });
 }
 
 export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS, requireGraphics = true) {
@@ -601,11 +603,11 @@ export async function waitForScrollStability(page, timeoutMs = 10_000) {
   if (stable < 3) throw new Error("Page layout did not reach a stable height after deferred content loading.");
 }
 
-function describeBrowserOptions(options) {
+export function describeBrowserOptions(options, targets = []) {
   return {
     baseUrl: options.baseUrl,
     families: options.families,
-    routes: options.routes,
+    routes: [...new Set(targets.map(({ routePattern }) => routePattern).filter(Boolean))].sort(),
     roles: options.roles,
     subviews: options.subviews,
     types: options.types,
@@ -626,8 +628,23 @@ async function writeCheckpoint(filePath, data) {
   await fs.rename(temporary, filePath);
 }
 
-function sanitizeMessage(error) {
-  return String(error?.message ?? error).replace(/https?:\/\/[^\s]+/gu, "[URL redacted]").slice(0, 500);
+export function sanitizeMessage(error, target = null) {
+  let message = String(error?.message ?? error).replace(/https?:\/\/[^\s]+/gu, "[URL redacted]");
+  for (const [name, value] of Object.entries(target?.expectedQuery ?? {})) {
+    if (SENSITIVE_URL_PARAMETER.test(name) && value) message = message.replaceAll(String(value), "[redacted]");
+  }
+  if (target?.routePattern && target?.route) {
+    const patterns = target.routePattern.split("/");
+    const actual = new URL(target.route, "http://capture.invalid").pathname.split("/");
+    for (let index = 0; index < patterns.length; index += 1) {
+      const parameter = patterns[index].match(/^\[(?:\.\.\.)?([^\]]+)\]$/u)?.[1];
+      if (parameter && SENSITIVE_URL_PARAMETER.test(parameter) && actual[index]) {
+        message = message.replaceAll(decodeURIComponent(actual[index]), "[redacted]").replaceAll(actual[index], "[redacted]");
+      }
+    }
+  }
+  message = message.replace(/((?:[?&]|\b)(?:token|invite|session|receipt|proof|secret|email|user|key|auth|credential|code)=)[^&#\s]+/giu, "$1[redacted]");
+  return message.slice(0, 500);
 }
 
 async function hashFile(filePath) {
@@ -692,10 +709,13 @@ export async function verifyCaptureArtifact(runDir, artifact, target, runManifes
       && runManifest.runtimeAttestation?.candidateAttestationMethod === verifiedRuntimeAttestation?.candidateAttestationMethod
       && runManifest.runtimeAttestation?.buildId === verifiedRuntimeAttestation?.buildId
       && runManifest.runtimeAttestation?.buildManifestSha256 === verifiedRuntimeAttestation?.buildManifestSha256
+      && runManifest.captures?.[target.captureKey]?.status === "success"
       && isRuntimeAttestationValid(runManifest, verifiedRuntimeAttestation?.candidateTreeSha)
       && provenance.routePattern === target.routePattern
       && provenance.capture_id === target.capture_id
+      && provenance.surface_id === target.surfaceId
       && provenance.captureType === target.captureType
+      && provenance.captureTitle === target.captureTitle
       && provenance.activeView === target.viewId
       && provenance.role === target.sessionProfile
       && provenance.viewport?.name === target.viewport
@@ -720,8 +740,8 @@ function browserContextOptions(target, storageState) {
   };
 }
 
-export async function assertCapturePreferences(page, localConsentSeeded, options) {
-  if (!localConsentSeeded) await dismissRejectedCookieBanner(page);
+export async function assertCapturePreferences(page, localConsentSeeded, options, localQaOnly = false) {
+  if (!localQaOnly && !localConsentSeeded) await dismissRejectedCookieBanner(page);
   const state = await page.evaluate(() => {
     let consent = null;
     try { consent = JSON.parse(localStorage.getItem("cleanmymap_cookie_consent") ?? "null"); } catch { /* malformed app state is rejected below */ }
@@ -737,8 +757,21 @@ export async function assertCapturePreferences(page, localConsentSeeded, options
       preferenceCookies: document.cookie,
     };
   });
-  if (state.consent !== "rejected" || state.analytics !== false) throw new Error("Cookie rejection was not persisted before capture.");
   const expectedLocale = options.locale.toLowerCase().startsWith("fr") ? "fr" : options.locale.split("-")[0];
+  if (localQaOnly) {
+    if (state.documentTheme !== options.theme || state.documentDisplayMode !== options.displayMode || state.documentLocale !== expectedLocale) {
+      throw new Error("Local QA DOM preferences do not match the capture contract.");
+    }
+    if (state.consent || state.analytics !== null || state.theme !== null || state.displayMode !== null || state.locale !== null
+      || state.preferenceCookies.split(";").some((entry) => {
+        const name = entry.trim().split("=", 1)[0];
+        return name?.startsWith("cleanmymap.") || name === "cookie_consent";
+      })) {
+      throw new Error("Local QA capture unexpectedly persisted preferences or consent.");
+    }
+    return;
+  }
+  if (state.consent !== "rejected" || state.analytics !== false) throw new Error("Cookie rejection was not persisted before capture.");
   if (state.theme !== options.theme || state.documentTheme !== options.theme) throw new Error("The requested theme is not active.");
   if (state.displayMode !== options.displayMode || state.documentDisplayMode !== options.displayMode) throw new Error("The requested display mode is not active.");
   if (state.locale !== expectedLocale || state.documentLocale !== expectedLocale) throw new Error("The requested locale is not active.");
@@ -774,12 +807,12 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
         if (!Array.isArray(parsed.cookies) || !Array.isArray(parsed.origins)) throw new Error(`Invalid E2E storage state for role ${target.sessionProfile}.`);
       }
       context = await browser.newContext(browserContextOptions({ ...target, baseUrl: options.baseUrl, locale: options.locale }, storageState));
-      const localConsentSeeded = await installRejectedCookieConsent(context, options.baseUrl);
-      await seedCapturePreferences(context, { ...options, baseUrl: options.baseUrl });
+      const localConsentSeeded = target.localQaOnly ? false : await installRejectedCookieConsent(context, options.baseUrl);
+      if (!target.localQaOnly) await seedCapturePreferences(context, { ...options, baseUrl: options.baseUrl });
       const page = await context.newPage();
       page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
       const runtimeErrors = [];
-      page.on("pageerror", (error) => runtimeErrors.push(sanitizeMessage(error)));
+      page.on("pageerror", (error) => runtimeErrors.push(sanitizeMessage(error, target)));
       const navigationUrl = new URL(target.route, options.baseUrl);
       const response = await page.goto(navigationUrl.toString(), { waitUntil: "domcontentloaded", timeout: DEFAULT_TIMEOUT_MS });
       let request = response?.request() ?? null;
@@ -791,7 +824,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
       await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
       await runCaptureActions(page, target.captureActions);
       if (target.captureActions?.length) await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
-      await assertCapturePreferences(page, localConsentSeeded, options);
+      await assertCapturePreferences(page, localConsentSeeded, options, target.localQaOnly);
       const finalUrl = page.url();
       const bodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
       const mainText = await page.locator("main, [role='main']").first().innerText({ timeout: DEFAULT_TIMEOUT_MS });
@@ -842,7 +875,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
         gateVisible: preCaptureGateVisible,
         expectedPath: target.pageIdentity?.expectedPath ?? target.expectedPath,
       });
-      await assertCapturePreferences(page, localConsentSeeded, options);
+      await assertCapturePreferences(page, localConsentSeeded, options, target.localQaOnly);
       await assertCaptureDomEvidence(page, target);
       await assertActiveSubview(page, target);
       const captureHeadingText = (await page.locator(target.pageIdentity?.dom?.headingSelector ?? "main h1, [role='main'] h1").first().innerText({ timeout: DEFAULT_TIMEOUT_MS })).trim();
@@ -912,7 +945,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
       return;
     } catch (error) {
       capture.status = "failed";
-      capture.error = sanitizeMessage(error);
+      capture.error = sanitizeMessage(error, target);
       await persist();
       if (attemptsInThisRun > options.retries) throw error;
     } finally {
@@ -954,9 +987,13 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
   if (!safeRunId(runId)) throw new Error("Generated run identity is invalid.");
   const runRoot = getCaptureRunRoot(options.env.CMM_CANONICAL_REPO_ROOT ?? "");
   const runDir = resolvePathWithinRoot(runRoot, runId, { label: "capture run" });
+  await fs.mkdir(runRoot, { recursive: true });
+  if (!options.resumeRunId) await fs.mkdir(runDir, { recursive: false });
+  const releaseRunLock = await acquireCaptureRunWriteLock(runDir);
   const runManifestPath = path.join(runDir, "run-manifest.json");
   let runManifest;
 
+  try {
   if (options.resumeRunId) {
     runManifest = JSON.parse(await fs.readFile(runManifestPath, "utf8"));
     if (runManifest.runId !== runId || runManifest.manifestSha !== manifestSha) {
@@ -964,7 +1001,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
     }
     if (runManifest.schemaVersion === 1) {
       const legacyOptionKeys = ["baseUrl", "browser", "locale", "mode", "theme", "viewports", "concurrency", "retries"];
-      const legacyOptionsMatch = legacyOptionKeys.every((key) => JSON.stringify(runManifest.options?.[key]) === JSON.stringify(describeBrowserOptions(options)[key]));
+      const legacyOptionsMatch = legacyOptionKeys.every((key) => JSON.stringify(runManifest.options?.[key]) === JSON.stringify(describeBrowserOptions(options, targets)[key]));
       const savedKeys = Object.keys(runManifest.captures ?? {}).sort();
       const targetKeys = targets.map((target) => target.captureKey).sort();
       if (runManifest.repositorySha !== runtimeAttestation.checkoutSha || !legacyOptionsMatch
@@ -976,7 +1013,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       runManifest.checkoutSha = runtimeAttestation.checkoutSha;
       runManifest.runtimeSha = runtimeAttestation.runtimeSha;
       runManifest.runtimeAttestation = runtimeAttestation;
-      runManifest.options = describeBrowserOptions(options);
+      runManifest.options = describeBrowserOptions(options, targets);
       await writeCheckpoint(runManifestPath, runManifest);
     } else if (runManifest.schemaVersion !== 2 || runManifest.fingerprint !== fingerprint
       || runManifest.runtimeSha !== runtimeAttestation.runtimeSha
@@ -989,11 +1026,10 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
     }
   } else {
     if (options.dryRun) return { runId, runDir, targets, totalTargets: targets.length };
-    await fs.mkdir(runRoot, { recursive: true });
-    await fs.mkdir(runDir, { recursive: false });
     runManifest = {
       schemaVersion: 2,
       runId,
+      status: "running",
       createdAt: new Date().toISOString(),
       repositorySha,
       checkoutSha: runtimeAttestation.checkoutSha,
@@ -1001,12 +1037,14 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       runtimeAttestation,
       manifestSha,
       fingerprint,
-      options: describeBrowserOptions(options),
+      options: describeBrowserOptions(options, targets),
       visualReviews: [],
       selections: targets.map((target) => ({
         captureKey: target.captureKey,
         capture_id: target.capture_id,
+        surface_id: target.surfaceId,
         captureType: target.captureType,
+        captureTitle: target.captureTitle,
         route: redactCaptureUrl(new URL(target.route, options.baseUrl).toString(), target),
         sessionProfile: target.sessionProfile,
         viewport: target.viewport,
@@ -1015,6 +1053,8 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
     };
     await writeCheckpoint(runManifestPath, runManifest);
   }
+  runManifest.status = "running";
+  await writeCheckpoint(runManifestPath, runManifest);
 
   let checkpoint = Promise.resolve();
   const persist = () => {
@@ -1023,7 +1063,11 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
   };
   const remaining = await planResumeTargets(targets, runManifest.captures, runDir, runManifest, runtimeAttestation);
   if (options.dryRun) return { runId, runDir, targets: remaining, totalTargets: targets.length };
-  if (!remaining.length) return { runId, runDir, totalTargets: targets.length, skippedCompleted: targets.length, succeeded: 0, failed: [] };
+  if (!remaining.length) {
+    runManifest.status = "completed";
+    await persist();
+    return { runId, runDir, totalTargets: targets.length, skippedCompleted: targets.length, succeeded: 0, failed: [] };
+  }
 
   const launch = options.browser === "chrome" ? { channel: "chrome", headless: true } : { headless: true };
   const browser = await chromium.launch(launch);
@@ -1032,6 +1076,7 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       await captureTarget(browser, target, options, runDir, runManifest, runtimeAttestation, persist);
       return target.captureKey;
     });
+    runManifest.status = "completed";
     await persist();
     return {
       runId,
@@ -1039,10 +1084,13 @@ export async function runCaptureCampaign(rawOptions = parseCaptureArgs()) {
       totalTargets: targets.length,
       skippedCompleted: targets.length - remaining.length,
       succeeded: outcomes.filter((entry) => entry?.status === "fulfilled").length,
-      failed: outcomes.filter((entry) => entry?.status === "rejected").map((entry) => sanitizeMessage(entry.reason)),
+      failed: outcomes.flatMap((entry, index) => entry?.status === "rejected" ? [sanitizeMessage(entry.reason, remaining[index])] : []),
     };
   } finally {
     await browser.close();
+  }
+  } finally {
+    await releaseRunLock();
   }
 }
 

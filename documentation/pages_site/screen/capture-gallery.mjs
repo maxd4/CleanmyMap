@@ -7,6 +7,7 @@ import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/saf
 import { buildCaptureKey, createDerivedCaptureId, parseCaptureKey } from "./capture-key.mjs";
 import { hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { resolveCaptureViewAvailability } from "./capture-availability.mjs";
+import { acquireCaptureRunWriteLock } from "./capture-run-lock.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -29,7 +30,7 @@ async function hashFile(filePath) {
 
 const isSha = (value, length = 40) => typeof value === "string" && new RegExp(`^[a-f0-9]{${length}}$`, "u").test(value);
 
-export function createVisualReviewRecord({ captureId, imageSha256, runtimeSha, reviewer, decision = "accepted", reviewedAt = new Date().toISOString() }) {
+export function createVisualReviewRecord({ captureId, imageSha256, runtimeSha, reviewer, decision, reviewedAt = new Date().toISOString() }) {
   if (typeof captureId !== "string" || !captureId
     || !/^[a-f0-9]{64}$/u.test(imageSha256 ?? "")
     || !/^[a-f0-9]{40}$/u.test(runtimeSha ?? "")
@@ -69,6 +70,7 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
   const runnerSha = await hashFile(path.join(screenRoot, "capture-pages.mjs"));
   const targets = new Map();
   for (const route of manifest.routes ?? []) {
+    if (route.classification !== "AUTOMATED") continue;
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource);
     for (const view of views) {
@@ -78,6 +80,7 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
         const key = buildCaptureKey({ routePattern: route.routePattern, viewId: view.id, sessionProfile: role, viewport, captureId });
         targets.set(key, {
           route, view, role, viewport, runtimeSourceSha, runtimeSource: route.runtimeSource ?? null,
+          surfaceId: route.surface_id ?? null,
           captureId: `${captureId}-${viewport}`, captureType: view.type ?? "PAGE",
           captureTitle: view.title ?? route.pageTitle ?? view.id, pageTitle: view.pageTitle ?? route.pageTitle ?? null,
         });
@@ -117,6 +120,7 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
       sidecarSha: provenanceSha === artifact.provenanceSha256,
       captureKey: provenance.captureKey === key && parseCaptureKey(key)?.routePattern === target.route.routePattern,
       captureId: provenance.capture_id === target.captureId,
+      surfaceId: provenance.surface_id === target.surfaceId,
       captureType: provenance.captureType === target.captureType,
       captureTitle: provenance.captureTitle === target.captureTitle,
       routePattern: provenance.routePattern === target.route.routePattern,
@@ -133,6 +137,7 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
       view: provenance.activeView === target.view.id && provenance.role === target.role,
       runSelection: run.selections?.some((selection) => selection.captureKey === key
         && selection.capture_id === target.captureId && selection.captureType === target.captureType
+        && selection.surface_id === target.surfaceId && selection.captureTitle === target.captureTitle
         && selection.sessionProfile === target.role && selection.viewport === target.viewport) === true,
       preferences: provenance.locale === expectedLocale && provenance.language === expectedLocale
         && provenance.mode === "exhaustif" && provenance.displayMode === "exhaustif" && provenance.theme === "mixed"
@@ -155,6 +160,7 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
       theme: provenance.theme ?? null,
       language: provenance.language ?? null,
       captureTitle: provenance.captureTitle ?? null,
+      surfaceId: provenance.surface_id ?? null,
       pageTitle: provenance.pageTitle ?? null,
       captureType: provenance.captureType ?? null,
       visualReview: getVisualReview(run, target, imageSha),
@@ -174,6 +180,7 @@ async function indexRunArtifacts(root, expected) {
     const runDir = path.dirname(manifestFile);
     const runIdentityValid = run.schemaVersion === 2
       && typeof run.runId === "string"
+      && (run.status === "completed" || (!run.status && !Object.values(run.captures ?? {}).some((entry) => entry?.status === "running")))
       && run.runtimeSha === run.checkoutSha
       && run.repositorySha === run.checkoutSha
       && run.runtimeAttestation?.runtimeSha === run.runtimeSha
@@ -253,6 +260,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",
           route: route.route,
           surface_id: route.surface_id ?? null,
+          expectedCapture: !["PURE_REDIRECT", "PATTERN_ONLY"].includes(route.classification),
           capture_id: `${captureId}-${viewport}`,
           title: artifact?.captureTitle ?? view.title ?? route.pageTitle ?? view.id,
           pageTitle: artifact?.pageTitle ?? view.pageTitle ?? route.pageTitle ?? null,
@@ -306,7 +314,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const labels={'awaiting-visual-review':'Provenance valide · revue visuelle requise','visually-validated':'Validation visuelle effective','visual-review-rejected':'Revue visuelle refusée','invalid-provenance':'Provenance invalide',missing:'Capture manquante','runtime-expectation-required':'SHA de campagne requis','runtime-mismatch':'Runtime différent','capture-failed':'Échec de capture','fixture-missing':'Fixture manquante',manual:'Surface manuelle','pattern-no-render':'Pattern sans rendu',redirect:'Redirection'};
 const fields={family:'family',route:'route',subview:'view',role:'role',type:'type',status:'status'};
 for(const [id,key] of Object.entries(fields)){const select=document.getElementById(id);for(const value of [...new Set(items.map(x=>x[key]).filter(Boolean))].sort()){const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)}}
-function render(){const query=document.getElementById('search').value.toLocaleLowerCase('fr');const groups=new Map();for(const x of items){const key=[x.surface_id||x.routePattern,x.capture_id?.replace(/-(?:desktop|mobile)$/,'')||x.view,x.role].join('|');if(!groups.has(key))groups.set(key,{});groups.get(key)[x.viewport]=x}const filtered=[...groups.values()].filter(pair=>{const a=pair.desktop||pair.mobile;return Object.entries(fields).every(([id,key])=>{const value=document.getElementById(id).value;return !value||[pair.desktop,pair.mobile].filter(Boolean).some(x=>x[key]===value)})&&(!query||[a.title,a.pageTitle,a.route,a.routePattern,a.url,a.view,a.family].join(' ').toLocaleLowerCase('fr').includes(query))});document.getElementById('counts').textContent=filtered.length+' vues · '+items.length+' cibles viewport';const html=[];for(const pair of filtered){const a=pair.desktop||pair.mobile;const shots=['desktop','mobile'].map(viewport=>{const x=pair[viewport];if(!x)return '<section class="placeholder">Cible '+viewport+' absente</section>';return '<section class="shot"><span class="tag">'+esc(viewport)+' · '+esc(labels[x.status]||x.status)+'</span><span class="tag">'+esc(x.surfaceKind||'réelle')+' · '+esc(x.type)+'</span>'+(x.image?'<a class="open" target="_blank" rel="noopener" href="'+esc(x.image)+'">Ouvrir en pleine résolution</a><a href="'+esc(x.image)+'"><img loading="lazy" src="'+esc(x.image)+'" alt="'+esc(x.title)+' · '+esc(viewport)+'"></a>':'<div class="placeholder">'+esc(labels[x.status]||x.status)+(x.status==='fixture-missing'?' · fixture requise':'')+'</div>')+(x.sha256?'<div class="meta">SHA-256 '+esc(x.sha256)+'<br>Rendu '+esc(x.capturedAt||'')+' · '+esc(x.browser||'')+' · '+esc(x.mode||'')+' · thème '+esc(x.theme||'')+' · '+esc(x.language||'')+'<br>Runtime SHA-256 '+esc(x.runtimeSourceSha256||'')+'<br><a href="'+esc(x.provenance||'#')+'">Métadonnées de provenance</a></div>':'')+'</section>'}).join('');html.push('<article class="card"><h2>'+esc(a.title||a.pageTitle||a.route)+' <small>('+esc(a.view)+')</small></h2><div class="meta">'+esc(a.family)+' · '+esc(a.surfaceKind||'réelle')+' · '+esc(a.type)+' · '+esc(a.route)+' · rôle '+esc(a.role)+' · '+esc(a.url)+'</div><div class="pair">'+shots+'</div><div class="meta"><a href="'+esc(a.ownerFiche?'../../../documentation/pages_site/'+a.ownerFiche.replace('./',''):'#')+'">Fiche propriétaire</a> · '+esc(a.classification)+'</div></article>')}document.getElementById('grid').innerHTML=html.join('')||'<p class="empty">Aucun résultat.</p>'}
+function render(){const query=document.getElementById('search').value.toLocaleLowerCase('fr');const groups=new Map();for(const x of items){const key=[x.surface_id||x.routePattern,x.capture_id?.replace(/-(?:desktop|mobile)$/,'')||x.view,x.role].join('|');if(!groups.has(key))groups.set(key,{});groups.get(key)[x.viewport]=x}const filtered=[...groups.values()].filter(pair=>{const a=pair.desktop||pair.mobile;return Object.entries(fields).every(([id,key])=>{const value=document.getElementById(id).value;return !value||[pair.desktop,pair.mobile].filter(Boolean).some(x=>x[key]===value)})&&(!query||[a.title,a.pageTitle,a.route,a.routePattern,a.url,a.view,a.family].join(' ').toLocaleLowerCase('fr').includes(query))});const expected=filtered.flatMap(pair=>Object.values(pair).filter(x=>x?.expectedCapture!==false));const validated=expected.filter(x=>x.visualStatus==='validated').length;const noRender=filtered.flatMap(pair=>Object.values(pair).filter(x=>x?.expectedCapture===false)).length;document.getElementById('counts').textContent=validated+'/'+expected.length+' cibles viewport validées · '+noRender+' entrées sans rendu (hors progression)';const html=[];for(const pair of filtered){const a=pair.desktop||pair.mobile;const shots=['desktop','mobile'].map(viewport=>{const x=pair[viewport];if(!x)return '<section class="placeholder">Cible '+viewport+' absente</section>';return '<section class="shot"><span class="tag">'+esc(viewport)+' · '+esc(labels[x.status]||x.status)+'</span><span class="tag">'+esc(x.surfaceKind||'réelle')+' · '+esc(x.type)+'</span>'+(x.image?'<a class="open" target="_blank" rel="noopener" href="'+esc(x.image)+'">Ouvrir en pleine résolution</a><a href="'+esc(x.image)+'"><img loading="lazy" src="'+esc(x.image)+'" alt="'+esc(x.title)+' · '+esc(viewport)+'"></a>':'<div class="placeholder">'+esc(labels[x.status]||x.status)+(x.status==='fixture-missing'?' · fixture requise':'')+'</div>')+(x.sha256?'<div class="meta">SHA-256 '+esc(x.sha256)+'<br>Rendu '+esc(x.capturedAt||'')+' · '+esc(x.browser||'')+' · '+esc(x.mode||'')+' · thème '+esc(x.theme||'')+' · '+esc(x.language||'')+'<br>Runtime SHA-256 '+esc(x.runtimeSourceSha256||'')+'<br><a href="'+esc(x.provenance||'#')+'">Métadonnées de provenance</a></div>':'')+'</section>'}).join('');html.push('<article class="card"><h2>'+esc(a.title||a.pageTitle||a.route)+' <small>('+esc(a.view)+')</small></h2><div class="meta">'+esc(a.family)+' · '+esc(a.surfaceKind||'réelle')+' · '+esc(a.type)+' · '+esc(a.route)+' · rôle '+esc(a.role)+' · '+esc(a.url)+'</div><div class="pair">'+shots+'</div><div class="meta"><a href="'+esc(a.ownerFiche?'../../../documentation/pages_site/'+a.ownerFiche.replace('./',''):'#')+'">Fiche propriétaire</a> · '+esc(a.classification)+'</div></article>')}document.getElementById('grid').innerHTML=html.join('')||'<p class="empty">Aucun résultat.</p>'}
 for(const element of document.querySelectorAll('.filters input,.filters select'))element.addEventListener('input',render);render();
 </script></html>`;
 }
@@ -319,32 +327,50 @@ export async function generateGallery({ manifestFile = manifestPath, artifactRoo
   return { outputFile, itemCount: data.items.length, counts: Object.fromEntries([...new Set(data.items.map((item) => item.status))].map((status) => [status, data.items.filter((item) => item.status === status).length])) };
 }
 
-export async function recordVisualReview({ runId, captureId, reviewer, decision = "accepted", expectedRuntimeSha, artifactRoot = runRoot } = {}) {
-  if (!safeRunId(runId) || typeof captureId !== "string" || !captureId || !isSha(expectedRuntimeSha)) {
-    throw new TypeError("Visual review requires a run id, capture id, and expected runtime SHA.");
+export async function recordVisualReview({ runId, captureId, reviewer, decision, examinedImageSha256, expectedRuntimeSha, artifactRoot = runRoot } = {}) {
+  if (!safeRunId(runId) || typeof captureId !== "string" || !captureId || !isSha(expectedRuntimeSha)
+    || !/^[a-f0-9]{64}$/u.test(examinedImageSha256 ?? "") || !["accepted", "rejected"].includes(decision)) {
+    throw new TypeError("Visual review requires a run id, capture id, exact examined image SHA-256, explicit decision, and runtime SHA.");
   }
-  const data = await buildGalleryData(await readJson(manifestPath), artifactRoot, { expectedRuntimeSha });
-  const item = data.items.find((candidate) => candidate.runId === runId && candidate.capture_id === captureId);
-  if (!item || item.technicalStatus !== "valid" || !item.sha256) {
-    throw new Error("Visual review can only be recorded for a technically valid capture in the expected runtime.");
+  const runDir = safePathWithin(artifactRoot, runId);
+  if (!runDir) throw new Error("Visual review run directory is invalid.");
+  const releaseLock = await acquireCaptureRunWriteLock(runDir);
+  try {
+    const runFile = safePathWithin(artifactRoot, `${runId}/run-manifest.json`);
+    if (!runFile) throw new Error("Visual review run manifest path is invalid.");
+    const initialBytes = (await readFileNoFollow(runFile, { maxBytes: 16 * 1024 * 1024, label: "capture run manifest" })).bytes;
+    const run = JSON.parse(initialBytes.toString("utf8"));
+    if (run.runId !== runId || run.runtimeSha !== expectedRuntimeSha) throw new Error("Visual review run identity changed during review.");
+    const captureStatuses = Object.values(run.captures ?? {}).map((entry) => entry?.status);
+    if (run.status === "running" || captureStatuses.includes("running")
+      || (run.status !== "completed" && captureStatuses.some((status) => !["success", "failed"].includes(status)))) {
+      throw new Error("Visual review is forbidden while the capture run is still being written.");
+    }
+    const data = await buildGalleryData(await readJson(manifestPath), artifactRoot, { expectedRuntimeSha });
+    const item = data.items.find((candidate) => candidate.runId === runId && candidate.capture_id === captureId);
+    if (!item || item.technicalStatus !== "valid" || !item.sha256) {
+      throw new Error("Visual review can only be recorded for a technically valid capture in the expected runtime.");
+    }
+    if (item.sha256 !== examinedImageSha256) throw new Error("Examined image SHA-256 does not match the captured image.");
+    const selection = run.selections?.find((entry) => entry.capture_id === captureId);
+    if (!selection || selection.surface_id !== item.surface_id || selection.captureType !== item.type || selection.captureTitle !== item.title) {
+      throw new Error("Visual review selection identity does not match surface_id, capture_id, type, and title.");
+    }
+    run.visualReviews ??= [];
+    if (run.visualReviews.some((review) => review.capture_id === captureId && review.imageSha256 === examinedImageSha256)) {
+      throw new Error("A visual review already exists for this capture and image; use a new capture attempt to review a replacement.");
+    }
+    const review = createVisualReviewRecord({ captureId, imageSha256: examinedImageSha256, runtimeSha: expectedRuntimeSha, reviewer, decision });
+    run.visualReviews.push(review);
+    const currentBytes = (await readFileNoFollow(runFile, { maxBytes: 16 * 1024 * 1024, label: "capture run manifest" })).bytes;
+    if (!currentBytes.equals(initialBytes)) throw new Error("Capture run manifest changed during visual review; retry against the current run.");
+    const temporary = `${runFile}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(temporary, `${JSON.stringify(run, null, 2)}\n`, { flag: "wx" });
+    await fs.rename(temporary, runFile);
+    return review;
+  } finally {
+    await releaseLock();
   }
-  const runFile = safePathWithin(artifactRoot, `${runId}/run-manifest.json`);
-  if (!runFile) throw new Error("Visual review run manifest path is invalid.");
-  const initialBytes = (await readFileNoFollow(runFile, { maxBytes: 16 * 1024 * 1024, label: "capture run manifest" })).bytes;
-  const run = JSON.parse(initialBytes.toString("utf8"));
-  if (run.runId !== runId || run.runtimeSha !== expectedRuntimeSha) throw new Error("Visual review run identity changed during review.");
-  run.visualReviews ??= [];
-  if (run.visualReviews.some((review) => review.capture_id === captureId && review.imageSha256 === item.sha256)) {
-    throw new Error("A visual review already exists for this capture and image; use a new capture attempt to review a replacement.");
-  }
-  const review = createVisualReviewRecord({ captureId, imageSha256: item.sha256, runtimeSha: expectedRuntimeSha, reviewer, decision });
-  run.visualReviews.push(review);
-  const currentBytes = (await readFileNoFollow(runFile, { maxBytes: 16 * 1024 * 1024, label: "capture run manifest" })).bytes;
-  if (!currentBytes.equals(initialBytes)) throw new Error("Capture run manifest changed during visual review; retry against the current run.");
-  const temporary = `${runFile}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(temporary, `${JSON.stringify(run, null, 2)}\n`, { flag: "wx" });
-  await fs.rename(temporary, runFile);
-  return review;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -354,7 +380,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let reviewRunId;
   let reviewCaptureId;
   let reviewer;
-  let decision = "accepted";
+  let decision = null;
+  let examinedImageSha256 = null;
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === "--runtime-sha") expectedRuntimeSha = args[++index] ?? null;
     else if (args[index].startsWith("--runtime-sha=")) expectedRuntimeSha = args[index].slice("--runtime-sha=".length);
@@ -362,13 +389,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (args[index] === "--capture-id") reviewCaptureId = args[++index] ?? null;
     else if (args[index] === "--reviewer") reviewer = args[++index] ?? null;
     else if (args[index] === "--decision") decision = args[++index] ?? null;
+    else if (args[index] === "--image-sha256") examinedImageSha256 = args[++index] ?? null;
     else if (!outputFile) outputFile = path.resolve(args[index]);
     else throw new Error("Gallery accepts an output path or --record-review <run-id> with --capture-id, --reviewer, --decision and --runtime-sha.");
   }
   if (reviewRunId) {
-    const review = await recordVisualReview({ runId: reviewRunId, captureId: reviewCaptureId, reviewer, decision, expectedRuntimeSha });
+    const review = await recordVisualReview({ runId: reviewRunId, captureId: reviewCaptureId, reviewer, decision, examinedImageSha256, expectedRuntimeSha });
     console.log(JSON.stringify({ visualReview: review }, null, 2));
-  } else if (reviewCaptureId || reviewer || decision !== "accepted") {
+  } else if (reviewCaptureId || reviewer || decision || examinedImageSha256) {
     throw new Error("Visual review options require --record-review <run-id>.");
   }
   const result = await generateGallery({ outputFile, expectedRuntimeSha });

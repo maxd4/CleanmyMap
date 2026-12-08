@@ -13,6 +13,7 @@ import {
   assertActiveSubview,
   assertCaptureDomEvidence,
   assertCapturePreferences,
+  describeBrowserOptions,
   encodeLosslessWebp,
   expandCaptureTargets,
   getStorageStatePathForProfile,
@@ -26,6 +27,7 @@ import {
   scrollPageWithInput,
   seedCapturePreferences,
   selectCaptureRoutes,
+  sanitizeMessage,
   validateRoleStorageStates,
   writeCaptureArtifact,
   verifyCaptureArtifact,
@@ -378,6 +380,18 @@ test("capture-step actions allow safe navigation buttons and tabs only", async (
   assert.equal(await runCaptureActions(page, [{ type: "click", role: "tab", name: "Badges" }]), true);
   assert.deepEqual(clicked.at(-1), { role: "tab", name: "Badges", exact: true });
   await assert.rejects(runCaptureActions(page, [{ type: "click", role: "button", name: "Enregistrer et continuer" }]), /non-mutating/u);
+  await assert.rejects(runCaptureActions(page, [{ type: "click", role: "tab", name: "Publier les modifications" }]), /non-mutating/u);
+});
+
+test("run metadata and errors retain canonical paths without dynamic secrets", () => {
+  const options = describeBrowserOptions({ baseUrl: "http://127.0.0.1:3000", families: [], roles: [], subviews: [], types: [], browser: "chromium", locale: "fr-FR", mode: "exhaustif", displayMode: "exhaustif", theme: "mixed", viewports: ["desktop"], concurrency: 1, retries: 0,
+    routes: ["/invite/SECRET-TOKEN?token=hidden"] }, [{ routePattern: "/invite/[token]" }]);
+  assert.deepEqual(options.routes, ["/invite/[token]"]);
+  assert.doesNotMatch(JSON.stringify(options), /SECRET-TOKEN|hidden/u);
+  const message = sanitizeMessage(new Error("navigation /invite/SECRET-TOKEN?token=hidden"), {
+    routePattern: "/invite/[token]", route: "/invite/SECRET-TOKEN", expectedQuery: { token: "hidden" },
+  });
+  assert.doesNotMatch(message, /SECRET-TOKEN|hidden/u);
 });
 
 test("bounded worker pool never exceeds configured concurrency", async () => {
@@ -448,10 +462,10 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, sourceRoute.runtimeSource);
     assert.ok(runtimeSourceSha);
     const runnerSha = createHash("sha256").update(await fs.readFile(new URL("./capture-pages.mjs", import.meta.url))).digest("hex");
-    const target = { captureKey: "ok", capture_id: "capture-test-desktop", captureType: "PAGE", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
+    const target = { captureKey: "ok", capture_id: "capture-test-desktop", surfaceId: "surface-test", captureTitle: "Capture test", captureType: "PAGE", routePattern: sourceRoute.routePattern, viewId: "default", sessionProfile: "anonymous", viewport: "desktop", runtimeSource: sourceRoute.runtimeSource };
     const provenance = { schemaVersion: 1, captureKey: "ok", image: "ok.webp", imageSha256: digest,
       ...createCaptureRuntimeSidecarEvidence(runManifest),
-      routePattern: sourceRoute.routePattern, capture_id: target.capture_id, captureType: target.captureType, activeView: "default", role: "anonymous",
+      routePattern: sourceRoute.routePattern, capture_id: target.capture_id, surface_id: target.surfaceId, captureTitle: target.captureTitle, captureType: target.captureType, activeView: "default", role: "anonymous",
       viewport: { name: "desktop", width: 1440, height: 960, zoomPercent: 100, capturedPixelWidth: 1440, capturedPixelHeight: 1100 },
       lossless: true, fullPage: true,
       captureTool: CAPTURE_TOOL_NAME, captureToolSha256: runnerSha, runtimeSource: sourceRoute.runtimeSource, runtimeSourceSha256: runtimeSourceSha };
@@ -466,6 +480,7 @@ test("resume requires a coherent SHA-256 image and provenance sidecar, then retr
       corrupt: { status: "success", artifacts: [{ image: "ok.webp", provenance: "ok.provenance.json", sha256: "c".repeat(64), provenanceSha256: provenanceSha }] },
       "missing-sidecar": { status: "success", artifacts: [{ image: "ok.webp", sha256: digest }] },
     };
+    runManifest.captures = captures;
     const remaining = await planResumeTargets(targets, captures, directory, runManifest, runtimeAttestation);
     assert.deepEqual(remaining.map(({ captureKey }) => captureKey), ["failed", "corrupt", "missing-sidecar"]);
     assert.equal(captures.corrupt.status, "failed");
@@ -535,6 +550,16 @@ test("effective local preferences are verified without a remote account write", 
     { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" }), /display mode is not active/u);
   await assert.rejects(assertCapturePreferences({ async evaluate() { return { ...state, documentLocale: "en" }; } }, true,
     { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" }), /locale is not active/u);
+});
+
+test("local QA preferences are asserted from the DOM without persisted state", async () => {
+  const options = { locale: "fr-FR", theme: "mixed", displayMode: "exhaustif" };
+  const state = { consent: null, analytics: null, theme: null, documentTheme: "mixed", displayMode: null,
+    documentDisplayMode: "exhaustif", locale: null, documentLocale: "fr", preferenceCookies: "" };
+  const page = { async evaluate() { return state; } };
+  assert.equal(await assertCapturePreferences(page, false, options, true), undefined);
+  await assert.rejects(assertCapturePreferences({ async evaluate() { return { ...state, preferenceCookies: "cleanmymap.locale=fr" }; } }, false, options, true), /persisted preferences/u);
+  await assert.rejects(assertCapturePreferences({ async evaluate() { return { ...state, documentTheme: "light" }; } }, false, options, true), /DOM preferences/u);
 });
 
 test("candidate runtime attestation requires the exact served build manifest", async () => {

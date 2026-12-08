@@ -48,6 +48,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
   const provenance = {
     captureKey: key,
     capture_id: `${view.capture_id}-desktop`,
+    surface_id: route.surface_id,
     captureType: view.type ?? "PAGE",
     captureTitle: view.title ?? route.pageTitle ?? view.id,
     pageTitle: view.pageTitle ?? route.pageTitle ?? null,
@@ -79,6 +80,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
   const run = {
     schemaVersion: 2,
     runId,
+    status: runChanges.status ?? "completed",
     createdAt: "2026-12-03T00:00:00.000Z",
     repositorySha: runtimeSha,
     checkoutSha: runtimeSha,
@@ -88,7 +90,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     manifestSha,
     fingerprint: "f".repeat(64),
     options: { locale: "fr-FR", mode: "exhaustif", displayMode: "exhaustif", theme: "mixed" },
-    selections: [{ captureKey: key, capture_id: `${view.capture_id}-desktop`, captureType: view.type ?? "PAGE", sessionProfile: role, viewport: "desktop" }],
+    selections: [{ captureKey: key, capture_id: `${view.capture_id}-desktop`, surface_id: route.surface_id, captureType: view.type ?? "PAGE", captureTitle: view.title ?? route.pageTitle ?? view.id, sessionProfile: role, viewport: "desktop" }],
     visualReviews: [],
     captures: {
       [key]: {
@@ -106,7 +108,7 @@ async function writeCampaign(root, { runtimeSha = campaignSha, imageBytes = null
     ...runChanges,
   };
   await fs.writeFile(path.join(runDir, "run-manifest.json"), JSON.stringify(run));
-  return { route, view, role, key, captureId: `${view.capture_id}-desktop`, captureType: view.type ?? "PAGE", captureTitle: view.title ?? route.pageTitle ?? view.id, runDir, image, provenance };
+  return { route, view, role, key, captureId: `${view.capture_id}-desktop`, captureType: view.type ?? "PAGE", captureTitle: view.title ?? route.pageTitle ?? view.id, runDir, image, imageSha256: sha256(image), provenance };
 }
 
 async function gallery(root, expectedRuntimeSha = campaignSha) {
@@ -160,7 +162,7 @@ test("gallery recognizes an explicit visual review bound to the exact image and 
   try {
     const written = await writeCampaign(root);
     const runPath = path.join(written.runDir, "run-manifest.json");
-    await recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", expectedRuntimeSha: campaignSha, artifactRoot: root });
+    await recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root });
     const run = JSON.parse(await fs.readFile(runPath, "utf8"));
     const item = getItem(await gallery(root), written);
     assert.equal(item.status, "visually-validated");
@@ -172,6 +174,28 @@ test("gallery recognizes an explicit visual review bound to the exact image and 
     const pending = getItem(await gallery(root), written);
     assert.equal(pending.status, "awaiting-visual-review");
     assert.equal(pending.visualStatus, "pending");
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("visual review requires the examined image digest and rejects active runs", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-review-guard-"));
+  try {
+    const written = await writeCampaign(root);
+    await assert.rejects(recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: "0".repeat(64), expectedRuntimeSha: campaignSha, artifactRoot: root }), /does not match/u);
+    await assert.rejects(recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root }), /explicit decision/u);
+    const activeRoot = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-active-run-"));
+    try {
+      const active = await writeCampaign(activeRoot, { runChanges: { status: "running" } });
+      await assert.rejects(recordVisualReview({ runId: "run-a", captureId: active.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: active.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: activeRoot }), /still being written/u);
+    } finally { await fs.rm(activeRoot, { recursive: true, force: true }); }
+    const runPath = path.join(written.runDir, "run-manifest.json");
+    const [first, second] = await Promise.allSettled([
+      recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "first reviewer", decision: "accepted", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root }),
+      recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "second reviewer", decision: "rejected", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root }),
+    ]);
+    assert.equal([first, second].filter(({ status }) => status === "fulfilled").length, 1);
+    const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    assert.equal(run.visualReviews.length, 1);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
@@ -232,7 +256,7 @@ test("gallery filters capture pairs by family, route, subview, role, type, and s
 });
 
 test("visual review records require bounded and exact provenance metadata", () => {
-  const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", reviewedAt: "2026-12-04T12:00:00.000Z" });
+  const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", reviewedAt: "2026-12-04T12:00:00.000Z" });
   assert.equal(valid.decision, "accepted");
   assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "wrong", runtimeSha: campaignSha, reviewer: "reviewer" }), /exact image\/runtime hashes/u);
   assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "" }), /reviewer/u);
@@ -379,4 +403,18 @@ test("multi-run reception selects only the expected runtime and reports failures
     assert.ok(pattern);
     assert.ok(fixture);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("redirect and pattern inventory rows do not inflate capture progress", async () => {
+  const items = [
+    { surface_id: "public", capture_id: "capture-public-desktop", view: "default", role: "anonymous", viewport: "desktop", expectedCapture: true, visualStatus: "validated", status: "visually-validated" },
+    { surface_id: "redirect", capture_id: "capture-redirect-desktop", view: "default", role: "anonymous", viewport: "desktop", expectedCapture: false, visualStatus: "not-reviewed", status: "redirect" },
+    { surface_id: "pattern", capture_id: "capture-pattern-mobile", view: "default", role: "anonymous", viewport: "mobile", expectedCapture: false, visualStatus: "not-reviewed", status: "pattern-no-render" },
+  ];
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(renderGallery({ items }));
+    assert.match(await page.locator("#counts").innerText(), /1\/1 cibles viewport validées · 2 entrées sans rendu/u);
+  } finally { await browser.close(); }
 });
