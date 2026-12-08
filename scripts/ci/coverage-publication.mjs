@@ -610,7 +610,11 @@ function readProof(repositoryRoot, candidateSha, scope, publicationRoot = null) 
   if (!Array.isArray(proof.reports) || proof.reports.length === 0) {
     throw new Error(`Coverage proof has no reports for ${scope}/${candidateSha}.`);
   }
-  const expectedSources = sourceReports(scope);
+  const includeWebCoverageFinal =
+    scope === "web" &&
+    Array.isArray(proof.reports) &&
+    proof.reports.some((report) => report?.source === "apps/web/coverage/coverage-final.json");
+  const expectedSources = sourceReports(scope, { includeWebCoverageFinal });
   const proofSources = proof.reports.map((report) => report?.source);
   if (proof.reports.length !== expectedSources.length || new Set(proofSources).size !== expectedSources.length) {
     throw new Error(`Coverage proof report manifest is incomplete or ambiguous for ${scope}/${candidateSha}.`);
@@ -748,13 +752,19 @@ export function validateCoveragePublicationProof(options) {
   return timed("COVERAGE_PROOF_VERIFICATION_SECONDS", () => validateCoveragePublicationProofImpl(options));
 }
 
-function sourceReports(scope) {
-  if (scope === "web") return [
-    "apps/web/coverage/coverage-summary.json",
-    "apps/web/coverage/lcov.info",
-    "apps/web/coverage/coverage-evidence.json",
-    "apps/web/coverage/coverage-targeted-tests.json",
-  ];
+function sourceReports(scope, { includeWebCoverageFinal = false } = {}) {
+  if (scope === "web") {
+    const reports = [
+      "apps/web/coverage/coverage-summary.json",
+      "apps/web/coverage/lcov.info",
+      "apps/web/coverage/coverage-evidence.json",
+      "apps/web/coverage/coverage-targeted-tests.json",
+    ];
+    if (includeWebCoverageFinal) {
+      reports.push("apps/web/coverage/coverage-final.json");
+    }
+    return reports;
+  }
   if (scope === "mobile") return [
     "apps/mobile/coverage/coverage-summary.json",
     "apps/mobile/coverage/lcov.info",
@@ -798,7 +808,14 @@ export function writeCoveragePublicationProof({ repositoryRoot = process.cwd(), 
   const targetRoot = proofRoot(repositoryRoot, candidateSha, scope);
   fs.mkdirSync(targetRoot, { recursive: true });
   const reportsStartedAt = performance.now();
-  const reports = copyReports(repositoryRoot, targetRoot, sourceReports(scope));
+  const includeWebCoverageFinal =
+    scope === "web" &&
+    fs.existsSync(path.join(repositoryRoot, "apps/web/coverage/coverage-final.json"));
+  const reports = copyReports(
+    repositoryRoot,
+    targetRoot,
+    sourceReports(scope, { includeWebCoverageFinal }),
+  );
   console.log(`COVERAGE_REPORT_COPY_SECONDS: ${((performance.now() - reportsStartedAt) / 1000).toFixed(3)} scope=${scope}`);
   let targetedScope = null;
   if (scope === "web") {
