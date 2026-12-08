@@ -44,6 +44,7 @@ describe("public sitemap metadata", () => {
       "/sections/leaderboard",
       "/sections/route",
       "/sections/weather",
+      "/spogomi/demonstration/cachan",
       "/sign-in",
       "/sign-up",
       "/docs/seo/README.md",

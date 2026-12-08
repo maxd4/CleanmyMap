@@ -24,9 +24,11 @@ runtime et la documentation.
 
 Ces observations sont des propositions sans changement runtime :
 
-- `/sections/climate` n'a pas d'entrée entrante runtime identifiée dans l'audit
-  de surface produit. L'ajout de liens contextuels depuis `/learn/comprendre`
-  et `/methodologie` reste `PLAN` et nécessite une décision produit.
+- `/sections/climate` possède des entrées contextuelles runtime `CURRENT` depuis
+  `/learn/comprendre`, le parcours de vulgarisation et les rapports. Ces accès ne
+  tranchent pas sa famille visuelle : la décision P0 ci-dessous reste ouverte.
+  Une entrée depuis `/methodologie` n'est pas démontrée et ne doit pas être
+  documentée comme existante.
 - `/sections/actors` n'est plus une surface de navigation autonome : depuis
   PAGES-SITE-1, l'ancienne URL redirige vers l'onglet Carte & réseau de
   `/sections/annuaire`, désormais entrée primaire du bloc Réseau. Les deux

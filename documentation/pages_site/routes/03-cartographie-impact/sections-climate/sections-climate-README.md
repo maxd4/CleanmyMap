@@ -17,7 +17,7 @@ Comprendre les indicateurs environnementaux dérivés des actions approuvées et
 
 ## Points d'entrée et vues
 
-- URL directe publique ; aucune entrée primaire dans `COMMON_PROFILE_SPACE_PAGES` ni dans les espaces du Sommaire. L'inventaire des liens contextuels reste à compléter ; le statut URL_ONLY n'est pas établi.
+- Entrées contextuelles `CURRENT` vérifiées dans trois composants : `/learn/comprendre` (`learn-comprendre-sections.tsx`), parcours de vulgarisation (`learn-vulgarisation-path-section.tsx`) et rapports (`reports-page-v2-layout.tsx`). Une éventuelle entrée depuis `/methodologie` n'est pas démontrée par ces sources et reste non établie.
 - Deux ensembles dans une même page : Impact Climat & Biodiversité et Benchmark Territorial intégré. Les sélecteurs de période ne sont pas des onglets de route.
 - CTA « En savoir plus sur l'impact hydrique » vers `/methodologie#impact-services`.
 

@@ -343,13 +343,17 @@ actualiser ce fichier généré.
 Ces décisions complètent le snapshot machine ci-dessus. Elles ne modifient ni
 les sources SEO, ni les redirects, ni les baselines des contrôles qualité.
 
-### Réconciliation des constats runtime au SHA `6ecae11cb7080438ffe0ff10fdf6d3f3f5fab5d5`
+### Réconciliation ciblée des constats runtime au SHA `7543b734d51b8bc59fa4db274cf6ae6ef61f106f`
+
+Le bloc machine GENERATED ci-dessus reste le snapshot produit à sa référence
+indiquée; les précisions suivantes confrontent uniquement les deux contrats
+documentés au runtime courant, sans retoucher les résultats générés.
 
 | ÉLÉMENT | CONSTAT CURRENT | OWNER / DÉPENDANCES | QA / PLAN |
 | --- | --- | --- | --- |
-| `/sections/climate` | La rubrique est inscrite dans le registre des sections et servie par le routeur dynamique `/sections/[sectionId]`. La classification `ORPHAN_CANDIDATE` vient de l'analyse des références littérales et ne prouve pas l'absence de surface utilisateur. | `apps/web/src/lib/sections-registry/config.ts`; rendu des rubriques et `climate-section.tsx`, qui lit les actions approuvées. | Conserver la fiche et vérifier le lien du registre dans la revue de navigation ; pas de nouvelle entrée proposée. |
+| `/sections/climate` | La rubrique est inscrite dans le registre et servie par `/sections/[sectionId]`. Des entrées contextuelles CURRENT existent depuis `/learn/comprendre`, le parcours de vulgarisation et les rapports. Le lien depuis `/methodologie` n'est pas démontré. | `apps/web/src/lib/sections-registry/config.ts`, `learn-comprendre-sections.tsx`, `learn-vulgarisation-path-section.tsx` et `reports-page-v2-layout.tsx`. | Conserver la fiche et la famille visuelle actuelle; la décision P0 de famille reste distincte. |
 | `/spogomi/assistance` | Ce n'est pas une route de découverte générale : l'API d'invitation construit le lien privé contextualisé avec `eventId` et `token`. L'absence de caller dans le rapport est un faux négatif dû à l'URL construite côté serveur. | `apps/web/src/app/(app)/spogomi/assistance/page.tsx`, `SpogomiIdentityAssistanceInvitation` et `apps/web/src/app/api/spogomi/events/[eventId]/identity-assistance/invitation/route.ts`. | Prévisualiser uniquement avec des fixtures synthétiques ; ne jamais publier ou réutiliser un vrai token d'invitation. |
-| `/spogomi/demonstration/cachan` | Page publique directe, lecture seule d'un scénario et d'une clôture synthétiques, sans écriture métier. Le graphe statique ne résout pas la destination construite depuis la constante `SPOGOMI_CACHAN_DEMO_ROUTE`, ce qui crée un faux négatif sur l'entrée catalogue. | `apps/web/src/app/(app)/spogomi/page.tsx`; `apps/web/src/components/spogomi/spogomi-index-sections.tsx`; `apps/web/src/components/spogomi/spogomi-index-sections.test.tsx` vérifie le lien; la fiche route confirme le statut public et non officiel. | Entrée catalogue déjà livrée dans « Compétitions disponibles » et URL directe fonctionnelle. La route existe, son entrée utilisateur existe, et aucun nouveau lien/navigation n'est requis. |
+| `/spogomi/demonstration/cachan` | Page accessible directement et depuis le catalogue, en lecture seule sur des données synthétiques. `buildPageMetadata(SPOGOMI_CACHAN_DEMO_ROUTE, …)` produit un canonical SELF; `robots` conserve `NOINDEX`. Elle reste `INTERNAL_ONLY` et exclue du sitemap. | `page.tsx`, `apps/web/src/lib/metadata.ts`, `SPOGOMI_CACHAN_DEMO_ROUTE`, fiche route et assertion ciblée des métadonnées exportées. | Conserver les signaux SEO runtime; le constat machine de référence antérieure n'est pas réécrit. |
 | CTA actions CleanMyMap de la carte Brigade Verte | Résolu : le CTA utilise `buildJoinActionHref()` et ouvre l'entrée runtime canonique `/sections/rejoindre-une-action`. | `apps/web/src/components/sections/rubriques/gamification/gamification-brigade-verte-panel.tsx`; `apps/web/src/lib/sections/join-action-routes.ts`. | Test comportemental `gamification-brigade-verte-panel.test.tsx` vérifie le href rendu ; l'audit courant rapporte `INVARIANT_ERROR=0`. |
 
 ### Candidats audités

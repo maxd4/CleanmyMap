@@ -9,7 +9,7 @@ vi.mock("@/components/ui/cmm-button", () => ({ CmmButton: ({ children, href, ...
 vi.mock("@/components/ui/page-header", () => ({ PageHeader: ({ title, subtitle }: { title: string; subtitle: string }) => React.createElement("header", null, title, subtitle) }));
 vi.mock("@/lib/ui/page-families", () => ({ resolvePageFamily: () => "spogomi" }));
 
-import SpogomiCachanDemonstrationPage from "./page";
+import SpogomiCachanDemonstrationPage, { metadata } from "./page";
 
 describe("public SPOGOMI Cachan demonstration", () => {
   const casualTeams = ["CAS-01", "CAS-02", "CAS-03", "CAS-04", "CAS-05"];
@@ -36,6 +36,11 @@ describe("public SPOGOMI Cachan demonstration", () => {
     expect(markup).toContain("synthetic_edition_closed");
     expect(markup).not.toContain("Classement officiel");
   }
+
+  it("exports noindex metadata with the runtime self canonical", () => {
+    expect(metadata.alternates).toMatchObject({ canonical: "/spogomi/demonstration/cachan" });
+    expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
 
   it("renders the Casual division by default without exposing World Cup teams", async () => {
     const markup = await renderCachan();

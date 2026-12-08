@@ -118,7 +118,7 @@ hybride indexable ne rend donc pas ses données privées anonymement accessibles
 | /sign-up | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /error/429 | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /preview/actions/new | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
-| /spogomi/demonstration/cachan | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /spogomi/demonstration/cachan | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `SELF` |
 | /spogomi/assistance | `HYBRID` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /docs/* | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 
