@@ -12,10 +12,12 @@ type ActorActivityCard = ReturnType<typeof buildActorActivityCards>[number];
 export function ActorsHotspotsCard({
   fr,
   loading,
+  complete,
   hotspots,
 }: {
   fr: boolean;
   loading: boolean;
+  complete: boolean;
   hotspots: Array<[string, number]>;
 }) {
   return (
@@ -79,7 +81,9 @@ export function ActorsHotspotsCard({
                 <MapPin size={24} />
               </div>
               <p className="text-xs font-bold italic text-slate-600 dark:text-slate-300">
-                {fr ? "Aucune action sur cette période." : "No action for this period."}
+                {complete
+                  ? fr ? "Aucune action sur cette période." : "No action for this period."
+                  : fr ? "Aucune action exploitable dans cet échantillon incomplet." : "No usable actions in this incomplete sample."}
               </p>
             </li>
           )}
@@ -92,10 +96,12 @@ export function ActorsHotspotsCard({
 export function ActorsActivityGrid({
   fr,
   loading,
+  complete,
   cards,
 }: {
   fr: boolean;
   loading: boolean;
+  complete: boolean;
   cards: ActorActivityCard[];
 }) {
   return (
@@ -172,9 +178,13 @@ export function ActorsActivityGrid({
               <Users size={48} />
             </div>
             <p className="max-w-xs text-sm font-bold text-slate-700 dark:text-slate-300">
-              {fr
-                ? "Aucun acteur nommé n'est encore présent dans les actions récentes."
-                : "No named actor is present in recent actions yet."}
+              {complete
+                ? fr
+                  ? "Aucun acteur nommé n'est encore présent dans les actions récentes."
+                  : "No named actor is present in recent actions yet."
+                : fr
+                  ? "Aucun acteur exploitable dans cet échantillon incomplet."
+                  : "No usable actor in this incomplete sample."}
             </p>
           </div>
         )}

@@ -39,7 +39,11 @@ La consultation reste publique ; le référencement partenaire conserve son parc
 Carte & réseau monte également `ActorsSection`, avec deux fenêtres d'observation
 distinctes sur les actions approuvées : jusqu'à 200 actions dans la liste sur les
 12 derniers mois et jusqu'à 220 points cartographiques sur 365 jours. Les actions
-futures et les autres types d'entités sont exclus. Les agrégats sont non exhaustifs;
+ne comptent comme réalisées que lorsque leur phase canonique est `post_action_complete` ;
+les pré-actions futures, y compris celles prévues plus tard le jour courant, les actions
+passées non finalisées, les signalements et les lieux propres sont exclus de ces deux
+agrégats. Ce filtre propre à l'Annuaire ne change pas les futures pré-actions éligibles
+affichées par la carte publique générale. Les agrégats sont non exhaustifs;
 les limites atteintes, les sources partielles et les erreurs avec cache sont signalées.
 Une panne sans données affiche l'indisponibilité, jamais un état vide. Une attribution
 `actor_name` n'est jamais rapprochée par nom d'une fiche Annuaire, et ne démontre
@@ -47,6 +51,13 @@ ni un statut de partenaire ni des permissions. La lecture initiale SSR spécifiq
 à l'ancienne page Actors est supprimée ; aucun chargement d'activité pour les
 onglets inactifs. La qualité affichée reprend exclusivement le score canonique de
 l'API ; si ce score manque, elle reste indiquée comme indisponible.
+
+La liste demande explicitement au plus 200 actions et la carte au plus 220 points.
+Le chemin RPC de repli vérifie aussi le contrat public des actions terminées avant
+de produire les hotspots. Les fenêtres de 12 mois (fiches) et 365 jours (carte)
+restent distinctes. Les états de chargement, erreur initiale, cache périmé, source
+partielle, troncature et échantillon incomplet sans résultat exploitable sont
+présentés séparément ; l'absence réelle n'est affirmée que pour une réponse complète.
 
 ## Contrat résumé
 

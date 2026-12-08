@@ -7,6 +7,7 @@ import type { ActionContextFilter } from "@/lib/actions/action-context";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import type { ReportScopeKind } from "@/lib/reports/scope";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { fetchActionRows } from "../persistence/queries";
 import { AppError } from "@/lib/errors/app-errors";
 import { fetchActionPollutionScoreReferences } from "../pollution/pollution-score-references";
 import type { PollutionScoreReferences } from "../pollution/pollution-score";
@@ -40,6 +41,8 @@ export type FetchMapActionsParams = {
   qualityMin?: number;
   contextFilter?: ActionContextFilter;
   viewport?: MapViewportState | null;
+  /** Restrict the result to canonical, published, completed public actions. */
+  observedOnly?: boolean;
 };
 
 function normalizeMapActionError(rpcPayload: ActionsMapRpcResult): AppError {
@@ -136,7 +139,12 @@ export async function fetchMapActions(
     if (response.ok) {
       const body = (await response.json().catch(() => null)) as ActionMapResponse | null;
       if (body && typeof body === "object" && Array.isArray(body.items) && typeof body.count === "number") {
-        const publicItems = body.items.filter((item) => item.status === "approved");
+        const publicItems = body.items.filter((item) => item.status === "approved"
+          && (!params.observedOnly || (
+            item.record_type === "action"
+            && item.contract?.type === "action"
+            && item.contract.metadata.actionPhase === "post_action_complete"
+          )));
         const items = filterMapItemsByViewport(publicItems, params.viewport);
         return { ...body, count: items.length, items };
       }
@@ -153,9 +161,22 @@ export async function fetchMapActions(
   const remoteContracts = Array.isArray(rpcPayload.data)
     ? mapFeedRowsToPublicContracts(rpcPayload.data as ActionsMapFeedRow[])
     : [];
+  const eligibleActionIds = params.observedOnly
+    ? new Set((await fetchActionRows(getSupabaseBrowserClient(), {
+      actionIds: remoteContracts.filter((contract) => contract.source === "actions" && contract.type === "action").map((contract) => contract.id),
+      limit: null,
+      status: "approved",
+      floorDate: config.floorDate ?? undefined,
+      requireCoordinates: false,
+      requirePublicCompletedActions: true,
+    })).filter((action) => action.action_phase === "post_action_complete").map((action) => action.id))
+    : null;
+  const eligibleRemoteContracts = eligibleActionIds
+    ? remoteContracts.filter((contract) => eligibleActionIds.has(contract.id))
+    : remoteContracts;
   const sourceIsTruncated = Array.isArray(rpcPayload.data) && rpcPayload.data.length >= config.rpcLimit;
   const boundedCandidateItems = buildMapResponseItems({
-    remoteContracts,
+    remoteContracts: eligibleRemoteContracts,
     scope: config.scope,
     types: config.types,
     pollutionScoreReferences,

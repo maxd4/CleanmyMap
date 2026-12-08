@@ -71,8 +71,10 @@ test("parses the current navigation source without executing its helper", () => 
 
   assert.deepEqual(map.benevole.home, ["dashboard", "explorer"]);
   assert.deepEqual(map.admin.home, ["dashboard", "explorer", "admin"]);
-  assert.ok(map.coordinateur.network.includes("actors"));
-  assert.ok(map.entreprise.network.includes("actors"));
+  for (const profile of ["benevole", "coordinateur", "scientifique", "entreprise", "elu", "admin", "max"]) {
+    assert.ok(map[profile].network.includes("annuaire"), `${profile} should include the current annuaire route`);
+    assert.ok(!map[profile].network.includes("actors"), `${profile} must not include the removed actors route`);
+  }
   assert.deepEqual(map.benevole.act, ["rejoindre-une-action", "new", "signalement"]);
 });
 
@@ -108,6 +110,10 @@ test("rejects unsupported navigation profile map shapes", () => {
   assert.throws(
     () => parseNavigationProfileSpaceMap(`${prefix} const PARCOURS_SPACE_PAGE_MAP = { "benevole": buildProfileSpacePages(["home"]) };`),
     /contains unsupported syntax/,
+  );
+  assert.throws(
+    () => parseNavigationProfileSpaceMap(`${prefix} const PARCOURS_SPACE_PAGE_MAP = { benevole: buildProfileSpacePages(["home"], true) };`),
+    /must use buildProfileSpacePages/,
   );
   assert.throws(
     () => parseNavigationProfileSpaceMap(`${prefix} const PARCOURS_SPACE_PAGE_MAP = ["home"];`),

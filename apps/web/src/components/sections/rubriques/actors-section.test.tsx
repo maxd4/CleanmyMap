@@ -59,7 +59,7 @@ vi.mock("lucide-react", () => ({
 import { ActorsSection } from "./actors-section";
 
 describe("ActorsSection data contract", () => {
-  const action = { id: "action-1", created_at: "2026-04-01T10:00:00.000Z", actor_name: "Association observée", action_date: "2026-04-01", location_label: "Lyon 10e", latitude: 48.87, longitude: 2.36, waste_kg: 10, cigarette_butts: 100, volunteers_count: 3, duration_minutes: 60, notes: null, status: "approved", quality_score: 83, contract: { type: "action", location: { label: "Lyon 10e" }, geometry: { kind: "point", coordinates: [[2.36, 48.87]], geojson: null } } };
+  const action = { id: "action-1", created_at: "2026-04-01T10:00:00.000Z", actor_name: "Association observée", action_date: "2026-04-01", location_label: "Lyon 10e", latitude: 48.87, longitude: 2.36, waste_kg: 10, cigarette_butts: 100, volunteers_count: 3, duration_minutes: 60, notes: null, status: "approved", quality_score: 83, contract: { type: "action", location: { label: "Lyon 10e" }, geometry: { kind: "point", coordinates: [[2.36, 48.87]], geojson: null }, metadata: { actionPhase: "post_action_complete" } } };
   const render = (map: Record<string, unknown>, actions: Record<string, unknown>) => {
     swrState.map = map;
     swrState.actions = actions;
@@ -88,6 +88,24 @@ describe("ActorsSection data contract", () => {
     expect(empty).not.toContain("indisponibles");
   });
 
+  it("does not report no activity when empty data is partial or truncated", () => {
+    const incompleteStates = [
+      { partialSource: true },
+      { sourceHealth: { partial: true } },
+      { isTruncated: true },
+    ];
+    for (const state of incompleteStates) {
+      const markup = render(
+        { data: { items: [], ...state }, isLoading: false },
+        { data: { items: [], count: 0, ...state }, isLoading: false },
+      );
+      expect(markup).toContain("Aucune action exploitable dans cet échantillon incomplet.");
+      expect(markup).toContain("Aucun acteur exploitable dans cet échantillon incomplet.");
+      expect(markup).not.toContain("Aucune action sur cette période.");
+      expect(markup).not.toContain("Aucun acteur nommé n'est encore présent");
+    }
+  });
+
   it("reports initial loading without rendering an empty result", () => {
     const markup = render({ isLoading: true }, { isLoading: true });
     expect(markup).toContain("Chargement de l’activité");
@@ -109,12 +127,31 @@ describe("ActorsSection data contract", () => {
     expect(markup).not.toContain("0%");
   });
 
-  it("excludes non-action map records and future dates", () => {
+  it("counts only completed actions and excludes same-day and past pre-actions", () => {
+    const startsLaterToday = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const preAction = (id: string, date: string) => ({
+      ...action,
+      id,
+      actor_name: `Pré-action ${id}`,
+      action_date: date,
+      location_label: id === "same-day" ? "Lyon 11e" : "Lyon 12e",
+      contract: {
+        ...action.contract,
+        metadata: { actionPhase: "pre_action" },
+        dates: { observedAt: date, eventStartAt: id === "same-day" ? startsLaterToday : null },
+      },
+    });
     const markup = render({ data: { items: [
-      { record_type: "spot", action_date: "2026-04-01", location_label: "Lyon 10e" },
-      { record_type: "action", action_date: "2999-04-01", location_label: "Lyon 11e" },
-    ] } }, { data: { items: [action], count: 1 } });
-    expect(markup).not.toContain("Lyon 10e");
-    expect(markup).not.toContain("Lyon 11e");
+      { record_type: "spot", action_date: "2026-04-01", location_label: "Lyon 13e" },
+      { record_type: "action", status: "approved", action_date: "2026-04-01", location_label: "Lyon 14e", contract: { type: "action", location: { label: "Lyon 14e" }, geometry: { kind: "point", coordinates: [[2.36, 48.87]], geojson: null }, metadata: { actionPhase: "pre_action" } } },
+      { record_type: "action", ...action, location_label: "Lyon 10e" },
+    ] } }, { data: { items: [action, preAction("same-day", new Date().toISOString().slice(0, 10)), preAction("past", "2020-01-01")], count: 3 } });
+    expect(markup).toContain("10e");
+    expect(markup).not.toContain("11e");
+    expect(markup).not.toContain("12e");
+    expect(markup).not.toContain("13e");
+    expect(markup).not.toContain("14e");
+    expect(markup).not.toContain("Pré-action same-day");
+    expect(markup).not.toContain("Pré-action past");
   });
 });

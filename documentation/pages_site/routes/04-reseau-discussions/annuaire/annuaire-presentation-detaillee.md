@@ -21,6 +21,20 @@ Le parcours visible est organisé en trois onglets principaux (`Services publics
 
 Les onglets utilisent un `tablist` unique avec `roving tabindex` (flèches, Début, Fin) et `hidden` sur les panneaux inactifs. La mise en avant est une sélection éditoriale (`isFeatured`). Elle ne modifie pas la provenance ni le niveau de confiance de l'entrée sélectionnée.
 
+Dans l'onglet Carte & réseau, les agrégats d'activité consomment uniquement les
+actions publiques effectivement terminées (`actionPhase = post_action_complete`).
+Les pré-actions prévues plus tard le jour courant, les actions passées non finalisées,
+les signalements et les lieux propres ne sont pas comptés. Le chemin de repli RPC
+revalide le corpus canonique des actions publiques terminées. Cette règle locale à
+l'Annuaire ne retire pas les futures pré-actions publiques de la carte générale.
+Les deux résultats sont bornés explicitement : 200 actions au plus pour les fiches
+sur 12 mois, et 220 points au plus pour les hotspots cartographiques sur 365 jours.
+Les agrégats sont des échantillons non exhaustifs. Une erreur sans cache affiche
+l'indisponibilité ; une erreur avec cache signale les données périmées ; les sources
+partielles, la troncature et l'échantillon incomplet sans résultat exploitable ne sont
+pas présentés comme une absence réelle. Les cartes conservent uniquement le score de
+qualité canonique de l'API et affichent son indisponibilité s'il manque.
+
 ## 2. Recherche, filtres et résultats
 
 `useAnnuaireLogic` est le propriétaire unique de l'état et des résultats de la page.
