@@ -823,7 +823,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
       }
       await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
       await runCaptureActions(page, target.captureActions);
-      if (target.captureActions?.length) await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
+      if (target.captureActions?.length) await assertActiveSubview(page, target);
       await assertCapturePreferences(page, localConsentSeeded, options, target.localQaOnly);
       const finalUrl = page.url();
       const bodyText = await page.locator("body").innerText({ timeout: DEFAULT_TIMEOUT_MS });
