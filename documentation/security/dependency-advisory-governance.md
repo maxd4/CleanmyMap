@@ -450,10 +450,9 @@ backport local.
 Le graphe courant traite les deux correctifs upstream publiés sans modifier
 les seuils de l'audit :
 
-- `GHSA-j586-36cw-2gc2` / `CVE-2026-114613` (`msgpack`) est atteint par
-  `librosa` dans `.agents/skills/brag/scripts/uv.lock`. Le projet UV impose
-  désormais `msgpack>=1.2.3` dans son override de résolution, et le lockfile
-  doit rester à une version résolue au moins égale à `1.2.3`.
+- `GHSA-j586-36cw-2gc2` / `CVE-2026-114613` (`msgpack`) concernait le lock
+  UV isolé de l'ancien skill `brag`, supprimé du catalogue sans consommateur
+  CleanMyMap. Ce chemin n'est plus présent dans le dépôt.
 - `GHSA-6pq8-jhm2-2vcw` / `CVE-2026-110816` (`qs`) est traité par l'override
   npm racine `qs: 6.16.1`. La résolution du lockfile doit rester exactement
   `6.16.1` pour ce chemin contrôlé.

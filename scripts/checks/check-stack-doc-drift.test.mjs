@@ -30,7 +30,6 @@ const FOCUSED_ACTIVE_DOCS = [
   "apps/web/AGENTS.md",
   "apps/mobile/README.md",
   ".agents/skills/cleanmymap-repo/SKILL.md",
-  ".codex/skills/cleanmymap-repo/SKILL.md",
 ];
 
 const indexContent = `
@@ -71,7 +70,7 @@ export const METHODOLOGIE_FAMILY = {
 export const OTHER_FAMILY = {};
 `);
   writeFile(root, "apps/web/src/proxy.ts", 'export const PROTECTED_APP_PAGE_ROUTE_PREFIXES = ["/missions"] as const;\n');
-  writeFile(root, "scripts/checks/check-agent-skill-mirrors.mjs", "export {};\n");
+  writeFile(root, "scripts/checks/check-agent-skills.mjs", "export {};\n");
   fs.mkdirSync(path.join(root, "apps", "web", "supabase", "migrations"), { recursive: true });
 
   const content = {
@@ -94,7 +93,6 @@ export const OTHER_FAMILY = {};
     "apps/web/AGENTS.md": "Next.js 16.3.1; TypeScript 7; web governance.",
     "apps/mobile/README.md": "Expo 57; TypeScript 6; mobile release governance.",
     ".agents/skills/cleanmymap-repo/SKILL.md": "Next.js 16; TypeScript 7.",
-    ".codex/skills/cleanmymap-repo/SKILL.md": "Next.js 16; TypeScript 7.",
   };
   for (const relativePath of FOCUSED_ACTIVE_DOCS) {
     writeFile(root, relativePath, content[relativePath]);

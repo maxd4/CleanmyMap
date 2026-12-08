@@ -36,7 +36,6 @@ export const ACTIVE_DOCS = Object.freeze([
   "apps/mobile/README.md",
   "apps/mobile/architecture_gps_companion.md",
   "documentation/pages_site/INDEX.md",
-  ".codex/skills/cleanmymap-repo/SKILL.md",
   ".agents/skills/cleanmymap-repo/SKILL.md",
 ]);
 
@@ -44,7 +43,7 @@ export const CANONICAL_PATHS = Object.freeze([
   "documentation/architecture/data-governance.md",
   "documentation/development/api-standard.md",
   "apps/web/supabase/migrations/",
-  "scripts/checks/check-agent-skill-mirrors.mjs",
+  "scripts/checks/check-agent-skills.mjs",
 ]);
 
 const ADR_CANARY_EXCEPTION = "documentation/architecture/adr/ADR-005-next-canary-policy.md";

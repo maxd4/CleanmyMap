@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-platform-costs
-description: "Analyser et réduire les coûts et quotas Vercel, Supabase et services externes CleanMyMap sans sacrifier la sécurité."
+description: "Use to measure and reduce CleanMyMap Vercel, Supabase, quota, or external service costs without weakening security."
 category: repository
 risk: medium
 source: local

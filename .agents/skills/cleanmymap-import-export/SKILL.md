@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-import-export
-description: "Imports CSV/JSON, backups, restauration, exports PDF/CSV, rapports et fichiers Storage CleanMyMap. Utiliser pour les contrats de données entrantes et sortantes."
+description: "Use for CleanMyMap CSV or JSON imports, backups, restores, exports, reports, and Storage file contracts."
 category: repository
 risk: high
 source: local

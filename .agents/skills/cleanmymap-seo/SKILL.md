@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-seo
-description: "Indexabilité, SEO, canonical, metadata, JSON-LD, sitemap, robots et routes publiques CleanMyMap."
+description: "Use for CleanMyMap indexability, metadata, canonical URLs, JSON-LD, sitemap, robots, or public route search visibility."
 category: repository
 risk: medium
 source: local

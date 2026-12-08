@@ -251,7 +251,7 @@ export function readPublicationQueue({ repositoryRoot = process.cwd() } = {}) {
 }
 
 function runGitResult(repositoryRoot, args) {
-  try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
+  try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 128 * 1024 * 1024 }), stderr: "" }; }
   catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
 }
 

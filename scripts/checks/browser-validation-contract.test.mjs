@@ -50,7 +50,6 @@ describe("browser validation contract", () => {
 
   it("requires the auth-surface announcement and separates Clerk client auth from bypass auth", () => {
     const skill = read(".agents/skills/cleanmymap-ui-testing/SKILL.md");
-    const mirror = read(".codex/skills/cleanmymap-ui-testing/SKILL.md");
     const securityPlaybook = read("documentation/security/CODEX_SECURITY_PLAYBOOK.md");
     const testingGuide = read("documentation/development/testing-platforms.md");
     const requiredFields = [
@@ -62,7 +61,6 @@ describe("browser validation contract", () => {
       "PERSISTENCE",
     ];
 
-    assert.equal(mirror, skill);
     for (const content of [skill, securityPlaybook, testingGuide]) {
       for (const field of requiredFields) {
         assert.match(content, new RegExp(`${field}:`));

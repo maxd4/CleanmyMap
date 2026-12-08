@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-actions-participation
-description: "Actions de dépollution, statuts, création, organisateurs, inscriptions futures, participation confirmée et gamification CleanMyMap."
+description: "Use for CleanMyMap cleanup actions, organizer roles, registrations, participation records, attendance status, or gamification flows."
 category: repository
 risk: high
 source: local

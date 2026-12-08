@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-quality-audits
-description: "Utiliser pour les audits qualité CleanMyMap et la cartographie des déficits de tests. Lance les runners canoniques et sélectionne les lots par zone fonctionnelle."
+description: "Use for CleanMyMap quality audits, test-gap mapping, coverage policy, or selecting validated work batches by functional area."
 category: repository
 risk: safe
 source: local

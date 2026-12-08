@@ -68,6 +68,26 @@ test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence
   }));
 });
 
+test("pre-commit intent fingerprints large binary patches without truncation", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-large-patch-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--quiet"]);
+  git(root, ["config", "user.name", "Attribution Test"]);
+  git(root, ["config", "user.email", "attribution@example.invalid"]);
+  fs.writeFileSync(path.join(root, "base.md"), "base\n");
+  git(root, ["add", "base.md"]);
+  git(root, ["commit", "--quiet", "-m", "base"]);
+  const parentSha = git(root, ["rev-parse", "HEAD"]);
+  fs.writeFileSync(path.join(root, "large.bin"), Buffer.alloc(2 * 1024 * 1024, 0x41));
+  git(root, ["add", "large.bin"]);
+  const treeSha = git(root, ["write-tree"]);
+
+  const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files: ["large.bin"], scope: "large binary patch" });
+
+  assert.equal(intent.patchSha256.length, 64);
+  assert.equal(intent.treeSha, treeSha);
+});
+
 test("publisher rejects a commit whose pre-commit intent is absent", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-provenance-recovery-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

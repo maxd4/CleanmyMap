@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-release-ci
-description: "Contrôles CI, hooks, publication Git et déploiement Vercel CleanMyMap selon l'opération explicitement demandée."
+description: "Use for CleanMyMap CI, hooks, canonical Git publication, release readiness, or explicitly requested Vercel deployment."
 category: repository
 risk: medium
 source: local

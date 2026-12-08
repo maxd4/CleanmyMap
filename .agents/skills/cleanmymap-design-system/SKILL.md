@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-design-system
-description: "Concevoir ou refaire une UI CleanMyMap, maquettes, palettes, boutons, PageHeader, cartes, responsive et modes d affichage."
+description: "Use when designing or changing CleanMyMap interface patterns, page headers, palettes, controls, cards, responsive layouts, or display modes."
 category: repository
 risk: medium
 source: local

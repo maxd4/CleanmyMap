@@ -50,10 +50,6 @@ function createValidFixture() {
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
     ".agents/skills/cleanmymap-quality-audits/SKILL.md",
     ".agents/skills/cleanmymap-security/SKILL.md",
-    ".codex/skills/cleanmymap-repo/SKILL.md",
-    ".codex/skills/cleanmymap-release-ci/SKILL.md",
-    ".codex/skills/cleanmymap-quality-audits/SKILL.md",
-    ".codex/skills/cleanmymap-security/SKILL.md",
   ]) {
     const skillPath = path.join(root, ...relativePath.split("/"));
     fs.mkdirSync(path.dirname(skillPath), { recursive: true });
@@ -375,8 +371,6 @@ describe("AGENTS hierarchy governance", () => {
       [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
       [".agents/skills/cleanmymap-repo/SKILL.md", "Commit/push éventuels."],
       [".agents/skills/cleanmymap-security/SKILL.md", "Committer et pousser seulement sur demande."],
-      [".codex/skills/cleanmymap-repo/SKILL.md", "Commit/push seulement sur demande."],
-      [".codex/skills/cleanmymap-release-ci/SKILL.md", "Commit/push éventuels."],
     ];
 
     for (const [relativePath, regression] of regressions) {
@@ -458,7 +452,6 @@ describe("AGENTS hierarchy governance", () => {
     fs.writeFileSync(copiedSkill, "manual copy\n");
     try {
       const findings = validateAgentGovernance(fixture);
-      assert.ok(findings.some((finding) => finding.includes("Manual AGENTS.md copy under .codex/skills")));
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
     }

@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-ui-testing
-description: "Utiliser quand une tâche CleanMyMap exige une vérification navigateur, Playwright, capture, comparaison visuelle, parcours protégé ou reproduction UI locale."
+description: "Use when CleanMyMap changes require browser interaction, Playwright, visual evidence, protected flows, or local UI reproduction."
 category: repository
 risk: safe
 source: local

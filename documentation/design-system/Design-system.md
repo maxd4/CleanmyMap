@@ -177,7 +177,7 @@ correspondante n'existe dans la surface revue.
 
 | Dimension | Questions à examiner | Références normatives à vérifier |
 | --- | --- | --- |
-| **Accessibilité** | Le contenu se lit-il avec le contraste, la taille, le reflow, le clavier, le lecteur d'écran et les préférences de mouvement applicables ? Les états et permissions ont-ils un repère autre que la couleur ? | WCAG applicable, `theme-visibility-rules.md`, `FORMS_CONTROLS.md`, `.codex/skills/cleanmymap-accessibility/SKILL.md` |
+| **Accessibilité** | Le contenu se lit-il avec le contraste, la taille, le reflow, le clavier, le lecteur d'écran et les préférences de mouvement applicables ? Les états et permissions ont-ils un repère autre que la couleur ? | WCAG applicable, `theme-visibility-rules.md`, `FORMS_CONTROLS.md`, `.agents/skills/cleanmymap-accessibility/SKILL.md` |
 | **Conventions de plateforme** | La navigation, le retour, le clavier, les zones sûres, les contrôles tactiles et les dialogues suivent-ils le Web ou le système natif réellement utilisé ? | `ACTIONS_BUTTONS.md`, `OVERLAYS_DIALOGS.md`, `DISPLAY_MODES_CANONICAL.md`, contrats de plateforme applicables |
 | **Conception visuelle et craft** | L'objectif, la hiérarchie, l'alignement, la densité, les couleurs et les détails servent-ils le contenu ? Quel décor peut disparaître sans perte ? | `PAGE_HEADER.md`, `LAYOUT_SPACING.md`, `BLOC_COLOR_SYSTEM_PREMIUM.md`, `SURFACES_CARDS.md`, `DISPLAY_MODES_CANONICAL.md` |
 | **Interactions et récupération** | Les actions fonctionnent-elles réellement ? Les chargements, erreurs, accès refusés, annulations, retours et reprises conservent-ils le contexte sans succès simulé ? | `STATES_FEEDBACK.md`, `MOTION_TRANSITIONS.md`, contrats AuthN/AuthZ et données concernés |

@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-i18n
-description: "Langue française, textes d interface, traductions, pluriels, nombres, dates et vocabulaire métier CleanMyMap."
+description: "Use for CleanMyMap French and English interface copy, translations, pluralization, locale formatting, or domain terminology."
 category: repository
 risk: medium
 source: local

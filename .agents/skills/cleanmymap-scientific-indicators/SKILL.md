@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-scientific-indicators
-description: "Indicateurs CleanMyMap : proxys eau/CO2e/surface, scores, pollution projetée, facteurs versionnés, incertitudes et preuves."
+description: "Use for CleanMyMap environmental indicators, water or carbon proxies, versioned factors, scientific uncertainty, or evidence."
 category: repository
 risk: medium
 source: local

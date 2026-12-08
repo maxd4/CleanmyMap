@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-forms-validation
-description: "Utiliser quand une tâche CleanMyMap touche formulaire, schéma de validation, soumission, erreur utilisateur, upload ou endpoint recevant une entrée publique."
+description: "Use for CleanMyMap forms, schemas, submission handling, user-facing errors, uploads, or endpoints accepting untrusted input."
 category: repository
 risk: high
 source: local

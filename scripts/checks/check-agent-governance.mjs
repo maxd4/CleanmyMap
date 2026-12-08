@@ -220,10 +220,6 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ".agents/skills/cleanmymap-release-ci/SKILL.md",
     ".agents/skills/cleanmymap-quality-audits/SKILL.md",
     ".agents/skills/cleanmymap-security/SKILL.md",
-    ".codex/skills/cleanmymap-repo/SKILL.md",
-    ".codex/skills/cleanmymap-release-ci/SKILL.md",
-    ".codex/skills/cleanmymap-quality-audits/SKILL.md",
-    ".codex/skills/cleanmymap-security/SKILL.md",
     "scripts/ci/README.md",
     "scripts/checks/README.md",
   ];
@@ -303,12 +299,6 @@ function validateAgentLocations(view, findings) {
     // Candidate payloads may contain a future owner file; they are data, not
     // active repository instructions until the candidate is explicitly applied.
     if (candidateArtifactAgentPath.test(relativePath)) continue;
-
-    if (relativePath.startsWith(".codex/skills/")) {
-      findings.push(
-        `Manual AGENTS.md copy under .codex/skills is forbidden: ${relativePath}. Edit .agents/skills/ only and use the governed mirror mechanism.`,
-      );
-    }
 
     if (forbiddenAgentFiles.has(relativePath)) {
       findings.push(

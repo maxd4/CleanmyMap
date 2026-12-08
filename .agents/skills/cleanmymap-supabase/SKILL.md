@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-supabase
-description: "Utiliser pour toute tâche CleanMyMap impliquant Supabase, PostgreSQL, migrations, RLS, RPC, Storage, clients serveur, schéma distant, advisors ou diagnostic d'accès aux données."
+description: "Use for CleanMyMap Supabase, PostgreSQL, migrations, RLS, RPC, Storage, server clients, remote schema, or database authorization."
 category: repository
 risk: high
 source: local

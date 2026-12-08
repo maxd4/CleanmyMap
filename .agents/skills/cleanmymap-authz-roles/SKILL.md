@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-authz-roles
-description: "Clerk, rôle attribué ou actif, capability, scope, ownership et garde API CleanMyMap. Utiliser pour modifier ou auditer les droits réels des utilisateurs."
+description: "Use for Clerk identities, assigned or active roles, capabilities, ownership scopes, server guards, or CleanMyMap authorization changes."
 category: repository
 risk: high
 source: local

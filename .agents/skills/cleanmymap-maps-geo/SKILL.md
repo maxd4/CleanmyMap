@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-maps-geo
-description: "Cartes Leaflet, données géographiques, GPX, coordonnées, signalements et projections cartographiques CleanMyMap."
+description: "Use for CleanMyMap maps, Leaflet, geographic data, GPX, coordinates, reports, map projections, or spatial features."
 category: repository
 risk: medium
 source: local

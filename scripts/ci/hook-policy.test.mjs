@@ -286,7 +286,7 @@ test("CI owns complementary repository governance checks outside the local push 
     "check-root-file-hygiene.mjs",
     "check-canonical-workspaces.mjs",
     "check-agent-governance.mjs",
-    "check-agent-skill-mirrors.mjs",
+    "check-agent-skills.mjs",
     "check-stack-doc-drift.mjs",
     "check-9c-public-facades.mjs",
   ]) assert.match(complementaryStep, new RegExp(check.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
@@ -311,7 +311,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
     "scripts/checks/check-root-file-hygiene.mjs",
     "scripts/checks/check-documentation-governance.mjs",
     "scripts/checks/check-agent-governance.mjs",
-    "scripts/checks/check-agent-skill-mirrors.mjs",
+    "scripts/checks/check-agent-skills.mjs",
     "scripts/checks/check-stack-doc-drift.mjs",
     "scripts/checks/check-github-actions-security.mjs",
     "scripts/checks/check-9c-public-facades.mjs",
@@ -462,7 +462,6 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const scriptsAgents = await readRepoFile("scripts/AGENTS.md");
   const testingGuide = await readRepoFile("documentation/development/TESTING.md");
   const releaseSkill = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
-  const releaseSkillMirror = await readRepoFile(".codex/skills/cleanmymap-release-ci/SKILL.md");
   const supabaseRunbook = await readRepoFile("documentation/operations/runbook-supabase-convergence.md");
   for (let index = 1; index <= 6; index += 1) {
     const rule = `### R${String(index).padStart(2, "0")} —`;
@@ -483,7 +482,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(scriptsAgents, /un préfixe conforme indépendant peut être poussé/i);
   assert.match(chatgpt, /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/is);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
-  assert.equal(releaseSkill, releaseSkillMirror);
+  assert.match(releaseSkill, /AGENTS\.md/);
   assert.match(releaseSkill, /Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/i);
   assert.match(releaseSkill, /Ni FULL, ni RELEASE, ni couverture exhaustive ne conditionnent ce push/);
   assert.match(releaseSkill, /Ne jamais contourner un contrôle obligatoire/);

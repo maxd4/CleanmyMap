@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-analytics
-description: "PostHog, analytics, consentement, funnels et métriques produit CleanMyMap, avec confidentialité et définition des événements."
+description: "Use for CleanMyMap PostHog events, consent, funnels, product metrics, analytics privacy, event definitions, and governance."
 category: repository
 risk: medium
 source: local

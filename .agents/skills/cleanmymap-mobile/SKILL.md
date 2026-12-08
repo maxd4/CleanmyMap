@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-mobile
-description: "Application mobile Expo CleanMyMap, missions GPS, identité Clerk, RLS, permissions, offline, reprise et finalisation serveur."
+description: "Use for the CleanMyMap Expo app, GPS missions, Clerk identity, RLS, permissions, offline recovery, or server finalization."
 category: repository
 risk: high
 source: local

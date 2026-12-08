@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-repo
-description: "Socle de contribution au dépôt CleanMyMap : découverte ciblée, développement produit, validation proportionnée et protection du Git partagé."
+description: "Use as the CleanMyMap contribution baseline for scoped discovery, product changes, validation, shared Git, and canonical publication."
 category: repository
 risk: safe
 source: local

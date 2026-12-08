@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-security
-description: "Utiliser lorsqu'une tâche touche AuthN/AuthZ, ownership, rôles, RLS, secrets, XSS, URL/HTML utilisateur, webhook, privilèges serveur ou autre frontière sensible CleanMyMap."
+description: "Use for CleanMyMap secrets, XSS, webhooks, server privileges, unsafe inputs, sensitive boundaries, or security threat analysis."
 category: repository
 risk: high
 source: local

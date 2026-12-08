@@ -36,7 +36,7 @@ const checks = [
   "scripts/checks/check-gitnexus-hygiene.mjs",
   "scripts/checks/check-documentation-governance.mjs",
   "scripts/checks/check-agent-governance.mjs",
-  "scripts/checks/check-agent-skill-mirrors.mjs",
+  "scripts/checks/check-agent-skills.mjs",
   "scripts/checks/check-stack-doc-drift.mjs",
   "scripts/checks/check-github-actions-security.mjs",
   "scripts/checks/check-9c-public-facades.mjs",

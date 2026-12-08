@@ -125,7 +125,7 @@ jobs:
           node scripts/checks/check-root-file-hygiene.mjs --ref="$CANDIDATE_SHA"
           node scripts/checks/check-canonical-workspaces.mjs --ref="$CANDIDATE_SHA"
           node scripts/checks/check-agent-governance.mjs --ref="$CANDIDATE_SHA"
-          node scripts/checks/check-agent-skill-mirrors.mjs --ref="$CANDIDATE_SHA"
+          node scripts/checks/check-agent-skills.mjs --ref="$CANDIDATE_SHA"
           node scripts/checks/check-stack-doc-drift.mjs --ref="$CANDIDATE_SHA"
           node scripts/checks/check-9c-public-facades.mjs --ref="$CANDIDATE_SHA"
 

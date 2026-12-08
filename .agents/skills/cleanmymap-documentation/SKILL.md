@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-documentation
-description: "Mettre à jour la documentation canonique CleanMyMap, les contrats et fiches route-first protégées sans duplication."
+description: "Use to update CleanMyMap canonical contracts, route guides, operational docs, or documentation governance without duplicating owners."
 category: repository
 risk: medium
 source: local

@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-performance
-description: "Optimiser une lenteur démontrée, Core Web Vitals, bundles, rendu, cache, images, appels et polling CleanMyMap avec mesures avant-après."
+description: "Use to investigate measured CleanMyMap latency, Core Web Vitals, bundle cost, rendering, cache, images, requests, or polling."
 category: repository
 risk: medium
 source: local

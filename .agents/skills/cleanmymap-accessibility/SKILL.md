@@ -1,6 +1,6 @@
 ---
 name: cleanmymap-accessibility
-description: "Utiliser quand une modification CleanMyMap affecte navigation clavier, focus, sémantique, contraste, formulaires, dialogues, médias ou comportement d'assistance."
+description: "Use for CleanMyMap changes affecting keyboard access, focus, semantics, contrast, responsive reflow, assistive technology, or motion preferences."
 category: repository
 risk: medium
 source: local
