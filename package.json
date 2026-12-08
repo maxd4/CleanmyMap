@@ -216,7 +216,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "c8": "12.0.0",
     "eslint-plugin-sonarjs": "4.2.3",
-    "espree": "10.4.0",
+    "espree": "11.2.0",
     "jayson": "4.3.0",
     "jiti": "^2.7.0",
     "js-yaml": "4.3.2",
