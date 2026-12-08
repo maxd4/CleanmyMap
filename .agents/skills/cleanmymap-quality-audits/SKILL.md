@@ -51,7 +51,12 @@ seulement les rapports déjà présents :
 ```bash
 npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
 npm run report:quality-index -- --zones --index=<quality-index.json> --json
+npm run report:quality-index -- --query --index=<quality-index.json> --audit=<audit> --origin=new --page=1 --limit=25
 ```
+
+Pour exploiter un audit `all` sans saturer le contexte :
+1. Lire d'abord la section `## Synthèse exécutive` de `quality-index--<runId>--summary.md` (< 5 000 tokens).
+2. Utiliser `npm run report:quality-index -- --query --index=<quality-index.json> ...` en streaming pour filtrer par `--audit`, `--category`, `--runtime`, `--domain`, `--file`, `--dir`, `--function`, `--severity`, `--status`, `--origin=new|historical`, `--group`, `--with-relations`, `--view=findings|files|groups|relations|coverage|testability|maintainability|evolution` (`--page`, `--limit`, `--json`). Une page tronquée n'est jamais présentée comme exhaustive.
 
 Filtrer par runtime/domaine/sous-domaine ou demander une seule zone avec
 `--zone=<id>`. Cette consultation ne lance aucun test et aucune mesure. Un

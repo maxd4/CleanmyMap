@@ -278,3 +278,119 @@ export function readQualityIndexInput(filePath, { streamThresholdBytes = DEFAULT
   }
   return readQualityIndexForZones(filePath);
 }
+
+const QUERY_TOP_LEVEL_KEYS = new Set([
+  "schemaVersion",
+  "kind",
+  "auditedHead",
+  "auditedSha",
+  "runId",
+  "mode",
+  "metadata",
+  "provenance",
+  "source",
+  "globalCounts",
+  "audits",
+  "auditCategories",
+  "functionalDomains",
+  "documentationDomains",
+  "limitations",
+]);
+
+function readArchitectureForQuery(cursor, { needArchitecture = false } = {}) {
+  cursor.skipWhitespace();
+  if (cursor.peek() !== "{") return readJsonValue(cursor);
+  cursor.expect("{");
+  cursor.skipWhitespace();
+  const architecture = {};
+  if (cursor.peek() === "}") {
+    cursor.advance();
+    return architecture;
+  }
+  while (true) {
+    const key = readJsonValue(cursor);
+    cursor.expect(":");
+    if (key === "state" || key === "schemaVersion" || key === "gitSha" || key === "provenance" || key === "graphSummary" || key === "boundary") {
+      architecture[key] = readJsonValue(cursor);
+    } else if (needArchitecture && (key === "edges" || key === "domains" || key === "structure")) {
+      architecture[key] = readJsonValue(cursor);
+    } else if (needArchitecture && key === "files") {
+      const files = [];
+      const nonArray = readJsonArrayItems(cursor, (file) => {
+        files.push({
+          path: file.path,
+          domain: file.domain ?? null,
+          layer: file.layer ?? null,
+          relations: file.relations ?? null,
+        });
+      });
+      architecture.files = nonArray !== undefined ? nonArray : files;
+    } else {
+      skipJsonValue(cursor);
+    }
+    cursor.skipWhitespace();
+    const separator = cursor.advance();
+    if (separator === "}") break;
+    if (separator !== ",") throw new Error(`JSON invalide dans architecture: attendu ',' ou '}', reçu '${separator ?? "EOF"}'.`);
+  }
+  return architecture;
+}
+
+export function readQualityIndexForQuery(
+  filePath,
+  {
+    needFiles = true,
+    needArchitecture = false,
+    needGroups = false,
+    needComparison = false,
+    needTriage = false,
+    filePredicate = null,
+    chunkBytes = READ_CHUNK_BYTES,
+  } = {},
+) {
+  const cursor = createJsonStreamCursor(filePath, chunkBytes);
+  try {
+    cursor.expect("{");
+    cursor.skipWhitespace();
+    const index = {};
+    if (cursor.peek() === "}") {
+      cursor.advance();
+      return index;
+    }
+    while (true) {
+      const key = readJsonValue(cursor);
+      cursor.expect(":");
+      if (key === "files") {
+        if (needFiles) {
+          const files = [];
+          const nonArray = readJsonArrayItems(cursor, (file) => {
+            if (!filePredicate || filePredicate(file)) files.push(file);
+          });
+          index.files = nonArray !== undefined ? nonArray : files;
+        } else {
+          skipJsonValue(cursor);
+          index.files = [];
+        }
+      } else if (key === "architecture") {
+        index.architecture = readArchitectureForQuery(cursor, { needArchitecture });
+      } else if (key === "candidateGroups" && needGroups) {
+        index.candidateGroups = readJsonValue(cursor);
+      } else if (key === "comparison" && needComparison) {
+        index.comparison = readJsonValue(cursor);
+      } else if (key === "triage" && needTriage) {
+        index.triage = readJsonValue(cursor);
+      } else if (QUERY_TOP_LEVEL_KEYS.has(key)) {
+        index[key] = readJsonValue(cursor);
+      } else {
+        skipJsonValue(cursor);
+      }
+      cursor.skipWhitespace();
+      const separator = cursor.advance();
+      if (separator === "}") break;
+      if (separator !== ",") throw new Error(`JSON invalide à la racine: attendu ',' ou '}', reçu '${separator ?? "EOF"}'.`);
+    }
+    return index;
+  } finally {
+    cursor.close();
+  }
+}

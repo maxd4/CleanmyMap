@@ -65,8 +65,119 @@ function renderTriageSummary(index) {
   ];
 }
 
+function renderExecutiveSummary(index, triage) {
+  const historical = triage.decision?.historicalComparison ?? {};
+  const unresolvedImports = index.architecture?.graphSummary?.unresolvedInternalImports ?? 0;
+  const staleFunctionsCount = triage.functions?.staleEvidenceCount ?? 0;
+  const staleComplexity = index.audits.complexity?.stale?.length ?? 0;
+  const staleDeadCode = index.audits.deadCode?.staleKeepJustifications?.length ?? 0;
+  const totalStaleEvidence = staleFunctionsCount + staleComplexity + staleDeadCode;
+
+  const auditRows = [];
+  for (const audit of QUALITY_INDEX_AUDITS) {
+    const key = audit === "top-heavy" ? "topHeavy" : audit === "dead-code" ? "deadCode" : audit === "type-safety" ? "typeSafety" : audit === "ui-density" ? "uiDensity" : audit;
+    const summary = index.audits[key] ?? {};
+    const source = index.source.sourceReports.find((entry) => entry.audit === audit);
+    const manifest = index.source.auditManifests?.[audit];
+    const completeness = audit === "cycles"
+      ? (summary.state === "NOT_MEASURED" ? "INCOMPLETE" : unresolvedImports > 0 ? `PARTIAL (${unresolvedImports} non résolus)` : "COMPLETE")
+      : (summary.state === "NOT_MEASURED" ? (summary.reason ?? "ABSENT") : summary.state ?? "PRESENT");
+    const status = source?.status ?? manifest?.status ?? "NOT_MEASURED";
+    const provenance = source?.readProvenance ?? manifest?.readProvenance ?? "NOT_MEASURED";
+    const attention = manifest?.attentionRequired === true ? "yes" : manifest?.attentionRequired === false ? "no" : "—";
+    auditRows.push(`| ${audit} | **${status}** | ${summary.state ?? "PRESENT"} | ${provenance} | ${escapeMarkdown(String(completeness))} | ${attention} |`);
+  }
+  auditRows.push(`| documentation-maintainability | **${index.source.documentation.status}** | ${index.audits.documentation.state} | ${index.source.documentation.readProvenance} | ${index.audits.documentation.reason ?? "COMPLETE"} | ${index.source.documentation.attentionRequired ? "yes" : "no"} |`);
+
+  const blockingItems = [
+    `- \`dead-code\` nouveaux : **${index.audits.deadCode?.newFindings?.length ?? 0}** ; actionnables historiques : **${index.audits.deadCode?.historicalActionable?.length ?? 0}**`,
+    `- \`duplication\` scopes en échec / nouveaux clones : voir \`all--report.json\` ; justifications périmées : **${(index.audits.duplication?.staleKeepIntentional?.length ?? 0) + (index.audits.duplication?.staleNoActionNoise?.length ?? 0)}**`,
+    `- \`top-heavy\` bloquants initiaux : **${index.audits.topHeavy?.initialVerdict?.evaluation?.counts?.blockingFindings ?? 0}** ; REVIEW ratchet : **${index.audits.topHeavy?.initialVerdict?.evaluation?.counts?.reviewRatchetViolations ?? 0}**`,
+    `- \`complexity\` violations : **${index.audits.complexity?.failures?.length ?? 0}** ; périmés : **${staleComplexity}**`,
+    `- \`cycles\` runtime bloquants : **${index.audits.cycles?.cycles?.length ?? 0}** (imports internes non résolus : **${unresolvedImports}**)`,
+    `- \`architecture\` frontières bloquantes : **${index.architecture?.boundary?.blocking?.length ?? 0}**`,
+  ];
+
+  const historicalDebt = [
+    `- \`dead-code\` KEEP_JUSTIFIED : **${index.audits.deadCode?.keepJustified?.length ?? 0}**`,
+    `- \`cycles\` type-only informatifs : **${index.audits.cycles?.classificationCounts?.typeOnly ?? "NOT_MEASURED"}** ; tests : **${index.audits.cycles?.classificationCounts?.tests ?? "NOT_MEASURED"}**`,
+    `- \`structure\` dossiers à revoir : **${index.architecture?.structure?.summary?.foldersRequiringReview ?? "NOT_MEASURED"}**`,
+    `- Preuves périmées (\`STALE_EVIDENCE\`) détectées : **${totalStaleEvidence}**`,
+  ];
+
+  const priorityCandidates = [
+    ...(triage.decision?.views?.quickWins ?? []).slice(0, 5),
+    ...(triage.decision?.views?.reinforcedReview ?? []).slice(0, 5),
+  ];
+  const priorityLines = priorityCandidates.length > 0
+    ? priorityCandidates.map((c) => `- [${c.proposedPriority}] \`${escapeMarkdown(c.auditCategory)}/${escapeMarkdown(c.findingId)}\` (${escapeMarkdown(c.recommendation)}) : ${escapeMarkdown(c.files.slice(0, 3).join(", ") || "NOT_MEASURED")}${c.files.length > 3 ? ` (+${c.files.length - 3})` : ""}`)
+    : ["- _Aucun chantier prioritaire classé dans cette projection._"];
+
+  const lines = [
+    "## Synthèse exécutive",
+    "",
+    "Vue compacte (< 5 000 tokens) conçue pour les agents (ChatGPT, Codex, Antigravity). Pour explorer les détails sans charger l'index JSON complet, utiliser `npm run report:quality-index -- --query --index=<index.json> ...`.",
+    "",
+    `- Verdict initial : **${index.source.initialStatus}** | Attention requise : **${index.source.attentionRequired ? "oui" : "non"}**`,
+    `- Provenance : **${index.source.provenance}** | Preuves périmées : **${totalStaleEvidence}** | Imports internes non résolus : **${unresolvedImports}**`,
+    "",
+    "### Verdicts, provenance et complétude",
+    "",
+    "| Audit | Verdict | État mesure | Provenance | Complétude / Preuve | Attention |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...auditRows,
+    "",
+    "### Anomalies bloquantes et deltas",
+    "",
+    ...blockingItems,
+    "",
+    "### Dette historique et preuves périmées",
+    "",
+    ...historicalDebt,
+    "",
+    "### Évolutions (comparaison historique)",
+    "",
+    `- État : **${historical.state ?? "NOT_MEASURED"}** | Comparabilité : **${historical.comparability ?? "NOT_COMPARABLE"}** | Raison : **${escapeMarkdown(historical.reason ?? "NOT_MEASURED")}**`,
+    `- Fonctions comparées : **${historical.summary?.functionsCompared ?? "NOT_MEASURED"}** | Modifiées : **${historical.summary?.functionsChanged ?? "NOT_MEASURED"}** | Fichiers modifiés : **${historical.summary?.filesChanged ?? "NOT_MEASURED"}**`,
+    "",
+    "### Chantiers prioritaires (extrait borné)",
+    "",
+    ...priorityLines,
+    "",
+    "### Consultation ciblée en lecture seule (streaming)",
+    "",
+    "- Filtrer par audit / catégorie / gravité / origine : `npm run report:quality-index -- --query --index=<index.json> --audit=complexity --origin=new --page=1 --limit=25`",
+    "- Filtrer par runtime / domaine / fichier / fonction : `npm run report:quality-index -- --query --index=<index.json> --runtime=web --domain=route --function=plan --with-relations`",
+    "- Consulter groupes, couverture, testabilité, maintenabilité ou évolutions : ajouter `--view=groups|coverage|testability|maintainability|evolution` (et `--json` pour sortie machine).",
+    "",
+    "<!-- END_EXECUTIVE_SUMMARY -->",
+    "",
+  ];
+  return lines;
+}
+
 export function buildQualityFileIndexMarkdown(index) {
-  const lines = ["# Quality Audit — index consolidé par fichier et domaine", "", `- SHA audité : \`${index.auditedHead}\``, `- runId : \`${index.runId}\``, `- Mode de projection : **${index.mode}**`, `- Provenance globale : **${index.source.provenance}**`, `- Verdict initial du run : **${index.source.initialStatus}**`, `- Fichiers indexés : **${index.globalCounts.files}**`, `- Groupes candidats relationnels : **${index.globalCounts.candidateGroups}**`, "", "La projection lit les cinq moteurs de gate, les audits auxiliaires de maintenabilité, sûreté typée/asynchrone, couverture détaillée, hotspots et testabilité, ainsi que la dimension documentaire du run identifié lorsqu'ils existent. Elle ne modifie ni les rapports, ni les manifestes, ni les baselines. La comparaison historique éventuelle est dérivée de deux runs exacts et reste informative.", "", ...renderTriageSummary(index), "## États et audits", "", "| Audit | État | Verdict initial | Provenance |", "| --- | --- | --- | --- |"];
+  const triage = index.triage ?? buildQualityFileIndexTriage({ files: index.files, audits: index.audits, source: index.source, candidateGroups: index.candidateGroups, comparison: index.comparison });
+  const lines = [
+    "# Quality Audit — index consolidé par fichier et domaine",
+    "",
+    `- SHA audité : \`${index.auditedHead}\``,
+    `- runId : \`${index.runId}\``,
+    `- Mode de projection : **${index.mode}**`,
+    `- Provenance globale : **${index.source.provenance}**`,
+    `- Verdict initial du run : **${index.source.initialStatus}**`,
+    `- Fichiers indexés : **${index.globalCounts.files}**`,
+    `- Groupes candidats relationnels : **${index.globalCounts.candidateGroups}**`,
+    "",
+    ...renderExecutiveSummary(index, triage),
+    "La projection lit les cinq moteurs de gate, les audits auxiliaires de maintenabilité, sûreté typée/asynchrone, couverture détaillée, hotspots et testabilité, ainsi que la dimension documentaire du run identifié lorsqu'ils existent. Elle ne modifie ni les rapports, ni les manifestes, ni les baselines. La comparaison historique éventuelle est dérivée de deux runs exacts et reste informative.",
+    "",
+    ...renderTriageSummary({ ...index, triage }),
+    "## États et audits",
+    "",
+    "| Audit | État | Verdict initial | Provenance |",
+    "| --- | --- | --- | --- |",
+  ];
   for (const audit of QUALITY_INDEX_AUDITS) {
     const summary = index.audits[audit === "top-heavy" ? "topHeavy" : audit === "dead-code" ? "deadCode" : audit === "type-safety" ? "typeSafety" : audit === "ui-density" ? "uiDensity" : audit];
     const source = index.source.sourceReports.find((entry) => entry.audit === audit);
@@ -124,8 +235,9 @@ export function buildQualityFileIndexMarkdown(index) {
     const relation = profile.relation ?? {};
     return `| \`${escapeMarkdown(file.path)}\` | \`${escapeMarkdown(profile.functionIdentity)}\` | L${profile.functionStartLine}-${profile.functionEndLine} | ${profile.decisionPoints} | ${profile.maxDecisionNestingDepth} | ${profile.nestedDecisionCount} | ${escapeMarkdown(busiest)} | ${relation.cyclomaticComplexity?.value ?? "NOT_MEASURED"} / ${relation.functionLength?.value ?? "NOT_MEASURED"} / ${relation.cognitiveComplexity?.value ?? "NOT_MEASURED"} |`;
   }), ...(controlFlowItems.length > 30 ? ["", `_Vue Markdown limitée à 30 fonctions ; le JSON conserve les ${controlFlowItems.length} profils._`] : []));
-  const MAX_MARKDOWN_FILE_INDEX_ROWS = 200;
-  const MAX_MARKDOWN_DOMAIN_IDS = 25;
+  const MAX_MARKDOWN_FILE_INDEX_ROWS = 50;
+  const MAX_MARKDOWN_DOMAIN_IDS = 15;
+  const MAX_MARKDOWN_FUNCTIONAL_DOMAINS = 30;
   const findingCategories = ["topHeavy", "complexity", "functionLength", "cognitiveComplexity", "localMaintainability", "typeSafety", "asyncSafety", "coverage", "hotspots", "testability", "deadCode", "duplication", "cycles", "documentation"];
   const activeFindingCount = (file) => findingCategories.reduce((count, category) => count + (file.findings?.[category]?.state === "PRESENT" ? 1 : 0), 0);
   const displayedFiles = index.files.length > MAX_MARKDOWN_FILE_INDEX_ROWS
@@ -143,11 +255,17 @@ export function buildQualityFileIndexMarkdown(index) {
   lines.push("## DOCUMENTATION DOMAIN INDEX", "", `État : **${index.documentationDomains.state}**`, index.documentationDomains.detail, "", "| Domaine | Fichiers | Cycle de vie | Niveaux | Références invalides |", "| --- | ---: | --- | --- | ---: |");
   for (const domain of index.documentationDomains.items) lines.push(`| ${domain.id} | ${domain.files.length} | ${escapeMarkdown(Object.entries(domain.lifecycleStatuses).map(([status, count]) => `${status}:${count}`).join(", ") || "NOT_STATED")} | ${escapeMarkdown(Object.entries(domain.levels).map(([level, count]) => `${level}:${count}`).join(", "))} | ${domain.invalidReferences} |`);
   lines.push("", "## FUNCTIONAL DOMAIN INDEX", "", `État : **${index.functionalDomains.state}**`, index.functionalDomains.detail, "");
-  for (const domain of index.functionalDomains.items) {
+  const displayedFunctionalDomains = index.files.length > MAX_MARKDOWN_FILE_INDEX_ROWS && index.functionalDomains.items.length > MAX_MARKDOWN_FUNCTIONAL_DOMAINS
+    ? [...index.functionalDomains.items].sort((left, right) => right.findingIds.length - left.findingIds.length || left.id.localeCompare(right.id)).slice(0, MAX_MARKDOWN_FUNCTIONAL_DOMAINS)
+    : index.functionalDomains.items;
+  for (const domain of displayedFunctionalDomains) {
     lines.push(`### ${domain.id}`, "", `Responsabilité : ${domain.responsibility}`, "", `- Fichiers : ${domain.files.length}`, `- Relations de contrôle : ${domain.findingIds.length}`, "", `- Findings qualité : ${domain.qualityFindingIds.length}`, `- Violations de frontières : ${domain.boundaryViolationIds.length}`, `- Violations de frontières bloquantes : ${domain.blockingBoundaryViolationIds.length}`, `- Relations architecturales informatives : ${domain.informativeRelationIds.length}`, "");
     if (domain.findingIds.length > 0) lines.push(`- Références FILE INDEX : ${domain.findingIds.slice(0, MAX_MARKDOWN_DOMAIN_IDS).map((id) => `\`${id}\``).join(", ")}${domain.findingIds.length > MAX_MARKDOWN_DOMAIN_IDS ? ` (+${domain.findingIds.length - MAX_MARKDOWN_DOMAIN_IDS} dans le JSON)` : ""}`, "");
     if (domain.informativeRelationIds.length > 0) lines.push(`- Références architecturales informatives : ${domain.informativeRelationIds.slice(0, MAX_MARKDOWN_DOMAIN_IDS).map((id) => `\`${id}\``).join(", ")}${domain.informativeRelationIds.length > MAX_MARKDOWN_DOMAIN_IDS ? ` (+${domain.informativeRelationIds.length - MAX_MARKDOWN_DOMAIN_IDS} dans le JSON)` : ""}`, "");
     if (domain.coupling) lines.push(`- Fan-in runtime/type-only/tests : ${domain.coupling.runtimeFanIn}/${domain.coupling.typeOnlyFanIn}/${domain.coupling.testFanIn}`, `- Fan-out runtime/type-only/tests : ${domain.coupling.runtimeFanOut}/${domain.coupling.typeOnlyFanOut}/${domain.coupling.testFanOut}`, "");
+  }
+  if (index.functionalDomains.items.length > displayedFunctionalDomains.length) {
+    lines.push(`_Vue Markdown limitée aux ${displayedFunctionalDomains.length} domaines les plus actifs sur ${index.functionalDomains.items.length} ; utiliser \`npm run report:quality-index -- --query --domain=<id>\` pour consulter un domaine spécifique._`, "");
   }
   lines.push("## Limites conservées", "", ...index.limitations.map((limitation) => `- ${limitation}`), "");
   lines.push("## Densité de texte UI", "", `- État de revue : **${index.audits.uiDensity.state}**`, `- Composants mesurés : **${index.audits.uiDensity.componentsMeasured ?? "NOT_MEASURED"}**`, `- Caractères statiques : **${index.audits.uiDensity.staticTextCharacters ?? "NOT_MEASURED"}**`, `- Signaux heuristiques : **${index.audits.uiDensity.reviewSignals ?? "NOT_MEASURED"}**`, `- Contenus dynamiques/conditionnels non mesurés : **${index.audits.uiDensity.dynamicOrConditionalLocations ?? "NOT_MEASURED"}**`, "", "Cette mesure statique ne prouve pas la densité visuelle et ne modifie aucune gate historique.", "");

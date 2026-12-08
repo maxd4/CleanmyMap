@@ -389,6 +389,10 @@ test("projette un triage borné sans inventer une décision architecturale", () 
   assert.equal(new Set(index.triage.documentation.candidates.map((candidate) => candidate.path)).size, index.triage.documentation.candidates.length);
   assert.equal(index.triage.code.candidates[0].decision, "NOT_RECORDED_IN_QUALITY_INDEX");
   assert.ok(!JSON.stringify(index.triage).includes("MONOLITH"));
+  const execStart = markdown.indexOf("## Synthèse exécutive");
+  const execEnd = markdown.indexOf("<!-- END_EXECUTIVE_SUMMARY -->");
+  assert.ok(execStart >= 0 && execEnd > execStart);
+  assert.ok(execEnd - execStart < 20_000, "executive summary must remain under 5000 estimated tokens");
   assert.match(markdown, /## Synthèse de triage/);
   assert.ok(markdown.indexOf("### 1. Code") < markdown.indexOf("### 2. Tests"));
   assert.ok(markdown.indexOf("### 2. Tests") < markdown.indexOf("### 3. Documentation"));

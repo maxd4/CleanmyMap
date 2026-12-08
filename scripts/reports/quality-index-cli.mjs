@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { assertSafeExternalPath } from "../ci/safe-paths.mjs";
-import { readQualityIndexInput } from "./quality-index-stream-reader.mjs";
+import { readQualityIndexForQuery, readQualityIndexInput } from "./quality-index-stream-reader.mjs";
+import { formatQualityIndexQueryMarkdown, queryQualityIndex } from "./quality-index-query.mjs";
 
 function option(args, name) {
   const prefix = `--${name}=`;
@@ -72,6 +73,56 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
         console.log(`Coverage zones ${catalog.candidateSha ?? "SHA inconnu"}: ${catalog.summary.zones} zones, ${catalog.summary.measuredFiles} fichiers mesurés, ${catalog.summary.unmeasuredFiles} non mesurés`);
         for (const item of catalog.zones) console.log(`${item.state.padEnd(20)} ${item.id} (${item.files.length} fichiers; ${item.criticalDeficits.length} déficits)`);
       }
+      return;
+    }
+    if (args.includes("--query")) {
+      const indexPath = option(args, "index");
+      if (!indexPath) {
+        throw new Error("Usage: npm run report:quality-index -- --query --index=<quality-index.json> [--view=findings|files|groups|relations|coverage|testability|maintainability|evolution] [--audit=...] [--category=...] [--runtime=web|mobile] [--domain=...] [--file=...] [--dir=...] [--function=...] [--severity=...] [--status=...] [--origin=new|historical] [--group=...] [--with-relations] [--page=1] [--limit=25] [--json]");
+      }
+      const inputRoot = process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : process.cwd();
+      const safeIndexPath = assertSafeExternalPath(path.isAbsolute(indexPath) ? indexPath : path.resolve(inputRoot, indexPath), { label: "quality index" });
+      const queryOptions = {
+        view: option(args, "view"),
+        audit: option(args, "audit"),
+        category: option(args, "category"),
+        runtime: option(args, "runtime"),
+        domain: option(args, "domain"),
+        file: option(args, "file"),
+        dir: option(args, "dir"),
+        functionName: option(args, "function"),
+        severity: option(args, "severity"),
+        status: option(args, "status"),
+        origin: option(args, "origin"),
+        group: option(args, "group"),
+        withRelations: args.includes("--with-relations") || args.includes("--relations"),
+        evolution: args.includes("--evolution") || args.includes("--compare"),
+        page: option(args, "page"),
+        limit: option(args, "limit"),
+      };
+      const effectiveView = queryOptions.view ?? (queryOptions.group ? "groups" : queryOptions.evolution ? "evolution" : queryOptions.withRelations && !queryOptions.audit && !queryOptions.category ? "relations" : "findings");
+      const fileFilter = queryOptions.file?.toLowerCase() ?? null;
+      const dirPrefix = queryOptions.dir ? queryOptions.dir.replace(/\\/g, "/").replace(/\/+$/, "") : null;
+      const domainFilter = queryOptions.domain?.toLowerCase() ?? null;
+      const index = readQualityIndexForQuery(safeIndexPath, {
+        needFiles: !["groups", "testability", "evolution"].includes(effectiveView) && (effectiveView !== "relations" || Boolean(queryOptions.domain)),
+        needArchitecture: queryOptions.withRelations || effectiveView === "relations",
+        needGroups: effectiveView === "groups" || Boolean(queryOptions.group),
+        needComparison: effectiveView === "evolution" || queryOptions.evolution,
+        needTriage: effectiveView === "evolution" || queryOptions.evolution,
+        filePredicate: (entry) => {
+          const p = String(entry?.path ?? "");
+          if (queryOptions.runtime === "mobile" && !p.startsWith("apps/mobile/")) return false;
+          if (queryOptions.runtime === "web" && !p.startsWith("apps/web/")) return false;
+          if (fileFilter && !p.toLowerCase().includes(fileFilter)) return false;
+          if (dirPrefix && !p.startsWith(`${dirPrefix}/`) && p !== dirPrefix) return false;
+          if (domainFilter && !(entry?.functionalDomains ?? []).some((d) => String(d).toLowerCase().includes(domainFilter))) return false;
+          return true;
+        },
+      });
+      const result = queryQualityIndex(index, queryOptions);
+      if (args.includes("--json")) console.log(JSON.stringify(result));
+      else process.stdout.write(formatQualityIndexQueryMarkdown(result));
       return;
     }
     if (!args.includes("--offline")) throw new Error("Le mode offline exige --offline.");

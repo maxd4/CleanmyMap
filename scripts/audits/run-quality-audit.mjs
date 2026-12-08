@@ -415,7 +415,24 @@ export function enrichTopHeavyEvaluation(evaluation, humanDecisionsByFile) {
   };
 }
 
+const ATTENTION_EXPLANATIONS = Object.freeze({
+  "dead-code": "This summary is a generated projection of the dead-code gate. `attentionRequired: false` means that no new dead-code finding, historical actionable finding, or stale justification requiring review was observed; justified historical items remain in the baseline.",
+  duplication: "This summary is a generated projection of the duplication gate. `attentionRequired: false` means that no failing duplication scope, new clone delta, or stale justification was observed; justified historical clones remain in the baseline.",
+  "top-heavy": "This summary is a generated projection of the top-heavy gate. `attentionRequired: false` means that no new top-heavy delta or unqualified REVIEW requiring a new analysis was observed; it does not mean that historical large-file debt is absent.",
+  complexity: "This summary is a generated projection of the complexity and function-length gate. `attentionRequired: false` means that no complexity/length violation, regression, or stale baseline entry was observed; historical baseline entries remain tracked.",
+  cycles: "This summary is a generated projection of the import-cycle gate. `attentionRequired: false` means that no new runtime cycle, incomplete graph, or stale baseline entry was observed on a complete graph; type-only and test cycles remain informative.",
+  maintainability: "This summary is a generated projection of the raw auxiliary result. `attentionRequired: false` means that no measurement failure, selected local finding, or cognitive function above the informative target was observed; it does not define or waive a historical ratchet.",
+  "type-safety": "This summary is a generated projection of the auxiliary type-safety and async-safety audit. `attentionRequired: false` means that no measurement failure or new diagnostic requiring review was observed.",
+  hotspots: "This summary is a generated projection of the auxiliary hotspots analysis (Git churn + structural debt). It is descriptive and non-blocking.",
+  testability: "This summary is a generated projection of the auxiliary domain testability analysis. It is descriptive and non-blocking.",
+  structure: "This summary is a generated projection of the folder cohesion and structure analysis. `attentionRequired: false` means that no folder with concordant structural signals requiring review was observed; it does not modify historical gates.",
+  coverage: "This summary is a generated projection of the auxiliary coverage insights analysis. `attentionRequired: false` means that no coverage measurement failure or actionable risk deficit was flagged.",
+  "ui-density": "This summary is a generated projection of non-blocking static text heuristics. It does not establish rendered visual density or alter historical quality gates.",
+});
+
 function makeSummary({ audit, manifest, result, paths }) {
+  const explanation = ATTENTION_EXPLANATIONS[audit]
+    ?? `This summary is a generated projection of the ${audit} audit result.`;
   const lines = [
     `# Quality audit — ${audit}`,
     "",
@@ -426,11 +443,7 @@ function makeSummary({ audit, manifest, result, paths }) {
     `- Attention required: **${manifest.attentionRequired ? "yes" : "no"}**`,
     `- Raw report: \`${path.relative(path.dirname(paths.summary), paths.report).replaceAll("\\", "/")}\``,
     "",
-    audit === "maintainability"
-      ? "This summary is a generated projection of the raw auxiliary result. `attentionRequired: false` means that no measurement failure, selected local finding, or cognitive function above the informative target was observed; it does not define or waive a historical ratchet."
-      : audit === "ui-density"
-        ? "This summary is a generated projection of non-blocking static text heuristics. It does not establish rendered visual density or alter historical quality gates."
-      : "This summary is a generated projection of the raw gate result. `attentionRequired: false` means that no new top-heavy delta or unqualified REVIEW requiring a new analysis was observed; it does not mean that historical large-file debt is absent.",
+    explanation,
   ];
   if (audit === "dead-code" && result?.comparison) {
     lines.splice(6, 0,

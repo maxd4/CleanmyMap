@@ -462,6 +462,16 @@ npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
 npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId> --bundle
 ```
 
+Pour consulter en lecture seule un Quality Index volumineux par streaming (sans charger le JSON intégral en mémoire ni transmettre l'index complet dans un contexte agent), `quality-index--<runId>--summary.md` débute par une **synthèse exécutive** (< 5 000 tokens estimés) suivie du CLI `--query` :
+
+```bash
+npm run report:quality-index -- --query --index=<quality-index.json> --audit=complexity --origin=new --page=1 --limit=25
+npm run report:quality-index -- --query --index=<quality-index.json> --runtime=web --domain=route --function=plan --with-relations --json
+npm run report:quality-index -- --query --index=<quality-index.json> --view=groups|coverage|testability|maintainability|evolution --page=1 --limit=25
+```
+
+Les filtres combinables couvrent `--audit`, `--category`, `--runtime`, `--domain`, `--file`, `--dir`, `--function`, `--severity`, `--status`, `--origin=new|historical`, `--group`, `--with-relations`, `--view`, `--page`, `--limit` et `--json`. Toute page tronquée indique explicitement `PAGINATED_TRUNCATED` et les compteurs globaux.
+
 Le mode `--offline` lit exclusivement les cinq rapports de gate, les rapports
 auxiliaires présents (`maintainability`, `type-safety`, `hotspots`,
 `testability`, `structure`), leurs manifestes et le rapport agrégé du couple exact
