@@ -1613,3 +1613,84 @@ test("sérialise le JSON par morceaux à l'identique même si JSON.stringify dé
   ]);
   assert.deepEqual(qualityIndexZipEntryNames(zip), ["b.txt", "a.json"]);
 });
+
+test("buildQualityFileIndexMarkdown lit les compteurs canoniques findingCounts et distingue NOT_MEASURED dans la synthèse exécutive", () => {
+  const run = buildRun();
+  run.reports["dead-code"] = {
+    status: "FAIL",
+    currentFindings: [],
+    baseline: { findings: [] },
+    justifications: { justifications: [] },
+    comparison: {
+      currentCount: 3,
+      newFindings: [
+        { file: fileA, line: 12, type: "unlisted", name: "unusedPkgA" },
+        { file: fileB, line: 14, type: "unlisted", name: "unusedPkgB" },
+      ],
+      historicalActionableFindings: [{ file: fileA, line: 20, type: "exports", name: "oldUnused" }],
+      keepJustifiedFindings: [{ file: fileB, line: 4, type: "exports", name: "legacyExport", baselineId: "b1", justification: "keep" }],
+      resolvedFindings: [],
+      staleKeepJustifications: [{ file: fileB, line: 5, type: "exports", name: "staleKeep" }],
+    },
+  };
+  run.reports.complexity = {
+    status: "FAIL",
+    metrics: [{ metric: "complexity", path: fileA, value: 22, line: 20, endLine: 20 }],
+    result: {
+      failures: [
+        { metric: "complexity", path: fileA, value: 22, line: 20 },
+        { metric: "complexity", path: fileB, value: 19, line: 8 },
+      ],
+      reviews: [],
+      improvements: [{ metric: "complexity", path: fileA, value: 10, line: 3 }],
+      stale: [{ metric: "complexity", path: fileB, value: 16, line: 1 }],
+    },
+  };
+  run.reports.duplication = {
+    status: "FAIL",
+    results: [
+      { scopeName: "runtime", metrics: { clones: 21, duplicatedLines: 40, duplicatedTokens: 200, newClones: 4 }, fingerprints: ["fp-r"], occurrences: [] },
+      { scopeName: "tests", metrics: { clones: 30, duplicatedLines: 50, duplicatedTokens: 250, newClones: 6 }, fingerprints: ["fp-t"], occurrences: [] },
+    ],
+    justificationReport: { classifications: {}, classificationCounts: { KEEP_INTENTIONAL: 7, NO_ACTION_NOISE: 3 } },
+  };
+  run.reports["top-heavy"] = {
+    ...run.reports["top-heavy"],
+    status: "FAIL",
+    evaluation: {
+      hardOffenders: [{ file: fileA }, { file: fileB }],
+      newHardOffenders: [{ file: fileA }],
+      ratchetViolations: [],
+      reviewWarnings: [{ file: fileA }],
+      newReviewOffenders: [{ file: fileA }, { file: fileB }],
+      reviewRatchetViolations: [{ file: fileA }],
+    },
+  };
+  run.reports.coverage = {
+    status: "NOT_MEASURED",
+    state: "NOT_MEASURED",
+    scopes: [{ scope: "web", state: "NOT_MEASURED" }, { scope: "mobile", state: "NOT_MEASURED" }],
+  };
+  run.reports.testability = {
+    status: "PASS",
+    measurementStatus: "PARTIAL",
+    domains: [{ domain: "actions", state: "MEASURED", score: 78, coveragePct: 80 }],
+  };
+  run.reports.cycles = {
+    status: "PASS",
+    state: "NONE",
+    cycleObjects: [],
+    classificationCounts: { runtime: 0, typeOnly: 4, tests: 1 },
+  };
+  const index = buildQualityFileIndex({ run, mode: "ALL" });
+
+  const md = buildQualityFileIndexMarkdown(index);
+  assert.match(md, /`dead-code` nouveaux : \*\*2\*\* ; actionnables historiques : \*\*1\*\*/);
+  assert.match(md, /`duplication` runtime nouveaux clones : \*\*4\*\* \(total 21\) ; tests nouveaux clones : \*\*6\*\* \(total 30\)/);
+  assert.match(md, /`top-heavy` HARD nouveaux : \*\*1\*\* \(total HARD 2\) ; REVIEW nouveaux : \*\*2\*\* \(ratchet : \*\*1\*\*\)/);
+  assert.match(md, /`complexity` violations : \*\*2\*\* ; périmés : \*\*1\*\*/);
+  assert.match(md, /`dead-code` KEEP_JUSTIFIED : \*\*1\*\*/);
+  assert.match(md, /`duplication` classés : \*\*KEEP_INTENTIONAL 7 ; NO_ACTION_NOISE 3\*\*/);
+  assert.match(md, /\| coverage \| .* \| 0\/2 scopes mesurés \|/);
+  assert.match(md, /\| testability \| .* \| 1 domaines \(PARTIAL\) \|/);
+});

@@ -69,8 +69,14 @@ function renderExecutiveSummary(index, triage) {
   const historical = triage.decision?.historicalComparison ?? {};
   const unresolvedImports = index.architecture?.graphSummary?.unresolvedInternalImports ?? 0;
   const staleFunctionsCount = triage.functions?.staleEvidenceCount ?? 0;
-  const staleComplexity = index.audits.complexity?.stale?.length ?? 0;
-  const staleDeadCode = index.audits.deadCode?.staleKeepJustifications?.length ?? 0;
+  const deadCounts = index.audits.deadCode?.findingCounts ?? null;
+  const cxCounts = index.audits.complexity?.findingCounts ?? null;
+  const thCounts = index.audits.topHeavy?.initialVerdict?.evaluation?.counts ?? null;
+  const dupScopes = index.audits.duplication?.scopes ?? [];
+  const dupRuntime = dupScopes.find((s) => s.scope === "runtime")?.metrics ?? null;
+  const dupTests = dupScopes.find((s) => s.scope === "tests")?.metrics ?? null;
+  const staleComplexity = cxCounts?.stale ?? index.audits.complexity?.stale?.length ?? 0;
+  const staleDeadCode = deadCounts?.staleKeepJustifications ?? index.audits.deadCode?.staleKeepJustifications?.length ?? 0;
   const totalStaleEvidence = staleFunctionsCount + staleComplexity + staleDeadCode;
 
   const auditRows = [];
@@ -79,9 +85,17 @@ function renderExecutiveSummary(index, triage) {
     const summary = index.audits[key] ?? {};
     const source = index.source.sourceReports.find((entry) => entry.audit === audit);
     const manifest = index.source.auditManifests?.[audit];
-    const completeness = audit === "cycles"
-      ? (summary.state === "NOT_MEASURED" ? "INCOMPLETE" : unresolvedImports > 0 ? `PARTIAL (${unresolvedImports} non résolus)` : "COMPLETE")
-      : (summary.state === "NOT_MEASURED" ? (summary.reason ?? "ABSENT") : summary.state ?? "PRESENT");
+    let completeness;
+    if (audit === "cycles") {
+      completeness = summary.state === "NOT_MEASURED" ? "INCOMPLETE" : unresolvedImports > 0 ? `PARTIAL (${unresolvedImports} non résolus)` : "COMPLETE";
+    } else if (audit === "coverage" && Array.isArray(summary.scopes)) {
+      const measured = summary.scopes.filter((s) => s.state === "MEASURED").length;
+      completeness = `${measured}/${summary.scopes.length} scopes mesurés`;
+    } else if (audit === "testability" && summary.measurementStatus) {
+      completeness = `${summary.measuredDomains ?? 0} domaines (${summary.measurementStatus})`;
+    } else {
+      completeness = summary.state === "NOT_MEASURED" ? (summary.reason ?? "ABSENT") : summary.state ?? "PRESENT";
+    }
     const status = source?.status ?? manifest?.status ?? "NOT_MEASURED";
     const provenance = source?.readProvenance ?? manifest?.readProvenance ?? "NOT_MEASURED";
     const attention = manifest?.attentionRequired === true ? "yes" : manifest?.attentionRequired === false ? "no" : "—";
@@ -90,16 +104,27 @@ function renderExecutiveSummary(index, triage) {
   auditRows.push(`| documentation-maintainability | **${index.source.documentation.status}** | ${index.audits.documentation.state} | ${index.source.documentation.readProvenance} | ${index.audits.documentation.reason ?? "COMPLETE"} | ${index.source.documentation.attentionRequired ? "yes" : "no"} |`);
 
   const blockingItems = [
-    `- \`dead-code\` nouveaux : **${index.audits.deadCode?.newFindings?.length ?? 0}** ; actionnables historiques : **${index.audits.deadCode?.historicalActionable?.length ?? 0}**`,
-    `- \`duplication\` scopes en échec / nouveaux clones : voir \`all--report.json\` ; justifications périmées : **${(index.audits.duplication?.staleKeepIntentional?.length ?? 0) + (index.audits.duplication?.staleNoActionNoise?.length ?? 0)}**`,
-    `- \`top-heavy\` bloquants initiaux : **${index.audits.topHeavy?.initialVerdict?.evaluation?.counts?.blockingFindings ?? 0}** ; REVIEW ratchet : **${index.audits.topHeavy?.initialVerdict?.evaluation?.counts?.reviewRatchetViolations ?? 0}**`,
-    `- \`complexity\` violations : **${index.audits.complexity?.failures?.length ?? 0}** ; périmés : **${staleComplexity}**`,
-    `- \`cycles\` runtime bloquants : **${index.audits.cycles?.cycles?.length ?? 0}** (imports internes non résolus : **${unresolvedImports}**)`,
-    `- \`architecture\` frontières bloquantes : **${index.architecture?.boundary?.blocking?.length ?? 0}**`,
+    index.audits.deadCode?.state === "NOT_MEASURED"
+      ? "- `dead-code` : **NOT_MEASURED**"
+      : `- \`dead-code\` nouveaux : **${deadCounts?.newFindings ?? index.audits.deadCode?.newFindings?.length ?? 0}** ; actionnables historiques : **${deadCounts?.historicalActionableFindings ?? index.audits.deadCode?.historicalActionable?.length ?? 0}**`,
+    index.audits.duplication?.state === "NOT_MEASURED"
+      ? "- `duplication` : **NOT_MEASURED**"
+      : `- \`duplication\` runtime nouveaux clones : **${dupRuntime?.newClones ?? "NOT_MEASURED"}** (total ${dupRuntime?.clones ?? "NOT_MEASURED"}) ; tests nouveaux clones : **${dupTests?.newClones ?? "NOT_MEASURED"}** (total ${dupTests?.clones ?? "NOT_MEASURED"}) ; justifications périmées : **${(index.audits.duplication?.staleKeepIntentional?.length ?? 0) + (index.audits.duplication?.staleNoActionNoise?.length ?? 0)}**`,
+    index.audits.topHeavy?.state === "NOT_MEASURED"
+      ? "- `top-heavy` : **NOT_MEASURED**"
+      : `- \`top-heavy\` HARD nouveaux : **${thCounts?.newHardOffenders ?? "NOT_MEASURED"}** (total HARD ${thCounts?.hardOffenders ?? "NOT_MEASURED"}) ; REVIEW nouveaux : **${thCounts?.newReviewOffenders ?? "NOT_MEASURED"}** (ratchet : **${thCounts?.reviewRatchetViolations ?? "NOT_MEASURED"}**)`,
+    index.audits.complexity?.state === "NOT_MEASURED"
+      ? "- `complexity` : **NOT_MEASURED**"
+      : `- \`complexity\` violations : **${cxCounts?.failures ?? index.audits.complexity?.failures?.length ?? 0}** ; périmés : **${staleComplexity}**`,
+    index.audits.cycles?.state === "NOT_MEASURED"
+      ? `- \`cycles\` : **NOT_MEASURED** (imports internes non résolus : **${unresolvedImports}**)`
+      : `- \`cycles\` runtime bloquants : **${index.audits.cycles?.cycles?.length ?? 0}** (imports internes non résolus : **${unresolvedImports}**)`,
+    `- \`architecture\` frontières bloquantes : **${index.architecture?.boundary?.state === "NOT_MEASURED" ? "NOT_MEASURED" : (index.architecture?.boundary?.blocking?.length ?? 0)}**`,
   ];
 
   const historicalDebt = [
-    `- \`dead-code\` KEEP_JUSTIFIED : **${index.audits.deadCode?.keepJustified?.length ?? 0}**`,
+    `- \`dead-code\` KEEP_JUSTIFIED : **${index.audits.deadCode?.state === "NOT_MEASURED" ? "NOT_MEASURED" : (deadCounts?.keepJustifiedFindings ?? index.audits.deadCode?.keepJustified?.length ?? 0)}**`,
+    `- \`duplication\` classés : **${index.audits.duplication?.state === "NOT_MEASURED" ? "NOT_MEASURED" : `KEEP_INTENTIONAL ${index.audits.duplication?.classificationCounts?.KEEP_INTENTIONAL ?? 0} ; NO_ACTION_NOISE ${index.audits.duplication?.classificationCounts?.NO_ACTION_NOISE ?? 0}`}**`,
     `- \`cycles\` type-only informatifs : **${index.audits.cycles?.classificationCounts?.typeOnly ?? "NOT_MEASURED"}** ; tests : **${index.audits.cycles?.classificationCounts?.tests ?? "NOT_MEASURED"}**`,
     `- \`structure\` dossiers à revoir : **${index.architecture?.structure?.summary?.foldersRequiringReview ?? "NOT_MEASURED"}**`,
     `- Preuves périmées (\`STALE_EVIDENCE\`) détectées : **${totalStaleEvidence}**`,

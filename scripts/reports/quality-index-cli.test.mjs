@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { buildQualityFileIndex } from "./quality-file-index.mjs";
 import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 
 test("la consultation zones lit un index offline, applique les filtres et n'appelle pas le générateur", async () => {
@@ -173,6 +174,195 @@ test("la consultation --query streame, filtre, paggine sans troncature silencieu
   } finally {
     console.log = originalLog;
     process.stdout.write = originalWrite;
+    if (previousCanonicalRoot === undefined) delete process.env.CMM_CANONICAL_REPO_ROOT;
+    else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("la consultation --query sur un index réel buildQualityFileIndex respecte les origines, testability, structure, ui-density et échoue fermé", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-index-real-query-"));
+  const indexPath = path.join(dir, "index.json");
+  const realSha = "b".repeat(40);
+  const realRunId = "real-query-run";
+  const realReports = {
+    "top-heavy": { error: { code: "NOT_MEASURED" } },
+    duplication: { error: { code: "NOT_MEASURED" } },
+    cycles: { error: { code: "NOT_MEASURED" } },
+    "dead-code": {
+      status: "FAIL",
+      currentFindings: [],
+      baseline: { findings: [] },
+      justifications: { justifications: [] },
+      comparison: {
+        currentCount: 2,
+        newFindings: [{ id: "dc-new", file: "apps/web/src/components/actions/plan.ts", line: 15, type: "unlisted", name: "unusedDep", severity: "HIGH" }],
+        historicalActionableFindings: [],
+        keepJustifiedFindings: [{ id: "dc-hist", file: "apps/web/src/components/actions/plan.ts", line: 3, type: "exports", name: "legacyFn", severity: "LOW", baselineId: "base-1", justification: "keep" }],
+        resolvedFindings: [],
+        staleKeepJustifications: [],
+      },
+    },
+    complexity: {
+      status: "FAIL",
+      metrics: [{ metric: "complexity", path: "apps/web/src/components/actions/plan.ts", value: 22, line: 22, endLine: 22 }],
+      result: {
+        failures: [{ metric: "complexity", path: "apps/web/src/components/actions/plan.ts", functionIdentity: "planRoute", line: 22, value: 22 }],
+        reviews: [],
+        improvements: [],
+        stale: [],
+      },
+    },
+    "ui-density": {
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      summary: { componentsMeasured: 2, signals: 1 },
+    },
+    testability: {
+      status: "PASS",
+      measurementStatus: "PARTIAL",
+      domains: [{ domain: "components/actions", state: "MEASURED", score: 74, coveragePct: 80 }],
+    },
+    structure: {
+      kind: "quality-structure",
+      status: "PASS",
+      auditedHead: realSha,
+      runId: realRunId,
+      scope: "all",
+      folders: [{ path: "apps/web/src/components/actions", review: { recommendation: "REVIEW", requiresReview: true, reason: "trop de fichiers" } }],
+      foldersRequiringReview: [{ folder: "apps/web/src/components/actions", severity: "MEDIUM", status: "REVIEW", reason: "trop de fichiers" }],
+      summary: { foldersMeasured: 1, foldersRequiringReview: 1, descriptiveSignals: 0 },
+      diagnostics: [],
+    },
+  };
+  const realManifests = Object.fromEntries(
+    Object.keys(realReports).map((audit) => [audit, {
+      schemaVersion: 1,
+      audit,
+      runId: realRunId,
+      auditedHead: realSha,
+      originMain: realSha,
+      baselineStable: true,
+      worktreeClean: true,
+      readProvenance: "COMMITTED_SNAPSHOT",
+      reproducible: true,
+      resultClass: "REPRODUCIBLE",
+      status: realReports[audit].status,
+      attentionRequired: realReports[audit].status === "FAIL",
+      generatedAt: "2026-10-21T20:00:00.000Z",
+    }]),
+  );
+  const realIndex = buildQualityFileIndex({
+    mode: "ALL",
+    run: {
+      auditedSha: realSha,
+      runId: realRunId,
+      reports: realReports,
+      manifests: realManifests,
+      aggregateManifest: { schemaVersion: 1, audit: "all", scope: "all", runId: realRunId, auditedHead: realSha, originMain: realSha, baselineStable: true, worktreeClean: true, readProvenance: "COMMITTED_SNAPSHOT", reproducible: true, resultClass: "REPRODUCIBLE", status: "FAIL", attentionRequired: true },
+      aggregateReport: { audits: Object.keys(realReports).map((audit) => ({ audit, status: realReports[audit].status })) },
+      provenance: "COMMITTED_SNAPSHOT",
+    },
+    architecture: {
+      state: "PRESENT",
+      schemaVersion: 2,
+      edges: {
+        "edge:real": { id: "edge:real", from: "apps/web/src/components/actions/plan.ts", to: "apps/web/src/lib/shared.ts", toDomain: "lib/shared", kind: "runtime", sourceKind: "runtime", line: 2 },
+      },
+      files: [{ path: "apps/web/src/components/actions/plan.ts", domain: "components/actions", relations: { dependencies: ["edge:real"], dependents: [] } }],
+      domains: [],
+      boundary: { state: "PRESENT", blocking: [], current: [] },
+    },
+  });
+  fs.writeFileSync(indexPath, JSON.stringify(realIndex));
+
+  const previousCanonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
+  process.env.CMM_CANONICAL_REPO_ROOT = dir;
+  const originalLog = console.log;
+  const originalError = console.error;
+  const originalWrite = process.stdout.write.bind(process.stdout);
+  const previousExitCode = process.exitCode;
+  try {
+    const runJson = async (args) => {
+      const lines = [];
+      console.log = (line) => lines.push(line);
+      await runQualityFileIndexCli({ args: ["--query", "--index=index.json", "--json", ...args] });
+      return JSON.parse(lines[0]);
+    };
+    const runMd = async (args) => {
+      const chunks = [];
+      process.stdout.write = (chunk) => { chunks.push(String(chunk)); return true; };
+      await runQualityFileIndexCli({ args: ["--query", "--index=index.json", ...args] });
+      return chunks.join("");
+    };
+    const expectCliError = async (args, pattern) => {
+      const errors = [];
+      console.error = (line) => errors.push(String(line));
+      process.exitCode = 0;
+      await runQualityFileIndexCli({ args: ["--query", "--index=index.json", "--json", ...args] });
+      assert.equal(process.exitCode, 1);
+      assert.match(errors.join("\n"), pattern);
+      process.exitCode = 0;
+    };
+
+    const dcNew = await runJson(["--audit=dead-code", "--origin=new"]);
+    assert.equal(dcNew.pagination.totalMatched, 1);
+    assert.equal(dcNew.items[0].file, "apps/web/src/components/actions/plan.ts");
+    assert.equal(dcNew.items[0].origin, "new");
+
+    const dcHist = await runJson(["--audit=dead-code", "--origin=historical"]);
+    assert.equal(dcHist.pagination.totalMatched, 1);
+    assert.equal(dcHist.items[0].file, "apps/web/src/components/actions/plan.ts");
+    assert.equal(dcHist.items[0].origin, "historical");
+
+    const cxNew = await runJson(["--audit=complexity", "--origin=new"]);
+    assert.equal(cxNew.pagination.totalMatched, 1);
+    assert.equal(cxNew.items[0].function, "planRoute");
+    assert.equal(cxNew.items[0].origin, "new");
+
+    const uiUnknown = await runJson(["--audit=ui-density", "--origin=unknown"]);
+    assert.equal(uiUnknown.pagination.totalMatched, 1);
+    assert.equal(uiUnknown.items[0].id, "uiDensity:summary");
+    assert.equal(uiUnknown.items[0].origin, "unknown");
+
+    const strRes = await runJson(["--audit=structure"]);
+    assert.equal(strRes.pagination.totalMatched, 1);
+    assert.equal(strRes.items[0].id, "structure:apps/web/src/components/actions");
+    assert.equal(strRes.items[0].category, "structure");
+
+    const uiRes = await runJson(["--audit=ui-density"]);
+    assert.equal(uiRes.pagination.totalMatched, 1);
+    assert.equal(uiRes.items[0].id, "uiDensity:summary");
+    assert.equal(uiRes.items[0].category, "uiDensity");
+
+    const testJson = await runJson(["--view=testability"]);
+    assert.equal(testJson.pagination.totalMatched, 1);
+    assert.equal(testJson.items[0].domain, "components/actions");
+    assert.equal(testJson.metadata.measurementStatus, "PARTIAL");
+    const testMd = await runMd(["--view=testability"]);
+    assert.match(testMd, /État de mesure de la vue : \*\*PARTIAL\*\*/);
+    assert.match(testMd, /components\/actions/);
+
+    const mdRel = await runMd(["--audit=dead-code", "--origin=new", "--with-relations"]);
+    assert.match(mdRel, /deps=1/);
+    assert.match(mdRel, /apps\/web\/src\/lib\/shared\.ts/);
+
+    await expectCliError(["--audit=inexistant"], /Audit inconnu/);
+    await expectCliError(["--view=inexistant"], /Vue inconnue/);
+    await expectCliError(["--origin=inexistant"], /Origine inconnue/);
+    await expectCliError(["--runtime=inexistant"], /Runtime inconnu/);
+    await expectCliError(["--view=testability", "--function=planRoute"], /non supporté/);
+
+    // Vérifie le comportement fail-closed si une arête référencée est corrompue/absente
+    const brokenIndex = structuredClone(realIndex);
+    brokenIndex.architecture.files[0].relations.dependencies.push("edge:missing");
+    fs.writeFileSync(indexPath, JSON.stringify(brokenIndex));
+    await expectCliError(["--audit=dead-code", "--with-relations"], /edge:missing|Arête/);
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+    process.stdout.write = originalWrite;
+    process.exitCode = previousExitCode;
     if (previousCanonicalRoot === undefined) delete process.env.CMM_CANONICAL_REPO_ROOT;
     else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
     fs.rmSync(dir, { recursive: true, force: true });

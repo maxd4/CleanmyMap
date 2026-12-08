@@ -104,9 +104,10 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
       const fileFilter = queryOptions.file?.toLowerCase() ?? null;
       const dirPrefix = queryOptions.dir ? queryOptions.dir.replace(/\\/g, "/").replace(/\/+$/, "") : null;
       const domainFilter = queryOptions.domain?.toLowerCase() ?? null;
+      const needStructure = queryOptions.audit === "structure" || queryOptions.category === "structure";
       const index = readQualityIndexForQuery(safeIndexPath, {
         needFiles: !["groups", "testability", "evolution"].includes(effectiveView) && (effectiveView !== "relations" || Boolean(queryOptions.domain)),
-        needArchitecture: queryOptions.withRelations || effectiveView === "relations",
+        needArchitecture: queryOptions.withRelations || effectiveView === "relations" || needStructure,
         needGroups: effectiveView === "groups" || Boolean(queryOptions.group),
         needComparison: effectiveView === "evolution" || queryOptions.evolution,
         needTriage: effectiveView === "evolution" || queryOptions.evolution,

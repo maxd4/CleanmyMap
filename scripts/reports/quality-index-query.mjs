@@ -12,9 +12,11 @@ const AUDIT_TO_CATEGORIES = Object.freeze({
   hotspots: ["hotspots"],
   testability: ["testability"],
   documentation: ["documentation"],
+  structure: ["structure"],
+  "ui-density": ["uiDensity"],
 });
 
-const ALL_FINDING_CATEGORIES = Object.freeze([
+const FILE_FINDING_CATEGORIES = Object.freeze([
   "topHeavy",
   "complexity",
   "functionLength",
@@ -30,6 +32,22 @@ const ALL_FINDING_CATEGORIES = Object.freeze([
   "cycles",
   "documentation",
 ]);
+
+const VALID_CATEGORIES = new Set([...FILE_FINDING_CATEGORIES, "structure", "uiDensity"]);
+const VALID_VIEWS = new Set(["findings", "files", "groups", "relations", "coverage", "testability", "maintainability", "evolution"]);
+const VALID_ORIGINS = new Set(["new", "historical", "unknown"]);
+const VALID_RUNTIMES = new Set(["web", "mobile"]);
+
+const SUPPORTED_FILTERS_BY_VIEW = Object.freeze({
+  findings: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "severity", "status", "origin", "withRelations"]),
+  files: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "status", "withRelations"]),
+  groups: new Set(["group", "domain", "runtime", "file", "dir", "audit"]),
+  relations: new Set(["runtime", "domain", "file", "dir"]),
+  coverage: new Set(["runtime", "domain", "file", "dir", "status"]),
+  testability: new Set(["domain", "status", "runtime"]),
+  maintainability: new Set(["runtime", "domain", "file", "dir", "functionName", "status"]),
+  evolution: new Set(["runtime", "file", "dir", "functionName", "evolution"]),
+});
 
 function normalizeText(value) {
   return String(value ?? "").trim().toLowerCase();
@@ -55,17 +73,34 @@ function matchesScopeFilters(filePath, { runtime = null, file = null, dir = null
 function categoriesForOptions({ audit = null, category = null } = {}) {
   if (category) return [category];
   if (audit && AUDIT_TO_CATEGORIES[audit]) return AUDIT_TO_CATEGORIES[audit];
-  return [...ALL_FINDING_CATEGORIES];
+  return [...FILE_FINDING_CATEGORIES];
 }
 
-function findingOrigin(item) {
-  if (item?.isNew === true || item?.origin === "new" || item?.classification === "NEW" || item?.delta === "NEW") {
+export function classifyFindingOrigin(item, category = null) {
+  if (item?.isNew === true || item?.origin === "new" || item?.classification === "NEW" || item?.delta === "NEW" || item?.type === "failures" || item?.type === "NEW_FINDING" || item?.status === "NEW" || item?.provenance === "NEW") {
     return "new";
   }
-  if (item?.isNew === false || item?.origin === "historical" || item?.historical === true || item?.classification === "KEEP_JUSTIFIED" || item?.classification === "HISTORICAL") {
+  if (category === "deadCode" && item?.type && item.baselineId == null && item.justification == null) {
+    return "new";
+  }
+  if (
+    item?.isNew === false
+    || item?.origin === "historical"
+    || item?.historical === true
+    || item?.classification === "KEEP_JUSTIFIED"
+    || item?.classification === "KEEP_INTENTIONAL"
+    || item?.classification === "NO_ACTION_NOISE"
+    || item?.classification === "HISTORICAL"
+    || item?.status === "HISTORICAL"
+    || item?.provenance === "HISTORICAL"
+    || item?.type === "above-target-informative"
+    || item?.type === "reviewRatchetViolations"
+    || item?.baselineId != null
+    || item?.justification != null
+  ) {
     return "historical";
   }
-  return item?.status === "NEW" ? "new" : "historical";
+  return "unknown";
 }
 
 function findingSeverity(category, item) {
@@ -83,29 +118,26 @@ function matchesTextOrValue(candidate, filterValue) {
 
 function resolveFileRelations(index, filePath) {
   const architecture = index.architecture;
-  if (!architecture) return { dependencies: [], consumers: [] };
+  if (!architecture) return { state: "NOT_MEASURED", dependencies: [], consumers: [] };
   const archFile = (architecture.files ?? []).find((entry) => entry.path === filePath);
   const inlineFile = (index.files ?? []).find((entry) => entry.path === filePath)?.architecture;
-  const rawDeps = archFile?.relations?.dependencies ?? inlineFile?.relations?.dependencies ?? [];
-  const rawConsumers = archFile?.relations?.dependents ?? inlineFile?.relations?.dependents ?? [];
-  const resolveList = (list, direction) => list
-    .map((entry) => {
-      try {
-        return resolveArchitectureEdge(architecture, entry);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean)
-    .map((edge) => ({
+  const rawDeps = archFile?.relations?.dependencies ?? inlineFile?.relations?.dependencies ?? null;
+  const rawConsumers = archFile?.relations?.dependents ?? inlineFile?.relations?.dependents ?? null;
+  if (!rawDeps && !rawConsumers) return { state: "NOT_MEASURED", dependencies: [], consumers: [] };
+  const resolveList = (list, direction) => (list ?? []).map((entry) => {
+    const edge = resolveArchitectureEdge(architecture, entry);
+    if (!edge) throw new Error(`Relation architecturale invalide pour '${filePath}'.`);
+    return {
       id: edge.id ?? null,
       path: direction === "dependency" ? edge.to : edge.from,
       domain: direction === "dependency" ? edge.toDomain : edge.fromDomain,
       kind: edge.kind,
       sourceKind: edge.sourceKind,
       line: edge.line,
-    }));
+    };
+  });
   return {
+    state: "PRESENT",
     dependencies: resolveList(rawDeps, "dependency"),
     consumers: resolveList(rawConsumers, "consumer"),
   };
@@ -126,7 +158,7 @@ function paginate(items, { page = 1, limit = 25 } = {}) {
       totalMatched,
       totalPages,
       returnedCount: slice.length,
-      truncated: totalMatched > slice.length || safePage > 1,
+      truncated: totalMatched > slice.length || (safePage > 1 && totalMatched > 0),
       exhaustive: totalMatched === slice.length && safePage === 1,
       hasNextPage: start + slice.length < totalMatched,
       hasPreviousPage: safePage > 1 && totalMatched > 0,
@@ -134,40 +166,161 @@ function paginate(items, { page = 1, limit = 25 } = {}) {
   };
 }
 
+function validateQueryOptions(options, effectiveView) {
+  if (options.audit && !AUDIT_TO_CATEGORIES[options.audit]) {
+    throw new Error(`Audit inconnu: '${options.audit}'. Valeurs acceptées : ${Object.keys(AUDIT_TO_CATEGORIES).join(", ")}.`);
+  }
+  if (options.category && !VALID_CATEGORIES.has(options.category)) {
+    throw new Error(`Catégorie inconnue: '${options.category}'. Valeurs acceptées : ${[...VALID_CATEGORIES].join(", ")}.`);
+  }
+  if (options.runtime && !VALID_RUNTIMES.has(options.runtime)) {
+    throw new Error(`Runtime inconnu: '${options.runtime}'. Valeurs acceptées : web, mobile.`);
+  }
+  if (options.origin && !VALID_ORIGINS.has(options.origin)) {
+    throw new Error(`Origine inconnue: '${options.origin}'. Valeurs acceptées : new, historical, unknown.`);
+  }
+  if (!VALID_VIEWS.has(effectiveView)) {
+    throw new Error(`Vue inconnue: '${effectiveView}'. Valeurs acceptées : ${[...VALID_VIEWS].join(", ")}.`);
+  }
+  const supported = SUPPORTED_FILTERS_BY_VIEW[effectiveView];
+  const providedFilters = [
+    ["audit", options.audit],
+    ["category", options.category],
+    ["runtime", options.runtime],
+    ["domain", options.domain],
+    ["file", options.file],
+    ["dir", options.dir],
+    ["functionName", options.functionName],
+    ["severity", options.severity],
+    ["status", options.status],
+    ["origin", options.origin],
+    ["group", options.group],
+    ["withRelations", options.withRelations],
+  ].filter(([, value]) => Boolean(value)).map(([name]) => name);
+  const unsupported = providedFilters.filter((name) => !supported.has(name));
+  if (unsupported.length > 0) {
+    throw new Error(`Filtre(s) non supporté(s) pour la vue '${effectiveView}': ${unsupported.join(", ")}.`);
+  }
+}
+
+function collectStructureFindings(index, options) {
+  const folders = index.architecture?.structure?.folders ?? [];
+  const rows = [];
+  for (const folder of folders) {
+    if (!matchesScopeFilters(folder.path, options)) continue;
+    const status = folder.review?.recommendation ?? index.architecture?.structure?.status ?? "MEASURED";
+    const severity = folder.review?.requiresReview ? "REVIEW_REQUIRED" : "informational";
+    const orig = folder.humanDecision ? "historical" : "unknown";
+    if (options.severity && !matchesTextOrValue(severity, options.severity) && !matchesTextOrValue(status, options.severity)) continue;
+    if (options.status && !matchesTextOrValue(status, options.status)) continue;
+    if (options.origin && orig !== options.origin) continue;
+    rows.push({
+      id: `structure:${folder.path}`,
+      category: "structure",
+      file: folder.path,
+      runtime: runtimeOfPath(folder.path),
+      domains: [],
+      function: null,
+      line: null,
+      severity,
+      status,
+      origin: orig,
+      detail: folder.review?.reason ?? null,
+    });
+  }
+  return rows.sort((a, b) => a.file.localeCompare(b.file));
+}
+
+function collectUiDensityFindings(index, options) {
+  const ui = index.audits?.uiDensity;
+  if (!ui) return [];
+  const entries = ui.files ?? [];
+  const rows = [];
+  if (entries.length === 0) {
+    if (options.file || options.dir || options.runtime || options.domain || options.functionName) return [];
+    const status = ui.measurementStatus ?? ui.state ?? "NOT_MEASURED";
+    const severity = (ui.reviewSignals ?? 0) > 0 ? "REVIEW_REQUIRED" : "informational";
+    if (options.severity && !matchesTextOrValue(severity, options.severity)) return [];
+    if (options.status && !matchesTextOrValue(status, options.status)) return [];
+    if (options.origin && options.origin !== "unknown") return [];
+    return [{
+      id: "uiDensity:summary",
+      category: "uiDensity",
+      file: null,
+      runtime: null,
+      domains: [],
+      function: null,
+      line: null,
+      severity,
+      status,
+      origin: "unknown",
+      detail: `componentsMeasured=${ui.componentsMeasured ?? 0} reviewSignals=${ui.reviewSignals ?? 0}`,
+    }];
+  }
+  for (const entry of entries) {
+    const filePath = entry.path ?? entry.file;
+    if (!filePath || !matchesScopeFilters(filePath, options)) continue;
+    const status = entry.status ?? index.audits?.uiDensity?.state ?? "PRESENT";
+    const severity = entry.priority ?? entry.severity ?? "informational";
+    if (options.severity && !matchesTextOrValue(severity, options.severity)) continue;
+    if (options.status && !matchesTextOrValue(status, options.status)) continue;
+    if (options.origin && options.origin !== "unknown") continue;
+    rows.push({
+      id: `uiDensity:${filePath}`,
+      category: "uiDensity",
+      file: filePath,
+      runtime: runtimeOfPath(filePath),
+      domains: [],
+      function: null,
+      line: null,
+      severity,
+      status,
+      origin: "unknown",
+      detail: entry.staticTextCharacters != null ? `${entry.staticTextCharacters} chars` : null,
+    });
+  }
+  return rows.sort((a, b) => a.file.localeCompare(b.file));
+}
+
 function collectFindings(index, options) {
   const categories = categoriesForOptions(options);
   const rows = [];
-  for (const file of index.files ?? []) {
-    if (!matchesScopeFilters(file.path, options)) continue;
-    if (options.domain && !(file.functionalDomains ?? []).some((d) => matchesTextOrValue(d, options.domain))) continue;
-    const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
-    for (const cat of categories) {
-      const bucket = file.findings?.[cat];
-      if (!bucket || (bucket.state !== "PRESENT" && bucket.state !== "STALE_EVIDENCE" && bucket.state !== "NOT_MEASURED")) continue;
-      if (bucket.state === "NOT_MEASURED" && !options.status) continue;
-      for (const item of bucket.items ?? []) {
-        const fn = findingFunctionName(item);
-        const sev = findingSeverity(cat, item);
-        const orig = findingOrigin(item);
-        const status = item?.status ?? item?.state ?? bucket.state;
-        if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
-        if (options.severity && !matchesTextOrValue(sev, options.severity) && !matchesTextOrValue(status, options.severity)) continue;
-        if (options.status && !matchesTextOrValue(status, options.status) && !matchesTextOrValue(bucket.state, options.status)) continue;
-        if (options.origin && orig !== options.origin) continue;
-        rows.push({
-          id: item?.id ?? `${cat}:${file.path}`,
-          category: cat,
-          file: file.path,
-          runtime: runtimeOfPath(file.path),
-          domains: file.functionalDomains ?? [],
-          function: fn,
-          line: item?.line ?? item?.startLine ?? item?.functionStartLine ?? null,
-          severity: sev,
-          status,
-          origin: orig,
-          detail: item?.message ?? item?.reason ?? item?.classification ?? item?.metric ?? null,
-          ...(relations ? { relations } : {}),
-        });
+  if (categories.includes("structure")) rows.push(...collectStructureFindings(index, options));
+  if (categories.includes("uiDensity")) rows.push(...collectUiDensityFindings(index, options));
+  const fileCategories = categories.filter((c) => FILE_FINDING_CATEGORIES.includes(c));
+  if (fileCategories.length > 0) {
+    for (const file of index.files ?? []) {
+      if (!matchesScopeFilters(file.path, options)) continue;
+      if (options.domain && !(file.functionalDomains ?? []).some((d) => matchesTextOrValue(d, options.domain))) continue;
+      const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
+      for (const cat of fileCategories) {
+        const bucket = file.findings?.[cat];
+        if (!bucket || (bucket.state !== "PRESENT" && bucket.state !== "STALE_EVIDENCE" && bucket.state !== "NOT_MEASURED")) continue;
+        if (bucket.state === "NOT_MEASURED" && !options.status) continue;
+        for (const item of bucket.items ?? []) {
+          const fn = findingFunctionName(item);
+          const sev = findingSeverity(cat, item);
+          const orig = classifyFindingOrigin(item, cat);
+          const status = item?.status ?? item?.state ?? bucket.state;
+          if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
+          if (options.severity && !matchesTextOrValue(sev, options.severity) && !matchesTextOrValue(status, options.severity)) continue;
+          if (options.status && !matchesTextOrValue(status, options.status) && !matchesTextOrValue(bucket.state, options.status)) continue;
+          if (options.origin && orig !== options.origin) continue;
+          rows.push({
+            id: item?.id ?? `${cat}:${file.path}`,
+            category: cat,
+            file: file.path,
+            runtime: runtimeOfPath(file.path),
+            domains: file.functionalDomains ?? [],
+            function: fn,
+            line: item?.line ?? item?.startLine ?? item?.functionStartLine ?? null,
+            severity: sev,
+            status,
+            origin: orig,
+            detail: item?.message ?? item?.reason ?? item?.classification ?? item?.metric ?? null,
+            ...(relations ? { relations } : {}),
+          });
+        }
       }
     }
   }
@@ -176,7 +329,7 @@ function collectFindings(index, options) {
 }
 
 function collectFiles(index, options) {
-  const categories = categoriesForOptions(options);
+  const categories = categoriesForOptions(options).filter((c) => FILE_FINDING_CATEGORIES.includes(c));
   const rows = [];
   for (const file of index.files ?? []) {
     if (!matchesScopeFilters(file.path, options)) continue;
@@ -188,8 +341,8 @@ function collectFiles(index, options) {
         || categories.some((cat) => (file.findings?.[cat]?.items ?? []).some((item) => matchesTextOrValue(findingFunctionName(item), options.functionName)));
       if (!hasFn) continue;
     }
-    const activeCategories = categories.filter((cat) => file.findings?.[cat]?.state === "PRESENT");
     if (options.status && !categories.some((cat) => matchesTextOrValue(file.findings?.[cat]?.state, options.status))) continue;
+    const activeCategories = categories.filter((cat) => file.findings?.[cat]?.state === "PRESENT");
     const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
     rows.push({
       file: file.path,
@@ -208,6 +361,7 @@ function collectFiles(index, options) {
 
 function collectGroups(index, options) {
   const groups = (index.candidateGroups ?? []).filter((group) => {
+    if (options.audit && group.domain !== options.audit) return false;
     if (options.group && !matchesTextOrValue(group.id, options.group) && !matchesTextOrValue(group.domain, options.group)) return false;
     if (options.domain && !matchesTextOrValue(group.domain, options.domain)) return false;
     if (options.runtime || options.file || options.dir) {
@@ -238,6 +392,23 @@ function collectRelations(index, options) {
   return rows;
 }
 
+function collectTestability(index, options) {
+  const fromAuditCategories = (index.auditCategories ?? [])
+    .filter((entry) => entry.testability)
+    .map((entry) => entry.testability);
+  const rawDomains = fromAuditCategories.length > 0
+    ? fromAuditCategories
+    : (index.audits?.testability?.domains ?? []);
+  return rawDomains.filter((d) => {
+    const name = d.domain ?? d.module ?? d.id ?? "";
+    if (options.domain && !matchesTextOrValue(name, options.domain)) return false;
+    if (options.runtime === "mobile" && !name.startsWith("mobile/")) return false;
+    if (options.runtime === "web" && (name.startsWith("mobile/") || name.startsWith("scripts/"))) return false;
+    if (options.status && !matchesTextOrValue(d.criticalEvidence ?? d.coverage?.state ?? "NOT_MEASURED", options.status)) return false;
+    return true;
+  }).sort((a, b) => String(a.domain ?? a.id).localeCompare(String(b.domain ?? b.id)));
+}
+
 function collectEvolution(index, options) {
   const comparison = index.comparison ?? index.triage?.decision?.historicalComparison ?? null;
   if (!comparison) return [];
@@ -251,15 +422,36 @@ function collectEvolution(index, options) {
 
 export function queryQualityIndex(index, options = {}) {
   const view = options.view ?? (options.group ? "groups" : options.evolution ? "evolution" : options.withRelations && !options.audit && !options.category ? "relations" : "findings");
+  validateQueryOptions(options, view);
+
   let allItems = [];
+  let metadata = null;
   if (view === "files") allItems = collectFiles(index, options);
   else if (view === "groups") allItems = collectGroups(index, options);
   else if (view === "relations") allItems = collectRelations(index, options);
-  else if (view === "coverage") allItems = collectFiles(index, { ...options, category: null }).map((row) => ({ file: row.file, runtime: row.runtime, domains: row.domains, coverageState: row.coverageState }));
-  else if (view === "testability") allItems = (index.audits?.testability?.domains ?? []).filter((d) => !options.domain || matchesTextOrValue(d.domain ?? d.id, options.domain));
-  else if (view === "maintainability") allItems = collectFiles(index, { ...options, category: null }).filter((row) => row.maintainabilityState !== "NOT_MEASURED" || options.status === "NOT_MEASURED");
-  else if (view === "evolution") allItems = collectEvolution(index, options);
-  else allItems = collectFindings(index, options);
+  else if (view === "coverage") {
+    allItems = collectFiles(index, { ...options, category: null, status: null })
+      .filter((row) => !options.status || matchesTextOrValue(row.coverageState, options.status))
+      .map((row) => ({ file: row.file, runtime: row.runtime, domains: row.domains, coverageState: row.coverageState }));
+    metadata = { state: index.audits?.coverage?.state ?? "NOT_MEASURED", measurementStatus: index.audits?.coverage?.measurementStatus ?? "NOT_MEASURED", scopes: index.audits?.coverage?.scopes ?? [] };
+  } else if (view === "testability") {
+    allItems = collectTestability(index, options);
+    metadata = {
+      state: index.audits?.testability?.state ?? "NOT_MEASURED",
+      measurementStatus: index.audits?.testability?.measurementStatus ?? "NOT_MEASURED",
+      measuredDomains: index.audits?.testability?.measuredDomains ?? allItems.length,
+      diagnostics: index.audits?.testability?.diagnostics ?? [],
+    };
+  } else if (view === "maintainability") {
+    allItems = collectFiles(index, { ...options, category: null, status: null })
+      .filter((row) => (options.status ? matchesTextOrValue(row.maintainabilityState, options.status) : row.maintainabilityState !== "NOT_MEASURED"));
+  } else if (view === "evolution") {
+    allItems = collectEvolution(index, options);
+    const comp = index.comparison ?? index.triage?.decision?.historicalComparison ?? null;
+    metadata = { state: comp?.state ?? "NOT_MEASURED", comparability: comp?.comparability ?? "NOT_COMPARABLE", reason: comp?.reason ?? "NOT_MEASURED" };
+  } else {
+    allItems = collectFindings(index, options);
+  }
 
   const paged = paginate(allItems, options);
   return {
@@ -272,6 +464,7 @@ export function queryQualityIndex(index, options = {}) {
       indexSchemaVersion: index.schemaVersion ?? null,
       sourceProvenance: index.source?.provenance ?? null,
     },
+    ...(metadata ? { metadata } : {}),
     filters: {
       audit: options.audit ?? null,
       category: options.category ?? null,
@@ -291,8 +484,16 @@ export function queryQualityIndex(index, options = {}) {
   };
 }
 
+function formatRelationsSummary(relations) {
+  if (!relations) return "—";
+  if (relations.state === "NOT_MEASURED") return "NOT_MEASURED";
+  const deps = relations.dependencies.slice(0, 2).map((d) => d.path).join(", ");
+  const cons = relations.consumers.slice(0, 2).map((c) => c.path).join(", ");
+  return `deps=${relations.dependencies.length}${deps ? ` (${deps})` : ""}; cons=${relations.consumers.length}${cons ? ` (${cons})` : ""}`;
+}
+
 export function formatQualityIndexQueryMarkdown(result) {
-  const { provenance, pagination, filters, view, items } = result;
+  const { provenance, pagination, filters, view, items, metadata } = result;
   const activeFilters = Object.entries(filters)
     .filter(([, v]) => v !== null && v !== false)
     .map(([k, v]) => `${k}=${v}`)
@@ -304,14 +505,24 @@ export function formatQualityIndexQueryMarkdown(result) {
     `- Filtres : ${activeFilters}`,
     `- Résultats : **${pagination.returnedCount}** affichés sur **${pagination.totalMatched}** correspondances (page **${pagination.page}/${pagination.totalPages}**, limite **${pagination.limit}**)`,
     `- Complétude de page : **${pagination.exhaustive ? "EXHAUSTIVE" : "PAGINATED_TRUNCATED"}**`,
-    "",
   ];
+  if (metadata) {
+    lines.push(`- État de mesure de la vue : **${metadata.measurementStatus ?? metadata.state ?? "NOT_MEASURED"}**${metadata.reason ? ` (${metadata.reason})` : ""}`);
+  }
+  lines.push("");
   if (items.length === 0) {
     lines.push("_Aucun élément correspondant aux filtres._");
   } else if (view === "findings") {
-    lines.push("| ID | Catégorie | Fichier | Fonction | Gravité / Statut | Origine |", "| --- | --- | --- | --- | --- | --- |");
-    for (const item of items) {
-      lines.push(`| \`${item.id}\` | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.severity} / ${item.status} | ${item.origin} |`);
+    if (filters.withRelations) {
+      lines.push("| ID | Catégorie | Fichier | Fonction | Gravité / Statut | Origine | Relations |", "| --- | --- | --- | --- | --- | --- | --- |");
+      for (const item of items) {
+        lines.push(`| \`${item.id}\` | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.severity} / ${item.status} | ${item.origin} | ${formatRelationsSummary(item.relations)} |`);
+      }
+    } else {
+      lines.push("| ID | Catégorie | Fichier | Fonction | Gravité / Statut | Origine |", "| --- | --- | --- | --- | --- | --- |");
+      for (const item of items) {
+        lines.push(`| \`${item.id}\` | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.severity} / ${item.status} | ${item.origin} |`);
+      }
     }
   } else {
     lines.push("```json", JSON.stringify(items, null, 2), "```");
