@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -61,10 +62,37 @@ export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), comm
   return normalizedFiles;
 }
 
-function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = (args) => runGitResult(repositoryRoot, args) }) {
-  const patch = runGitCommand(["diff", "--binary", "--full-index", parentSha, treeSha, "--"]);
-  if (patch.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
-  return createHash("sha256").update(patch.stdout).digest("hex");
+function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = null }) {
+  if (runGitCommand) {
+    const patch = runGitCommand(["diff", "--binary", "--full-index", parentSha, treeSha, "--"]);
+    if (patch.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
+    return createHash("sha256").update(patch.stdout).digest("hex");
+  }
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-attribution-patch-"));
+  const patchPath = path.join(temporaryDirectory, "candidate.patch");
+  let descriptor;
+  try {
+    descriptor = fs.openSync(patchPath, "wx", 0o600);
+    const result = spawnSync(gitExecutable(), ["diff", "--binary", "--full-index", parentSha, treeSha, "--"], {
+      cwd: repositoryRoot,
+      stdio: ["ignore", descriptor, "pipe"],
+      windowsHide: true,
+    });
+    fs.closeSync(descriptor);
+    descriptor = undefined;
+    if ((result.status ?? 1) !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
+    const hash = createHash("sha256");
+    descriptor = fs.openSync(patchPath, "r");
+    const chunk = Buffer.allocUnsafe(1024 * 1024);
+    let bytesRead;
+    while ((bytesRead = fs.readSync(descriptor, chunk, 0, chunk.length, null)) > 0) hash.update(chunk.subarray(0, bytesRead));
+    fs.closeSync(descriptor);
+    descriptor = undefined;
+    return hash.digest("hex");
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
 }
 
 function assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId, runGitCommand = (args) => runGitResult(repositoryRoot, args) }) {
@@ -251,7 +279,7 @@ export function readPublicationQueue({ repositoryRoot = process.cwd() } = {}) {
 }
 
 function runGitResult(repositoryRoot, args) {
-  try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 128 * 1024 * 1024 }), stderr: "" }; }
+  try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
   catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
 }
 
