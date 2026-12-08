@@ -15,6 +15,11 @@ const createClientMock = vi.hoisted(() => vi.fn<(
   key: string,
   options: RlsClientOptions,
 ) => unknown>());
+const mockEnv = vi.hoisted(() => ({
+  NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_test_abcdefghijklmnopqrstuvwxyz",
+  NEXT_PUBLIC_CLERK_SUPABASE_JWT_TEMPLATE: "clerk-supabase",
+}));
 
 vi.mock("@clerk/nextjs/server", () => ({
   auth: vi.fn().mockResolvedValue({
@@ -27,15 +32,16 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 vi.mock("@/lib/env", () => ({
-  env: {
-    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_test_abcdefghijklmnopqrstuvwxyz",
-    NEXT_PUBLIC_CLERK_SUPABASE_JWT_TEMPLATE: "clerk-supabase",
-  },
+  env: mockEnv,
 }));
 
 describe("getSupabaseClerkRlsClient", () => {
   beforeEach(() => {
+    mockEnv.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    mockEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_test_abcdefghijklmnopqrstuvwxyz";
+    mockEnv.NEXT_PUBLIC_CLERK_SUPABASE_JWT_TEMPLATE = "clerk-supabase";
+    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "");
+    vi.stubEnv("CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION", "");
     getTokenMock.mockReset();
     createClientMock.mockReset();
   });
@@ -86,8 +92,34 @@ describe("getSupabaseClerkRlsClient", () => {
 
     const { requireSupabaseClerkRlsClient } = await import("./clerk-rls");
 
-    await expect(requireSupabaseClerkRlsClient()).rejects.toThrow(
-      "Clerk/Supabase JWT accessToken unavailable for a required RLS flow.",
+    await expect(requireSupabaseClerkRlsClient()).rejects.toMatchObject({
+      code: "CLERK_SESSION_TOKEN_UNAVAILABLE",
+    });
+  });
+
+  it("allows HTTP only for the explicitly authorized loopback ephemeral Supabase API", async () => {
+    mockEnv.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    vi.stubEnv("CMM_SUPABASE_TEST_ENVIRONMENT", "ephemeral");
+    vi.stubEnv("CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION", "I_UNDERSTAND_EPHEMERAL_ONLY");
+    getTokenMock.mockResolvedValue("native-session-token");
+    const client = { from: vi.fn() };
+    createClientMock.mockReturnValue(client);
+
+    const { getSupabaseClerkRlsClient } = await import("./clerk-rls");
+    await expect(getSupabaseClerkRlsClient()).resolves.toBe(client);
+    expect(createClientMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:54321",
+      "sb_test_abcdefghijklmnopqrstuvwxyz",
+      expect.any(Object),
     );
+  });
+
+  it("rejects local HTTP unless both ephemeral guards are present", async () => {
+    mockEnv.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    getTokenMock.mockResolvedValue("native-session-token");
+
+    const { requireSupabaseClerkRlsClient } = await import("./clerk-rls");
+    await expect(requireSupabaseClerkRlsClient()).rejects.toMatchObject({ code: "SUPABASE_URL_REJECTED" });
+    expect(createClientMock).not.toHaveBeenCalled();
   });
 });

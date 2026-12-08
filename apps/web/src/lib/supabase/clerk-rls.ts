@@ -5,15 +5,20 @@ import { env } from "@/lib/env";
 import { hasHttpsProtocol } from "@/lib/security/validation";
 
 export async function getSupabaseClerkRlsClient(): Promise<SupabaseClient | null> {
-  const { getToken } = await auth();
-  const token = await buildClerkSupabaseAccessTokenProvider(getToken)();
-
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!hasHttpsProtocol(url) || !anonKey || anonKey.length < 20) {
+  if (!isAllowedSupabaseUrl(url) || !anonKey || anonKey.length < 20) {
     return null;
   }
+
+  let getToken: Awaited<ReturnType<typeof auth>>["getToken"];
+  try {
+    ({ getToken } = await auth());
+  } catch {
+    throw new SupabaseClerkRlsUnavailableError("CLERK_AUTH_CONTEXT_ERROR");
+  }
+  const token = await buildClerkSupabaseAccessTokenProvider(getToken)();
 
   if (!token) {
     if (process.env.NODE_ENV !== "test") {
@@ -38,10 +43,35 @@ export async function requireSupabaseClerkRlsClient(): Promise<SupabaseClient> {
   const client = await getSupabaseClerkRlsClient();
 
   if (!client) {
-    throw new Error(
-      "Clerk/Supabase JWT accessToken unavailable for a required RLS flow.",
-    );
+    if (!isAllowedSupabaseUrl(env.NEXT_PUBLIC_SUPABASE_URL)) {
+      throw new SupabaseClerkRlsUnavailableError("SUPABASE_URL_REJECTED");
+    }
+    if (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY.length < 20) {
+      throw new SupabaseClerkRlsUnavailableError("SUPABASE_ANON_KEY_UNAVAILABLE");
+    }
+    throw new SupabaseClerkRlsUnavailableError("CLERK_SESSION_TOKEN_UNAVAILABLE");
   }
 
   return client;
+}
+
+class SupabaseClerkRlsUnavailableError extends Error {
+  constructor(readonly code: string) {
+    super("Clerk/Supabase RLS client is unavailable.");
+    this.name = "SupabaseClerkRlsUnavailableError";
+  }
+}
+
+function isAllowedSupabaseUrl(value: string | undefined): boolean {
+  if (hasHttpsProtocol(value)) return true;
+  if (
+    process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral" ||
+    process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION !== "I_UNDERSTAND_EPHEMERAL_ONLY"
+  ) return false;
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "http:" && url.port === "54321" && ["127.0.0.1", "localhost"].includes(url.hostname);
+  } catch {
+    return false;
+  }
 }

@@ -27,6 +27,11 @@ async function signInWithIndependentSession(page: import("@playwright/test").Pag
   const identity = readClerkWorkerIdentity();
   if (!identity?.email) throw new Error("The official Clerk E2E user email was not provisioned.");
   await page.goto("/");
+  // The project starts from the globally provisioned session. Revoke that
+  // session before minting a new one so a later sign-out cannot invalidate
+  // another test's authenticated browser state.
+  await clerk.signOut({ page });
+  await page.waitForFunction(() => Boolean(window.Clerk?.loaded && !window.Clerk.user));
   await clerk.signIn({ page, emailAddress: identity.email });
   await page.waitForFunction(() => Boolean(window.Clerk?.loaded && window.Clerk.user && window.Clerk.session?.status === "active"));
 }
@@ -61,10 +66,7 @@ async function removeOwnedTestRows(page: import("@playwright/test").Page) {
     const response = await page.request.delete(`/api/personal-ai/declarations/${encodeURIComponent(id)}`);
     if (!response.ok() && response.status() !== 404) throw new Error(`Personal AI E2E cleanup could not remove an owner-scoped fixture (HTTP ${response.status()}).`);
   }
-  if (createdDeclarationIds.length > 0) {
-    createdDeclarationIds = [];
-    return;
-  }
+  createdDeclarationIds = [];
   let offset = 0;
   while (offset <= 5000) {
     const response = await page.request.get(`/api/personal-ai/declarations?limit=50&offset=${offset}`, { headers: { "cache-control": "no-store" } });
@@ -76,7 +78,6 @@ async function removeOwnedTestRows(page: import("@playwright/test").Page) {
     offset += 50;
   }
   for (const id of ids) {
-    if (createdDeclarationIds.includes(id)) continue;
     const response = await page.request.delete(`/api/personal-ai/declarations/${encodeURIComponent(id)}`);
     if (!response.ok() && response.status() !== 404) throw new Error(`Personal AI E2E cleanup could not remove an owner-scoped fixture (HTTP ${response.status()}).`);
   }
