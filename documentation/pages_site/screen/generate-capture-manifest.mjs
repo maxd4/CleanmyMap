@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { extractIndexEntries } from "../../../scripts/checks/pages-site-route-drift-routes.mjs";
 
@@ -18,7 +19,7 @@ function loadDisplayedNavigationRoutes() {
   const routeConstants = fs.readFileSync(routeConstantsPath, "utf8");
   if (!/getNavigationSommaireSpacesForProfile/u.test(sommaireSource)
     || !/items\.filter\(\(item\)\s*=>\s*item\.href\s*!==\s*EXPLORER_ROUTE\)/u.test(sommaireSource)) {
-    throw new Error("Sommaire projection or displayed-link filter changed; manual-owner classification must be reviewed");
+    throw new Error("Sommaire navigation projection changed; refresh navigation metadata evidence");
   }
   const sommaireRoute = routeConstants.match(/EXPLORER_ROUTE\s*=\s*["']([^"']+)["']/u)?.[1];
   if (!sommaireRoute) throw new Error("Cannot resolve EXPLORER_ROUTE from runtime route constants");
@@ -142,6 +143,19 @@ function parseCapturePlan(ownerContent, ownerPath, seen = new Set()) {
   return plan;
 }
 
+function stableId(prefix, value) {
+  const slug = String(value).normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "").slice(0, 48) || "surface";
+  const digest = createHash("sha256").update(String(value)).digest("hex").slice(0, 10);
+  return `${prefix}-${slug}-${digest}`;
+}
+
+function captureType(route, view) {
+  if (view.kind === "access-gate" || view.kind === "qa" || view.kind === "business-precondition") return "QA";
+  if (route.compatibilityRender && (view.id === "default" || view.kind === "default")) return "COMPATIBILITY_RENDER";
+  return view.id === "default" || view.kind === "default" || view.kind === "anonymous-preview" ? "PAGE" : "SUBVIEW";
+}
+
 const PROFILE_LABELS = {
   benevole: "Bénévole", coordinateur: "Coordinateur", scientifique: "Scientifique",
   entreprise: "Entreprise", elu: "Élu", admin: "Administrateur", max: "IMU",
@@ -217,9 +231,15 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     const tab = parsed.searchParams.get("tab");
     const id = ([tab, ...[...parsed.searchParams.entries()].filter(([key]) => key !== "tab").map(([key, value]) => `${key}-${value}`)]
       .filter(Boolean).join("-") || parsed.hash.slice(1) || "documented-state").replace(/[^a-zA-Z0-9_-]+/gu, "-");
-    return { id, kind: tab ? "tab" : "url-state", query, anchor: parsed.hash, sessionProfile: entry.route === "/reports" && ["empreinte-ia", "quotas"].includes(tab) ? "anonymous" : undefined };
+    const stateId = tab ? id : `legacy-${id}`;
+    return { id: stateId, kind: tab ? "tab" : "url-state", query, anchor: parsed.hash, sessionProfile: entry.route === "/reports" && ["empreinte-ia", "quotas"].includes(tab) ? "anonymous" : undefined };
   });
-  const viewDefinitions = plan?.views ?? [{ id: "default", kind: "default", query: {}, anchor: "" }, ...urlViewsAsTargets];
+  const declaredViews = plan?.views ?? [];
+  const viewDefinitions = [
+    ...(declaredViews.some((view) => view.id === "default" || view.kind === "anonymous-preview") ? [] : [{ id: "default", kind: "default", query: {}, anchor: "", sessionProfile: plan?.sessionProfile }]),
+    ...declaredViews,
+    ...urlViewsAsTargets.filter((urlView) => !declaredViews.some((view) => JSON.stringify(view.query ?? {}) === JSON.stringify(urlView.query ?? {}) && (view.anchor ?? "") === (urlView.anchor ?? ""))),
+  ];
   const captureViews = viewDefinitions.map((view) => {
     const query = view.query ?? {};
     const url = new URL(captureUrlTemplate, "https://capture.invalid");
@@ -228,6 +248,8 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
     if (anchor) url.hash = anchor.startsWith("#") ? anchor : `#${anchor}`;
     return {
       id: view.id,
+      capture_id: stableId("capture", `${entry.route}::${view.id}`),
+      type: captureType({ compatibilityRender: entry.route === "/profil" }, view),
       kind: view.kind,
       route: `${url.pathname}${url.search}${url.hash}`,
       sessionProfile: view.sessionProfile ?? profile,
@@ -241,6 +263,11 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
         businessRequirements: [...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])],
         status: (plan?.businessRequirements?.length ?? 0) + (view.businessRequirements?.length ?? 0) > 0 ? "required-before-capture" : "ready-for-authorized-view",
       },
+      requiredHarnesses: [
+        ...(view.sessionProfile && view.sessionProfile !== "anonymous" ? [`authorized storage state: ${view.sessionProfile}`] : []),
+        ...[...new Set([...(plan?.businessRequirements ?? []), ...(view.businessRequirements ?? [])])].map((requirement) => `approved local business fixture: ${requirement}`),
+        ...unresolvedPathParams.map((parameter) => `synthetic dynamic path fixture: ${parameter}`),
+      ],
       expectedRole: view.expectedRole ?? (view.sessionProfile ?? profile),
     };
   });
@@ -251,6 +278,8 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
   if (captureUrl && entry.documentedAccessModes.includes("auth-disabled-gate") && profile !== "anonymous") {
     captureViews.push({
       id: "anonymous-access-gate",
+      capture_id: stableId("capture", `${entry.route}::anonymous-access-gate`),
+      type: "QA",
       kind: "access-gate",
       route: captureUrl,
       sessionProfile: "anonymous",
@@ -258,6 +287,10 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       expectedAnchor: "",
       expectedAccess: "locked/refused view; private business data is not loaded",
       activeSubview: null,
+      actions: [],
+      businessRequirements: [],
+      requiredHarnesses: [],
+      fixture: { businessRequirements: [], status: "ready-for-authorized-view" },
     });
   }
 
@@ -285,6 +318,7 @@ function resolveCaptureContext(entry, ownerContent, ownerPath, runtimeSource) {
       businessRequirements: businessFixtureRequirements,
       status: unresolvedParams.length ? "required-before-capture" : "ready-for-authorized-view",
     },
+    captureGaps: unresolvedParams.map((requirement) => ({ requirement, status: "required-before-capture" })),
     captureUrl,
     captureUrlTemplate,
     conditionalRedirect: plan?.conditionalRedirect ?? (previewOnly ? { authenticated: "redirect to role-appropriate canonical destination", anonymous: "locked preview" } : null),
@@ -318,8 +352,6 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
     profile,
     items.map((item) => ({ route: item.route, routeId: item.routeId })),
   ]));
-  const manualOwner = new Set(Object.values(displayedByProfile).flatMap((items) => items.map((item) => item.route)));
-
   for (const entry of entries) {
     const indexLineText = indexContent.split(/\r?\n/u)[entry.line - 1] ?? "";
     const indexSource = getIndexSourcePath(indexContent, entry.line);
@@ -332,23 +364,20 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
       throw new Error(`Canonical owner entry is missing its runtime source: ${entry.route}`);
     }
     const dynamicParams = getDynamicParams(entry.route);
-    const isManualOwner = manualOwner.has(entry.route);
     let classification = "AUTOMATED";
-    let reason = "canonical owner entry, not an exact Sommaire MANUAL_OWNER destination";
+    let reason = "canonical owner fiche is automatically capturable; Sommaire projection is navigation metadata only";
     if (pureRedirect) {
       classification = "PURE_REDIRECT";
       reason = "redirect/alias row; no separate page capture";
     } else if (isGenericPattern || !entry.readmePath) {
       classification = "PATTERN_ONLY";
       reason = "generic route pattern has no independent canonical owner fiche";
-    } else if (isManualOwner) {
-      classification = "MANUAL_OWNER";
-      reason = "exact route link is displayed in the exhaustive Sommaire for one or more active profiles";
     }
 
     const record = {
       route: entry.route,
       routePattern: entry.route,
+      surface_id: classification === "AUTOMATED" ? stableId("surface", entry.route) : null,
       dynamicParams,
       ownerFiche: entry.readmePath,
       runtimeSource: indexSource,
@@ -357,17 +386,13 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
       classification,
       classificationReason: reason,
       compatibilityRender: /COMPATIBILITY_RENDER/iu.test(indexLineText),
-      manualOwnerProfiles: Object.entries(displayedByProfile)
+      sommaireProfiles: Object.entries(displayedByProfile)
         .filter(([, items]) => items.some((item) => item.route === entry.route))
         .map(([profile]) => profile),
       urlViews: ownerContent ? collectUrlViewEvidence(entry.route, ownerContent) : null,
     };
 
-    if (ownerContent && indexSource && classification === "AUTOMATED") {
-      Object.assign(record, resolveCaptureContext(entry, ownerContent, ownerPath, indexSource));
-    } else if (classification === "MANUAL_OWNER") {
-      record.manualViewOwnership = "route and its owner-managed primary tabs/subviews are excluded exactly at this destination";
-    }
+    if (ownerContent && indexSource && classification === "AUTOMATED") Object.assign(record, resolveCaptureContext(entry, ownerContent, ownerPath, indexSource));
     if (routeByPath.has(entry.route)) {
       throw new Error(`Duplicate INDEX route prevents an exhaustive capture manifest: ${entry.route}`);
     }
@@ -376,27 +401,38 @@ export function buildCaptureManifest({ indexContent = fs.readFileSync(indexPath,
   }
 
   const automatedSurfaces = routes.filter((route) => route.classification === "AUTOMATED");
-  const manualOwnerRoutes = routes.filter((route) => route.classification === "MANUAL_OWNER");
   const redirects = routes.filter((route) => route.classification === "PURE_REDIRECT");
   const patterns = routes.filter((route) => route.classification === "PATTERN_ONLY");
+  const expectedCaptures = automatedSurfaces.flatMap((route) => (route.captureViews ?? []).flatMap((view) => ["desktop", "mobile"].map((viewport) => ({
+    surface_id: route.surface_id,
+    capture_id: `${view.capture_id}-${viewport}`,
+    route: view.route,
+    type: view.type,
+    viewId: view.id,
+    viewport,
+    sessionProfile: view.sessionProfile,
+    readiness: view.fixture.status,
+    requiredHarnesses: view.requiredHarnesses,
+  }))));
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     manifestType: "generated-capture-plan",
     canonicalRouteOwner: "documentation/pages_site/INDEX.md plus its linked owner fiches",
     runtimeNavigationSource: "apps/web/src/lib/navigation.ts#getNavigationSommaireSpacesForProfile",
-    sommaireSource: "apps/web/src/app/(app)/explorer/page.tsx filters item.href === EXPLORER_ROUTE before rendering",
+    sommaireProjection: "navigation metadata only; does not exclude owner surfaces from capture",
     navigationMode: "exhaustif",
     sommaireDisplayedRoutes: displayedByProfile,
-    manualOwnerRoutes: manualOwnerRoutes.map((route) => route.route),
     summary: {
       indexEntries: routes.length,
-      canonicalOwnedSurfaces: automatedSurfaces.length + manualOwnerRoutes.length,
+      canonicalOwnedSurfaces: automatedSurfaces.length,
       automatedSurfaces: automatedSurfaces.length,
-      manualOwnerSurfaces: manualOwnerRoutes.length,
       pureRedirects: redirects.length,
       genericPatternsWithoutOwner: patterns.length,
+      expectedCaptureTargets: expectedCaptures.length,
+      fixtureBlockedCaptures: expectedCaptures.filter((capture) => capture.readiness !== "ready-for-authorized-view").length,
       compatibilityRendersKept: automatedSurfaces.filter((route) => route.compatibilityRender).map((route) => route.route),
     },
+    expectedCaptures,
     routes,
   };
 }
@@ -409,5 +445,5 @@ export function writeCaptureManifest(outputPath = manifestPath) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const manifest = writeCaptureManifest();
-  console.log(`CAPTURE_MANIFEST: PASS ${manifest.summary.canonicalOwnedSurfaces} canonical surfaces; ${manifest.summary.automatedSurfaces} automated; ${manifest.summary.manualOwnerSurfaces} MANUAL_OWNER`);
+  console.log(`CAPTURE_MANIFEST: PASS ${manifest.summary.indexEntries} INDEX entries; ${manifest.summary.canonicalOwnedSurfaces} owner surfaces; ${manifest.summary.expectedCaptureTargets} desktop/mobile targets; ${manifest.summary.pureRedirects} pure redirects; ${manifest.summary.genericPatternsWithoutOwner} generic patterns`);
 }

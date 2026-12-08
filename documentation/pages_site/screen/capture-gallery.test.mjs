@@ -274,10 +274,11 @@ test("multi-run reception selects only the expected runtime and reports failures
       const failed = await writeCampaign(failedRoot, { status: "failed" });
       assert.equal(getItem(await gallery(failedRoot), failed).status, "capture-failed");
     } finally { await fs.rm(failedRoot, { recursive: true, force: true }); }
-    const manual = (await gallery(root)).items.find((entry) => entry.status === "manual");
+    const formerManualOwner = (await gallery(root)).items.find((entry) => entry.route === "/pilotage");
     const pattern = (await gallery(root)).items.find((entry) => entry.status === "pattern-no-render");
     const fixture = (await gallery(root)).items.find((entry) => entry.status === "fixture-missing");
-    assert.ok(manual);
+    assert.equal(formerManualOwner.classification, "AUTOMATED");
+    assert.equal(formerManualOwner.status, "missing");
     assert.ok(pattern);
     assert.ok(fixture);
   } finally { await fs.rm(root, { recursive: true, force: true }); }

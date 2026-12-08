@@ -269,9 +269,10 @@ test("local session selection is limited to declared access scenarios and keeps 
     version: 1,
     routes: { "/onboarding": { sessionProfile: "benevole" } },
   });
-  assert.equal(resolvedOnboarding.length, 3);
-  assert.ok(resolvedOnboarding.every((target) => target.sessionProfile === "benevole" && target.expectedRole === "authenticated"));
-  assert.ok(resolvedOnboarding.every((target) => target.assertionPlan.role.expectedProfile === "authenticated"));
+  assert.equal(resolvedOnboarding.length, 4);
+  assert.ok(resolvedOnboarding.every((target) => target.sessionProfile === "benevole"));
+  assert.deepEqual(resolvedOnboarding.map(({ expectedRole }) => expectedRole), ["benevole", "authenticated", "authenticated", "authenticated"]);
+  assert.ok(resolvedOnboarding.every((target) => target.assertionPlan.role.expectedProfile === target.expectedRole));
 
   const route = captureManifest.routes.find(({ route }) => route === "/spogomi/nouveau");
   const authorized = resolveCaptureRoutes({ routes: [route] }, {
@@ -590,7 +591,19 @@ test("manifest generation remains canonical and captures every eligible view", (
   const generated = buildCaptureManifest();
   assert.deepEqual(generated, captureManifest);
   assert.equal(generated.routes.length, generated.summary.indexEntries);
-  assert.equal(generated.summary.manualOwnerSurfaces, generated.routes.filter(({ classification }) => classification === "MANUAL_OWNER").length);
+  assert.equal(generated.routes.some(({ classification }) => classification === "MANUAL_OWNER"), false);
+  const ownerSurfaces = generated.routes.filter(({ classification }) => classification === "AUTOMATED");
+  assert.equal(ownerSurfaces.length, generated.summary.canonicalOwnedSurfaces);
+  assert.equal(new Set(ownerSurfaces.map(({ surface_id }) => surface_id)).size, ownerSurfaces.length);
+  assert.ok(ownerSurfaces.every(({ captureViews }) => captureViews?.length > 0), "every owner surface has an explicit page or subview capture plan");
+  const captureIds = ownerSurfaces.flatMap(({ captureViews }) => captureViews.map(({ capture_id }) => capture_id));
+  assert.equal(new Set(captureIds).size, captureIds.length, "capture ids are unique across all views");
+  assert.ok(ownerSurfaces.every(({ captureViews }) => captureViews.every(({ type }) => ["PAGE", "SUBVIEW", "COMPATIBILITY_RENDER", "QA"].includes(type))));
+  assert.ok(generated.expectedCaptures.every(({ viewport }) => ["desktop", "mobile"].includes(viewport)));
+  assert.equal(generated.expectedCaptures.length, captureIds.length * 2, "every eligible view has desktop and mobile targets");
+  assert.equal(new Set(generated.expectedCaptures.map(({ capture_id }) => capture_id)).size, generated.expectedCaptures.length);
+  assert.ok(generated.routes.filter(({ fixture }) => fixture?.status === "required-before-capture")
+    .every(({ captureGaps }) => captureGaps.length > 0), "missing parameters and business harnesses remain explicit");
   assert.equal(generated.summary.automatedSurfaces, generated.routes.filter(({ classification }) => classification === "AUTOMATED").length);
   assert.equal(generated.summary.pureRedirects, generated.routes.filter(({ classification }) => classification === "PURE_REDIRECT").length);
   assert.equal(generated.routes.filter(({ classification, fixture }) => classification === "AUTOMATED" && fixture.status === "ready-for-authorized-view")
@@ -604,15 +617,15 @@ test("manifest generation remains canonical and captures every eligible view", (
       && !(target.businessRequirements ?? []).length;
   }), true);
   const elus = generated.routes.find(({ route }) => route === "/sections/elus");
-  assert.equal(elus.classification, "MANUAL_OWNER");
-  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/sections/elus"), false);
+  assert.equal(elus.classification, "AUTOMATED");
+  assert.equal(screenCaptureRoutes.some(({ route }) => route === "/sections/elus"), true);
   assert.equal(screenCaptureRoutes.some(({ route }) => route === "/spogomi/reglements-documents#participants"), true);
   assert.equal(generated.routes.some(({ route, classification }) => route === "/explorer" && classification !== "MANUAL_OWNER"), true);
   assert.equal(generated.routes.some(({ route, classification }) => route === "/sections/feedback" && classification !== "MANUAL_OWNER"), true);
   assert.equal(generated.routes.find(({ route }) => route === "/admin/services").classification, "AUTOMATED");
   assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").classification, "AUTOMATED");
   const spogomiCreation = generated.routes.find(({ route }) => route === "/spogomi/nouveau");
-  assert.deepEqual(spogomiCreation.captureViews.map(({ sessionProfile }) => sessionProfile), ["admin", "max"]);
+  assert.deepEqual(spogomiCreation.captureViews.map(({ sessionProfile }) => sessionProfile), ["admin", "admin", "max"]);
   assert.ok(spogomiCreation.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "max" && /requireAdminAccess/u.test(expected)));
   const publicPreview = generated.routes.find(({ route }) => route === "/preview/actions/new");
   assert.equal(publicPreview.sessionProfile, "anonymous");
@@ -621,18 +634,23 @@ test("manifest generation remains canonical and captures every eligible view", (
   assert.equal(publicPreview.captureViews[0].expectedRole, "anonymous");
   assert.equal(screenCaptureRoutes.some(({ route, sessionProfile }) => route === "/preview/actions/new" && sessionProfile === "anonymous"), true);
   assert.equal(generated.routes.find(({ route }) => route === "/onboarding").sessionProfile, "benevole");
-  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ expectedRole }) => expectedRole), ["authenticated", "authenticated", "authenticated"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ expectedRole }) => expectedRole), ["benevole", "authenticated", "authenticated", "authenticated"]);
   for (const route of ["/parcours", "/parcours/[profile]"]) {
     const record = generated.routes.find((item) => item.route === route);
     assert.deepEqual(record.captureViews.map(({ sessionProfile }) => sessionProfile), ["anonymous"]);
     assert.ok(record.accessScenarios.some(({ sessionProfile, expected }) => sessionProfile === "authenticated" && /conditional redirect/u.test(expected)));
   }
-  assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 5);
-  assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").captureViews.length, 4);
-  assert.ok(generated.routes.find(({ route }) => route === "/sections/elus").manualOwnerProfiles.includes("max"));
+  assert.equal(generated.routes.find(({ route }) => route === "/profil").captureViews.length, 6);
+  assert.equal(generated.routes.find(({ route }) => route === "/profil/[profile]").captureViews.length, 5);
+  assert.ok(generated.routes.find(({ route }) => route === "/sections/elus").sommaireProfiles.includes("max"));
   assert.ok(generated.routes.find(({ route }) => route === "/spogomi/demonstration/cachan").captureViews.some(({ expectedQuery }) => expectedQuery.division === "world_cup"));
-  assert.deepEqual(generated.routes.find(({ route }) => route === "/spogomi/mes-evenements").captureViews.map(({ expectedQuery }) => expectedQuery.parcours), ["volunteers", "referees", "organizers"]);
-  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ id }) => id), ["identity", "usage", "location"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/spogomi/mes-evenements").captureViews.map(({ expectedQuery }) => expectedQuery.parcours ?? null), [null, "volunteers", "referees", "organizers"]);
+  assert.deepEqual(generated.routes.find(({ route }) => route === "/onboarding").captureViews.map(({ id }) => id), ["default", "identity", "usage", "location"]);
+  assert.ok(generated.routes.find(({ route }) => route === "/dashboard").captureViews.some(({ id, route: target }) => id.startsWith("legacy-") && target.endsWith("#notifications")));
+  assert.ok(generated.routes.find(({ route }) => route === "/profil").captureViews.some(({ type }) => type === "COMPATIBILITY_RENDER"));
+  assert.ok(generated.routes.some(({ captureViews = [] }) => captureViews.some(({ type }) => type === "QA")));
+  assert.ok(generated.expectedCaptures.every(({ capture_id, viewport }) => capture_id.endsWith(`-${viewport}`)));
+  assert.equal(generated.expectedCaptures.some(({ route }) => generated.routes.find((entry) => entry.route === route)?.classification === "PURE_REDIRECT"), false);
   for (const route of ["/spogomi/[eventSlug]", "/spogomi/[eventSlug]/espace", "/spogomi/[eventSlug]/equipe", "/actions/invite/[token]", "/missions/[id]", "/admin/brigade-verte/[actionId]"]) {
     const record = generated.routes.find((item) => item.route === route);
     assert.ok(record.fixture.unresolvedParams.length > 0, `${route} should remain blocked without local sensitive fixtures`);

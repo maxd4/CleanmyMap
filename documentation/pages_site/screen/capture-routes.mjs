@@ -46,6 +46,9 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
         return {
           route,
           routePattern: record.routePattern,
+          surfaceId: record.surface_id,
+          captureId: view.capture_id,
+          captureType: view.type,
           runtimeSource: record.runtimeSource,
           ownerFiche: record.ownerFiche,
           family,

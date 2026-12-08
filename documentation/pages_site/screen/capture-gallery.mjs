@@ -192,8 +192,7 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         const sortedRecords = [...campaignRecords].sort((a, b) => String(b.capturedAt ?? "").localeCompare(String(a.capturedAt ?? "")) || String(b.runId).localeCompare(String(a.runId)));
         const successful = sortedRecords.find((candidate) => candidate.runIdentityValid && candidate.artifacts.some((entry) => entry.valid));
         const record = successful ?? sortedRecords[0] ?? null;
-        if (route.classification === "MANUAL_OWNER") status = technicalStatus = "manual";
-        else if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
+        if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
         else if (route.classification === "PATTERN_ONLY") status = technicalStatus = "pattern-no-render";
         else if (!input.expectedRuntimeValid && records.length) status = technicalStatus = "runtime-expectation-required";
         else if (!record && records.some((candidate) => candidate.runtimeSha !== expectedRuntimeSha)) status = technicalStatus = "runtime-mismatch";
@@ -209,6 +208,9 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         items.push({
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",
           route: route.route,
+          surface_id: route.surface_id ?? null,
+          capture_id: view.capture_id ? `${view.capture_id}-${viewport}` : null,
+          captureType: view.type ?? null,
           routePattern: route.routePattern,
           url: view.route ?? route.captureUrl ?? route.route,
           role,

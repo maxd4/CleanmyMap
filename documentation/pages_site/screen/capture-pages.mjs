@@ -167,6 +167,7 @@ export function expandCaptureTargets(routes, viewports) {
   return routes.flatMap((route) => viewports.map((viewport) => ({
     ...route,
     viewport,
+    capture_id: `${route.captureId}-${viewport}`,
     width: VIEWPORTS[viewport].width,
     height: VIEWPORTS[viewport].height,
     isMobile: VIEWPORTS[viewport].isMobile,
@@ -844,6 +845,8 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
           capturedPixelHeight: encoded.height,
         },
         activeView: target.viewId,
+        capture_id: target.capture_id,
+        surface_id: target.surfaceId,
         captureKey: target.captureKey,
         activeTab: target.expectedQuery?.tab ?? null,
         pageIdentity: { expectedPath: target.routePattern, runtimeSource: target.runtimeSource, ownerFiche: target.ownerFiche, mainContentPresent: Boolean(mainText.trim()), headingText: captureHeadingText },
