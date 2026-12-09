@@ -131,6 +131,8 @@ function ActionCreationShellView({
       locationLabel: preparationContext.locationLabel,
       actionDate: preparationContext.actionDate,
       departureTime: preparationContext.departureTime,
+      latitude: preparationContext.latitude,
+      longitude: preparationContext.longitude,
       contextReady: preparationContextReady,
       emailActionData: buildFormalitiesEmailActionDataFromForm(formSnapshot),
     },

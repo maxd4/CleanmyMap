@@ -112,9 +112,10 @@ export function SitePreferencesProvider({
     if (storedTheme && typeof document !== "undefined") {
       document.documentElement.setAttribute("data-theme", storedTheme);
     }
-    const storedDisplayMode = !initialDisplayModeExplicit
-      ? siteDisplayModeStorage.read()
-      : null;
+    const storedDisplayMode = siteDisplayModeStorage.read();
+    if (storedDisplayMode && typeof document !== "undefined") {
+      applyDisplayModeAttribute(storedDisplayMode);
+    }
 
     startTransition(() => {
       setLocaleState(resolveInitialLocale(initialLocale, storedLocale));

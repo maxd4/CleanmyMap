@@ -197,6 +197,17 @@ describe("site preferences behavior", () => {
     expect(implicitBrowser.memory.get("cleanmymap.display_mode")).toBe("sobre");
     act(() => implicit.unmount());
 
+    const updatedStorageBrowser = installBrowser({ "cleanmymap.display_mode": "sobre" });
+    const updatedStorage = renderProvider(<PreferenceProbe />, {
+      initialDisplayMode: "minimaliste",
+      initialDisplayModeExplicit: true,
+    });
+    await flushEffects();
+    expect(updatedStorage.root.findByProps({ "data-state": "summary" }).props.children).toBe("fr|mixed|sobre|true");
+    expect(updatedStorageBrowser.documentElement.setAttribute).toHaveBeenCalledWith("data-display-mode", "sobre");
+    expect((document as unknown as { cookie: string }).cookie).toContain("cleanmymap.display_mode=sobre");
+    act(() => updatedStorage.unmount());
+
     const defaultBrowser = installBrowser();
     const defaults = renderProvider(<PreferenceProbe />);
     await flushEffects();

@@ -5,6 +5,14 @@ async function dismissCookies(page: import("@playwright/test").Page) {
   await dismissRejectedCookieBanner(page);
 }
 
+async function selectAnnuaireTab(page: import("@playwright/test").Page, name: string) {
+  const tab = page.getByRole("tab", { name });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}
+
 test("desktop: fits the complete institutional graph and switches to the geographic network", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/sections/annuaire");
@@ -16,10 +24,10 @@ test("desktop: fits the complete institutional graph and switches to the geograp
   await organization.getByRole("button", { name: "Cadrer", exact: true }).click();
   const nodes = organization.locator("[data-org-node-id]");
   expect(await nodes.count()).toBeGreaterThan(10);
-  await page.getByRole("tab", { name: "Carte & réseau" }).click();
+  await selectAnnuaireTab(page, "Carte & réseau");
   await page.getByRole("button", { name: "2D", exact: true }).click();
   await expect(page.locator(".leaflet-container")).toBeVisible();
-  await page.getByRole("tab", { name: "Services publics" }).click();
+  await selectAnnuaireTab(page, "Services publics");
   await expect(page.locator(".leaflet-container")).toHaveCount(0);
 });
 
@@ -27,7 +35,7 @@ test("desktop: navigates between explicit shared institutional identities", asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/sections/annuaire");
   await dismissCookies(page);
-  await page.getByRole("tab", { name: "Carte & réseau" }).click();
+  await selectAnnuaireTab(page, "Carte & réseau");
   await page.getByRole("button", { name: "2D", exact: true }).click();
   const network = page.locator("#annuaire-panel-network");
   await network.getByRole("searchbox").fill("Syctom");

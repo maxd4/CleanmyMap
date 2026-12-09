@@ -80,9 +80,18 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
     const response = await page.goto("/sections/weather", { waitUntil: "domcontentloaded" });
     expect(response?.status()).toBe(200);
     await dismissCookies(page);
-    const location = page.getByRole("combobox", { name: "Ex. Lyon, Marseille, Nantes..." });
-    await expect(location).toBeVisible();
+    await expect(page).toHaveURL(/\/actions\/new\?panel=meteo(?:&|$)/);
     await expect(page).not.toHaveURL(/\/sign-(?:in|up)(?:[/?#]|$)/i);
+    await expect(page.getByRole("heading", { name: "Préparer l’action" })).toBeVisible();
+
+    const editPlaceButton = page.getByRole("button", { name: "Modifier", exact: true });
+    const location = page.getByPlaceholder("Adresse, lieu ou entrée principale");
+    await expect(async () => {
+      if (await editPlaceButton.isVisible().catch(() => false)) {
+        await editPlaceButton.click();
+      }
+      await expect(location).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
 
     await location.fill("");
     await location.fill("Lyon");
@@ -97,10 +106,25 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
       await option.click();
     }
 
+    await page.getByRole("button", { name: /Préparer et publier/i }).click();
+    const weatherSectionDisclosure = page.locator("summary", { hasText: "Prévisions météo" }).first().locator("..");
+    if ((await weatherSectionDisclosure.getAttribute("open")) === null) {
+      await weatherSectionDisclosure.locator("> summary").click();
+    }
+
+    const slotDetails = page.locator("summary", { hasText: "Détails et créneau conseillé" }).first().locator("..");
+    if ((await slotDetails.getAttribute("open")) === null) {
+      await slotDetails.locator("> summary").click();
+    }
+    const weatherDetails = page.locator("#preparation-weather-details");
+    if ((await weatherDetails.getAttribute("open")) === null) {
+      await weatherDetails.locator("> summary").click();
+    }
+
     const forecast = page.getByText("Prévisions horaires", { exact: true });
     const hasForecast = await forecast.isVisible({ timeout: 20_000 }).catch(() => false);
     if (hasForecast) {
-      const dayButtons = page.locator('button').filter({ hasText: /° \/ / });
+      const dayButtons = page.locator("button").filter({ hasText: /° \/ / });
       const dayCount = await dayButtons.count();
       expect(dayCount).toBeGreaterThanOrEqual(2);
       const firstDay = (await dayButtons.nth(0).innerText()).trim();
