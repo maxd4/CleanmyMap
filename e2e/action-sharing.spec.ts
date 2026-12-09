@@ -50,7 +50,7 @@ test.describe("published future action manual sharing", () => {
     await expect(shareButton).toBeVisible();
     await shareButton.click();
 
-    const dialog = page.getByRole("dialog", { name: "Partager dans la messagerie" });
+    const dialog = page.getByRole("dialog", { name: "Partager une invitation" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Communauté globale")).toBeVisible();
     await dialog.getByRole("button", { name: "Prévisualiser" }).click();

@@ -111,7 +111,7 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     const createdActionId = typeof saveResponseBody.id === "string" ? saveResponseBody.id : "";
     expect(createdActionId).not.toBe("");
     await expect(page).toHaveURL(new RegExp(`[?&]section=preparer(?:&|$).*actionId=${createdActionId}`));
-    await expect(page.getByRole("heading", { name: "Finaliser la même action" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Vérifier avant publication|Validation administrative en cours/ })).toBeVisible();
     const persistedAction = await page.evaluate(async (actionId) => {
       const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}`);
       return { status: response.status, body: await response.json() };
@@ -315,7 +315,7 @@ test("public action choice, late auth at submit, and draft restoration", async (
 test("public signalement preparation, late auth and draft restoration", async ({ page }) => {
   await page.goto("/signalement?lat=48.8566&lng=2.3522");
   await dismissCookieConsent(page);
-  await expect(page.getByText("Position Certifiée")).toBeVisible();
+  await expect(page.getByText("Localisé", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pollution constatée" })).toHaveAttribute("aria-pressed", "true");
   const category = page.locator('button[id^="quick-signalement-waste-"]').first();
   await category.click();
@@ -329,7 +329,7 @@ test("public signalement preparation, late auth and draft restoration", async ({
   await page.goto("/");
   await signIn(page);
   await page.goto("/signalement?lat=48.8566&lng=2.3522");
-  await expect(page.getByText("Position Certifiée")).toBeVisible();
+  await expect(page.getByText("Localisé", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pollution constatée" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('button[id^="quick-signalement-waste-"]').first()).toHaveAttribute("aria-pressed", "true");
 

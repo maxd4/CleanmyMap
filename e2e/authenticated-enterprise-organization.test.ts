@@ -215,7 +215,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByRole("option", { name: /Utiliser « E2E Internal authorized site »/ }).click();
     await page.getByRole("radio", { name: /Interne, réservée aux membres|Internal, organization members only/ }).check();
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
-    await page.getByRole("button", { name: "Enregistrer la préparation" }).click();
+    await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
     const createdInternalResponse = await internalCreationResponse;
     expect(createdInternalResponse.status()).toBe(201);
     const createdInternal = await createdInternalResponse.json() as { id?: string };
@@ -540,15 +540,17 @@ test("two Clerk Development accounts share only their authorized organization wo
       }
     }
     await unlink(managedMemberFile).catch(() => undefined);
+    const primaryAndInternalIdsSql = [actionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
+    const allActionIdsSql = [actionId, otherActionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
     queryEphemeralDatabase(`
       begin;
       delete from public.organization_audit where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_campaign_actions where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_campaigns where organization_id=${quote(orgId)}::uuid;
       delete from public.action_organizations where organization_id=${quote(orgId)}::uuid;
-      delete from public.action_registrations where action_id in (${quote(actionId)}::uuid,${quote(internalActionId)}::uuid);
-      delete from public.action_participants where action_id in (${quote(actionId)}::uuid,${quote(internalActionId)}::uuid);
-      delete from public.actions where id in (${quote(actionId)}::uuid,${quote(otherActionId)}::uuid,${quote(internalActionId)}::uuid);
+      ${primaryAndInternalIdsSql ? `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});` : ""}
+      ${primaryAndInternalIdsSql ? `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});` : ""}
+      ${allActionIdsSql ? `delete from public.actions where id in (${allActionIdsSql});` : ""}
       delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
       delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
       delete from public.organizations where id=${quote(orgId)}::uuid;

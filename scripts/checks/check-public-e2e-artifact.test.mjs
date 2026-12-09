@@ -198,6 +198,7 @@ test("rejects a staging directory reached through a parent symlink", () => {
 
 for (const [name, relativePath, content] of [
   ["rejects Clerk user state", "clerk/user.json", "{}"],
+  ["rejects Clerk session fields", "evidence/summary.json", '{"clerk_session":"abc"}'],
   ["rejects traces", "trace.zip", "trace"],
   ["rejects env files", ".env.local", "CLERK_SECRET_KEY=not-public"],
   ["rejects cookie/session JSON", "evidence/session.json", '{"cookie":"secret"}'],
@@ -216,3 +217,16 @@ for (const [name, relativePath, content] of [
     });
   });
 }
+
+test("accepts sanitized Playwright project labels containing clerk", () => {
+  withStaging((root) => {
+    const summaryPath = join(root, "summary.json");
+    writeFileSync(
+      summaryPath,
+      JSON.stringify({
+        failedProjects: ["gamification clerk acceptance", "dashboard clerk validation"],
+      }),
+    );
+    assert.deepEqual(validatePublicE2EArtifact(root), []);
+  });
+});

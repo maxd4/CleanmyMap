@@ -41,7 +41,7 @@ async function dismissCookieConsent(page: Page): Promise<void> {
 async function preparePublicSignalement(page: Page): Promise<void> {
   await page.goto("/signalement?lat=48.8566&lng=2.3522");
   await dismissCookieConsent(page);
-  await expect(page.getByText("Position Certifiée")).toBeVisible();
+  await expect(page.getByText("Localisé", { exact: true })).toBeVisible();
   const category = page.locator('button[id^="quick-signalement-waste-"]').first();
   await category.click();
   await expect(category).toHaveAttribute("aria-pressed", "true");
@@ -172,7 +172,7 @@ test("Gate B: signed upload, controlled failure, retry, Storage object and owner
   await signIn(page);
   await dismissCookieConsent(page);
   await page.goto("/signalement?lat=48.8566&lng=2.3522");
-  await expect(page.getByText("Position Certifiée")).toBeVisible();
+  await expect(page.getByText("Localisé", { exact: true })).toBeVisible();
   const category = page.locator('button[id^="quick-signalement-waste-"]').first();
   await category.click();
   const imagePath = path.resolve("e2e/fixtures/signalement-upload.png");

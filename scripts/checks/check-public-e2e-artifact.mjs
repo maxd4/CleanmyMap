@@ -24,7 +24,8 @@ const FORBIDDEN_EXTENSION = new Set([
   ".mp4",
   ".jsonl",
 ]);
-const FORBIDDEN_CONTENT_PATTERN = /\b(?:authorization|cookie|set-cookie|bearer|storageState|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role)\b/i;
+const FORBIDDEN_CONTENT_PATTERN =
+  /\b(?:authorization|cookie|set-cookie|bearer|storageState|access_token|refresh_token|session(?:_?id|_?token)?|clerk_(?:session|secret|token|jwt|key|user|id)|__clerk_[a-z0-9_]+|__session|__client_uat|supabase(?:_?service)?_?role)\b/i;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/;
 
 function collectFiles(root, current = root) {

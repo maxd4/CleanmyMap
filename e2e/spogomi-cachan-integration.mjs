@@ -81,8 +81,9 @@ function startApp({ port, userId, role, database }) {
     env: {
       ...process.env,
       PORT: String(port),
-      DEV_HOST: "127.0.0.1",
+      DEV_HOST: "localhost",
       DEV_STRICT_PORT: "1",
+      NEXT_PUBLIC_APP_URL: `http://localhost:${port}`,
       NEXT_PUBLIC_SUPABASE_URL: database.url,
       SUPABASE_URL: database.url,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: database.anonKey,
@@ -242,8 +243,8 @@ async function main() {
   if (process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral" || process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION !== "I_UNDERSTAND_EPHEMERAL_ONLY") throw new Error("Refus: le scénario doit être explicitement autorisé uniquement en environnement Supabase éphémère.");
   const database = databaseDestination();
   const supabase = createClient(database.url, database.key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const appUrl = process.env.CMM_SPOGOMI_APP_URL ? mustLocalAppUrl(process.env.CMM_SPOGOMI_APP_URL) : "http://127.0.0.1:3010";
-  const observerUrl = process.env.CMM_SPOGOMI_APP_URL ? null : "http://127.0.0.1:3011";
+  const appUrl = process.env.CMM_SPOGOMI_APP_URL ? mustLocalAppUrl(process.env.CMM_SPOGOMI_APP_URL) : "http://localhost:3010";
+  const observerUrl = process.env.CMM_SPOGOMI_APP_URL ? null : "http://localhost:3011";
 
   try {
     ownerServer = process.env.CMM_SPOGOMI_APP_URL ? null : startApp({ port: 3010, userId: ownerId, role: "admin", database });
