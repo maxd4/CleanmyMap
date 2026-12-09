@@ -155,7 +155,7 @@ function AppNavigationRibbonFrame({
         )}
         style={ribbonChrome}
       >
-        <div className="flex w-full min-w-0 items-center justify-between gap-1.5 px-2 py-2 sm:px-4 lg:gap-2 xl:grid xl:grid-cols-[auto_minmax(15rem,1fr)_auto] xl:px-7 xl:py-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-1.5 px-2 py-2 sm:px-4 lg:gap-2 xl:grid xl:grid-cols-[auto_minmax(15rem,1fr)_auto] xl:px-4 xl:py-2">
           <p className="sr-only">
             {locale === "fr" ? "Profil actif" : "Active profile"}: {effectiveProfileLabel}
           </p>

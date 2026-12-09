@@ -100,7 +100,7 @@ test.describe("accessibility Lighthouse keyboard criteria", () => {
     await expect(page.locator('li[role="button"]')).toHaveCount(0);
     await expect(page.locator('li[tabindex="0"]')).toHaveCount(0);
 
-    const formControl = page.getByLabel("Pays de recherche des adresses");
+    const formControl = page.getByLabel("Créneau total de l’événement (minutes)");
     await expect(formControl).toBeVisible();
     await formControl.focus();
     await assertFocusedControlIsVisible(page);

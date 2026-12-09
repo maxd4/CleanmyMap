@@ -46,13 +46,21 @@ async function measureGeometry(page: Page, family: string, routePath: string) {
           group: ".cmm-grid-shell .cmm-grid-layout",
           card: ".cmm-grid-shell .cmm-card[data-cmm-card-size], .cmm-grid-shell .cmm-card",
         }
-      : {
-          header: "main .cmm-page-header",
-          shell: "main .cmm-page-width",
-          first: "main .cmm-page-width > *:not(.cmm-page-header)",
-          group: "main .cmm-page-width",
-          card: "main .cmm-page-width .cmm-card[data-cmm-card-size], main .cmm-page-width .cmm-card",
-        };
+      : routePath.startsWith("/spogomi")
+        ? {
+            header: "main .cmm-page-header",
+            shell: "main .cmm-page-layout",
+            first: "main .cmm-page-layout section[aria-labelledby]",
+            group: "main .cmm-page-layout section[aria-labelledby]",
+            card: "main .cmm-page-layout .cmm-card[data-cmm-card-size], main .cmm-page-layout .cmm-card",
+          }
+        : {
+            header: "main .cmm-page-header",
+            shell: "main .cmm-page-layout",
+            first: "main .cmm-section-group > *",
+            group: "main .cmm-section-group",
+            card: "main .cmm-page-layout .cmm-card[data-cmm-card-size], main .cmm-page-layout .cmm-card",
+          };
 
   return page.evaluate(({ query, routePath }: { query: typeof selectors; routePath: string }) => {
     const readRect = (element: Element | null) => {

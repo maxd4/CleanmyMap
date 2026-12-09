@@ -35,7 +35,13 @@ function hasLegacySectionUrl(params?: SearchParams): boolean {
   if (!params) return false;
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
   const section = first(params.section);
-  return Boolean(params.step || params.panel || params.subsection || (section && !["definir", "preparer"].includes(section)));
+  const panel = first(params.panel);
+  const subsection = first(params.subsection);
+  const step = first(params.step);
+  if (panel === "itineraire" || panel === "meteo") {
+    return Boolean(step || subsection || (section && !["definir", "preparer"].includes(section)));
+  }
+  return Boolean(step || panel || subsection || (section && !["definir", "preparer"].includes(section)));
 }
 
 function useActionCreationSectionState(initialActionId: string | null, initialSection: ActionCreationSectionId, tabSearchParams?: SearchParams): [ActionCreationSectionState, Dispatch<SetStateAction<ActionCreationSectionState>>] {

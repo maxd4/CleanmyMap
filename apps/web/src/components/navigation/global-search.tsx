@@ -60,7 +60,11 @@ function useGlobalSearchKeyboardNavigation({ isOpen, filteredItems, selectedInde
       else if (event.key === "Enter" && filteredItems[selectedIndex]) { event.preventDefault(); router.push(filteredItems[selectedIndex].href); setIsOpen(false); }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.documentElement.dataset.globalSearchReady = "true";
+    return () => {
+      delete document.documentElement.dataset.globalSearchReady;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [filteredItems, isOpen, router, selectedIndex, setIsOpen, setSelectedIndex]);
 }
 

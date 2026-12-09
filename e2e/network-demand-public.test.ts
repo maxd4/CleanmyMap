@@ -70,7 +70,7 @@ test.describe("optional network demand on public surfaces", () => {
     const { response, requests } = await observeNavigation(page, "/partners/network?tab=partners");
 
     expect(response?.status()).toBe(200);
-    await expect(page.getByPlaceholder("Rechercher une structure, un domaine...", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Organisation des services publics" })).toBeVisible();
     expect(localApiRequests(requests, page, "/api/community/events")).toHaveLength(0);
   });
 

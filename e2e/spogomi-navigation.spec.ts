@@ -6,33 +6,25 @@ async function dismissCookies(page: Page): Promise<void> {
 }
 
 test.describe("SPOGOMI public navigation", () => {
-  test("orients each public role without changing permissions", async ({ page }) => {
+  test("orients public visitors without changing permissions", async ({ page }) => {
     const response = await page.goto("/spogomi");
     expect(response?.status()).toBe(200);
     await dismissCookies(page);
 
-    await expect(page.getByRole("link", { name: "Voir les compétitions" }).first()).toHaveAttribute("href", "#spogomi-events");
-    await expect(page.getByRole("link", { name: "Ouvrir le salon SPOGOMI" }).first()).toHaveAttribute(
+    await expect(page.locator("#spogomi-how-it-works")).toBeVisible();
+    await expect(page.locator("#spogomi-formats-rules")).toBeVisible();
+    await expect(page.locator("#spogomi-events")).toBeVisible();
+    await expect(page.locator("#spogomi-world")).toBeVisible();
+    await expect(page.locator('[data-testid^="spogomi-process-step-"]')).toHaveCount(5);
+    await expect(page.locator('a[href^="/spogomi/reglements-documents"]').first()).toHaveAttribute(
       "href",
-      "/sections/messagerie?tab=discussions&channel=community&topicId=spogomi",
+      /^\/spogomi\/reglements-documents/,
     );
-    await expect(page.getByRole("tab", { name: "Bénévoles" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText("Découvrir les compétitions", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ouvrir : Rattacher mon compte par code" })).toHaveAttribute("href", "/spogomi#spogomi-identity");
-    await page.getByRole("tab", { name: "Arbitres & modération" }).click();
-    await expect(page.getByText("Événements habilités", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ouvrir : Événements habilités" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Voir la démonstration Cachan" })).toHaveAttribute(
       "href",
-      "/sign-in?redirect_url=%2Fspogomi%2Fmes-evenements%3Fparcours%3Dreferees",
+      "/spogomi/demonstration/cachan",
     );
-    await expect(page.getByText("Aucun accès arbitre générique", { exact: false })).toHaveCount(0);
-
-    await page.getByRole("tab", { name: "Organisateurs" }).click();
-    await expect(page.getByText("Créer une compétition", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ouvrir : Créer une compétition" })).toHaveAttribute(
-      "href",
-      "/sign-in?redirect_url=%2Fspogomi%2Fnouveau",
-    );
+    await expect(page.getByRole("link", { name: "Créer un événement" })).toHaveCount(0);
   });
 
   test("reaches the public index from future actions", async ({ page }) => {
@@ -91,53 +83,31 @@ test.describe("SPOGOMI public navigation", () => {
   });
 
   test("keeps secondary content accessible and compact", async ({ page }) => {
-    const response = await page.goto("/spogomi");
-    expect(response?.status()).toBe(200);
-    const rejectCookies = page.getByRole("button", { name: "Tout refuser" });
-    let cookiePromptVisible = false;
-    try {
-      await rejectCookies.waitFor({ state: "visible", timeout: 5_000 });
-      cookiePromptVisible = true;
-    } catch {
-      cookiePromptVisible = false;
-    }
-    if (cookiePromptVisible) {
-      await rejectCookies.click();
-      await expect(rejectCookies).toBeHidden();
-    }
+    const indexResponse = await page.goto("/spogomi");
+    expect(indexResponse?.status()).toBe(200);
+    await dismissCookies(page);
 
-    await expect(page.getByRole("heading", { name: "Comprendre SPOGOMI", exact: true })).toBeVisible();
-    await expect(page.locator("details")).toHaveCount(6);
-    await expect(page.locator("details[open]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Qu’est-ce qu’une compétition SPOGOMI ?", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "SPOGOMI dans le monde", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Actualités officielles", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Événements internationaux", exact: true })).toBeVisible();
 
-    const casual = page.locator("details").filter({ hasText: "Casual" }).first();
-    await casual.locator("summary").press("Enter");
-    await expect(casual).toHaveAttribute("open", "");
-    await expect(casual).toContainText("taille des équipes");
-
-    const worldCup = page.locator("details").filter({ hasText: "World Cup" }).first();
-    await worldCup.locator("summary").focus();
-    await worldCup.locator("summary").press("Enter");
-    await expect(worldCup).toHaveAttribute("open", "");
-
-    const worldCard = page.locator('[data-cmm-card-tone="indigo"]').filter({ hasText: "SPOGOMI dans le monde" }).first();
-    const world = worldCard.locator("details").first();
-    await world.locator("summary").click();
-    await expect(page.getByRole("link", { name: /Fédération japonaise SPOGOMI/ })).toBeVisible();
-    await expect(world.getByText("Vérifié le 2026-10-12", { exact: false }).first()).toBeVisible();
-
-    const eventsCard = page.locator('[data-cmm-card-tone="indigo"]').filter({ hasText: "Événements internationaux" }).first();
-    const events = eventsCard.locator("details").first();
-    await events.locator("summary").click();
     await expect(page.getByLabel("Année")).toBeVisible();
     await page.getByLabel("Année").selectOption("2027");
-    await expect(events).toContainText("SPOGOMI World Cup 2027");
+    await expect(page.getByTestId("spogomi-international-events")).toContainText("SPOGOMI World Cup 2027");
+
+    const libraryResponse = await page.goto("/spogomi/reglements-documents");
+    expect(libraryResponse?.status()).toBe(200);
+    await dismissCookies(page);
+    await expect(page.getByRole("heading", { name: "Formats et règlements", exact: true })).toBeVisible();
+    const commonRules = page.locator("details").filter({ hasText: "Règles communes et détails sourcés" }).first();
+    await expect(commonRules).not.toHaveAttribute("open", "");
+    await commonRules.locator("summary").first().press("Enter");
+    await expect(commonRules).toHaveAttribute("open", "");
+    await expect(commonRules).toContainText("équipes de 2 à 5, 40 min de collecte");
   });
 
-  test("keeps the page header visible above the role navigation at reference widths", async ({ page }) => {
+  test("keeps the page header visible above the first section at reference widths", async ({ page }) => {
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const response = await page.goto("/spogomi");
@@ -145,14 +115,14 @@ test.describe("SPOGOMI public navigation", () => {
       await dismissCookies(page);
 
       const pageHeading = page.getByRole("heading", { name: "SPOGOMI", exact: true });
-      const orientation = page.locator('section[aria-labelledby="spogomi-orientation-title"]');
+      const howItWorks = page.locator('section[aria-labelledby="spogomi-how-it-works-title"]');
       await expect(pageHeading).toBeVisible();
-      await expect(orientation).toBeVisible();
-      const [headingBox, orientationBox] = await Promise.all([pageHeading.boundingBox(), orientation.boundingBox()]);
+      await expect(howItWorks).toBeVisible();
+      const [headingBox, sectionBox] = await Promise.all([pageHeading.boundingBox(), howItWorks.boundingBox()]);
       expect(headingBox).not.toBeNull();
-      expect(orientationBox).not.toBeNull();
+      expect(sectionBox).not.toBeNull();
       expect(headingBox!.y).toBeGreaterThanOrEqual(0);
-      expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(orientationBox!.y + 1);
+      expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(sectionBox!.y + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     }
   });
@@ -164,8 +134,8 @@ test.describe("SPOGOMI public navigation", () => {
       expect(response?.status()).toBe(200);
       await dismissCookies(page);
 
-      const understanding = page.getByRole("heading", { name: "Comprendre SPOGOMI", exact: true });
-      const catalogue = page.getByRole("heading", { name: "Compétitions publiques", exact: true });
+      const understanding = page.getByRole("heading", { name: "Qu’est-ce qu’une compétition SPOGOMI ?", exact: true });
+      const catalogue = page.getByRole("heading", { name: "Compétitions disponibles", exact: true });
       await expect(understanding).toBeVisible();
       await expect(catalogue).toBeVisible();
       const [understandingBox, catalogueBox] = await Promise.all([understanding.boundingBox(), catalogue.boundingBox()]);
@@ -185,7 +155,7 @@ test.describe("SPOGOMI public navigation", () => {
     for (const teamRef of ["CAS-01", "CAS-02", "CAS-03", "CAS-04", "CAS-05"]) {
       await expect(page.getByRole("heading", { name: teamRef, exact: true })).toBeVisible();
     }
-    await expect(page.getByText("aucune valeur publiée", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("Les valeurs nulles restent distinctes des zéros explicites", { exact: false }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390 + 1);
 
     for (const width of [390, 1440]) {
@@ -199,12 +169,14 @@ test.describe("SPOGOMI public navigation", () => {
       await expect(page.getByRole("heading", { name: "DIV-WORLD-CUP", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "WC-01", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "CAS-01", exact: true })).toHaveCount(0);
-      await expect(page.getByRole("heading", { name: "Classement sportif", exact: true })).toBeVisible();
-      await eventNavigation.getByRole("link", { name: "Casual", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Sportif", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Mégots / participant", exact: true })).toBeVisible();
+      const divisionNavigation = page.getByRole("navigation", { name: "Sélection du format" });
+      await divisionNavigation.getByRole("link", { name: "Casual", exact: true }).click();
       await expect(page).toHaveURL(/division=casual/);
       await expect(page.getByRole("heading", { name: "CAS-01", exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "WC-01", exact: true })).toHaveCount(0);
-      await eventNavigation.getByRole("link", { name: "World Cup", exact: true }).click();
+      await divisionNavigation.getByRole("link", { name: "World Cup", exact: true }).click();
       await expect(page).toHaveURL(/division=world_cup/);
       await expect(page.getByRole("heading", { name: "WC-01", exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);

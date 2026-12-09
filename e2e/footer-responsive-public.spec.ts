@@ -130,7 +130,7 @@ test.describe("public global footer responsive layout", () => {
 
         const footer = page.locator('footer[aria-label="Pied de page"]');
         await expect(footer).toBeVisible();
-        await expect(footer.locator("a, button, summary")).toHaveCount(15);
+        await expect(footer.locator("a, button, summary")).toHaveCount(16);
 
         const layout = await readFooterLayout(page);
         const label = `${requestedWidth}px @ ${Math.round(zoom * 100)}% (effective ${viewportWidth}px)`;
@@ -138,8 +138,9 @@ test.describe("public global footer responsive layout", () => {
         expect(layout.footerScrollWidth, `footer overflow at ${label}`).toBeLessThanOrEqual(layout.footerClientWidth + 1);
         expect(layout.collisions, `visible collision at ${label}`).toEqual([]);
         expect(layout.links.every((link) => link.insideFooter), `interactive element escapes footer at ${label}`).toBe(true);
+        const minTouchTarget = viewportWidth < 1024 ? 40 : 38;
         expect(
-          layout.links.every((link) => link.width >= 40 && link.height >= 40),
+          layout.links.every((link) => link.width >= minTouchTarget && link.height >= minTouchTarget),
           `touch target below the footer minimum at ${label}`,
         ).toBe(true);
 

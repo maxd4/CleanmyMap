@@ -134,15 +134,29 @@ test.describe("campaign 1 - public reading and late authentication", () => {
 
   test("public directory renders anonymously", async ({ page }) => {
     await page.goto("/sections/annuaire");
-    await page.getByRole("tab", { name: "Annuaire", exact: true }).click();
-    await expect(page.getByPlaceholder(/rechercher une structure/i)).toBeVisible();
+    const annuaireTab = page.getByRole("tab", { name: "Annuaire", exact: true });
+    await expect(async () => {
+      await annuaireTab.click();
+      await expect(annuaireTab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(page.getByRole("searchbox", { name: "Rechercher une structure" })).toBeVisible();
     await expect(page.getByText("Connexion requise", { exact: true })).toHaveCount(0);
   });
 
   test("public partner network renders anonymously", async ({ page }) => {
     await page.goto("/partners/network");
     await expect(page).toHaveURL(/\/sections\/annuaire$/);
-    await page.getByRole("tab", { name: "Annuaire", exact: true }).click();
+    const annuaireTab = page.getByRole("tab", { name: "Annuaire", exact: true });
+    await expect(async () => {
+      await annuaireTab.click();
+      await expect(annuaireTab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(page.getByRole("searchbox", { name: "Rechercher une structure" })).toBeVisible();
+    const mapTab = page.getByRole("tab", { name: /Carte & réseau/i });
+    await expect(async () => {
+      await mapTab.click();
+      await expect(mapTab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByPlaceholder("Rechercher une structure, un domaine...", { exact: true })).toBeVisible();
   });
 
@@ -163,7 +177,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await dismissCookies(page);
     await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
 
-    await expect(page.getByRole("main", { name: "Définir l'action" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
     await expect(page.getByLabel("Titre de l’action")).toBeVisible();
   });
 
@@ -173,61 +187,53 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto("/actions/new");
+      await page.goto("/actions/new?section=definir");
       await dismissCookies(page);
-      await expect(page.getByRole("main", { name: "Définir l'action" })).toBeVisible();
-      await expect(page.getByLabel("Titre de l’action")).toBeVisible();
-      await expect(page.getByLabel("Date prévue")).toBeVisible();
+      await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
+      await expect(page.getByLabel(/Titre de l’action/)).toBeVisible();
+      await expect(page.getByLabel(/Date prévue/)).toBeVisible();
       await expect(page.getByLabel("Heure de rendez-vous")).toBeVisible();
       await expect(page.getByLabel("Heure de départ")).toBeVisible();
-      await expect(page.getByLabel("Durée estimée")).toBeVisible();
-      await expect(page.getByRole("slider", { name: "Durée estimée" })).toHaveAttribute(
-        "aria-valuetext",
-        "Durée non renseignée",
-      );
-      await expect(page.getByText("Accueil des bénévoles au point de rendez-vous.", { exact: true })).toBeVisible();
-      await expect(page.getByText("Départ effectif après le rendez-vous.", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("Commune ou secteur")).toBeVisible();
-      await expect(page.getByRole("combobox", { name: /Point de rendez-vous/ })).toBeVisible();
-      await expect(page.getByRole("combobox", { name: "Type d’action" })).toHaveValue("");
+      const durationGroup = page.getByRole("group", { name: "Durée estimée" });
+      await expect(durationGroup).toBeVisible();
+      await expect(durationGroup.getByLabel("Heures")).toHaveAttribute("max", "24");
+      await expect(durationGroup.getByLabel("Minutes")).toHaveAttribute("max", "59");
+      await expect(page.getByRole("combobox", { name: /Lieu d’action et point de rendez-vous/ })).toBeVisible();
+      await expect(page.getByLabel("Pays")).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Cleanwalk" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Plogging" })).toBeVisible();
 
-      await page.getByText("Créneau global", { exact: true }).click();
-      await expect(page.getByLabel("Début du créneau global")).toBeVisible();
-      await expect(page.getByLabel("Fin du créneau global")).toBeVisible();
-      await page.getByLabel("Début du créneau global").fill("08:30");
-      await page.getByLabel("Fin du créneau global").fill("11:00");
+      const pointToPointRadio = page.getByRole("radio", { name: "Départ → arrivée", exact: true });
+      await expect(async () => {
+        await pointToPointRadio.click();
+        await expect(pointToPointRadio).toBeChecked({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+      await page.getByRole("combobox", { name: /Arrivée/ }).fill("Place de la République");
+      await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
 
-      await page.getByRole("button", { name: /Terrain/i }).click();
-      await expect(page.getByRole("heading", { name: "Terrain" })).toBeVisible();
-      await expect(page.getByLabel("Point de rendez-vous précis")).toBeVisible();
-      await page.getByText("Cleanwalk itinérante", { exact: true }).click();
-      await page.getByText("Départ → arrivée", { exact: true }).click();
-      await expect(page.getByRole("radio", { name: "Départ → arrivée", exact: true })).toBeChecked();
-      await page.getByRole("combobox", { name: "Arrivée" }).fill("Place de la République");
-      await expect(page.getByRole("combobox", { name: "Arrivée" })).toHaveValue("Place de la République");
-      await page.getByRole("button", { name: /Équipe et logistique/i }).click();
-      await expect(page.getByRole("heading", { name: "Inscriptions des bénévoles" }).first()).toBeVisible();
-      await expect(page.getByLabel("Nombre de bénévoles attendus")).toBeVisible();
-      await page.getByLabel("Nombre de bénévoles attendus").fill("12");
-      await page.getByLabel("Message complémentaire aux participants").fill("Merci d’arriver dix minutes avant.");
-      await expect(page.getByRole("heading", { name: "Préparation et sécurité" })).toBeVisible();
-      await expect(page.getByText("Matériel à prévoir", { exact: true })).toBeVisible();
-      await expect(page.getByText("Accessibilité", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: /Préparer et publier/i }).click();
+      await expect(page.getByRole("region", { name: "Préparer et publier" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Itinéraire facultatif|Terrain/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Équipe et logistique" })).toBeVisible();
+      await expect(page.getByLabel("Message aux participants")).toBeVisible();
+      await page.getByLabel("Message aux participants").fill("Merci d’arriver dix minutes avant.");
+      await expect(page.getByLabel("Équipement personnalisé")).toBeVisible();
+      await expect(page.getByText("Sécurité et accessibilité", { exact: true })).toBeVisible();
+      await expect(page.getByText("Logistique et checklist", { exact: true })).toBeVisible();
 
-      await page.getByRole("button", { name: /Essentiel/i }).click();
-      await page.getByText("Créneau global", { exact: true }).click();
-      await expect(page.getByLabel("Début du créneau global")).toHaveValue("08:30");
-      await page.getByRole("button", { name: /Terrain/i }).click();
-      await expect(page.getByRole("combobox", { name: "Arrivée" })).toHaveValue("Place de la République");
-      await page.getByRole("button", { name: /Équipe et logistique/i }).click();
-      await expect(page.getByLabel("Nombre de bénévoles attendus")).toHaveValue("12");
-      await expect(page.getByLabel("Message complémentaire aux participants")).toHaveValue("Merci d’arriver dix minutes avant.");
+      await page.getByRole("button", { name: /Définir l'action/i }).click();
+      await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
+      await page.getByRole("button", { name: /Préparer et publier/i }).click();
+      await expect(page.getByLabel("Message aux participants")).toHaveValue("Merci d’arriver dix minutes avant.");
 
       const width = await page.evaluate(() => ({
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
       }));
       expect(width.scrollWidth).toBeLessThanOrEqual(width.clientWidth + 1);
+      await page.getByRole("button", { name: "Supprimer le brouillon" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Supprimer le brouillon" }).click();
+      await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
     }
   });
 

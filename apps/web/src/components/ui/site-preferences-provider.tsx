@@ -109,6 +109,9 @@ export function SitePreferencesProvider({
   useEffect(() => {
     const storedLocale = siteLocaleStorage.read();
     const storedTheme = siteThemeStorage.read();
+    if (storedTheme && typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", storedTheme);
+    }
     const storedDisplayMode = !initialDisplayModeExplicit
       ? siteDisplayModeStorage.read()
       : null;

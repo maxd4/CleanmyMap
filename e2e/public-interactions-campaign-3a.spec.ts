@@ -95,15 +95,15 @@ async function reloadAfterPossibleLocaleNavigation(page: Page): Promise<void> {
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
   } catch (error) {
-    if (!(error instanceof Error) || !/ERR_ABORTED|NS_BINDING_ABORTED/.test(error.message)) {
+    if (
+      !(error instanceof Error) ||
+      !/ERR_ABORTED|NS_BINDING_ABORTED|interrupted by another navigation/i.test(error.message)
+    ) {
       throw error;
     }
     await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
   }
-  if (!(await page.locator("body").isVisible().catch(() => false))) {
-    await page.goto(page.url(), { waitUntil: "domcontentloaded", timeout: 30_000 });
-  }
-  await expect(page.locator("body")).toBeVisible();
+  await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -165,7 +165,6 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
 
   test("public canonical routes and primary CTAs reach their final targets", async ({ page }) => {
     test.setTimeout(90_000);
-    await dismissCookies(page);
 
     const routes = [
       ["/", "/"],

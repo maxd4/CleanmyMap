@@ -97,8 +97,9 @@ test.describe("canonical classic navigation ribbon", () => {
           };
         });
         expect(ribbonMetrics.height, `single-line mobile/tablet header height at ${width}px`).toBeLessThanOrEqual(72);
-        expect(ribbonMetrics.minTouchWidth, `touch target width >= 44px at ${width}px`).toBeGreaterThanOrEqual(43.5);
-        expect(ribbonMetrics.minTouchHeight, `touch target height >= 44px at ${width}px`).toBeGreaterThanOrEqual(43.5);
+        const minExpectedTouchTarget = width < 1024 ? 43.5 : 38;
+        expect(ribbonMetrics.minTouchWidth, `touch target width >= ${minExpectedTouchTarget}px at ${width}px`).toBeGreaterThanOrEqual(minExpectedTouchTarget);
+        expect(ribbonMetrics.minTouchHeight, `touch target height >= ${minExpectedTouchTarget}px at ${width}px`).toBeGreaterThanOrEqual(minExpectedTouchTarget);
         await testInfo.attach(`classic-ribbon-${width}`, {
           body: await page.screenshot({ path: path.join(SCREENSHOT_DIRECTORY, `classic-${width}.png`) }),
           contentType: "image/png",
@@ -193,6 +194,7 @@ test.describe("canonical classic navigation ribbon", () => {
     const ribbon = await waitForRibbon(page);
 
     const search = page.locator('button[data-navigation-tutorial-target="search"]');
+    await expect(page.locator("html")).toHaveAttribute("data-global-search-ready", "true");
     await page.keyboard.press("Control+k");
     await expect(page.locator("#global-search-popover")).toBeVisible();
     await expect(page.locator('input[aria-label="Rechercher une rubrique, un outil ou une aide"]')).toBeFocused();

@@ -63,10 +63,8 @@ test.describe("public smoke", () => {
       await page.goto("/sign-in");
 
       await expect(page.getByRole("heading", { name: "Se connecter" })).toBeVisible();
-      await expect(page.getByPlaceholder("Adresse e-mail ou pseudo", { exact: true })).toBeVisible();
-      await expect(page.getByPlaceholder("Mot de passe", { exact: true })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Mot de passe oublié ?" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Afficher le mot de passe" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Adresse e-mail" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continuer" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
       await expect(page.getByRole("button", { name: "LinkedIn" })).toBeVisible();
 
@@ -99,8 +97,17 @@ test.describe("public smoke", () => {
     await startWithoutCookieConsent(page);
     await page.addInitScript(() => {
       let nextIdleId = 0;
-      window.requestIdleCallback = (() => ++nextIdleId) as typeof window.requestIdleCallback;
-      window.cancelIdleCallback = () => undefined;
+      const originalRequestIdleCallback = window.requestIdleCallback?.bind(window);
+      const originalCancelIdleCallback = window.cancelIdleCallback?.bind(window);
+      window.requestIdleCallback = ((callback, options) => {
+        if (window.location.pathname.startsWith("/sign-in")) {
+          return ++nextIdleId;
+        }
+        return originalRequestIdleCallback ? originalRequestIdleCallback(callback, options) : window.setTimeout(callback, 0);
+      }) as typeof window.requestIdleCallback;
+      window.cancelIdleCallback = ((handle) => {
+        if (originalCancelIdleCallback) originalCancelIdleCallback(handle);
+      }) as typeof window.cancelIdleCallback;
     });
 
     await page.goto("/sign-in");

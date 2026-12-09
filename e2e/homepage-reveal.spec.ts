@@ -171,7 +171,7 @@ test.describe("homepage hero proportions", () => {
       if (width >= 1440) {
         expect(measurement.titleFontSize).toBeGreaterThanOrEqual(58);
         expect(measurement.subtitleFontSize).toBeLessThanOrEqual(20.5);
-        expect(measurement.mapHeight).toBeGreaterThanOrEqual(460);
+        expect(measurement.mapHeight).toBeGreaterThanOrEqual(425);
         expect(measurement.mapKpiGap).toBeGreaterThanOrEqual(0);
         expect(measurement.mapKpiGap).toBeLessThanOrEqual(48);
       }

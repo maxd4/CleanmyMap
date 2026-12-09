@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { RouteSection } from "@/components/sections/rubriques/route";
 import { WeatherSection } from "@/components/sections/rubriques/weather/weather-section";
 import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
-import type { ActionCreationSectionState } from "@/lib/actions/action-creation-sections";
+import { ACTION_CREATION_SECTION_LABELS, type ActionCreationSectionState } from "@/lib/actions/action-creation-sections";
 import type { ActionCreationPanelId, ActionCreationSectionId, ActionCreationSpace, ActionCreationSubsectionId } from "@/lib/actions/action-creation-routes";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { ActionLifecycleNavigation, ActionCreationSectionNavigation } from "./action-creation-shell-navigation";
@@ -18,6 +18,14 @@ const DEFINITION_FIELDS = new Set([
 function OnDemandDisclosure({ summary, defaultOpen = false, children }: { summary: string; defaultOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   const [activated, setActivated] = useState(defaultOpen);
+  const [lastDefaultOpen, setLastDefaultOpen] = useState(defaultOpen);
+  if (defaultOpen !== lastDefaultOpen) {
+    setLastDefaultOpen(defaultOpen);
+    if (defaultOpen) {
+      setOpen(true);
+      setActivated(true);
+    }
+  }
   return <CmmDisclosure
     summary={summary}
     open={open}
@@ -69,10 +77,10 @@ export function ActionCreationSectionContent({
         <div data-active-subsection={initialSubsection ?? "terrain"}>
           <section aria-label="Options avancées" className="space-y-2">
             <h3 className="text-base font-black text-emerald-950">Options avancées</h3>
-            <OnDemandDisclosure key={routeRequested ? "route-requested" : "route-idle"} summary="Planificateur d’itinéraire" defaultOpen={routeRequested}>
+            <OnDemandDisclosure summary="Planificateur d’itinéraire" defaultOpen={routeRequested}>
               <EffectiveAuthStateProvider localDevAuth={localDevAuth}><RouteSection actionId={currentActionId} /></EffectiveAuthStateProvider>
             </OnDemandDisclosure>
-            <OnDemandDisclosure key={weatherRequested ? "weather-requested" : "weather-idle"} summary="Prévisions météo" defaultOpen={weatherRequested}>
+            <OnDemandDisclosure summary="Prévisions météo" defaultOpen={weatherRequested}>
               <WeatherSection draftContext={draftContext} preparationContext={preparationContext} onEditActionContext={() => onNavigateSection("definir")} canonicalActionContext compactSummary onPreparationSelection={onPreparationSelection} territoryPreference={viewProps.territoryPreference} />
             </OnDemandDisclosure>
           </section>
@@ -113,9 +121,9 @@ export function ActionCreationSectionsView({
         <ActionLifecycleNavigation actionId={currentActionId} activeSpace={activeSpace} activeTab={activeTab} fr={fr} searchParams={actionCreationSearchParams} onSelectSpace={onSelectSpace} />
         <ActionCreationSectionNavigation state={state} fr={fr} onSelect={onSelect} />
         {transitionError ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">{transitionError}</p> : null}
-        <main className="min-w-0 space-y-4">
+        <section aria-label={ACTION_CREATION_SECTION_LABELS[activeSection][fr ? "fr" : "en"]} className="min-w-0 space-y-4">
           {content}
-        </main>
+        </section>
       </div>
     </div>
   );
