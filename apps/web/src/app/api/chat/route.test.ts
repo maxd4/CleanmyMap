@@ -104,6 +104,52 @@ describe("POST /api/chat — publication et canaux", () => {
     expect(loadActionByIdMock).not.toHaveBeenCalled();
   }, 15000);
 
+  it("ensures the sender profile exists before persisting a message when profiles row is missing", async () => {
+    const insertedMessage: ChatMessageRow = {
+      id: "message-new-user",
+      created_at: "2026-05-01T11:30:00.000Z",
+      content: "Premier message après inscription",
+      channel_type: "community",
+      sender_id: "user-1",
+      recipient_id: null,
+      arrondissement_id: null,
+      zone_name: null,
+      poll_options: [],
+      sender: { display_name: "Membre CleanMyMap", handle: null, avatar_url: null },
+    };
+    const supabaseMock = buildSupabaseMock({
+      profile: null,
+      messages: [],
+      insertedMessage,
+    });
+    getSupabaseClerkRlsClientMock.mockResolvedValue(supabaseMock.supabase);
+    getSupabaseServerClientMock.mockReturnValue(supabaseMock.serviceSupabase);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          channelType: "community",
+          content: "Premier message après inscription",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(supabaseMock.profileQuery.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "user-1",
+        role_label: "member",
+        active_role_label: "benevole",
+        role_projection_source: "clerk_public_metadata_role",
+      }),
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    expect(supabaseMock.serviceAppMessagesTable.insert).toHaveBeenCalledTimes(1);
+  }, 15000);
+
   it("does not reach any message write path after the canonical quota is exhausted", async () => {
     const supabaseMock = buildSupabaseMock({
       profile: {

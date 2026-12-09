@@ -108,6 +108,7 @@ export function CmmDropdown({
   const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoverOpenedMarkerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoverOpenedRef = useRef(false);
+  const openedByHoverRef = useRef(false);
   const clickToggleOpenRef = useRef<boolean | null>(null);
   const restoreFocusOnCloseRef = useRef(true);
   const focusPanelOnOpenRef = useRef(false);
@@ -158,22 +159,36 @@ export function CmmDropdown({
     clearHoverOpenTimer();
     clearHoverOpenedMarker();
     hoverOpenTimerRef.current = setTimeout(() => {
-      setOpen(true);
-      hoverOpenedRef.current = true;
-      hoverOpenedMarkerTimerRef.current = setTimeout(() => {
-        hoverOpenedRef.current = false;
-        hoverOpenedMarkerTimerRef.current = null;
-      }, hoverCloseDelayMs);
+      if (!isOpen) {
+        openedByHoverRef.current = true;
+        setOpen(true);
+        hoverOpenedRef.current = true;
+        hoverOpenedMarkerTimerRef.current = setTimeout(() => {
+          hoverOpenedRef.current = false;
+          hoverOpenedMarkerTimerRef.current = null;
+        }, hoverCloseDelayMs);
+      }
       hoverOpenTimerRef.current = null;
     }, 0);
-  }, [clearCloseTimer, clearHoverOpenTimer, clearHoverOpenedMarker, hoverCloseDelayMs, setOpen]);
+  }, [clearCloseTimer, clearHoverOpenTimer, clearHoverOpenedMarker, hoverCloseDelayMs, isOpen, setOpen]);
 
   const closeFromHover = useCallback(() => {
     clearHoverOpenTimer();
     clearHoverOpenedMarker();
     clearCloseTimer();
+    if (!openedByHoverRef.current) {
+      return;
+    }
+    const activeElement = typeof document !== "undefined" ? document.activeElement : null;
+    if (
+      activeElement instanceof Node &&
+      (panelRef.current?.contains(activeElement) || wrapperRef.current?.contains(activeElement))
+    ) {
+      return;
+    }
     restoreFocusOnCloseRef.current = false;
     closeTimerRef.current = setTimeout(() => {
+      openedByHoverRef.current = false;
       setOpen(false);
       closeTimerRef.current = null;
     }, hoverCloseDelayMs);
@@ -183,6 +198,7 @@ export function CmmDropdown({
     clearHoverOpenTimer();
     clearHoverOpenedMarker();
     clearCloseTimer();
+    openedByHoverRef.current = false;
     restoreFocusOnCloseRef.current = true;
     setOpen(false);
     triggerRef.current?.focus();
@@ -193,6 +209,7 @@ export function CmmDropdown({
     clearHoverOpenTimer();
     clearHoverOpenedMarker();
     clearCloseTimer();
+    openedByHoverRef.current = false;
     restoreFocusOnCloseRef.current = false;
     setOpen(false);
   }, [clearCloseTimer, clearHoverOpenTimer, clearHoverOpenedMarker, setOpen]);
@@ -203,6 +220,7 @@ export function CmmDropdown({
     clearCloseTimer();
     const openBeforeClick = clickToggleOpenRef.current ?? isOpen;
     clickToggleOpenRef.current = null;
+    openedByHoverRef.current = false;
     restoreFocusOnCloseRef.current = openBeforeClick;
     setOpen(!openBeforeClick);
   }, [clearCloseTimer, clearHoverOpenTimer, clearHoverOpenedMarker, isOpen, setOpen]);

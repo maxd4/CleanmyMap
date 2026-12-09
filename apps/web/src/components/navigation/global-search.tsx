@@ -130,9 +130,13 @@ function GlobalSearchPanel({ locale, query, setQuery, searchInputRef, suggestedI
             prefetch={false}
             onMouseEnter={() => setSelectedIndex(index)}
             onClick={() => {
-              setQuery("");
-              setSelectedIndex(0);
-              setIsOpen(false);
+              if (item.href === window.location.pathname) {
+                window.setTimeout(() => {
+                  setIsOpen(false);
+                  setQuery("");
+                  setSelectedIndex(0);
+                }, 0);
+              }
             }}
             className={cn(
               "group flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:p-4",
@@ -253,6 +257,7 @@ export function GlobalSearch({ currentProfile }: GlobalSearchProps) {
       ariaLabel={locale === "fr" ? "Recherche globale" : "Global search"}
       open={isOpen}
       onOpenChange={setIsOpen}
+      openOnHover={false}
       panelRole="region"
       triggerHasPopup="dialog"
       panelAlignment="center"

@@ -64,7 +64,14 @@ test("prints only after the navigated Blob document has completed loading", asyn
       state.readyStateAtPrint = document.readyState;
     };
   });
-  await page.goto("/");
+  await page.route("**/__cmm-pdf-harness.html", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>",
+    });
+  });
+  await page.goto("/__cmm-pdf-harness.html");
   await page.addScriptTag({ content: browserReportBundle });
 
   const popupPromise = page.waitForEvent("popup");
@@ -115,7 +122,14 @@ test("keeps the form and report print outputs local and A4", async ({ page }) =>
     window.print = () => undefined;
     window.close = () => undefined;
   });
-  await page.goto("/");
+  await page.route("**/__cmm-pdf-harness.html", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>",
+    });
+  });
+  await page.goto("/__cmm-pdf-harness.html");
   await page.addScriptTag({ content: exportFormBundle });
   await page.addScriptTag({ content: printTemplateBundle });
 

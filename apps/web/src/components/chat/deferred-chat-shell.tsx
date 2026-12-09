@@ -1,10 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
 import { MessageSquare } from "lucide-react";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
-import type { ChatShellProps } from "@/components/chat/chat-shell";
+import { ChatShell, type ChatShellProps } from "@/components/chat/chat-shell";
 import { ChatSurfaceActivityProvider } from "@/components/chat/chat-surface-activity-context";
+
+const subscribeHydration = () => () => undefined;
 
 function ChatDeferredState({ fullHeight }: { fullHeight: boolean }) {
   return (
@@ -22,26 +24,17 @@ function ChatDeferredState({ fullHeight }: { fullHeight: boolean }) {
   );
 }
 
-const DeferredChatShellComponent = dynamic(
-  () => import("@/components/chat/chat-shell").then((module) => module.ChatShell),
-  {
-    ssr: false,
-    loading: () => (
-      <ChatDeferredState fullHeight />
-    ),
-  },
-);
-
 export function DeferredChatShell({ surfaceActive = true, ...props }: ChatShellProps & { surfaceActive?: boolean }) {
   const { ref, isInView } = useInViewOnce<HTMLDivElement>({
     rootMargin: "260px 0px",
   });
+  const clientReady = useSyncExternalStore(subscribeHydration, () => true, () => false);
 
   return (
     <div ref={ref} className={props.fullHeight ? "h-full min-h-0" : "min-h-[750px]"}>
-      {isInView ? (
+      {clientReady && isInView ? (
         <ChatSurfaceActivityProvider active={surfaceActive}>
-          <DeferredChatShellComponent {...props} />
+          <ChatShell {...props} />
         </ChatSurfaceActivityProvider>
       ) : (
         <ChatDeferredState fullHeight={props.fullHeight ?? false} />

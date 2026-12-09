@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(12);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"partial-composition-test"}', true);
@@ -160,6 +160,97 @@ end;
 $$;
 
 select ok(pg_temp.reject_incoherent_rpc_composition(), 'legacy creation RPC rejects known partial categories above the total');
+
+create function pg_temp.persists_zero_volunteer_pre_action_in_rpc() returns boolean
+language plpgsql as $$
+begin
+  begin
+    perform set_config('request.jwt.claims', '{"role":"service_role","sub":"partial-composition-rpc-zero-pre"}', true);
+    perform * from public.create_action_with_relations_legacy(
+      jsonb_build_object(
+        'created_by_clerk_id', 'partial-composition-rpc-zero-pre',
+        'client_request_id', null,
+        'action_date', current_date + 1,
+        'location_label', 'RPC zero volunteer pre-action',
+        'volunteers_count', 0,
+        'status', 'pending',
+        'action_phase', 'pre_action'
+      ),
+      '[]'::jsonb,
+      '[]'::jsonb,
+      'partial-composition-rpc-zero-pre', null, null, false
+    );
+    return exists (
+      select 1 from public.actions
+       where created_by_clerk_id = 'partial-composition-rpc-zero-pre'
+         and location_label = 'RPC zero volunteer pre-action'
+         and volunteers_count = 0
+         and children_count is null
+         and adult_count is null
+         and retired_count is null
+    );
+  exception
+    when others then return false;
+  end;
+end;
+$$;
+
+create function pg_temp.reject_zero_volunteer_post_action_in_rpc() returns boolean
+language plpgsql as $$
+begin
+  begin
+    perform set_config('request.jwt.claims', '{"role":"service_role","sub":"partial-composition-rpc-zero-post"}', true);
+    perform * from public.create_action_with_relations_legacy(
+      jsonb_build_object(
+        'created_by_clerk_id', 'partial-composition-rpc-zero-post',
+        'client_request_id', null,
+        'action_date', current_date,
+        'location_label', 'RPC zero volunteer post-action',
+        'volunteers_count', 0,
+        'status', 'pending',
+        'action_phase', 'post_action_complete'
+      ),
+      '[]'::jsonb,
+      '[]'::jsonb,
+      'partial-composition-rpc-zero-post', null, null, false
+    );
+  exception when sqlstate '22023' then
+    return true;
+  end;
+  return false;
+end;
+$$;
+
+create function pg_temp.reject_zero_volunteer_with_category_in_rpc() returns boolean
+language plpgsql as $$
+begin
+  begin
+    perform set_config('request.jwt.claims', '{"role":"service_role","sub":"partial-composition-rpc-zero-cat"}', true);
+    perform * from public.create_action_with_relations_legacy(
+      jsonb_build_object(
+        'created_by_clerk_id', 'partial-composition-rpc-zero-cat',
+        'client_request_id', null,
+        'action_date', current_date + 1,
+        'location_label', 'RPC zero volunteer typed composition',
+        'volunteers_count', 0,
+        'children_count', 0,
+        'status', 'pending',
+        'action_phase', 'pre_action'
+      ),
+      '[]'::jsonb,
+      '[]'::jsonb,
+      'partial-composition-rpc-zero-cat', null, null, false
+    );
+  exception when sqlstate '22023' then
+    return true;
+  end;
+  return false;
+end;
+$$;
+
+select ok(pg_temp.persists_zero_volunteer_pre_action_in_rpc(), 'legacy creation RPC allows 0 volunteers for pre_action without typed composition');
+select ok(pg_temp.reject_zero_volunteer_post_action_in_rpc(), 'legacy creation RPC rejects 0 volunteers for post_action_complete');
+select ok(pg_temp.reject_zero_volunteer_with_category_in_rpc(), 'legacy creation RPC rejects 0 volunteers when typed categories are declared');
 
 select * from finish();
 rollback;

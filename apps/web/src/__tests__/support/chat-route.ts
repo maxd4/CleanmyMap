@@ -48,7 +48,7 @@ function filterChatMessages(messages: ChatMessageRow[], filters: ChatMessageFilt
 }
 
 type SupabaseMockOptions = {
-  profile: ProfileRow; messages: ChatMessageRow[]; insertedMessage: ChatMessageRow;
+  profile: ProfileRow | null; messages: ChatMessageRow[]; insertedMessage: ChatMessageRow;
   relatedEvent?: { id: string; title: string; event_date: string; location_label: string } | null;
   pollMessage?: ChatMessageRow; actionConversation?: { id: string; action_id: string } | null;
   dmRows?: Array<{ peer_id: string; peer_display_name: string | null; peer_handle: string | null }>;
@@ -56,7 +56,7 @@ type SupabaseMockOptions = {
 };
 
 function createStaticQueries(options: SupabaseMockOptions) {
-  const profileQuery = { select: vi.fn(() => profileQuery), eq: vi.fn(() => profileQuery), maybeSingle: vi.fn().mockResolvedValue({ data: options.profile, error: null }) };
+  const profileQuery = { select: vi.fn(() => profileQuery), eq: vi.fn(() => profileQuery), maybeSingle: vi.fn().mockResolvedValue({ data: options.profile, error: null }), upsert: vi.fn().mockResolvedValue({ error: null }) };
   const relatedEventQuery = {
     select: vi.fn(() => relatedEventQuery),
     eq: vi.fn(() => relatedEventQuery),

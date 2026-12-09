@@ -2,6 +2,8 @@ import { createClerkClient } from "@clerk/backend";
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { readFile, unlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
@@ -36,11 +38,35 @@ function assertEphemeralTarget(): void {
 
 function queryEphemeralDatabase(sql: string): void {
   assertEphemeralTarget();
-  const executable = process.platform === "win32" ? "npx.cmd" : "npx";
-  const result = spawnSync(executable, [
-    "supabase", "db", "query", "--workdir", "apps/web", "--local", sql,
-  ], { cwd: process.cwd(), encoding: "utf8", shell: false, windowsHide: true });
-  if (result.status !== 0) throw new Error("Synthetic organization fixture operation failed in ephemeral PostgreSQL.");
+  const localBinary = path.join(
+    process.cwd(),
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "supabase.cmd" : "supabase",
+  );
+  const executable = existsSync(localBinary)
+    ? localBinary
+    : process.platform === "win32"
+      ? "npx.cmd"
+      : "npx";
+  const args = existsSync(localBinary)
+    ? ["db", "query", "--workdir", "apps/web", "--local", sql]
+    : ["supabase", "db", "query", "--workdir", "apps/web", "--local", sql];
+  const result = spawnSync(executable, args, {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    shell: false,
+    windowsHide: true,
+  });
+  if (result.status !== 0) {
+    const details = [result.error?.message, result.stderr, result.stdout]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join(" | ")
+      .slice(0, 600);
+    throw new Error(
+      `Synthetic organization fixture operation failed in ephemeral PostgreSQL (exit=${String(result.status)}): ${details || "no output"}`,
+    );
+  }
 }
 
 async function readManagedPrimary(): Promise<ManagedPrimary> {
@@ -542,26 +568,29 @@ test("two Clerk Development accounts share only their authorized organization wo
     await unlink(managedMemberFile).catch(() => undefined);
     const primaryAndInternalIdsSql = [actionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
     const allActionIdsSql = [actionId, otherActionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
-    queryEphemeralDatabase(`
-      begin;
-      delete from public.organization_audit where organization_id=${quote(orgId)}::uuid;
-      delete from public.organization_campaign_actions where organization_id=${quote(orgId)}::uuid;
-      delete from public.organization_campaigns where organization_id=${quote(orgId)}::uuid;
-      delete from public.action_organizations where organization_id=${quote(orgId)}::uuid;
-      ${primaryAndInternalIdsSql ? `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});` : ""}
-      ${primaryAndInternalIdsSql ? `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});` : ""}
-      ${allActionIdsSql ? `delete from public.actions where id in (${allActionIdsSql});` : ""}
-      delete from public.organization_sites where organization_id=${quote(orgId)}::uuid;
-      delete from public.organization_memberships where organization_id=${quote(orgId)}::uuid;
-      delete from public.organizations where id=${quote(orgId)}::uuid;
-      delete from public.organization_audit where organization_id=${quote(independentOrgId)}::uuid;
-      delete from public.organization_memberships where organization_id=${quote(independentOrgId)}::uuid;
-      delete from public.organizations where id=${quote(independentOrgId)}::uuid;
-      delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};
-      delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};
-      delete from public.partner_annuaire_entries where id=${quote(entryId)};
-      delete from public.partner_onboarding_requests where id=${quote(requestId)};
-      commit;
-    `);
+    try {
+      queryEphemeralDatabase(`
+        begin;
+        delete from public.organization_audit where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.organization_campaign_actions where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.report_generation_pdf_artifacts where report_generation_id in (select id from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid));
+        delete from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.organization_campaigns where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        ${primaryAndInternalIdsSql ? `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});` : ""}
+        ${primaryAndInternalIdsSql ? `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});` : ""}
+        ${allActionIdsSql ? `delete from public.actions where id in (${allActionIdsSql});` : ""}
+        delete from public.action_organizations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.organization_sites where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.organization_memberships where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.organizations where id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
+        delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};
+        delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};
+        delete from public.partner_annuaire_entries where id=${quote(entryId)};
+        delete from public.partner_onboarding_requests where id=${quote(requestId)};
+        commit;
+      `);
+    } catch (cleanupError) {
+      console.error("[enterprise-org E2E cleanup]", cleanupError);
+    }
   }
 });

@@ -144,6 +144,7 @@ test.describe("SPOGOMI private authenticated journeys", () => {
           creation_state: "ready",
           event_slug: slug,
           public_visibility: "private",
+          creation_state: "event_pending",
         })
         .select("id, event_slug")
         .single();
@@ -155,6 +156,12 @@ test.describe("SPOGOMI private authenticated journeys", () => {
         p_mode: "casual",
       });
       expect(divError).toBeNull();
+
+      const { error: readyError } = await supabase
+        .from("spogomi_events")
+        .update({ creation_state: "ready" })
+        .eq("id", createdEventId);
+      expect(readyError).toBeNull();
     }
 
     await page.goto("/spogomi/mes-evenements");

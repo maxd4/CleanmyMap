@@ -119,6 +119,10 @@
     transform: rotate(180deg);
   }
 
+  .cmm-disclosure:not([open]) > .cmm-disclosure__content {
+    display: none;
+  }
+
   .cmm-disclosure__content {
     border-top: 1px solid var(--cmm-disclosure-border);
     padding: var(--cmm-disclosure-content-padding-block) var(--cmm-disclosure-content-padding-inline);

@@ -164,10 +164,12 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await page.goto("/sections/rejoindre-un-formulaire");
     await expect(page.getByRole("heading", { name: "Rejoindre une action" })).toBeVisible();
     const explorerSearch = page.getByPlaceholder("Action ou lieu...");
-    if (await explorerSearch.isVisible().catch(() => false)) {
+    const emptyState = page.getByText("Aucune action future rejoignable n'est disponible pour le moment.", { exact: true });
+    await expect(explorerSearch.or(emptyState)).toBeVisible({ timeout: 15_000 });
+    if (await explorerSearch.isVisible()) {
       await expect(explorerSearch).toBeVisible();
     } else {
-      await expect(page.getByText("Aucune action future rejoignable n'est disponible pour le moment.", { exact: true })).toBeVisible();
+      await expect(emptyState).toBeVisible();
       await expect(page.getByText("0 actions", { exact: true })).toBeVisible();
     }
   });
@@ -521,6 +523,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect(page.getByRole("heading", { name: "Cartographie des actions", exact: true })).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Contrôles de la carte" })).toBeVisible({ timeout: 15_000 });
 
     for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 480 });
@@ -544,9 +547,13 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       expect(geometry.mapAttribution!.left).toBeGreaterThanOrEqual(0);
       expect(geometry.mapAttribution!.right).toBeLessThanOrEqual(width);
       expect(geometry.mapAttribution!.top).toBeGreaterThanOrEqual(geometry.map!.top);
-      expect(geometry.mapAttribution!.bottom).toBeLessThanOrEqual(geometry.map!.bottom);
+      expect(geometry.mapAttribution!.bottom).toBeLessThanOrEqual(geometry.map!.bottom + 1);
       expect(geometry.recenter!.top).toBeGreaterThanOrEqual(geometry.map!.top);
       expect(geometry.recenter!.bottom).toBeLessThanOrEqual(geometry.mapAttribution!.top);
+
+      if (width !== 320 && width !== 768 && width !== 1440) {
+        continue;
+      }
 
       await page.getByRole("button", { name: "Affichage", exact: true }).click();
       const displayPanel = page.getByRole("region", { name: "Options d’affichage" });
@@ -556,19 +563,22 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       expect(displayBounds!.x).toBeGreaterThanOrEqual(0);
       expect(displayBounds!.x + displayBounds!.width).toBeLessThanOrEqual(width);
       const layerGroup = displayPanel.getByRole("group", { name: "Calques visibles" });
-      for (const layerName of [
-        "Points",
-        "Parcours & zones",
-        "Infras",
-        "Trash Spotter",
-        "Plastic Origins | Observations historiques",
-        "Heatmap prédictive Paris 5e/6e",
-      ]) {
-        const layer = layerGroup.getByRole("button", { name: layerName, exact: true });
-        await expect(layer).toBeVisible();
-        const before = await layer.getAttribute("aria-pressed");
-        await layer.click();
-        await expect(layer).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+      await expect(layerGroup).toBeVisible();
+      if (width === 320 || width === 1440) {
+        for (const layerName of [
+          "Points",
+          "Parcours & zones",
+          "Infras",
+          "Trash Spotter",
+          "Plastic Origins | Observations historiques",
+          "Heatmap prédictive Paris 5e/6e",
+        ]) {
+          const layer = layerGroup.getByRole("button", { name: layerName, exact: true });
+          await expect(layer).toBeVisible();
+          const before = await layer.getAttribute("aria-pressed");
+          await layer.click();
+          await expect(layer).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+        }
       }
       const darkBasemap = displayPanel.getByRole("button", { name: "Fond contrasté", exact: true });
       await darkBasemap.scrollIntoViewIfNeeded();

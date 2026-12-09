@@ -305,7 +305,7 @@ test("Gate B: signed upload, controlled failure, retry, Storage object and owner
     return { mediaStatus: mediaResponse.status, observationsStatus: observationsResponse.status };
   }, signalementId);
   await anonymousContext.close();
-  expect(unauthorized.mediaStatus).toBe(403);
+  expect(unauthorized.mediaStatus).toBe(401);
   expect(unauthorized.observationsStatus).toBe(401);
 
   evidence.push({

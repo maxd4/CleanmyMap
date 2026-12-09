@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { clerkClient } from "@clerk/nextjs/server";
+import { syncClerkUserToSupabase } from "@/lib/auth/sync";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { canAccessChatChannel, buildChannelAccessHint } from "@/lib/chat/channels";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { resolveActionDiscussionAccess } from "@/lib/chat/action-conversations";
 import { reserveDiscussionMessageSlot, toDiscussionRateLimitErrorPayload } from "@/lib/community/discussion-rate-limit";
+import { loadCurrentProfile } from "./route.data";
 import { persistChatPostAndNotify, type FeedbackReplyContext } from "./route.post-persistence";
 import { resolveChatPostDestination, resolveChatPostExecutionZone } from "./route.post-context";
 import {
@@ -16,6 +19,44 @@ import {
 import type { ValidatedChatPost } from "./route.post-validation";
 
 type ChatSupabase = Exclude<Awaited<ReturnType<typeof getChatSupabaseOrResponse>>, Response>;
+type ChatIdentity = NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>>;
+
+async function ensureChatSenderProfile({
+  serviceSupabase,
+  userId,
+  identity,
+}: {
+  serviceSupabase: ReturnType<typeof getSupabaseServerClient>;
+  userId: string;
+  identity: ChatIdentity;
+}) {
+  const existing = await loadCurrentProfile(serviceSupabase, userId);
+  if (existing) return;
+
+  try {
+    const client = await clerkClient();
+    const clerkUser = await client.users.getUser(userId);
+    const synced = await syncClerkUserToSupabase(clerkUser, {
+      allowServiceRoleFallback: true,
+    });
+    if (synced) return;
+  } catch (error) {
+    console.warn("[chat POST] Unable to sync Clerk user before insert:", error);
+  }
+
+  const { error } = await serviceSupabase.from("profiles").upsert(
+    {
+      id: userId,
+      display_name: identity.displayName?.trim() || "Membre CleanMyMap",
+      role_label: identity.role,
+      active_role_label: identity.activeRole,
+      role_projection_source: "clerk_public_metadata_role",
+      role_projection_synced_at: new Date().toISOString(),
+    },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (error) throw error;
+}
 
 export async function processValidatedChatPost({
   supabase,
@@ -62,6 +103,7 @@ export async function processValidatedChatPost({
     channel: data.channelType === "bug_report" ? "bug_report" : "discussion_event",
   });
   if (!quota.allowed) return NextResponse.json(toDiscussionRateLimitErrorPayload(quota), { status: 429 });
+  await ensureChatSenderProfile({ serviceSupabase, userId, identity });
   const message = await persistChatPostAndNotify({ supabase, serviceSupabase, userId, validated, feedbackReplyContext, recipientId: destination.recipientId, actionConversationId: destination.actionConversationId, targetArrondissementId: destination.targetArrondissementId, targetZoneName: destination.targetZoneName, relatedEvent: destination.relatedEvent });
   if (message instanceof Response) return message;
   return NextResponse.json({ status: "sent", message }, { status: 201 });

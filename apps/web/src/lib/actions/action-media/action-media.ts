@@ -15,6 +15,7 @@ import {
   type ActionMediaPurpose,
 } from "./action-media-contract";
 import { removeActionMediaObjectIfPresent, verifyActionMediaStorageObject, verifyActionRouteReferenceObject } from "./action-media-storage";
+import { isMissingMediaStorageObjectError } from "../media/media-storage-verification";
 import { mapCommonMediaRecord } from "../media/media-record-mapper";
 import { validateMediaUploadInput } from "../media/media-upload-validation";
 import {
@@ -486,7 +487,7 @@ export async function listActionMedia(
     if (rawRow.upload_state === "failed" && isRemovedRouteReference(rawRow)) {
       if (rawRow.failure_reason === "user_removed") {
         const object = await supabase.storage.from(ACTION_MEDIA_BUCKET).info(rawRow.storage_path);
-        if (!object.error && !object.data) continue;
+        if ((!object.error && !object.data) || isMissingMediaStorageObjectError(object.error)) continue;
       }
       items.push({ ...row, signedUrl: "", cleanupPending: true });
       continue;

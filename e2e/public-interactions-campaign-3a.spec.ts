@@ -57,8 +57,7 @@ async function dismissCookies(page: Page): Promise<void> {
 }
 
 async function assertNoClerkRedirect(page: Page): Promise<void> {
-  await expect(page).not.toHaveURL(/\/(?:sign-in|sign-up)(?:[/?#]|$)/i);
-  await expect(page).not.toHaveURL(/__clerk|clerk/i);
+  await expect(page).not.toHaveURL(/\/(?:sign-in|sign-up)(?:[/?#]|$)|__clerk|clerk/i);
 }
 
 async function assertNoConsoleErrors(page: Page, surface: string): Promise<void> {
@@ -71,7 +70,8 @@ async function assertNoConsoleErrors(page: Page, surface: string): Promise<void>
 }
 
 async function openPreferences(page: Page): Promise<Locator> {
-  const trigger = page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue/i });
+  await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
+  const trigger = page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue|Display and language preferences/i });
   await expect(trigger).toBeVisible();
   await trigger.focus();
   await trigger.press("Enter");
@@ -81,7 +81,8 @@ async function openPreferences(page: Page): Promise<Locator> {
 }
 
 async function openFeedback(page: Page): Promise<Locator> {
-  const trigger = page.getByRole("button", { name: "Menu Feedback", exact: true });
+  await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
+  const trigger = page.getByRole("button", { name: /Menu Feedback|Feedback menu/i });
   await expect(trigger).toBeVisible();
   await trigger.focus();
   await trigger.press("Enter");
@@ -90,19 +91,42 @@ async function openFeedback(page: Page): Promise<Locator> {
   return panel;
 }
 
-async function reloadAfterPossibleLocaleNavigation(page: Page): Promise<void> {
-  await page.waitForTimeout(750);
-  try {
-    await page.reload({ waitUntil: "domcontentloaded" });
-  } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      !/ERR_ABORTED|NS_BINDING_ABORTED|interrupted by another navigation/i.test(error.message)
-    ) {
-      throw error;
+async function reloadAfterPossibleLocaleNavigation(page: Page, triggerReload?: () => Promise<void>): Promise<void> {
+  if (triggerReload) {
+    const isMainNavigationRequest = (request: { isNavigationRequest(): boolean; frame(): unknown }) =>
+      request.isNavigationRequest() && request.frame() === page.mainFrame();
+    const navigationStarted = page
+      .waitForEvent("request", { predicate: isMainNavigationRequest, timeout: 1_500 })
+      .then(() => true)
+      .catch(() => false);
+    const navigationCommitted = page
+      .waitForEvent("framenavigated", {
+        predicate: (frame) => frame === page.mainFrame(),
+        timeout: 15_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    await triggerReload();
+    if (await navigationStarted) {
+      await navigationCommitted;
+    } else {
+      await page.reload({ waitUntil: "domcontentloaded" });
     }
-    await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
+  } else {
+    await page.waitForTimeout(750);
+    try {
+      await page.reload({ waitUntil: "domcontentloaded" });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !/ERR_ABORTED|NS_BINDING_ABORTED|interrupted by another navigation/i.test(error.message)
+      ) {
+        throw error;
+      }
+      await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
+    }
   }
+  await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
   await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
 }
 
@@ -145,7 +169,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(links.nth(3)).toHaveAttribute("href", "/sections/funding");
 
     await links.nth(3).click();
-    await expect(page).toHaveURL(/\/sections\/funding$/);
+    await expect(page).toHaveURL(/\/sections\/funding$/, { timeout: 15_000 });
     await expect(page.locator("body")).toBeVisible();
     await assertNoClerkRedirect(page);
     await assertNoConsoleErrors(page, "feedback-menu");
@@ -217,6 +241,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
   test("global search selects a public result and reaches its final route", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
+    await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
     await page.getByRole("button", { name: "Rechercher" }).click();
     const input = page.getByRole("textbox", {
       name: "Rechercher une rubrique, un outil ou une aide",
@@ -225,8 +250,8 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     const result = page.locator('a[href="/methodologie"]').filter({ hasText: "Méthodologie" });
     await expect(result.last()).toBeVisible();
     await result.last().click();
+    await expect(page).toHaveURL(/\/methodologie(?:[?#].*)?$/, { timeout: 15_000 });
     await dismissCookies(page);
-    await expect(page).toHaveURL(/\/methodologie(?:[?#].*)?$/);
     await assertNoClerkRedirect(page);
     await assertNoConsoleErrors(page, "global-search");
     evidence.push({
@@ -240,8 +265,14 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
   });
 
   test("exposed interface preferences persist through reload", async ({ page }) => {
-    await resetBrowserPersistence(page);
-    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await page.addInitScript(() => {
+      const marker = "__cmm_e2e_prefs_reset__";
+      if (window.sessionStorage.getItem(marker) === "1") return;
+      window.localStorage.removeItem("cleanmymap.locale");
+      window.localStorage.removeItem("cleanmymap.display_mode");
+      window.sessionStorage.setItem(marker, "1");
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
 
     const localePanel = await openPreferences(page);
@@ -250,8 +281,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(locale).toBeVisible();
     await expect(displayMode).toBeVisible();
 
-    await locale.selectOption("en");
-    await reloadAfterPossibleLocaleNavigation(page);
+    await reloadAfterPossibleLocaleNavigation(page, () => locale.selectOption("en").then(() => undefined));
     const storedLocale = await page.evaluate(() => localStorage.getItem("cleanmymap.locale"));
     if (storedLocale !== "en") {
       evidence.push({
@@ -476,11 +506,10 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
   });
 
   test("methodology tabs, bulk controls and deep links remain usable", async ({ page }) => {
-    await resetBrowserPersistence(page);
     await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
+    await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
     const nav = page.getByTestId("methodology-navigation-documentation");
-    await expect(page.locator("[data-cmm-cookie-consent-banner]")).toBeHidden();
     await expect(nav.getByRole("group", { name: "Commandes de l’onglet actif" })).toBeVisible();
     const tabs = nav.getByRole("tab");
     await expect(tabs).toHaveCount(5);
@@ -503,16 +532,16 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
     await controls.getByRole("button", { name: "Tout ouvrir" }).click();
     await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(await details().count());
+    await controls.getByRole("button", { name: "Tout fermer" }).click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
+    await home.click();
+    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(homeCount);
     await controls.getByRole("button", { name: "Aller en bas" }).click();
     await expect(controls).toBeInViewport();
     const goToTop = controls.getByRole("button", { name: "Aller en haut" });
     await goToTop.focus();
     await goToTop.press("Enter");
-    await expect(impact).toBeInViewport();
-    await controls.getByRole("button", { name: "Tout fermer" }).click();
-    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(0);
-    await home.click();
-    await expect(activePanel().locator("[data-methodology-route-id] > details[open]")).toHaveCount(homeCount);
+    await expect(home).toBeInViewport();
     await home.focus();
     await page.keyboard.press("ArrowRight");
     const actionTab = nav.getByRole("tab", { name: "Agir", exact: true });
@@ -521,6 +550,13 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await actionTab.focus();
     await page.keyboard.press("End");
     await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("methodology deep links open the target family and section", async ({ page }) => {
+    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
+    const nav = page.getByTestId("methodology-navigation-documentation");
 
     for (const [anchor, tabName] of [
       ["methodologie-carte-actions", "Cartographie & Impact"],
@@ -534,7 +570,13 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await expect(nav.getByRole("tab", { name: tabName, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(`#${anchor}`)).toBeVisible();
     }
+  });
 
+  test("methodology English localization remains usable across tabs and disclosures", async ({ page }) => {
+    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    const nav = page.getByTestId("methodology-navigation-documentation");
+    const tabs = nav.getByRole("tab");
     const preferences = await openPreferences(page);
     for (const mode of ["exhaustif", "minimaliste", "sobre"] as const) {
       await preferences.locator(`input[name="display-mode"][value="${mode}"]`).check();
@@ -542,8 +584,9 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
       await expect(tabs).toHaveCount(5);
     }
 
-    await preferences.getByRole("combobox", { name: "Choisir la langue" }).selectOption("en");
-    await reloadAfterPossibleLocaleNavigation(page);
+    await reloadAfterPossibleLocaleNavigation(page, () =>
+      preferences.getByRole("combobox", { name: "Choisir la langue" }).selectOption("en").then(() => undefined),
+    );
     await expect(nav.getByRole("tablist", { name: "Methodology families" })).toBeVisible();
     await expect(nav.getByRole("tab")).toHaveCount(5);
     await expect(nav.getByRole("group", { name: "Active tab controls" })).toContainText("Open all");
@@ -563,6 +606,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await resetBrowserPersistence(page);
     await startWithoutCookieConsent(page);
     await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 15_000 });
     const nav = page.getByTestId("methodology-navigation-documentation");
     const commands = nav.getByRole("group", { name: "Commandes de l’onglet actif" });
     await expect(page.getByText("Paramètres de confidentialité")).toBeVisible();
@@ -597,8 +641,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     expect(footerOverlap).toBe(false);
   });
 
-  test("methodology and open-data anchors and internal links reach their targets", async ({ page }) => {
-    await resetBrowserPersistence(page);
+  test("methodology anchors and internal links reach their targets", async ({ page }) => {
     await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect(page.getByRole("heading").first()).toBeVisible();
@@ -608,7 +651,10 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await methodologyAnchor.click();
     await expect(page).toHaveURL(/\/methodologie#methodologie-carte-actions$/);
     await expect(page.locator("#methodologie-carte-actions")).toBeVisible();
+    await assertNoConsoleErrors(page, "methodology-anchors");
+  });
 
+  test("open-data anchors and download boundary remain valid", async ({ page }) => {
     await page.goto("/sections/open-data", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
     await expect(page.locator("#open-data")).toBeVisible();

@@ -49,6 +49,7 @@ export function CmmDisclosure({
     <details
       id={id}
       open={open ?? defaultOpen}
+      suppressHydrationWarning
       onToggle={(event) => onToggle?.(event.currentTarget.open)}
       data-disclosure-tone={tone}
       data-disclosure-size={size}

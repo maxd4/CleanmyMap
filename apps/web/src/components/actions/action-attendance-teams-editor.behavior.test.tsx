@@ -91,7 +91,7 @@ describe("ActionAttendanceTeamsEditor", () => {
   it("creates a participant from a planned slot with an explicit origin", async () => {
     const mounted = render();
     const card = mounted.querySelector('[aria-label="Équipe Équipe 1"]')!;
-    const input = card.querySelector<HTMLInputElement>('form .cmm-field input')!;
+    const input = card.querySelector<HTMLInputElement>('.cmm-field input')!;
     await setValue(input, "Camille Durand");
     await click([...card.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Ajouter un participant")) ?? null);
     expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", teamId: "one", displayLabel: "Camille Durand", structureKey: "00000000-0000-4000-8000-000000000002" });
@@ -99,7 +99,7 @@ describe("ActionAttendanceTeamsEditor", () => {
 
   it("can add an opted-in account to the register while keeping the person without a team", async () => {
     const mounted = render([entry("forecast", "Personne prévue")], []);
-    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] form .cmm-field input')!;
+    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] .cmm-field input')!;
     await setValue(input, "Créatrice");
     const origin = mounted.querySelector<HTMLSelectElement>('select[aria-label="Origine de la nouvelle personne sans équipe"]')!;
     await setValue(origin, "org-a");

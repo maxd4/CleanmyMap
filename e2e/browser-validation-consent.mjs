@@ -68,25 +68,27 @@ export async function startWithoutCookieConsent(page) {
 
 /** Shared UI fallback for isolated browser contexts that cannot use storageState. */
 export async function dismissRejectedCookieBanner(page) {
-  // Wait for the client navigation shell before concluding that no banner exists.
-  // On slower engines the consent UI can mount after DOMContentLoaded.
-  await page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue/i })
-    .waitFor({ state: "visible", timeout: 15_000 })
-    .catch(() => undefined);
-  await page.waitForFunction((storageKey) => {
-    const banner = document.querySelector("[data-cmm-cookie-consent-banner]");
-    if (banner) return true;
+  // Wait for either the banner or already-resolved consent storage after client
+  // hydration instead of running a full-document ARIA query on large pages.
+  const resolution = await page.waitForFunction((storageKey) => {
+    if (document.querySelector("[data-cmm-cookie-consent-banner]")) return "banner";
     try {
       const consent = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-      return (consent?.choice === "rejected" || consent?.choice === "accepted")
+      const hasValidConsent = (consent?.choice === "rejected" || consent?.choice === "accepted")
         && !(consent.choice === "accepted" && consent.ageBand === "unknown");
+      if (hasValidConsent) return "stored";
     } catch {
       return false;
     }
+    return document.documentElement.hasAttribute("data-global-search-ready")
+      && document.querySelector("[data-cmm-cookie-consent-banner]")
+      ? "banner"
+      : false;
   }, COOKIE_CONSENT_KEY, { timeout: 15_000 });
+  if ((await resolution.jsonValue()) === "stored") return;
   const banner = page.locator("[data-cmm-cookie-consent-banner]");
   if (!(await banner.isVisible().catch(() => false))) return;
-  const reject = page.getByRole("button", { name: "Tout refuser", exact: true });
+  const reject = banner.getByRole("button", { name: "Tout refuser", exact: true });
   await reject.click();
   await banner.waitFor({ state: "hidden" });
 }

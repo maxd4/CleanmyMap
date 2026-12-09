@@ -41,11 +41,12 @@ test.describe("homepage community credibility reveal", () => {
   });
 
   test("keeps public SSR content visible with JavaScript disabled", async ({ browser }) => {
+    const consentState = createRejectedCookieConsentStorageState("http://localhost:3000");
     const context = await browser.newContext({
       baseURL: "http://localhost:3000",
       javaScriptEnabled: false,
       viewport: { width: 1440, height: 900 },
-      storageState: createRejectedCookieConsentStorageState("http://localhost:3000"),
+      storageState: consentState ? { cookies: consentState.cookies, origins: [] } : undefined,
     });
     const page = await context.newPage();
 
