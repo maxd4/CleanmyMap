@@ -1,11 +1,9 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createClerkClient } from "@clerk/backend";
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { readFile, unlink, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import {
   buildTemporaryEmail,
@@ -19,53 +17,35 @@ import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
 type ManagedPrimary = ManagedUser & { email: string };
 
-const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const clerkArtifacts = resolveClerkRunArtifacts();
 const managedMemberFile = clerkArtifacts.managedMember;
 
-function assertEphemeralTarget(): void {
+function assertEphemeralTarget(): { url: string; serviceRoleKey: string } {
   if (
     process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral" ||
     process.env.CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION !== "I_UNDERSTAND_EPHEMERAL_ONLY"
   ) throw new Error("Organization E2E fixtures require the authorized ephemeral Supabase lane.");
 
   const configuredUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  if (!configuredUrl || !serviceRoleKey) {
+    throw new Error("Organization E2E fixtures require ephemeral Supabase URL and service_role credentials.");
+  }
   const hostname = new URL(configuredUrl).hostname;
   if (hostname !== "127.0.0.1" && hostname !== "localhost") {
     throw new Error("Organization E2E fixtures refused a non-local Supabase target.");
   }
+  return { url: configuredUrl, serviceRoleKey };
 }
 
-function queryEphemeralDatabase(sql: string): void {
-  assertEphemeralTarget();
-  const localBinary = path.join(
-    process.cwd(),
-    "node_modules",
-    ".bin",
-    process.platform === "win32" ? "supabase.cmd" : "supabase",
-  );
-  const executable = existsSync(localBinary)
-    ? localBinary
-    : process.platform === "win32"
-      ? "npx.cmd"
-      : "npx";
-  const args = existsSync(localBinary)
-    ? ["db", "query", "--workdir", "apps/web", "--local", sql]
-    : ["supabase", "db", "query", "--workdir", "apps/web", "--local", sql];
-  const result = spawnSync(executable, args, {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    shell: false,
-    windowsHide: true,
-  });
-  if (result.status !== 0) {
-    const details = [result.error?.message, result.stderr, result.stdout]
-      .filter((part): part is string => Boolean(part && part.trim()))
-      .join(" | ")
-      .slice(0, 600);
-    throw new Error(
-      `Synthetic organization fixture operation failed in ephemeral PostgreSQL (exit=${String(result.status)}): ${details || "no output"}`,
-    );
+function ephemeralAdmin(): SupabaseClient {
+  const { url, serviceRoleKey } = assertEphemeralTarget();
+  return createClient(url, serviceRoleKey, { auth: { persistSession: false } });
+}
+
+function assertSupabaseOk(result: { error: { message: string } | null }, label: string): void {
+  if (result.error) {
+    throw new Error(`Synthetic organization fixture operation failed in ephemeral PostgreSQL (${label}): ${result.error.message}`);
   }
 }
 
@@ -150,57 +130,102 @@ test("two Clerk Development accounts share only their authorized organization wo
       { encoding: "utf8", mode: 0o600, flag: "wx" },
     );
 
-    const seedStatements = [
-      `insert into public.partner_onboarding_requests (
-        id,submitted_by_user_id,organization_name,organization_type,legal_identity,
-        contact_name,contact_channel,contact_details,motivation,status,creator_state
-      ) values (
-        ${quote(requestId)},${quote(primary.userId)},'E2E Synthetic Organization','entreprise',${quote(organizerRef)},
-        'Synthetic contact','email','e2e@example.invalid','Ephemeral browser test','accepted','accepted'
-      );`,
-      `insert into public.partner_annuaire_entries (
-        id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data
-      ) values (${quote(entryId)},${quote(requestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Synthetic Organization"}');`,
-      `insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
-      values (${quote(orgId)}::uuid,${quote(entryId)},${quote(organizerRef)},${quote(primary.userId)});`,
-      `insert into public.partner_onboarding_requests (
-        id,submitted_by_user_id,organization_name,organization_type,legal_identity,
-        contact_name,contact_channel,contact_details,motivation,status,creator_state
-      ) values (
-        ${quote(independentRequestId)},${quote(memberId)},'E2E Independent Organization','entreprise',${quote(independentOrganizerRef)},
-        'Synthetic contact','email','independent-e2e@example.invalid','Ephemeral isolation test','accepted','accepted'
-      );`,
-      `insert into public.partner_annuaire_entries (
-        id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data
-      ) values (${quote(independentEntryId)},${quote(independentRequestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Independent Organization"}');`,
-      `insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
-      values (${quote(independentOrgId)}::uuid,${quote(independentEntryId)},${quote(independentOrganizerRef)},${quote(memberId)});`,
-      `insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
-      values (${quote(orgId)}::uuid,${quote(primary.userId)},'owner','active');`,
-      `insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
-      values (${quote(independentOrgId)}::uuid,${quote(memberId)},'owner','active');`,
-      `insert into public.actions (
-        id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
-        status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
-      ) values (
-        ${quote(actionId)}::uuid,${quote(primary.userId)},'E2E enterprise collection',date '2030-06-10',time '10:00',
-        'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible','company',${quote(organizerRef)}
-      );`,
-      `insert into public.actions (
-        id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
-        status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
-      ) values (
-        ${quote(otherActionId)}::uuid,${quote(primary.userId)},'E2E other-site collection',date '2030-06-11',time '11:00',
-        'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','invite_link','visible','company',${quote(organizerRef)}
-      );`,
-      `insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
-      values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});`,
-      `insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
-      values (${quote(otherActionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});`,
-    ];
-    for (const statement of seedStatements) {
-      queryEphemeralDatabase(statement);
-    }
+    const admin = ephemeralAdmin();
+    const nowIso = new Date().toISOString();
+    assertSupabaseOk(await admin.from("partner_onboarding_requests").insert([
+      {
+        id: requestId,
+        submitted_by_user_id: primary.userId,
+        organization_name: "E2E Synthetic Organization",
+        organization_type: "entreprise",
+        legal_identity: organizerRef,
+        contact_name: "Synthetic contact",
+        contact_channel: "email",
+        contact_details: "e2e@example.invalid",
+        motivation: "Ephemeral browser test",
+        status: "accepted",
+        creator_state: "accepted",
+      },
+      {
+        id: independentRequestId,
+        submitted_by_user_id: memberId,
+        organization_name: "E2E Independent Organization",
+        organization_type: "entreprise",
+        legal_identity: independentOrganizerRef,
+        contact_name: "Synthetic contact",
+        contact_channel: "email",
+        contact_details: "independent-e2e@example.invalid",
+        motivation: "Ephemeral isolation test",
+        status: "accepted",
+        creator_state: "accepted",
+      },
+    ]), "insert partner_onboarding_requests");
+    assertSupabaseOk(await admin.from("partner_annuaire_entries").insert([
+      {
+        id: entryId,
+        source_request_id: requestId,
+        publication_status: "accepted",
+        reviewed_at: nowIso,
+        reviewed_by_user_id: "e2e-reviewer",
+        public_data: { name: "E2E Synthetic Organization" },
+      },
+      {
+        id: independentEntryId,
+        source_request_id: independentRequestId,
+        publication_status: "accepted",
+        reviewed_at: nowIso,
+        reviewed_by_user_id: "e2e-reviewer",
+        public_data: { name: "E2E Independent Organization" },
+      },
+    ]), "insert partner_annuaire_entries");
+    assertSupabaseOk(await admin.from("organizations").insert([
+      { id: orgId, partner_entry_id: entryId, organizer_ref: organizerRef, verified_by_clerk_id: primary.userId },
+      { id: independentOrgId, partner_entry_id: independentEntryId, organizer_ref: independentOrganizerRef, verified_by_clerk_id: memberId },
+    ]), "insert organizations");
+    assertSupabaseOk(await admin.from("organization_memberships").insert([
+      { organization_id: orgId, clerk_user_id: primary.userId, member_role: "owner", state: "active" },
+      { organization_id: independentOrgId, clerk_user_id: memberId, member_role: "owner", state: "active" },
+    ]), "insert organization_memberships");
+    assertSupabaseOk(await admin.from("actions").insert([
+      {
+        id: actionId,
+        created_by_clerk_id: primary.userId,
+        actor_name: "E2E enterprise collection",
+        action_date: "2030-06-10",
+        event_start_time: "10:00",
+        location_label: "E2E organization collection",
+        status: "approved",
+        published_at: nowIso,
+        notes: '[cmm-meta]{"groupJoinEnabled":true}',
+        type: "action",
+        action_phase: "pre_action",
+        access_mode: "public",
+        moderation_visibility: "visible",
+        organizer_type: "company",
+        organizer_id: organizerRef,
+      },
+      {
+        id: otherActionId,
+        created_by_clerk_id: primary.userId,
+        actor_name: "E2E other-site collection",
+        action_date: "2030-06-11",
+        event_start_time: "11:00",
+        location_label: "E2E other-site collection",
+        status: "approved",
+        published_at: nowIso,
+        notes: '[cmm-meta]{"groupJoinEnabled":true}',
+        type: "action",
+        action_phase: "pre_action",
+        access_mode: "invite_link",
+        moderation_visibility: "visible",
+        organizer_type: "company",
+        organizer_id: organizerRef,
+      },
+    ]), "insert actions");
+    assertSupabaseOk(await admin.from("action_organizations").insert([
+      { action_id: actionId, organization_id: orgId, linked_by_clerk_id: primary.userId },
+      { action_id: otherActionId, organization_id: orgId, linked_by_clerk_id: primary.userId },
+    ]), "insert action_organizations");
 
     await signIn(page, primaryEmail);
     await page.goto("/dashboard");
@@ -248,7 +273,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     const createdInternal = await createdInternalResponse.json() as { id?: string };
     expect(createdInternal.id).toMatch(/^[0-9a-f-]{36}$/i);
     internalActionId = createdInternal.id!;
-    queryEphemeralDatabase(`update public.actions set status='approved',published_at=now(),review_state='approved' where id=${quote(internalActionId)}::uuid;`);
+    assertSupabaseOk(
+      await admin.from("actions").update({ status: "approved", published_at: new Date().toISOString(), review_state: "approved" }).eq("id", internalActionId),
+      "approve internal action",
+    );
     await expect(page.getByText(internalTitle)).toBeVisible();
     await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
     const publicActionProjections = await page.evaluate(async actionId => {
@@ -439,7 +467,14 @@ test("two Clerk Development accounts share only their authorized organization wo
     expect(await page.evaluate(async organizationId => (await fetch(`/api/reports/generations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(403);
     // Both authorized managers request the same missing-object artifact at once;
     // the database row keeps its original creator through recovery.
-    queryEphemeralDatabase(`update public.report_generation_pdf_artifacts set status='ready',storage_path=${quote(`missing-e2e/${organizationGenerationId}.pdf`)},byte_size=8 where generation_id=${quote(organizationGenerationId)}::uuid and theme='impact';`);
+    assertSupabaseOk(
+      await admin.from("report_generation_pdf_artifacts").update({
+        status: "ready",
+        storage_path: `missing-e2e/${organizationGenerationId}.pdf`,
+        byte_size: 8,
+      }).eq("generation_id", organizationGenerationId).eq("theme", "impact"),
+      "corrupt shared PDF artifact path",
+    );
     const simultaneousPdf = await Promise.all([page, memberPage].map(managerPage => managerPage.evaluate(async generationId => {
       for (let attempt = 0; attempt < 8; attempt += 1) {
         const response = await fetch(`/api/reports/generations/${generationId}/pdf?theme=impact`);
@@ -453,7 +488,11 @@ test("two Clerk Development accounts share only their authorized organization wo
       expect.objectContaining({ status: 200, type: "application/pdf", prefix: "%PDF-" }),
       expect.objectContaining({ status: 200, type: "application/pdf", prefix: "%PDF-" }),
     ]));
-    queryEphemeralDatabase(`do $$ begin if (select created_by_clerk_id from public.report_generation_pdf_artifacts where generation_id=${quote(organizationGenerationId)}::uuid and theme='impact') is distinct from ${quote(primary.userId)} then raise exception 'shared PDF recovery changed the original artifact owner'; end if; end $$;`);
+    const artifactOwnerResult = await admin.from("report_generation_pdf_artifacts").select("created_by_clerk_id").eq("generation_id", organizationGenerationId).eq("theme", "impact").maybeSingle();
+    assertSupabaseOk(artifactOwnerResult, "read shared PDF artifact owner");
+    if (artifactOwnerResult.data?.created_by_clerk_id !== primary.userId) {
+      throw new Error("shared PDF recovery changed the original artifact owner");
+    }
     const historyCsv = await memberPage.evaluate(async generationId => {
       const response = await fetch(`/api/reports/generations/${generationId}/csv`);
       return { status: response.status, type: response.headers.get("Content-Type"), body: await response.text() };
@@ -577,31 +616,34 @@ test("two Clerk Development accounts share only their authorized organization wo
     await unlink(managedMemberFile).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") cleanupErrors.push(error);
     });
-    const primaryAndInternalIdsSql = [actionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
-    const allActionIdsSql = [actionId, otherActionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
-    const cleanupStatements = [
-      `delete from public.organization_audit where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.organization_campaign_actions where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.report_generation_pdf_artifacts where generation_id in (select id from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid));`,
-      `delete from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.organization_campaigns where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      ...(primaryAndInternalIdsSql ? [
-        `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});`,
-        `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});`,
+    const admin = ephemeralAdmin();
+    const orgIds = [orgId, independentOrgId];
+    const primaryAndInternalIds = [actionId, internalActionId].filter(Boolean);
+    const allActionIds = [actionId, otherActionId, internalActionId].filter(Boolean);
+    const generationRows = await admin.from("report_generations").select("id").in("organization_id", orgIds);
+    if (generationRows.error) cleanupErrors.push(generationRows.error);
+    const generationIds = (generationRows.data ?? []).map((row) => String(row.id));
+    const cleanupSteps: Array<{ label: string; run: () => PromiseLike<{ error: { message: string } | null }> }> = [
+      { label: "organization_audit", run: () => admin.from("organization_audit").delete().in("organization_id", orgIds) },
+      { label: "organization_campaign_actions", run: () => admin.from("organization_campaign_actions").delete().in("organization_id", orgIds) },
+      ...(generationIds.length ? [{ label: "report_generation_pdf_artifacts", run: () => admin.from("report_generation_pdf_artifacts").delete().in("generation_id", generationIds) }] : []),
+      { label: "report_generations", run: () => admin.from("report_generations").delete().in("organization_id", orgIds) },
+      { label: "organization_campaigns", run: () => admin.from("organization_campaigns").delete().in("organization_id", orgIds) },
+      ...(primaryAndInternalIds.length ? [
+        { label: "action_registrations", run: () => admin.from("action_registrations").delete().in("action_id", primaryAndInternalIds) },
+        { label: "action_participants", run: () => admin.from("action_participants").delete().in("action_id", primaryAndInternalIds) },
       ] : []),
-      ...(allActionIdsSql ? [`delete from public.actions where id in (${allActionIdsSql});`] : []),
-      `delete from public.action_organizations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.organization_sites where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.organization_memberships where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.organizations where id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
-      `delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};`,
-      `delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};`,
-      `delete from public.partner_annuaire_entries where id=${quote(entryId)};`,
-      `delete from public.partner_onboarding_requests where id=${quote(requestId)};`,
+      ...(allActionIds.length ? [{ label: "actions", run: () => admin.from("actions").delete().in("id", allActionIds) }] : []),
+      { label: "action_organizations", run: () => admin.from("action_organizations").delete().in("organization_id", orgIds) },
+      { label: "organization_sites", run: () => admin.from("organization_sites").delete().in("organization_id", orgIds) },
+      { label: "organization_memberships", run: () => admin.from("organization_memberships").delete().in("organization_id", orgIds) },
+      { label: "organizations", run: () => admin.from("organizations").delete().in("id", orgIds) },
+      { label: "partner_annuaire_entries", run: () => admin.from("partner_annuaire_entries").delete().in("id", [independentEntryId, entryId]) },
+      { label: "partner_onboarding_requests", run: () => admin.from("partner_onboarding_requests").delete().in("id", [independentRequestId, requestId]) },
     ];
-    for (const statement of cleanupStatements) {
+    for (const step of cleanupSteps) {
       try {
-        queryEphemeralDatabase(statement);
+        assertSupabaseOk(await step.run(), `cleanup ${step.label}`);
       } catch (cleanupError) {
         cleanupErrors.push(cleanupError);
       }

@@ -72,7 +72,7 @@ test.describe("published future action manual sharing", () => {
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
     await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
     const sharedCard = page.getByRole("article").filter({ hasText: "Action partagée" }).last();
-    await expect(sharedCard.getByText(FIXTURE_LABEL)).toBeVisible();
+    await expect(sharedCard.getByRole("heading", { name: FIXTURE_LABEL })).toBeVisible();
     const openActionLink = sharedCard.getByRole("link", { name: "Ouvrir l’action" });
     await expect(openActionLink).toHaveAttribute(
       "href",

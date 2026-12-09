@@ -200,7 +200,7 @@ test.describe("SPOGOMI private authenticated journeys", () => {
     await expect(page.getByRole("combobox", { name: /Référence billet/ })).toHaveValue("ticketReference");
     await expect(page.getByRole("button", { name: "Confirmer la sélection" })).toBeEnabled();
     await page.getByRole("button", { name: "Confirmer la sélection" }).click();
-    await expect(page.getByRole("status")).toContainText("Opération enregistrée");
+    await expect(page.getByRole("status").filter({ hasText: "Opération enregistrée" })).toBeVisible();
 
     await page.getByRole("button", { name: "Prévisualiser ou régénérer" }).click();
     await expect(page.getByText(/Aperçu explicable/)).toBeVisible();
