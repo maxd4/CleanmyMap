@@ -53,7 +53,7 @@ test("desktop: geographic WebGL renders and exposes camera controls when availab
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/sections/annuaire");
   await dismissCookies(page);
-  await page.getByRole("tab", { name: "Carte & réseau" }).click();
+  await selectAnnuaireTab(page, "Carte & réseau");
   const network = page.locator("#annuaire-panel-network");
   // This test requires an actual WebGL-capable harness; a fallback is not a 3D pass.
   await expect(network.locator("canvas.maplibregl-canvas")).toBeVisible();
@@ -61,7 +61,7 @@ test("desktop: geographic WebGL renders and exposes camera controls when availab
   await network.getByRole("button", { name: "Tourner →" }).click();
   await network.getByRole("button", { name: "Incliner +" }).click();
   await expect(network.locator("[data-network-pin]").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Services publics" }).click();
+  await selectAnnuaireTab(page, "Services publics");
   await expect(network.locator("canvas")).toHaveCount(0);
 });
 

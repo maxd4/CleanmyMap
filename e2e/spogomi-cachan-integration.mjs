@@ -201,6 +201,7 @@ function regulationFor(division) {
     regulationVersion: source.regulation_ref,
     regulationStatus: "complete",
     regulationSourceReference: `fixture:${source.regulation_ref}:fictional-not-official`,
+    maximumTeams: source.maximum_teams ?? null,
     teamSize: { casual: { minMembers: source.team_size.min_members, maxMembers: source.team_size.max_members } },
     rounding: source.rounding,
     penalties: [],

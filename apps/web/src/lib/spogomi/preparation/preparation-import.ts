@@ -55,6 +55,7 @@ const MAPPING_KEYS = FIELD_RULES.map(({ field }) => field);
 
 function normalizeHeader(value: string): string {
   return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/°/g, "o")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")

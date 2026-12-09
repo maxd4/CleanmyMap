@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildSupabaseMock, type ChatMessageRow } from "@/__tests__/support/chat-route";
-import { createChatNotificationsForMessageMock, createServerRateLimitResponseMock, getSupabaseClerkRlsClientMock, getSupabaseServerClientMock, loadActionByIdMock, reserveDiscussionMessageSlotMock, resolveActionDiscussionAccessMock, verifyRateLimitMock, resetChatRouteMocks } from "./route.test.mocks";
+import { createChatNotificationsForMessageMock, createServerRateLimitResponseMock, getSupabaseClerkRlsClientMock, getSupabaseServerClientMock, loadActionByIdMock, reserveDiscussionMessageSlotMock, resolveActionDiscussionAccessMock, syncClerkUserToSupabaseMock, verifyRateLimitMock, resetChatRouteMocks } from "./route.test.mocks";
 
 describe("POST /api/chat — publication et canaux", () => {
   beforeEach(() => {
@@ -138,16 +138,50 @@ describe("POST /api/chat — publication et canaux", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(supabaseMock.profileQuery.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "user-1",
-        role_label: "member",
-        active_role_label: "benevole",
-        role_projection_source: "clerk_public_metadata_role",
-      }),
-      { onConflict: "id", ignoreDuplicates: true },
+    expect(syncClerkUserToSupabaseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "owner-1" }),
+      { allowServiceRoleFallback: true },
     );
+    expect(supabaseMock.profileQuery.upsert).not.toHaveBeenCalled();
     expect(supabaseMock.serviceAppMessagesTable.insert).toHaveBeenCalledTimes(1);
+  }, 15000);
+
+  it("refuses to persist a message when canonical Clerk/Supabase profile sync returns null", async () => {
+    const supabaseMock = buildSupabaseMock({
+      profile: null,
+      messages: [],
+      insertedMessage: {
+        id: "message-unreachable",
+        created_at: "2026-05-01T11:30:00.000Z",
+        content: "Premier message après inscription",
+        channel_type: "community",
+        sender_id: "user-1",
+        recipient_id: null,
+        arrondissement_id: null,
+        zone_name: null,
+        poll_options: [],
+        sender: { display_name: "Membre CleanMyMap", handle: null, avatar_url: null },
+      },
+    });
+    syncClerkUserToSupabaseMock.mockResolvedValueOnce(null);
+    getSupabaseClerkRlsClientMock.mockResolvedValue(supabaseMock.supabase);
+    getSupabaseServerClientMock.mockReturnValue(supabaseMock.serviceSupabase);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          channelType: "community",
+          content: "Premier message après inscription",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(supabaseMock.profileQuery.upsert).not.toHaveBeenCalled();
+    expect(supabaseMock.serviceAppMessagesTable.insert).not.toHaveBeenCalled();
   }, 15000);
 
   it("does not reach any message write path after the canonical quota is exhausted", async () => {

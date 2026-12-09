@@ -166,12 +166,14 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     const explorerSearch = page.getByPlaceholder("Action ou lieu...");
     const emptyState = page.getByText("Aucune action future rejoignable n'est disponible pour le moment.", { exact: true });
     await expect(explorerSearch.or(emptyState)).toBeVisible({ timeout: 15_000 });
-    if (await explorerSearch.isVisible()) {
-      await expect(explorerSearch).toBeVisible();
-    } else {
-      await expect(emptyState).toBeVisible();
-      await expect(page.getByText("0 actions", { exact: true })).toBeVisible();
-    }
+    await expect(async () => {
+      if (await explorerSearch.isVisible()) {
+        await expect(explorerSearch).toBeVisible();
+      } else {
+        await expect(emptyState).toBeVisible();
+        await expect(page.getByText("0 actions", { exact: true })).toBeVisible();
+      }
+    }).toPass({ timeout: 15_000 });
   });
 
   test("action declaration exposes the guided pre-form before authentication", async ({ page }) => {

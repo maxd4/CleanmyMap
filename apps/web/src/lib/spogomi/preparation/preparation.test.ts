@@ -460,4 +460,12 @@ describe("SPOGOMI preparation", () => {
     bytes[offset + 27] = 0x02;
     expect(() => assertArchiveSafe(bytes)).toThrow(/volumineuse/);
   });
+
+  it("recognizes camelCase ticketReference headers during roster preview", async () => {
+    const preview = await previewRosterFile(new File([
+      "ticketReference,name\nSPOGOMI-E2E-1,Participant synthétique\nSPOGOMI-E2E-2,\n",
+    ], "synthetic-roster.csv", { type: "text/csv" }));
+    expect(preview.mapping.ticketReference).toBe("ticketReference");
+    expect(preview.unknownHeaders).toEqual(["name"]);
+  });
 });

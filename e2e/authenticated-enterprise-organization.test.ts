@@ -115,6 +115,7 @@ test("two Clerk Development accounts share only their authorized organization wo
   let memberId = "";
   let foreignSiteId = "";
   let memberContext: BrowserContext | null = null;
+  let testFailed = false;
 
   try {
     const primaryAccount = await client.users.getUser(primary.userId);
@@ -150,7 +151,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     );
 
     const sql = `
-      begin;
+      do $cmm_e2e$
+      begin
       insert into public.partner_onboarding_requests (
         id,submitted_by_user_id,organization_name,organization_type,legal_identity,
         contact_name,contact_channel,contact_details,motivation,status,creator_state
@@ -197,7 +199,8 @@ test("two Clerk Development accounts share only their authorized organization wo
       values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
       insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
       values (${quote(otherActionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
-      commit;
+      end
+      $cmm_e2e$;
     `;
     queryEphemeralDatabase(sql);
 
@@ -554,23 +557,34 @@ test("two Clerk Development accounts share only their authorized organization wo
       return response.status;
     }, orgId)).toBe(200);
     expect(await memberPage.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(200);
+  } catch (error) {
+    testFailed = true;
+    throw error;
   } finally {
-    await memberContext?.close().catch(() => undefined);
+    const cleanupErrors: unknown[] = [];
+    await memberContext?.close().catch((error) => { cleanupErrors.push(error); });
     if (memberId) {
-      const member = await client.users.getUser(memberId).catch(() => null);
-      if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: memberId, runId: secondRunId, campaignId: primary.campaignId }), member, {
-        expectedRunId: secondRunId,
-        expectedCampaignId: primary.campaignId,
-      })) {
-        await client.users.deleteUser(memberId).catch(() => undefined);
+      try {
+        const member = await client.users.getUser(memberId);
+        if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: memberId, runId: secondRunId, campaignId: primary.campaignId }), member, {
+          expectedRunId: secondRunId,
+          expectedCampaignId: primary.campaignId,
+        })) {
+          await client.users.deleteUser(memberId);
+        }
+      } catch (error) {
+        cleanupErrors.push(error);
       }
     }
-    await unlink(managedMemberFile).catch(() => undefined);
+    await unlink(managedMemberFile).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") cleanupErrors.push(error);
+    });
     const primaryAndInternalIdsSql = [actionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
     const allActionIdsSql = [actionId, otherActionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
     try {
       queryEphemeralDatabase(`
-        begin;
+        do $cmm_e2e$
+        begin
         delete from public.organization_audit where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
         delete from public.organization_campaign_actions where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
         delete from public.report_generation_pdf_artifacts where report_generation_id in (select id from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid));
@@ -587,10 +601,21 @@ test("two Clerk Development accounts share only their authorized organization wo
         delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};
         delete from public.partner_annuaire_entries where id=${quote(entryId)};
         delete from public.partner_onboarding_requests where id=${quote(requestId)};
-        commit;
+        end
+        $cmm_e2e$;
       `);
     } catch (cleanupError) {
-      console.error("[enterprise-org E2E cleanup]", cleanupError);
+      cleanupErrors.push(cleanupError);
+    }
+    if (cleanupErrors.length > 0) {
+      for (const cleanupError of cleanupErrors) {
+        console.error("[enterprise-org E2E cleanup]", cleanupError);
+      }
+      if (!testFailed) {
+        throw cleanupErrors.length === 1
+          ? cleanupErrors[0]
+          : new AggregateError(cleanupErrors, "Enterprise organization E2E cleanup failed.");
+      }
     }
   }
 });

@@ -174,7 +174,10 @@ begin
         'location_label', 'RPC zero volunteer pre-action',
         'volunteers_count', 0,
         'status', 'pending',
-        'action_phase', 'pre_action'
+        'action_phase', 'pre_action',
+        'waste_kg', 0,
+        'cigarette_butts', 0,
+        'duration_minutes', 0
       ),
       '[]'::jsonb,
       '[]'::jsonb,
@@ -208,7 +211,10 @@ begin
         'location_label', 'RPC zero volunteer post-action',
         'volunteers_count', 0,
         'status', 'pending',
-        'action_phase', 'post_action_complete'
+        'action_phase', 'post_action_complete',
+        'waste_kg', 0,
+        'cigarette_butts', 0,
+        'duration_minutes', 0
       ),
       '[]'::jsonb,
       '[]'::jsonb,
@@ -235,7 +241,10 @@ begin
         'volunteers_count', 0,
         'children_count', 0,
         'status', 'pending',
-        'action_phase', 'pre_action'
+        'action_phase', 'pre_action',
+        'waste_kg', 0,
+        'cigarette_butts', 0,
+        'duration_minutes', 0
       ),
       '[]'::jsonb,
       '[]'::jsonb,

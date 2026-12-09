@@ -141,7 +141,6 @@ test.describe("SPOGOMI private authenticated journeys", () => {
           ends_at: null,
           regulation_version: "pending-official-regulation",
           regulation_status: "incomplete",
-          creation_state: "ready",
           event_slug: slug,
           public_visibility: "private",
           creation_state: "event_pending",

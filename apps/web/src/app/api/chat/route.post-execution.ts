@@ -19,43 +19,25 @@ import {
 import type { ValidatedChatPost } from "./route.post-validation";
 
 type ChatSupabase = Exclude<Awaited<ReturnType<typeof getChatSupabaseOrResponse>>, Response>;
-type ChatIdentity = NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>>;
 
 async function ensureChatSenderProfile({
   serviceSupabase,
   userId,
-  identity,
 }: {
   serviceSupabase: ReturnType<typeof getSupabaseServerClient>;
   userId: string;
-  identity: ChatIdentity;
 }) {
   const existing = await loadCurrentProfile(serviceSupabase, userId);
   if (existing) return;
 
-  try {
-    const client = await clerkClient();
-    const clerkUser = await client.users.getUser(userId);
-    const synced = await syncClerkUserToSupabase(clerkUser, {
-      allowServiceRoleFallback: true,
-    });
-    if (synced) return;
-  } catch (error) {
-    console.warn("[chat POST] Unable to sync Clerk user before insert:", error);
+  const client = await clerkClient();
+  const clerkUser = await client.users.getUser(userId);
+  const synced = await syncClerkUserToSupabase(clerkUser, {
+    allowServiceRoleFallback: true,
+  });
+  if (!synced) {
+    throw new Error("Unable to synchronize sender profile before persisting chat message.");
   }
-
-  const { error } = await serviceSupabase.from("profiles").upsert(
-    {
-      id: userId,
-      display_name: identity.displayName?.trim() || "Membre CleanMyMap",
-      role_label: identity.role,
-      active_role_label: identity.activeRole,
-      role_projection_source: "clerk_public_metadata_role",
-      role_projection_synced_at: new Date().toISOString(),
-    },
-    { onConflict: "id", ignoreDuplicates: true },
-  );
-  if (error) throw error;
 }
 
 export async function processValidatedChatPost({
@@ -103,7 +85,7 @@ export async function processValidatedChatPost({
     channel: data.channelType === "bug_report" ? "bug_report" : "discussion_event",
   });
   if (!quota.allowed) return NextResponse.json(toDiscussionRateLimitErrorPayload(quota), { status: 429 });
-  await ensureChatSenderProfile({ serviceSupabase, userId, identity });
+  await ensureChatSenderProfile({ serviceSupabase, userId });
   const message = await persistChatPostAndNotify({ supabase, serviceSupabase, userId, validated, feedbackReplyContext, recipientId: destination.recipientId, actionConversationId: destination.actionConversationId, targetArrondissementId: destination.targetArrondissementId, targetZoneName: destination.targetZoneName, relatedEvent: destination.relatedEvent });
   if (message instanceof Response) return message;
   return NextResponse.json({ status: "sent", message }, { status: 201 });

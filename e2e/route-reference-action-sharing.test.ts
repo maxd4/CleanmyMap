@@ -25,7 +25,9 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
     try {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/actions/new?tab=before&section=preparer&subsection=route&actionId=${actionId}`);
-      await page.getByRole("button", { name: "Ajouter une image" }).click();
+      const openImageButton = page.getByRole("button", { name: "Ajouter une image" });
+      await expect(openImageButton).toBeVisible({ timeout: 15_000 });
+      await openImageButton.click({ timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Image de référence privée" })).toBeVisible();
       const fileInput = page.getByLabel("Choisir une image de référence du parcours");
       await fileInput.setInputFiles({
@@ -69,7 +71,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
       await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0);
     } finally {
-      await page.unrouteAll();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
       await cleanupRouteReferenceActionFixture(actionId);
     }
   }
