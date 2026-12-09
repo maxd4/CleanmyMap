@@ -15,7 +15,7 @@ const inputSchema = z.object({
   evidenceReference: z.string().trim().min(1).max(500),
   certificationVersion: z.string().trim().min(1).max(120),
   reason: z.string().trim().max(1000).nullable().optional(),
-  divisionId: z.string().uuid().optional(),
+  divisionId: z.guid().optional(),
 }).strict();
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {

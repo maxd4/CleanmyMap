@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 // Justification Vercel: team locking changes certification state and must not be statically rendered.
 export const dynamic = "force-dynamic";
 
-const lockSchema = z.object({ expectedRevision: z.number().int().nonnegative().optional(), divisionId: z.string().uuid().optional() });
+const lockSchema = z.object({ expectedRevision: z.number().int().nonnegative().optional(), divisionId: z.guid().optional() });
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();

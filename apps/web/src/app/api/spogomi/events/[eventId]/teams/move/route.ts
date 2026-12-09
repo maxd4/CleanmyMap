@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 // Justification Vercel: team composition is mutable event state and requires fresh authorization.
 export const dynamic = "force-dynamic";
 
-const moveSchema = z.object({ participantId: z.string().uuid(), teamId: z.string().uuid().nullable(), expectedRevision: z.number().int().nonnegative().optional(), divisionId: z.string().uuid().optional() });
+const moveSchema = z.object({ participantId: z.string().uuid(), teamId: z.string().uuid().nullable(), expectedRevision: z.number().int().nonnegative().optional(), divisionId: z.guid().optional() });
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();

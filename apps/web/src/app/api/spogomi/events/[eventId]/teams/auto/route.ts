@@ -22,7 +22,7 @@ const formationSchema = z.object({
   reasons: z.record(z.string(), z.enum(["group_exceeds_team_size", "team_size_required", "incomplete_team", "casual_bounds_no_fit"])),
   explanation: z.array(z.string().max(500)).max(20),
 }).strict();
-const divisionIdSchema = z.string().uuid();
+const divisionIdSchema = z.guid();
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();

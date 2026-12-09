@@ -82,13 +82,14 @@ test.describe("published future action manual sharing", () => {
     await expect(page).toHaveURL(new RegExp(`/actions/map\\?actionId=${GROUP_JOIN_FIXTURE_ID}$`));
 
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
+    await expect(page.getByText(SHARE_MESSAGE, { exact: true }).last()).toBeVisible({ timeout: 15_000 });
     const rereadSharedCard = page.getByRole("article").filter({ hasText: "Action partagée" }).last();
     const joinActionLink = rereadSharedCard.getByRole("link", { name: "Rejoindre l’action" });
     await expect(joinActionLink).toHaveAttribute(
       "href",
-      `/sections/rejoindre-un-formulaire?actionId=${GROUP_JOIN_FIXTURE_ID}`,
+      `/sections/rejoindre-une-action?actionId=${GROUP_JOIN_FIXTURE_ID}`,
     );
     await joinActionLink.click();
-    await expect(page).toHaveURL(new RegExp(`/sections/rejoindre-un-formulaire\\?actionId=${GROUP_JOIN_FIXTURE_ID}$`));
+    await expect(page).toHaveURL(new RegExp(`/sections/rejoindre-une-action\\?actionId=${GROUP_JOIN_FIXTURE_ID}$`));
   });
 });

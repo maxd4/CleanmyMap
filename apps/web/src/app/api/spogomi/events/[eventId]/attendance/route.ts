@@ -14,14 +14,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  divisionId: z.string().uuid().optional(),
+  divisionId: z.guid().optional(),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(0).max(10_000).default(0),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 }).strict();
 
 const attendanceSchema = z.object({
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   participantId: z.string().uuid(),
   status: z.enum(["unknown", "present", "absent"]),
   reason: z.string().trim().min(1).max(500),

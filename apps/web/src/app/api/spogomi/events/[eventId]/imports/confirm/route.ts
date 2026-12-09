@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const selectionSchema = z.object({
-  divisionId: z.string().uuid().optional(),
+  divisionId: z.guid().optional(),
   sheetName: z.string().min(1).max(255).optional(),
   headerRow: z.coerce.number().int().min(1).max(60).optional(),
   acceptedRowNumbers: z.array(z.number().int().min(2).max(10002)).max(10000).optional(),

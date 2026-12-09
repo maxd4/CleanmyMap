@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const coordinateSchema = z.number().finite();
 const routeSchema = z.object({
-  divisionId: z.string().uuid().nullable(),
+  divisionId: z.guid().nullable(),
   expectedRevision: z.number().int().nonnegative(),
   correctionReason: z.string().trim().min(3).max(500).nullable().optional(),
   referenceMediaId: z.string().uuid().nullable().optional(),

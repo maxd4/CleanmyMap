@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const assignSchema = z
   .object({
-    divisionId: z.string().uuid(),
+    divisionId: z.guid(),
     teamId: z.string().uuid(),
     refereeClerkId: z.string().trim().min(3).max(128),
     reason: z.string().trim().max(240).optional(),
@@ -26,7 +26,7 @@ const assignSchema = z
 
 const revokeSchema = z
   .object({
-    divisionId: z.string().uuid(),
+    divisionId: z.guid(),
     teamId: z.string().uuid(),
     reason: z.string().trim().max(240).optional(),
   })

@@ -14,7 +14,7 @@ const leaderKeySchema = z.union([z.string().uuid(), z.string().regex(/^local-pla
 const teamSchema = z.object({ id: z.string().uuid().nullable(), clientKey: z.string().regex(/^local-team-[0-9]+$/).nullable(), publicName: z.string().trim().min(1).max(60), expectedPublicName: z.string().trim().max(60).nullable(), leaderParticipantId: leaderKeySchema }).strict();
 const teamKeySchema = z.union([z.string().uuid(), z.string().regex(/^local-team-[0-9]+$/)]).nullable();
 const participantSchema = z.object({ id: z.string().uuid().nullable(), clientKey: z.string().regex(/^local-place-[0-9]+$/).nullable(), privateLabel: z.string().trim().max(160).nullable(), teamKey: teamKeySchema }).strict();
-const schema = z.object({ divisionId: z.string().uuid(), expectedRevision: z.number().int().nonnegative(), teams: z.array(teamSchema).min(0).max(500), participants: z.array(participantSchema).min(0).max(2000) }).strict();
+const schema = z.object({ divisionId: z.guid(), expectedRevision: z.number().int().nonnegative(), teams: z.array(teamSchema).min(0).max(500), participants: z.array(participantSchema).min(0).max(2000) }).strict();
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();

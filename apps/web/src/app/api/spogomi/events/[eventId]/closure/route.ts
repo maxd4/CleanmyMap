@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const decisionSchema = z.object({
   action: z.literal("decide"),
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   teamId: z.string().uuid(),
   status: z.enum(["present_measured", "absent", "forfeit", "excluded", "disqualified", "result_missing", "contested"]),
   sportEligible: z.boolean(),

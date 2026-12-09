@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 // revalider l'accès opérationnel courant avant chaque import.
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ divisionId: z.string().uuid(), importId: z.string().uuid(), selectedRowNumbers: z.array(z.number().int().positive()).optional() }).strict();
+const schema = z.object({ divisionId: z.guid(), importId: z.string().uuid(), selectedRowNumbers: z.array(z.number().int().positive()).optional() }).strict();
 
 export async function POST(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();

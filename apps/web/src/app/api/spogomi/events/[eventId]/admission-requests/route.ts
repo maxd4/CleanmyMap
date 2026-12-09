@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 const paramsSchema = z.object({ eventId: z.string().uuid() });
 const requestSchema = z.object({
   requestKind: z.enum(["registration", "presence_regularization"]),
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   teamId: z.string().uuid().nullable().optional(),
   providedContext: z.string().trim().max(1200).optional(),
 });

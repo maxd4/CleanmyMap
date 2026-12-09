@@ -15,7 +15,7 @@ const reviewSchema = z.object({
   submissionId: z.string().uuid(),
   decision: z.enum(["certified", "rejected"]),
   reason: z.string().trim().max(2000).nullable(),
-  divisionId: z.string().uuid().optional(),
+  divisionId: z.guid().optional(),
 }).strict();
 
 export async function GET(request: Request, context: { params: Promise<{ eventId: string }> }) {

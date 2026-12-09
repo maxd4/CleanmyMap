@@ -13,8 +13,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ eventId: z.string().uuid() });
-const divisionSchema = z.string().uuid();
-const submitSchema = z.object({ divisionId: z.string().uuid(), quizVersion: z.string().trim().min(1).max(128), answers: z.record(z.string(), z.string().trim().min(1).max(160)).refine((answers) => Object.keys(answers).length <= 32, "Trop de réponses.") }).strict();
+const divisionSchema = z.guid();
+const submitSchema = z.object({ divisionId: z.guid(), quizVersion: z.string().trim().min(1).max(128), answers: z.record(z.string(), z.string().trim().min(1).max(160)).refine((answers) => Object.keys(answers).length <= 32, "Trop de réponses.") }).strict();
 
 async function authenticate(request: Request) {
   const access = await requireAuthenticatedAccess();

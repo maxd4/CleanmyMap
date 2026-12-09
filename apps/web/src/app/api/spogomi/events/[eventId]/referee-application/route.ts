@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ eventId: z.string().uuid() });
-const bodySchema = z.object({ divisionId: z.string().uuid() }).strict();
+const bodySchema = z.object({ divisionId: z.guid() }).strict();
 
 async function authenticate(request: Request) {
   const access = await requireAuthenticatedAccess();
@@ -27,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ eventId
   const authentication = await authenticate(request);
   if ("response" in authentication) return authentication.response;
   const params = paramsSchema.safeParse(await context.params);
-  const divisionId = z.string().uuid().safeParse(new URL(request.url).searchParams.get("divisionId"));
+  const divisionId = z.guid().safeParse(new URL(request.url).searchParams.get("divisionId"));
   if (!params.success || !divisionId.success) return validationErrorResponse({ params: ["Édition ou division invalide."] });
   try {
     const application = await loadSpogomiRefereeApplication({ supabase: getSupabaseServerClient(true), eventId: params.data.eventId, divisionId: divisionId.data, clerkId: authentication.access.userId });

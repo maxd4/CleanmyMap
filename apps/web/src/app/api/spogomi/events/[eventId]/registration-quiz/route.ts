@@ -17,9 +17,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ eventId: z.string().uuid() });
-const divisionSchema = z.string().uuid();
+const divisionSchema = z.guid();
 const submitSchema = z.object({
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   quizVersion: z.string().trim().min(1).max(128),
   answers: z.record(z.string(), z.string().trim().min(1).max(160)).refine((answers) => Object.keys(answers).length <= 32, "Trop de réponses."),
   experience: z.enum(["yes", "no", "prefer_not_to_say"]).optional(),

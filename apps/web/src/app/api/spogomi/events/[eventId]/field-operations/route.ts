@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ eventId: z.string().uuid() });
 const isoDate = z.coerce.date();
-const baseSchema = z.object({ action: z.string().trim().min(1).max(64), divisionId: z.string().uuid() }).strict();
+const baseSchema = z.object({ action: z.string().trim().min(1).max(64), divisionId: z.guid() }).strict();
 const configureSchema = baseSchema.extend({
   action: z.literal("configure"), timezoneName: z.string().trim().min(1).max(80), regulationVersion: z.string().trim().min(1).max(120),
   officialStartAt: isoDate.nullable(), collectionLimitAt: isoDate.nullable(), sortingLimitAt: isoDate.nullable(), weighingStartAt: isoDate.nullable(), weighingEndAt: isoDate.nullable(), expectedUpdatedAt: isoDate.nullable().optional(), reason: z.string().trim().min(1).max(500), provenance: z.string().trim().min(1).max(500),

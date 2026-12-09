@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const updatePlaceSchema = z.object({
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   expectedRevision: z.number().int().nonnegative(),
   expectedPrivateLabel: z.string().max(160).nullable(),
   privateLabel: z.string().trim().min(1).max(160),

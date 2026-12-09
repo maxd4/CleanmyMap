@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  divisionId: z.string().uuid().nullable(),
+  divisionId: z.guid().nullable(),
   expectedRevision: z.number().int().nonnegative(),
   mediaId: z.string().uuid(),
   correctionReason: z.string().trim().min(3).max(500).nullable().optional(),

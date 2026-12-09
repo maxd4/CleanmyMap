@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const createTeamSchema = z.object({
-  divisionId: z.string().uuid(),
+  divisionId: z.guid(),
   expectedRevision: z.number().int().nonnegative(),
   publicName: z.string().max(60).optional(),
 }).strict();
