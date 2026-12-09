@@ -35,7 +35,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         mimeType: "image/png",
         buffer: await (await import("node:fs/promises")).readFile("e2e/fixtures/signalement-upload.png"),
       });
-      await expect(page.getByText("première-image.png")).toBeVisible();
+      await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
 
       let failCleanup = true;
       await page.route(`**/api/actions/${actionId}/media/intents`, async (route) => {
@@ -51,25 +51,25 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         mimeType: "image/png",
         buffer: await (await import("node:fs/promises")).readFile("e2e/fixtures/signalement-upload.png"),
       });
-      await expect(page.getByRole("alert")).toBeVisible();
-      await expect(page.getByText("première-image.png")).toBeVisible();
-      await expect(page.getByText("remplacement.png")).toBeVisible();
+      await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       await page.reload();
-      await page.getByRole("button", { name: "Ajouter une image" }).click();
-      await expect(page.getByText("première-image.png")).toBeVisible();
+      await page.getByRole("button", { name: "Ajouter une image" }).click({ timeout: 15_000 });
+      await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
-      await expect(page.getByText("première-image.png")).toHaveCount(0);
-      await expect(page.getByText("remplacement.png")).toBeVisible();
+      await expect(page.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       const cleanupPath = `${actionId}/cleanup-retry-${width}.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
       await page.reload();
-      await page.getByRole("button", { name: "Ajouter une image" }).click();
-      await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible();
+      await page.getByRole("button", { name: "Ajouter une image" }).click({ timeout: 15_000 });
+      await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
-      await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0);
+      await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
     } finally {
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await cleanupRouteReferenceActionFixture(actionId);

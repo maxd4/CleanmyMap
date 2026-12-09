@@ -150,59 +150,57 @@ test("two Clerk Development accounts share only their authorized organization wo
       { encoding: "utf8", mode: 0o600, flag: "wx" },
     );
 
-    const sql = `
-      do $cmm_e2e$
-      begin
-      insert into public.partner_onboarding_requests (
+    const seedStatements = [
+      `insert into public.partner_onboarding_requests (
         id,submitted_by_user_id,organization_name,organization_type,legal_identity,
         contact_name,contact_channel,contact_details,motivation,status,creator_state
       ) values (
         ${quote(requestId)},${quote(primary.userId)},'E2E Synthetic Organization','entreprise',${quote(organizerRef)},
         'Synthetic contact','email','e2e@example.invalid','Ephemeral browser test','accepted','accepted'
-      );
-      insert into public.partner_annuaire_entries (
+      );`,
+      `insert into public.partner_annuaire_entries (
         id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data
-      ) values (${quote(entryId)},${quote(requestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Synthetic Organization"}');
-      insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
-      values (${quote(orgId)}::uuid,${quote(entryId)},${quote(organizerRef)},${quote(primary.userId)});
-      insert into public.partner_onboarding_requests (
+      ) values (${quote(entryId)},${quote(requestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Synthetic Organization"}');`,
+      `insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
+      values (${quote(orgId)}::uuid,${quote(entryId)},${quote(organizerRef)},${quote(primary.userId)});`,
+      `insert into public.partner_onboarding_requests (
         id,submitted_by_user_id,organization_name,organization_type,legal_identity,
         contact_name,contact_channel,contact_details,motivation,status,creator_state
       ) values (
         ${quote(independentRequestId)},${quote(memberId)},'E2E Independent Organization','entreprise',${quote(independentOrganizerRef)},
         'Synthetic contact','email','independent-e2e@example.invalid','Ephemeral isolation test','accepted','accepted'
-      );
-      insert into public.partner_annuaire_entries (
+      );`,
+      `insert into public.partner_annuaire_entries (
         id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data
-      ) values (${quote(independentEntryId)},${quote(independentRequestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Independent Organization"}');
-      insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
-      values (${quote(independentOrgId)}::uuid,${quote(independentEntryId)},${quote(independentOrganizerRef)},${quote(memberId)});
-      insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
-      values (${quote(orgId)}::uuid,${quote(primary.userId)},'owner','active');
-      insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
-      values (${quote(independentOrgId)}::uuid,${quote(memberId)},'owner','active');
-      insert into public.actions (
+      ) values (${quote(independentEntryId)},${quote(independentRequestId)},'accepted',now(),'e2e-reviewer','{"name":"E2E Independent Organization"}');`,
+      `insert into public.organizations (id,partner_entry_id,organizer_ref,verified_by_clerk_id)
+      values (${quote(independentOrgId)}::uuid,${quote(independentEntryId)},${quote(independentOrganizerRef)},${quote(memberId)});`,
+      `insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
+      values (${quote(orgId)}::uuid,${quote(primary.userId)},'owner','active');`,
+      `insert into public.organization_memberships (organization_id,clerk_user_id,member_role,state)
+      values (${quote(independentOrgId)}::uuid,${quote(memberId)},'owner','active');`,
+      `insert into public.actions (
         id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
         status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
       ) values (
         ${quote(actionId)}::uuid,${quote(primary.userId)},'E2E enterprise collection',date '2030-06-10',time '10:00',
         'E2E organization collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','public','visible','company',${quote(organizerRef)}
-      );
-      insert into public.actions (
+      );`,
+      `insert into public.actions (
         id,created_by_clerk_id,actor_name,action_date,event_start_time,location_label,
         status,published_at,notes,type,action_phase,access_mode,moderation_visibility,organizer_type,organizer_id
       ) values (
         ${quote(otherActionId)}::uuid,${quote(primary.userId)},'E2E other-site collection',date '2030-06-11',time '11:00',
         'E2E other-site collection','approved',now(),'[cmm-meta]{"groupJoinEnabled":true}','action','pre_action','invite_link','visible','company',${quote(organizerRef)}
-      );
-      insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
-      values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
-      insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
-      values (${quote(otherActionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});
-      end
-      $cmm_e2e$;
-    `;
-    queryEphemeralDatabase(sql);
+      );`,
+      `insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
+      values (${quote(actionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});`,
+      `insert into public.action_organizations (action_id,organization_id,linked_by_clerk_id)
+      values (${quote(otherActionId)}::uuid,${quote(orgId)}::uuid,${quote(primary.userId)});`,
+    ];
+    for (const statement of seedStatements) {
+      queryEphemeralDatabase(statement);
+    }
 
     await signIn(page, primaryEmail);
     await page.goto("/dashboard");
@@ -581,31 +579,32 @@ test("two Clerk Development accounts share only their authorized organization wo
     });
     const primaryAndInternalIdsSql = [actionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
     const allActionIdsSql = [actionId, otherActionId, internalActionId].filter(Boolean).map((id) => `${quote(id)}::uuid`).join(",");
-    try {
-      queryEphemeralDatabase(`
-        do $cmm_e2e$
-        begin
-        delete from public.organization_audit where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.organization_campaign_actions where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.report_generation_pdf_artifacts where report_generation_id in (select id from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid));
-        delete from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.organization_campaigns where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        ${primaryAndInternalIdsSql ? `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});` : ""}
-        ${primaryAndInternalIdsSql ? `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});` : ""}
-        ${allActionIdsSql ? `delete from public.actions where id in (${allActionIdsSql});` : ""}
-        delete from public.action_organizations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.organization_sites where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.organization_memberships where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.organizations where id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);
-        delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};
-        delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};
-        delete from public.partner_annuaire_entries where id=${quote(entryId)};
-        delete from public.partner_onboarding_requests where id=${quote(requestId)};
-        end
-        $cmm_e2e$;
-      `);
-    } catch (cleanupError) {
-      cleanupErrors.push(cleanupError);
+    const cleanupStatements = [
+      `delete from public.organization_audit where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.organization_campaign_actions where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.report_generation_pdf_artifacts where generation_id in (select id from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid));`,
+      `delete from public.report_generations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.organization_campaigns where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      ...(primaryAndInternalIdsSql ? [
+        `delete from public.action_registrations where action_id in (${primaryAndInternalIdsSql});`,
+        `delete from public.action_participants where action_id in (${primaryAndInternalIdsSql});`,
+      ] : []),
+      ...(allActionIdsSql ? [`delete from public.actions where id in (${allActionIdsSql});`] : []),
+      `delete from public.action_organizations where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.organization_sites where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.organization_memberships where organization_id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.organizations where id in (${quote(orgId)}::uuid, ${quote(independentOrgId)}::uuid);`,
+      `delete from public.partner_annuaire_entries where id=${quote(independentEntryId)};`,
+      `delete from public.partner_onboarding_requests where id=${quote(independentRequestId)};`,
+      `delete from public.partner_annuaire_entries where id=${quote(entryId)};`,
+      `delete from public.partner_onboarding_requests where id=${quote(requestId)};`,
+    ];
+    for (const statement of cleanupStatements) {
+      try {
+        queryEphemeralDatabase(statement);
+      } catch (cleanupError) {
+        cleanupErrors.push(cleanupError);
+      }
     }
     if (cleanupErrors.length > 0) {
       for (const cleanupError of cleanupErrors) {

@@ -192,7 +192,7 @@ test.describe("SPOGOMI private authenticated journeys", () => {
     await rosterInput.setInputFiles({
       name: "synthetic-roster.csv",
       mimeType: "text/csv",
-      buffer: Buffer.from("ticketReference,name\nSPOGOMI-E2E-1,Participant synthétique\nSPOGOMI-E2E-2,\n", "utf8"),
+      buffer: Buffer.from("ticketReference,ticketStatus,name\nSPOGOMI-E2E-1,Payé,Participant synthétique\nSPOGOMI-E2E-2,Payé,\n", "utf8"),
     });
     await expect(page.getByText(/lignes lues/)).toBeVisible();
     await expect(page.getByText(/anomalies/)).toBeVisible();

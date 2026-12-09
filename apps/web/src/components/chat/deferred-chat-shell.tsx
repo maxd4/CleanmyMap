@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { MessageSquare } from "lucide-react";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
 import type { ChatShellProps } from "@/components/chat/chat-shell";
@@ -38,12 +38,6 @@ export function DeferredChatShell({ surfaceActive = true, ...props }: ChatShellP
     rootMargin: "260px 0px",
   });
   const clientReady = useSyncExternalStore(subscribeHydration, () => true, () => false);
-
-  useEffect(() => {
-    if (clientReady && surfaceActive) {
-      void import("@/components/chat/chat-shell");
-    }
-  }, [clientReady, surfaceActive]);
 
   return (
     <div ref={ref} className={props.fullHeight ? "h-full min-h-0" : "min-h-[750px]"}>

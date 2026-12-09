@@ -68,7 +68,7 @@ test.describe("published future action manual sharing", () => {
     expect(responseBody.message.action_id).toBe(GROUP_JOIN_FIXTURE_ID);
     expect(responseBody.message.content).toBe(SHARE_MESSAGE);
 
-    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
     await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
     const sharedCard = page.getByRole("article").filter({ hasText: "Action partagée" }).last();
