@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 
 const DEFAULT_BASELINE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "ci-timing-baseline.json");
 
@@ -21,7 +22,18 @@ export function loadTimingBaseline(baselinePath = DEFAULT_BASELINE_PATH) {
 const FORBIDDEN_PUBLIC_TERMS = /\b(?:authorization|cookie|set-cookie|bearer|storageState|access_token|refresh_token|session(?:_?id|_?token)?|clerk(?:_?session)?|supabase(?:_?service)?_?role)\b/gi;
 
 export function sanitizeTimingLabel(value) {
-  return String(value ?? "")
+  return redactDiagnosticSecrets(value)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+    .replace(/https?:\/\/[^\s)]+/g, (value) => {
+      try {
+        const url = new URL(value);
+        url.username = "";
+        url.password = "";
+        url.search = "";
+        url.hash = "";
+        return url.toString();
+      } catch { return "[REDACTED_URL]"; }
+    })
     .replace(FORBIDDEN_PUBLIC_TERMS, "<redacted-term>")
     .replace(/\s+/g, " ")
     .trim()
@@ -39,16 +51,19 @@ export function summarizeTimings(entries, {
       name: sanitizeTimingLabel(entry.name),
       ...(entry.project ? { project: sanitizeTimingLabel(entry.project) } : {}),
       ...(entry.category ? { category: sanitizeTimingLabel(entry.category) } : {}),
-      outcome: String(entry.outcome ?? "unknown"),
-      durationMs: Math.max(0, Math.round(Number(entry.durationMs) || 0)),
+      outcome: sanitizeTimingLabel(entry.outcome ?? "unknown"),
+      ...(Number.isInteger(entry.attempts) ? { attempts: entry.attempts } : {}),
+      durationMs: typeof entry.durationMs === "number" && Number.isFinite(entry.durationMs) && entry.durationMs >= 0
+        ? Math.round(entry.durationMs) : null,
     }))
     .sort((a, b) => b.durationMs - a.durationMs);
 
-  const totalDurationMs = normalized.reduce((sum, entry) => sum + entry.durationMs, 0);
-  const slowest = normalized.slice(0, topCount);
+  const measured = normalized.filter((entry) => entry.durationMs !== null && entry.attempts !== 0);
+  const totalDurationMs = measured.reduce((sum, entry) => sum + entry.durationMs, 0);
+  const slowest = measured.slice(0, topCount);
   const regressions = [];
 
-  for (const entry of normalized) {
+  for (const entry of measured) {
     const baseline = Number(baselineDurationsMs[entry.name]);
     if (Number.isFinite(baseline) && baseline > 0 && entry.durationMs > baseline * regressionMultiplier) {
       regressions.push({
@@ -67,6 +82,11 @@ export function summarizeTimings(entries, {
 
   return {
     count: normalized.length,
+    measuredCount: measured.length,
+    attemptedCount: normalized.filter((entry) => Number.isInteger(entry.attempts) && entry.attempts > 0).length,
+    notRunCount: normalized.filter((entry) => entry.outcome === "not-run").length,
+    skippedCount: normalized.filter((entry) => entry.outcome === "skipped").length,
+    flakyCount: normalized.filter((entry) => entry.outcome === "flaky").length,
     totalDurationMs,
     slowest,
     regressions,
@@ -78,13 +98,20 @@ function collectSuiteTests(suite, projectName, out) {
   for (const spec of suite.specs ?? []) {
     for (const test of spec.tests ?? []) {
       const effectiveProject = test.projectName || spec.projectName || suiteProject;
-      const results = test.results ?? [];
-      const durationMs = results.reduce((sum, r) => sum + (Number(r.duration) || 0), 0);
-      const lastStatus = results.at(-1)?.status ?? test.status ?? "unknown";
+      const results = Array.isArray(test.results) ? test.results : [];
+      const attempts = results.filter((result) => ["passed", "failed", "timedOut", "interrupted"].includes(result.status));
+      const measured = attempts.length > 0 && attempts.every((result) =>
+        typeof result.duration === "number" && Number.isFinite(result.duration) && result.duration >= 0);
+      const durationMs = measured ? attempts.reduce((sum, result) => sum + result.duration, 0) : null;
+      const lastStatus = results.at(-1)?.status;
+      const outcome = attempts.length === 0
+        ? lastStatus === "skipped" || test.status === "skipped" ? "skipped" : "not-run"
+        : test.status === "flaky" ? "flaky" : lastStatus ?? "unknown";
       out.push({
         name: `${effectiveProject ? `[${effectiveProject}] ` : ""}${spec.title ?? "unnamed"}`,
         project: effectiveProject,
-        outcome: lastStatus,
+        outcome,
+        attempts: attempts.length,
         durationMs,
       });
     }
@@ -106,13 +133,14 @@ export function formatTimingMarkdown(title, summary) {
   const lines = [
     `### ${sanitizeTimingLabel(title)}`,
     "",
-    `- Scenarios/Proofs: **${summary.count}** | Sum duration: **${(summary.totalDurationMs / 1000).toFixed(1)}s** | Regressions/Slow: **${summary.regressions.length}**`,
+    `- Scenarios/Proofs: **${summary.count}** | Attempted: **${summary.attemptedCount}** | Measured: **${summary.measuredCount}** | Not run: **${summary.notRunCount}** | Skipped: **${summary.skippedCount}** | Flaky: **${summary.flakyCount}**`,
+    `- Sum of measured attempts (not wall clock): **${(summary.totalDurationMs / 1000).toFixed(1)}s** | Regressions/Slow: **${summary.regressions.length}**`,
     "",
     "| Item | Outcome | Duration |",
     "| --- | --- | ---: |",
   ];
   for (const item of summary.slowest) {
-    lines.push(`| ${item.name} | ${item.outcome} | ${(item.durationMs / 1000).toFixed(2)}s |`);
+    lines.push(`| ${item.name.replaceAll("|", "\\|")} | ${item.outcome.replaceAll("|", "\\|")} | ${(item.durationMs / 1000).toFixed(2)}s |`);
   }
   if (summary.regressions.length > 0) {
     lines.push("");
@@ -149,6 +177,8 @@ function main() {
     schemaVersion: 1,
     kind: "cleanmymap-e2e-timing-summary",
     ...summary,
+    playwrightReportedDurationMs: typeof raw.stats?.duration === "number" && Number.isFinite(raw.stats.duration) && raw.stats.duration >= 0
+      ? raw.stats.duration : null,
   };
 
   if (outputPath) {

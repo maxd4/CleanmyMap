@@ -364,8 +364,12 @@ async function runPersistentE2E() {
       selected_project_count: projects.length,
       selected_spec_file_count: testFiles.length,
       selected_scenario_count: Number(process.env.PLAYWRIGHT_SELECTED_SCENARIO_COUNT ?? 0),
-      ...(Number.isFinite(Number(timingSummary.count)) ? { executed_scenario_count: Number(timingSummary.count) } : {}),
-      ...(Number.isFinite(Number(timingSummary.totalDurationMs)) ? { scenario_duration_total_ms: Number(timingSummary.totalDurationMs) } : {}),
+      ...(Number.isInteger(timingSummary.attemptedCount) && timingSummary.attemptedCount >= 0
+        ? { executed_scenario_count: timingSummary.attemptedCount } : {}),
+      ...(timingSummary.measuredCount === timingSummary.attemptedCount
+        && Number.isInteger(timingSummary.measuredCount) && timingSummary.measuredCount > 0
+        && Number.isFinite(timingSummary.totalDurationMs) && timingSummary.totalDurationMs >= 0
+        ? { scenario_duration_total_ms: timingSummary.totalDurationMs } : {}),
     });
     await assertUnmappedSpecsExecutedInReport(process.env.UNMAPPED_E2E_FILES);
     return result.code ?? 1;

@@ -70,25 +70,39 @@ export async function startWithoutCookieConsent(page) {
 export async function dismissRejectedCookieBanner(page) {
   // Wait for either the banner or already-resolved consent storage after client
   // hydration instead of running a full-document ARIA query on large pages.
-  const resolution = await page.waitForFunction((storageKey) => {
+  const resolution = await page.waitForFunction(({ storageKey, maxAgeMs }) => {
     if (document.querySelector("[data-cmm-cookie-consent-banner]")) return "banner";
     try {
       const consent = JSON.parse(localStorage.getItem(storageKey) ?? "null");
       const hasValidConsent = (consent?.choice === "rejected" || consent?.choice === "accepted")
+        && typeof consent.timestamp === "number" && Number.isFinite(consent.timestamp)
+        && Date.now() - consent.timestamp < maxAgeMs
         && !(consent.choice === "accepted" && consent.ageBand === "unknown");
       if (hasValidConsent) return "stored";
     } catch {
       return false;
     }
-    return document.documentElement.hasAttribute("data-global-search-ready")
-      && document.querySelector("[data-cmm-cookie-consent-banner]")
-      ? "banner"
-      : false;
-  }, COOKIE_CONSENT_KEY, { timeout: 15_000 });
-  if ((await resolution.jsonValue()) === "stored") return;
+    return false;
+  }, { storageKey: COOKIE_CONSENT_KEY, maxAgeMs: CONSENT_MAX_AGE_SECONDS * 1000 }, { timeout: 15_000 });
+  try {
+    if ((await resolution.jsonValue()) === "stored") return;
+  } finally {
+    await resolution.dispose();
+  }
   const banner = page.locator("[data-cmm-cookie-consent-banner]");
-  if (!(await banner.isVisible().catch(() => false))) return;
   const reject = banner.getByRole("button", { name: "Tout refuser", exact: true });
   await reject.click();
+  // A hidden banner alone does not prove that the user's decision was persisted.
   await banner.waitFor({ state: "hidden" });
+  const persisted = await page.waitForFunction(({ storageKey, maxAgeMs }) => {
+    try {
+      const consent = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+      return consent?.choice === "rejected" && consent.analytics === false
+        && typeof consent.timestamp === "number" && Number.isFinite(consent.timestamp)
+        && Date.now() - consent.timestamp < maxAgeMs;
+    } catch {
+      return false;
+    }
+  }, { storageKey: COOKIE_CONSENT_KEY, maxAgeMs: CONSENT_MAX_AGE_SECONDS * 1000 }, { timeout: 15_000 });
+  await persisted.dispose();
 }

@@ -28,6 +28,16 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       "apps/web/src/components/sections/rubriques/use-funding-public-summary",
       "apps/web/src/components/sections/rubriques/open-data-",
       "apps/web/src/app/(app)/actions/new/",
+      "apps/web/src/components/actions/action-creation-",
+      "apps/web/src/components/actions/use-action-creation-",
+      "apps/web/src/components/actions/action-declaration/",
+      "apps/web/src/components/chat/",
+      "apps/web/src/lib/chat/",
+      "apps/web/src/app/api/chat/",
+      "apps/web/src/app/api/admin/codex-usage/",
+      "apps/web/src/app/api/email/test/",
+      "apps/web/src/app/api/send/",
+      "apps/web/src/app/api/missions/",
       "apps/web/src/components/actions/action-creation-legal-panel",
       "apps/web/src/components/actions/action-formalities-",
       "apps/web/src/lib/actions/formalities/",
@@ -98,12 +108,33 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       },
       {
         prefixes: [
-          "apps/web/src/app/(app)/actions/new/",
           "apps/web/src/components/actions/action-creation-legal-panel",
           "apps/web/src/components/actions/action-formalities-",
           "apps/web/src/lib/actions/formalities/",
         ],
         specs: [{ file: "e2e/formalities-interface.test.ts" }],
+      },
+      {
+        prefixes: [
+          "apps/web/src/app/(app)/actions/new/",
+          "apps/web/src/components/actions/action-creation-",
+          "apps/web/src/components/actions/use-action-creation-",
+          "apps/web/src/components/actions/action-declaration/",
+        ],
+        specs: [
+          { file: "e2e/public-first-campaign.spec.ts" },
+          { file: "e2e/formalities-interface.test.ts" },
+          { file: "e2e/public-interactions-campaign-3a.spec.ts" },
+        ],
+      },
+      {
+        prefixes: [
+          "apps/web/src/app/api/admin/codex-usage/",
+          "apps/web/src/app/api/email/test/",
+          "apps/web/src/app/api/send/",
+          "apps/web/src/app/api/missions/",
+        ],
+        specs: [{ file: "e2e/security-boundaries.spec.ts" }],
       },
     ],
   },
@@ -139,6 +170,13 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     dependencyPrefixes: [
       "apps/web/src/lib/actions/",
       "apps/web/src/app/api/actions/",
+      "apps/web/src/app/(app)/actions/new/",
+      "apps/web/src/components/actions/action-creation-",
+      "apps/web/src/components/actions/use-action-creation-",
+      "apps/web/src/components/actions/action-declaration/",
+      "apps/web/src/components/chat/",
+      "apps/web/src/lib/chat/",
+      "apps/web/src/app/api/chat/",
     ],
     dependencySelections: [
       {
@@ -167,6 +205,9 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       "apps/web/src/lib/learning/quiz/",
       "apps/web/src/components/ui/site-preferences-provider",
       "apps/web/src/app/(app)/actions/new/",
+      "apps/web/src/components/actions/action-creation-",
+      "apps/web/src/components/actions/use-action-creation-",
+      "apps/web/src/components/actions/action-declaration/",
       "apps/web/src/app/(app)/signalement/",
     ],
   },
@@ -296,27 +337,31 @@ export function matchCiSpecsForFile(filePath, activeE2eFiles = []) {
   for (const project of CI_EXECUTABLE_PROJECTS) {
     if (!project.dependencyPrefixes.some((prefix) => file.startsWith(prefix))) continue;
     const matchedSelections = mostSpecificDependencySelections(project, file);
-    const candidates = matchedSelections.length > 0
-      ? matchedSelections.flatMap((selection) => selection.specs.map((spec) => spec.file))
-      : activeE2eFiles.filter((spec) => project.specPatterns.some((pattern) => pattern.test(spec)));
-    for (const candidate of candidates) {
-      if (active.has(candidate) && project.specPatterns.some((pattern) => pattern.test(candidate))) selected.add(candidate);
-    }
+    const projectFiles = [...active].filter((spec) => project.specPatterns.some((pattern) => pattern.test(spec)));
+    // An absent inventory or missing project must not narrow another project's campaign.
+    if (projectFiles.length === 0) return [];
+    const exact = matchedSelections.flatMap((selection) => selection.specs.map((spec) => spec.file));
+    const candidates = exact.length > 0 && exact.every((spec) => projectFiles.includes(spec))
+      ? exact
+      : projectFiles;
+    for (const candidate of candidates) selected.add(candidate);
   }
   return [...selected].sort();
 }
 
-export function matchCiScenariosForFile(filePath) {
+export function matchCiScenariosForFile(filePath, activeE2eFiles = null) {
   const file = String(filePath ?? "").trim().replaceAll("\\", "/");
+  const active = activeE2eFiles === null ? null : new Set(activeE2eFiles);
   const matches = [];
   for (const project of CI_EXECUTABLE_PROJECTS) {
-    for (const selection of mostSpecificDependencySelections(project, file)) {
-      for (const spec of selection.specs) {
-        if (Array.isArray(spec.titles) && spec.titles.length > 0) {
-          matches.push({ file: spec.file, titles: spec.titles });
-        }
-      }
-    }
+    if (!project.dependencyPrefixes.some((prefix) => file.startsWith(prefix))) continue;
+    const specs = mostSpecificDependencySelections(project, file).flatMap((selection) => selection.specs);
+    // A global grep is safe only when every matched project has a complete title selection.
+    if (specs.length === 0 || specs.some((spec) =>
+      !Array.isArray(spec.titles) || spec.titles.length === 0
+      || (active !== null && !active.has(spec.file))
+      || !project.specPatterns.some((pattern) => pattern.test(spec.file)))) return [];
+    for (const spec of specs) matches.push({ file: spec.file, titles: spec.titles });
   }
   return matches;
 }

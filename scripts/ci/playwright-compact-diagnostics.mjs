@@ -243,9 +243,9 @@ function summaryStats(report, suite) {
     flaky: report.stats.flaky ?? null,
   };
   if (Array.isArray(report?.testResults) && Number.isInteger(report?.numTotalTests)) return {
-    expected: report.numTotalTests,
+    expected: report.numPassedTests ?? null,
     unexpected: report.numFailedTests ?? null,
-    skipped: report.numPendingTests ?? null,
+    skipped: Number.isInteger(report.numPendingTests) ? report.numPendingTests + (report.numTodoTests ?? 0) : null,
     flaky: report.numFlakyTests ?? null,
   };
   return null;
@@ -296,11 +296,16 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
   const i3 = i3EvidenceDirectory && candidateIdentity?.attestable === true
     ? readI3Evidence(i3EvidenceDirectory, groups, { candidateSha: candidateIdentity.sha, executionId })
     : [];
-  const outcome = finalStatus !== undefined
-    ? finalStatus === "passed" && observedErrors.length === 0 ? "PASS" : "FAIL"
-    : records.length > 0 || report?.stats?.unexpected || report?.stats?.ok === false || report?.numFailedTests > 0 || report?.success === false
-      ? "FAIL"
-      : report?.status === "passed" || stats ? "PASS" : "INCOMPLETE";
+  const failed = records.length > 0 || stats?.unexpected > 0 || report?.stats?.ok === false
+    || report?.numFailedTests > 0 || report?.success === false
+    || ["failed", "timedout", "interrupted"].includes(finalStatus);
+  const knownCount = (value) => Number.isInteger(value) && value >= 0;
+  const hasCompletedScenarios = (stats?.expected ?? 0) + (stats?.flaky ?? 0) > 0
+    && knownCount(stats?.expected) && knownCount(stats?.unexpected)
+    && knownCount(stats?.skipped) && (knownCount(stats?.flaky) || stats?.flaky === null && report?.success === true);
+  // A reporter status or the existence of counters alone cannot prove execution.
+  const outcome = failed ? "FAIL"
+    : hasCompletedScenarios && (finalStatus === undefined || finalStatus === "passed") ? "PASS" : "INCOMPLETE";
   const output = {
     schemaVersion: 1,
     kind: "playwright-compact-diagnostic",

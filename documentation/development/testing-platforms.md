@@ -86,8 +86,13 @@ historique `npm run test:e2e` reste inchangée. Dans la lane éphémère, `FULL`
 `RELEASE` et le planning hebdomadaire exécutent ces mêmes suites sur Firefox et
 WebKit en complément des projets Chromium déjà sélectionnés ; Chromium n'est
 pas répété via `compat chromium`. Les durées par projet/scénario sont ajoutées
-au résumé CI. WebKit Playwright sur runner Linux ne prouve pas Safari réel sur
-macOS/iOS.
+au résumé CI. Le décompte des scénarios exécutés exclut ceux sans tentative
+effective. Les scénarios ignorés, non exécutés et les retries récupérés restent
+distincts. La somme des tentatives mesurées n'est pas le temps mural du runner ;
+un total incomplet n'est pas publié comme une durée exhaustive.
+Le diagnostic compact reste borné à 4 Ko par défaut et ne déduit pas un PASS
+d'un rapport vide, incomplet ou dont les compteurs contredisent le statut.
+WebKit Playwright sur runner Linux ne prouve pas Safari réel sur macOS/iOS.
 
 Ces commandes sélectionnent uniquement les projets Playwright locaux qui ne
 requièrent pas de base Supabase mutable. Les E2E persistants ne sont pas une

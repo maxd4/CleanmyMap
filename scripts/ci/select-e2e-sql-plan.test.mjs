@@ -111,6 +111,57 @@ test("map runtime changes select only mapped map scenarios and preserve exact fi
   assert.doesNotMatch(apiPlan.playwright_grep, /public directory renders anonymously/);
 });
 
+test("missing exact spec in a multi-project source selection cannot narrow the campaign", () => {
+  const plan = planE2eAndSql({
+    changedFiles: ["apps/web/src/app/api/actions/map/route.ts", "e2e/action-sharing.spec.ts"],
+    activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+  });
+  assert.equal(plan.playwright_test_files, "");
+  assert.equal(plan.playwright_grep, "");
+  assert.ok(plan.playwright_projects.includes("local public"));
+});
+
+test("shared action shell and chat sources schedule actual consuming projects", () => {
+  const active = [
+    "e2e/public-first-campaign.spec.ts",
+    "e2e/formalities-interface.test.ts",
+    "e2e/public-interactions-campaign-3a.spec.ts",
+    "e2e/authenticated-campaign.spec.ts",
+    "e2e/action-sharing.spec.ts",
+    "e2e/route-reference-action-sharing.test.ts",
+    "e2e/smoke-public.spec.ts",
+  ];
+  const action = planE2eAndSql({
+    changedFiles: ["apps/web/src/components/actions/action-creation-shell.tsx"],
+    activeE2eFiles: active,
+  });
+  for (const project of ["local public", "authenticated campaign", "action sharing"]) {
+    assert.ok(action.playwright_projects.includes(project));
+  }
+  assert.ok(action.playwright_test_files.includes("e2e/route-reference-action-sharing.test.ts"));
+  assert.ok(action.playwright_test_files.includes("e2e/public-first-campaign.spec.ts"));
+  assert.equal(action.playwright_grep, "");
+  const chat = planE2eAndSql({
+    changedFiles: ["apps/web/src/app/api/chat/route.post-execution.ts"],
+    activeE2eFiles: active,
+  });
+  assert.ok(chat.playwright_test_files.includes("e2e/action-sharing.spec.ts"));
+  assert.ok(chat.playwright_test_files.includes("e2e/smoke-public.spec.ts"));
+  assert.equal(chat.playwright_grep, "");
+});
+
+test("security boundary changes schedule refusal probes and common auth responses remain broad", () => {
+  const active = ["e2e/security-boundaries.spec.ts", "e2e/smoke-public.spec.ts"];
+  const plan = planE2eAndSql({
+    changedFiles: ["apps/web/src/app/api/missions/route.ts"],
+    activeE2eFiles: active,
+  });
+  assert.equal(plan.playwright_test_files, "e2e/security-boundaries.spec.ts");
+  assert.equal(plan.playwright_grep, "");
+  assert.equal(planE2eAndSql({ changedFiles: ["apps/web/src/lib/http/auth-responses.ts"] }).run_spogomi_integration, true);
+  assert.equal(planE2eAndSql({ changedFiles: ["e2e/browser-validation-consent.mjs"] }).playwright_test_files, "");
+});
+
 test("runner plumbing keeps contract smokes targeted while cross-cutting setup remains broad", () => {
   const active = ["e2e/action-sharing.spec.ts", "e2e/smoke-public.spec.ts", "e2e/reports-public.test.ts"];
   const runnerPlan = planE2eAndSql({
@@ -563,6 +614,37 @@ test("every active E2E spec on disk is classified and mixed commits never skip u
     "apps/web/src/data/content/sustainable-goals*",
     "apps/web/src/lib/gamification/progression/impact-proxy-config*",
     "apps/web/src/components/ui/site-preferences-provider*",
+    "apps/web/src/app/(app)/actions/map/**",
+    "apps/web/src/app/(app)/actions/new/**",
+    "apps/web/src/app/(app)/signalement/**",
+    "apps/web/src/app/api/admin/codex-usage/**",
+    "apps/web/src/app/api/chat/**",
+    "apps/web/src/app/api/email/test/**",
+    "apps/web/src/app/api/funding/**",
+    "apps/web/src/app/api/gamification/**",
+    "apps/web/src/app/api/missions/**",
+    "apps/web/src/app/api/send/**",
+    "apps/web/src/components/actions/action-creation-*",
+    "apps/web/src/components/actions/action-creation-legal-panel*",
+    "apps/web/src/components/actions/action-declaration/**",
+    "apps/web/src/components/actions/action-formalities-*",
+    "apps/web/src/components/actions/use-action-creation-*",
+    "apps/web/src/components/chat/**",
+    "apps/web/src/components/map/**",
+    "apps/web/src/components/sections/rubriques/funding-section*",
+    "apps/web/src/components/sections/rubriques/gamification/**",
+    "apps/web/src/components/sections/rubriques/open-data-*",
+    "apps/web/src/components/sections/rubriques/use-funding-public-summary*",
+    "apps/web/src/lib/chat/**",
+    "apps/web/src/lib/data/map-records*",
+    "apps/web/src/lib/funding/**",
+    "apps/web/src/lib/http/auth-responses.ts",
+    "apps/web/src/lib/maps/**",
+    "apps/web/src/styles/maps.css",
+    "e2e/browser-validation-consent.mjs",
+    "e2e/clerk-environment.mjs",
+    "e2e/clerk-lifecycle.mjs",
+    "e2e/worker-clerk-identity.mjs",
   ]) {
     assert.ok(pushSection.includes(trigger), `e2e-supabase.yml push.paths missing trigger: ${trigger}`);
     assert.ok(prSection.includes(trigger), `e2e-supabase.yml pull_request.paths missing trigger: ${trigger}`);

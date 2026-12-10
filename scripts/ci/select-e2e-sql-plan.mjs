@@ -32,6 +32,10 @@ const SHARED_E2E_INFRA_FILES = new Set([
   "playwright.config.ts",
   "e2e/global.setup.ts",
   "e2e/global.teardown.ts",
+  "e2e/browser-validation-consent.mjs",
+  "e2e/clerk-environment.mjs",
+  "e2e/clerk-lifecycle.mjs",
+  "e2e/worker-clerk-identity.mjs",
   "e2e/spogomi-cachan-local-app.mjs",
   ".github/workflows/e2e-supabase.yml",
 ]);
@@ -114,7 +118,8 @@ function isSharedAuthOrRuntimeFile(filePath) {
     file.startsWith("apps/web/src/app/(auth)/") ||
     file.startsWith("apps/web/src/lib/profiles") ||
     file.startsWith("apps/web/src/lib/supabase/") ||
-    file.startsWith("apps/web/src/lib/http/api-errors")
+    file.startsWith("apps/web/src/lib/http/api-errors") ||
+    file === "apps/web/src/lib/http/auth-responses.ts"
   );
 }
 
@@ -433,7 +438,8 @@ export function planE2eAndSql({
     } else if (matchedProjects.length > 0) {
       const matchedSpecs = matchCiSpecsForFile(file, activeE2eList ?? []);
       for (const spec of matchedSpecs) selectedE2eFiles.add(spec);
-      const scenarioMatches = matchCiScenariosForFile(file);
+      const scenarioMatches = matchCiScenariosForFile(file, activeE2eList ?? []);
+      if (matchedSpecs.length === 0) completeProjectCampaignRequired = true;
       if (matchedSpecs.length === 0 || scenarioMatches.length === 0) {
         scenarioSelectionIsComplete = false;
       } else {

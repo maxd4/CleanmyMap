@@ -71,9 +71,36 @@ test("uses final status and failures, counting recovered retries as flaky rather
   const result = buildCompactPlaywrightDiagnostic({ status: "passed" }, {
     suite,
   });
-  assert.equal(result.diagnostic.outcome, "PASS");
+  assert.equal(result.diagnostic.outcome, "FAIL");
   assert.deepEqual(result.diagnostic.stats, { expected: 1, unexpected: 1, skipped: 0, flaky: 1 });
   assert.equal(result.diagnostic.failures.length, 0);
+});
+
+test("does not claim success for empty, skipped-only or incomplete reports", () => {
+  for (const input of [
+    { status: "passed" },
+    { status: "passed", stats: { expected: 0, unexpected: 0, skipped: 0, flaky: 0 } },
+    { stats: { expected: 0, unexpected: 0, skipped: 3, flaky: 0 } },
+    { stats: { expected: 1 } },
+  ]) assert.equal(buildCompactPlaywrightDiagnostic(input).diagnostic.outcome, "INCOMPLETE");
+  assert.equal(buildCompactPlaywrightDiagnostic({
+    status: "passed", stats: { expected: 1, unexpected: 0, skipped: 0, flaky: 0 },
+  }).diagnostic.outcome, "PASS");
+  assert.equal(buildCompactPlaywrightDiagnostic({
+    status: "passed", stats: { expected: 0, unexpected: 0, skipped: 0, flaky: 1 },
+  }).diagnostic.outcome, "PASS");
+});
+
+test("uses actual Jest or Vitest success counts rather than planned tests", () => {
+  const result = buildCompactPlaywrightDiagnostic({
+    success: false, numTotalTests: 10, numPassedTests: 5, numFailedTests: 2,
+    numPendingTests: 2, numTodoTests: 1, testResults: [],
+  }).diagnostic;
+  assert.equal(result.outcome, "FAIL");
+  assert.deepEqual(result.stats, { expected: 5, unexpected: 2, skipped: 3, flaky: null });
+  assert.equal(buildCompactPlaywrightDiagnostic({
+    success: true, numTotalTests: 1, numPassedTests: 1, numFailedTests: 0, numPendingTests: 0, testResults: [],
+  }).diagnostic.outcome, "PASS");
 });
 
 test("behavioral proofs include only exact scenarios with a final expected pass on an attestable candidate", () => {

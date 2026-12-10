@@ -76,3 +76,29 @@ test("parsePlaywrightJsonReport extracts durations and formats markdown", () => 
   assert.equal(testLevelProject[0].name, "[action sharing] shares action");
   assert.deepEqual(loadTimingBaseline(), {});
 });
+
+test("timing distinguishes unexecuted and skipped scenarios from retries and measured durations", () => {
+  const entries = parsePlaywrightJsonReport({ suites: [{ specs: [
+    { title: "not executed", tests: [{ results: [] }] },
+    { title: "skipped", tests: [{ results: [{ status: "skipped", duration: 0 }] }] },
+    { title: "retry", tests: [{ status: "flaky", results: [{ status: "failed", duration: 800 }, { status: "passed", duration: 500 }] }] },
+    { title: "missing duration", tests: [{ results: [{ status: "passed" }] }] },
+  ] }] });
+  const summary = summarizeTimings(entries);
+  assert.equal(summary.count, 4);
+  assert.equal(summary.measuredCount, 1);
+  assert.equal(summary.attemptedCount, 2);
+  assert.equal(summary.notRunCount, 1);
+  assert.equal(summary.skippedCount, 1);
+  assert.equal(summary.flakyCount, 1);
+  assert.equal(summary.totalDurationMs, 1300);
+  assert.equal(summary.slowest[0].attempts, 2);
+  assert.equal(summary.slowest[0].outcome, "flaky");
+  assert.match(formatTimingMarkdown("E2E", summary), /not wall clock/);
+});
+
+test("timing redacts values as well as key names before public summary generation", () => {
+  const label = sanitizeTimingLabel('scenario password="synthetic secret phrase" user@example.test https://localhost/path?private=synthetic-query');
+  assert.doesNotMatch(label, /synthetic secret phrase|user@example\.test|synthetic-query/);
+  assert.match(label, /\[REDACTED\]/);
+});
