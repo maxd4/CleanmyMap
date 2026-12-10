@@ -389,6 +389,7 @@ type ActionDrawingMapProps = {
  previewDrawings?: ActionDrawing[];
  locationCoordinates?: [number, number] | null;
  readOnly?: boolean;
+ interactiveGestures?: boolean;
  onUndoAvailable?: (state: ActionDrawingUndoState | null) => void;
  suppressExternalTiles?: boolean;
 };
@@ -402,6 +403,7 @@ export function ActionDrawingMap({
   previewDrawings = [],
  locationCoordinates = null,
  readOnly = false,
+ interactiveGestures = true,
   onUndoAvailable,
  suppressExternalTiles = false,
 }: ActionDrawingMapProps) {
@@ -476,7 +478,9 @@ export function ActionDrawingMap({
  maxZoom={18}
  maxBounds={FRANCE_TERRITORY_LAT_LNG_BOUNDS}
  maxBoundsViscosity={0.9}
- scrollWheelZoom={!isMobile}
+ scrollWheelZoom={interactiveGestures && !isMobile}
+ dragging={interactiveGestures}
+ touchZoom={interactiveGestures}
  className="bg-white"
  style={mapStyle}
  >

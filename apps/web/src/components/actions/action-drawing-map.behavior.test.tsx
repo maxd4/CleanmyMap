@@ -24,7 +24,7 @@ type MockMap = {
   getContainer: () => HTMLElement;
 };
 
-const mapState = vi.hoisted(() => ({ map: null as MockMap | null }));
+const mapState = vi.hoisted(() => ({ map: null as MockMap | null, containerProps: null as Record<string, unknown> | null }));
 
 vi.mock("leaflet", () => {
   class LatLng {
@@ -203,7 +203,10 @@ vi.mock("leaflet-draw", () => ({}));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 vi.mock("leaflet-draw/dist/leaflet.draw.css", () => ({}));
 vi.mock("react-leaflet", () => ({
-  MapContainer: ({ children }: { children?: React.ReactNode }) => React.createElement("div", { "data-testid": "mock-map" }, children),
+  MapContainer: ({ children, ...props }: { children?: React.ReactNode }) => {
+    mapState.containerProps = props;
+    return React.createElement("div", { "data-testid": "mock-map" }, children);
+  },
   TileLayer: () => null,
   useMap: () => mapState.map,
 }));
@@ -270,6 +273,7 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     root = null;
     host = null;
     mapState.map = null;
+    mapState.containerProps = null;
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -310,6 +314,15 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     expect(mapState.map?.container.querySelector(".leaflet-draw-draw-polygon")?.getAttribute("aria-label")).toBe("Dessiner une zone");
     expect(mapState.map?.container.querySelector(".leaflet-draw-edit-edit")?.getAttribute("aria-label")).toBe("Modifier le tracé dessiné");
     expect(mapState.map?.handlers.has("draw:created")).toBe(true);
+  });
+
+  it("keeps map gestures enabled by default and disables them for a non-interactive preview", async () => {
+    mount();
+    expect(mapState.containerProps).toMatchObject({ dragging: true, touchZoom: true, scrollWheelZoom: true });
+
+    act(() => root?.render(<ActionDrawingMap interactiveGestures={false} />));
+    expect(mapState.containerProps).toMatchObject({ dragging: false, touchZoom: false });
+    expect(mapState.containerProps?.scrollWheelZoom).toBe(false);
   });
 
   it("disables draw and undo controls in readOnly and on mobile", async () => {
