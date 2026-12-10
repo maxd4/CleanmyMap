@@ -225,8 +225,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
     const publicActionProjections = await page.evaluate(async actionId => {
       const [mapResponse, listResponse] = await Promise.all([
-        fetch("/api/actions/map?types=action&status=approved&floorDate=all&limit=200"),
-        fetch("/api/actions?types=action&status=approved&limit=200"),
+        fetch("/api/actions/map?types=action&status=approved&floorDate=all&limit=200", { signal: AbortSignal.timeout(20_000) }),
+        fetch("/api/actions?types=action&status=approved&limit=200", { signal: AbortSignal.timeout(20_000) }),
       ]);
       const [mapPayload, listPayload] = await Promise.all([
         mapResponse.json() as Promise<{ items?: Array<{ id: string }> }>,
@@ -270,7 +270,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       while (hasMore && pages < 20) {
         const query = new URLSearchParams({ view: "registration_opportunities", limit: "100" });
         if (cursor) query.set("cursor", cursor);
-        const response = await fetch(`/api/actions/group-join?${query}`);
+        const response = await fetch(`/api/actions/group-join?${query}`, { signal: AbortSignal.timeout(20_000) });
         if (!response.ok) return { status: response.status, eligible: false, private: false, partial: false };
         const page = await response.json() as { items: Array<{ id: string }>; nextCursor: string | null; hasMore: boolean; partialSource: boolean };
         ids.push(...page.items.map(item => item.id));
