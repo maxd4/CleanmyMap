@@ -168,6 +168,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     `, "seed organization fixtures");
 
     await signIn(page, primaryEmail);
+    console.log("[org-e2e] 1:signed-in-primary");
     await page.goto("/dashboard");
     expect(await page.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(403);
     await expect(page.getByText(/^(?:Rôle actif : Bénévole|Active role: Volunteer)$/i)).toBeVisible();
@@ -176,6 +177,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await workspaceLink.click();
     await expect(page).toHaveURL(/\/sponsor-portal/, { timeout: 30_000 });
     await expect(page.getByText(/Mon équipe|My team/)).toBeVisible({ timeout: 15_000 });
+    console.log("[org-e2e] 2:workspace-opened");
 
     await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");
@@ -288,6 +290,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByRole("button", { name: /Actualiser|Refresh/ }).click();
     await expect(page.getByText("E2E organization collection")).toBeVisible();
     await page.getByRole("tab", { name: /^Communication$/ }).click();
+    console.log("[org-e2e] 3:communication-tab");
     const communicationCollection = page.getByLabel(/^Collecte$|^Collection$/);
     await communicationCollection.selectOption({ label: /E2E organization collection/ });
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
@@ -337,6 +340,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     expect(generated.status()).toBe(200);
     organizationGenerationId = (await generated.json()).item.id as string;
     expect(organizationGenerationId).toMatch(/^[0-9a-f-]{36}$/i);
+    console.log("[org-e2e] 4:pdf-generated");
 
     const workspaceTabs = [
       /Équipe|Team/, /Collectes|Collections/, /Établissements|Locations/, /Campagnes|Campaigns/,
@@ -353,11 +357,13 @@ test("two Clerk Development accounts share only their authorized organization wo
     }
 
     await page.getByRole("tab", { name: /Équipe|Team/ }).click();
+    console.log("[org-e2e] 5:responsive-tabs-done");
     memberContext = await browser.newContext({
       storageState: createRejectedCookieConsentStorageState(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"),
     });
     const memberPage = await memberContext.newPage();
     await signIn(memberPage, memberEmail);
+    console.log("[org-e2e] 6:signed-in-member");
 
     const foreignWorkspaceActions = await memberPage.evaluate(async ({ organizationId, actionId }) => {
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
@@ -518,6 +524,7 @@ test("two Clerk Development accounts share only their authorized organization wo
 
     await page.reload();
     await page.getByRole("tab", { name: /Équipe|Team/ }).click();
+    console.log("[org-e2e] 5:responsive-tabs-done");
     await page.getByRole("button", { name: /Révoquer|Revoke/ }).click();
     await expect.poll(() => memberPage.evaluate(async organizationId => {
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
