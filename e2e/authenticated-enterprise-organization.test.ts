@@ -169,11 +169,11 @@ test("two Clerk Development accounts share only their authorized organization wo
     await signIn(page, primaryEmail);
     await page.goto("/dashboard");
     expect(await page.evaluate(async organizationId => (await fetch(`/api/organizations?organizationId=${organizationId}`)).status, independentOrgId)).toBe(403);
+    await expect(page.getByText(/Rôle actif : Bénévole|Active role: Volunteer/i)).toBeVisible();
     const workspaceLink = page.getByRole("link", { name: /Espace entreprise|Organization workspace/ });
     await expect(workspaceLink).toBeVisible();
     await workspaceLink.click();
     await expect(page.getByText(/Mon équipe|My team/)).toBeVisible();
-    await expect(page.getByText(/Rôle actif : Bénévole|Active role: Volunteer/i)).toBeVisible();
 
     await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");

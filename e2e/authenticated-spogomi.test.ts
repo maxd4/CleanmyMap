@@ -214,6 +214,7 @@ test.describe("SPOGOMI private authenticated journeys", () => {
     await signIn(page);
     const response = await page.goto("/spogomi/event-that-does-not-exist/espace");
     expect(response?.status()).toBe(404);
-    await expect(page.getByText(/introuvable|not found|indisponible/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Cette page n'est pas accessible", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("navigation", { name: /Espace privé SPOGOMI/i })).toHaveCount(0);
   });
 });

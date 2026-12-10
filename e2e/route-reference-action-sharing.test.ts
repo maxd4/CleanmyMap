@@ -33,11 +33,24 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await openImageButton.click({ timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Image de référence privée" })).toBeVisible();
       const fileInput = page.getByLabel("Choisir une image de référence du parcours");
+      const intentPromise = page.waitForResponse((response) =>
+        response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/actions/${actionId}/media/intents`,
+      );
+      const finalizePromise = page.waitForResponse((response) =>
+        response.request().method() === "POST"
+        && new URL(response.url()).pathname.endsWith("/finalize")
+        && new URL(response.url()).pathname.includes(`/api/actions/${actionId}/media/`),
+      );
       await fileInput.setInputFiles({
         name: "première-image.png",
         mimeType: "image/png",
         buffer: await (await import("node:fs/promises")).readFile("e2e/fixtures/signalement-upload.png"),
       });
+      const intentResponse = await intentPromise;
+      expect(intentResponse.status()).toBe(201);
+      const finalizeResponse = await finalizePromise;
+      expect(finalizeResponse.status()).toBe(200);
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
 
       let failCleanup = true;

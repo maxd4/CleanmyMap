@@ -67,14 +67,17 @@ test.describe("published future action manual sharing", () => {
     const responseBody = await response.json();
     expect(responseBody.message.action_id).toBe(GROUP_JOIN_FIXTURE_ID);
     expect(responseBody.message.content).toBe(SHARE_MESSAGE);
+    const sharedMessageId = responseBody.message.id;
+    expect(typeof sharedMessageId).toBe("string");
 
     await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
-    await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
-    const sharedCard = page
+    const sharedMessageContainer = page.locator(`[data-chat-message-id="${sharedMessageId}"]`);
+    await expect(sharedMessageContainer).toBeVisible();
+    await expect(sharedMessageContainer.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
+    const sharedCard = sharedMessageContainer
       .getByRole("article")
-      .filter({ hasText: "Action partagée" })
-      .filter({ hasText: SHARE_MESSAGE });
+      .filter({ hasText: "Action partagée" });
     await expect(sharedCard.getByRole("heading", { name: FIXTURE_LABEL })).toBeVisible();
     const openActionLink = sharedCard.getByRole("link", { name: "Ouvrir l’action" });
     await expect(openActionLink).toHaveAttribute(
@@ -85,11 +88,12 @@ test.describe("published future action manual sharing", () => {
     await expect(page).toHaveURL(new RegExp(`/actions/map\\?actionId=${GROUP_JOIN_FIXTURE_ID}$`));
 
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
-    await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible({ timeout: 15_000 });
-    const rereadSharedCard = page
+    const rereadSharedMessageContainer = page.locator(`[data-chat-message-id="${sharedMessageId}"]`);
+    await expect(rereadSharedMessageContainer).toBeVisible({ timeout: 15_000 });
+    await expect(rereadSharedMessageContainer.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
+    const rereadSharedCard = rereadSharedMessageContainer
       .getByRole("article")
-      .filter({ hasText: "Action partagée" })
-      .filter({ hasText: SHARE_MESSAGE });
+      .filter({ hasText: "Action partagée" });
     const joinActionLink = rereadSharedCard.getByRole("link", { name: "Rejoindre l’action" });
     await expect(joinActionLink).toHaveAttribute(
       "href",

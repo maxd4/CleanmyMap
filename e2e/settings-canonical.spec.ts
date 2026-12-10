@@ -40,40 +40,42 @@ test("la modification du mode d'identité publique persiste après rechargement"
   );
   await openSettings(page);
 
-  const fullNameButton = page.getByRole("button", { name: /Nom complet/ });
-  const pseudoButton = page.getByRole("button", { name: /Pseudonyme/ });
-  await expect(fullNameButton).toBeVisible();
-  await expect(pseudoButton).toBeVisible();
+  const ageGroup = page.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
+  const over15Radio = ageGroup.getByRole("radio", { name: "15 ans ou plus" });
+  const unknownRadio = ageGroup.getByRole("radio", { name: "Je ne souhaite pas préciser" });
+  await expect(over15Radio).toBeVisible();
+  await expect(unknownRadio).toBeVisible();
 
-  const initialFullNamePressed = await fullNameButton.getAttribute("aria-pressed");
-  const initialMode = initialFullNamePressed === "true" ? "full_name" : "pseudo";
-  const nextMode = initialMode === "full_name" ? "pseudo" : "full_name";
-  const targetButton = nextMode === "full_name" ? fullNameButton : pseudoButton;
-  const restoreButton = initialMode === "full_name" ? fullNameButton : pseudoButton;
+  const initiallyOver15 = await over15Radio.isChecked();
+  const targetRadio = initiallyOver15 ? unknownRadio : over15Radio;
+  const restoreRadio = initiallyOver15 ? over15Radio : unknownRadio;
 
   try {
     const savePromise = page.waitForResponse((response) =>
       response.request().method() === "PATCH"
-      && new URL(response.url()).pathname === "/api/users/profile/display-name-mode",
+      && new URL(response.url()).pathname === "/api/account/age-band",
     );
-    await targetButton.click();
+    await targetRadio.check();
     const saveResponse = await savePromise;
     expect(saveResponse.status()).toBe(200);
-    await expect(targetButton).toHaveAttribute("aria-pressed", "true");
+    await expect(targetRadio).toBeChecked();
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await dismissRejectedCookieBanner(page);
     await expect(page.getByRole("heading", { name: "Réglages", exact: true })).toBeVisible({ timeout: 30_000 });
-    const reloadedTarget = page.getByRole("button", { name: nextMode === "full_name" ? /Nom complet/ : /Pseudonyme/ });
-    await expect(reloadedTarget).toHaveAttribute("aria-pressed", "true");
+    const reloadedGroup = page.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
+    const reloadedTarget = reloadedGroup.getByRole("radio", {
+      name: initiallyOver15 ? "Je ne souhaite pas préciser" : "15 ans ou plus",
+    });
+    await expect(reloadedTarget).toBeChecked();
   } finally {
-    const currentPressed = await restoreButton.getAttribute("aria-pressed").catch(() => null);
-    if (currentPressed !== "true") {
+    const stillChecked = await restoreRadio.isChecked().catch(() => true);
+    if (!stillChecked) {
       const restorePromise = page.waitForResponse((response) =>
         response.request().method() === "PATCH"
-        && new URL(response.url()).pathname === "/api/users/profile/display-name-mode",
+        && new URL(response.url()).pathname === "/api/account/age-band",
       ).catch(() => null);
-      await restoreButton.click().catch(() => undefined);
+      await restoreRadio.check().catch(() => undefined);
       await restorePromise;
     }
   }
