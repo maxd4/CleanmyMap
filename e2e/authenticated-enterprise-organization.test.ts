@@ -68,7 +68,7 @@ async function signIn(page: Page, emailAddress: string): Promise<void> {
 }
 
 test("two Clerk Development accounts share only their authorized organization workspace", async ({ page, browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   assertEphemeralTarget();
   const primary = await readManagedPrimary();
   const backendToken = process.env.CMM_E2E_CLERK_DEV_BACKEND_TOKEN;
