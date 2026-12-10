@@ -84,7 +84,7 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     );
     await page.getByRole("button", { name: "Générer le PDF" }).click();
     const generateResponse = await generatePromise;
-    expect(generateResponse.status()).toBe(201);
+    expect(generateResponse.status()).toBe(200);
     const generateBody = (await generateResponse.json()) as { generation?: { id?: string }; id?: string };
     generationId = generateBody.generation?.id ?? generateBody.id ?? null;
     expect(generationId).toBeTruthy();

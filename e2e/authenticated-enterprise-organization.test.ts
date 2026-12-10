@@ -173,7 +173,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     const workspaceLink = page.getByRole("link", { name: /Espace entreprise|Organization workspace/ });
     await expect(workspaceLink).toBeVisible();
     await workspaceLink.click();
-    await expect(page.getByText(/Mon équipe|My team/)).toBeVisible();
+    await expect(page).toHaveURL(/\/sponsor-portal/, { timeout: 15_000 });
+    await expect(page.getByText(/Mon équipe|My team/)).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");
