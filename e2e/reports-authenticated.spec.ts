@@ -85,12 +85,15 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     await page.getByRole("button", { name: "Générer le PDF" }).click();
     const generateResponse = await generatePromise;
     expect(generateResponse.status()).toBe(200);
-    const generateBody = (await generateResponse.json()) as { generation?: { id?: string }; id?: string };
-    generationId = generateBody.generation?.id ?? generateBody.id ?? null;
+    const generateBody = (await generateResponse.json()) as { generationId?: string; generation?: { id?: string }; id?: string };
+    generationId = generateBody.generationId ?? generateBody.generation?.id ?? generateBody.id ?? null;
     expect(generationId).toBeTruthy();
 
     const detailResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId!)}`);
     expect(detailResponse.status()).toBe(200);
+
+    const pdfResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId!)}/pdf?theme=impact`);
+    expect(pdfResponse.status()).toBe(200);
 
     const shareResponse = await page.request.post(`/api/reports/generations/${encodeURIComponent(generationId!)}/share`, {
       data: { theme: "impact", expiresInSeconds: 3600 },

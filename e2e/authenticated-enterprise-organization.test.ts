@@ -179,10 +179,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");
     await page.getByRole("button", { name: /^Ajouter$|^Add$/ }).click();
-    await expect(page.getByText("E2E Local")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "E2E Local" })).toBeVisible();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Autre site");
     await page.getByRole("button", { name: /^Ajouter$|^Add$/ }).click();
-    await expect(page.getByText("E2E Autre site")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "E2E Autre site" })).toBeVisible();
     await page.getByRole("tab", { name: /Collectes|Collections/ }).click();
     const localMove = page.getByLabel(/Déplacer l’établissement.*E2E organization collection|Move location.*E2E organization collection/);
     await localMove.selectOption({ label: "E2E Local" });
