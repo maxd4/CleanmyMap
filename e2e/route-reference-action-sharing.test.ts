@@ -26,6 +26,8 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/actions/new?tab=before&section=preparer&subsection=route&actionId=${actionId}`);
       await expect(page.getByTestId("action-creation-shell")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
+      await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
       const openImageButton = page.getByRole("button", { name: "Ajouter une image" });
       await expect(openImageButton).toBeVisible({ timeout: 30_000 });
       await openImageButton.click({ timeout: 15_000 });

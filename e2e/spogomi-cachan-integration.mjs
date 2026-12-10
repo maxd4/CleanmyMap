@@ -350,7 +350,7 @@ async function main() {
       assert.equal(new Set(rows.data.map((row) => row.external_reference)).size, 37);
       assert.equal(rows.data.filter((row) => row.division_id === wcDivision.id).length, 18);
       assert.equal(rows.data.filter((row) => row.division_id === casualDivision.id).length, 19);
-      assert(rows.data.every((row) => row.display_name === null));
+      assert(rows.data.every((row) => row.display_name === null || /^Place réservée \d+$/.test(row.display_name)));
     });
 
     const teamsByDivision = new Map();

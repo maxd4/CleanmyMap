@@ -129,6 +129,8 @@ test("two Clerk Development accounts share only their authorized organization wo
 
     await queryEphemeralDatabase(`
       begin;
+      select set_config('request.jwt.claims', '{"role":"service_role","sub":"e2e-enterprise-org"}', true);
+      select set_config('request.jwt.claim.role', 'service_role', true);
       insert into public.partner_onboarding_requests (
         id, submitted_by_user_id, organization_name, organization_type, legal_identity,
         contact_name, contact_channel, contact_details, motivation, status, creator_state
@@ -210,10 +212,13 @@ test("two Clerk Development accounts share only their authorized organization wo
     const createdInternal = await createdInternalResponse.json() as { id?: string };
     expect(createdInternal.id).toMatch(/^[0-9a-f-]{36}$/i);
     internalActionId = createdInternal.id!;
-    await queryEphemeralDatabase(
-      `update public.actions set status = 'approved', published_at = now(), review_state = 'approved' where id = ${quote(internalActionId)};`,
-      "approve internal action",
-    );
+    await queryEphemeralDatabase(`
+      begin;
+      select set_config('request.jwt.claims', '{"role":"service_role","sub":"e2e-enterprise-org"}', true);
+      select set_config('request.jwt.claim.role', 'service_role', true);
+      update public.actions set status = 'approved', published_at = now(), review_state = 'approved' where id = ${quote(internalActionId)};
+      commit;
+    `, "approve internal action");
     await expect(page.getByText(internalTitle)).toBeVisible();
     await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
     const publicActionProjections = await page.evaluate(async actionId => {

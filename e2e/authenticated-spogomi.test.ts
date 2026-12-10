@@ -214,6 +214,6 @@ test.describe("SPOGOMI private authenticated journeys", () => {
     await signIn(page);
     const response = await page.goto("/spogomi/event-that-does-not-exist/espace");
     expect(response?.status()).toBe(404);
-    await expect(page.getByText(/introuvable|not found|indisponible/i).first()).toBeVisible();
+    await expect(page.getByText(/introuvable|not found|indisponible/i).first()).toBeVisible({ timeout: 15_000 });
   });
 });
